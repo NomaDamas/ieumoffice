@@ -454,6 +454,9 @@ export interface GapMetrics {
 /** height of the gray inter-page band inside a page gap */
 export const GAP_BAND = 28
 
+/** page-turn widgets, excluding carry-over gaps inside split tables */
+export const PAGE_TURN_SEL = '.page-gap:not(.page-gap-carry)'
+
 export type GapKind = 'block' | 'inline' | 'table' | 'cut' | 'cell'
 
 export function makeGapEl(m: GapMetrics, kind: GapKind, cols?: number): HTMLElement {
@@ -1064,9 +1067,7 @@ export function pageFramesFromGaps(
   first ??= { left: 0, width: (paperRect?.width ?? wr.width) / zoomFactor }
   // the carry spacer of a split floating table displaces the flow like a gap
   // but is no page turn (the table's own in-table gap at the same Y is)
-  const gaps = Array.from(
-    wrap.querySelectorAll<HTMLElement>('.page-gap:not(.page-gap-carry), .page-gap-cut'),
-  )
+  const gaps = Array.from(wrap.querySelectorAll<HTMLElement>(`${PAGE_TURN_SEL}, .page-gap-cut`))
     .map((g) => {
       const r = g.getBoundingClientRect()
       const cs = getComputedStyle(g)
