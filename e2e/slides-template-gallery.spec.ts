@@ -17,11 +17,12 @@ const ADD_SLIDE = process.platform === 'darwin' ? 'Meta+m' : 'Control+m'
 const PREVIEW_CHANNEL = 'slides:template-preview-render'
 
 type Request = [id: string, lang: string, role: string]
-type Probe = { requests: Request[]; sends: number }
+type ProbeEvent = Request | 'send'
 
-async function observeGallery(app: ElectronApplication, failOnce?: [string, string]) {
+async function observeGallery(app: ElectronApplication, log: string, failOnce?: [string, string]) {
+  await writeFile(log, '')
   await app.evaluate(
-    ({ ipcMain }, { channel, fail }) => {
+    ({ ipcMain }, { channel, logPath, fail }) => {
       type Handler = (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown
       // Electron has no public getter for registered handlers. Forward the real request
       // after observing it, except for the one failure used to exercise Retry.
@@ -29,13 +30,12 @@ async function observeGallery(app: ElectronApplication, failOnce?: [string, stri
         ._invokeHandlers
       const preview = handlers?.get(channel)
       if (!preview) throw new Error('The local slide preview channel is missing')
-      const runtime = globalThis as typeof globalThis & { galleryProbe: Probe }
-      const probe: Probe = { requests: [], sends: 0 }
-      runtime.galleryProbe = probe
+      const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs')
+      const record = (event: ProbeEvent) => fs.appendFileSync(logPath, JSON.stringify(event) + '\n')
       let remainingFailure = fail
       ipcMain.removeHandler(channel)
       ipcMain.handle(channel, (event, id: string, lang: string, role: string) => {
-        probe.requests.push([id, lang, role])
+        record([id, lang, role])
         if (remainingFailure?.[0] === id && remainingFailure?.[1] === role) {
           remainingFailure = undefined
           return null
@@ -44,18 +44,22 @@ async function observeGallery(app: ElectronApplication, failOnce?: [string, stri
       })
       ipcMain.removeHandler('ai:stream')
       ipcMain.handle('ai:stream', () => {
-        probe.sends++
+        record('send')
         throw new Error('This gallery test does not send AI requests')
       })
     },
-    { channel: PREVIEW_CHANNEL, fail: failOnce },
+    { channel: PREVIEW_CHANNEL, logPath: log, fail: failOnce },
   )
 }
 
-function probe(app: ElectronApplication) {
-  return app.evaluate(
-    () => (globalThis as typeof globalThis & { galleryProbe: Probe }).galleryProbe,
-  )
+async function probe(log: string) {
+  const lines = (await readFile(log, 'utf8')).split('\n')
+  lines.pop()
+  const events = lines.map((line) => JSON.parse(line) as ProbeEvent)
+  return {
+    requests: events.filter((event): event is Request => Array.isArray(event)),
+    sends: events.filter((event) => event === 'send').length,
+  }
 }
 
 function selection(page: Page) {
@@ -103,7 +107,8 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
       (window as unknown as { aiOffice: { newSlide(): Promise<void> } }).aiOffice.newSlide(),
     )
     const page = await waitForPageWithUrl(app, '://slides/')
-    await observeGallery(app, [PRISMATIC, 'analysis'])
+    const log = testInfo.outputPath('gallery-ipc.ndjson')
+    await observeGallery(app, log, [PRISMATIC, 'analysis'])
     const browse = page.locator('[data-template-browse]')
     await expect(browse).toBeVisible()
     await browse.click()
@@ -118,14 +123,14 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     await expect(search).toBeFocused()
     await expect(activePreview.locator('canvas')).toBeVisible()
     await expect
-      .poll(async () => (await probe(app)).requests.filter(([, , role]) => role !== 'cover'))
+      .poll(async () => (await probe(log)).requests.filter(([, , role]) => role !== 'cover'))
       .toEqual(
         expect.arrayContaining([
           ['coral', 'ko', 'body'],
           ['coral', 'ko', 'analysis'],
         ]),
       )
-    const initial = (await probe(app)).requests
+    const initial = (await probe(log)).requests
     expect(
       new Set(initial.filter(([, , role]) => role === 'cover').map(([id]) => id)).size,
     ).toBeLessThan(72)
@@ -181,7 +186,7 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     await activePreview.getByRole('button', { name: '다시 시도' }).click()
     await expect(activePreview.locator('canvas')).toBeVisible()
     expect(
-      (await probe(app)).requests.filter(
+      (await probe(log)).requests.filter(
         (r) => r.join(':') === [PRISMATIC, 'ko', 'analysis'].join(':'),
       ),
     ).toHaveLength(2)
@@ -195,7 +200,7 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     await expect(page.locator(INPUT)).toHaveValue(draft)
     await expect(attachment).toHaveText('briefing.md')
     expect(await selection(page)).toMatchObject({ kind: 'builtin', key: PRISMATIC })
-    expect((await probe(app)).sends).toBe(0)
+    expect((await probe(log)).sends).toBe(0)
   } finally {
     await app.close()
   }
@@ -217,7 +222,8 @@ test('existing deck: dark narrow gallery uses English samples for Japanese UI an
   })
   try {
     const page = await waitForPageWithUrl(app, '://slides/')
-    await observeGallery(app)
+    const log = testInfo.outputPath('gallery-ipc.ndjson')
+    await observeGallery(app, log)
     const saved = await page.evaluate((name) => {
       const { slidesApi } = window as unknown as {
         slidesApi: {
@@ -254,9 +260,9 @@ test('existing deck: dark narrow gallery uses English samples for Japanese UI an
     await expect(detail).toHaveAttribute('data-preview-template', PRECISION)
     await expect(detail.locator('[data-preview-role] canvas')).toBeAttached()
     expect(
-      (await probe(app)).requests.some(([id, lang]) => id === PRECISION && lang === 'en'),
+      (await probe(log)).requests.some(([id, lang]) => id === PRECISION && lang === 'en'),
     ).toBe(true)
-    expect((await probe(app)).requests.every(([, lang]) => lang === 'en')).toBe(true)
+    expect((await probe(log)).requests.every(([, lang]) => lang === 'en')).toBe(true)
     const layout = await dialog.locator('.ai-tpl-dialog-content').evaluate((content) => {
       const list = content.querySelector('.ai-tpl-list-pane')!.getBoundingClientRect()
       const detail = content.querySelector('.ai-tpl-detail')!.getBoundingClientRect()
@@ -277,6 +283,7 @@ test('existing deck: dark narrow gallery uses English samples for Japanese UI an
     await expect(detail.locator('canvas')).toHaveCount(0)
     await search.focus()
     await page.keyboard.press(ADD_SLIDE)
+    await expect(page.locator('.thumb')).toHaveCount(1)
     await dialog.getByRole('button', { name: SAVED }).focus()
     await page.keyboard.press(UNDO)
     await page.keyboard.press('Delete')
@@ -286,8 +293,13 @@ test('existing deck: dark narrow gallery uses English samples for Japanese UI an
     await expect(dialog).toBeHidden()
     await expect(chip).toBeFocused()
     expect(await selection(page)).toBeNull()
+    const dirty = await page.evaluate(() => {
+      const { slidesApi } = window as unknown as { slidesApi: { isDirty(): Promise<boolean> } }
+      return slidesApi.isDirty()
+    })
+    expect(dirty).toBe(false)
     expect(await sha256(deck)).toBe(original)
-    expect((await probe(app)).sends).toBe(0)
+    expect((await probe(log)).sends).toBe(0)
   } finally {
     await app.close()
   }
