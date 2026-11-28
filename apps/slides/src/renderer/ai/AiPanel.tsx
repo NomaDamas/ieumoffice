@@ -1554,6 +1554,7 @@ export function AiPanel({
           canvasW: args.canvasW,
           canvasH: args.canvasH,
           templateDevices: args.templateDevices === true,
+          templateEffects: args.templateEffects,
         })
         const imgBlock = args.images.length
           ? `\nAvailable image URLs (put them into image elements; do not invent placeholder blocks):\n${args.images.map((u, i) => `${i + 1}. ${u}`).join('\n')}`
