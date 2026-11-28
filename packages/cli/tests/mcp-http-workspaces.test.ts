@@ -13,6 +13,9 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { documentHashOfFile, ResultStore } from '../../pdf-structure/src/store'
+import { convertCommand } from '../src/commands/convert'
+import { epubTranslate } from '../src/commands/epub-translate'
+import { pdfTranslate } from '../src/commands/pdf-translate'
 import { assertAllowed } from '../src/fs'
 import { observeDocumentRead, trackBackgroundJob } from '../src/pdf-jobs'
 import { FileStore } from '../src/mcp/files'
@@ -20,8 +23,27 @@ import { createHttpWorkspaces } from '../src/mcp/http-workspaces'
 import { attachOutputs, materializeInputs, withLegacyHttpInputs } from '../src/mcp/remote'
 import type { McpContext, Outcome } from '../src/mcp/run'
 import type { ResolvedTool } from '../src/mcp/tools'
+import { askPdfModel } from '../src/pdf-ai'
+import { writeMinimalPdf } from './helpers'
 
 vi.mock('../src/cli', () => ({}))
+vi.mock('../src/commands/pdf-job', async (original) => ({
+  ...(await original<typeof import('../src/commands/pdf-job')>()),
+  pdfJobRoute: vi.fn(async () => ({
+    available: true,
+    route: 'fixture',
+    provider: 'fixture',
+    model: 'fixture',
+    paid: false,
+  })),
+}))
+vi.mock('../src/pdf-ai', async (original) => ({
+  ...(await original<typeof import('../src/pdf-ai')>()),
+  askPdfModel: vi.fn(async () => {
+    throw new Error('an estimate cannot send a model request')
+  }),
+}))
+
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>()
   return { ...fs, lstatSync: vi.fn(fs.lstatSync) }
@@ -260,6 +282,49 @@ describe('modern HTTP workspaces', () => {
       )
     }
   })
+
+  it.each([
+    ['pdf_translate', 'pdf'],
+    ['epub_translate', 'epub'],
+  ])(
+    'estimates %s without sending a model request or writing beside a prior private result',
+    async (name, format) => {
+      vi.useRealTimers()
+      vi.mocked(askPdfModel).mockClear()
+      ctx.env.GENOFFICE_USER_DATA = files.root
+      let originalPath = ''
+      const result = await call('fixture', {}, async (_args, producer) => {
+        originalPath = writeMinimalPdf(join(producer.cwd, 'source.pdf'), 'A translation fixture.')
+        if (format === 'epub') {
+          const book = await convertCommand.run(
+            { positionals: [originalPath], flags: { to: 'epub' } },
+            { ...producer, warn: () => {}, background: true },
+          )
+          originalPath = book.outputPath!
+        }
+        return good({}, originalPath)
+      })
+      const firstBytes = readFileSync(originalPath)
+      const file = outputLink(result)
+      const estimate = await call(name, { file, to: 'fr' }, async (args, estimateCtx) => {
+        await materializeInputs(inputTool, args, estimateCtx)
+        expect(() => assertAllowed(originalPath, estimateCtx.env, 'write')).toThrow()
+        const translate = format === 'pdf' ? pdfTranslate : epubTranslate
+        const reply = await translate(
+          String(args.file),
+          { positionals: [], flags: { to: 'fr', ...(format === 'pdf' ? { format: 'md' } : {}) } },
+          { ...estimateCtx, warn: () => {}, background: true },
+        )
+        return good(reply.detail, reply.outputPath)
+      })
+      expect(estimate.ok?.detail).toMatchObject({ started: false, estimate: { calls: 1 } })
+      expect(vi.mocked(askPdfModel)).not.toHaveBeenCalled()
+      expect(readFileSync(originalPath)).toEqual(firstBytes)
+      expect(
+        existsSync(join(dirname(originalPath), 'source.fr.' + (format === 'pdf' ? 'md' : 'epub'))),
+      ).toBe(false)
+    },
+  )
 
   it('keeps an expired upload during an active read without keeping its URL or deleting other links', () => {
     const upload = files.uploadTarget('source.pdf')

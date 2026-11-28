@@ -437,6 +437,38 @@ describe('CLI loopback HTTP protocol negotiation', () => {
     await fetch(handle.url + '/mcp', { method: 'DELETE', headers: rpcParams(session) })
   })
 
+  it('derives a new file from an earlier result URL without rewriting that result', async () => {
+    const { output_url: source } = await call<{ output_url: string }>(handle, 'create_docx', {
+      markdown: 'Derived output fixture',
+      out: 'source.docx',
+    })
+    const original = await fetch(source, { headers: bearer })
+    expect(original.status).toBe(200)
+    const originalBytes = await original.arrayBuffer()
+
+    const { output_url: converted } = await call<{ output_url: string }>(handle, 'convert', {
+      file: source,
+      to: 'md',
+    })
+    expect(converted).not.toBe(source)
+    const download = await fetch(converted, { headers: bearer })
+    expect(download.status).toBe(200)
+    expect(await download.text()).toContain('Derived output fixture')
+
+    const { output_url: rebuilt } = await call<{ output_url: string }>(handle, 'create_docx', {
+      from: converted,
+      out: 'rebuilt.docx',
+    })
+    const reread = await call<{ detail: { items: { text: string }[] } }>(handle, 'docs_read', {
+      file: rebuilt,
+      full: true,
+    })
+    expect(reread.detail.items[0]!.text).toContain('Derived output fixture')
+    const unchanged = await fetch(source, { headers: bearer })
+    expect(unchanged.status).toBe(200)
+    expect(await unchanged.arrayBuffer()).toEqual(originalBytes)
+  })
+
   it('keeps staged presentation handles private and builds a result after reconnecting', async () => {
     const start = {
       dir: 'presentation',
