@@ -5,6 +5,18 @@ import { packagedResourcesDir, repoRoot } from './resources'
 import { CliError, EXIT } from './result'
 
 let installed = false
+let httpHeaderUsers = 0
+
+/** Keep the native Web Headers available while an HTTP listener is active. */
+export function preserveHeadersForHttp(): () => void {
+  httpHeaderUsers++
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    httpHeaderUsers--
+  }
+}
 
 /**
  * The docs and markdown editors are ProseMirror documents; they need a DOM
@@ -105,6 +117,9 @@ async function loadJsdom(): Promise<typeof import('jsdom')> {
  * time something reads it, which loads the parser only when it is really used.
  */
 export async function withInertHeaders<T>(load: () => Promise<T>): Promise<T> {
+  // The HTTP transports already need the built-in parser. A concurrent
+  // request must be able to create and inspect headers while jsdom loads.
+  if (httpHeaderUsers > 0) return load()
   const had = Object.hasOwn(globalThis, 'Headers')
   delete (globalThis as { Headers?: unknown }).Headers
   Object.defineProperty(globalThis, 'Headers', {
