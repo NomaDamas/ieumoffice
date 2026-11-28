@@ -469,6 +469,40 @@ describe('CLI loopback HTTP protocol negotiation', () => {
     expect(await unchanged.arrayBuffer()).toEqual(originalBytes)
   })
 
+  it('derives a legacy output from a modern result URL without changing the original', async () => {
+    const { output_url: source } = await call<{ output_url: string }>(handle, 'create_docx', {
+      markdown: 'Cross revision fixture',
+      out: 'source.docx',
+    })
+    const original = await fetch(source, { headers: bearer })
+    expect(original.status).toBe(200)
+    const originalBytes = await original.arrayBuffer()
+    const { session } = await openLegacy(handle)
+    try {
+      const converted = await post<CallToolResult>(
+        handle,
+        'tools/call',
+        { name: 'convert', arguments: { file: source, to: 'md' } },
+        rpcParams(session),
+      )
+      expect(converted.response.status).toBe(200)
+      const result = converted.reply.result
+      const text = result?.content.find((entry) => entry.type === 'text')?.text
+      expect(result?.isError, text).not.toBe(true)
+      const { output_url: output } = JSON.parse(text!) as { output_url: string }
+      expect(output).not.toBe(source)
+      const downloaded = await fetch(output, { headers: bearer })
+      expect(downloaded.status).toBe(200)
+      expect(await downloaded.text()).toContain('Cross revision fixture')
+
+      const unchanged = await fetch(source, { headers: bearer })
+      expect(unchanged.status).toBe(200)
+      expect(await unchanged.arrayBuffer()).toEqual(originalBytes)
+    } finally {
+      await fetch(handle.url + '/mcp', { method: 'DELETE', headers: rpcParams(session) })
+    }
+  })
+
   it('keeps staged presentation handles private and builds a result after reconnecting', async () => {
     const start = {
       dir: 'presentation',

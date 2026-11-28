@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import { realizedPath, setMcpPathAccess } from '../fs'
+import { assertAllowed, realizedPath, setMcpPathAccess } from '../fs'
 import { CliError, toJsonError, type JsonOk } from '../result'
 import { fetchToFile, isHttpUrl, mimeOf, ownFileId } from './files'
 import type { McpContext, Outcome } from './run'
@@ -17,11 +18,25 @@ import { PATH_KEYS, type ResolvedTool } from './tools'
 
 const INLINE_MAX_BYTES = 2 * 1024 * 1024
 
+const legacyInputs = new WeakMap<
+  McpContext,
+  (path: string, deriveSibling: boolean) => Promise<string>
+>()
+
+export function hasImplicitSiblingOutput(name: string, args: Record<string, unknown>): boolean {
+  return (
+    args.out === undefined &&
+    (name === 'convert' || name === 'pdf_translate' || name === 'epub_translate')
+  )
+}
+
 export async function materializeInputs(
   tool: ResolvedTool,
   args: Record<string, unknown>,
   ctx: McpContext,
 ): Promise<void> {
+  const legacy = legacyInputs.get(ctx)
+  const deriveSibling = legacy !== undefined && hasImplicitSiblingOutput(tool.name, args)
   const keys = [
     ...(tool.positionals ?? []).filter((p) => PATH_KEYS.has(p.key)).map((p) => p.key),
     ...tool.params.filter((p) => p.kind === 'string' && PATH_KEYS.has(p.option)).map((p) => p.key),
@@ -31,7 +46,11 @@ export async function materializeInputs(
     if (typeof value !== 'string') continue
     if (ctx.fileInput) args[key] = await ctx.fileInput(value, key)
     else if (isHttpUrl(value)) {
-      args[key] = await inputFile(value, ctx)
+      args[key] = await inputFile(
+        value,
+        ctx,
+        legacy && ((path) => legacy(path, key === 'file' && deriveSibling)),
+      )
     }
   }
 }
@@ -39,14 +58,23 @@ export async function materializeInputs(
 async function inputFile(
   value: string,
   ctx: McpContext,
-  hold?: (path: string) => void,
+  materialize?: (path: string) => Promise<string>,
 ): Promise<string> {
   const fileId = ownFileId(value, ctx.baseUrl)
   if (!fileId || !ctx.files) return fetchToFile(value, ctx.scratchDir)
   const stored = ctx.files.live(fileId)
   if (!stored) throw new Error('the file URL has expired; upload the input again')
-  hold?.(stored.path)
-  return stored.path
+  return materialize ? materialize(stored.path) : stored.path
+}
+
+function needsScopedRead(path: string, ctx: McpContext): boolean {
+  try {
+    assertAllowed(path, ctx.env, 'read')
+    return false
+  } catch (err) {
+    if (err instanceof CliError && err.reason === 'outside_allowed_roots') return true
+    throw err
+  }
 }
 
 /** Give one legacy tool call access to verified file URLs without changing its shared session. */
@@ -60,20 +88,34 @@ export async function withLegacyHttpInputs<T>(
   const granted = new Set<string>()
   const releases: (() => void)[] = []
   setMcpPathAccess(env, undefined, granted)
-  const call: McpContext = {
-    ...ctx,
-    env,
-    fileInput: (value) =>
-      isHttpUrl(value)
-        ? inputFile(value, ctx, (path) => {
-            granted.add(realizedPath(path))
-            releases.push(files.pin(path))
-          })
-        : Promise.resolve(value),
-  }
+  const call = { ...ctx, env }
+  legacyInputs.set(call, async (path, deriveSibling) => {
+    releases.push(files.pin(path))
+    const copySource = deriveSibling && needsScopedRead(path, ctx)
+    const real = realizedPath(path)
+    granted.add(real)
+    if (!copySource) return path
+
+    // A URL grants its file, not the protected directory used to derive a default output.
+    try {
+      assertAllowed(path, env, 'read')
+      const staged = await mkdtemp(join(ctx.scratchDir, 'derived-'))
+      const copy = join(staged, basename(path))
+      try {
+        await copyFile(path, copy)
+      } catch (err) {
+        await rm(staged, { recursive: true, force: true })
+        throw err
+      }
+      return copy
+    } finally {
+      granted.delete(real)
+    }
+  })
   try {
     return await invoke(call)
   } finally {
+    legacyInputs.delete(call)
     granted.clear()
     for (const release of releases) release()
   }
