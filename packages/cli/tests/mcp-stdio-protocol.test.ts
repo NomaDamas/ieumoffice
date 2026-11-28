@@ -172,6 +172,63 @@ describe('CLI MCP on standard stdio', () => {
       })
     })
   })
+  it('keeps the legacy tool-error envelope and the modern protocol error for unknown tools', async () => {
+    const args = { name: 'unknown_tool', arguments: {} }
+    await withStdio(async (send, notify) => {
+      await send('initialize', {
+        protocolVersion: '2025-11-25',
+        clientInfo: CLIENT,
+        capabilities: {},
+      })
+      notify('notifications/initialized')
+      expect(await send('tools/call', args)).toEqual({
+        isError: true,
+        content: [{ type: 'text', text: 'MCP error -32602: Tool unknown_tool not found' }],
+      })
+      const invalid = await send('tools/call', { name: 'info', arguments: { file: true } })
+      expect(invalid).toMatchObject({
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: expect.stringContaining(
+              'MCP error -32602: Input validation error: Invalid arguments for tool info:',
+            ),
+          },
+        ],
+      })
+    })
+    await withStdio(async (send) => {
+      await send('server/discover', { _meta: envelope(false) })
+      expect(await send('tools/call', { ...args, _meta: envelope(false) })).toMatchObject({
+        code: -32602,
+        message: expect.stringContaining('Tool unknown_tool not found'),
+      })
+    })
+  })
+  it('keeps the legacy error for absent guides and the modern resource error', async () => {
+    const uri = 'ieumoffice://guide/unknown'
+    await withStdio(async (send, notify) => {
+      await send('initialize', {
+        protocolVersion: '2025-11-25',
+        clientInfo: CLIENT,
+        capabilities: {},
+      })
+      notify('notifications/initialized')
+      expect(await send('resources/read', { uri })).toEqual({
+        code: -32602,
+        message: `MCP error -32602: Resource ${uri} not found`,
+      })
+    })
+    await withStdio(async (send) => {
+      await send('server/discover', { _meta: envelope() })
+      expect(await send('resources/read', { uri, _meta: envelope() })).toMatchObject({
+        code: -32602,
+        message: `Resource not found: ${uri}`,
+        data: { uri },
+      })
+    })
+  })
 })
 
 const MCP_URL = 'http://127.0.0.1/mcp'

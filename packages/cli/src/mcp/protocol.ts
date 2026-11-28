@@ -1,9 +1,11 @@
 import {
+  isJSONRPCErrorResponse,
   McpServer,
   ProtocolError,
   ProtocolErrorCode,
   type CallToolResult,
   type Tool,
+  type Transport,
 } from '@modelcontextprotocol/server'
 import { SkillsExtension, skillEntry } from '@modelcontextprotocol/server/ext/skills'
 import {
@@ -22,6 +24,43 @@ import {
   type ServerOptions,
 } from './server'
 import { MCP_SKILL_FILES } from './skill-content'
+
+const MODERN_VERSION = '2026-07-28'
+
+class ProtocolMcpServer extends McpServer {
+  override connect(transport: Transport): Promise<void> {
+    const send = transport.send.bind(transport)
+    transport.send = (message, options) => {
+      if (
+        this.server.getNegotiatedProtocolVersion() !== MODERN_VERSION &&
+        isJSONRPCErrorResponse(message) &&
+        message.error.code === ProtocolErrorCode.InvalidParams
+      ) {
+        const { data, message: reason } = message.error
+        const uri = data && typeof data === 'object' && 'uri' in data ? data.uri : undefined
+        if (
+          typeof uri === 'string' &&
+          uri.startsWith('ieumoffice://guide/') &&
+          reason === `Resource not found: ${uri}`
+        ) {
+          // The legacy v1 SDK sent this error without structured URI data.
+          return send(
+            {
+              ...message,
+              error: {
+                code: message.error.code,
+                message: `MCP error -32602: Resource ${uri} not found`,
+              },
+            },
+            options,
+          )
+        }
+      }
+      return send(message, options)
+    }
+    return super.connect(transport)
+  }
+}
 
 export interface ProtocolServerOptions extends ServerOptions {
   /** The per-tool workspace and response rules for stateless HTTP. */
@@ -57,7 +96,7 @@ export async function createProtocolServer(
   ctx: McpContext,
   opts: ProtocolServerOptions = {},
 ): Promise<McpServer> {
-  const mcp = new McpServer(serverInfo(), {
+  const mcp = new ProtocolMcpServer(serverInfo(), {
     instructions:
       ctx.mode === 'http' ? remoteInstructions(ctx.baseUrl ?? '', !!opts.scope) : INSTRUCTIONS,
     capabilities: { tools: { listChanged: true }, resources: { listChanged: true } },
@@ -91,10 +130,11 @@ export async function createProtocolServer(
   }))
   server.setRequestHandler('tools/call', async ({ params }) => {
     const tool = (await tools()).get(params.name)
-    if (!tool)
-      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${params.name} not found`)
+    const legacy = server.getNegotiatedProtocolVersion() !== MODERN_VERSION
     let result: CallToolResult
     try {
+      if (!tool)
+        throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${params.name} not found`)
       const parsed = await tool.schema.safeParseAsync(params.arguments ?? {})
       if (!parsed.success) {
         const issues = parsed.error.issues.map((issue) =>
@@ -109,10 +149,12 @@ export async function createProtocolServer(
       }
       result = await tool.call(parsed.data)
     } catch (error) {
-      result = {
-        isError: true,
-        content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
-      }
+      // A legacy client sees unknown tools and invalid arguments as tool results.
+      if (!tool && !legacy) throw error
+      const message = error instanceof Error ? error.message : String(error)
+      const text =
+        legacy && error instanceof ProtocolError ? `MCP error ${error.code}: ${message}` : message
+      result = { isError: true, content: [{ type: 'text', text }] }
     }
     return server.projectCallToolResult(result, undefined)
   })
