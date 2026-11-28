@@ -28,7 +28,7 @@ Use \`create_pptx\` for a short deck with concrete content. For a longer or desi
 3. Call \`deck_page\` once for each page, in outline order. Match the outline entry and fix its audit, outline, and palette findings before moving on.
 4. Call \`deck_build\` after all pages pass their checks.
 
-For the 2026-07-28 HTTP connection, give \`deck_start\` a work name and use its returned \`detail.deck\` as \`dir\` for each later staged call. On stdio and older HTTP connections, use the deck folder as \`dir\`.
+For the 2026-07-28 HTTP connection, give \`deck_start\` a work name and use its returned \`detail.deck\` as \`dir\` for each later staged call. Keep the work number private. A client that meets the server's authentication requirements and knows the number can continue the work. On stdio and older HTTP connections, use the deck folder as \`dir\`.
 
 For either build route, inspect the rendered pages with \`slides_render\` and check layout findings with \`slides_audit\`. Use the returned \`output_url\` for HTTP results, or the output path when the server uses local paths. For a staged deck, repair only the affected page with \`deck_replace\`, then review the result again.
 
