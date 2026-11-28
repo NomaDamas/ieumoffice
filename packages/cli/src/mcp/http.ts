@@ -376,17 +376,17 @@ export async function startHttp(opts: HttpServeOptions): Promise<HttpHandle> {
     socket.on('close', () => sockets.delete(socket))
   })
 
-  const releaseHeaders = preserveHeadersForHttp()
+  const releaseHeaders = await preserveHeadersForHttp()
   const handle: HttpHandle = {
     url: '',
     port: opts.port,
     close() {
-      closing ??= shutdown()
+      closing ??= shutdown(true)
       return closing
     },
   }
 
-  async function shutdown(): Promise<void> {
+  async function shutdown(stopJobs: boolean): Promise<void> {
     try {
       const closed = new Promise<void>((resolve) => httpServer.close(() => resolve()))
       for (const socket of sockets) socket.destroy()
@@ -395,7 +395,7 @@ export async function startHttp(opts: HttpServeOptions): Promise<HttpHandle> {
       await Promise.allSettled(requests)
       // A document tool can start a background job before its request exits.
       // Let those jobs record their final state before removing their files.
-      await stopBackgroundJobs()
+      if (stopJobs) await stopBackgroundJobs()
       for (const [id, s] of sessions) {
         sessions.delete(id)
         await s.transport.close().catch(() => undefined)
@@ -422,7 +422,8 @@ export async function startHttp(opts: HttpServeOptions): Promise<HttpHandle> {
       resolve()
     })
   }).catch(async (error: unknown) => {
-    await handle.close()
+    // A failed bind never accepted work; leave other listeners' jobs running.
+    await shutdown(false)
     throw error
   })
   log(`[mcp] listening on ${handle.url}/mcp (uploads: PUT ${handle.url}/files/<name>)`)

@@ -29,7 +29,7 @@ describe('loading jsdom without the built-in WebAssembly parser', () => {
 
   it('retains the original Headers through a pending import while HTTP is active', async () => {
     const original = globalThis.Headers
-    const release = preserveHeadersForHttp()
+    const release = await preserveHeadersForHttp()
     try {
       await withInertHeaders(async () => {
         await Promise.resolve()

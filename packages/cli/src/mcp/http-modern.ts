@@ -120,8 +120,8 @@ export function createModernHttp(
       }
       if (body === undefined) {
         rpcError(res, 400, body, {
-          code: -32700,
-          message: 'Parse error: the request body is not valid JSON',
+          code: -32602,
+          message: 'Invalid params: the request body is missing or invalid JSON',
         })
         return
       }

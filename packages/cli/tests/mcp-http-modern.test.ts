@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { Server as NetServer } from 'node:net'
 import { join, resolve } from 'node:path'
 import type {
   CallToolResult,
@@ -12,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { withInertHeaders } from '../src/dom'
 import { startHttp, type HttpHandle } from '../src/mcp/http'
 import { MCP_SKILL_FILES } from '../src/mcp/skill-content'
+import { trackBackgroundJob } from '../src/pdf-jobs'
 import { tempDir } from './helpers'
 
 const { reportCapabilities } = vi.hoisted(() => ({
@@ -289,19 +291,30 @@ describe('CLI loopback HTTP protocol negotiation', () => {
     const unknown = await modern(handle, 'missing/method')
     expect(unknown.response.status).toBe(404)
     expect(unknown.reply.error?.code).toBe(-32601)
-    const malformed = await fetch(handle.url + '/mcp', {
+    for (const body of [undefined, '{']) {
+      const malformed = await fetch(handle.url + '/mcp', {
+        method: 'POST',
+        headers: {
+          ...bearer,
+          accept,
+          'content-type': 'application/json',
+          'mcp-protocol-version': MODERN,
+          'mcp-method': 'tools/list',
+          'mcp-session-id': session,
+        },
+        body,
+      })
+      expect(malformed.status).toBe(400)
+      expect(await malformed.json()).toMatchObject({ error: { code: -32602 } })
+    }
+
+    const malformedLegacy = await fetch(handle.url + '/mcp', {
       method: 'POST',
-      headers: {
-        ...bearer,
-        accept,
-        'content-type': 'application/json',
-        'mcp-protocol-version': MODERN,
-        'mcp-method': 'tools/list',
-      },
+      headers: { ...rpcParams(session), 'content-type': 'application/json' },
       body: '{',
     })
-    expect(malformed.status).toBe(400)
-    expect(await malformed.json()).toMatchObject({ error: { code: -32700 } })
+    expect(malformedLegacy.status).toBe(500)
+    expect(await malformedLegacy.json()).toEqual({ error: 'internal error' })
 
     for (const [method, headers] of [
       ['server/discover', bearer],
@@ -521,6 +534,76 @@ it('releases header preservation after closed listeners and failed binds', async
     expect(globalThis.Headers).toBe(original)
   } finally {
     await Promise.all(listeners.map((listener) => listener.close()))
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+it.each([false, true])(
+  'waits to bind until an existing header mask settles (import failed: %s)',
+  async (shouldReject) => {
+    const dir = tempDir()
+    const options = fixtureOptions(dir)
+    const original = globalThis.Headers
+    const failure = new Error('fixture DOM import refused')
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const loading = withInertHeaders(async () => {
+      await pending
+      if (shouldReject) throw failure
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    )
+    const listen = vi.spyOn(NetServer.prototype, 'listen')
+    const starting = startHttp(options)
+    const subsequent = withInertHeaders(async () => globalThis.Headers)
+    try {
+      expect(globalThis.Headers).not.toBe(original)
+      expect(listen).not.toHaveBeenCalled()
+      finish()
+      expect(await loading).toBe(shouldReject ? failure : undefined)
+      expect(await subsequent).toBe(original)
+      const handle = await starting
+      expect(globalThis.Headers).toBe(original)
+      const ready = await readResult(modern<DiscoverResult>(handle, 'server/discover'))
+      expect(ready.supportedVersions).toContain(MODERN)
+    } finally {
+      finish()
+      await loading
+      await (await starting.catch(() => undefined))?.close()
+      listen.mockRestore()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
+it('keeps jobs of an active listener running when another listener fails to bind', async () => {
+  const dir = tempDir()
+  const options = fixtureOptions(dir)
+  const active = await startHttp(options)
+  let finish!: () => void
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  const cancel = vi.fn(() => finish())
+  trackBackgroundJob({
+    handle: { cancel },
+    finished,
+    documentHash: 'fixture-background-job',
+  })
+  try {
+    await expect(startHttp({ ...options, port: active.port })).rejects.toHaveProperty(
+      'code',
+      'EADDRINUSE',
+    )
+    expect(cancel).not.toHaveBeenCalled()
+    await active.close()
+    expect(cancel).toHaveBeenCalledExactlyOnceWith('interrupted')
+  } finally {
+    finish()
+    await active.close()
     rmSync(dir, { recursive: true, force: true })
   }
 })
