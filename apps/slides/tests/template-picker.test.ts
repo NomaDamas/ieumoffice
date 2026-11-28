@@ -200,19 +200,21 @@ afterEach(() => {
 // ── gallery ──────────────────────────────────────────────────────────────
 
 describe('template gallery', () => {
-  it('lists the 12 built-in templates in catalog order, names as is, descriptions and brightness from the strings', async () => {
+  it('lists the built-in templates in catalog order and preserves localized legacy labels', async () => {
     const state = freshState()
     const root = mount(createElement(TemplateGallery, { state }), 'ko')
     await flush()
     const group = root.querySelector('.ai-tpl-group-builtin')!
     expect(group.textContent).toContain(str('ko', 'aiTplSectionBuiltin'))
     const cards = builtinCards(root)
-    expect(TEMPLATES).toHaveLength(12)
+    expect(TEMPLATES).toHaveLength(72)
     expect(cards.map((c) => c.dataset.templateId)).toEqual(TEMPLATES.map((t) => t.id))
     cards.forEach((card, i) => {
       const tpl = TEMPLATES[i]!
       expect(card.querySelector('.ai-tpl-card-name')!.textContent).toBe(tpl.name)
-      expect(card.querySelector('.ai-tpl-card-desc')!.textContent).toBe(str('ko', descKey(tpl.id)))
+      const key = descKey(tpl.id)
+      const description = Object.hasOwn(strings.zh, key) ? str('ko', key) : tpl.description
+      expect(card.querySelector('.ai-tpl-card-desc')!.textContent).toBe(description)
       expect(card.querySelector('.ai-tpl-card-scheme')!.textContent).toBe(
         str('ko', schemeKey(tpl.scheme)),
       )
@@ -255,8 +257,10 @@ describe('template gallery', () => {
       const labelled = card.getAttribute('aria-labelledby')!
       expect(document.getElementById(labelled)!.textContent).toBe(tpl.name)
       const described = card.getAttribute('aria-describedby')!.split(' ')
+      const key = descKey(tpl.id)
+      const description = Object.hasOwn(strings.zh, key) ? str('en', key) : tpl.description
       expect(described.map((id) => document.getElementById(id)!.textContent)).toEqual([
-        str('en', descKey(tpl.id)),
+        description,
         str('en', schemeKey(tpl.scheme)),
       ])
       expect(card.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe(
@@ -307,7 +311,7 @@ describe('template gallery', () => {
     clearTemplateCoverCache()
     mount(createElement(TemplateGallery, { state: freshState() }), 'ja')
     await flush()
-    expect(calls()).toHaveLength(12)
+    expect(calls()).toHaveLength(TEMPLATES.length)
     expect(new Set(calls().map(([, lang]) => lang))).toEqual(new Set(['en']))
 
     for (const lang of Object.keys(strings) as Lang[]) {
@@ -550,7 +554,7 @@ describe('in the AI panel', () => {
     expect(empty.textContent).toContain(str('en', 'aiEmptyGenTitle'))
     expect(empty.querySelectorAll('.ai-starter').length).toBeGreaterThan(0)
     expect(empty.querySelector('.ai-tpl-gallery')).not.toBeNull()
-    expect(builtinCards(empty)).toHaveLength(12)
+    expect(builtinCards(empty)).toHaveLength(TEMPLATES.length)
     // the selection display sits in the composer, above the input
     const composer = root.querySelector('.ai-composer')!
     expect(chip(composer)!.textContent).toBe(str('en', 'aiTplChipPick'))
