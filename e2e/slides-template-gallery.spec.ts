@@ -17,27 +17,35 @@ const ADD_SLIDE = process.platform === 'darwin' ? 'Meta+m' : 'Control+m'
 const PREVIEW_CHANNEL = 'slides:template-preview-render'
 
 type Request = [id: string, lang: string, role: string]
+type PreviewFailure = [id: string, role: string]
 type ProbeEvent = Request | 'send'
 
-async function observeGallery(app: ElectronApplication, log: string, failOnce?: [string, string]) {
+async function observeGallery(
+  app: ElectronApplication,
+  log: string,
+  failOnce: PreviewFailure[] = [],
+) {
   await writeFile(log, '')
   await app.evaluate(
     ({ ipcMain }, { channel, logPath, fail }) => {
       type Handler = (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => unknown
       // Electron has no public getter for registered handlers. Forward the real request
-      // after observing it, except for the one failure used to exercise Retry.
+      // after observing it, except for the failures used to exercise Retry.
       const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })
         ._invokeHandlers
       const preview = handlers?.get(channel)
       if (!preview) throw new Error('The local slide preview channel is missing')
       const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs')
       const record = (event: ProbeEvent) => fs.appendFileSync(logPath, JSON.stringify(event) + '\n')
-      let remainingFailure = fail
+      const remainingFailures = [...fail]
       ipcMain.removeHandler(channel)
       ipcMain.handle(channel, (event, id: string, lang: string, role: string) => {
         record([id, lang, role])
-        if (remainingFailure?.[0] === id && remainingFailure?.[1] === role) {
-          remainingFailure = undefined
+        const failureIndex = remainingFailures.findIndex(
+          ([failedId, failedRole]) => failedId === id && failedRole === role,
+        )
+        if (failureIndex >= 0) {
+          remainingFailures.splice(failureIndex, 1)
           return null
         }
         return preview(event, id, lang, role)
@@ -108,7 +116,10 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     )
     const page = await waitForPageWithUrl(app, '://slides/')
     const log = testInfo.outputPath('gallery-ipc.ndjson')
-    await observeGallery(app, log, [PRISMATIC, 'analysis'])
+    await observeGallery(app, log, [
+      ['blue-professional', 'cover'],
+      [PRISMATIC, 'analysis'],
+    ])
     const browse = page.locator('[data-template-browse]')
     await expect(browse).toBeVisible()
     await browse.click()
@@ -134,6 +145,14 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     expect(
       new Set(initial.filter(([, , role]) => role === 'cover').map(([id]) => id)).size,
     ).toBeLessThan(72)
+    const failedCard = dialog.locator('[data-template-id="blue-professional"]').locator('..')
+    await failedCard.getByRole('button', { name: '다시 시도' }).click()
+    await expect(failedCard.locator('canvas')).toBeVisible()
+    expect(
+      (await probe(log)).requests.filter(
+        ([id, , role]) => id === 'blue-professional' && role === 'cover',
+      ),
+    ).toHaveLength(2)
     await page.screenshot({ path: testInfo.outputPath('gallery-ko-wide.png') })
 
     const report = dialog.locator('[data-template-filter="report"]')
