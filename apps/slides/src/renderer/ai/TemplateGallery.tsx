@@ -531,6 +531,9 @@ export function TemplateGallery({
         className="ai-tpl-dialog"
         aria-busy={saving || undefined}
         onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') event.stopPropagation()
+        }}
         onKeyDownCapture={(event) => {
           if (event.key !== 'Tab') return
           if (saving) {

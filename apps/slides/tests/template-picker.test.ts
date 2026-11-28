@@ -556,6 +556,24 @@ describe('AI panel template entry points', () => {
     expect(fake.api.setTemplateSelection).not.toHaveBeenCalled()
   })
 
+  it('keeps gallery keyboard events out of the deck shortcuts while Escape closes the dialog', async () => {
+    const root = mount(createElement(AiPanel, panelProps({ deckEmpty: false })))
+    await flush()
+    await click(chip(root))
+    const active = builtinCards(gallery()!)[0]!
+    active.focus()
+    const shortcuts = vi.fn()
+    window.addEventListener('keydown', shortcuts)
+    try {
+      await key(active, 'Delete')
+      expect(shortcuts).not.toHaveBeenCalled()
+      await key(active, 'Escape')
+      expect(gallery()).toBeNull()
+    } finally {
+      window.removeEventListener('keydown', shortcuts)
+    }
+  })
+
   it('applies from the chip, returns to the same draft and attachment, and does not edit the deck', async () => {
     const pickAttachments = vi.fn(async () => ({
       accepted: [{ path: 'F:/test/notes.txt', name: 'notes.txt', ext: 'txt', sizeBytes: 6 }],
