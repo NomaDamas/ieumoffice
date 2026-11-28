@@ -240,9 +240,18 @@ async function stdioSmoke(run, cwd) {
     legacy.notify('notifications/initialized')
     const guide = await rpc('resources/read', { uri: 'ieumoffice://guide/hwp' })
     assert.match(guide.contents[0].text, /replace_text/)
+    await verifyLegacyRead(rpc, join(cwd, 'fixture.hwpx'))
+    console.log('Packaged legacy stdio: guide, tool list and HWPX read')
   } finally {
     await legacy.close()
   }
+}
+
+async function verifyLegacyRead(rpc, file) {
+  const listed = await rpc('tools/list')
+  assert.ok(listed.tools.some(({ name }) => name === 'hwp_read'))
+  const read = await tool(rpc, 'hwp_read', { file })
+  assert.match(read.envelope.detail.text, /MCP fixture repaired paragraph/)
 }
 
 async function editHwpx(rpc, cwd) {
@@ -368,6 +377,18 @@ function httpClient(origin, token) {
         },
       }
     },
+    async upload(filename, bytes) {
+      const response = await fetch(origin + '/files/' + filename, {
+        method: 'PUT',
+        headers: auth,
+        body: bytes,
+        signal: AbortSignal.timeout(TIMEOUT),
+        redirect: 'error',
+      })
+      assert.equal(response.status, 201)
+      const { url } = await response.json()
+      return loopbackUrl(origin, url).href
+    },
     async download(location) {
       const response = await fetch(loopbackUrl(origin, location), {
         headers: auth,
@@ -380,7 +401,7 @@ function httpClient(origin, token) {
   }
 }
 
-async function httpSmoke(run, preload) {
+async function httpSmoke(run, preload, cwd) {
   const token = randomBytes(24).toString('hex')
   const server = run(['--http', '0', '--host', '127.0.0.1', '--token', token], preload)
   try {
@@ -393,6 +414,8 @@ async function httpSmoke(run, preload) {
       await verifySkills(client.modern)
       const guide = await legacy.request('resources/read', { uri: 'ieumoffice://guide/hwp' })
       assert.match(guide.contents[0].text, /replace_text/)
+      const file = await client.upload('fixture.hwpx', await readFile(join(cwd, 'fixture.hwpx')))
+      await verifyLegacyRead(legacy.request, file)
     } finally {
       await legacy.close()
     }
@@ -452,7 +475,7 @@ async function httpSmoke(run, preload) {
     const read = await tool(client.modern, 'slides_read', { file })
     assert.match(JSON.stringify(read.envelope.detail), /Packaged MCP presentation/)
     console.log(
-      'Loopback HTTP: legacy session, modern skills, staged PPTX, download, render, audit and read',
+      'Loopback HTTP: legacy guide, tool list and HWPX read, modern skills, staged PPTX, download, render, audit and read',
     )
   } finally {
     await server.close()
@@ -498,7 +521,7 @@ async function main(argv) {
     )
     const run = (args, setup) => start(binary, bundle, cwd, args, setup)
     await stdioSmoke(run, cwd)
-    await httpSmoke(run, preload)
+    await httpSmoke(run, preload, cwd)
   } finally {
     assert.equal(await realpath(cwd), cwd, 'Fixture directory changed during the test')
     await rm(cwd, { recursive: true, force: true })
