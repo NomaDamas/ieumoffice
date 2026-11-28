@@ -163,6 +163,43 @@ describe('native page effects', () => {
     }
   })
 
+  it.each([{ effects: 'invalid-outer-shadow' }, { effects: null }, { effects: [] }])(
+    'warns and keeps the shape when its effects container is malformed ($effects)',
+    ({ effects }) => {
+      const parsed = parsePageSpecObject({ elements: [{ ...box, effects }] })
+      if (!parsed.ok) throw new Error(parsed.error)
+      expect(parsed.warnings).toEqual(['element 0 effects: invalid optional effect, dropped'])
+      expect(parsed.spec.elements[0]).toMatchObject({ type: 'shape', fill: '#FEDCBA' })
+      expect(parsed.spec.elements[0]).not.toHaveProperty('effects')
+    },
+  )
+
+  it('keeps an editable labeled shape when its optional fill is malformed', async () => {
+    const paragraphs = [{ runs: [{ text: 'Route label', color: '#112233' }] }]
+    const parsed = parsePageSpecObject({
+      elements: [
+        { ...box, geometry, paragraphs, fill: { ...linear, stops: [linear.stops[0]] } },
+        { ...box, x: 500, paragraphs, fill: undefined },
+      ],
+    })
+    if (!parsed.ok) throw new Error(parsed.error)
+    expect(parsed.warnings).toEqual([
+      'element 0 fill: invalid optional effect, dropped',
+      'element 1: shape without fill or stroke, dropped',
+    ])
+    expect(parsed.spec.elements).toHaveLength(1)
+    expect(parsed.spec.elements[0]).toMatchObject({ type: 'shape', geometry, paragraphs })
+    expect(parsed.spec.elements[0]).not.toHaveProperty('fill')
+    const { bytes } = await buildPagePptx(parsed.spec, { fetchImage: async () => null })
+    const slide = (await openPptx(bytes)).deck.slides[0]!
+    expect(slide.elements).toHaveLength(1)
+    expect(slide.elements[0]).toMatchObject({
+      type: 'shape',
+      customGeometry: expect.anything(),
+      text: { paragraphs: [{ runs: [{ text: 'Route label', color: '#112233' }] }] },
+    })
+  })
+
   it('keeps legitimate style when invalid optional effects are discarded', () => {
     const parsed = parsePageSpecObject({
       background: { ...linear, stops: [...linear.stops].reverse() },

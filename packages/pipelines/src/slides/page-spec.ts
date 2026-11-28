@@ -363,15 +363,15 @@ export function parsePageSpecObject(
         warnings.push(`element ${i}: unknown shape "${shape}", using rect`)
         shape = 'rect'
       }
-      const fill =
-        typeof el.fill === 'object' && el.fill !== null
-          ? effect(
-              el.fill,
-              (value) =>
-                parseLinearGradient(value) ?? parsePathGradient(value) ?? parsePattern(value),
-              `element ${i} fill`,
-            )
-          : normColor(el.fill)
+      const hasOptionalFill = typeof el.fill === 'object' && el.fill !== null
+      const fill = hasOptionalFill
+        ? effect(
+            el.fill,
+            (value) =>
+              parseLinearGradient(value) ?? parsePathGradient(value) ?? parsePattern(value),
+            `element ${i} fill`,
+          )
+        : normColor(el.fill)
       const strokeRec = asRecord(el.stroke)
       const strokeColor = normColor(strokeRec.color)
       const strokeWidth = num(strokeRec.widthPt)
@@ -394,19 +394,28 @@ export function parsePageSpecObject(
         : undefined
       const rotationDeg = effect(el.rotationDeg, parseAngle, `element ${i} rotation`)
       const geometry = effect(el.geometry, parseGeometry, `element ${i} geometry`)
-      const shapeEffects = asRecord(el.effects)
+      const shapeEffects = effect(
+        el.effects,
+        (value) =>
+          value !== null && typeof value === 'object' && !Array.isArray(value)
+            ? asRecord(value)
+            : undefined,
+        `element ${i} effects`,
+      )
       const outerShadow = effect(
-        shapeEffects.outerShadow,
+        shapeEffects?.outerShadow,
         parseOuterShadow,
         `element ${i} outer shadow`,
       )
-      const glow = effect(shapeEffects.glow, parseGlow, `element ${i} glow`)
+      const glow = effect(shapeEffects?.glow, parseGlow, `element ${i} glow`)
       const isLine = shape === 'line' || shape === 'lineArrow'
-      if (!fill && !stroke && !isLine) {
+      const paragraphs = parseParagraphs(el.paragraphs, i)
+      const hasText = paragraphs.some((p) => p.runs.some((r) => r.text.trim()))
+      // A bad optional fill must not remove the label from an otherwise usable shape.
+      if (!fill && !stroke && !isLine && !(hasOptionalFill && hasText)) {
         warnings.push(`element ${i}: shape without fill or stroke, dropped`)
         continue
       }
-      const paragraphs = parseParagraphs(el.paragraphs, i)
       const valign = el.valign
       keep(
         {
@@ -420,7 +429,7 @@ export function parsePageSpecObject(
           ...(outerShadow || glow
             ? { effects: { ...(outerShadow ? { outerShadow } : {}), ...(glow ? { glow } : {}) } }
             : {}),
-          ...(paragraphs.some((p) => p.runs.some((r) => r.text.trim())) ? { paragraphs } : {}),
+          ...(hasText ? { paragraphs } : {}),
           ...(valign === 'top' || valign === 'middle' || valign === 'bottom' ? { valign } : {}),
           ...(el.flipH === true ? { flipH: true } : {}),
           ...(el.flipV === true ? { flipV: true } : {}),

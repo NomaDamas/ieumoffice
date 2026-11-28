@@ -7,7 +7,7 @@
 import type { OutlineIssue, OutlinePage } from './outline'
 import { PLACEHOLDER } from './outline'
 import type { PageSpec } from './page-spec'
-import type { SpecFill, SpecLinearGradient } from './page-effects'
+import type { SpecFill, SpecLinearGradient, SpecPathGradient } from './page-effects'
 import type { SlideTemplateEffect } from './templates/contract'
 
 export function pageText(spec: PageSpec): string {
@@ -19,52 +19,91 @@ export function pageText(spec: PageSpec): string {
   return parts.join('\n')
 }
 
+function hasPaint(color: string | undefined): boolean {
+  return !!color && !(color.length === 9 && color.endsWith('00'))
+}
+
+function colorKey(color: string): string {
+  if (!hasPaint(color)) return '#00000000'
+  return color.length === 7 ? color.toUpperCase() + 'FF' : color.toUpperCase()
+}
+
 function pageAppearance(spec: PageSpec): { colors: string[]; effects: Set<SlideTemplateEffect> } {
   const colors = new Set<string>()
   const effects = new Set<SlideTemplateEffect>()
-  function addColor(color: string | undefined) {
+  function addColor(color: string | undefined, visible = hasPaint(color)) {
     if (!color) return
     colors.add(rgb(color))
-    if (color.length === 9 && color.slice(-2).toUpperCase() !== 'FF') effects.add('alpha')
+    if (visible && color.length === 9 && color.slice(-2).toUpperCase() !== 'FF')
+      effects.add('alpha')
   }
-  function addGradient(gradient: SpecLinearGradient, effect: SlideTemplateEffect) {
-    effects.add(effect)
-    for (const stop of gradient.stops) addColor(stop.color)
+  function addGradient(
+    gradient: SpecLinearGradient | SpecPathGradient,
+    effect: SlideTemplateEffect,
+    used = true,
+  ): boolean {
+    const first = colorKey(gradient.stops[0]!.color)
+    const visible = used && gradient.stops.some((stop) => hasPaint(stop.color))
+    if (visible && gradient.stops.some((stop) => colorKey(stop.color) !== first))
+      effects.add(effect)
+    for (const stop of gradient.stops) addColor(stop.color, visible)
+    return visible
   }
-  function addFill(fill: SpecFill | undefined) {
+  function addFill(fill: SpecFill | undefined): boolean {
     if (!fill || typeof fill === 'string') {
       addColor(fill)
-    } else if (fill.kind === 'pattern') {
-      effects.add('pattern')
-      addColor(fill.foreground)
-      addColor(fill.background)
-    } else {
-      effects.add('gradient-fill')
-      for (const stop of fill.stops) addColor(stop.color)
+      return hasPaint(fill)
     }
+    if (fill.kind !== 'pattern') return addGradient(fill, 'gradient-fill')
+    const { foreground, background } = fill
+    const visible = hasPaint(foreground) || hasPaint(background)
+    if (visible && colorKey(foreground) !== colorKey(background)) effects.add('pattern')
+    addColor(foreground, visible)
+    addColor(background, visible)
+    return visible
   }
   addFill(spec.background)
   for (const el of spec.elements) {
     if (el.type === 'image') continue
     if (el.type === 'shape') {
-      addFill(el.fill)
-      if (el.stroke?.gradient) addGradient(el.stroke.gradient, 'gradient-stroke')
-      else addColor(el.stroke?.color)
-      if (el.stroke?.dash && el.stroke.dash !== 'solid') effects.add('dash')
-      if (el.rotationDeg && el.rotationDeg % 360 !== 0) effects.add('rotation')
-      if (el.geometry) effects.add('geometry')
-      if (el.effects?.outerShadow) {
-        effects.add('outer-shadow')
-        addColor(el.effects.outerShadow.color)
+      const fillPaints = addFill(el.fill)
+      const { stroke } = el
+      const strokePaints = stroke?.gradient
+        ? addGradient(stroke.gradient, 'gradient-stroke')
+        : hasPaint(stroke?.color)
+      if (!stroke?.gradient) addColor(stroke?.color)
+      if (strokePaints && stroke?.dash && stroke.dash !== 'solid') effects.add('dash')
+      const rotates = Math.round((el.rotationDeg ?? 0) * 60000) % 21600000 !== 0
+      if (
+        rotates &&
+        (fillPaints ||
+          strokePaints ||
+          el.paragraphs?.some((p) => p.runs.some((r) => r.text.trim())))
+      ) {
+        effects.add('rotation')
       }
-      if (el.effects?.glow) {
-        effects.add('glow')
-        addColor(el.effects.glow.color)
+      if (
+        (fillPaints || strokePaints) &&
+        el.geometry?.commands.some(({ op }) => op === 'L' || op === 'C' || op === 'Q')
+      ) {
+        effects.add('geometry')
+      }
+      const shadow = el.effects?.outerShadow
+      if (shadow) {
+        const visible = hasPaint(shadow.color) && (shadow.blurPx > 0 || shadow.distancePx > 0)
+        if (visible) effects.add('outer-shadow')
+        addColor(shadow.color, visible)
+      }
+      const glow = el.effects?.glow
+      if (glow) {
+        const visible = hasPaint(glow.color) && glow.radiusPx > 0
+        if (visible) effects.add('glow')
+        addColor(glow.color, visible)
       }
     }
     for (const p of el.paragraphs ?? []) {
       for (const r of p.runs) {
-        if (r.gradient) addGradient(r.gradient, 'gradient-text')
+        if (r.gradient) addGradient(r.gradient, 'gradient-text', !!r.text.trim())
         else addColor(r.color)
       }
     }

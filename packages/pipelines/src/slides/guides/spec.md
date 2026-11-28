@@ -115,7 +115,7 @@ Each effect is optional. Keep the page within the canvas after rotation, and use
 - Optional shape `effects` can contain `outerShadow: {"color":"#00000080","blurPx":8,"distancePx":12,"angleDeg":45}` and `glow: {"color":"#34567880","radiusPx":6}`. Lengths are 0–128 px, and the shadow angle is -360 to 360 degrees.
 - Optional run `gradient` overrides its solid `color` with a linear gradient. Fill, stroke, gradient-stop, outer-shadow, and glow colors accept `#RRGGBBAA`. Keep a plain run color in `#RRGGBB`.
 
-Invalid optional effects are omitted with a validation warning. All effect colors, including the two pattern colors and gradient stops, are counted in the palette by RGB.
+Invalid optional effects are omitted with a validation warning. If an invalid optional fill was the only paint on a shape with readable text, the shape and its text still land. All effect colors, including the two pattern colors and gradient stops, are counted in the palette by RGB.
 
 ## Validation
 

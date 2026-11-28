@@ -547,3 +547,33 @@ describe('validateSlideTemplate: effects and gallery roles', () => {
     )
   })
 })
+
+describe('validateSlideTemplate: visible effects', () => {
+  it.each([
+    {
+      glow: { color: '#00000080', radiusPx: 0 },
+      outerShadow: { color: '#00000000', blurPx: 8, distancePx: 7, angleDeg: 45 },
+    },
+    {
+      glow: { color: '#00000000', radiusPx: 8 },
+      outerShadow: { color: '#00000080', blurPx: 0, distancePx: 0, angleDeg: 45 },
+    },
+  ])('does not count non-visible glow or shadow as represented effects', async (effects) => {
+    const template = withCovers((sample) => {
+      const element = sample.elements[0]!
+      if (element.type !== 'shape') throw new Error('fixture must start with a shape')
+      element.effects = effects
+    })
+    const problems = await validateSlideTemplate({
+      ...template,
+      effects: ['glow', 'outer-shadow', 'alpha'],
+    })
+    expect(problems).toEqual(
+      ['glow', 'outer-shadow', 'alpha'].map((effect) => ({
+        code: 'sample_effect',
+        where: 'effects',
+        message: `declared ${effect} is not shown in any sample`,
+      })),
+    )
+  })
+})
