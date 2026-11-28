@@ -14,6 +14,7 @@ import {
   formatDeckStructurePromptNote,
   listSlideTemplates,
   type SlideDeckStructure,
+  type SlideTemplateEffect,
 } from '@genoffice/pipelines/slides/templates'
 import {
   REPLY_COMMENT_TOOL,
@@ -192,6 +193,7 @@ export interface DeckAccess {
     skeleton?: string
     /** The style is a built-in design template, or a style saved from one: its devices override the ban rules they collide with */
     templateDevices?: boolean
+    templateEffects?: readonly SlideTemplateEffect[]
     /** Settings › General fonts, present only when they apply to this deck (default-fonts.ts) */
     defaultFonts?: SlidesAiFontRoles
     signal?: AbortSignal
@@ -1978,6 +1980,9 @@ async function executeTool(
       // otherwise the last style this window generated with.
       const selected = await selectedTemplateOf(access)
       const regenBasedOn = selected ? selected.basedOn : state?.lastStyleBasedOn
+      const regenEffects = selected?.basedOn
+        ? builtinTemplateById(selected.basedOn)?.effects
+        : undefined
       // Settings › General fonts as in generate_deck, judged on the pages the redo keeps
       const regenSettingFonts =
         !selected && access.getAiDefaultFonts
@@ -2005,6 +2010,7 @@ async function executeTool(
         canvasW: 1280,
         canvasH: 720,
         ...(regenBasedOn ? { templateDevices: true } : {}),
+        ...(regenEffects?.length ? { templateEffects: regenEffects } : {}),
         ...(regenFonts ? { defaultFonts: regenFonts } : {}),
         // the run's signal: Stop ends the redo, and its two attempts share one context check
         ...(signal ? { signal } : {}),
@@ -2545,6 +2551,9 @@ async function executeTool(
           ? formatSkeletonForPrompt(templateSkeleton, skeletonRole(pageIndex - 1, total)) ||
             undefined
           : undefined
+        const effects = template?.basedOn
+          ? builtinTemplateById(template.basedOn)?.effects
+          : undefined
         const pageArgs = {
           pageIndex,
           totalPages: total,
@@ -2560,6 +2569,7 @@ async function executeTool(
           canvasH,
           ...(skeleton ? { skeleton } : {}),
           ...(template?.basedOn ? { templateDevices: true } : {}),
+          ...(effects?.length ? { templateEffects: effects } : {}),
           ...(defaultFonts ? { defaultFonts } : {}),
           ...(signal ? { signal } : {}),
         }

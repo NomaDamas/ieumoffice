@@ -7,6 +7,8 @@
 import type { OutlineIssue, OutlinePage } from './outline'
 import { PLACEHOLDER } from './outline'
 import type { PageSpec } from './page-spec'
+import type { SpecFill, SpecLinearGradient } from './page-effects'
+import type { SlideTemplateEffect } from './templates/contract'
 
 export function pageText(spec: PageSpec): string {
   const parts: string[] = []
@@ -17,22 +19,67 @@ export function pageText(spec: PageSpec): string {
   return parts.join('\n')
 }
 
-/** Every color a page paints with, as #RRGGBB (alpha dropped), in first-use order. */
-export function pageColors(spec: PageSpec): string[] {
-  const seen = new Set<string>()
-  const add = (c: string | undefined) => {
-    if (c) seen.add(rgb(c))
+function pageAppearance(spec: PageSpec): { colors: string[]; effects: Set<SlideTemplateEffect> } {
+  const colors = new Set<string>()
+  const effects = new Set<SlideTemplateEffect>()
+  function addColor(color: string | undefined) {
+    if (!color) return
+    colors.add(rgb(color))
+    if (color.length === 9 && color.slice(-2).toUpperCase() !== 'FF') effects.add('alpha')
   }
-  add(spec.background)
+  function addGradient(gradient: SpecLinearGradient, effect: SlideTemplateEffect) {
+    effects.add(effect)
+    for (const stop of gradient.stops) addColor(stop.color)
+  }
+  function addFill(fill: SpecFill | undefined) {
+    if (!fill || typeof fill === 'string') {
+      addColor(fill)
+    } else if (fill.kind === 'pattern') {
+      effects.add('pattern')
+      addColor(fill.foreground)
+      addColor(fill.background)
+    } else {
+      effects.add('gradient-fill')
+      for (const stop of fill.stops) addColor(stop.color)
+    }
+  }
+  addFill(spec.background)
   for (const el of spec.elements) {
     if (el.type === 'image') continue
     if (el.type === 'shape') {
-      add(el.fill)
-      add(el.stroke?.color)
+      addFill(el.fill)
+      if (el.stroke?.gradient) addGradient(el.stroke.gradient, 'gradient-stroke')
+      else addColor(el.stroke?.color)
+      if (el.stroke?.dash && el.stroke.dash !== 'solid') effects.add('dash')
+      if (el.rotationDeg && el.rotationDeg % 360 !== 0) effects.add('rotation')
+      if (el.geometry) effects.add('geometry')
+      if (el.effects?.outerShadow) {
+        effects.add('outer-shadow')
+        addColor(el.effects.outerShadow.color)
+      }
+      if (el.effects?.glow) {
+        effects.add('glow')
+        addColor(el.effects.glow.color)
+      }
     }
-    for (const p of el.paragraphs ?? []) for (const r of p.runs) add(r.color)
+    for (const p of el.paragraphs ?? []) {
+      for (const r of p.runs) {
+        if (r.gradient) addGradient(r.gradient, 'gradient-text')
+        else addColor(r.color)
+      }
+    }
   }
-  return [...seen]
+  return { colors: [...colors], effects }
+}
+
+/** Every color a page paints with, as #RRGGBB (alpha dropped), in first-use order. */
+export function pageColors(spec: PageSpec): string[] {
+  return pageAppearance(spec).colors
+}
+
+/** Effects with an actual visible representation in the authored page. */
+export function pageEffects(spec: PageSpec): Set<SlideTemplateEffect> {
+  return pageAppearance(spec).effects
 }
 
 function rgb(color: string): string {
