@@ -116,8 +116,9 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     )
     const page = await waitForPageWithUrl(app, '://slides/')
     const log = testInfo.outputPath('gallery-ipc.ndjson')
+    const failedCoverId = 'monochrome'
     await observeGallery(app, log, [
-      ['blue-professional', 'cover'],
+      [failedCoverId, 'cover'],
       [PRISMATIC, 'analysis'],
     ])
     const browse = page.locator('[data-template-browse]')
@@ -145,12 +146,12 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     expect(
       new Set(initial.filter(([, , role]) => role === 'cover').map(([id]) => id)).size,
     ).toBeLessThan(72)
-    const failedCard = dialog.locator('[data-template-id="blue-professional"]').locator('..')
+    const failedCard = dialog.locator(`[data-template-id="${failedCoverId}"]`).locator('..')
     await failedCard.getByRole('button', { name: '다시 시도' }).click()
     await expect(failedCard.locator('canvas')).toBeVisible()
     expect(
       (await probe(log)).requests.filter(
-        ([id, , role]) => id === 'blue-professional' && role === 'cover',
+        ([id, , role]) => id === failedCoverId && role === 'cover',
       ),
     ).toHaveLength(2)
     await page.screenshot({ path: testInfo.outputPath('gallery-ko-wide.png') })
