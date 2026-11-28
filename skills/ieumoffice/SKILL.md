@@ -2,7 +2,7 @@
 name: ieumoffice
 description: Create, convert, read, edit, and verify Office files locally with the ieumoffice CLI or MCP tools. Build Word reports, PowerPoint decks, Excel workbooks, Hangul HWP and HWPX documents, PDFs, diagrams, mind maps, and whiteboards. Use for document conversion, reading structured content, targeted edits that preserve formatting, and rendering or auditing output. Search, image, media, and web reads can use external services. AI reading and translation of PDFs and EPUBs only send content after approval.
 metadata:
-  version: 2.84.0
+  version: 2.84.1
   cli: '>=0.9.0'
 ---
 
@@ -67,7 +67,7 @@ Always add `--json` when a program reads the output: one JSON object on stdout, 
 
 - Tools mirror the commands one-to-one (`info`, `convert`, `create_docx` / `create_xlsx` / `create_pptx` / `create_pdf`, `docs_read` / `docs_apply` / `docs_check`, `sheet_read` / `sheet_apply` / `sheet_check`, `slides_read` / `slides_apply` / `slides_audit` / `slides_render` / `slides_check` / `slides_replace`, `render`, `guide`, `capabilities`, `search`, `read_url`, `image`, `media`, `open`, `selection`, `pdf_read`, `pdf_images`, `pdf_ai_read`, `pdf_translate`, `pdf_status`, `epub_translate`, `epub_status`); ops, cells, specs and Markdown go inline, results are the `--json` envelope (a `partial` batch is not `isError`, its first text block lists the lost ops), `open` and `selection` exist on stdio only.
 - Clients that support MCP Skills can load `ieumoffice-hwpx` or `ieumoffice-pptx` on the same connection. The installed skill also works for clients that use local skills.
-- `deck_start` / `deck_page` / `deck_build` / `deck_replace` build staged decks. On 2026-07-28 HTTP, give `deck_start` a work name and pass the returned `detail.deck` as `dir` to later stages. On older HTTP and stdio, `dir` is the deck folder. A short deck with concrete content is one `create_pptx` call. Use `output_url` for HTTP results.
+- `deck_start` / `deck_page` / `deck_build` / `deck_replace` build staged decks. On 2026-07-28 HTTP, give `deck_start` a work name and pass the returned `detail.deck` as `dir` to later stages. Keep the work number private. A client that meets the server's authentication requirements and knows the number can continue the work. On older HTTP and stdio, `dir` is the deck folder. A short deck with concrete content is one `create_pptx` call. Use `output_url` for HTTP results.
 - The op references are resources: `ieumoffice://guide/docs`, `…/sheets`, `…/slides`, `…/slides/design`, `…/slides/spec`, `…/slides/templates` and `…/slides/templates/<id>` (one per built-in template). The `guide` tool takes the template id as a third positional: `guide("slides", "templates", "<id>")`.
 - `ops`, `cells` and `data` carry the per-op schema of `guide <domain> --json` (one variant per op: `op`, fields, required); `mcp --compact-schemas` (or `GENOFFICE_MCP_COMPACT_SCHEMAS=1`) advertises plain arrays for clients with a small context budget.
 - `--http`: files travel with the calls (`PUT /files/<name>` uploads one and returns a URL, every path parameter also takes an http(s) URL, `out` omitted returns the file as a download URL).
