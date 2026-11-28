@@ -53,16 +53,14 @@ describe('legacy template gallery samples', () => {
     }
   })
 
-  it('renders every cover, body, and analysis sample with the original style', async () => {
-    for (const template of listSlideTemplates().slice(0, TEMPLATE_IDS.length)) {
-      const details = LEGACY_SLIDE_GALLERY[template.id]
-      expect(details, template.id).toBeDefined()
-      const supplemented = { ...template, ...details }
-      expect(supplemented.sampleCover).toBe(template.sampleCover)
-      expect(supplemented.styleSheet).toBe(template.styleSheet)
-      const issues = await validateSlideTemplate(supplemented)
-      expect(issues, template.id).toEqual([])
-    }
+  it.each(TEMPLATE_IDS)('renders each sample with the original %s style', async (id) => {
+    const template = listSlideTemplates().find((entry) => entry.id === id)!
+    const details = LEGACY_SLIDE_GALLERY[id]
+    expect(details, id).toBeDefined()
+    const supplemented = { ...template, ...details }
+    expect(supplemented.sampleCover).toBe(template.sampleCover)
+    expect(supplemented.styleSheet).toBe(template.styleSheet)
+    expect(await validateSlideTemplate(supplemented), id).toEqual([])
   })
 
   it('pairs layouts between languages and varies the content geometry across templates', () => {
