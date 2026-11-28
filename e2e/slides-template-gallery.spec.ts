@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import type { TemplateSelection } from '../apps/slides/src/shared/template-selection'
-import { launchShell, waitForPageWithUrl } from './helpers'
+import { launchShell, stubAiReady, waitForPageWithUrl } from './helpers'
 
 const BUILTINS = '[data-template-id]'
 const PRECISION = 'design-diversity-ppt-consulting-precision-grid'
@@ -302,5 +302,221 @@ test('existing deck: dark narrow gallery uses English samples for Japanese UI an
     expect((await probe(log)).sends).toBe(0)
   } finally {
     await app.close()
+  }
+})
+
+const GENERATE_REQUEST = 'Generate the gallery fixture cover.'
+const REGENERATE_REQUEST = 'Regenerate the gallery fixture cover.'
+const GENERATED_TITLE = 'Generated gallery gradient'
+const REGENERATED_TITLE = 'Regenerated gallery gradient'
+
+type GenerationRequest = {
+  system?: string
+  messages: Array<{ role: string; text?: string }>
+  tools?: Array<{ name: string }>
+}
+
+async function scriptGeneration(app: ElectronApplication, log: string) {
+  await writeFile(log, '')
+  await stubAiReady(app)
+  await app.evaluate(
+    ({ ipcMain }, { logPath, requests, titles }) => {
+      const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs')
+      const colors = ['#54E8EE', '#E76EE7']
+      const angles = [35, 70]
+      const page = (index: number) => ({
+        background: '#0E111F',
+        elements: [
+          {
+            type: 'shape',
+            shape: 'rect',
+            x: 104,
+            y: 282,
+            w: 1050,
+            h: 290,
+            fill: '#16213D',
+            stroke: {
+              color: '#54E8EE',
+              widthPt: 18,
+              gradient: {
+                kind: 'linear',
+                angleDeg: angles[index],
+                stops: [
+                  { offset: 0, color: colors[index] },
+                  { offset: 1, color: '#2756C5' },
+                ],
+              },
+            },
+          },
+          {
+            type: 'text',
+            x: 104,
+            y: 115,
+            w: 1050,
+            h: 112,
+            paragraphs: [{ runs: [{ text: titles[index], sizePt: 43, color: '#FFFFFF' }] }],
+          },
+        ],
+      })
+      let child = 0
+      ipcMain.removeHandler('ai:stream-cancel')
+      ipcMain.handle('ai:stream-cancel', () => undefined)
+      ipcMain.removeHandler('ai:stream')
+      ipcMain.handle('ai:stream', (event, request: GenerationRequest & { requestId: string }) => {
+        const { system, messages, tools } = request
+        fs.appendFileSync(logPath, JSON.stringify({ system, messages, tools }) + '\n')
+        const send = (chunk: Record<string, unknown>) =>
+          event.sender.send('ai:stream-chunk', { requestId: request.requestId, ...chunk })
+        const last = messages.at(-1)?.text ?? ''
+        const intent = last.split(/\r?\n/, 1)[0]
+        if (intent === requests[0] && tools?.some(({ name }) => name === 'generate_deck')) {
+          send({
+            type: 'tool-call',
+            toolCall: {
+              id: 'gallery-generate',
+              name: 'generate_deck',
+              input: {
+                core_hook: 'A local gallery fixture',
+                style: 'Use the selected slide style.',
+                pages: [
+                  {
+                    title: titles[0],
+                    type: 'cover',
+                    brief: 'A cover with a gradient shape.',
+                    layout: 'typography',
+                  },
+                ],
+              },
+            },
+          })
+        } else if (
+          intent === requests[1] &&
+          tools?.some(({ name }) => name === 'regenerate_slide')
+        ) {
+          send({
+            type: 'tool-call',
+            toolCall: {
+              id: 'gallery-regenerate',
+              name: 'regenerate_slide',
+              input: {
+                slideIndex: 0,
+                title: titles[1],
+                brief: 'Replace the cover with another gradient shape.',
+                layout: 'typography',
+              },
+            },
+          })
+        } else if (!tools?.length && last.includes("Return only this page's spec JSON.")) {
+          const index = child++
+          if (index >= titles.length) {
+            send({ type: 'error', error: 'Unexpected additional fixture page request' })
+            return
+          }
+          send({ type: 'delta', text: JSON.stringify(page(index)) })
+        } else {
+          send({ type: 'delta', text: 'Local gallery fixture finished.' })
+        }
+        send({ type: 'done', stopReason: 'end_turn' })
+      })
+    },
+    {
+      logPath: log,
+      requests: [GENERATE_REQUEST, REGENERATE_REQUEST],
+      titles: [GENERATED_TITLE, REGENERATED_TITLE],
+    },
+  )
+}
+
+async function generationRequests(log: string): Promise<GenerationRequest[]> {
+  const lines = (await readFile(log, 'utf8')).split('\n')
+  lines.pop()
+  return lines.map((line) => JSON.parse(line) as GenerationRequest)
+}
+
+async function saveGradientCover(app: ElectronApplication, page: Page, path: string) {
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath })
+  }, path)
+  const result = await page.evaluate(() => {
+    const { slidesApi } = window as unknown as {
+      slidesApi: { saveAs(name: string): Promise<{ ok: boolean; path?: string }> }
+    }
+    return slidesApi.saveAs('Gallery fixture')
+  })
+  expect(result.ok).toBe(true)
+  const zip = await JSZip.loadAsync(await readFile(path))
+  const presentation = await zip.file('ppt/presentation.xml')!.async('string')
+  expect(presentation.match(/<p:sldId(?=[\s>])/g)).toHaveLength(1)
+  const slides = zip.file(/^ppt\/slides\/slide\d+\.xml$/)
+  expect(slides).toHaveLength(1)
+  return slides[0]!.async('string')
+}
+
+test('selected style reaches the real page writer for generation and regeneration', async () => {
+  const testInfo = test.info()
+  const launched = await launchShell({
+    onboardingSeen: true,
+    settings: { lang: 'en' },
+    recordVideo: false,
+    videoDir: 'slides-template-gradient-generation',
+  })
+  const { app } = launched
+  try {
+    await launched.page.evaluate(() =>
+      (window as unknown as { aiOffice: { newSlide(): Promise<void> } }).aiOffice.newSlide(),
+    )
+    const page = await waitForPageWithUrl(app, '://slides/')
+    const log = testInfo.outputPath('gallery-generation.ndjson')
+    await scriptGeneration(app, log)
+    await page.locator('[data-template-browse]').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('[data-template-search]').fill('Prismatic Dark')
+    await expect(dialog.locator('[data-preview-template]')).toHaveAttribute(
+      'data-preview-template',
+      PRISMATIC,
+    )
+    await dialog.locator('[data-template-apply]').click()
+    await expect(dialog).toBeHidden()
+    await expect(page.locator(CHIP)).toHaveText('Prismatic Dark')
+    expect(await generationRequests(log)).toEqual([])
+
+    const composer = page.locator(INPUT)
+    await composer.fill(GENERATE_REQUEST)
+    await composer.press('Enter')
+    await expect(page.getByText('Local gallery fixture finished.')).toHaveCount(1)
+    await expect(page.locator('.thumb')).toHaveCount(1)
+    const first = await saveGradientCover(app, page, testInfo.outputPath('generated.pptx'))
+    expect(first).toContain(GENERATED_TITLE)
+    expect(first).toMatch(
+      /<a:ln\b[^>]*><a:gradFill[^>]*>[\s\S]*?val="54E8EE"[\s\S]*?<a:lin ang="2100000"/,
+    )
+
+    await composer.fill(REGENERATE_REQUEST)
+    await composer.press('Enter')
+    await expect(page.getByText('Local gallery fixture finished.')).toHaveCount(2)
+    await expect(page.locator('.thumb')).toHaveCount(1)
+    const second = await saveGradientCover(app, page, testInfo.outputPath('regenerated.pptx'))
+    expect(second).toContain(REGENERATED_TITLE)
+    expect(second).not.toContain(GENERATED_TITLE)
+    expect(second).toMatch(
+      /<a:ln\b[^>]*><a:gradFill[^>]*>[\s\S]*?val="E76EE7"[\s\S]*?<a:lin ang="4200000"/,
+    )
+
+    const requests = await generationRequests(log)
+    const pageRequests = requests.filter(({ messages }) =>
+      messages.at(-1)?.text?.includes("Return only this page's spec JSON."),
+    )
+    expect(pageRequests).toHaveLength(2)
+    for (const [index, request] of pageRequests.entries()) {
+      expect(request.tools ?? []).toHaveLength(0)
+      expect(request.system).toContain('## Effects specified by the selected design')
+      expect(request.system).toContain('Linear gradient: {"kind":"linear","angleDeg":45,"stops":')
+      expect(request.system).toContain('Use a linear gradient in shape.stroke.gradient.')
+      expect(request.messages.at(-1)?.text).toContain([GENERATED_TITLE, REGENERATED_TITLE][index])
+    }
+    await expect(page.locator(CHIP)).toHaveText('Prismatic Dark')
+    await page.screenshot({ path: testInfo.outputPath('gallery-regenerated-slide.png') })
+  } finally {
+    await launched.app.close()
   }
 })
