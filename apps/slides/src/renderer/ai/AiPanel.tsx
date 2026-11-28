@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import {
   AiAttachMenu,
   AiAssistantBody,
@@ -97,8 +98,8 @@ import { createDeckContextGate } from './deck-context-gate'
 import { buildPageSystemPrompt } from './page-system-prompt'
 import { defaultFontsPageNote, defaultFontsStyleNote } from './default-fonts'
 import { slidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
-import { templateSelectionState } from './template-selection-state'
-import { TemplateStartGallery } from './TemplateGallery'
+import { createWindowTemplateSelectionState } from './template-selection-state'
+import { TemplateGallery, TemplateStartGallery } from './TemplateGallery'
 import { TemplatePicker } from './TemplatePicker'
 import { DeckOptionsBar } from './DeckOptionsBar'
 import { SPEAKER_NOTES_SEPARATE_DEFAULT } from './speaker-notes-option'
@@ -765,6 +766,19 @@ export function AiPanel({
   const logRef = useRef<HTMLDivElement>(null)
   const scrollBottom = useScrollToBottom(logRef)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const [templateSelection] = useState(createWindowTemplateSelectionState)
+  const [templateGallery, setTemplateGallery] = useState<{ initialTemplateId?: string } | null>(
+    null,
+  )
+  const [templateNotice, setTemplateNotice] = useState(false)
+  const focusInputAfterGallery = useRef(false)
+  const browseTemplates = (initialTemplateId?: string) => setTemplateGallery({ initialTemplateId })
+  useEffect(() => {
+    if (templateGallery === null && focusInputAfterGallery.current) {
+      focusInputAfterGallery.current = false
+      inputRef.current?.focus()
+    }
+  }, [templateGallery])
   /**
    * The `@` document list in the input attaches through the same route as the
    * buttons (merge is read when a pick lands, after it is declared below)
@@ -1009,8 +1023,8 @@ export function AiPanel({
   // The design template remembered for this document: read once per panel (the panel
   // resets by key with the document), so the model's context names it from the first run.
   useEffect(() => {
-    void templateSelectionState.refresh()
-  }, [])
+    void templateSelection.refresh()
+  }, [templateSelection])
 
   /** the path the deck had when the panel last looked: a new one is a save (as) */
   const savedPathRef = useRef(currentFilePath)
@@ -1797,7 +1811,7 @@ export function AiPanel({
         }
       },
       // The document's chosen design template and the requests added to it
-      templateSelection: templateSelectionState,
+      templateSelection,
       speakerNotesSeparate: () => speakerNotesSeparateRef.current,
       deckStructure: () => {
         if (skillsRef.current.chips.some((c) => c.template || c.templateMissing)) return undefined
@@ -2879,7 +2893,9 @@ export function AiPanel({
               ))}
             </div>
             <AiEmptyHints lang={lang} showSkill={Boolean(skills.composer)} showDocMention />
-            {deckEmpty && <TemplateStartGallery />}
+            {deckEmpty && (
+              <TemplateStartGallery state={templateSelection} onBrowse={browseTemplates} />
+            )}
           </div>
         )}
         {chat.map((entry, i) => {
@@ -3110,8 +3126,11 @@ export function AiPanel({
         {projectPanel.notices}
         <AiSubscriptionUsageLine usage={subscriptionUsage} lang={lang} />
         <TemplatePicker
-          deckEmpty={deckEmpty ?? false}
-          galleryShown={!!deckEmpty && chat.length === 0 && historicChat.length === 0}
+          state={templateSelection}
+          galleryOpen={templateGallery !== null}
+          appliesNotice={templateNotice}
+          onBrowse={browseTemplates}
+          onRemove={() => setTemplateNotice(false)}
         />
         <DeckOptionsBar
           lang={lang}
@@ -3325,6 +3344,20 @@ export function AiPanel({
           </div>
         )}
       </div>
+      {templateGallery &&
+        createPortal(
+          <TemplateGallery
+            state={templateSelection}
+            initialTemplateId={templateGallery.initialTemplateId}
+            onDismiss={() => setTemplateGallery(null)}
+            onPicked={(changed) => {
+              if (changed) setTemplateNotice(!deckEmpty)
+              focusInputAfterGallery.current = true
+              setTemplateGallery(null)
+            }}
+          />,
+          document.body,
+        )}
     </aside>
   )
 }
