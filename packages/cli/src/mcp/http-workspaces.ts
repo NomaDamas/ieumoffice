@@ -397,6 +397,9 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
       }
 
       const approvedJob = jobTool(name) && args.yes === true
+      const implicitSiblingOutput =
+        args.out === undefined &&
+        (name === 'convert' || name === 'pdf_translate' || name === 'epub_translate')
       const isStatus = name === 'epub_status' || name === 'pdf_status'
       let source: Source | undefined
 
@@ -423,9 +426,17 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
             })
           }
           reference = 'upload:' + id
-          if (key === 'file' && approvedJob) {
+          if (key === 'file' && (approvedJob || (implicitSiblingOutput && isInside(root, path)))) {
+            // Authorize only the source read while copying. Outputs belong to this request.
+            const original = realizedPath(path)
             const copy = join(directory.path, basename(path))
-            await copyFile(path, copy)
+            granted.add(original)
+            try {
+              assertAllowed(path, call.env, 'read')
+              await copyFile(path, copy)
+            } finally {
+              granted.delete(original)
+            }
             path = copy
           }
           granted.add(realizedPath(path))
