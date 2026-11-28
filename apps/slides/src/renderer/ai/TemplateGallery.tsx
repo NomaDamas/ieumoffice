@@ -51,16 +51,16 @@ function choiceKey(choice: Choice): string {
   return choice.kind + ':' + choice.key
 }
 
-function useSavedStyles(): SavedStyleEntry[] {
-  const [saved, setSaved] = useState<SavedStyleEntry[]>([])
+function useSavedStyles(): SavedStyleEntry[] | null {
+  const [saved, setSaved] = useState<SavedStyleEntry[] | null>(null)
   useEffect(() => {
     let live = true
     void (async () => {
       try {
         const list = await window.slidesApi.listStyleTemplates()
-        if (!live || !Array.isArray(list)) return
+        if (!live) return
         setSaved(
-          list
+          (Array.isArray(list) ? list : [])
             .filter((s) => s && typeof s.name === 'string' && s.name)
             .map((s) => ({
               name: s.name,
@@ -69,7 +69,7 @@ function useSavedStyles(): SavedStyleEntry[] {
             })),
         )
       } catch {
-        /* a stale preload or an unreadable folder: no saved group */
+        if (live) setSaved([])
       }
     })()
     return () => {
@@ -440,6 +440,7 @@ function resultsFor(
 export interface TemplateGalleryProps {
   state: TemplateSelectionState
   initialTemplateId?: string
+  selectionReady?: boolean
   onPicked?: (changed: boolean) => void
   onDismiss?: () => void
 }
@@ -447,6 +448,7 @@ export interface TemplateGalleryProps {
 export function TemplateGallery({
   state,
   initialTemplateId,
+  selectionReady = true,
   onPicked,
   onDismiss,
 }: TemplateGalleryProps) {
@@ -460,8 +462,8 @@ export function TemplateGallery({
   const coverLang = templateCoverLang(lang)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<GalleryFilter>('all')
-  const [choice, setChoice] = useState<Choice | null>(() =>
-    initialTemplateId ? { kind: 'builtin', key: initialTemplateId } : state.current(),
+  const [choice, setChoice] = useState<Choice | null | undefined>(() =>
+    initialTemplateId ? { kind: 'builtin', key: initialTemplateId } : undefined,
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
@@ -474,6 +476,33 @@ export function TemplateGallery({
     }
   }, [])
 
+  const dialogRef = dialogProps.ref
+  useEffect(() => {
+    const onTab = (event: KeyboardEvent) => {
+      const dialog = dialogRef.current
+      if (event.key !== 'Tab' || !dialog) return
+      if (saving) {
+        event.preventDefault()
+        return
+      }
+      const controls = dialog.querySelectorAll<HTMLElement>(':is(button, input):not(:disabled)')
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first)?.focus()
+      } else if (event.shiftKey && document.activeElement === first && last) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last && first) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', onTab, true)
+    return () => window.removeEventListener('keydown', onTab, true)
+  }, [dialogRef, saving])
+
   const candidates: Candidate[] = [
     ...listSlideTemplates().map((template) => ({
       kind: 'builtin' as const,
@@ -482,10 +511,20 @@ export function TemplateGallery({
       description: templateDescription(template, lang, t),
       template,
     })),
-    ...saved.map((entry) => ({ kind: 'saved' as const, key: entry.name, name: entry.name, entry })),
+    ...(saved ?? []).map((entry) => ({
+      kind: 'saved' as const,
+      key: entry.name,
+      name: entry.name,
+      entry,
+    })),
   ]
   const results = resultsFor(candidates, query, filter)
-  const selected = results.find((entry) => matchesChoice(entry, choice)) ?? results[0]
+  const wanted = choice === undefined ? selection : choice
+  const waitingForSaved = wanted?.kind === 'saved' && saved === null
+  const waitingForChoice = waitingForSaved || (!selectionReady && choice === undefined)
+  const selected = waitingForChoice
+    ? undefined
+    : (results.find((entry) => matchesChoice(entry, wanted)) ?? results[0])
   const builtinResults = results.filter((entry) => entry.kind === 'builtin')
   const savedResults = results.filter((entry) => entry.kind === 'saved')
 
@@ -504,7 +543,7 @@ export function TemplateGallery({
   }
 
   const apply = async () => {
-    if (!selected || busyRef.current) return
+    if (!selectionReady || !selected || busyRef.current) return
     const { kind, key } = selected
     const changed = !matchesChoice(state.current(), selected)
     busyRef.current = true
@@ -529,29 +568,11 @@ export function TemplateGallery({
       <div
         {...dialogProps}
         className="ai-tpl-dialog"
-        aria-busy={saving || undefined}
+        data-slide-template-gallery
+        aria-busy={saving || !selectionReady || waitingForSaved || undefined}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') event.stopPropagation()
-        }}
-        onKeyDownCapture={(event) => {
-          if (event.key !== 'Tab') return
-          if (saving) {
-            event.preventDefault()
-            return
-          }
-          const controls = event.currentTarget.querySelectorAll<HTMLElement>(
-            ':is(button, input):not(:disabled)',
-          )
-          const first = controls[0]
-          const last = controls[controls.length - 1]
-          if (event.shiftKey && document.activeElement === first && last) {
-            event.preventDefault()
-            last.focus()
-          } else if (!event.shiftKey && document.activeElement === last && first) {
-            event.preventDefault()
-            first.focus()
-          }
         }}
       >
         <header className="ai-tpl-dialog-header">
@@ -645,7 +666,7 @@ export function TemplateGallery({
                   </div>
                 </div>
               )}
-              {!selected && (
+              {results.length === 0 && (
                 <div className="ai-tpl-empty">
                   <p>{t('aiTplNoResults')}</p>
                   <button
@@ -696,7 +717,7 @@ export function TemplateGallery({
               type="button"
               className="ai-tpl-apply"
               data-template-apply
-              disabled={!selected || saving}
+              disabled={!selectionReady || !selected || saving}
               onClick={() => void apply()}
             >
               {saving ? t('aiTplApplying') : t('aiTplApply')}

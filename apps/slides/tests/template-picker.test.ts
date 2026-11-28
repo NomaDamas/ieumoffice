@@ -224,10 +224,10 @@ async function type(input: HTMLInputElement | HTMLTextAreaElement, value: string
   await flush()
 }
 
-async function key(el: Element, key: string, shiftKey = false) {
+async function key(el: Element, key: string, shiftKey = false, ctrlKey = false) {
   await act(async () => {
     el.dispatchEvent(
-      new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key, shiftKey, ctrlKey, bubbles: true, cancelable: true }),
     )
   })
   await flush()
@@ -366,6 +366,26 @@ describe('template gallery', () => {
     await click(savedCards(root)[0])
     await click(apply(root))
     expect(state.current()).toMatchObject({ kind: 'saved', key: name })
+  })
+
+  it('waits for a remembered saved style row before allowing confirmation', async () => {
+    const entry = { name: 'My pending style', topic: 'Quarterly numbers', createdAt: '' }
+    fake = installSlidesApi({ saved: [entry] })
+    const state = freshState()
+    await state.select('saved', entry.name)
+    let release = (_value: (typeof entry)[]) => {}
+    fake.api.listStyleTemplates.mockImplementation(
+      () => new Promise((resolve) => (release = resolve)),
+    )
+    const root = pickGallery(state)
+    await flush()
+    expect(apply(root)?.disabled).toBe(true)
+    expect(root.querySelector('.ai-tpl-detail')?.hasAttribute('data-preview-template')).toBe(false)
+    await act(async () => release([entry]))
+    await flush()
+    expect(focusedCandidate(root).dataset.previewKind).toBe('saved')
+    expect(focusedCandidate(root).dataset.previewTemplate).toBe(entry.name)
+    expect(apply(root)?.disabled).toBe(false)
   })
 
   it('requests only the current detail samples and visible covers in the sample language', async () => {
@@ -566,6 +586,8 @@ describe('AI panel template entry points', () => {
     window.addEventListener('keydown', shortcuts)
     try {
       await key(active, 'Delete')
+      await key(search(gallery()!), 'm', false, true)
+      await key(active, 'z', false, true)
       expect(shortcuts).not.toHaveBeenCalled()
       await key(active, 'Escape')
       expect(gallery()).toBeNull()
@@ -609,6 +631,60 @@ describe('AI panel template entry points', () => {
     await click(root.querySelector('[aria-label="' + str('en', 'aiTplChipRemove') + '"]'))
     expect(fake.stored()).toBeNull()
     expect(chip(root)!.textContent).toBe(str('en', 'aiTplChipPick'))
+  })
+
+  it.each([false, true])(
+    'hydrates an applied style without replacing a deliberate browse (%s)',
+    async (browse) => {
+      let release = (_value: TemplateSelection) => {}
+      fake.api.getTemplateSelection.mockImplementationOnce(
+        () => new Promise((resolve) => (release = resolve)),
+      )
+      const root = mount(createElement(AiPanel, panelProps({ deckEmpty: false })))
+      await flush()
+      const draft = root.querySelector<HTMLTextAreaElement>('[data-slides-ai-input]')!
+      await type(draft, 'Draft while loading')
+      await click(chip(root))
+      const modal = gallery()!
+      if (browse) await click(builtinCards(modal)[4])
+      expect(apply(modal)?.disabled).toBe(true)
+      if (!browse)
+        expect(modal.querySelector('.ai-tpl-detail')?.hasAttribute('data-preview-template')).toBe(
+          false,
+        )
+      await act(async () =>
+        release({
+          kind: 'builtin',
+          key: TEMPLATES[2]!.id,
+          adjustments: ['existing adjustment'],
+          updatedAt: 1,
+        }),
+      )
+      await flush()
+      expect(apply(modal)?.disabled).toBe(false)
+      expect(focusedCandidate(modal).dataset.previewTemplate).toBe(TEMPLATES[browse ? 4 : 2]!.id)
+      expect(chip(root)?.textContent).toBe(TEMPLATES[2]!.name)
+      expect(root.textContent).toContain(str('en', 'aiTplAdjustMark'))
+      expect(draft.value).toBe('Draft while loading')
+      expect(fake.api.setTemplateSelection).not.toHaveBeenCalled()
+      if (!browse) {
+        await click(apply(modal))
+        expect(fake.api.setTemplateSelection).not.toHaveBeenCalled()
+        expect(root.textContent).toContain(str('en', 'aiTplAdjustMark'))
+      }
+    },
+  )
+
+  it('returns a drifting keyboard focus to the modal', async () => {
+    const root = mount(createElement(AiPanel, panelProps({ deckEmpty: false })))
+    await flush()
+    const draft = root.querySelector<HTMLTextAreaElement>('[data-slides-ai-input]')!
+    await click(chip(root))
+    const modal = gallery()!
+    draft.focus()
+    expect(document.activeElement).toBe(draft)
+    await key(draft, 'Tab')
+    expect(document.activeElement).toBe(modal.querySelector('.ai-tpl-dialog-close'))
   })
 
   it('ignores a late confirmation from the previous document when the panel remounts', async () => {

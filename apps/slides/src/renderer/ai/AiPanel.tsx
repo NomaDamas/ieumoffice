@@ -767,6 +767,7 @@ export function AiPanel({
   const scrollBottom = useScrollToBottom(logRef)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [templateSelection] = useState(createWindowTemplateSelectionState)
+  const [templateSelectionReady, setTemplateSelectionReady] = useState(false)
   const [templateGallery, setTemplateGallery] = useState<{ initialTemplateId?: string } | null>(
     null,
   )
@@ -1023,7 +1024,13 @@ export function AiPanel({
   // The design template remembered for this document: read once per panel (the panel
   // resets by key with the document), so the model's context names it from the first run.
   useEffect(() => {
-    void templateSelection.refresh()
+    let live = true
+    void templateSelection.refresh().then(() => {
+      if (live) setTemplateSelectionReady(true)
+    })
+    return () => {
+      live = false
+    }
   }, [templateSelection])
 
   /** the path the deck had when the panel last looked: a new one is a save (as) */
@@ -3349,6 +3356,7 @@ export function AiPanel({
           <TemplateGallery
             state={templateSelection}
             initialTemplateId={templateGallery.initialTemplateId}
+            selectionReady={templateSelectionReady}
             onDismiss={() => setTemplateGallery(null)}
             onPicked={(changed) => {
               if (changed) setTemplateNotice(!deckEmpty)

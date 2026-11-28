@@ -1288,7 +1288,10 @@ export function App() {
 
   // Global shortcuts (keyboard-actions.ts): the handler reads the latest state via ctxRef, so attach once
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => handleGlobalKeydown(ctxRef.current, e)
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('[data-slide-template-gallery]')) return
+      handleGlobalKeydown(ctxRef.current, e)
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
