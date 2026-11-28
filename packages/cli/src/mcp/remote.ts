@@ -2,8 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { realizedPath, setMcpPathAccess } from '../fs'
 import { CliError, toJsonError, type JsonOk } from '../result'
-import { fetchToFile, isHttpUrl, mimeOf } from './files'
+import { fetchToFile, isHttpUrl, mimeOf, ownFileId } from './files'
 import type { McpContext, Outcome } from './run'
 import { PATH_KEYS, type ResolvedTool } from './tools'
 
@@ -30,8 +31,51 @@ export async function materializeInputs(
     if (typeof value !== 'string') continue
     if (ctx.fileInput) args[key] = await ctx.fileInput(value, key)
     else if (isHttpUrl(value)) {
-      args[key] = ctx.files?.resolveOwnUrl(value) ?? (await fetchToFile(value, ctx.scratchDir))
+      args[key] = await inputFile(value, ctx)
     }
+  }
+}
+
+async function inputFile(
+  value: string,
+  ctx: McpContext,
+  hold?: (path: string) => void,
+): Promise<string> {
+  const fileId = ownFileId(value, ctx.baseUrl)
+  if (!fileId || !ctx.files) return fetchToFile(value, ctx.scratchDir)
+  const stored = ctx.files.live(fileId)
+  if (!stored) throw new Error('the file URL has expired; upload the input again')
+  hold?.(stored.path)
+  return stored.path
+}
+
+/** Give one legacy tool call access to verified file URLs without changing its shared session. */
+export async function withLegacyHttpInputs<T>(
+  ctx: McpContext,
+  invoke: (call: McpContext) => Promise<T>,
+): Promise<T> {
+  if (ctx.mode !== 'http' || ctx.fileInput || !ctx.files) return invoke(ctx)
+  const files = ctx.files
+  const env = { ...ctx.env }
+  const granted = new Set<string>()
+  const releases: (() => void)[] = []
+  setMcpPathAccess(env, undefined, granted)
+  const call: McpContext = {
+    ...ctx,
+    env,
+    fileInput: (value) =>
+      isHttpUrl(value)
+        ? inputFile(value, ctx, (path) => {
+            granted.add(realizedPath(path))
+            releases.push(files.pin(path))
+          })
+        : Promise.resolve(value),
+  }
+  try {
+    return await invoke(call)
+  } finally {
+    granted.clear()
+    for (const release of releases) release()
   }
 }
 

@@ -1,16 +1,31 @@
-import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { documentHashOfFile, ResultStore } from '../../pdf-structure/src/store'
 import { assertAllowed } from '../src/fs'
-import { trackBackgroundJob } from '../src/pdf-jobs'
+import { observeDocumentRead, trackBackgroundJob } from '../src/pdf-jobs'
 import { FileStore } from '../src/mcp/files'
 import { createHttpWorkspaces } from '../src/mcp/http-workspaces'
-import { attachOutputs, materializeInputs } from '../src/mcp/remote'
+import { attachOutputs, materializeInputs, withLegacyHttpInputs } from '../src/mcp/remote'
 import type { McpContext, Outcome } from '../src/mcp/run'
 import type { ResolvedTool } from '../src/mcp/tools'
 
 vi.mock('../src/cli', () => ({}))
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  return { ...fs, lstatSync: vi.fn(fs.lstatSync) }
+})
 
 const BASE = 'http://localhost:3001'
 const FOLDER_LIMIT = 10
@@ -32,10 +47,12 @@ function outputLink(outcome: Outcome): string {
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => {
+  let reject!: (reason: Error) => void
+  const promise = new Promise<T>((done, fail) => {
     resolve = done
+    reject = fail
   })
-  return { promise, resolve }
+  return { promise, resolve, reject }
 }
 
 const inputTool = {
@@ -169,6 +186,28 @@ describe('modern HTTP workspaces', () => {
     })
     expect(linked.ok?.detail?.text).toBe('updated')
     expect(() => assertAllowed(builtPath, ctx.env, 'read')).toThrow()
+    let scopedEnv!: NodeJS.ProcessEnv
+    await withLegacyHttpInputs(ctx, async (legacy) => {
+      scopedEnv = legacy.env
+      const args = { file: link }
+      await materializeInputs(inputTool, args, legacy)
+      expect(args.file).toBe(builtPath)
+      expect(assertAllowed(args.file, legacy.env, 'read')).toBe(builtPath)
+      expect(() => assertAllowed(join(workspace, 'other.pptx'), legacy.env, 'read')).toThrow()
+    })
+    expect(() => assertAllowed(builtPath, scopedEnv, 'read')).toThrow()
+    expect(() => assertAllowed(builtPath, ctx.env, 'read')).toThrow()
+  })
+
+  it('redacts the workspace when path validation fails with an ordinary filesystem error', async () => {
+    const { id, workspace } = await start()
+    vi.mocked(lstatSync).mockImplementationOnce(() => {
+      throw new Error('filesystem error: ' + join(workspace, 'deck.pptx'))
+    })
+    const invoke = vi.fn(async () => good())
+    const denied = await call('deck_build', { dir: id, out: 'deck.pptx' }, invoke)
+    expect(denied.error?.message).toBe('filesystem error: deck.pptx')
+    expect(invoke).not.toHaveBeenCalled()
   })
 
   it('rejects unauthorized deck outputs but keeps the external URL policy for other tools', async () => {
@@ -260,7 +299,12 @@ describe('modern HTTP workspaces', () => {
         await materializeInputs(inputTool, args, callCtx)
         sourcePath = String(args.file)
         resultPath = join(dirname(sourcePath), 'translated.' + name.split('.').at(-1))
-        trackBackgroundJob({ handle: { cancel: () => {} }, finished: finished.promise })
+        trackBackgroundJob({
+          handle: { cancel: () => {} },
+          finished: finished.promise,
+          documentHash: await documentHashOfFile(sourcePath),
+          outputs: [resultPath],
+        })
         return good({ started: true })
       })
       vi.setSystemTime(1101)
@@ -274,6 +318,12 @@ describe('modern HTTP workspaces', () => {
           return good()
         }),
       ).rejects.toThrow('expired')
+      await expect(
+        withLegacyHttpInputs(ctx, async (callCtx) => {
+          const args = { file: source }
+          await materializeInputs(inputTool, args, callCtx)
+        }),
+      ).rejects.toThrow('expired')
       writeFileSync(resultPath, 'translated bytes')
       finished.resolve({ detail: { outputs: [resultPath] } })
       await finished.promise
@@ -281,6 +331,7 @@ describe('modern HTTP workspaces', () => {
       const statusResult = await call(statusTool, { file: source }, async (args, callCtx) => {
         await materializeInputs(inputTool, args, callCtx)
         expect(assertAllowed(String(args.file), callCtx.env, 'read')).toBe(sourcePath)
+        observeDocumentRead(await documentHashOfFile(String(args.file)))
         return good({ translations: [{ lang: 'en', job: { outputs: [resultPath] } }] })
       })
       const job = (
@@ -312,6 +363,84 @@ describe('modern HTTP workspaces', () => {
       ).rejects.toThrow('expired')
       expect(existsSync(sourcePath)).toBe(false)
       expect(existsSync(resultPath)).toBe(false)
+    },
+  )
+
+  it.each([
+    ['pdf_translate', 'pdf_status', 'report.pdf', 'md', { format: 'md,epub' }],
+    ['epub_translate', 'epub_status', 'report.epub', 'epub', { kind: 'both' }],
+  ])(
+    'publishes only files written by %s when a later output fails',
+    async (startTool, statusTool, name, extension, options) => {
+      const external = mkdtempSync(join(tmpdir(), 'ieum-output-test-'))
+      try {
+        ctx.env.GENOFFICE_ALLOWED_ROOTS += delimiter + external
+        ctx.env.GENOFFICE_USER_DATA = files.root
+        const input = files.uploadTarget(name)
+        writeFileSync(input, 'source bytes')
+        const file = files.urlFor(files.expose(input), BASE)
+        const out = join(external, 'translated')
+        const written = out + '.' + extension
+        const unrelated = join(external, 'unrelated.' + extension)
+        const finished = deferred<unknown>()
+        const recorded = [written, unrelated]
+        let hash = ''
+        await call(
+          startTool,
+          { file, to: 'en', yes: true, out, ...options },
+          async (args, callCtx) => {
+            await materializeInputs(inputTool, args, callCtx)
+            hash = await documentHashOfFile(String(args.file))
+            const tracked = {
+              handle: { cancel: () => {} },
+              finished: finished.promise,
+              documentHash: hash,
+              outputs: [written],
+            }
+            trackBackgroundJob(tracked)
+            return good({ started: true })
+          },
+        )
+        writeFileSync(written, 'completed output')
+        writeFileSync(unrelated, 'not written by this job')
+        await new ResultStore(files.root).writeJob(hash, {
+          state: 'stopped',
+          kind: 'translate',
+          lang: 'en',
+          last_error: 'output-write-failed',
+          outputs: recorded,
+        })
+        finished.reject(new Error('the later output failed'))
+
+        const statusOf = async (replaceInput = false) => {
+          const status = await call(statusTool, { file }, async (args, callCtx) => {
+            await materializeInputs(inputTool, args, callCtx)
+            if (replaceInput) writeFileSync(input, 'new document bytes')
+            observeDocumentRead(await documentHashOfFile(String(args.file)))
+            return good({ translations: [{ lang: 'en', job: { outputs: recorded } }] })
+          })
+          return (
+            status.ok?.detail?.translations as {
+              job: { outputs: string[]; output_urls?: { path: string; url: string }[] }
+            }[]
+          )[0]!.job
+        }
+        await vi.waitFor(async () => {
+          const job = await statusOf()
+          expect(job.outputs).toEqual(recorded)
+          expect(job.output_urls).toEqual([
+            { path: written, url: expect.stringContaining('/files/') },
+          ])
+        })
+
+        expect((await statusOf(true)).output_urls).toBeUndefined()
+        writeFileSync(input, 'source bytes')
+        unlinkSync(written)
+        mkdirSync(written)
+        expect((await statusOf()).output_urls).toBeUndefined()
+      } finally {
+        rmSync(external, { recursive: true, force: true })
+      }
     },
   )
 })

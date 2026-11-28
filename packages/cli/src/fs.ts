@@ -69,7 +69,10 @@ export function isInside(root: string, path: string): boolean {
 }
 
 const privateMcpRoots = new Set<string>()
-const privateMcpAccess = new WeakMap<NodeJS.ProcessEnv, { directory: string; files: Set<string> }>()
+const privateMcpAccess = new WeakMap<
+  NodeJS.ProcessEnv,
+  { directory?: string; files: Set<string> }
+>()
 
 /** A modern MCP directory is reachable by its workspace or a file URL, never by an unchecked path. */
 export function protectMcpRoot(root: string): () => void {
@@ -82,10 +85,10 @@ export function protectMcpRoot(root: string): () => void {
 
 export function setMcpPathAccess(
   env: NodeJS.ProcessEnv,
-  directory: string,
+  directory: string | undefined,
   files: Set<string>,
 ): void {
-  privateMcpAccess.set(env, { directory: realizedPath(directory), files })
+  privateMcpAccess.set(env, { directory: directory && realizedPath(directory), files })
 }
 
 export function assertAllowed(
@@ -101,7 +104,7 @@ export function assertAllowed(
   )
   if (privateRoot) {
     const access = privateMcpAccess.get(env)
-    if (!access || (!isInside(access.directory, real) && !access.files.has(real))) {
+    if (!access?.files.has(real) && !(access?.directory && isInside(access.directory, real))) {
       throw new CliError(
         EXIT.file,
         'this MCP workspace path requires its file URL or deck handle',

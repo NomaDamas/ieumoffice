@@ -148,7 +148,10 @@ export class FileStore {
   live(id: string, now = Date.now(), touch = true): StoredFile | undefined {
     const entry = this.entries.get(id)
     if (!entry) return undefined
-    if (now - entry.touched > this.ttlMs || !existsSync(entry.path)) {
+    if (
+      now - entry.touched > this.ttlMs ||
+      !statSync(entry.path, { throwIfNoEntry: false })?.isFile()
+    ) {
       this.drop(id)
       return undefined
     }

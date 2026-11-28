@@ -2,10 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { lstatSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { copyFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path'
-import { documentHashOfFile, ResultStore } from '../../../pdf-structure/src/store'
 import { assertAllowed, isInside, protectMcpRoot, realizedPath, setMcpPathAccess } from '../fs'
-import { genofficeUserDataDir } from '../gui'
-import { observeBackgroundJobs } from '../pdf-jobs'
+import { observeBackgroundJobs, type BackgroundJob } from '../pdf-jobs'
 import { CliError, EXIT, toJsonError } from '../result'
 import { fetchToFile, isHttpUrl, ownFileId, type FileStore } from './files'
 import { createContext, type McpContext, type McpToolScope, type Outcome } from './run'
@@ -31,7 +29,6 @@ interface Deck {
 interface Source {
   reference: string
   path: string
-  hash: string
   uploadId?: string
 }
 
@@ -39,6 +36,7 @@ type JobTool = 'pdf_ai_read' | 'pdf_translate' | 'epub_translate'
 
 interface JobLease {
   source: Source
+  hash: string
   directory: Directory
   tool: JobTool
   lang?: string
@@ -207,7 +205,7 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
   const sweeper = setInterval(sweep, Math.min(ttl, files.ttlMs, 5 * 60_000))
   sweeper.unref()
 
-  function publishJobOutputs(job: JobLease, values: string[], call: McpContext): void {
+  function publishJobOutputs(job: JobLease, values: readonly string[], call: McpContext): void {
     if (closed) return
     for (const path of values) {
       try {
@@ -225,29 +223,21 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
     directory: Directory,
     tool: JobTool,
     lang: string | undefined,
-    finished: Promise<unknown>,
+    background: BackgroundJob,
     call: McpContext,
   ): void {
-    const job: JobLease = { source, directory, tool, lang, outputs: new Map() }
+    const job: JobLease = {
+      source,
+      hash: background.documentHash,
+      directory,
+      tool,
+      lang,
+      outputs: new Map(),
+    }
     jobs.add(job)
-    void finished
-      .then(
-        (result) =>
-          publishJobOutputs(job, stringArray(record(record(result)?.detail)?.outputs), call),
-        async () => {
-          if (tool === 'pdf_ai_read' || !lang || closed) return
-          // If writing a later output failed, the job record can still name completed files.
-          const store = new ResultStore(genofficeUserDataDir(call.env))
-          const status = await store.readJob(source.hash, 'translate', lang)
-          if (status.state === 'stopped' && status.last_error === 'output-write-failed') {
-            publishJobOutputs(
-              job,
-              status.outputs.filter((path) => isInside(directory.path, path)),
-              call,
-            )
-          }
-        },
-      )
+    const publish = () => publishJobOutputs(job, background.outputs ?? [], call)
+    void background.finished
+      .then(publish, publish)
       .finally(() => {
         job.doneAt = now()
         sweep()
@@ -259,6 +249,7 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
     outcome: Outcome,
     name: string,
     source: Source,
+    hash: string,
     base: string | undefined,
   ): Outcome {
     const detail = outcome.ok?.detail
@@ -267,7 +258,7 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
       (job) =>
         statusFor(job.tool) === name &&
         job.source.reference === source.reference &&
-        job.source.hash === source.hash,
+        job.hash === hash,
     )
     const attach = (
       original: Record<string, unknown>,
@@ -392,8 +383,13 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
             }
           }
         } catch (err) {
-          if (err instanceof CliError) return respond({ error: toJsonError(name, err) }, call)
-          throw err
+          const failure =
+            err instanceof CliError
+              ? err
+              : new CliError(EXIT.conversion, err instanceof Error ? err.message : String(err))
+          return respond({ error: toJsonError(name, failure) }, call, (raw) =>
+            presentDeck(raw, deck),
+          )
         }
         const outcome = await invoke(args, call)
         if (name === 'deck_start' && outcome.ok) deck.ready = true
@@ -442,31 +438,42 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
         }
 
         if (key === 'file' && (approvedJob || isStatus)) {
-          source = { path, reference, hash: await documentHashOfFile(path), uploadId: id }
+          source = { path, reference, uploadId: id }
         }
         return path
       }
 
-      const started: Promise<unknown>[] = []
+      const started: BackgroundJob[] = []
+      let readHash: string | undefined
       let outcome: Outcome
       try {
-        outcome = approvedJob
-          ? await observeBackgroundJobs(
-              (finished) => started.push(finished),
-              () => invoke(args, call),
-            )
-          : await invoke(args, call)
+        outcome =
+          approvedJob || isStatus
+            ? await observeBackgroundJobs(
+                {
+                  started: (background) => started.push(background),
+                  read: (hash) => {
+                    readHash = hash
+                  },
+                },
+                () => invoke(args, call),
+              )
+            : await invoke(args, call)
       } finally {
         if (source && jobTool(name)) {
           const lang = typeof args.to === 'string' ? args.to : undefined
-          for (const finished of started) retainJob(source, directory, name, lang, finished, call)
+          for (const background of started)
+            retainJob(source, directory, name, lang, background, call)
         }
       }
       const input = source
+      const hash = readHash
       return await respond(
         outcome,
         call,
-        isStatus && input ? (raw) => presentStatus(raw, name, input, ctx.baseUrl) : undefined,
+        isStatus && input && hash
+          ? (raw) => presentStatus(raw, name, input, hash, ctx.baseUrl)
+          : undefined,
       )
     } finally {
       try {
