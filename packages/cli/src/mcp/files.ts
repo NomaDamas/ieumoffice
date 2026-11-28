@@ -186,18 +186,6 @@ export class FileStore {
     return [...this.idsByPath.keys(), ...this.pins.keys()].some(inside)
   }
 
-  /** `/files/<id>/<name>` of this server → local path; anything else is undefined. */
-  resolveOwnUrl(url: string): string | undefined {
-    let pathname: string
-    try {
-      pathname = new URL(url).pathname
-    } catch {
-      return undefined
-    }
-    const m = /^\/files\/([a-f0-9]{16})\/[^/]+$/.exec(pathname)
-    return m ? this.get(m[1]!)?.path : undefined
-  }
-
   urlFor(file: StoredFile, baseUrl: string): string {
     return `${baseUrl.replace(/\/$/, '')}/files/${file.id}/${encodeURIComponent(file.name)}`
   }

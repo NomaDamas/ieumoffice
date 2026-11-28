@@ -5,7 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { defaultRegistry } from '../src/cli'
-import { fetchToFile, FileStore, safeName } from '../src/mcp/files'
+import { fetchToFile, FileStore, ownFileId, safeName } from '../src/mcp/files'
 import { startHttp, type HttpHandle } from '../src/mcp/http'
 import { defaultOut } from '../src/mcp/remote'
 import { createContext, disposeContext } from '../src/mcp/run'
@@ -274,8 +274,10 @@ describe('file store and fetch guard', () => {
     writeFileSync(target, 'hi')
     const stored = store.expose(target)
     expect(store.expose(target).id).toBe(stored.id)
-    expect(store.resolveOwnUrl(`http://h:1/files/${stored.id}/a.txt`)).toBe(target)
-    expect(store.resolveOwnUrl(`http://h:1/files/${stored.id}`)).toBeUndefined()
+    const url = store.urlFor(stored, 'http://h:1')
+    expect(ownFileId(url, 'http://h:1')).toBe(stored.id)
+    expect(ownFileId(url, 'http://other:1')).toBeUndefined()
+    expect(ownFileId(`http://h:1/files/${stored.id}`, 'http://h:1')).toBeUndefined()
     store.sweep(Date.now() + 5000)
     expect(store.get(stored.id)).toBeUndefined()
     expect(existsSync(target)).toBe(false)
