@@ -236,6 +236,12 @@ it.each(['pdf', 'epub'] as const)(
               .file('OEBPS/chapter.xhtml')!
               .async('string')
       expect(body).toContain('[fr] ' + FIXTURE_TEXT)
+      const reuseTool = format === 'pdf' ? 'info' : 'epub_status'
+      const reuseDetail = format === 'pdf' ? { format: 'md' } : { translations: expect.any(Array) }
+      expect(await call(reuseTool, { file: downloadable })).toMatchObject({
+        status: 'ok',
+        detail: reuseDetail,
+      })
       expect(fakes.stream).toHaveBeenCalledTimes(1)
     } finally {
       release()
