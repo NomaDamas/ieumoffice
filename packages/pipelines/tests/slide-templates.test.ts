@@ -3,7 +3,7 @@
  * lookup, and the guarantee that this entry never loads Node-only code.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { DESIGN_DIVERSITY_SOURCES } from '../src/slides/templates/design-diversity-sources'
@@ -168,9 +168,16 @@ describe('the renderer-safe templates entry', () => {
       }
     }
     expect(packages).toEqual([])
-    expect([...seen].filter((file) => dirname(file) !== folder)).toEqual([])
+    const outside = [...seen].filter((file) => {
+      const path = relative(folder, file)
+      return path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)
+    })
+    expect(outside).toEqual([])
     // the walk really followed the catalog down to a template file
     expect([...seen].some((file) => file.endsWith('coral.ts'))).toBe(true)
+    for (const part of [1, 2, 3]) {
+      expect(seen.has(resolve(folder, 'design-diversity', `part-${part}.ts`))).toBe(true)
+    }
   })
 
   it('loads without pptx-engine or pptx-render, which the slides entry does pull in', async () => {
