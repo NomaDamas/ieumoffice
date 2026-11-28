@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
-import type { JsonOk } from '../result'
+import { CliError, toJsonError, type JsonOk } from '../result'
 import { fetchToFile, isHttpUrl, mimeOf } from './files'
 import type { McpContext, Outcome } from './run'
 import { PATH_KEYS, type ResolvedTool } from './tools'
@@ -27,8 +27,11 @@ export async function materializeInputs(
   ]
   for (const key of keys) {
     const value = args[key]
-    if (!isHttpUrl(value)) continue
-    args[key] = ctx.files?.resolveOwnUrl(value) ?? (await fetchToFile(value, ctx.scratchDir))
+    if (typeof value !== 'string') continue
+    if (ctx.fileInput) args[key] = await ctx.fileInput(value, key)
+    else if (isHttpUrl(value)) {
+      args[key] = ctx.files?.resolveOwnUrl(value) ?? (await fetchToFile(value, ctx.scratchDir))
+    }
   }
 }
 
@@ -52,6 +55,7 @@ export function defaultOut(
 }
 
 export function urlErrorOutcome(tool: ResolvedTool, err: unknown): Outcome {
+  if (err instanceof CliError) return { error: toJsonError(tool.command, err) }
   return {
     error: {
       status: 'error',

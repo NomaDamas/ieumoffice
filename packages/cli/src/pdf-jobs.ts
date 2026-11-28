@@ -5,6 +5,7 @@
  * from the result store. When the server ends, its jobs stop as
  * 'interrupted' and whatever they stored stays.
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { DocumentJobHandle } from '../../pdf-structure/src'
 
 interface BackgroundJob {
@@ -14,12 +15,22 @@ interface BackgroundJob {
 }
 
 const jobs = new Set<BackgroundJob>()
+const jobObserver = new AsyncLocalStorage<(finished: Promise<unknown>) => void>()
+
+/** Watch only the jobs started by this call, even when other HTTP requests overlap it. */
+export function observeBackgroundJobs<T>(
+  onStart: (finished: Promise<unknown>) => void,
+  invoke: () => T,
+): T {
+  return jobObserver.run(onStart, invoke)
+}
 
 /** Keep a started job until it has finished. */
 export function trackBackgroundJob(job: BackgroundJob): void {
   jobs.add(job)
   const forget = () => jobs.delete(job)
   job.finished.then(forget, forget)
+  jobObserver.getStore()?.(job.finished)
 }
 
 /** Jobs this process is running in the background. */
