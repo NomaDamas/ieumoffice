@@ -558,6 +558,10 @@ describe('validateSlideTemplate: visible effects', () => {
       glow: { color: '#00000000', radiusPx: 8 },
       outerShadow: { color: '#00000080', blurPx: 0, distancePx: 0, angleDeg: 45 },
     },
+    {
+      glow: { color: '#00000080', radiusPx: 0.00001 },
+      outerShadow: { color: '#00000080', blurPx: 0.00001, distancePx: 0, angleDeg: 45 },
+    },
   ])('does not count non-visible glow or shadow as represented effects', async (effects) => {
     const template = withCovers((sample) => {
       const element = sample.elements[0]!

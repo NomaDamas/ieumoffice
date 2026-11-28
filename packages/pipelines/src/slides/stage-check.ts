@@ -4,6 +4,7 @@
  * ignores the `title` / `type` / `layout` a page file may echo from its outline
  * entry; these checks are where they matter.
  */
+import { EMU_PER_PX_96 } from '@genoffice/pptx-render'
 import type { OutlineIssue, OutlinePage } from './outline'
 import { PLACEHOLDER } from './outline'
 import type { PageSpec } from './page-spec'
@@ -21,6 +22,10 @@ export function pageText(spec: PageSpec): string {
 
 function hasPaint(color: string | undefined): boolean {
   return !!color && !(color.length === 9 && color.endsWith('00'))
+}
+
+function hasNativeLength(px: number): boolean {
+  return Math.round(px * EMU_PER_PX_96) > 0
 }
 
 function colorKey(color: string): string {
@@ -90,13 +95,15 @@ function pageAppearance(spec: PageSpec): { colors: string[]; effects: Set<SlideT
       }
       const shadow = el.effects?.outerShadow
       if (shadow) {
-        const visible = hasPaint(shadow.color) && (shadow.blurPx > 0 || shadow.distancePx > 0)
+        const visible =
+          hasPaint(shadow.color) &&
+          (hasNativeLength(shadow.blurPx) || hasNativeLength(shadow.distancePx))
         if (visible) effects.add('outer-shadow')
         addColor(shadow.color, visible)
       }
       const glow = el.effects?.glow
       if (glow) {
-        const visible = hasPaint(glow.color) && glow.radiusPx > 0
+        const visible = hasPaint(glow.color) && hasNativeLength(glow.radiusPx)
         if (visible) effects.add('glow')
         addColor(glow.color, visible)
       }
