@@ -6,6 +6,7 @@ import { assertAllowed, isInside, protectMcpRoot, realizedPath, setMcpPathAccess
 import { observeBackgroundJobs, type BackgroundJob } from '../pdf-jobs'
 import { CliError, EXIT, toJsonError } from '../result'
 import { fetchToFile, isHttpUrl, ownFileId, type FileStore } from './files'
+import { hasImplicitSiblingOutput } from './remote'
 import { createContext, type McpContext, type McpToolScope, type Outcome } from './run'
 
 const DECK_TTL_MS = 60 * 60_000
@@ -397,9 +398,7 @@ export function createHttpWorkspaces(files: FileStore, options: WorkspaceOptions
       }
 
       const approvedJob = jobTool(name) && args.yes === true
-      const implicitSiblingOutput =
-        args.out === undefined &&
-        (name === 'convert' || name === 'pdf_translate' || name === 'epub_translate')
+      const implicitSiblingOutput = hasImplicitSiblingOutput(name, args)
       const isStatus = name === 'epub_status' || name === 'pdf_status'
       let source: Source | undefined
 
