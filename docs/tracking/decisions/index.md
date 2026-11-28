@@ -173,3 +173,4 @@
 | [0175](0175-hwp-bibliography.md)                              | 한글 참고문헌 모음, 네 가지 인용 꼴, 본문 인용·목록·점검, 낡은 것 알림과 확인 필수 AI 문헌 찾기를 둔다            | 2026-11-27 |
 | [0176](0176-hwp-macros.md)                                    | 한글 키 매크로·제한된 동기 스크립트 해석기·호환 객체(`HAction`·`HParameterSet`)·로컬 저장소와 AI 초안을 둔다      | 2026-11-27 |
 | [0177](0177-hwpx-reused-deflate-without-gzip-trailer.md)      | HWP → HWPX 저장에서 다시 쓰는 그림 압축의 gzip 꼬리를 빼고(엔진 0062), zip 관문은 정확히 그 꼬리만 받는다         | 2026-11-28 |
+| [0178](0178-mcp-skills-on-the-existing-endpoint.md)           | 기존 MCP 주소에서 스킬과 도구를 함께 제공하고, 새 로컬 HTTP의 PPTX 작업은 번호로 이어 간다                        | 2026-11-29 |
