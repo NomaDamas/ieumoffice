@@ -15,10 +15,11 @@ import {
 import type { GetSkillResult, ListSkillsResult } from '@modelcontextprotocol/client/ext/skills'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { FileStore } from '../src/mcp/files'
 import { createProtocolServer } from '../src/mcp/protocol'
 import { createContext, disposeContext, type McpToolScope } from '../src/mcp/run'
-import { serveStdio } from '../src/mcp/server'
+import * as mcpServer from '../src/mcp/server'
 import { MCP_SKILL_FILES } from '../src/mcp/skill-content'
 import { tempDir } from './helpers'
 
@@ -72,7 +73,7 @@ describe('CLI MCP on standard stdio', () => {
     const lines = createInterface({ input: output })
     const replies = lines[Symbol.asyncIterator]()
     const transport = new StdioServerTransport(input, output)
-    const serving = serveStdio({ ...ctx, transport })
+    const serving = mcpServer.serveStdio({ ...ctx, transport })
     let id = 0
     try {
       await run(
@@ -207,7 +208,7 @@ describe('CLI MCP on standard stdio', () => {
     })
   })
   it('keeps the legacy error for absent guides and the modern resource error', async () => {
-    const uri = 'ieumoffice://guide/unknown'
+    const uri = 'IEUMOFFICE://guide/missing-fixture'
     await withStdio(async (send, notify) => {
       await send('initialize', {
         protocolVersion: '2025-11-25',
@@ -217,7 +218,7 @@ describe('CLI MCP on standard stdio', () => {
       notify('notifications/initialized')
       expect(await send('resources/read', { uri })).toEqual({
         code: -32602,
-        message: `MCP error -32602: Resource ${uri} not found`,
+        message: 'MCP error -32602: Resource ieumoffice://guide/missing-fixture not found',
       })
     })
     await withStdio(async (send) => {
@@ -228,6 +229,43 @@ describe('CLI MCP on standard stdio', () => {
         data: { uri },
       })
     })
+  })
+  it('formats nested input paths for each protocol era', async () => {
+    const call = vi.fn()
+    const catalog = vi.spyOn(mcpServer, 'catalogTools').mockResolvedValue([
+      {
+        name: 'fixture_paths',
+        description: 'Validate file paths',
+        inputSchema: { files: z.array(z.string()) },
+        annotations: { readOnlyHint: true, openWorldHint: false },
+        call,
+      },
+    ])
+    const params = { name: 'fixture_paths', arguments: { files: [false] } }
+    try {
+      await withStdio(async (send, notify) => {
+        await send('initialize', {
+          protocolVersion: '2025-11-25',
+          clientInfo: CLIENT,
+          capabilities: {},
+        })
+        notify('notifications/initialized')
+        expect(await send('tools/call', params)).toMatchObject({
+          isError: true,
+          content: [{ type: 'text', text: expect.stringMatching(/ at files\[0\]$/) }],
+        })
+      })
+      await withStdio(async (send) => {
+        await send('server/discover', { _meta: envelope(false) })
+        expect(await send('tools/call', { ...params, _meta: envelope(false) })).toMatchObject({
+          isError: true,
+          content: [{ type: 'text', text: expect.stringMatching(/ at files\.0$/) }],
+        })
+      })
+      expect(call).not.toHaveBeenCalled()
+    } finally {
+      catalog.mockRestore()
+    }
   })
 })
 

@@ -1,3 +1,4 @@
+import { getParseErrorMessage } from '@modelcontextprotocol/sdk/server/zod-compat.js'
 import {
   isJSONRPCErrorResponse,
   McpServer,
@@ -38,10 +39,14 @@ class ProtocolMcpServer extends McpServer {
       ) {
         const { data, message: reason } = message.error
         const uri = data && typeof data === 'object' && 'uri' in data ? data.uri : undefined
+        const guide =
+          typeof uri === 'string' && reason === `Resource not found: ${uri}` ? URL.parse(uri) : null
         if (
-          typeof uri === 'string' &&
-          uri.startsWith('ieumoffice://guide/') &&
-          reason === `Resource not found: ${uri}`
+          guide?.protocol === 'ieumoffice:' &&
+          guide.host === 'guide' &&
+          !guide.username &&
+          !guide.password &&
+          guide.pathname.startsWith('/')
         ) {
           // The legacy v1 SDK sent this error without structured URI data.
           return send(
@@ -49,7 +54,7 @@ class ProtocolMcpServer extends McpServer {
               ...message,
               error: {
                 code: message.error.code,
-                message: `MCP error -32602: Resource ${uri} not found`,
+                message: `MCP error -32602: Resource ${guide.href} not found`,
               },
             },
             options,
@@ -137,14 +142,18 @@ export async function createProtocolServer(
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${params.name} not found`)
       const parsed = await tool.schema.safeParseAsync(params.arguments ?? {})
       if (!parsed.success) {
-        const issues = parsed.error.issues.map((issue) =>
-          issue.path.length
-            ? `${issue.message} at ${issue.path.map(String).join('.')}`
-            : issue.message,
-        )
+        const issues = legacy
+          ? getParseErrorMessage(parsed.error)
+          : parsed.error.issues
+              .map((issue) =>
+                issue.path.length
+                  ? `${issue.message} at ${issue.path.map(String).join('.')}`
+                  : issue.message,
+              )
+              .join('\n')
         throw new ProtocolError(
           ProtocolErrorCode.InvalidParams,
-          `Input validation error: Invalid arguments for tool ${params.name}: ${issues.join('\n')}`,
+          `Input validation error: Invalid arguments for tool ${params.name}: ${issues}`,
         )
       }
       result = await tool.call(parsed.data)
