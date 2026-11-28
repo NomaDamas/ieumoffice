@@ -2606,6 +2606,13 @@ export function App() {
   // Menu commands. Cut/copy/paste dispatch by context: text mode goes back to the native clipboard, canvas mode uses the element clipboard
   useEffect(() => {
     return window.slidesApi.onMenuCommand((cmd) => {
+      // Electron accelerators arrive here even if the gallery has temporarily lost focus.
+      const gallery = document.querySelector('[data-slide-template-gallery]')
+      if (gallery) {
+        const textEdit =
+          cmd === 'undo' || cmd === 'redo' || cmd === 'cut' || cmd === 'copy' || cmd === 'paste'
+        if (!textEdit || !gallery.contains(document.activeElement) || !inTextField()) return
+      }
       // Master view: only allow save (undo/clipboard etc. target normal pages, not applicable inside the master)
       if (masterItems) {
         if (cmd === 'save') void save()
