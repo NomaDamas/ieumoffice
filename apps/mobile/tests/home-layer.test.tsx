@@ -2,6 +2,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { parseDocx } from '@genoffice/docx-engine'
+import type { Editor } from '@tiptap/core'
+import JSZip from 'jszip'
 import {
   createMobileClient,
   type MobileAiSettingsSnapshot,
@@ -23,17 +28,27 @@ import {
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 
-// The same two-kind registry the open-gate test pins, so other tracks' kinds do not change these
-// flows.
+// Pin the registry to the kinds exercised by these app-layer tests.
 vi.mock('../src/renderer/editors/registry', async () => {
   const { hwpEditorKind } = await import('../src/renderer/editors/hwpKind')
   const { markdownEditorKind } = await import('../src/renderer/editors/markdownKind')
-  const kinds = [hwpEditorKind, markdownEditorKind]
+  const { docxEditorKind } = await import('../src/renderer/editors/docx/docxKind')
+  const kinds = [hwpEditorKind, markdownEditorKind, docxEditorKind]
   return {
     EDITOR_KINDS: kinds,
     findEditorKind: (format: string) =>
       kinds.find((kind) => (kind.formats as readonly string[]).includes(format)) ?? null,
     openableExtensions: () => kinds.flatMap((kind) => kind.openExtensions),
+  }
+})
+
+vi.mock('../src/renderer/editors/docx/read/parseOffThread', async () => {
+  const { parseDocxForRead } = await import('../src/renderer/editors/docx/read/parse')
+  return {
+    parseDocxOffThread: (bytes: Uint8Array) => ({
+      result: parseDocxForRead(bytes).then((parsed) => ({ parsed })),
+      dispose() {},
+    }),
   }
 })
 
@@ -46,6 +61,9 @@ interface MockOptions {
   readonly appInfo?: unknown
   readonly linkFolder?: () => unknown
   readonly incomingSessions?: Record<string, MobileDocSession>
+  readonly pickedDocument?: MobileDocSession
+  readonly savedDocument?: MobileDocSession
+  readonly docBytes?: Uint8Array
 }
 
 function makeMockTransport(options: MockOptions = {}): {
@@ -89,6 +107,10 @@ function makeMockTransport(options: MockOptions = {}): {
         case 'mobile_recovery_list':
         case 'mobile_hwp_backup_list':
           return [] as T
+        case 'mobile_pick_open_file':
+          return options.pickedDocument as T
+        case 'mobile_save_as_file_bytes':
+          return options.savedDocument as T
         case 'mobile_consume_pending_open_intent': {
           const next = pendingIntent
           pendingIntent = null
@@ -109,19 +131,24 @@ function makeMockTransport(options: MockOptions = {}): {
         case 'mobile_home_link_folder':
           if (!options.linkFolder) throw { code: 'USER_CANCELLED', messageKey: 'cancelled' }
           return options.linkFolder() as T
-        case 'mobile_create_untitled_session':
+        case 'mobile_create_untitled_session': {
+          const format = args?.format ?? 'md'
           return {
             sessionId: 'untitled-1',
             docKey: 'untitled-abc',
-            name: 'Untitled.md',
-            ext: 'md',
-            format: 'md',
+            name: `Untitled.${format}`,
+            ext: format,
+            format,
             writable: false,
             ephemeral: false,
           } as T
+        }
         case 'mobile_read_file_bytes':
           return {
-            bytesBase64: Buffer.from('# Shared\nBody.', 'utf8').toString('base64'),
+            bytesBase64: (options.docBytes
+              ? Buffer.from(options.docBytes)
+              : Buffer.from('# Shared\nBody.', 'utf8')
+            ).toString('base64'),
           } as T
         default:
           return { ok: true } as T
@@ -215,6 +242,35 @@ const SHARED_DOC: MobileDocSession = {
   ephemeral: true,
 }
 
+const SHARED_WORD: MobileDocSession = {
+  ...SHARED_DOC,
+  name: 'University form.docx',
+  format: 'docx',
+  ext: 'docx',
+}
+
+async function wordForm(protectedForm: boolean): Promise<Uint8Array> {
+  const specimen = await readFile(
+    resolve(__dirname, '../../../packages/docx2hwp/tests/fixtures/notice.docx'),
+  )
+  const zip = await JSZip.loadAsync(specimen)
+  const document = (await zip.file('word/document.xml')!.async('string')).replace(
+    '<w:body>',
+    '<w:body><w:p><w:r><w:t>University form </w:t></w:r><w:sdt>' +
+      '<w:sdtPr><w14:checkbox><w14:checked w14:val="0"/></w14:checkbox></w:sdtPr>' +
+      '<w:sdtContent><w:r><w:t>&#x2610;</w:t></w:r></w:sdtContent></w:sdt></w:p>',
+  )
+  zip.file('word/document.xml', document)
+  if (protectedForm) {
+    zip.file(
+      'word/settings.xml',
+      '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+        '<w:documentProtection w:edit="forms" w:enforcement="1"/></w:settings>',
+    )
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
+}
+
 describe('asking before a file opens in an editor that is off', () => {
   it('[Turn on and open] saves the editor on and opens the file', async () => {
     const { div, calls } = await renderApp({
@@ -275,6 +331,104 @@ describe('the read-only strip', () => {
     expect(writable.div.querySelector('[data-editor="markdown"]')).not.toBeNull()
     expect(q(writable.div, 'home-run-readonly-strip')).toBeNull()
   })
+
+  it.each([true, false])(
+    'shows Word forms protection below the header (writable=%s)',
+    async (writable) => {
+      const { div } = await renderApp({
+        pickedDocument: { ...SHARED_WORD, writable, ephemeral: !writable },
+        docBytes: await wordForm(true),
+      })
+      await click(q(div, 'home-open-file-btn'))
+      await vi.waitFor(
+        async () => {
+          await wait(0)
+          expect(
+            q(div, 'editor-notice-banner')?.textContent ?? '',
+            div.textContent?.slice(0, 280),
+          ).toContain(translateMobile('ko', 'docxReadProtected'))
+        },
+        { timeout: 3500 },
+      )
+      expect(q(div, 'editor-header')?.nextElementSibling).toBe(q(div, 'editor-notice-banner'))
+      expect(q(div, 'editor-mode-toggle')).toBeNull()
+      expect(q(div, 'home-run-strip-copy')).toBeNull()
+    },
+    10000,
+  )
+
+  it('edits a received Word file normally and saves the changes to a new file', async () => {
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (value: string) => value })
+    try {
+      const savedDocument: MobileDocSession = {
+        ...SHARED_WORD,
+        sessionId: 'word-saved',
+        docKey: 'word-saved-key',
+        name: 'Saved university form.docx',
+        writable: true,
+        ephemeral: false,
+      }
+      const { div, calls } = await renderApp({
+        pendingIntent: SHARED_WORD,
+        docBytes: await wordForm(false),
+        savedDocument,
+      })
+      await vi.waitFor(
+        async () => {
+          await wait(0)
+          expect(q(div, 'editor-mode-toggle')).not.toBeNull()
+        },
+        { timeout: 5000 },
+      )
+      expect(q(div, 'home-run-readonly-strip')).toBeNull()
+      await click(q(div, 'editor-mode-toggle'))
+      expect(q(div, 'mobile-toast')?.textContent).toBe(
+        translateMobile('ko', 'docxReadSaveAsReceived'),
+      )
+      const editor = await vi.waitFor(
+        async () => {
+          await wait(0)
+          const view = div.querySelector<HTMLElement & { editor: Editor }>(
+            '.ProseMirror[contenteditable="true"]',
+          )
+          expect(view?.textContent).toContain('University form')
+          return view!.editor
+        },
+        { timeout: 5000 },
+      )
+      const addedText = 'Added on mobile. '
+      await act(async () => {
+        expect(editor.commands.insertContentAt(1, addedText)).toBe(true)
+      })
+      expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('dirty')
+      await click(q(div, 'editor-save-btn'))
+      await vi.waitFor(async () => {
+        await wait(0)
+        expect(q(div, 'editor-header')?.textContent).toContain(savedDocument.name)
+      })
+      const save = calls.find((call) => call.command === 'mobile_save_as_file_bytes')
+      expect(save?.args).toMatchObject({
+        sessionId: SHARED_WORD.sessionId,
+        suggestedName: SHARED_WORD.name,
+        format: 'docx',
+      })
+      const bytes = new Uint8Array(Buffer.from(String(save?.args?.bytesBase64), 'base64'))
+      const reopened = await parseDocx(bytes)
+      expect(
+        reopened.blocks
+          .flatMap((block) => block.runs ?? [])
+          .map((run) => run.text)
+          .join(''),
+      ).toContain(addedText)
+      expect(calls.some((call) => call.command === 'mobile_save_file_bytes')).toBe(false)
+      expect(calls.some((call) => call.command === 'mobile_create_untitled_session')).toBe(false)
+      expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('saved')
+    } finally {
+      canvas.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  }, 15000)
 })
 
 const PICTURES = {

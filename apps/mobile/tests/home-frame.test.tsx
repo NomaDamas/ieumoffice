@@ -28,12 +28,12 @@ import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 
-// Pin the editor registry to the base kinds (HWP, Markdown) like tests/open-gate.test.tsx, so kinds
-// other tracks register do not change the card rows and the "all editors off" rule tested here.
+// Pin the registry to the kinds exercised by these home tests.
 vi.mock('../src/renderer/editors/registry', async () => {
   const { hwpEditorKind } = await import('../src/renderer/editors/hwpKind')
   const { markdownEditorKind } = await import('../src/renderer/editors/markdownKind')
-  const kinds = [hwpEditorKind, markdownEditorKind]
+  const { docxEditorKind } = await import('../src/renderer/editors/docx/docxKind')
+  const kinds = [hwpEditorKind, markdownEditorKind, docxEditorKind]
   return {
     EDITOR_KINDS: kinds,
     findEditorKind: (format: string) =>
@@ -333,15 +333,51 @@ describe('new-document cards', () => {
     expect(byTestId('home-file-row-recent:a')).not.toBeNull()
   })
 
+  it('offers Word directly after HWP on the home and in the create sheet', async () => {
+    const fake = fakeHost()
+    const props = await renderHome({ host: fake.host })
+    expect(testIds('home-new-').slice(0, 2)).toEqual(['home-new-hwp-btn', 'home-new-docx-btn'])
+    expect(byTestId('home-new-docx-btn')?.textContent).toContain('새 Word(.docx)')
+    click(byTestId('home-new-docx-btn'))
+    expect(props.onCreateNew).toHaveBeenCalledWith('docx')
+    click(byTestId('home-fab'))
+    expect(
+      testIds('home-create-')
+        .filter((id) => id !== 'home-create-sheet')
+        .slice(0, 2),
+    ).toEqual(['home-create-hwp', 'home-create-docx'])
+    expect(byTestId('home-create-docx')?.textContent).toBe('새 Word(.docx)')
+    click(byTestId('home-create-docx'))
+    expect(props.onCreateNew).toHaveBeenCalledTimes(2)
+    expect(props.onCreateNew).toHaveBeenLastCalledWith('docx')
+  })
+
+  it('hides both Word tiles when its editor is off', async () => {
+    const fake = fakeHost({}, { editorsOff: ['docx'] })
+    await renderHome({ host: fake.host })
+    expect(byTestId('home-new-docx-btn')).toBeNull()
+    click(byTestId('home-fab'))
+    expect(byTestId('home-create-hwp')).not.toBeNull()
+    expect(byTestId('home-create-docx')).toBeNull()
+  })
+
   it('follows the stored order, leaves out hidden cards and cards of editors that are off', () => {
     const on = (_id: string) => true
     const ids = (prefs: { homeKindsOrder: string[]; homeKindsHidden: string[] }, isOn = on) =>
       homeCardList(EDITOR_KINDS, prefs, isOn).map((item) => item.id)
-    expect(ids({ homeKindsOrder: [], homeKindsHidden: [] }).slice(0, 2)).toEqual(['hwp', 'md'])
-    expect(ids({ homeKindsOrder: ['md', 'hwp'], homeKindsHidden: [] }).slice(0, 2)).toEqual([
+    expect(ids({ homeKindsOrder: [], homeKindsHidden: [] }).slice(0, 3)).toEqual([
+      'hwp',
+      'docx',
+      'md',
+    ])
+    expect(ids({ homeKindsOrder: ['md', 'hwp'], homeKindsHidden: [] }).slice(0, 3)).toEqual([
       'md',
       'hwp',
+      'docx',
     ])
+    expect(ids({ homeKindsOrder: ['docx', 'md', 'hwp'], homeKindsHidden: [] }).slice(0, 3)).toEqual(
+      ['docx', 'md', 'hwp'],
+    )
     expect(ids({ homeKindsOrder: [], homeKindsHidden: ['md'] })).not.toContain('md')
     expect(
       ids({ homeKindsOrder: [], homeKindsHidden: [] }, (id) => id !== 'markdown'),

@@ -42,6 +42,7 @@ export interface EditorOpenRequest {
   readonly session: MobileDocSession
   readonly client: MobileClient
   readonly isUntitled: boolean
+  readonly lang?: Lang
   readonly recoveryBytesBase64?: string
 }
 
@@ -91,6 +92,8 @@ export interface EditorDocument {
   readonly Workspace: ComponentType<EditorWorkspaceProps>
   /** false: this document is read-only even though its kind can edit. */
   readonly editable?: boolean
+  /** The editor can edit a read-only source in memory and save the result to a new file. */
+  readonly editWithSaveAs?: boolean
   /** false: the AI entry points stay hidden for this document (e.g. a file opened with a password). */
   readonly aiAvailable?: boolean
   /** Called once when the document is closed or replaced by another: free engines, delete temp files. */

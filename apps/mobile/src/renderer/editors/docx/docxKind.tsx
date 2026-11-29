@@ -55,11 +55,12 @@ export function createDocxEditorKind(
     id: 'docx',
     formats: ['docx'],
     openExtensions: ['docx'],
+    createFormats: ['docx'],
     labelKey: 'docxReadKindLabel',
     editable: true,
     hasAi: false,
     recoveryFormat: () => 'docx',
-    async open({ session, client, recoveryBytesBase64, isUntitled }) {
+    async open({ session, client, recoveryBytesBase64, isUntitled, lang = 'en' }) {
       const [parts, data] = await Promise.all([
         (options.loadParts ?? loadParts)(),
         recoveryBytesBase64 ??
@@ -78,11 +79,22 @@ export function createDocxEditorKind(
           messageKey: 'mobile.docx.tooLarge',
         })
       }
+      if (isUntitled && recoveryBytesBase64 === undefined && bytes.byteLength === 0) {
+        const [{ buildBlankDocx, paperSizeForLocale }, { defaultEastAsiaFontFor }] =
+          await Promise.all([
+            import('@genoffice/docx-engine'),
+            import('../../../../../docs/src/renderer/font-list'),
+          ])
+        bytes = await buildBlankDocx({
+          eastAsiaFont: defaultEastAsiaFontFor(lang),
+          paperSize: paperSizeForLocale(navigator.language),
+        })
+      }
       const saveApi = parts.mount && parts.Toolbar ? parts.save : null
-      const mayEdit = Boolean(saveApi && (session.writable || isUntitled))
+      const mayEdit = Boolean(saveApi)
 
       return {
-        noticeKey: 'docxReadLayout',
+        noticeKey: isUntitled ? null : 'docxReadLayout',
         discard() {
           bytes = null
         },
@@ -91,8 +103,9 @@ export function createDocxEditorKind(
           bytes = null
           let original = mayEdit ? openedBytes : null
           let persisted = original
+          let sourceWritable = session.writable
           const parse = (options.parse ?? parseDocxOffThread)(
-            mayEdit ? openedBytes.slice() : openedBytes,
+            saveApi ? openedBytes.slice() : openedBytes,
           )
           let handle: DocxEditorHandle | null = null
           let stopChange: (() => void) | undefined
@@ -103,8 +116,10 @@ export function createDocxEditorKind(
           let saving = false
           let decision: DocxEditability | null = null
           const editability = parse.result.then(async (loaded): Promise<DocxEditability | null> => {
-            if (disposed || !original || !saveApi || !loaded || !('parsed' in loaded)) return null
-            decision = await saveApi.checkEditable(original, loaded.parsed)
+            if (disposed || !loaded || !('parsed' in loaded)) return null
+            decision = saveApi
+              ? await saveApi.checkEditable(openedBytes, loaded.parsed)
+              : { editable: false, reason: 'unsupported' }
             return decision
           })
 
@@ -146,6 +161,7 @@ export function createDocxEditorKind(
             get editable() {
               return mayEdit && decision?.editable !== false
             },
+            editWithSaveAs: true,
             aiAvailable: false,
             Workspace(props) {
               return (
@@ -164,6 +180,15 @@ export function createDocxEditorKind(
                 >
                   <ReadWorkspace
                     {...props}
+                    frame={{
+                      ...props.frame,
+                      onEnterEdit() {
+                        if (!isUntitled && !sourceWritable) {
+                          host.showToast(host.translate('docxReadSaveAsReceived'))
+                        }
+                        props.frame.onEnterEdit()
+                      },
+                    }}
                     result={parse.result}
                     original={original}
                     getEditor={getEditor}
@@ -177,7 +202,10 @@ export function createDocxEditorKind(
             },
             async share(doc) {
               try {
-                const edited = doc.dirty && original ? bytesToBase64(await build()) : undefined
+                const edited =
+                  (doc.dirty || doc.isUntitled) && original
+                    ? bytesToBase64(await build())
+                    : undefined
                 await client.shareFile({
                   sessionId: doc.session.sessionId,
                   suggestedName: doc.session.name,
@@ -208,6 +236,7 @@ export function createDocxEditorKind(
                         await client.saveFileBytes(doc.session.sessionId, bytesBase64)
                       }
                       persisted = saved
+                      sourceWritable = target.writable
                       const changed = started !== revision
                       if (!changed) handle?.markSaved()
                       host.updateSession({ session: target, dirty: changed, isUntitled: false })

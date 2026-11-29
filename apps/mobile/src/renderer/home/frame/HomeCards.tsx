@@ -11,6 +11,7 @@ type Translate = ReturnType<typeof useMobileLocale>['t']
 /** The card title: the familiar "New HWP (.hwpx)" / "New Markdown" names, else the kind's name. */
 export function homeCardTitle(item: HomeCardItem, format: MobileDocFormat, t: Translate): string {
   if (item.id === 'hwp') return format === 'hwpx' ? t('newHwpx') : t('newHwp')
+  if (item.id === 'docx') return t('docxUiNewDocument')
   if (item.id === 'md') return t('newMarkdown')
   return cardLabel(item, t)
 }

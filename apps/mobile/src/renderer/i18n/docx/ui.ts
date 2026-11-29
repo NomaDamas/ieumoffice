@@ -2,6 +2,7 @@ import { defineStrings } from '@genoffice/i18n'
 
 export const docxUiStrings = defineStrings({
   zh: {
+    docxUiNewDocument: '新建 Word (.docx)',
     docxUiToolbar: '编辑工具',
     docxUiClose: '关闭',
     docxUiBody: '正文',
@@ -34,6 +35,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: '无法插入图片。',
   },
   en: {
+    docxUiNewDocument: 'New Word (.docx)',
     docxUiToolbar: 'Editing tools',
     docxUiClose: 'Close',
     docxUiBody: 'Body text',
@@ -66,6 +68,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Could not insert the picture.',
   },
   ja: {
+    docxUiNewDocument: '新規 Word (.docx)',
     docxUiToolbar: '編集ツール',
     docxUiClose: '閉じる',
     docxUiBody: '本文',
@@ -98,6 +101,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: '画像を挿入できませんでした。',
   },
   ko: {
+    docxUiNewDocument: '새 Word(.docx)',
     docxUiToolbar: '편집 도구',
     docxUiClose: '닫기',
     docxUiBody: '본문',
@@ -130,6 +134,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: '그림을 넣지 못했습니다.',
   },
   fr: {
+    docxUiNewDocument: 'Nouveau Word (.docx)',
     docxUiToolbar: 'Outils de modification',
     docxUiClose: 'Fermer',
     docxUiBody: 'Corps du texte',
@@ -162,6 +167,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Impossible d’insérer l’image.',
   },
   de: {
+    docxUiNewDocument: 'Neues Word-Dokument (.docx)',
     docxUiToolbar: 'Bearbeitungswerkzeuge',
     docxUiClose: 'Schließen',
     docxUiBody: 'Fließtext',
@@ -194,6 +200,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Das Bild konnte nicht eingefügt werden.',
   },
   es: {
+    docxUiNewDocument: 'Nuevo Word (.docx)',
     docxUiToolbar: 'Herramientas de edición',
     docxUiClose: 'Cerrar',
     docxUiBody: 'Texto normal',
@@ -226,6 +233,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'No se pudo insertar la imagen.',
   },
   th: {
+    docxUiNewDocument: 'สร้าง Word (.docx)',
     docxUiToolbar: 'เครื่องมือแก้ไข',
     docxUiClose: 'ปิด',
     docxUiBody: 'เนื้อความ',
@@ -258,6 +266,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'ไม่สามารถแทรกรูปภาพได้',
   },
   id: {
+    docxUiNewDocument: 'Word baru (.docx)',
     docxUiToolbar: 'Alat pengeditan',
     docxUiClose: 'Tutup',
     docxUiBody: 'Teks isi',
@@ -290,6 +299,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Gambar tidak dapat disisipkan.',
   },
   ru: {
+    docxUiNewDocument: 'Новый документ Word (.docx)',
     docxUiToolbar: 'Инструменты редактирования',
     docxUiClose: 'Закрыть',
     docxUiBody: 'Основной текст',
@@ -322,6 +332,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Не удалось вставить изображение.',
   },
   ar: {
+    docxUiNewDocument: 'مستند Word جديد (.docx)',
     docxUiToolbar: 'أدوات التحرير',
     docxUiClose: 'إغلاق',
     docxUiBody: 'متن النص',
@@ -354,6 +365,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'تعذّر إدراج الصورة.',
   },
   pt: {
+    docxUiNewDocument: 'Novo Word (.docx)',
     docxUiToolbar: 'Ferramentas de edição',
     docxUiClose: 'Fechar',
     docxUiBody: 'Corpo do texto',
@@ -386,6 +398,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Não foi possível inserir a imagem.',
   },
   it: {
+    docxUiNewDocument: 'Nuovo Word (.docx)',
     docxUiToolbar: 'Strumenti di modifica',
     docxUiClose: 'Chiudi',
     docxUiBody: 'Corpo del testo',
@@ -418,6 +431,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Impossibile inserire l’immagine.',
   },
   pl: {
+    docxUiNewDocument: 'Nowy dokument Word (.docx)',
     docxUiToolbar: 'Narzędzia edycji',
     docxUiClose: 'Zamknij',
     docxUiBody: 'Tekst podstawowy',
@@ -450,6 +464,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Nie udało się wstawić obrazu.',
   },
   cs: {
+    docxUiNewDocument: 'Nový dokument Word (.docx)',
     docxUiToolbar: 'Nástroje úprav',
     docxUiClose: 'Zavřít',
     docxUiBody: 'Běžný text',
@@ -482,6 +497,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Obrázek se nepodařilo vložit.',
   },
   nl: {
+    docxUiNewDocument: 'Nieuw Word-document (.docx)',
     docxUiToolbar: 'Bewerkingshulpmiddelen',
     docxUiClose: 'Sluiten',
     docxUiBody: 'Hoofdtekst',
@@ -514,6 +530,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'De afbeelding kon niet worden ingevoegd.',
   },
   ms: {
+    docxUiNewDocument: 'Word baharu (.docx)',
     docxUiToolbar: 'Alat penyuntingan',
     docxUiClose: 'Tutup',
     docxUiBody: 'Teks isi',
@@ -546,6 +563,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Gambar tidak dapat disisipkan.',
   },
   he: {
+    docxUiNewDocument: 'מסמך Word חדש (.docx)',
     docxUiToolbar: 'כלי עריכה',
     docxUiClose: 'סגירה',
     docxUiBody: 'גוף הטקסט',
@@ -578,6 +596,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'לא ניתן להוסיף את התמונה.',
   },
   hi: {
+    docxUiNewDocument: 'नया Word (.docx)',
     docxUiToolbar: 'संपादन उपकरण',
     docxUiClose: 'बंद करें',
     docxUiBody: 'मुख्य पाठ',
@@ -610,6 +629,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'चित्र नहीं जोड़ा जा सका।',
   },
   'zh-TW': {
+    docxUiNewDocument: '新增 Word (.docx)',
     docxUiToolbar: '編輯工具',
     docxUiClose: '關閉',
     docxUiBody: '正文',
@@ -642,6 +662,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: '無法插入圖片。',
   },
   vi: {
+    docxUiNewDocument: 'Tạo Word (.docx)',
     docxUiToolbar: 'Công cụ chỉnh sửa',
     docxUiClose: 'Đóng',
     docxUiBody: 'Văn bản thường',
@@ -674,6 +695,7 @@ export const docxUiStrings = defineStrings({
     docxUiImageFailed: 'Không thể chèn ảnh.',
   },
   tr: {
+    docxUiNewDocument: 'Yeni Word (.docx)',
     docxUiToolbar: 'Düzenleme araçları',
     docxUiClose: 'Kapat',
     docxUiBody: 'Gövde metni',
