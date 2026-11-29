@@ -24,6 +24,21 @@ FIXTURES = {
 }
 
 
+def choose_device(devices):
+    candidates = [
+        (runtime, device["name"], device["udid"])
+        for runtime, entries in devices["devices"].items() if ".iOS-" in runtime
+        for device in entries if device.get("isAvailable") and "iPhone" in device["name"]
+    ]
+    if not candidates:
+        raise RuntimeError("No available iPhone simulators")
+    def score(candidate):
+        runtime, name, _ = candidate
+        version = tuple(int(piece) for piece in runtime.rsplit(".iOS-", 1)[-1].split("-") if piece.isdigit())
+        return (version, "SE" not in name, "mini" not in name, "Pro" in name, name)
+    return max(candidates, key=score)
+
+
 def seed(container, bundle):
     directory = container / "Documents" / FOLDER
     directory.mkdir(parents=True, exist_ok=True)
@@ -386,6 +401,9 @@ def run_regression(h):
             rc, out, error = h["run_cmd"](["xcrun", "simctl", "launch", udid, bundle, "-AppleLanguages", "(ko-KR)", "-AppleLocale", "ko_KR"], timeout=30)
             if rc:
                 raise RuntimeError(f"Simulator app launch failed: {error or out}")
+            started_pid = out.strip().split()[-1] if out.strip() else ""
+            h["app_pid"] = started_pid
+            case["appPid"] = started_pid
             client = h["connect_inspector"]()
             if not client:
                 raise RuntimeError("No Web Inspector page was available")
@@ -416,6 +434,7 @@ def run_regression(h):
         finally:
             if client:
                 client.close()
+                h["record_memory"](key)
             report["cases"].append(case)
             h["summary"]["steps"].append({
                 "step": key, "ok": case["status"] == "passed", "reason": case.get("reason"),
@@ -427,6 +446,11 @@ def run_regression(h):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] != "seed":
-        raise SystemExit("usage: mobile-ios-regression.py seed APP_CONTAINER BUNDLE_ID")
-    seed(Path(sys.argv[2]), sys.argv[3])
+    if sys.argv[1:] == ["choose-device"]:
+        runtime, name, udid = choose_device(json.load(sys.stdin))
+        print(f"Selected simulator: {name} ({runtime})", file=sys.stderr)
+        print(udid)
+    elif len(sys.argv) == 4 and sys.argv[1] == "seed":
+        seed(Path(sys.argv[2]), sys.argv[3])
+    else:
+        raise SystemExit("usage: mobile-ios-regression.py choose-device | seed APP_CONTAINER BUNDLE_ID")
