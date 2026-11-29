@@ -1,5 +1,5 @@
-// A small clock for the app layer's anchored parts (track T6): the read-only strip and the tips
-// look for editor elements they do not own, so they re-measure when the page changes.
+// The app layer's tips look for editor elements they do not own, so they
+// re-measure when the page changes.
 import { useEffect, useState } from 'react'
 
 /** Wait this long after a change before re-measuring (changes in between are folded into one). */

@@ -1,9 +1,9 @@
 // Read-only judgment of an opened PDF, the same rule as the PC PDF editor
-// (apps/pdf/src/renderer/App.tsx `readOnly`) plus the phone's own case: a file
-// the app may not write back (writable: false) can only be saved under a new name.
+// (apps/pdf/src/renderer/App.tsx `readOnly`). An encrypted source that cannot
+// be overwritten stays protected on the phone.
 
 /** Why a PDF opens view-only; null when it may be edited. */
-export type PdfReadOnlyReason = 'encrypted' | 'damaged' | 'notWritable'
+export type PdfReadOnlyReason = 'encrypted' | 'damaged'
 
 /** What the password that opened the document allows (PC `diskLock`). */
 export interface PdfLock {
@@ -29,18 +29,17 @@ export interface PdfReadOnlyInput {
  * unlocked it, and a session holding only the user password (or the empty one
  * of an owner-only file) is bound by /P: modifying denied means view-only.
  * The owner password ignores /P. Untitled documents live in memory and are
- * always editable; a file the app cannot write back is view-only here and
- * reaches edits through "save as".
+ * editable. Plain PDFs without write access can edit in memory and use Save As.
  */
 export function pdfReadOnlyReason(input: PdfReadOnlyInput): PdfReadOnlyReason | null {
   if (input.damaged) return 'damaged'
   if (
     input.encrypted &&
-    (!input.sessionUnlocked ||
+    ((!input.isUntitled && !input.writable) ||
+      !input.sessionUnlocked ||
       (input.lock !== null && !input.lock.unlockedAsOwner && !input.lock.modifying))
   ) {
     return 'encrypted'
   }
-  if (!input.isUntitled && !input.writable) return 'notWritable'
   return null
 }

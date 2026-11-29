@@ -59,6 +59,7 @@ import { saveFailureKind, saveFailureMessage } from './failures'
 import { csvCopyName, documentStem, isMacroWorkbook } from './names'
 import {
   UTF8_BOM,
+  sheetsSaveAs,
   sheetsShareFile,
   writeWorkFolderBytes,
   writeWorkFolderText,
@@ -380,7 +381,11 @@ export function createSheetsSaveActions(
    * failure before the last step leaves the original as it was; a failure
    * of the last step says why and leaves the document unsaved.
    */
-  async function saveCsvInPlace(grid: MobileGrid, document: MobileWorkbookDocument) {
+  async function saveCsv(
+    grid: MobileGrid,
+    document: MobileWorkbookDocument,
+    needsNewFile: boolean,
+  ) {
     const path = await csvFile(grid)
     if (path === null) return false
     try {
@@ -389,18 +394,45 @@ export function createSheetsSaveActions(
         reportFailure(result, messages)
         return false
       }
-      try {
-        await sheetsSaveToOriginal(client, document.sessionId, path)
-      } catch (error) {
-        // The storage refused to write in place: a CSV copy in a new file.
-        if (saveFailureKind(error) === 'read-only') return await exportCsvCopy(grid)
-        fail(saveFailureMessage(error, t))
-        return false
+      if (!needsNewFile) {
+        try {
+          await sheetsSaveToOriginal(client, document.sessionId, path)
+        } catch (error) {
+          if (saveFailureKind(error) !== 'read-only') {
+            fail(saveFailureMessage(error, t))
+            return false
+          }
+          needsNewFile = true
+        }
       }
+      if (needsNewFile) {
+        const saved = await sheetsSaveAs(client, {
+          sessionId: document.sessionId,
+          suggestedName: document.name,
+          path,
+        })
+        const engine = sheetsSessions.get(engineSessionId())
+        sheetsSessions.add({
+          ...engine,
+          document: {
+            ...document,
+            sessionId: saved.sessionId,
+            docKey: saved.docKey,
+            name: saved.name,
+            writable: saved.writable,
+          },
+        })
+        host.updateSession({ session: saved, dirty: false, isUntitled: false })
+        await host.refreshHome()
+      } else {
+        host.markDirty(false)
+      }
+    } catch (error) {
+      copyFailed(error, 'sheetsSaveFailed')
+      return false
     } finally {
       await sheetsTempDelete(client, path).catch(() => undefined)
     }
-    host.markDirty(false)
     saved()
     return true
   }
@@ -628,8 +660,7 @@ export function createSheetsSaveActions(
           const answer = await sheetsSavePrompts().askCsvSave()
           if (answer === 'cancel') return false
           if (answer === 'xlsx') return saveAsWorkbook(grid)
-          if (csvGoesToCopy(doc)) return exportCsvCopy(grid)
-          return saveCsvInPlace(grid, document)
+          return saveCsv(grid, document, csvGoesToCopy(doc))
         }
         if (saveGoesToSaveAs(doc, document)) return saveAsWorkbook(grid)
         return saveInPlace(grid)

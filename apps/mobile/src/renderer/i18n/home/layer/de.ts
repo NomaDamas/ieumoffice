@@ -1,14 +1,12 @@
 import type { zh } from './zh'
 
 export const de = {
+  homeRunSaveAsReceived:
+    'Diese Datei wurde empfangen. Beim Speichern wird eine neue Datei erstellt.',
   homeRunEditorOffTitle: 'Der Editor „{name}“ ist ausgeschaltet',
   homeRunEditorOffBody:
     'Schalten Sie ihn ein, um diese Datei zu öffnen. In den Einstellungen können Sie ihn wieder ausschalten.',
   homeRunEditorOffConfirm: 'Einschalten und öffnen',
-  homeRunStripReceived: 'Empfangene Datei · Schreibgeschützt',
-  homeRunStripReadOnly: 'Schreibgeschützt',
-  homeRunStripCopy: 'Kopie bearbeiten',
-  homeRunStripClose: 'Hinweis schließen',
   homeRunReceiveTitle: 'Empfangene Dateien',
   homeRunReceiveCount: '{count} Dateien',
   homeRunReceiveClose: 'Empfangene Dateien schließen',

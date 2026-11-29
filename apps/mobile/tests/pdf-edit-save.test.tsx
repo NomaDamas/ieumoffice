@@ -620,7 +620,7 @@ describe('untitled PDF', () => {
     expect(doc.editSession.getModel().isUntitled).toBe(false)
   })
 
-  it('makes the writable copy editable after a Save As of an unwritable PDF', async () => {
+  it('edits a received PDF and saves the edits only to the new file', async () => {
     const fake = fakeClient(await textPdf(['Hello']))
     const { host } = fakeHost(fake.client)
     const kind = createPdfEditorKind({ askPassword: () => async () => null })
@@ -628,11 +628,14 @@ describe('untitled PDF', () => {
     const opened = await kind.open({ session: s, client: fake.client, isUntitled: false })
     const doc = opened.start(host) as PdfEditDocument
     docs.push(doc)
-    expect(doc.editable).toBe(false)
+    expect(doc.editable).toBe(true)
     act(() => void doc.editSession.services.dispatch([rectOp()]))
     // an unwritable file falls back to Save As; the copy reopens in a writable session
     expect(await doc.save!(docState(s), false)).toBe(true)
     expect(fake.savedAs).toHaveLength(1)
+    expect(fake.saved).toHaveLength(0)
+    expect(fake.savedAs[0]).toMatchObject({ suggestedName: s.name, format: 'pdf' })
+    expect(await annotSubtypes(fake.savedAs[0]!.bytes)).toEqual(['/Square'])
     expect(doc.editSession.getModel().readOnlyReason).toBeNull()
     expect(doc.editable).toBe(true)
   })
@@ -786,14 +789,14 @@ describe('edit bar', () => {
     expect(buttons.at(-1)!.getAttribute('data-testid')).toBe('phone-ai-open-btn')
   })
 
-  it('shows no bar for a read-only document', async () => {
+  it('shows Edit and the edit tools for a received PDF', async () => {
     const { doc } = await startDoc(await textPdf(['Hello']), { sessionOver: { writable: false } })
-    expect(doc.editSession.getModel().readOnlyReason).toBe('notWritable')
+    expect(doc.editSession.getModel().readOnlyReason).toBeNull()
     const view = mountWorkspace(doc, { mode: 'view', canEdit: true })
     expect(view.querySelector('[data-testid="pdf-tool-pen"]')).toBeNull()
-    expect(view.querySelector('[data-testid="editor-mode-toggle"]')).toBeNull()
+    expect(view.querySelector('[data-testid="editor-mode-toggle"]')).not.toBeNull()
     const edit = mountWorkspace(doc, { mode: 'edit', canEdit: true })
-    expect(edit.querySelector('[data-testid="pdf-tool-pen"]')).toBeNull()
+    expect(edit.querySelector('[data-testid="pdf-tool-pen"]')).not.toBeNull()
   })
 
   it('offers undo and redo in the app bar and the frame entries in the More sheet', async () => {

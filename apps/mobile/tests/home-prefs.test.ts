@@ -12,9 +12,7 @@ import { confirmEditorOn, setEditorOffHandler } from '../src/renderer/home/edito
 import type { HomeHost } from '../src/renderer/home/homeHost'
 import {
   getHomeRuntime,
-  markSessionOrigin,
   resetHomeRuntimeForTest,
-  sessionOrigin,
   setHomeRuntime,
   useHomeRuntime,
 } from '../src/renderer/home/homeRuntime'
@@ -533,12 +531,5 @@ describe('the home runtime', () => {
     expect(getHomeRuntime()).toBe(host)
     act(() => setHomeRuntime(null))
     expect(seen.at(-1)).toBeNull()
-  })
-
-  it('remembers where each session came from', () => {
-    expect(sessionOrigin('s1')).toBeNull()
-    markSessionOrigin('s2', 'received')
-    expect(sessionOrigin('s2')).toBe('received')
-    expect(sessionOrigin('s3')).toBeNull()
   })
 })

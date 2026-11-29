@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const ja = {
+  homeRunSaveAsReceived: '受け取ったファイルなので、保存すると新しいファイルになります。',
   homeRunEditorOffTitle: '{name}エディターがオフになっています',
   homeRunEditorOffBody: 'オンにするとこのファイルを開けます。設定からいつでもオフに戻せます。',
   homeRunEditorOffConfirm: 'オンにして開く',
-  homeRunStripReceived: '受け取ったファイル · 読み取り専用',
-  homeRunStripReadOnly: '読み取り専用',
-  homeRunStripCopy: 'コピーを編集',
-  homeRunStripClose: 'お知らせを閉じる',
   homeRunReceiveTitle: '受け取ったファイル',
   homeRunReceiveCount: '{count} 個のファイル',
   homeRunReceiveClose: '受け取ったファイルを閉じる',

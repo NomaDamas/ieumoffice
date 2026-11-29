@@ -30,20 +30,6 @@ export function useHomeRuntime(): HomeHost | null {
   return useSyncExternalStore(subscribe, getHomeRuntime, getHomeRuntime)
 }
 
-/** Where a session came from: a file another app handed over. */
-export type SessionOrigin = 'received'
-
-const origins = new Map<string, SessionOrigin>()
-
-export function markSessionOrigin(sessionId: string, origin: SessionOrigin): void {
-  origins.set(sessionId, origin)
-}
-
-/** The recorded origin, or null for a session opened any other way. */
-export function sessionOrigin(sessionId: string): SessionOrigin | null {
-  return origins.get(sessionId) ?? null
-}
-
 let activeDocKey: string | null = null
 const docKeyListeners = new Set<() => void>()
 
@@ -119,9 +105,8 @@ export function useFoldersRevision(): number {
   return useSyncExternalStore(subscribeFoldersRev, getFoldersRevision, getFoldersRevision)
 }
 
-/** Tests only: forgets the host, the origins and the open document's key. */
+/** Tests only: forgets the host and the open document's key. */
 export function resetHomeRuntimeForTest(): void {
-  origins.clear()
   setActiveDocKey(null)
   setActiveFolderPath(null)
   foldersRevision = 0

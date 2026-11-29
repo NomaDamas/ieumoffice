@@ -22,7 +22,6 @@ import {
 } from '../actions'
 import { HomeToolFlowLayer } from '../frame/HomeToolFlowLayer'
 import type { HomeHost } from '../homeHost'
-import { markSessionOrigin } from '../homeRuntime'
 import { usePdfToolsLink, type PdfToolStart } from '../pdfToolsLink'
 import { PDF_TOOLS_ID, setEditorOn, useHomePrefs } from '../prefsStore'
 import './layer.css'
@@ -85,7 +84,6 @@ export function ReceiveScreen({ batch, host, onClose }: ReceiveScreenProps) {
     setBusy(true)
     try {
       const session = await openIncomingEntry(host.client, batch.id, item.fileRef.entryId)
-      markSessionOrigin(session.sessionId, 'received')
       await host.openSession(session)
     } catch (err) {
       const key = homeActErrorKeyOf(err)

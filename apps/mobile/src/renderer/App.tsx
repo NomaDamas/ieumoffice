@@ -21,11 +21,7 @@ import {
   type RecentDocEntry,
   type RecoveryEntry,
 } from '@genoffice/mobile-bridge/transport'
-import {
-  canMutateDocument,
-  initialDocumentMode,
-  type DocumentMode,
-} from '@genoffice/mobile-bridge/view-edit-gate'
+import { initialDocumentMode, type DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { useMobileAi } from './ai/useMobileAi'
 import { HomeScreen } from './components/HomeScreen'
 import { ToastHost, useToast } from './components/Toast'
@@ -96,6 +92,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
   const { toast, showToast, dismissToast } = useToast()
   const [saving, setSaving] = useState(false)
+  const saveAsNoticeFor = useRef<number | null>(null)
 
   const [unsavedPromptDoc, setUnsavedPromptDoc] = useState<string | null>(null)
   const unsavedResolverRef = useRef<((choice: UnsavedSwitchChoice) => void) | null>(null)
@@ -111,20 +108,29 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   const canEditActive =
     activeDoc && openedDoc
-      ? canMutateDocument({
-          writable: activeDoc.session.writable || openedDoc.doc.editWithSaveAs === true,
-          encrypted: activeDoc.encrypted,
-          distribution: activeDoc.distribution,
-          isUntitled: activeDoc.isUntitled,
-        }) &&
+      ? !activeDoc.encrypted &&
+        !activeDoc.distribution &&
         openedDoc.kind.editable &&
         openedDoc.doc.editable !== false
       : false
 
+  function enterEdit() {
+    if (!activeDoc || !openedDoc || !canEditActive) return
+    if (
+      !activeDoc.isUntitled &&
+      (!activeDoc.session.writable || activeDoc.session.ephemeral) &&
+      saveAsNoticeFor.current !== openedDoc.seq
+    ) {
+      saveAsNoticeFor.current = openedDoc.seq
+      showToast(translateMobile(langRef.current, 'homeRunSaveAsReceived'))
+    }
+    setMode('edit')
+  }
+
   const ai = useMobileAi({
     client,
     aiEnabled: prefs.aiEnabled,
-    canMutate: canEditActive,
+    canMutate: canEditActive && Boolean(activeDoc?.session.writable || activeDoc?.isUntitled),
     getActiveDoc: () => activeDocRef.current,
     getOpenedDocument: () => openedDocRef.current?.doc ?? null,
     getMode: () => modeRef.current,
@@ -691,7 +697,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
               noticeBanner,
               onDismissNotice: () => setNoticeBanner(null),
               onBack: () => void handleBackFromEditor(),
-              onEnterEdit: () => setMode('edit'),
+              onEnterEdit: enterEdit,
               onDone: () => void handleDone(),
               onExitEdit: () => setMode('view'),
               onSave: () => void runSave(activeDoc, false),
@@ -728,23 +734,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           docTitle={unsavedPromptDoc ?? ''}
           onChoice={resolveUnsavedChoice}
         />
-        <HomeAppLayer
-          host={homeHost}
-          screen={screen}
-          activeDoc={
-            activeDoc
-              ? {
-                  session: activeDoc.session,
-                  encrypted: activeDoc.encrypted,
-                  distribution: activeDoc.distribution,
-                  isUntitled: activeDoc.isUntitled,
-                  editable: openedDoc ? openedDoc.doc.editable !== false : true,
-                  editWithSaveAs: openedDoc?.doc.editWithSaveAs,
-                }
-              : null
-          }
-          mode={mode}
-        />
+        <HomeAppLayer host={homeHost} screen={screen} activeDoc={activeDoc} mode={mode} />
         <ToastHost toast={toast} onDismiss={dismissToast} />
       </BackStackProvider>
     </MobileLocaleProvider>

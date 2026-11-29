@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const ms = {
+  homeRunSaveAsReceived: 'Ini ialah fail yang diterima. Fail baharu akan dicipta apabila disimpan.',
   homeRunEditorOffTitle: 'Editor {name} dimatikan',
   homeRunEditorOffBody:
     'Hidupkannya untuk membuka fail ini. Anda boleh mematikannya semula dalam Tetapan.',
   homeRunEditorOffConfirm: 'Hidupkan dan buka',
-  homeRunStripReceived: 'Fail diterima · Baca sahaja',
-  homeRunStripReadOnly: 'Baca sahaja',
-  homeRunStripCopy: 'Sunting salinan',
-  homeRunStripClose: 'Tutup notis',
   homeRunReceiveTitle: 'Fail diterima',
   homeRunReceiveCount: '{count} fail',
   homeRunReceiveClose: 'Tutup fail diterima',

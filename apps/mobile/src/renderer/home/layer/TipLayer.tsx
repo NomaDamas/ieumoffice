@@ -19,7 +19,6 @@ import './layer.css'
 const GAP = 8
 const EDGE = 16
 const TIP_TOP_INSET_VAR = '--m-tip-inset-top'
-const READONLY_STRIP_VAR = '--m-readonly-strip-h'
 
 interface Placement {
   readonly top: number
@@ -43,7 +42,6 @@ function place(anchor: HTMLElement, bubble: HTMLElement | null): Placement {
     for (const selector of [
       '[data-testid="tablet-toolbar"]',
       '[data-testid="editor-notice-banner"]',
-      '[data-testid="home-run-readonly-strip"]',
     ]) {
       const bar = document.querySelector(selector)
       if (bar instanceof HTMLElement) {
@@ -132,9 +130,7 @@ export function TipLayer({ active, mode, client }: TipLayerProps) {
         return
       }
       const stageRect = stage.getBoundingClientRect()
-      const stripH = Number.parseFloat(root.style.getPropertyValue(READONLY_STRIP_VAR)) || 0
-      const contentTop = stageRect.top + stripH
-      const overlap = Math.ceil(bubbleRect.bottom + GAP - contentTop)
+      const overlap = Math.ceil(bubbleRect.bottom + GAP - stageRect.top)
       if (overlap > 0) root.style.setProperty(TIP_TOP_INSET_VAR, `${overlap}px`)
       else root.style.removeProperty(TIP_TOP_INSET_VAR)
     }

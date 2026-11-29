@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const fr = {
+  homeRunSaveAsReceived: 'Ce fichier a été reçu. L’enregistrement créera un nouveau fichier.',
   homeRunEditorOffTitle: 'L’éditeur {name} est désactivé',
   homeRunEditorOffBody:
     'Activez-le pour ouvrir ce fichier. Vous pourrez le désactiver à nouveau dans les paramètres.',
   homeRunEditorOffConfirm: 'Activer et ouvrir',
-  homeRunStripReceived: 'Fichier reçu · Lecture seule',
-  homeRunStripReadOnly: 'Lecture seule',
-  homeRunStripCopy: 'Modifier une copie',
-  homeRunStripClose: 'Fermer l’avis',
   homeRunReceiveTitle: 'Fichiers reçus',
   homeRunReceiveCount: '{count} fichiers',
   homeRunReceiveClose: 'Fermer les fichiers reçus',

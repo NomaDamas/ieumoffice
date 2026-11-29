@@ -96,7 +96,6 @@ export interface PdfKeptView {
 const READ_ONLY_KEYS: Record<PdfReadOnlyReason, MobileStringKey> = {
   encrypted: 'pdfViewReadOnlyEncrypted',
   damaged: 'pdfViewReadOnlyDamaged',
-  notWritable: 'pdfViewReadOnlyNotWritable',
 }
 
 const noExtension = (): PdfWorkspaceChrome => ({})

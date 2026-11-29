@@ -318,7 +318,7 @@ describe('read-only judgment (PC rule)', () => {
         lock: { unlockedAsOwner: true, modifying: false },
       }),
     ).toBeNull()
-    expect(pdfReadOnlyReason({ ...base, writable: false })).toBe('notWritable')
+    expect(pdfReadOnlyReason({ ...base, writable: false })).toBeNull()
     expect(pdfReadOnlyReason({ ...base, writable: false, isUntitled: true })).toBeNull()
   })
 })

@@ -137,7 +137,8 @@ export async function openMobileWorkbook(
     name: session.name,
     docKey: session.docKey,
     writable: session.writable,
-    converted: needsSaveAs,
+    converted:
+      needsSaveAs || (input.recoveryBytesBase64 !== undefined && /\.csv$/i.test(session.name)),
     ...(unlocked ? { unlocked: { password: unlocked.password } } : {}),
   }
   try {
@@ -179,8 +180,8 @@ export async function workbookFileFromOpen(
     name: document.name,
     sha256: await sessionIdentityDigest(document, snapshot.path),
     fileBytes: snapshot.size,
-    readOnly: !document.writable,
-    needsSaveAs: document.converted,
+    readOnly: !document.writable && document.unlocked !== undefined,
+    needsSaveAs: document.converted || !document.writable,
   })
 }
 

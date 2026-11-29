@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const vi = {
+  homeRunSaveAsReceived: 'Đây là tệp đã nhận. Khi lưu, ứng dụng sẽ tạo một tệp mới.',
   homeRunEditorOffTitle: 'Trình soạn thảo {name} đang tắt',
   homeRunEditorOffBody: 'Hãy bật lên để mở tệp này. Bạn có thể tắt lại trong Cài đặt.',
   homeRunEditorOffConfirm: 'Bật và mở',
-  homeRunStripReceived: 'Tệp đã nhận · Chỉ đọc',
-  homeRunStripReadOnly: 'Chỉ đọc',
-  homeRunStripCopy: 'Sửa bản sao',
-  homeRunStripClose: 'Đóng thông báo',
   homeRunReceiveTitle: 'Tệp đã nhận',
   homeRunReceiveCount: '{count} tệp',
   homeRunReceiveClose: 'Đóng tệp đã nhận',

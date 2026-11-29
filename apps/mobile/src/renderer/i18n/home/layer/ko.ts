@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const ko = {
+  homeRunSaveAsReceived: '받은 파일이라 저장하면 새 파일로 저장해요.',
   homeRunEditorOffTitle: '{name} 편집기가 꺼져 있어요',
   homeRunEditorOffBody: '켜면 이 파일을 열 수 있어요. 설정에서 언제든 다시 끌 수 있어요.',
   homeRunEditorOffConfirm: '켜고 열기',
-  homeRunStripReceived: '받은 파일 · 읽기 전용',
-  homeRunStripReadOnly: '읽기 전용',
-  homeRunStripCopy: '사본으로 편집',
-  homeRunStripClose: '알림 닫기',
   homeRunReceiveTitle: '받은 파일',
   homeRunReceiveCount: '파일 {count}개',
   homeRunReceiveClose: '받은 파일 닫기',

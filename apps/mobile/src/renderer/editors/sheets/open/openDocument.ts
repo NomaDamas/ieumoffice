@@ -80,9 +80,14 @@ export async function openSheetsDocument(request: EditorOpenRequest): Promise<Ed
   }
   const externalLinks =
     request.recoveryBytesBase64 === undefined ? await hasExternalLinks(request, opened) : false
+  const protectedSource =
+    opened.document.unlocked !== undefined &&
+    (!request.session.writable || request.session.ephemeral)
   return {
-    // A workbook opened with a password stays editable: `encrypted` is left unset (spec 5.1).
-    noticeKey: openNoticeKey({ ext: request.session.ext.toLowerCase(), externalLinks }),
+    encrypted: protectedSource,
+    noticeKey: protectedSource
+      ? 'sheetsPasswordTitle'
+      : openNoticeKey({ ext: request.session.ext.toLowerCase(), externalLinks }),
     start: (host) => startSheetsDocument(host, opened),
     discard: () => void opened.close(),
   }

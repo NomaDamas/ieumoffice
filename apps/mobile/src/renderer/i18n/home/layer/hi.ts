@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const hi = {
+  homeRunSaveAsReceived: 'यह प्राप्त फ़ाइल है। सहेजने पर एक नई फ़ाइल बनेगी।',
   homeRunEditorOffTitle: '{name} एडिटर बंद है',
   homeRunEditorOffBody:
     'इस फ़ाइल को खोलने के लिए इसे चालू करें। आप इसे सेटिंग्स में फिर से बंद कर सकते हैं।',
   homeRunEditorOffConfirm: 'चालू करें और खोलें',
-  homeRunStripReceived: 'प्राप्त फ़ाइल · केवल पढ़ने के लिए',
-  homeRunStripReadOnly: 'केवल पढ़ने के लिए',
-  homeRunStripCopy: 'प्रति संपादित करें',
-  homeRunStripClose: 'सूचना बंद करें',
   homeRunReceiveTitle: 'प्राप्त फ़ाइलें',
   homeRunReceiveCount: '{count} फ़ाइलें',
   homeRunReceiveClose: 'प्राप्त फ़ाइलें बंद करें',

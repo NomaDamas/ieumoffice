@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const pl = {
+  homeRunSaveAsReceived: 'To otrzymany plik. Zapisanie spowoduje utworzenie nowego pliku.',
   homeRunEditorOffTitle: 'Edytor {name} jest wyłączony',
   homeRunEditorOffBody: 'Włącz go, aby otworzyć ten plik. Możesz go znowu wyłączyć w ustawieniach.',
   homeRunEditorOffConfirm: 'Włącz i otwórz',
-  homeRunStripReceived: 'Odebrany plik · Tylko do odczytu',
-  homeRunStripReadOnly: 'Tylko do odczytu',
-  homeRunStripCopy: 'Edytuj kopię',
-  homeRunStripClose: 'Zamknij powiadomienie',
   homeRunReceiveTitle: 'Odebrane pliki',
   homeRunReceiveCount: 'Pliki: {count}',
   homeRunReceiveClose: 'Zamknij odebrane pliki',

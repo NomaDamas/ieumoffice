@@ -45,6 +45,72 @@ describe('mobile HWP studio boot config (Canvas2D forced, embed chrome)', () => 
 })
 
 describe('createMobileHwpApi save verification, backup gate, protected guard, and stubs', () => {
+  it.each([
+    ['hwp', [0xd0, 0xcf, 0x11, 0xe0]],
+    ['hwpx', [0x50, 0x4b, 0x03, 0x04]],
+  ] as const)(
+    'writes a received %s using its own export and Save As format',
+    async (format, bytes) => {
+      const received = makeHwpSession({
+        format,
+        ext: format,
+        name: `report.${format}`,
+        writable: false,
+        ephemeral: true,
+      })
+      const saved = makeHwpSession({ format, ext: format, name: `saved.${format}` })
+      const transport: MobileTransport = {
+        async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+          if (command === 'mobile_hwp_new_tabs') return [] as T
+          if (command === 'mobile_recovery_discard') return { ok: true } as T
+          if (command === 'mobile_recovery_write') {
+            expect(args).toMatchObject({
+              docKey: received.docKey,
+              title: received.name,
+              format,
+              bytesBase64: Buffer.from(bytes).toString('base64'),
+            })
+            return { ok: true } as T
+          }
+          expect(command).toBe('mobile_save_as_file_bytes')
+          expect(args).toMatchObject({
+            sessionId: received.sessionId,
+            suggestedName: received.name,
+            format,
+            bytesBase64: Buffer.from(bytes).toString('base64'),
+          })
+          return saved as T
+        },
+        async listen() {
+          return () => {}
+        },
+      }
+      const editor: MobileHwpEditorPort = {
+        isPasswordProtected: async () => false,
+        exportHwp: async () => new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]),
+        exportHwpx: async () => new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+        exportHwpVerify: async () => ({ pageCountBefore: 1, pageCountAfter: 1, recovered: true }),
+        measureTabs: async () => [],
+        getPlainText: async () => 'Edited HWP',
+        replaceText: async () => true,
+        notifySaved: async () => {},
+      }
+      const api = createMobileHwpApi(createMobileClient(transport))
+      await expect(
+        api.writeRecovery(received, editor, { encrypted: false, distribution: false }),
+      ).resolves.toEqual({ ok: true })
+      await expect(
+        api.saveAsDocument(received, received.name, format, editor, {
+          encrypted: false,
+          distribution: false,
+        }),
+      ).resolves.toEqual({
+        kind: 'saved',
+        session: saved,
+      })
+    },
+  )
+
   it('runs exportHwpVerify -> hwpNewTabs -> measureTabs -> saveFileBytes and surfaces trackingDropped', async () => {
     const calls: string[] = []
     const transport: MobileTransport = {

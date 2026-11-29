@@ -103,7 +103,6 @@ export function createDocxEditorKind(
           bytes = null
           let original = mayEdit ? openedBytes : null
           let persisted = original
-          let sourceWritable = session.writable
           const parse = (options.parse ?? parseDocxOffThread)(
             saveApi ? openedBytes.slice() : openedBytes,
           )
@@ -161,7 +160,6 @@ export function createDocxEditorKind(
             get editable() {
               return mayEdit && decision?.editable !== false
             },
-            editWithSaveAs: true,
             aiAvailable: false,
             Workspace(props) {
               return (
@@ -180,15 +178,6 @@ export function createDocxEditorKind(
                 >
                   <ReadWorkspace
                     {...props}
-                    frame={{
-                      ...props.frame,
-                      onEnterEdit() {
-                        if (!isUntitled && !sourceWritable) {
-                          host.showToast(host.translate('docxReadSaveAsReceived'))
-                        }
-                        props.frame.onEnterEdit()
-                      },
-                    }}
                     result={parse.result}
                     original={original}
                     getEditor={getEditor}
@@ -225,7 +214,12 @@ export function createDocxEditorKind(
                       const saved = await build()
                       const bytesBase64 = bytesToBase64(saved)
                       let target = doc.session
-                      if (forceSaveAs || doc.isUntitled || !doc.session.writable) {
+                      if (
+                        forceSaveAs ||
+                        doc.isUntitled ||
+                        !doc.session.writable ||
+                        doc.session.ephemeral
+                      ) {
                         target = await client.saveAsFileBytes({
                           sessionId: doc.session.sessionId,
                           suggestedName: doc.session.name,
@@ -236,7 +230,6 @@ export function createDocxEditorKind(
                         await client.saveFileBytes(doc.session.sessionId, bytesBase64)
                       }
                       persisted = saved
-                      sourceWritable = target.writable
                       const changed = started !== revision
                       if (!changed) handle?.markSaved()
                       host.updateSession({ session: target, dirty: changed, isUntitled: false })
