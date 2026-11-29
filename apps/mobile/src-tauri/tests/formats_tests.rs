@@ -166,7 +166,7 @@ fn docx_read_refuses_an_oversized_file_before_returning_bytes() {
     let (_tmp, bridge, svc) = new_service();
     svc.set_openable_formats(&["docx".into()]);
     let mut input = doc("content://docs/large.docx", "large.docx", true, false);
-    input.bytes.resize(16 * 1024 * 1024 + 1, 0);
+    input.bytes.resize(32 * 1024 * 1024 + 1, 0);
     bridge.set_next_pick_open(input);
     let session = svc.pick_open_file(&["docx".into()]).unwrap();
     let err = svc.read_file_bytes(&session.session_id).unwrap_err();

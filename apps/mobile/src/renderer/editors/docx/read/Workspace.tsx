@@ -13,6 +13,8 @@ import { EditorShell } from '../../../shell/EditorShell'
 import type { EditorWorkspaceProps } from '../../editorKind'
 import { clearFindHighlights, findInRenderedText, paintFindHighlights } from '../../markdownFind'
 import type {
+  DocxEditability,
+  DocxEditBlock,
   DocxEditorHandle,
   DocxPickedImage,
   DocxToolbarProps,
@@ -29,7 +31,15 @@ interface Props extends EditorWorkspaceProps {
   getEditor: (options: Parameters<MountDocxEditor>[0]) => Promise<DocxEditorHandle | null>
   Toolbar: ComponentType<DocxToolbarProps> | null
   pickImage(): Promise<DocxPickedImage | null>
-  readOnlyReason?: MobileStringKey | undefined
+  editability: Promise<DocxEditability | null>
+}
+
+const BLOCK_REASONS: Record<DocxEditBlock, MobileStringKey> = {
+  encrypted: 'docxReadEncrypted',
+  protected: 'docxReadProtected',
+  trackedChanges: 'docxReadTracked',
+  tooLarge: 'docxReadTooLarge',
+  unsupported: 'docxReadUnsupported',
 }
 
 export default function Workspace({
@@ -43,10 +53,11 @@ export default function Workspace({
   getEditor,
   Toolbar,
   pickImage,
-  readOnlyReason,
+  editability,
 }: Props) {
   const { t } = useMobileLocale()
   const [loaded, setLoaded] = useState<DocxReadResult | null>(null)
+  const [decision, setDecision] = useState<DocxEditability | null>(null)
   const [editor, setEditor] = useState<DocxEditorHandle | null>(null)
   const [editorFailed, setEditorFailed] = useState(false)
   const [flowReady, setFlowReady] = useState(false)
@@ -59,6 +70,9 @@ export default function Workspace({
   const flow = useRef<HTMLDivElement>(null)
   const editorHost = useRef<HTMLDivElement>(null)
   const parsed = loaded && 'parsed' in loaded ? loaded.parsed : null
+  const canEdit = frame.canEdit && decision?.editable === true
+  const editing = canEdit && mode === 'edit'
+  const readOnlyReason = decision?.reason ? BLOCK_REASONS[decision.reason] : undefined
   const closeFind = useCallback(() => setFind(false), [])
 
   useEffect(() => {
@@ -72,13 +86,30 @@ export default function Workspace({
   }, [result])
 
   useEffect(() => {
+    let live = true
+    void editability.then((data) => {
+      if (live) setDecision(data)
+    })
+    return () => {
+      live = false
+    }
+  }, [editability])
+
+  useEffect(() => {
     if (!flow.current || !parsed || editor) return
     setFlowReady(false)
     return renderDocxFlow(flow.current, parsed, () => setFlowReady(true))
   }, [parsed, editor])
 
   useEffect(() => {
-    if (!parsed || !original || editor || !Toolbar || (mode !== 'edit' && !editorElement.current))
+    if (
+      !parsed ||
+      !original ||
+      editor ||
+      !Toolbar ||
+      !canEdit ||
+      (!editing && !editorElement.current)
+    )
       return
     let live = true
     const container = editorElement.current ?? document.createElement('div')
@@ -107,7 +138,7 @@ export default function Workspace({
     return () => {
       live = false
     }
-  }, [parsed, original, editor, Toolbar, mode, getEditor, theme, lang])
+  }, [parsed, original, editor, Toolbar, editing, canEdit, getEditor, theme, lang])
 
   useEffect(() => {
     const element = editorElement.current
@@ -118,8 +149,8 @@ export default function Workspace({
   }, [editor])
 
   useEffect(() => {
-    editor?.setEditable(mode === 'edit')
-  }, [editor, mode])
+    editor?.setEditable(editing)
+  }, [editor, editing])
 
   useEffect(() => {
     const ranges =
@@ -140,7 +171,10 @@ export default function Workspace({
   return (
     <EditorShell
       {...frame}
-      canEdit={frame.canEdit && Boolean(parsed)}
+      showDefaultEditToolbar={false}
+      mode={editing ? 'edit' : 'view'}
+      canEdit={canEdit}
+      onSaveAs={canEdit ? frame.onSaveAs : undefined}
       quickActions={[]}
       viewTools={
         editor
@@ -196,7 +230,7 @@ export default function Workspace({
             style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
           />
         )}
-        {Toolbar && editor && mode === 'edit' && <Toolbar handle={editor} pickImage={pickImage} />}
+        {Toolbar && editor && editing && <Toolbar handle={editor} pickImage={pickImage} />}
       </div>
       <Sheet
         open={find && !editor}

@@ -10,6 +10,8 @@ import { buildDocx } from '../../../packages/docx-engine/tests/helpers/build-doc
 import { createDocxEditorKind, type DocxParts } from '../src/renderer/editors/docx/docxKind'
 import { documentOpenErrorKey } from '../src/renderer/editors/docx/read/errors'
 import { parseDocxForRead } from '../src/renderer/editors/docx/read/parse'
+import { DOCX_READ_MAX_BYTES } from '../src/renderer/editors/docx/read/limits'
+import { DOCX_EDIT_MAX_BYTES } from '../src/renderer/editors/docx/save'
 import type { DocxEditorHandle } from '../src/renderer/editors/docx/contract'
 import type { EditorFrameProps, EditorHost } from '../src/renderer/editors/editorKind'
 import { findEditorKind, openableExtensions } from '../src/renderer/editors/registry'
@@ -46,6 +48,7 @@ function parts() {
       buildBytes: vi.fn(async () => new Uint8Array([1, 2, 3])),
       verify: vi.fn(async () => {}),
     },
+    buildRecovery: vi.fn(async () => new Uint8Array([4, 5, 6])),
     Toolbar: () => <div data-testid="word-fake-toolbar" />,
   }
 }
@@ -56,6 +59,7 @@ const request = {
   client: {
     readFileBytes: async () => ({ bytesBase64: 'AQID' }),
     saveFileBytes: vi.fn(async () => ({ ok: true })),
+    recoveryWrite: vi.fn(async () => ({ ok: true })),
   } as unknown as MobileClient,
 }
 
@@ -79,6 +83,7 @@ it('registers DOCX for open and settings without creation or AI and maps legacy 
   expect(kind.labelKey).toBe('docxReadKindLabel')
   expect(kind.createFormats).toBeUndefined()
   expect(kind.hasAi).toBe(false)
+  expect(DOCX_READ_MAX_BYTES).toBe(DOCX_EDIT_MAX_BYTES)
   expect(
     documentOpenErrorKey(
       new MobileCommandError({ code: 'INVALID_ARGUMENT', messageKey: 'mobile.format.legacyDoc' }),
@@ -107,6 +112,11 @@ it.each(['mount', 'save', 'Toolbar'] as const)(
 
 it('opens in view mode, mounts the editable surface and saves only verified bytes', async () => {
   const slots = parts()
+  let allowEditing = () => {}
+  const pendingDecision = new Promise<{ editable: boolean }>((resolve) => {
+    allowEditing = () => resolve({ editable: true })
+  })
+  slots.save.checkEditable.mockReturnValueOnce(pendingDecision)
   const parsed = await parseDocxForRead(
     await buildDocx({ bodyXml: '<w:p><w:r><w:t>Reading surface</w:t></w:r></w:p>' }),
   )
@@ -157,12 +167,18 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
   try {
     await render('view')
     await wait(() => expect(container.textContent).toContain('Reading surface'))
-    expect(container.querySelector('[data-testid="editor-mode-toggle"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="editor-mode-toggle"]')).toBeNull()
     expect(slots.mount).not.toHaveBeenCalled()
+    expect(slots.save.checkEditable).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), parsed)
+    await act(async () => allowEditing())
+    await wait(() =>
+      expect(container.querySelector('[data-testid="editor-mode-toggle"]')).not.toBeNull(),
+    )
     await render('edit')
     await wait(() =>
       expect(container.querySelector('[data-testid="word-fake-toolbar"]')).not.toBeNull(),
     )
+    expect(container.querySelector('[data-testid="phone-quick-toolbar"]')).toBeNull()
     expect(slots.handle.setEditable).toHaveBeenCalledWith(true)
     const state = {
       session,
@@ -172,6 +188,15 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
       distribution: false,
       trackingDropped: false,
     }
+    await doc.writeRecovery?.(state)
+    expect(slots.buildRecovery).toHaveBeenCalledWith({ model: 'draft' }, new Uint8Array([1, 2, 3]))
+    expect(slots.save.buildBytes).not.toHaveBeenCalled()
+    expect(request.client.recoveryWrite).toHaveBeenCalledWith({
+      docKey: 'word-key',
+      format: 'docx',
+      title: 'word.docx',
+      bytesBase64: 'BAUG',
+    })
     slots.save.verify.mockRejectedValueOnce(new Error('invalid output'))
     await expect(doc.save?.(state, false)).rejects.toThrow('invalid output')
     expect(request.client.saveFileBytes).not.toHaveBeenCalled()

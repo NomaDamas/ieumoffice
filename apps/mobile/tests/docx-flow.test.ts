@@ -93,7 +93,7 @@ describe('mobile DOCX flow', () => {
       key: 'docxReadTooLarge',
     })
     const zip = new JSZip()
-    zip.file('word/document.xml', new Uint8Array(16 * 1024 * 1024 + 1))
+    zip.file('word/document.xml', new Uint8Array(DOCX_READ_MAX_BYTES + 1))
     const compressed = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
     await expect(parseDocxForRead(compressed)).rejects.toMatchObject({ key: 'docxReadTooLarge' })
   })

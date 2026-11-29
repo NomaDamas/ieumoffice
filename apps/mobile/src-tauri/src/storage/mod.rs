@@ -550,7 +550,7 @@ impl MobileFileService {
             let active = self.active_session(session_id)?;
             (active.uri, active.local, active.session.format)
         };
-        const DOCX_READ_MAX_BYTES: usize = 16 * 1024 * 1024;
+        const DOCX_READ_MAX_BYTES: usize = 32 * 1024 * 1024;
         let docx_too_large = || MobileError::new(MobileErrorCode::InvalidArgument, "mobile.docx.tooLarge");
         let raw = match (local, uri) {
             (Some(local), _) if format == MobileDocFormat::Docx => local

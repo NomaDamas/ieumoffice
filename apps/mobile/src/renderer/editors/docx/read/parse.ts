@@ -3,7 +3,11 @@ import { assertZipInflatesWithinLimits } from '@genoffice/zip-gate'
 import type { DocxParsed } from '../contract'
 import { DOCX_READ_MAX_BYTES } from './limits'
 
-const LIMITS = { maxParts: 2048, maxPartBytes: 16 * 1024 * 1024, maxTotalBytes: 64 * 1024 * 1024 }
+const LIMITS = {
+  maxParts: 2048,
+  maxPartBytes: DOCX_READ_MAX_BYTES,
+  maxTotalBytes: 128 * 1024 * 1024,
+}
 
 export type DocxReadFailure = 'docxReadDamaged' | 'docxReadTooLarge' | 'docxReadUnavailable'
 

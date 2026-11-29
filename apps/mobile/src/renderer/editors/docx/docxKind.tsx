@@ -3,12 +3,11 @@ import { isMobileCommandError, MobileCommandError } from '@genoffice/mobile-brid
 import { base64ToBytes } from '@genoffice/mobile-bridge/html'
 import { bytesToBase64 } from '@genoffice/mobile-bridge/pdf-tools'
 import { EditorShell } from '../../shell/EditorShell'
-import type { MobileStringKey } from '../../i18n/strings'
 import type { EditorDocument, EditorKind } from '../editorKind'
 import { pickImageFile } from '../pickPicture'
 import type { ComponentType } from 'react'
 import type {
-  DocxEditBlock,
+  DocxEditability,
   DocxEditorHandle,
   DocxSaveApi,
   DocxToolbarProps,
@@ -20,6 +19,7 @@ import { DOCX_READ_MAX_BYTES } from './read/limits'
 export interface DocxParts {
   mount: MountDocxEditor | null
   save: DocxSaveApi | null
+  buildRecovery: typeof import('./save').buildDocxRecoveryBytes | null
   Toolbar: ComponentType<DocxToolbarProps> | null
 }
 
@@ -29,18 +29,15 @@ async function loadParts(): Promise<DocxParts> {
     import('./save'),
     import('./ui'),
   ])
-  return { mount: editor.mountDocxEditor, save: save.docxSave, Toolbar: ui.DocxToolbar }
+  return {
+    mount: editor.mountDocxEditor,
+    save: save.docxSave,
+    buildRecovery: save.buildDocxRecoveryBytes,
+    Toolbar: ui.DocxToolbar,
+  }
 }
 
 const ReadWorkspace = lazy(() => import('./read/Workspace'))
-const BLOCK_REASONS: Record<DocxEditBlock, MobileStringKey> = {
-  encrypted: 'docxReadEncrypted',
-  protected: 'docxReadProtected',
-  trackedChanges: 'docxReadTracked',
-  tooLarge: 'docxReadTooLarge',
-  unsupported: 'docxReadUnsupported',
-}
-
 async function pickImage() {
   const file = await pickImageFile()
   return file
@@ -82,10 +79,7 @@ export function createDocxEditorKind(
         })
       }
       const saveApi = parts.mount && parts.Toolbar ? parts.save : null
-      const check =
-        saveApi && (session.writable || isUntitled) ? await saveApi.checkEditable(bytes) : null
-      const editable = check?.editable === true
-      const readOnlyReason = check?.reason ? BLOCK_REASONS[check.reason] : undefined
+      const mayEdit = Boolean(saveApi && (session.writable || isUntitled))
 
       return {
         noticeKey: 'docxReadLayout',
@@ -95,10 +89,10 @@ export function createDocxEditorKind(
         start(host): EditorDocument {
           const openedBytes = bytes!
           bytes = null
-          let original = editable ? openedBytes : null
+          let original = mayEdit ? openedBytes : null
           let persisted = original
           const parse = (options.parse ?? parseDocxOffThread)(
-            editable ? openedBytes.slice() : openedBytes,
+            mayEdit ? openedBytes.slice() : openedBytes,
           )
           let handle: DocxEditorHandle | null = null
           let stopChange: (() => void) | undefined
@@ -107,9 +101,15 @@ export function createDocxEditorKind(
           let disposed = false
           let revision = 0
           let saving = false
+          let decision: DocxEditability | null = null
+          const editability = parse.result.then(async (loaded): Promise<DocxEditability | null> => {
+            if (disposed || !original || !saveApi || !loaded || !('parsed' in loaded)) return null
+            decision = await saveApi.checkEditable(original, loaded.parsed)
+            return decision
+          })
 
           const getEditor = (editorOptions: Parameters<MountDocxEditor>[0]) => {
-            if (!parts.mount || disposed) return Promise.resolve(null)
+            if (!parts.mount || disposed || !decision?.editable) return Promise.resolve(null)
             if (mount) return mount
             container = editorOptions.container
             mount = parts
@@ -143,7 +143,9 @@ export function createDocxEditorKind(
           }
 
           return {
-            editable,
+            get editable() {
+              return mayEdit && decision?.editable !== false
+            },
             aiAvailable: false,
             Workspace(props) {
               return (
@@ -166,9 +168,9 @@ export function createDocxEditorKind(
                     original={original}
                     getEditor={getEditor}
                     editorContainer={container}
-                    Toolbar={editable ? parts.Toolbar : null}
+                    Toolbar={mayEdit ? parts.Toolbar : null}
                     pickImage={pickImage}
-                    readOnlyReason={readOnlyReason}
+                    editability={editability}
                   />
                 </Suspense>
               )
@@ -185,10 +187,10 @@ export function createDocxEditorKind(
                 if (!(isMobileCommandError(error) && error.code === 'USER_CANCELLED')) throw error
               }
             },
-            ...(editable
+            ...(mayEdit
               ? {
                   async save(doc, forceSaveAs) {
-                    if (!original || saving) return false
+                    if (!decision?.editable || !original || saving) return false
                     saving = true
                     const started = revision
                     try {
@@ -221,15 +223,23 @@ export function createDocxEditorKind(
                 }
               : {}),
             async writeRecovery(doc) {
-              if (!original || saving || disposed || !doc.dirty) return
+              if (
+                !original ||
+                !parts.buildRecovery ||
+                !handle?.isDirty() ||
+                saving ||
+                disposed ||
+                !doc.dirty
+              )
+                return
               const started = revision
-              const bytesBase64 = bytesToBase64(await build())
+              const saved = await parts.buildRecovery(handle.getSaveInput(), original)
               if (disposed || saving || revision !== started || !handle?.isDirty()) return
               await client.recoveryWrite({
                 docKey: doc.session.docKey,
                 format: 'docx',
                 title: doc.session.name,
-                bytesBase64,
+                bytesBase64: bytesToBase64(saved),
               })
             },
             dispose() {
