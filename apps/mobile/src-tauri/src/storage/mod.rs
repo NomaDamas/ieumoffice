@@ -388,7 +388,7 @@ impl MobileFileService {
             ephemeral: picked.ephemeral,
             uri_hint: Some(picked.name.clone()),
         };
-        if register_recent && !picked.ephemeral && picked.writable {
+        if register_recent && !picked.ephemeral {
             self.recent
                 .upsert_in_folder(&doc_key, &picked.uri, &picked.name, format, folder_id)?;
         }
@@ -551,10 +551,8 @@ impl MobileFileService {
         let Some(picked) = self.bridge.take_pending_open_intent() else {
             return Ok(None);
         };
-        // Ephemeral or read-only share-in files must never be registered into persistent recent docs automatically.
-        let register = !picked.ephemeral && picked.writable;
         self.ensure_openable_picked(&picked)?;
-        Ok(Some(self.activate_picked(picked, register)?))
+        Ok(Some(self.activate_picked(picked, true)?))
     }
 
     pub fn read_file_bytes(&self, session_id: &str) -> MobileResult<ReadFileBytesResult> {

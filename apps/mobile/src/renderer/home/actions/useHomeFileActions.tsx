@@ -57,6 +57,8 @@ export interface UseHomeFileActionsOptions {
   readonly onStartSelect?: (item: HomeFileItem) => void
   /** A bar action finished; the list leaves selection. */
   readonly onSelectionDone?: () => void
+  /** Hides temporary receive rows for the current batch. */
+  readonly onRemoveIncoming?: (items: readonly HomeFileItem[]) => void
 }
 
 export interface HomeFileActions {
@@ -162,10 +164,16 @@ export function useHomeFileActions(options: UseHomeFileActionsOptions): HomeFile
   const removeFromList = async (items: readonly HomeFileItem[], bulk: boolean) => {
     const client = live.current.host?.client
     if (!client) return
+    if (live.current.options.listKind === 'incoming') {
+      live.current.options.onRemoveIncoming?.(items)
+      toast('homeActDeleteAtSource')
+      done(bulk)
+      return
+    }
     try {
       for (const item of items) {
         const ref = item.fileRef
-        if (live.current.options.listKind === 'favorites') {
+        if (ref.kind === 'favorite') {
           await setFavorite(client, ref, false)
         } else if (ref.kind === 'recent') {
           await client.removeRecentDoc(ref.id)
@@ -196,12 +204,44 @@ export function useHomeFileActions(options: UseHomeFileActionsOptions): HomeFile
         toast('homeActDeleted', { count: result.deleted.length })
       } else {
         const { host: h, t: tr } = live.current
-        const reason = tr(homeActErrorKey(result.failed[0]?.messageKey))
-        const summary = tr('homeActDeletePartial', {
-          deleted: result.deleted.length,
-          failed: result.failed.length,
+        const blocked = result.failed.filter(
+          ({ messageKey }) => messageKey === 'mobile.home.deleteAtSource',
+        )
+        const removable = pending.items.filter(({ fileRef }) =>
+          blocked.some(({ fileRef: failed }) => {
+            if (fileRef.kind === 'recent')
+              return failed.kind === 'recent' && failed.id === fileRef.id
+            return (
+              fileRef.kind === 'favorite' &&
+              failed.kind === 'favorite' &&
+              failed.docKey === fileRef.docKey
+            )
+          }),
+        )
+        const otherFailure = result.failed.find(
+          ({ messageKey }) => messageKey !== 'mobile.home.deleteAtSource',
+        )
+        const messages: string[] = []
+        if (result.deleted.length || otherFailure) {
+          messages.push(
+            tr('homeActDeletePartial', {
+              deleted: result.deleted.length,
+              failed: result.failed.length,
+            }),
+          )
+        }
+        if (blocked.length) messages.push(tr('homeActDeleteAtSource'))
+        if (otherFailure) messages.push(tr(homeActErrorKey(otherFailure.messageKey)))
+        h?.showToast({
+          message: messages.join(' '),
+          tone: 'error',
+          action: removable.length
+            ? {
+                label: tr('homeActRemoveFromList'),
+                onPress: () => void removeFromList(removable, false),
+              }
+            : undefined,
         })
-        h?.showToast({ message: `${summary} ${reason}`, tone: 'error' })
       }
       changed('delete')
       done(pending.bulk)

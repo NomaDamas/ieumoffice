@@ -49,4 +49,5 @@ export const ja = {
   homeActRemoved: '一覧から外しました。',
   homeActDeleted: '{count} 件削除しました。',
   homeActDeletePartial: '{deleted} 件削除し、{failed} 件は削除できませんでした。',
+  homeActDeleteAtSource: '元のファイルは、送信元のアプリかファイル管理アプリで削除してください。',
 } as const satisfies Record<keyof typeof zh, string>

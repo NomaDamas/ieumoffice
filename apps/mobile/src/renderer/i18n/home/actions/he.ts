@@ -48,4 +48,5 @@ export const he = {
   homeActRemoved: 'הוסר מהרשימה.',
   homeActDeleted: 'נמחקו {count}.',
   homeActDeletePartial: 'נמחקו {deleted}; לא ניתן היה למחוק {failed}.',
+  homeActDeleteAtSource: 'אפשר למחוק את הקובץ המקורי באפליקציית המקור או במנהל הקבצים.',
 } as const satisfies Record<keyof typeof zh, string>

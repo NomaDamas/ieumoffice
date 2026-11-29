@@ -286,7 +286,7 @@ fn copy_creates_a_sibling_with_the_same_bytes() {
 }
 
 #[test]
-fn delete_removes_only_documents_under_a_linked_folder() {
+fn delete_requires_a_writable_document_grant() {
     let bridge = linked_bridge();
     let b = uri_of(&bridge, &[], "b.md");
     bridge.delete_document(&b).unwrap();

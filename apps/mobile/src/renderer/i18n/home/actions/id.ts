@@ -48,4 +48,5 @@ export const id = {
   homeActRemoved: 'Dihapus dari daftar.',
   homeActDeleted: '{count} dihapus.',
   homeActDeletePartial: '{deleted} dihapus; {failed} tidak dapat dihapus.',
+  homeActDeleteAtSource: 'Hapus berkas asli di aplikasi sumber atau pengelola berkas.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -438,6 +438,53 @@ describe('editing in the flow view (real rhwp engine)', () => {
     expect(cellText(cellPath(3))).toBe('○○○○○○')
   })
 
+  it.each([
+    ['body', () => pEl(0), () => engineText(0)],
+    ['cell', () => cellEl(cellPath(3)), () => cellText(cellPath(3))],
+    ['nested cell', () => cellEl(cellPath(1, 0, true)), () => cellText(cellPath(1, 0, true))],
+  ] as const)(
+    'undoes and redoes a paste over selected text in a %s as one edit',
+    (_, block, text) => {
+      const original = text()
+      document.getSelection()!.removeAllRanges()
+      document.getSelection()!.addRange(textRange(block(), 1, 3)!)
+      expect(beforeInput('insertFromPaste', { data: 'NEW' })).toBe(true)
+      const pasted = `${original.slice(0, 1)}NEW${original.slice(3)}`
+      expect(text()).toBe(pasted)
+      expect(paragraphText(block())).toBe(pasted)
+      expect(onChange).toHaveBeenCalledTimes(1)
+
+      editor.undo()
+      expect(text()).toBe(original)
+      expect(paragraphText(block())).toBe(original)
+      expect(editor.canUndo()).toBe(false)
+
+      editor.redo()
+      expect(text()).toBe(pasted)
+      expect(paragraphText(block())).toBe(pasted)
+    },
+  )
+
+  it('undoes and redoes a multiline paste in a cell in one step', () => {
+    const path = cellPath(3)
+    const original = cellText(path)
+    const count = cellCount(3)
+    placeCaret(cellEl(path), 1)
+    expect(beforeInput('insertFromPaste', { data: 'A\r\nB' })).toBe(true)
+    expect(cellCount(3)).toBe(count + 1)
+    expect(cellText(path)).toBe(`${original[0]}A`)
+    expect(cellText(cellPath(3, 1))).toBe(`B${original.slice(1)}`)
+
+    editor.undo()
+    expect(cellCount(3)).toBe(count)
+    expect(paragraphText(cellEl(path))).toBe(original)
+
+    editor.redo()
+    expect(cellCount(3)).toBe(count + 1)
+    expect(paragraphText(cellEl(path))).toBe(`${original[0]}A`)
+    expect(paragraphText(cellEl(cellPath(3, 1)))).toBe(`B${original.slice(1)}`)
+  })
+
   it('splits and joins paragraphs inside a cell', () => {
     const before = cellCount(0)
     placeCaret(cellEl(cellPath(0)), 1)

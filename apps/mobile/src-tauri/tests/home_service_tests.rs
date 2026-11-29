@@ -718,26 +718,136 @@ fn delete_reports_each_item_and_drops_recent_and_favorite_rows_but_not_recovery(
     e.files
         .recovery_write(&key, MobileDocFormat::Md, "a", &B64.encode(b"rec"))
         .unwrap();
-    let outside = e.pick("host://picked/x.md", "x.md", b"x");
+    let picked_uri = "host://picked/x.md";
+    let outside = e.pick(picked_uri, "x.md", b"x");
+    let saved_uri = "host://saved/new.md";
+    let untitled = e.files.create_untitled_session(MobileDocFormat::Md).unwrap();
+    e.bridge.set_next_save_as_uri(saved_uri);
+    e.files
+        .save_as_file_bytes(
+            Some(&untitled.session_id),
+            "new.md",
+            MobileDocFormat::Md,
+            &B64.encode(b"new"),
+            None,
+        )
+        .unwrap();
+    let saved = e
+        .files
+        .list_recent_docs()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.name == "new.md")
+        .unwrap();
 
-    let result = e.home.delete(&[recent(&row), recent(&outside)]).unwrap();
-    assert_eq!(result.deleted, vec![recent(&row)]);
+    let shared_uri = "content://shared/document/read-only";
+    e.bridge.enqueue_open_intent(MockPickedDoc {
+        uri: shared_uri.into(),
+        name: "shared.md".into(),
+        bytes: b"shared".to_vec(),
+        writable: false,
+        ephemeral: false,
+    });
+    assert!(!e.files.consume_pending_open_intent().unwrap().unwrap().writable);
+    let shared = e
+        .files
+        .list_recent_docs()
+        .unwrap()
+        .into_iter()
+        .find(|r| r.name == "shared.md")
+        .unwrap();
+    assert!(!e.files.open_recent_doc(&shared.id).unwrap().writable);
+    let shared = e.files.list_recent_docs().unwrap().remove(0);
+    assert_eq!(shared.name, "shared.md");
+    let folder_file = folder_ref(&folder.id, &e.entry_id(&folder.id, &[], "a.md"));
+
+    let result = e
+        .home
+        .delete(&[folder_file.clone(), recent(&outside), recent(&saved.id), recent(&shared.id)])
+        .unwrap();
+    assert_eq!(result.deleted, vec![folder_file, recent(&outside), recent(&saved.id)]);
     assert_eq!(result.failed.len(), 1);
-    assert_eq!(result.failed[0].file_ref, recent(&outside));
-    assert_eq!(result.failed[0].message_key, "mobile.home.notSupportedHere");
+    assert_eq!(result.failed[0].file_ref, recent(&shared.id));
+    assert_eq!(result.failed[0].message_key, "mobile.home.deleteAtSource");
     let json = serde_json::to_value(&result).unwrap();
     assert_eq!(
         json["failed"][0]["messageKey"],
-        "mobile.home.notSupportedHere"
+        "mobile.home.deleteAtSource"
     );
     assert_eq!(json["failed"][0]["fileRef"]["kind"], "recent");
 
     assert!(e.bridge.read_stored_uri(&uri).is_none());
+    assert!(e.bridge.read_stored_uri(picked_uri).is_none());
+    assert!(e.bridge.read_stored_uri(saved_uri).is_none());
+    assert!(e.home.list_folder(&folder.id, &[]).unwrap().is_empty());
     let rows = e.files.list_recent_docs().unwrap();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].name, "x.md");
+    assert_eq!(rows[0].name, "shared.md");
+    e.files.remove_recent_doc(&shared.id).unwrap();
+    assert_eq!(e.bridge.read_stored_uri(shared_uri).unwrap(), b"shared");
     assert!(e.home.list_favorites().unwrap().is_empty());
     assert_eq!(e.files.recovery_list().unwrap().len(), 1);
+}
+
+#[test]
+fn deleting_a_document_clears_its_picker_and_tree_rows() {
+    let e = env();
+    let provider = "content://com.android.externalstorage.documents";
+    let tree = format!("{provider}/tree/primary%3ADocuments/document");
+    let folder = e.link(&tree, "Documents");
+    e.bridge.add_tree_file(
+        &tree,
+        "primary%3ADocuments%2Fsame.md",
+        b"x",
+        "text/markdown",
+        1,
+    );
+    let entry = e.home.list_folder(&folder.id, &[]).unwrap().remove(0);
+    let folder_ref = folder_ref(&folder.id, &entry.id);
+    e.home.set_favorite(&folder_ref, true).unwrap();
+    let picked = e.pick(
+        &format!("{provider}/document/primary%3ADocuments%2Fsame.md"),
+        "same.md",
+        b"x",
+    );
+    let unrelated = e.pick(
+        "content://other.documents/document/primary%3ADocuments%2Fsame.md",
+        "other.md",
+        b"y",
+    );
+    let result = e.home.delete(&[recent(&picked)]).unwrap();
+    assert_eq!(result.deleted, vec![recent(&picked)]);
+    assert!(result.failed.is_empty());
+    assert!(e.home.list_favorites().unwrap().is_empty());
+    let remaining = e.files.list_recent_docs().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].id, unrelated);
+}
+
+#[test]
+fn deleting_a_download_clears_its_raw_alias_and_preserves_other_paths() {
+    let e = env();
+    let primary = e.pick(
+        "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fsame.md",
+        "same.md",
+        b"x",
+    );
+    e.pick(
+        "content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2Fsame.md",
+        "same.md",
+        b"x",
+    );
+    let unrelated = e.pick(
+        "content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2Fother%2Fsame.md",
+        "same.md",
+        b"y",
+    );
+    let result = e.home.delete(&[recent(&primary)]).unwrap();
+    assert_eq!(result.deleted, vec![recent(&primary)]);
+    assert!(result.failed.is_empty());
+    let remaining = e.files.list_recent_docs().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].id, unrelated);
 }
 
 // --- Share and read bytes ---
