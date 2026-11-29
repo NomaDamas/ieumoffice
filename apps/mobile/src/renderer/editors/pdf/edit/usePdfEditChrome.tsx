@@ -214,6 +214,16 @@ export function createPdfEditExtension(
           : undefined,
       rotationDeltas,
       annotationMode,
+      textSelection: {
+        modeKey: `${mode}:${activeTool ?? ''}`,
+        enabled:
+          activeTool !== 'pen' &&
+          activeTool !== 'sign' &&
+          !PDF_FEATURE_ORDER.some((id) => chromes[id].blocksTextSelection),
+        actions: editing
+          ? PDF_FEATURE_ORDER.flatMap((id) => chromes[id].textSelectionActions ?? [])
+          : undefined,
+      },
     }
   }
 }

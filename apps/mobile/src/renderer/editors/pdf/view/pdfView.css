@@ -15,6 +15,24 @@
   background: var(--canvas);
 }
 
+.m-pdf-viewport {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.m-pdf-viewport .m-pdf-selection {
+  z-index: 4;
+}
+
+.m-pdf-selection .mobile-hwp-selection-menu button {
+  min-height: var(--m-hit);
+}
+
 .m-pdf-scroll {
   position: relative;
   flex: 1;
@@ -69,7 +87,7 @@
   background: var(--surface-subtle);
 }
 
-/* ── PDF.js text layer (long press selects and copies), after pdf.js text_layer.css ── */
+/* ── PDF.js text layer, after pdf.js text_layer.css ── */
 .m-pdf-page .textLayer {
   --min-font-size: 1;
   --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
@@ -83,6 +101,13 @@
   forced-color-adjust: none;
   transform-origin: 0 0;
   caret-color: CanvasText;
+}
+
+.m-pdf-page .textLayer,
+.m-pdf-page .textLayer * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .m-pdf-page .textLayer[data-main-rotation='90'] {
@@ -118,10 +143,6 @@
 
 .m-pdf-page .textLayer .markedContent {
   display: contents;
-}
-
-.m-pdf-page .textLayer span::selection {
-  background: var(--m-pdf-text-selection);
 }
 
 .m-pdf-page .textLayer .endOfContent {

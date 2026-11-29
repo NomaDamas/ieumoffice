@@ -102,6 +102,8 @@ export interface EditDraft {
   /** The run's own size (PDF pt). */
   readonly fontSize: number
   readonly value: string
+  /** Selection or caret position when the input first opens. */
+  readonly initialSelection?: readonly [number, number]
   /** Style overrides; undefined keeps the document's own. */
   readonly size?: number
   readonly color?: string

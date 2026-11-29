@@ -98,7 +98,6 @@ export function PdfPageCanvas({
         textDiv.className = 'textLayer'
         releaseCanvases(holder)
         holder.replaceChildren(canvas, textDiv)
-        // the text layer lets a long press select and copy the page's text
         const textLayer = new TextLayer({
           textContentSource: page.streamTextContent(),
           container: textDiv,

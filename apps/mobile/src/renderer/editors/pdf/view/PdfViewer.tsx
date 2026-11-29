@@ -29,6 +29,7 @@ import {
 import { pdfPageDisplaySize, pdfPageGeom, type PdfOpenedDocument } from './model'
 import { PdfLinkLayer } from './PdfLinkLayer'
 import { PdfPageCanvas } from './PdfPageCanvas'
+import { PdfTextSelection, type PdfSelectionOptions } from './PdfTextSelection'
 
 /** Zoom and position that outlive the viewer (kept by the document while the settings screen shows). */
 export interface PdfViewState {
@@ -91,6 +92,7 @@ export interface PdfViewerProps {
   readonly rotationDeltas?: ReadonlyMap<number, number>
   readonly annotationMode?: number
   readonly renderPageOverlay?: (ctx: PdfPageOverlayContext) => ReactNode
+  readonly textSelection?: PdfSelectionOptions
   readonly labels: {
     readonly page: (pageNo: number) => string
     readonly brokenPage: string
@@ -147,6 +149,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     rotationDeltas,
     annotationMode,
     renderPageOverlay,
+    textSelection,
     labels,
   },
   ref,
@@ -356,81 +359,92 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
   )
 
   return (
-    <div ref={scrollRef} className="m-pdf-scroll" onScroll={onScroll} data-testid="pdf-scroll">
-      <div
-        ref={pagesRef}
-        className="m-pdf-pages"
-        style={{ width: layout.contentWidth, height: layout.contentHeight }}
-      >
-        {sizes.map((_, i) => {
-          const rendered = inWindow(win, i)
-          const rotation = rotationDeltas?.get(i) ?? 0
-          const geom = pdfPageGeom(model, i, rotation)
-          const width = layout.widths[i]!
-          const height = layout.heights[i]!
-          const pageHits = rendered ? hits?.get(i) : undefined
-          const style = {
-            top: layout.tops[i],
-            left: pageLeft(layout, i),
-            width,
-            height,
-            // PDF.js sizes the text layer from this variable
-            '--scale-factor': scale,
-          } as CSSProperties
-          return (
-            <div
-              key={i}
-              className="m-pdf-page"
-              style={style}
-              data-page={i}
-              data-rendered={rendered}
-              role="group"
-              aria-label={labels.page(i + 1)}
-            >
-              {model.failedPages.has(i + 1) ? (
-                <div className="m-pdf-page-broken">{labels.brokenPage}</div>
-              ) : (
-                <PdfPageCanvas
-                  doc={model.proxy}
-                  pageNo={i + 1}
-                  scale={scale}
-                  rotationDelta={rotation}
-                  rendered={rendered}
-                  annotationMode={annotationMode}
-                />
-              )}
-              {pageHits?.rects.map((rect, k) => (
-                <div
-                  key={`h${k}`}
-                  className="m-pdf-hit"
-                  style={pdfRectToCss(geom, rect, scale)}
-                  data-testid="pdf-search-hit"
-                />
-              ))}
-              {pageHits?.activeRects.map((rect, k) => (
-                <div
-                  key={`a${k}`}
-                  className="m-pdf-hit m-pdf-hit-active"
-                  style={pdfRectToCss(geom, rect, scale)}
-                  data-testid="pdf-search-hit-active"
-                />
-              ))}
-              {rendered && !model.failedPages.has(i + 1) && (
-                <PdfLinkLayer
-                  doc={model.proxy}
-                  pageNo={i + 1}
-                  geom={geom}
-                  scale={scale}
-                  onGoToDest={onGoToDest}
-                  onOpenExternalUrl={onOpenExternalUrl}
-                  internalLinkLabel={labels.internalLink}
-                />
-              )}
-              {renderPageOverlay?.({ pageIndex: i, geom, scale, width, height, rendered })}
-            </div>
-          )
-        })}
+    <div className="m-pdf-viewport">
+      <div ref={scrollRef} className="m-pdf-scroll" onScroll={onScroll} data-testid="pdf-scroll">
+        <div
+          ref={pagesRef}
+          className="m-pdf-pages"
+          style={{ width: layout.contentWidth, height: layout.contentHeight }}
+        >
+          {sizes.map((_, i) => {
+            const rendered = inWindow(win, i)
+            const rotation = rotationDeltas?.get(i) ?? 0
+            const geom = pdfPageGeom(model, i, rotation)
+            const width = layout.widths[i]!
+            const height = layout.heights[i]!
+            const pageHits = rendered ? hits?.get(i) : undefined
+            const style = {
+              top: layout.tops[i],
+              left: pageLeft(layout, i),
+              width,
+              height,
+              // PDF.js sizes the text layer from this variable
+              '--scale-factor': scale,
+            } as CSSProperties
+            return (
+              <div
+                key={i}
+                className="m-pdf-page"
+                style={style}
+                data-page={i}
+                data-rendered={rendered}
+                role="group"
+                aria-label={labels.page(i + 1)}
+              >
+                {model.failedPages.has(i + 1) ? (
+                  <div className="m-pdf-page-broken">{labels.brokenPage}</div>
+                ) : (
+                  <PdfPageCanvas
+                    doc={model.proxy}
+                    pageNo={i + 1}
+                    scale={scale}
+                    rotationDelta={rotation}
+                    rendered={rendered}
+                    annotationMode={annotationMode}
+                  />
+                )}
+                {pageHits?.rects.map((rect, k) => (
+                  <div
+                    key={`h${k}`}
+                    className="m-pdf-hit"
+                    style={pdfRectToCss(geom, rect, scale)}
+                    data-testid="pdf-search-hit"
+                  />
+                ))}
+                {pageHits?.activeRects.map((rect, k) => (
+                  <div
+                    key={`a${k}`}
+                    className="m-pdf-hit m-pdf-hit-active"
+                    style={pdfRectToCss(geom, rect, scale)}
+                    data-testid="pdf-search-hit-active"
+                  />
+                ))}
+                {rendered && !model.failedPages.has(i + 1) && (
+                  <PdfLinkLayer
+                    doc={model.proxy}
+                    pageNo={i + 1}
+                    geom={geom}
+                    scale={scale}
+                    onGoToDest={onGoToDest}
+                    onOpenExternalUrl={onOpenExternalUrl}
+                    internalLinkLabel={labels.internalLink}
+                  />
+                )}
+                {renderPageOverlay?.({ pageIndex: i, geom, scale, width, height, rendered })}
+              </div>
+            )
+          })}
+        </div>
       </div>
+      {textSelection && (
+        <PdfTextSelection
+          scrollRef={scrollRef}
+          model={model}
+          layout={layout}
+          rotationDeltas={rotationDeltas}
+          options={textSelection}
+        />
+      )}
     </div>
   )
 })

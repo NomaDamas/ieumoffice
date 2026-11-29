@@ -19,6 +19,7 @@ import { joinBlockLines, spliceBlockText } from '../../../../../../../pdf/src/re
 import type { TextEditInput } from '../../../../../../../pdf/src/shared/ipc'
 import { useBackLayer } from '../../../../shell/backStack'
 import type { Op, PdfFeatureChrome, PdfFeatureContext, PdfFeaturePage } from '../../edit/types'
+import type { PdfSelectedText } from '../../view/textSelectionModel'
 import { createPageText, type PageText } from './pageText'
 import { TextPageLayer } from './TextPageLayer'
 import { TextStyleBar } from './TextStyleBar'
@@ -54,6 +55,7 @@ import {
 const BLOCK_SLOP_PX = 8
 
 type InsertStyle = Pick<InsertDraft, 'fontSize' | 'color' | 'font' | 'bold'>
+type SelectionRequest = PdfSelectedText & { readonly remove: boolean }
 
 export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   const { editing, toolActive, services, model, edits, t } = ctx
@@ -64,6 +66,7 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   activeRef.current = active
 
   const [draft, setDraftState] = useState<TextDraft | null>(null)
+  const [selectionRequest, setSelectionRequest] = useState<SelectionRequest | null>(null)
   const draftRef = useRef<TextDraft | null>(null)
   /** Bumped by every change the person makes to the open box (not by background probes):
       a commit that awaited the engine applies only if nothing was typed meanwhile. */
@@ -196,14 +199,37 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   /** Document text under a tap: a pending edit of the block, a fold of pending line
       edits inside it (PC foldBlockValue), or a fresh draft. */
   const openBlock = useCallback(
-    (pageIndex: number, block: TextBlock, py: number) => {
+    (pageIndex: number, block: TextBlock, py: number, request?: SelectionRequest) => {
       const pt = pageTextRef.current
       void pt.entry(pageIndex).then((entry) => {
-        if (!activeRef.current || draftRef.current) return
+        if (!activeRef.current || draftRef.current || pt !== pageTextRef.current) return
+        const open = (draft: EditDraft) => {
+          if (!request) {
+            openEditDraft(draft)
+            return
+          }
+          const text = request.text
+          const index = draft.value.indexOf(text)
+          if (!text.trim() || index < 0 || index !== draft.value.lastIndexOf(text)) {
+            if (request.remove) toast(ctxRef.current.t('pdfTextNoMatch'))
+            openEditDraft(draft)
+            return
+          }
+          const end = index + text.length
+          openEditDraft(
+            request.remove
+              ? {
+                  ...draft,
+                  value: draft.value.slice(0, index) + draft.value.slice(end),
+                  initialSelection: [index, index],
+                }
+              : { ...draft, initialSelection: [index, end] },
+          )
+        }
         const pending = services.getEdits().textEdits.filter((e) => e.input.pageIndex === pageIndex)
         const owner = pending.find((e) => isBlockEditOf(e, block))
         if (owner) {
-          openEditDraft(draftFromPendingEdit(owner, entry))
+          open(draftFromPendingEdit(owner, entry))
           return
         }
         const fresh = editDraftFor(pageIndex, block, entry, py)
@@ -217,12 +243,12 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           )
         })
         if (inside.length === 0) {
-          openEditDraft(fresh)
+          open(fresh)
           return
         }
         if (!fresh.block) {
           // One line with a pending edit: reopen it
-          openEditDraft(draftFromPendingEdit(inside[0]!, entry))
+          open(draftFromPendingEdit(inside[0]!, entry))
           return
         }
         const folded = spliceBlockText(
@@ -230,10 +256,10 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           inside.map((e) => ({ oldText: e.input.oldText, newText: e.input.newText })),
         )
         if (folded === null) {
-          openEditDraft(draftFromPendingEdit(inside[0]!, entry))
+          open(draftFromPendingEdit(inside[0]!, entry))
           return
         }
-        openEditDraft({
+        open({
           ...fresh,
           value: folded,
           foldBase: folded,
@@ -241,8 +267,31 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
         })
       })
     },
-    [openEditDraft, services],
+    [openEditDraft, services, toast],
   )
+
+  useEffect(() => {
+    if (!selectionRequest) return
+    setSelectionRequest(null)
+    if (!active) return
+    const pt = pageText
+    const {
+      pageIndex,
+      at: [x, y],
+    } = selectionRequest
+    void pt.blocks(pageIndex).then((blocks) => {
+      if (!activeRef.current || draftRef.current || pt !== pageTextRef.current) return
+      const block = blockAt(blocks, x, y, BLOCK_SLOP_PX / (ctxRef.current.viewer?.getScale() ?? 1))
+      if (block) openBlock(pageIndex, block, y, selectionRequest)
+      else toast(ctxRef.current.t('pdfTextNoMatch'))
+    })
+  }, [active, openBlock, pageText, selectionRequest, toast])
+
+  const requestSelectionEdit = (selection: PdfSelectedText, remove: boolean) => {
+    if (!ctxRef.current.editing || draftRef.current || busyRef.current) return
+    setSelectionRequest({ ...selection, remove })
+    ctxRef.current.setActiveTool('textbox')
+  }
 
   // ── committing ────────────────────────────────────────────────────────────
 
@@ -574,6 +623,19 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
     ) : null
 
   return {
+    blocksTextSelection: hasDraft,
+    textSelectionActions: [
+      {
+        id: 'edit',
+        label: t('editMode'),
+        run: (selection) => requestSelectionEdit(selection, false),
+      },
+      {
+        id: 'delete',
+        label: t('pdfTextDelete'),
+        run: (selection) => requestSelectionEdit(selection, true),
+      },
+    ],
     onToolPress: (on) => {
       if (on) toast(t('pdfTextHint'))
     },
