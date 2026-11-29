@@ -53,6 +53,12 @@ vi.mock('../src/renderer/editors/docx/read/parseOffThread', async () => {
   }
 })
 
+vi.mock('../src/renderer/editors/docx/page/PageView', () => ({
+  default: ({ savedBytes }: { savedBytes: Uint8Array | null }) => (
+    <div data-testid="docx-page-view" data-saved={savedBytes !== null} />
+  ),
+}))
+
 type Call = { command: string; args?: Record<string, unknown> }
 
 interface MockOptions {
@@ -410,7 +416,7 @@ describe('editing received documents', () => {
     14000,
   )
 
-  it('edits a received Word file normally and saves the changes to a new file', async () => {
+  it('edits a received Word file and returns to the saved page view from Done', async () => {
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (value: string) => value })
     try {
@@ -431,11 +437,13 @@ describe('editing received documents', () => {
         async () => {
           await wait(0)
           expect(q(div, 'editor-mode-toggle')).not.toBeNull()
+          expect(q(div, 'docx-page-view')?.getAttribute('data-saved')).toBe('false')
         },
         { timeout: 5000 },
       )
       expect(q(div, 'home-run-readonly-strip')).toBeNull()
       await click(q(div, 'editor-mode-toggle'))
+      expect(q(div, 'docx-page-view')).toBeNull()
       expect(q(div, 'mobile-toast')?.textContent).toBe(
         translateMobile('ko', 'homeRunSaveAsReceived'),
       )
@@ -455,7 +463,7 @@ describe('editing received documents', () => {
         expect(editor.commands.insertContentAt(1, addedText)).toBe(true)
       })
       expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('dirty')
-      await click(q(div, 'editor-save-btn'))
+      await click(q(div, 'editor-mode-toggle'))
       await vi.waitFor(async () => {
         await wait(0)
         expect(q(div, 'editor-header')?.textContent).toContain(savedDocument.name)
@@ -476,7 +484,7 @@ describe('editing received documents', () => {
       ).toContain(addedText)
       expect(calls.some((call) => call.command === 'mobile_save_file_bytes')).toBe(false)
       expect(calls.some((call) => call.command === 'mobile_create_untitled_session')).toBe(false)
-      expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('saved')
+      expect(q(div, 'docx-page-view')?.getAttribute('data-saved')).toBe('true')
     } finally {
       canvas.mockRestore()
       vi.unstubAllGlobals()
