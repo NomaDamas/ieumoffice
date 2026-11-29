@@ -340,6 +340,8 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
         end: edgeOf('end'),
         version: 0,
         adjustable: !selection.all,
+        // Only the HWP menu reads this; PDF decides its edit actions from the edit mode.
+        canEditRange: true,
       }
     }
     setVisual({ layout: edges, width, height, highlights })
