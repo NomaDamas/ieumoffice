@@ -46,6 +46,7 @@ export interface HomeAppDoc {
   readonly isUntitled: boolean
   /** false when the document itself is read-only (e.g. damaged PDF, non-UTF-8 text). */
   readonly editable?: boolean
+  readonly editWithSaveAs?: boolean
 }
 
 export interface HomeAppLayerProps {
@@ -199,6 +200,7 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
     !activeDoc.encrypted &&
     !activeDoc.distribution &&
     activeDoc.editable !== false &&
+    !activeDoc.editWithSaveAs &&
     !!kind?.editable &&
     stripClosedFor !== activeDoc.session.sessionId
   const editCopy = useCallback(async () => {

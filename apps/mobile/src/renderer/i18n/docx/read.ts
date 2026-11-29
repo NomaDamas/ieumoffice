@@ -2,6 +2,7 @@ import { defineStrings } from '@genoffice/i18n'
 
 function labels(
   pageUnavailable: string,
+  saveAsReceived: string,
   layout: string,
   legacy: string,
   damaged: string,
@@ -24,12 +25,14 @@ function labels(
     docxReadProtected: protectedText,
     docxReadTracked: tracked,
     docxReadUnsupported: unsupported,
+    docxReadSaveAsReceived: saveAsReceived,
   }
 }
 
 export const docxReadStrings = defineStrings({
   zh: labels(
     '无法显示分页视图。请切换到阅读视图。',
+    '这是接收的文件，保存时会创建新文件。',
     '排版可能与原文档不同。',
     '请转换为 Word (.docx) 或 PDF 后打开。',
     '无法打开该 Word 文档。文件可能已损坏。',
@@ -42,6 +45,7 @@ export const docxReadStrings = defineStrings({
   ),
   en: labels(
     'Page view could not be displayed. Switch to Reading view.',
+    'This is a received file. Saving will create a new file.',
     'The layout may differ from the original pages.',
     'Convert this file to Word (.docx) or PDF to open it.',
     'This Word document could not be opened. The file may be damaged.',
@@ -54,6 +58,7 @@ export const docxReadStrings = defineStrings({
   ),
   ja: labels(
     'ページ表示を開けませんでした。リーディングビューに切り替えてください。',
+    '受け取ったファイルなので、保存すると新しいファイルになります。',
     '元のページとレイアウトが異なる場合があります。',
     'Word（.docx）または PDF に変換してから開いてください。',
     'Word 文書を開けませんでした。ファイルが壊れている可能性があります。',
@@ -66,6 +71,7 @@ export const docxReadStrings = defineStrings({
   ),
   ko: labels(
     '쪽 화면을 표시할 수 없습니다. 읽기 화면으로 바꿔 주세요.',
+    '받은 파일이라 저장하면 새 파일로 저장해요.',
     '원래 쪽 모양과 다를 수 있어요.',
     'Word(.docx)나 PDF로 바꿔 열어 주세요.',
     'Word 문서를 열 수 없습니다. 파일이 손상됐을 수 있어요.',
@@ -78,6 +84,7 @@ export const docxReadStrings = defineStrings({
   ),
   fr: labels(
     'Impossible d’afficher les pages. Passez en mode lecture.',
+    'Ce fichier a été reçu. L’enregistrement créera un nouveau fichier.',
     'La mise en page peut différer de l’original.',
     'Convertissez ce fichier en Word (.docx) ou en PDF pour l’ouvrir.',
     'Impossible d’ouvrir ce document Word. Le fichier est peut-être endommagé.',
@@ -90,6 +97,7 @@ export const docxReadStrings = defineStrings({
   ),
   de: labels(
     'Die Seitenansicht konnte nicht angezeigt werden. Wechseln Sie zur Leseansicht.',
+    'Diese Datei wurde empfangen. Beim Speichern wird eine neue Datei erstellt.',
     'Das Layout kann von den Originalseiten abweichen.',
     'Konvertieren Sie die Datei zum Öffnen in Word (.docx) oder PDF.',
     'Dieses Word-Dokument konnte nicht geöffnet werden. Die Datei ist möglicherweise beschädigt.',
@@ -102,6 +110,7 @@ export const docxReadStrings = defineStrings({
   ),
   es: labels(
     'No se pudo mostrar la vista de página. Cambia a la vista de lectura.',
+    'Este archivo se ha recibido. Al guardarlo se creará un archivo nuevo.',
     'La disposición puede diferir de las páginas originales.',
     'Convierte este archivo a Word (.docx) o PDF para abrirlo.',
     'No se pudo abrir este documento de Word. El archivo puede estar dañado.',
@@ -114,6 +123,7 @@ export const docxReadStrings = defineStrings({
   ),
   th: labels(
     'แสดงมุมมองหน้าไม่ได้ โปรดเปลี่ยนเป็นมุมมองการอ่าน',
+    'ไฟล์นี้เป็นไฟล์ที่ได้รับ เมื่อบันทึกจะสร้างไฟล์ใหม่',
     'การจัดหน้าอาจต่างจากต้นฉบับ',
     'แปลงไฟล์เป็น Word (.docx) หรือ PDF ก่อนเปิด',
     'เปิดเอกสาร Word นี้ไม่ได้ ไฟล์อาจเสียหาย',
@@ -126,6 +136,7 @@ export const docxReadStrings = defineStrings({
   ),
   id: labels(
     'Tampilan halaman tidak dapat ditampilkan. Beralihlah ke tampilan baca.',
+    'Ini adalah berkas yang diterima. Menyimpannya akan membuat berkas baru.',
     'Tata letak mungkin berbeda dari halaman asli.',
     'Konversikan file ini ke Word (.docx) atau PDF untuk membukanya.',
     'Dokumen Word ini tidak dapat dibuka. File mungkin rusak.',
@@ -138,6 +149,7 @@ export const docxReadStrings = defineStrings({
   ),
   ru: labels(
     'Не удалось отобразить страницы. Переключитесь в режим чтения.',
+    'Этот файл получен. При сохранении будет создан новый файл.',
     'Расположение элементов может отличаться от исходных страниц.',
     'Чтобы открыть файл, преобразуйте его в Word (.docx) или PDF.',
     'Не удалось открыть документ Word. Возможно, файл повреждён.',
@@ -150,6 +162,7 @@ export const docxReadStrings = defineStrings({
   ),
   ar: labels(
     'تعذر عرض الصفحات. انتقل إلى عرض القراءة.',
+    'هذا ملف مستلَم. عند الحفظ سيُنشأ ملف جديد.',
     'قد يختلف التخطيط عن الصفحات الأصلية.',
     'حوّل هذا الملف إلى Word (.docx) أو PDF لفتحه.',
     'تعذر فتح مستند Word هذا. ربما يكون الملف تالفًا.',
@@ -162,6 +175,7 @@ export const docxReadStrings = defineStrings({
   ),
   pt: labels(
     'Não foi possível exibir a visualização de página. Mude para o modo de leitura.',
+    'Este ficheiro foi recebido. Ao guardar, será criado um novo ficheiro.',
     'O layout pode diferir das páginas originais.',
     'Converta este arquivo para Word (.docx) ou PDF para abri-lo.',
     'Não foi possível abrir este documento do Word. O arquivo pode estar danificado.',
@@ -174,6 +188,7 @@ export const docxReadStrings = defineStrings({
   ),
   it: labels(
     'Impossibile mostrare le pagine. Passa alla vista lettura.',
+    'Questo file è stato ricevuto. Il salvataggio creerà un nuovo file.',
     'L’impaginazione può differire dalle pagine originali.',
     'Converti questo file in Word (.docx) o in PDF per aprirlo.',
     'Impossibile aprire questo documento di Word. Il file potrebbe essere danneggiato.',
@@ -186,6 +201,7 @@ export const docxReadStrings = defineStrings({
   ),
   pl: labels(
     'Nie można wyświetlić widoku strony. Przełącz na widok do czytania.',
+    'To otrzymany plik. Zapisanie spowoduje utworzenie nowego pliku.',
     'Układ może różnić się od oryginalnych stron.',
     'Aby otworzyć plik, przekonwertuj go na Word (.docx) lub PDF.',
     'Nie udało się otworzyć dokumentu Word. Plik może być uszkodzony.',
@@ -198,6 +214,7 @@ export const docxReadStrings = defineStrings({
   ),
   cs: labels(
     'Zobrazení stránky se nepodařilo otevřít. Přepněte do zobrazení pro čtení.',
+    'Tento soubor byl přijat. Při uložení se vytvoří nový soubor.',
     'Rozložení se může lišit od původních stránek.',
     'Chcete-li soubor otevřít, převeďte jej na Word (.docx) nebo PDF.',
     'Dokument Word nelze otevřít. Soubor může být poškozený.',
@@ -210,6 +227,7 @@ export const docxReadStrings = defineStrings({
   ),
   nl: labels(
     'De paginaweergave kan niet worden getoond. Schakel over naar de leesweergave.',
+    'Dit is een ontvangen bestand. Bij opslaan wordt een nieuw bestand gemaakt.',
     'De indeling kan afwijken van de oorspronkelijke pagina’s.',
     'Converteer dit bestand naar Word (.docx) of pdf om het te openen.',
     'Dit Word-document kon niet worden geopend. Het bestand is mogelijk beschadigd.',
@@ -222,6 +240,7 @@ export const docxReadStrings = defineStrings({
   ),
   ms: labels(
     'Paparan halaman tidak dapat dipaparkan. Tukar kepada paparan bacaan.',
+    'Ini ialah fail yang diterima. Fail baharu akan dicipta apabila disimpan.',
     'Reka letak mungkin berbeza daripada halaman asal.',
     'Tukar fail ini kepada Word (.docx) atau PDF untuk membukanya.',
     'Dokumen Word ini tidak dapat dibuka. Fail mungkin rosak.',
@@ -234,6 +253,7 @@ export const docxReadStrings = defineStrings({
   ),
   he: labels(
     'לא ניתן להציג את תצוגת העמוד. יש לעבור לתצוגת קריאה.',
+    'זהו קובץ שהתקבל. השמירה תיצור קובץ חדש.',
     'הפריסה עשויה להיות שונה מעמודי המקור.',
     'כדי לפתוח את הקובץ, יש להמיר אותו ל-Word (.docx) או ל-PDF.',
     'לא ניתן היה לפתוח את מסמך ה-Word. ייתכן שהקובץ פגום.',
@@ -246,6 +266,7 @@ export const docxReadStrings = defineStrings({
   ),
   hi: labels(
     'पृष्ठ दृश्य नहीं दिखाया जा सका। पठन दृश्य पर जाएँ।',
+    'यह प्राप्त फ़ाइल है। सहेजने पर एक नई फ़ाइल बनेगी।',
     'पृष्ठों का लेआउट मूल दस्तावेज़ से अलग हो सकता है।',
     'इस फ़ाइल को खोलने के लिए इसे Word (.docx) या PDF में बदलें।',
     'यह Word दस्तावेज़ नहीं खुल सका। फ़ाइल क्षतिग्रस्त हो सकती है।',
@@ -258,6 +279,7 @@ export const docxReadStrings = defineStrings({
   ),
   'zh-TW': labels(
     '無法顯示頁面檢視。請切換到閱讀檢視。',
+    '這是接收的檔案，儲存時會建立新檔案。',
     '版面可能與原始頁面不同。',
     '請轉成 Word (.docx) 或 PDF 後開啟。',
     '無法開啟這份 Word 文件。檔案可能已損毀。',
@@ -270,6 +292,7 @@ export const docxReadStrings = defineStrings({
   ),
   vi: labels(
     'Không thể hiển thị trang. Hãy chuyển sang chế độ đọc.',
+    'Đây là tệp đã nhận. Khi lưu, ứng dụng sẽ tạo một tệp mới.',
     'Bố cục có thể khác các trang gốc.',
     'Hãy chuyển tệp này sang Word (.docx) hoặc PDF để mở.',
     'Không mở được tài liệu Word này. Tệp có thể đã hỏng.',
@@ -282,6 +305,7 @@ export const docxReadStrings = defineStrings({
   ),
   tr: labels(
     'Sayfa görünümü gösterilemedi. Okuma görünümüne geçin.',
+    'Bu, alınan bir dosya. Kaydettiğinizde yeni bir dosya oluşturulur.',
     'Düzen özgün sayfalardan farklı olabilir.',
     'Açmak için bu dosyayı Word (.docx) veya PDF biçimine dönüştürün.',
     'Bu Word belgesi açılamadı. Dosya bozuk olabilir.',

@@ -78,15 +78,23 @@ export default function Workspace({
   const [matches, setMatches] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
   const [layout, setLayout] = useState(() => docxViewLayout(window.localStorage, docKey))
+  const layoutKey = useRef(docKey)
   const pageView = useRef<DocxPageHandle>(null)
   const editorElement = useRef<HTMLElement | undefined>(editorContainer)
   const flow = useRef<HTMLDivElement>(null)
   const editorHost = useRef<HTMLDivElement>(null)
   const parsed = loaded && 'parsed' in loaded ? loaded.parsed : null
-  const canEdit = frame.canEdit && decision?.editable === true
+  const canEdit = frame.canEdit && decision?.editable === true && !editorFailed
   const editing = canEdit && mode === 'edit'
-  const showingPages = !editing && layout === 'page'
-  const readOnlyReason = decision?.reason ? BLOCK_REASONS[decision.reason] : undefined
+  const readOnlyReason =
+    loaded && 'error' in loaded
+      ? loaded.error
+      : editorFailed
+        ? 'docxReadUnsupported'
+        : decision?.editable === false
+          ? BLOCK_REASONS[decision.reason ?? 'unsupported']
+          : undefined
+  const showingPages = layout === 'page' && (mode === 'view' || readOnlyReason !== undefined)
   const closeFind = useCallback(() => setFind(false), [])
   const switchLayout = () => {
     const next = layout === 'page' ? 'flow' : 'page'
@@ -94,6 +102,12 @@ export default function Workspace({
     setLayout(next)
     rememberDocxViewLayout(window.localStorage, docKey, next)
   }
+
+  useEffect(() => {
+    if (layoutKey.current === docKey) return
+    layoutKey.current = docKey
+    rememberDocxViewLayout(window.localStorage, docKey, layout)
+  }, [docKey, layout])
 
   useEffect(() => {
     let live = true
@@ -194,6 +208,8 @@ export default function Workspace({
       showDefaultEditToolbar={false}
       mode={editing ? 'edit' : 'view'}
       canEdit={canEdit}
+      noticeBanner={readOnlyReason ? t(readOnlyReason) : frame.noticeBanner}
+      onDismissNotice={readOnlyReason ? undefined : frame.onDismissNotice}
       onSaveAs={canEdit ? frame.onSaveAs : undefined}
       quickActions={[]}
       viewTools={
@@ -239,24 +255,9 @@ export default function Workspace({
       onFitToWidth={() => (showingPages ? pageView.current?.fitToWidth() : setZoom(1.2))}
     >
       <div className="m-docx-workspace" data-testid="docx-workspace">
-        {readOnlyReason && (
-          <p className="m-docx-message" role="status">
-            {t(readOnlyReason)}
-          </p>
-        )}
-        {editorFailed && (
-          <p className="m-docx-message" role="alert">
-            {t('docxReadUnsupported')}
-          </p>
-        )}
         {!loaded && (
           <p className="m-docx-message" role="status">
             {t('checkRunning')}
-          </p>
-        )}
-        {loaded && 'error' in loaded && (
-          <p className="m-docx-message" role="alert">
-            {t(loaded.error)}
           </p>
         )}
         {showingPages && parsed && (

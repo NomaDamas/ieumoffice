@@ -53,12 +53,16 @@ export function cardLabel(item: HomeCardItem, t: Translate): string {
 
 /**
  * The whole stored order: the saved ids first (unknown ones kept in place, repeats dropped), then
- * the registry's cards the saved list does not name, in registry order.
+ * the registry's cards the saved list does not name. Word defaults to the spot after HWP.
  */
 function fullOrder(allIds: readonly string[], order: readonly string[]): string[] {
   const full: string[] = []
   for (const id of order) if (!full.includes(id)) full.push(id)
   for (const id of allIds) if (!full.includes(id)) full.push(id)
+  if (allIds.includes('docx') && allIds.includes('hwp') && !order.includes('docx')) {
+    full.splice(full.indexOf('docx'), 1)
+    full.splice(full.indexOf('hwp') + 1, 0, 'docx')
+  }
   return full
 }
 
