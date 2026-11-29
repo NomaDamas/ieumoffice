@@ -283,6 +283,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           session,
           client,
           isUntitled,
+          lang: langRef.current,
           recoveryBytesBase64: options?.recoveryBytesBase64,
         })
       } catch (err) {

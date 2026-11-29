@@ -1,17 +1,26 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { buildBlankDocx, paperSizeForLocale, parseDocx } from '@genoffice/docx-engine'
 import {
   MobileCommandError,
   type MobileClient,
   type MobileDocSession,
 } from '@genoffice/mobile-bridge/transport'
+import { initialDocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { expect, it, vi } from 'vitest'
+import JSZip from 'jszip'
+import { defaultEastAsiaFontFor } from '../../docs/src/renderer/font-list'
 import { buildDocx } from '../../../packages/docx-engine/tests/helpers/build-docx'
 import { createDocxEditorKind, type DocxParts } from '../src/renderer/editors/docx/docxKind'
+import { mountDocxEditor } from '../src/renderer/editors/docx/editor'
 import { documentOpenErrorKey } from '../src/renderer/editors/docx/read/errors'
 import { parseDocxForRead } from '../src/renderer/editors/docx/read/parse'
 import { DOCX_READ_MAX_BYTES } from '../src/renderer/editors/docx/read/limits'
-import { DOCX_EDIT_MAX_BYTES } from '../src/renderer/editors/docx/save'
+import {
+  buildDocxRecoveryBytes,
+  docxSave,
+  DOCX_EDIT_MAX_BYTES,
+} from '../src/renderer/editors/docx/save'
 import type { DocxEditorHandle } from '../src/renderer/editors/docx/contract'
 import type { EditorFrameProps, EditorHost } from '../src/renderer/editors/editorKind'
 import { findEditorKind, openableExtensions } from '../src/renderer/editors/registry'
@@ -76,12 +85,12 @@ const host: EditorHost = {
   windowClass: () => 'compact',
 }
 
-it('registers DOCX for open and settings without creation or AI and maps legacy DOC errors', () => {
+it('registers DOCX for open and creation without AI and maps legacy DOC errors', () => {
   const kind = findEditorKind('docx')!
   expect(openableExtensions()).toContain('docx')
   expect(openableExtensions()).not.toContain('doc')
   expect(kind.labelKey).toBe('docxReadKindLabel')
-  expect(kind.createFormats).toBeUndefined()
+  expect(kind.createFormats).toEqual(['docx'])
   expect(kind.hasAi).toBe(false)
   expect(DOCX_READ_MAX_BYTES).toBe(DOCX_EDIT_MAX_BYTES)
   expect(
@@ -89,6 +98,148 @@ it('registers DOCX for open and settings without creation or AI and maps legacy 
       new MobileCommandError({ code: 'INVALID_ARGUMENT', messageKey: 'mobile.format.legacyDoc' }),
     ),
   ).toBe('docxReadLegacy')
+})
+
+it('creates a desktop-compatible DOCX and reopens first-save and recovery bytes', async () => {
+  const slots = parts()
+  const readFileBytes = vi.fn(async () => ({ bytesBase64: '' }))
+  const untitled = {
+    ...session,
+    name: 'Untitled.docx',
+    docKey: 'untitled-word',
+    writable: false,
+  }
+  const savedSession = { ...session, name: 'first-save.docx' }
+  const saveAsFileBytes = vi.fn(async (_input: { bytesBase64: string }) => savedSession)
+  const recoveryWrite = vi.fn(async (_input: { bytesBase64: string }) => ({ ok: true }))
+  const client = { readFileBytes, saveAsFileBytes, recoveryWrite } as unknown as MobileClient
+  const updateSession = vi.fn()
+  const mount = vi.fn(mountDocxEditor)
+  const kind = createDocxEditorKind({
+    loadParts: async () => ({
+      mount,
+      save: docxSave,
+      buildRecovery: buildDocxRecoveryBytes,
+      Toolbar: slots.Toolbar,
+    }),
+    parse: (bytes) => ({
+      result: parseDocxForRead(bytes).then((parsed) => ({ parsed })),
+      dispose() {},
+    }),
+  })
+  const openRequest = { session: untitled, client, isUntitled: true, lang: 'ko' as const }
+  const state = {
+    session: untitled,
+    isUntitled: true,
+    dirty: false,
+    encrypted: false,
+    distribution: false,
+    trackingDropped: false,
+  }
+  const language = vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US')
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  if (!globalThis.CSS?.escape) {
+    vi.stubGlobal('CSS', { escape: (value: string) => value })
+  }
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect()
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const opened = await kind.open(openRequest)
+  const doc = opened.start({ ...host, client, updateSession })
+  try {
+    expect(opened.noticeKey).toBeNull()
+    const Workspace = doc.Workspace
+    const mode = initialDocumentMode(state)
+    const frame: EditorFrameProps = {
+      docTitle: untitled.name,
+      docFormat: 'docx',
+      saveState: 'saved',
+      mode,
+      canEdit: doc.editable === true,
+      aiEnabled: false,
+      aiPanelContent: null,
+      onBack: vi.fn(),
+      onEnterEdit: vi.fn(),
+      onDone: vi.fn(),
+      onExitEdit: vi.fn(),
+      onSave: vi.fn(),
+      onShare: vi.fn(),
+      onOpenBackups: vi.fn(),
+    }
+    await act(async () => {
+      root.render(
+        <MobileLocaleProvider lang="ko">
+          <BackStackProvider>
+            <Workspace frame={frame} mode={mode} canEdit={frame.canEdit} lang="ko" theme="light" />
+          </BackStackProvider>
+        </MobileLocaleProvider>,
+      )
+    })
+    await vi.waitFor(() => expect(mount).toHaveBeenCalledTimes(1), { timeout: 5000 })
+    const editor = await mount.mock.results[0]!.value
+    await vi.waitFor(
+      async () => {
+        await act(async () => {})
+        expect(container.querySelector('.ProseMirror[contenteditable="true"]')).not.toBeNull()
+      },
+      { timeout: 5000 },
+    )
+    const { originalBytes } = mount.mock.calls[0]![0]
+    const actual = await JSZip.loadAsync(originalBytes)
+    const desktop = await JSZip.loadAsync(
+      await buildBlankDocx({
+        eastAsiaFont: defaultEastAsiaFontFor('ko'),
+        paperSize: paperSizeForLocale('en-US'),
+      }),
+    )
+    expect(Object.keys(actual.files).sort()).toEqual(Object.keys(desktop.files).sort())
+    for (const part of Object.values(desktop.files)) {
+      if (part.dir || part.name === 'docProps/core.xml') continue
+      expect(await actual.file(part.name)?.async('string'), part.name).toBe(
+        await part.async('string'),
+      )
+    }
+    await act(async () => editor.commands.insertText('First mobile Word document'))
+    expect(editor.isDirty()).toBe(true)
+    const changed = { ...state, dirty: true }
+    await doc.writeRecovery?.(changed)
+    expect(recoveryWrite).toHaveBeenCalledWith({
+      docKey: untitled.docKey,
+      format: 'docx',
+      title: untitled.name,
+      bytesBase64: expect.any(String),
+    })
+    await act(async () => {
+      expect(await doc.save?.(changed, false)).toBe(true)
+    })
+    expect(saveAsFileBytes).toHaveBeenCalledWith({
+      sessionId: untitled.sessionId,
+      format: 'docx',
+      suggestedName: untitled.name,
+      bytesBase64: expect.any(String),
+    })
+    expect(updateSession).toHaveBeenCalledWith({
+      session: savedSession,
+      isUntitled: false,
+      dirty: false,
+    })
+    for (const call of [saveAsFileBytes.mock.calls[0]!, recoveryWrite.mock.calls[0]!]) {
+      const [payload] = call
+      const reopened = await parseDocx(new Uint8Array(Buffer.from(payload.bytesBase64, 'base64')))
+      expect(reopened.blocks[0]?.runs?.map((run) => run.text).join('')).toBe(
+        'First mobile Word document',
+      )
+    }
+  } finally {
+    await act(async () => root.unmount())
+    doc.dispose?.()
+    language.mockRestore()
+    canvas.mockRestore()
+    vi.unstubAllGlobals()
+    container.remove()
+  }
 })
 
 it.each(['mount', 'save', 'Toolbar'] as const)(

@@ -42,6 +42,7 @@ export interface EditorOpenRequest {
   readonly session: MobileDocSession
   readonly client: MobileClient
   readonly isUntitled: boolean
+  readonly lang?: Lang
   readonly recoveryBytesBase64?: string
 }
 
