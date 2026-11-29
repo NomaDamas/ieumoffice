@@ -92,7 +92,7 @@ export function seedMobileHwpStudioSettings(stored: string | null, theme: Mobile
 
 export function mobileHwpStudioUrl(lang: Lang): string {
   const studioLang = lang === 'ko' ? 'ko' : 'en'
-  return `./studio/index.html?chrome=embed&renderer=canvas2d&lang=${studioLang}`
+  return `./studio/index.html?chrome=embed&renderer=canvas2d&lang=${studioLang}&host=ieum-mobile`
 }
 
 export interface HwpSaveVerifyInfo {

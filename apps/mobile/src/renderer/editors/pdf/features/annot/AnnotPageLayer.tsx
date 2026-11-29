@@ -5,8 +5,8 @@
 //
 // Gestures keep the viewer's scrolling: the surface allows vertical panning
 // (`touch-action: pan-y`), so a vertical swipe still scrolls. A finger selects text by
-// a sideways drag that starts on text, or by a long press (a word) and then a drag in
-// any direction; once a selection gesture has started, its touch moves stop scrolling.
+// a sideways drag that starts on text; long presses are handled by the viewer.
+// Once a selection gesture has started, its touch moves stop scrolling.
 // A mouse or pen drag from text selects in any direction. A tap opens the markup under it.
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
 import {
@@ -21,8 +21,6 @@ import type { EditSnapshot, PdfFeaturePage } from '../../edit/types'
 import { noteRect, pageThreads } from './noteOps'
 import { caretAt, selectionQuads, type TextCaret, type TextRun } from './textRuns'
 
-/** Long press that starts a word selection. */
-export const ANNOT_LONG_PRESS_MS = 450
 /** Finger travel (CSS px) that turns a press into a drag. */
 const SLOP_PX = 8
 /** How far from text (CSS px) a selection may start. */
@@ -111,27 +109,7 @@ interface Gesture {
   selecting: boolean
   /** Caret under the press (null: the press was not on text). */
   press: TextCaret | null
-  /** The fixed end of the selection; for a long press, the word around the press. */
-  word: { from: TextCaret; to: TextCaret } | null
-  timer: ReturnType<typeof setTimeout> | null
 }
-
-/** The word around a caret inside its run (whitespace-separated; a CJK run is one word). */
-function wordAround(
-  runs: readonly TextRun[],
-  caret: TextCaret,
-): { from: TextCaret; to: TextCaret } {
-  const str = runs[caret.run]?.str ?? ''
-  let start = Math.min(caret.offset, Math.max(0, str.length - 1))
-  let end = start
-  if (/\s/.test(str[start] ?? '')) return { from: { ...caret }, to: { ...caret } }
-  while (start > 0 && !/\s/.test(str[start - 1]!)) start--
-  while (end < str.length && !/\s/.test(str[end]!)) end++
-  return { from: { run: caret.run, offset: start }, to: { run: caret.run, offset: end } }
-}
-
-const caretBefore = (a: TextCaret, b: TextCaret): boolean =>
-  a.run < b.run || (a.run === b.run && a.offset < b.offset)
 
 export function AnnotPageLayer(props: AnnotPageLayerProps) {
   const { page, edits, saved, surface, selection, ensureSaved, ensureRuns } = props
@@ -159,14 +137,6 @@ export function AnnotPageLayer(props: AnnotPageLayerProps) {
     return () => el.removeEventListener('touchmove', onTouchMove)
   }, [surface])
 
-  useEffect(
-    () => () => {
-      const timer = gestureRef.current?.timer
-      if (timer) clearTimeout(timer)
-    },
-    [],
-  )
-
   const toPdf = (e: PointerEvent<HTMLElement>): [number, number] => {
     const box = e.currentTarget.getBoundingClientRect()
     return viewToPdf(geom, (e.clientX - box.left) / scale, (e.clientY - box.top) / scale)
@@ -175,26 +145,8 @@ export function AnnotPageLayer(props: AnnotPageLayerProps) {
   const emit = (g: Gesture, focus: TextCaret, dragging: boolean) => {
     const list = latest.current.runs
     if (!list || !g.press) return
-    let anchor = g.press
-    let end = focus
-    if (g.word) {
-      // a long-press selection always keeps its whole word
-      if (caretBefore(focus, g.word.from)) anchor = g.word.to
-      else if (caretBefore(g.word.to, focus)) anchor = g.word.from
-      else [anchor, end] = [g.word.from, g.word.to]
-    }
-    const quads = selectionQuads(list, anchor, end)
+    const quads = selectionQuads(list, g.press, focus)
     latest.current.onSelect(pageIndex, quads.length > 0 ? quads : null, dragging)
-  }
-
-  const beginSelecting = (g: Gesture, word: boolean) => {
-    const list = latest.current.runs
-    if (!list || !g.press) return
-    g.selecting = true
-    if (word) {
-      g.word = wordAround(list, g.press)
-      emit(g, g.word.to, true)
-    }
   }
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -211,37 +163,25 @@ export function AnnotPageLayer(props: AnnotPageLayerProps) {
       moved: false,
       selecting: false,
       press,
-      word: null,
-      timer: null,
     }
     gestureRef.current = g
-    if (!press) return
-    if (!touch) {
+    if (press && !touch) {
       // a mouse or pen keeps the drag even when it leaves the page
       e.currentTarget.setPointerCapture?.(e.pointerId)
-      return
     }
-    g.timer = setTimeout(() => {
-      g.timer = null
-      if (gestureRef.current === g && !g.moved) beginSelecting(g, true)
-    }, ANNOT_LONG_PRESS_MS)
   }
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const g = gestureRef.current
-    if (!g || g.pointerId !== e.pointerId) return
+    if (!g || g.pointerId !== e.pointerId || e.defaultPrevented) return
     const dx = e.clientX - g.startX
     const dy = e.clientY - g.startY
     if (!g.moved && Math.hypot(dx, dy) > SLOP_PX) {
       g.moved = true
-      if (g.timer) {
-        clearTimeout(g.timer)
-        g.timer = null
-      }
       // a mouse or pen drag from text selects; for a finger only a sideways one does,
       // anything else is left to the scroller
       if (!g.selecting && g.press && (!g.touch || Math.abs(dx) > Math.abs(dy))) {
-        beginSelecting(g, false)
+        g.selecting = true
       }
     }
     if (!g.selecting) return
@@ -256,8 +196,11 @@ export function AnnotPageLayer(props: AnnotPageLayerProps) {
     const g = gestureRef.current
     if (!g || g.pointerId !== e.pointerId) return
     gestureRef.current = null
-    if (g.timer) clearTimeout(g.timer)
     const current = latest.current
+    if (e.defaultPrevented) {
+      current.onSelect(pageIndex, null, false)
+      return
+    }
     if (g.selecting) {
       const list = current.runs
       const [x, y] = toPdf(e)

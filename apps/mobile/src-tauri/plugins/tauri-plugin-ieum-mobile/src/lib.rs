@@ -49,6 +49,8 @@ mod mobile_bridge {
     struct UriPathArgs<'a> {
         uri: &'a str,
         path: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        max_bytes: Option<u64>,
     }
 
     #[derive(Serialize)]
@@ -137,6 +139,12 @@ mod mobile_bridge {
     #[serde(rename_all = "camelCase")]
     struct KeepScreenOnArgs {
         on: bool,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct AppThemeArgs<'a> {
+        theme: &'a str,
     }
 
     #[derive(Serialize)]
@@ -257,6 +265,24 @@ mod mobile_bridge {
             result
         }
 
+        fn read_uri_bytes_bounded(&self, uri: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, NativeFsError> {
+            let work = self.write_work_dir()?;
+            let tmp = unique_work_path(&work, "read");
+            let path = path_arg(&tmp)?;
+            let result = self.handle.run_mobile_plugin::<SizeResp>(
+                "copyUriToFile",
+                UriPathArgs { uri, path, max_bytes: Some(max_bytes as u64 + 1) },
+            ).map_err(map_invoke_err).and_then(|resp| {
+                if resp.size > max_bytes as u64 {
+                    Ok(None)
+                } else {
+                    std::fs::read(&tmp).map(Some).map_err(io_error)
+                }
+            });
+            let _ = std::fs::remove_file(&tmp);
+            result
+        }
+
         fn write_uri_bytes_atomic(&self, uri: &str, bytes: &[u8]) -> Result<(), NativeFsError> {
             let work = self.write_work_dir()?;
             let src = unique_work_path(&work, "write");
@@ -270,7 +296,7 @@ mod mobile_bridge {
             let path = path_arg(dest)?;
             let resp: SizeResp = self
                 .handle
-                .run_mobile_plugin("copyUriToFile", UriPathArgs { uri, path })
+                .run_mobile_plugin("copyUriToFile", UriPathArgs { uri, path, max_bytes: None })
                 .map_err(map_invoke_err)?;
             Ok(resp.size)
         }
@@ -279,7 +305,7 @@ mod mobile_bridge {
             let path = path_arg(src)?;
             let resp: SizeResp = self
                 .handle
-                .run_mobile_plugin("writeUriFromFile", UriPathArgs { uri, path })
+                .run_mobile_plugin("writeUriFromFile", UriPathArgs { uri, path, max_bytes: None })
                 .map_err(map_invoke_err)?;
             Ok(resp.size)
         }
@@ -411,6 +437,26 @@ mod mobile_bridge {
                 .run_mobile_plugin("setKeepScreenOn", KeepScreenOnArgs { on })
                 .map_err(map_home_invoke_err)?;
             Ok(())
+        }
+
+        fn set_app_theme(&self, theme: &str) -> Result<(), NativeHomeError> {
+            let _: serde_json::Value = self
+                .handle
+                .run_mobile_plugin("setAppTheme", AppThemeArgs { theme })
+                .map_err(map_home_invoke_err)?;
+            Ok(())
+        }
+
+        fn clipboard_text(&self, text: Option<&str>) -> Result<String, String> {
+            #[derive(Deserialize)]
+            struct ClipboardText {
+                text: String,
+            }
+            let result: ClipboardText = self
+                .handle
+                .run_mobile_plugin("clipboardText", serde_json::json!({ "text": text }))
+                .map_err(|err| err.to_string())?;
+            Ok(result.text)
         }
 
         fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError> {

@@ -268,6 +268,32 @@ function click(host: ParentNode, testId: string) {
 
 const draftBox = (host: HTMLElement) => q<HTMLTextAreaElement>(host, 'pdf-text-draft')
 
+async function holdDocumentText(host: HTMLElement) {
+  const scale = pageScale(host)
+  const page = host.querySelector<HTMLElement>('.m-pdf-page[data-page="0"]')!
+  const scroll = q(host, 'pdf-scroll')!
+  page.getBoundingClientRect = () => new DOMRect(0, 0, 400 * scale, 500 * scale)
+  scroll.getBoundingClientRect = page.getBoundingClientRect
+  const touch = (type: string) => {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: 52 * scale,
+      clientY: 96 * scale,
+    })
+    Object.defineProperties(event, {
+      pointerType: { value: 'touch' },
+      pointerId: { value: 1 },
+      isPrimary: { value: true },
+    })
+    act(() => page.dispatchEvent(event))
+  }
+  touch('pointerdown')
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 500)))
+  touch('pointerup')
+  await waitFor(() => q(host, 'pdf-selection-menu'), 'PDF selection menu')
+}
+
 async function pageText(bytes: Uint8Array): Promise<string> {
   const model = await openModel(bytes)
   const page = await model.proxy.getPage(1)
@@ -303,6 +329,24 @@ afterEach(async () => {
   for (const doc of docs.splice(0)) opened.push(doc.editSession.getModel())
   for (const model of opened.splice(0)) await model.destroy().catch(() => {})
   vi.restoreAllMocks()
+})
+
+describe('text selection edit actions', () => {
+  it.each(['edit', 'delete'] as const)(
+    'opens the %s draft for the selected word',
+    async (action) => {
+      const { doc, edit } = await startDoc(await textPdf())
+      const host = mountWorkspace(doc)
+      await holdDocumentText(host)
+      click(host, `pdf-selection-${action}`)
+      const draft = await waitFor(() => draftBox(host), 'selection draft')
+      expect(draft.value).toBe(action === 'edit' ? 'Hello World' : ' World')
+      expect([draft.selectionStart, draft.selectionEnd]).toEqual(
+        action === 'edit' ? [0, 5] : [0, 0],
+      )
+      expect(edit.services.getEdits().textEdits).toHaveLength(0)
+    },
+  )
 })
 
 // ── font coverage (spec 2.3) ────────────────────────────────────────────────

@@ -22,6 +22,7 @@ import { vi } from './vi'
 import { zh } from './zh'
 import { zhTW } from './zh-TW'
 import { aiStrings } from './ai'
+import { docxStrings } from './docx'
 import { homeStrings } from './home'
 import { pdfStrings } from './pdf'
 import { pdfToolsStrings } from './pdfTools'
@@ -41,6 +42,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.zh,
     ...homeStrings.zh,
     ...aiStrings.zh,
+    ...docxStrings.zh,
   },
   en: {
     ...en,
@@ -51,6 +53,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.en,
     ...homeStrings.en,
     ...aiStrings.en,
+    ...docxStrings.en,
   },
   ja: {
     ...ja,
@@ -61,6 +64,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.ja,
     ...homeStrings.ja,
     ...aiStrings.ja,
+    ...docxStrings.ja,
   },
   ko: {
     ...ko,
@@ -71,6 +75,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.ko,
     ...homeStrings.ko,
     ...aiStrings.ko,
+    ...docxStrings.ko,
   },
   fr: {
     ...fr,
@@ -81,6 +86,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.fr,
     ...homeStrings.fr,
     ...aiStrings.fr,
+    ...docxStrings.fr,
   },
   de: {
     ...de,
@@ -91,6 +97,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.de,
     ...homeStrings.de,
     ...aiStrings.de,
+    ...docxStrings.de,
   },
   es: {
     ...es,
@@ -101,6 +108,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.es,
     ...homeStrings.es,
     ...aiStrings.es,
+    ...docxStrings.es,
   },
   th: {
     ...th,
@@ -111,6 +119,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.th,
     ...homeStrings.th,
     ...aiStrings.th,
+    ...docxStrings.th,
   },
   id: {
     ...id,
@@ -121,6 +130,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.id,
     ...homeStrings.id,
     ...aiStrings.id,
+    ...docxStrings.id,
   },
   ru: {
     ...ru,
@@ -131,6 +141,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.ru,
     ...homeStrings.ru,
     ...aiStrings.ru,
+    ...docxStrings.ru,
   },
   ar: {
     ...ar,
@@ -141,6 +152,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.ar,
     ...homeStrings.ar,
     ...aiStrings.ar,
+    ...docxStrings.ar,
   },
   pt: {
     ...pt,
@@ -151,6 +163,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.pt,
     ...homeStrings.pt,
     ...aiStrings.pt,
+    ...docxStrings.pt,
   },
   it: {
     ...it,
@@ -161,6 +174,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.it,
     ...homeStrings.it,
     ...aiStrings.it,
+    ...docxStrings.it,
   },
   pl: {
     ...pl,
@@ -171,6 +185,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.pl,
     ...homeStrings.pl,
     ...aiStrings.pl,
+    ...docxStrings.pl,
   },
   cs: {
     ...cs,
@@ -181,6 +196,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.cs,
     ...homeStrings.cs,
     ...aiStrings.cs,
+    ...docxStrings.cs,
   },
   nl: {
     ...nl,
@@ -191,6 +207,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.nl,
     ...homeStrings.nl,
     ...aiStrings.nl,
+    ...docxStrings.nl,
   },
   ms: {
     ...ms,
@@ -201,6 +218,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.ms,
     ...homeStrings.ms,
     ...aiStrings.ms,
+    ...docxStrings.ms,
   },
   he: {
     ...he,
@@ -211,6 +229,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.he,
     ...homeStrings.he,
     ...aiStrings.he,
+    ...docxStrings.he,
   },
   hi: {
     ...hi,
@@ -221,6 +240,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.hi,
     ...homeStrings.hi,
     ...aiStrings.hi,
+    ...docxStrings.hi,
   },
   'zh-TW': {
     ...zhTW,
@@ -231,6 +251,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings['zh-TW'],
     ...homeStrings['zh-TW'],
     ...aiStrings['zh-TW'],
+    ...docxStrings['zh-TW'],
   },
   vi: {
     ...vi,
@@ -241,6 +262,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.vi,
     ...homeStrings.vi,
     ...aiStrings.vi,
+    ...docxStrings.vi,
   },
   tr: {
     ...tr,
@@ -251,6 +273,7 @@ export const MOBILE_DICTS = defineStrings({
     ...readersStrings.tr,
     ...homeStrings.tr,
     ...aiStrings.tr,
+    ...docxStrings.tr,
   },
 })
 

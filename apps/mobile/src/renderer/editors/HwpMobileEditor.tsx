@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -18,7 +19,10 @@ import {
 } from '@genoffice/mobile-bridge/hwp'
 import blankHwpUrl from '../../../../hwp/src/renderer/assets/blank.hwp?url'
 import { registerMobileKoreanFonts } from '../assets/fonts'
+import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { attachPinchZoom } from './pinchZoom'
+import { HwpPageSelection } from './HwpPageSelection'
+import type { PageSelectionRequest } from './hwpPageSelectionModel'
 
 export type HwpQuickAction =
   | 'undo'
@@ -189,6 +193,11 @@ function applyMobileStudioCanvasStyle(editor: RhwpEditor): void {
       body,
       #scroll-container {
         touch-action: pan-x pan-y;
+      }
+      #scroll-container {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
       }
       /* Hide rhwp-studio's text caret and IME composition caret in view and read-only modes. */
       :root[data-ieum-readonly="true"] .caret,
@@ -406,6 +415,25 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const editorRef = useRef<RhwpEditor | null>(null)
     const pluginLoadedRef = useRef<{ editor: RhwpEditor; ready: Promise<unknown> } | null>(null)
     const [loading, setLoading] = useState(true)
+    const [selectionFrame, setSelectionFrame] = useState<HTMLIFrameElement | null>(null)
+
+    const callPlugin = useCallback(async (method: string, ...args: unknown[]) => {
+      const ed = editorRef.current
+      if (!ed) throw new Error('HWP editor is not ready.')
+      if (pluginLoadedRef.current?.editor !== ed) {
+        const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+        pluginLoadedRef.current = entry
+        entry.ready.catch(() => {
+          if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+        })
+      }
+      await pluginLoadedRef.current.ready
+      return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+    }, [])
+    const selectionCommand = useCallback(
+      (request: PageSelectionRequest) => callPlugin('mobileTextSelection', request),
+      [callPlugin],
+    )
 
     // Keep callback props in refs so parent re-renders never tear down and reload rhwp-studio.
     const onDirtyRef = useRef(onDirty)
@@ -419,6 +447,25 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
     const interactiveEditRef = useRef(interactiveEdit)
     interactiveEditRef.current = interactiveEdit
+
+    const nativeSystemDark = useNativeSystemDark()
+    const effectiveTheme = resolveMobileTheme(theme, nativeSystemDark)
+    const effectiveThemeRef = useRef(effectiveTheme)
+    effectiveThemeRef.current = effectiveTheme
+
+    useEffect(() => {
+      if (typeof localStorage !== 'undefined') {
+        const current = localStorage.getItem(MOBILE_STUDIO_SETTINGS_KEY)
+        localStorage.setItem(
+          MOBILE_STUDIO_SETTINGS_KEY,
+          seedMobileHwpStudioSettings(current, effectiveTheme),
+        )
+      }
+      const ed = editorRef.current
+      if (ed) {
+        void ed.commands.execute(`view:theme-${effectiveTheme}`).catch(() => {})
+      }
+    }, [effectiveTheme])
 
     useEffect(() => {
       if (editorRef.current) {
@@ -436,6 +483,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       const container = containerRef.current
       if (!container) return
       setLoading(true)
+      setSelectionFrame(null)
 
       const onFrameDirty = (event: Event) => {
         if (!interactiveEditRef.current) return
@@ -453,7 +501,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             const current = localStorage.getItem(MOBILE_STUDIO_SETTINGS_KEY)
             localStorage.setItem(
               MOBILE_STUDIO_SETTINGS_KEY,
-              seedMobileHwpStudioSettings(current, theme),
+              seedMobileHwpStudioSettings(current, effectiveThemeRef.current),
             )
           }
           await registerMobileKoreanFonts()
@@ -519,6 +567,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           }, DIRTY_POLL_MS)
 
           setLoading(false)
+          setSelectionFrame(editor.element ?? null)
           onReadyRef.current?.()
         } catch (err) {
           if (!cancelled) {
@@ -547,7 +596,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang, theme])
+    }, [documentBytes, lang])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -555,7 +604,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       return () => {
         releaseStudioFrame(editorRef.current)
       }
-    }, [documentBytes, lang, theme])
+    }, [documentBytes, lang])
 
     // Refit page width when rotating between portrait and landscape.
     useEffect(() => {
@@ -626,20 +675,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         fitToWidth() {
           void editorRef.current?.commands.execute('view:zoom-fit-width').catch(() => {})
         },
-        async callPlugin(method, ...args) {
-          const ed = editorRef.current
-          if (!ed) throw new Error('HWP editor is not ready.')
-          if (pluginLoadedRef.current?.editor !== ed) {
-            const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
-            pluginLoadedRef.current = entry
-            // a failed load is tried again by the next call
-            entry.ready.catch(() => {
-              if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
-            })
-          }
-          await pluginLoadedRef.current.ready
-          return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
-        },
+        callPlugin,
         async loadBytes(bytes) {
           const ed = editorRef.current
           if (!ed) throw new Error('HWP editor is not ready.')
@@ -649,7 +685,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           await ed.commands.execute('view:zoom-fit-width').catch(() => {})
         },
       }),
-      [],
+      [callPlugin],
     )
 
     return (
@@ -669,6 +705,13 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           className="mobile-hwp-frame-host"
           style={{ touchAction: 'pan-x pan-y' }}
           aria-label={fileName}
+        />
+        <HwpPageSelection
+          frame={selectionFrame}
+          enabled={!hidden}
+          editable={interactiveEdit}
+          lang={lang}
+          invoke={selectionCommand}
         />
       </div>
     )

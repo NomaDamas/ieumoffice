@@ -1,0 +1,83 @@
+.docx-toolbar {
+  flex: none;
+  min-inline-size: 0;
+  margin-block-end: var(--m-kb);
+}
+
+.docx-toolbar .mobile-quick-scroll {
+  gap: var(--m-space-2);
+}
+
+.docx-toolbar .mobile-sheet-layer-nonmodal {
+  padding-block-end: calc(var(--m-kb) + var(--m-toolbar-h) + var(--m-safe-bottom));
+}
+
+.docx-toolbar .mobile-sheet-surface {
+  max-block-size: calc(
+    100dvh - var(--m-safe-top) - var(--m-kb) - var(--m-toolbar-h) - var(--m-safe-bottom)
+  );
+}
+
+.docx-toolbar button[aria-pressed='true'] {
+  color: var(--m-accent);
+  background: var(--active-bg);
+  border-color: var(--m-accent);
+}
+
+.docx-toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.docx-toolbar .mobile-format-grid {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--m-hit) + var(--m-space-10))), 1fr)
+  );
+}
+
+.docx-toolbar .mobile-format-btn {
+  min-block-size: var(--m-hit);
+  height: auto;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.docx-toolbar .mobile-sheet-header .mobile-icon-btn {
+  min-inline-size: var(--m-hit);
+  min-block-size: var(--m-hit);
+}
+
+.docx-table-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-space-2);
+}
+
+.docx-table-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--m-space-2);
+}
+
+.docx-table-stepper output {
+  min-inline-size: var(--m-space-8);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.docx-color-sample {
+  inline-size: var(--m-space-6);
+  block-size: var(--m-space-5);
+  background: var(--docx-color);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-4);
+}
+
+.docx-toolbar-error {
+  padding: var(--m-space-2);
+  color: var(--danger);
+  font-size: var(--m-text-body-s);
+}

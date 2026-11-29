@@ -49,4 +49,6 @@ export const nl = {
   homeActRemoved: 'Uit de lijst verwijderd.',
   homeActDeleted: '{count} verwijderd.',
   homeActDeletePartial: '{deleted} verwijderd; {failed} konden niet worden verwijderd.',
+  homeActDeleteAtSource:
+    'Verwijder het oorspronkelijke bestand in de bron-app of de bestandsbeheerder.',
 } as const satisfies Record<keyof typeof zh, string>

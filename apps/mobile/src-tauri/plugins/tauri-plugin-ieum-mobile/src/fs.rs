@@ -224,6 +224,10 @@ pub fn is_valid_document_name(name: &str) -> bool {
 
 /// Platform bridge for OS document pickers, persistent URI/bookmark storage, atomic writes, and sharing.
 pub trait NativeFileBridge: Send + Sync {
+    fn clipboard_text(&self, _text: Option<&str>) -> Result<String, String> {
+        Err("System clipboard is unavailable".to_owned())
+    }
+
     fn pick_open_file(&self, exts: &[String]) -> Result<PickedFile, NativeFsError>;
     fn create_save_file(
         &self,
@@ -234,6 +238,12 @@ pub trait NativeFileBridge: Send + Sync {
     /// the grant of a linked folder it lives under (a `NativeFolderEntry::uri`).
     fn open_persistent_uri(&self, uri: &str) -> Result<PickedFile, NativeFsError>;
     fn read_uri_bytes(&self, uri: &str) -> Result<Vec<u8>, NativeFsError>;
+    /// Returns `None` when the file exceeds the input cap. The mobile implementation limits
+    /// the stream before buffering it. In-memory test bridges already hold the source bytes.
+    fn read_uri_bytes_bounded(&self, uri: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, NativeFsError> {
+        let bytes = self.read_uri_bytes(uri)?;
+        Ok((bytes.len() <= max_bytes).then_some(bytes))
+    }
     fn write_uri_bytes_atomic(&self, uri: &str, bytes: &[u8]) -> Result<(), NativeFsError>;
     fn share_file_bytes(
         &self,
@@ -279,8 +289,8 @@ pub trait NativeFileBridge: Send + Sync {
     /// are, and returns the copy's location. Same refusals as `rename_document`; on
     /// `NameTaken` the caller picks another name.
     fn copy_document(&self, uri: &str, new_name: &str) -> Result<String, NativeHomeError>;
-    /// Deletes a document under a linked folder (Android: permanently through SAF; iOS: moves
-    /// it to the Files trash). Same refusals as `rename_document` (no name checks).
+    /// Deletes a document with a writable SAF document or tree grant on Android.
+    /// On iOS, moves a document under a linked folder to the Files trash.
     fn delete_document(&self, uri: &str) -> Result<(), NativeHomeError>;
     /// Opens the OS share sheet with every file as it is (no conversion). Each item is a
     /// document location the app holds a grant for, or an absolute path inside the app cache
@@ -291,6 +301,10 @@ pub trait NativeFileBridge: Send + Sync {
     fn take_incoming_batch(&self) -> Option<NativeIncomingBatch>;
     /// Keeps the screen from turning off (`true`) or lets it sleep again (`false`).
     fn set_keep_screen_on(&self, on: bool) -> Result<(), NativeHomeError>;
+    /// Syncs the user's app theme preference (`"system" | "light" | "dark"`) to native window chrome.
+    fn set_app_theme(&self, _theme: &str) -> Result<(), NativeHomeError> {
+        Ok(())
+    }
     /// Opens an `https://` URL in the system browser. Anything else is `InvalidArgument`.
     fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError>;
     /// The app cache directory and the share-out temporary copy directory.
@@ -387,6 +401,7 @@ struct HostFsState {
     /// MIME type of every received copy, kept after its batch is taken.
     incoming_mimes: BTreeMap<PathBuf, String>,
     keep_screen_on: bool,
+    app_theme: String,
     opened_urls: Vec<String>,
     last_shared_files: Vec<SharedFile>,
     cache_dir: Option<PathBuf>,
@@ -772,6 +787,16 @@ impl HostFileBridge {
         self.state.lock().unwrap().keep_screen_on
     }
 
+    /// The last theme passed to `set_app_theme` (`"system"` before the first call).
+    pub fn app_theme(&self) -> String {
+        let theme = &self.state.lock().unwrap().app_theme;
+        if theme.is_empty() {
+            "system".to_string()
+        } else {
+            theme.clone()
+        }
+    }
+
     /// Every URL `open_external_url` accepted, oldest first.
     pub fn opened_urls(&self) -> Vec<String> {
         self.state.lock().unwrap().opened_urls.clone()
@@ -1106,7 +1131,19 @@ impl NativeFileBridge for HostFileBridge {
 
     fn delete_document(&self, uri: &str) -> Result<(), NativeHomeError> {
         let mut guard = self.state.lock().unwrap();
-        guard.check_home_doc(uri)?;
+        if guard.tree_of(uri).is_some() {
+            guard.check_home_doc(uri)?;
+        } else {
+            let file = guard.files.get(uri).ok_or_else(|| {
+                NativeHomeError::new(NativeHomeErrorKind::NotFound, "unknown document")
+            })?;
+            if !file.writable || file.ephemeral || guard.revoked_uris.get(uri) == Some(&true) {
+                return Err(NativeHomeError::new(
+                    NativeHomeErrorKind::NotSupportedHere,
+                    "no persistent write grant",
+                ));
+            }
+        }
         guard.files.remove(uri);
         guard.file_meta.remove(uri);
         Ok(())
@@ -1177,6 +1214,15 @@ impl NativeFileBridge for HostFileBridge {
 
     fn set_keep_screen_on(&self, on: bool) -> Result<(), NativeHomeError> {
         self.state.lock().unwrap().keep_screen_on = on;
+        Ok(())
+    }
+
+    fn set_app_theme(&self, theme: &str) -> Result<(), NativeHomeError> {
+        let normalized = match theme {
+            "light" | "dark" | "system" => theme,
+            _ => "system",
+        };
+        self.state.lock().unwrap().app_theme = normalized.to_string();
         Ok(())
     }
 

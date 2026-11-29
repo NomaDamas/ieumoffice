@@ -48,4 +48,5 @@ export const zhTW = {
   homeActRemoved: '已從清單移除。',
   homeActDeleted: '已刪除 {count} 個。',
   homeActDeletePartial: '已刪除 {deleted} 個，{failed} 個無法刪除。',
+  homeActDeleteAtSource: '請在來源應用程式或檔案管理員中刪除原始檔案。',
 } as const satisfies Record<keyof typeof zh, string>

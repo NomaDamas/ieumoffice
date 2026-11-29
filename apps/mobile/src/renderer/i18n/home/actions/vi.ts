@@ -48,4 +48,5 @@ export const vi = {
   homeActRemoved: 'Đã bỏ khỏi danh sách.',
   homeActDeleted: 'Đã xóa {count}.',
   homeActDeletePartial: 'Đã xóa {deleted}; không xóa được {failed}.',
+  homeActDeleteAtSource: 'Hãy xóa tệp gốc trong ứng dụng nguồn hoặc trình quản lý tệp.',
 } as const satisfies Record<keyof typeof zh, string>

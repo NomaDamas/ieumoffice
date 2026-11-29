@@ -17,6 +17,7 @@ pub enum MobileDocFormat {
     Csv,
     Epub,
     Pptx,
+    Docx,
 }
 
 impl MobileDocFormat {
@@ -48,6 +49,8 @@ impl MobileDocFormat {
             Some(Self::Epub)
         } else if lower.ends_with(".pptx") {
             Some(Self::Pptx)
+        } else if lower.ends_with(".docx") {
+            Some(Self::Docx)
         } else {
             None
         }
@@ -71,6 +74,7 @@ impl MobileDocFormat {
             Self::Csv => "csv",
             Self::Epub => "epub",
             Self::Pptx => "pptx",
+            Self::Docx => "docx",
         }
     }
 
@@ -87,6 +91,7 @@ impl MobileDocFormat {
             Self::Xls => "application/vnd.ms-excel",
             Self::Csv => "text/csv",
             Self::Epub => "application/epub+zip",
+            Self::Docx => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             Self::Pptx => {
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             }

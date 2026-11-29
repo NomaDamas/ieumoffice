@@ -15,9 +15,7 @@ export const fr = {
     "Aucun favori pour l'instant. Utilisez le menu [⋯] d'un fichier pour l'ajouter aux favoris.",
   homeListGroupEmpty: "Aucun fichier dans ce groupe pour l'instant.",
   homeListFavoriteLost: "Impossible d'ouvrir ce fichier. Il a peut-être été déplacé ou supprimé.",
-  homeEmptyText:
-    "Vous n'avez encore ouvert aucun document. Essayez le document d'exemple ou ouvrez un fichier.",
-  homeEmptySample: "Ouvrir le document d'exemple",
+  homeEmptyText: "Vous n'avez encore ouvert aucun document.",
   homeEmptyCreate: 'Créer',
   homeCreateFab: 'Créer',
   homeCreateTitle: 'Créer',

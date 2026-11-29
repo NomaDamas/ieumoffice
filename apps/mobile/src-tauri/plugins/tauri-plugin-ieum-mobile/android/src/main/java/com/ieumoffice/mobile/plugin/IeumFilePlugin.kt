@@ -3,6 +3,7 @@ package com.ieumoffice.mobile.plugin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
@@ -56,6 +57,11 @@ class PickOpenArgs {
 }
 
 @InvokeArg
+class ClipboardTextArgs {
+    var text: String? = null
+}
+
+@InvokeArg
 class CreateSaveArgs {
     var suggestedName: String = "document.hwp"
     var mime: String = "application/octet-stream"
@@ -69,6 +75,7 @@ class UriArgs {
 /** A document and a local file inside the app cache (bytes travel through the file). */
 @InvokeArg
 class UriPathArgs {
+    var maxBytes: Long? = null
     var uri: String = ""
     var path: String = ""
 }
@@ -100,6 +107,11 @@ class UrisArgs {
 @InvokeArg
 class KeepScreenOnArgs {
     var on: Boolean = false
+}
+
+@InvokeArg
+class AppThemeArgs {
+    var theme: String = "system"
 }
 
 @InvokeArg
@@ -144,6 +156,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     private val batchCounter = AtomicLong(0)
     private val printIoExecutor = Executors.newSingleThreadExecutor()
     @Volatile private var activeWebView: WebView? = null
+    @Volatile private var appTheme: String = "system"
     private var configCallbacks: ComponentCallbacks? = null
 
     // One worker for received files: copies run in arrival order, and a batch query queued
@@ -165,11 +178,11 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         webView.settings.setSupportZoom(false)
         webView.settings.builtInZoomControls = false
         webView.settings.displayZoomControls = false
-        // Expose prefers-color-scheme: dark on API 33+ when Android night mode is active.
-        // Because the renderer declares color-scheme: light dark, WebView applies our dark CSS
-        // tokens directly without algorithmic inversion.
+        // Disable Android WebView algorithmic darkening on API 33+ so explicit "light" mode and
+        // light document iframes (HWP flow/page, HTML, PDF) are never force-inverted under OS dark mode.
+        // App theme styling is driven directly via data-theme and CSS color-scheme tokens.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            webView.settings.isAlgorithmicDarkeningAllowed = true
+            webView.settings.isAlgorithmicDarkeningAllowed = false
         }
         applySystemBarInsets()
         installDarkModeObserver(webView)
@@ -179,16 +192,39 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     private fun isSystemNightMode(config: Configuration = activity.resources.configuration): Boolean =
         (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
+    private fun isEffectiveDark(config: Configuration = activity.resources.configuration): Boolean =
+        when (appTheme) {
+            "dark" -> true
+            "light" -> false
+            else -> isSystemNightMode(config)
+        }
+
+    /** Matches Android status/navigation bar icon tone and background to the active app theme. */
+    private fun applySystemBarAppearance(isDark: Boolean) {
+        activity.runOnUiThread {
+            val window = activity.window ?: return@runOnUiThread
+            val decorView = window.decorView
+            val insetsController = WindowInsetsControllerCompat(window, decorView)
+            insetsController.isAppearanceLightStatusBars = !isDark
+            insetsController.isAppearanceLightNavigationBars = !isDark
+            // The WebView draws behind the status bar (see applySystemBarInsets), so this colour only
+            // shows behind the navigation bar and side cutouts; it matches --chrome-bg like the tab bar.
+            val barBg = if (isDark) Color.parseColor("#252525") else Color.WHITE
+            decorView.setBackgroundColor(barBg)
+            decorView.findViewById<View>(android.R.id.content)?.setBackgroundColor(barBg)
+        }
+    }
+
     /** Mirrors Android's live UI_MODE_NIGHT state into the WebView so system theme always matches. */
     private fun pushSystemDarkMode(webView: WebView, isNight: Boolean) {
         val flag = if (isNight) "true" else "false"
+        val effectiveDark = when (appTheme) {
+            "dark" -> true
+            "light" -> false
+            else -> isNight
+        }
+        applySystemBarAppearance(effectiveDark)
         activity.runOnUiThread {
-            val window = activity.window
-            if (window != null) {
-                val insetsController = WindowInsetsControllerCompat(window, window.decorView)
-                insetsController.isAppearanceLightStatusBars = !isNight
-                insetsController.isAppearanceLightNavigationBars = !isNight
-            }
             webView.evaluateJavascript(
                 "window.__ieumSystemDark=$flag;window.dispatchEvent(new CustomEvent('ieum:system-dark',{detail:$flag}));",
                 null
@@ -225,15 +261,10 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private fun applySystemBarInsets() {
+        applySystemBarAppearance(isEffectiveDark())
         activity.runOnUiThread {
             val window = activity.window ?: return@runOnUiThread
             val decorView = window.decorView
-            val isNight =
-                (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                    Configuration.UI_MODE_NIGHT_YES
-            val insetsController = WindowInsetsControllerCompat(window, decorView)
-            insetsController.isAppearanceLightStatusBars = !isNight
-            insetsController.isAppearanceLightNavigationBars = !isNight
 
             val content = decorView.findViewById<View>(android.R.id.content) ?: return@runOnUiThread
             ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
@@ -242,10 +273,37 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                         WindowInsetsCompat.Type.displayCutout() or
                         WindowInsetsCompat.Type.ime()
                 )
-                view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
-                windowInsets
+                // Sides and bottom (navigation bar, keyboard) stay native padding. The top is left
+                // to the WebView so each screen's own header colour runs behind the status bar;
+                // its height goes to CSS as --m-safe-top instead of env(), which some WebViews
+                // report and others leave at 0.
+                view.setPadding(insets.left, 0, insets.right, insets.bottom)
+                val density = activity.resources.displayMetrics.density
+                safeTopCss = if (density > 0f) insets.top / density else 0f
+                activeWebView?.let { pushSafeTop(it) }
+                // Consumed so the WebView never adds env(safe-area-inset-*) on top of this.
+                WindowInsetsCompat.CONSUMED
             }
             ViewCompat.requestApplyInsets(content)
+        }
+        // The page may not exist yet on the first push; repeat once it has loaded.
+        activeWebView?.let { webView ->
+            webView.postDelayed({ pushSafeTop(webView) }, 150)
+            webView.postDelayed({ pushSafeTop(webView) }, 400)
+            webView.postDelayed({ pushSafeTop(webView) }, 1500)
+        }
+    }
+
+    /** Status bar / cutout height in CSS px, applied by the WebView to its top headers. */
+    @Volatile private var safeTopCss = 0f
+
+    private fun pushSafeTop(webView: WebView) {
+        val px = safeTopCss
+        activity.runOnUiThread {
+            webView.evaluateJavascript(
+                "window.__ieumSafeTop=$px;document.documentElement&&document.documentElement.style.setProperty('--m-safe-top','${px}px');",
+                null
+            )
         }
     }
 
@@ -286,11 +344,13 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val flags = intent.flags
         val writable = (flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
         val persistable = (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
+        var persisted = false
         if (persistable) {
             try {
                 val mask = Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     if (writable) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
                 activity.contentResolver.takePersistableUriPermission(uri, mask)
+                persisted = true
             } catch (_: SecurityException) {
                 // Fall back to ephemeral read-only session.
             }
@@ -298,8 +358,8 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val payload = JSObject().apply {
             put("uri", uri.toString())
             put("name", queryDisplayName(uri))
-            put("writable", writable && persistable)
-            put("ephemeral", !persistable)
+            put("writable", writable && persisted)
+            put("ephemeral", !persisted)
         }
         pendingIntents.add(payload)
         if (notifyWebView) notifyIncomingDocument()
@@ -706,12 +766,26 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(UriArgs::class.java)
         workExecutor.execute {
             try {
-                val doc = resolveHomeDoc(invoke, Uri.parse(args.uri)) ?: return@execute
-                if ((doc.flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) == 0) {
+                val uri = Uri.parse(args.uri)
+                val flags = if (DocumentsContract.isTreeUri(uri)) {
+                    resolveHomeDoc(invoke, uri)?.flags ?: return@execute
+                } else {
+                    val grant = activity.contentResolver.persistedUriPermissions
+                        .firstOrNull { it.uri == uri && it.isReadPermission && it.isWritePermission }
+                    if (grant == null || !DocumentsContract.isDocumentUri(activity, uri)) {
+                        invoke.reject("NOT_SUPPORTED: no write grant for a SAF document")
+                        return@execute
+                    }
+                    queryDocumentFlags(uri) ?: run {
+                        invoke.reject("NOT_FOUND: document missing")
+                        return@execute
+                    }
+                }
+                if ((flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) == 0) {
                     invoke.reject("NOT_SUPPORTED: provider cannot delete this document")
                     return@execute
                 }
-                if (!DocumentsContract.deleteDocument(activity.contentResolver, doc.uri)) {
+                if (!DocumentsContract.deleteDocument(activity.contentResolver, uri)) {
                     invoke.reject("NOT_SUPPORTED: provider refused to delete the document")
                     return@execute
                 }
@@ -817,6 +891,18 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Applies the user's explicit theme preference ("system", "light", "dark") to Android system bars. */
+    @Command
+    fun setAppTheme(invoke: Invoke) {
+        val args = invoke.parseArgs(AppThemeArgs::class.java)
+        appTheme = when (args.theme) {
+            "light", "dark", "system" -> args.theme
+            else -> "system"
+        }
+        applySystemBarAppearance(isEffectiveDark())
+        invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+
     @Command
     fun openExternalUrl(invoke: Invoke) {
         val args = invoke.parseArgs(UrlArgs::class.java)
@@ -836,6 +922,27 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(JSObject().apply { put("ok", true) })
             } catch (err: ActivityNotFoundException) {
                 invoke.reject("NOT_SUPPORTED: no app can open the URL")
+            }
+        }
+    }
+
+    @Command
+    fun clipboardText(invoke: Invoke) {
+        val text = invoke.parseArgs(ClipboardTextArgs::class.java).text
+        activity.runOnUiThread {
+            val clipboard = activity.getSystemService(ClipboardManager::class.java)
+            if (clipboard == null) {
+                invoke.reject("System clipboard is unavailable")
+                return@runOnUiThread
+            }
+            try {
+                if (text != null) clipboard.setPrimaryClip(ClipData.newPlainText("", text))
+                val value = if (text != null) "" else clipboard.primaryClip?.let {
+                    if (it.itemCount > 0) it.getItemAt(0).text?.toString() else null
+                }.orEmpty()
+                invoke.resolve(JSObject().apply { put("text", value) })
+            } catch (_: SecurityException) {
+                invoke.reject("System clipboard is unavailable")
             }
         }
     }
@@ -867,7 +974,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
 
     /**
      * Streams a document into a file inside the app cache (replaced if it exists). The bytes never
-     * travel as one string argument, so there is no size limit.
+     * travel as one string argument. A bounded read streams only the requested prefix.
      */
     @Command
     fun copyUriToFile(invoke: Invoke) {
@@ -882,7 +989,22 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 dest.parentFile?.mkdirs()
                 val input = activity.contentResolver.openInputStream(Uri.parse(args.uri))
                     ?: throw SecurityException("Unable to open input stream")
-                val size = input.use { stream -> dest.outputStream().use { stream.copyTo(it) } }
+                val size = input.use { stream -> dest.outputStream().use { out ->
+                    val limit = args.maxBytes
+                    if (limit == null) {
+                        stream.copyTo(out)
+                    } else {
+                        val buffer = ByteArray(64 * 1024)
+                        var copied = 0L
+                        while (copied < limit) {
+                            val count = stream.read(buffer, 0, minOf(buffer.size.toLong(), limit - copied).toInt())
+                            if (count <= 0) break
+                            out.write(buffer, 0, count)
+                            copied += count
+                        }
+                        copied
+                    }
+                } }
                 invoke.resolve(JSObject().apply { put("size", size) })
             } catch (err: SecurityException) {
                 invoke.reject("PERMISSION_DENIED: ${err.message}")

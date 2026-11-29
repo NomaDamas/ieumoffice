@@ -46,6 +46,8 @@ export interface EditorQuickActionItem {
   readonly onPress: () => void
   /** Drawn instead of the built-in icon for `id` (lets a kind bring its own icons). */
   readonly icon?: ReactNode
+  /** Renders the view tool as a labeled pill so key mode switches stay easy to spot. */
+  readonly showLabel?: boolean
   /** Section placement inside the [⋯] More sheet (defaults to 'document'). */
   readonly section?: 'file' | 'document'
 }
@@ -119,6 +121,8 @@ export interface EditorShellProps {
   readonly noticeBanner?: string | null
   readonly onDismissNotice?: () => void
   readonly quickActions: readonly EditorQuickActionItem[]
+  /** An editor with its own toolbar can opt out of the shell's edit toolbars. */
+  readonly showDefaultEditToolbar?: boolean
   /** Groups for the format panel ([Aa]); a group with id 'insert' moves into the [+] insert sheet. */
   readonly formatGroups?: readonly EditorFormatGroup[]
   /** Explicit items for the [+] insert sheet; defaults to any 'insert' group from `formatGroups`. */
@@ -204,6 +208,7 @@ export function EditorShell({
   noticeBanner,
   onDismissNotice,
   quickActions,
+  showDefaultEditToolbar = true,
   formatGroups = [],
   insertItems,
   moreItems = [],
@@ -433,12 +438,14 @@ export function EditorShell({
               <button
                 key={item.id}
                 type="button"
-                className="mobile-icon-btn"
+                className={item.showLabel ? 'mobile-header-view-pill' : 'mobile-icon-btn'}
                 onClick={item.onPress}
                 aria-label={item.label}
                 title={item.label}
+                data-testid={`view-tool-${item.id}`}
               >
                 {item.icon ?? renderQuickActionIcon(item.id)}
+                {item.showLabel && <span>{item.label}</span>}
               </button>
             ))}
           {!isEdit && (
@@ -490,7 +497,8 @@ export function EditorShell({
         </div>
       </header>
 
-      {isTablet &&
+      {showDefaultEditToolbar &&
+        isTablet &&
         isEdit &&
         (toolActions.length > 0 ||
           effectiveInsertItems.length > 0 ||
@@ -587,7 +595,7 @@ export function EditorShell({
         )}
       </div>
 
-      {!isTablet && isEdit && (
+      {showDefaultEditToolbar && !isTablet && isEdit && (
         <nav
           className="mobile-quick-toolbar"
           style={keyboardInsetPx > 0 ? { marginBottom: `${keyboardInsetPx}px` } : undefined}
@@ -689,13 +697,14 @@ export function EditorShell({
             <button
               key={item.id}
               type="button"
-              className="mobile-fab-mini"
+              className={item.showLabel ? 'mobile-fab-pill' : 'mobile-fab-mini'}
               onClick={item.onPress}
               aria-label={item.label}
               title={item.label}
               data-testid={`view-tool-${item.id}`}
             >
               {item.icon ?? renderQuickActionIcon(item.id)}
+              {item.showLabel && <span>{item.label}</span>}
             </button>
           ))}
           {aiEnabled && (

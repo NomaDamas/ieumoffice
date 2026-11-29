@@ -1,10 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  linkFolder,
-  openFavorite,
-  openSample,
-  type FavoriteEntry,
-} from '@genoffice/mobile-bridge/home'
+import { useCallback, useEffect, useMemo, useState, type UIEvent } from 'react'
+import { linkFolder, openFavorite, type FavoriteEntry } from '@genoffice/mobile-bridge/home'
 import {
   isMobileCommandError,
   type MobileDocFormat,
@@ -47,7 +42,7 @@ import { HomeToolFlowLayer } from '../home/frame/HomeToolFlowLayer'
 import { useHomeListData } from '../home/frame/useHomeListData'
 import '../home/frame/homeFrame.css'
 import type { HomeHost } from '../home/homeHost'
-import { bumpFoldersRevision, markSessionOrigin, useActiveFolderPath } from '../home/homeRuntime'
+import { bumpFoldersRevision, useActiveFolderPath } from '../home/homeRuntime'
 import { HOME_TABS, visibleHomeTabs, type HomeTabId } from '../home/homeTabs'
 import { usePdfToolsLink, type PdfToolStart } from '../home/pdfToolsLink'
 import { ensureLoaded, PDF_TOOLS_ID, useHomePrefs } from '../home/prefsStore'
@@ -95,7 +90,7 @@ export function HomeScreen({
   onOpenSettings,
   host,
 }: HomeScreenProps) {
-  const { lang, t } = useMobileLocale()
+  const { t } = useMobileLocale()
   const { windowClass } = useViewportLayout()
   const { prefs, isEditorOn } = useHomePrefs()
   const link = usePdfToolsLink()
@@ -121,8 +116,18 @@ export function HomeScreen({
   const pdfToolsReady = host !== undefined && link !== null && isEditorOn(PDF_TOOLS_ID)
   const [createOpen, setCreateOpen] = useState(false)
   const [flowStart, setFlowStart] = useState<PdfToolStart | null>(null)
+  const [scrolled, setScrolled] = useState(false)
   const activeFolderPath = useActiveFolderPath()
   const listPrefs = useHomeListPrefs()
+
+  useEffect(() => {
+    setScrolled(false)
+  }, [tab])
+
+  const handleBodyScroll = useCallback((event: UIEvent<HTMLElement>) => {
+    const next = event.currentTarget.scrollTop > 8
+    setScrolled((prev) => (prev === next ? prev : next))
+  }, [])
 
   // ── Chips and lists ──
   const chips = useMemo(
@@ -221,17 +226,6 @@ export function HomeScreen({
     }
   }
 
-  const openSampleDoc = async () => {
-    if (!host) return
-    try {
-      const session = await openSample(host.client, lang)
-      markSessionOrigin(session.sessionId, 'sample')
-      await host.openSession(session)
-    } catch (err) {
-      toastError(err)
-    }
-  }
-
   const addLinkedFolder = async () => {
     if (!client) return
     try {
@@ -274,7 +268,7 @@ export function HomeScreen({
   const listCount = showFavorites ? shownFavorites.length : recent.length
 
   const recentBody = (
-    <main className="mobile-page-body home-frame-body">
+    <main className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
       {recoveryEntries.length > 0 && (
         <section
           className="mobile-card mobile-recovery-banner"
@@ -332,11 +326,7 @@ export function HomeScreen({
         {items.length > 0 && !selection.selecting && <HomeListToolbar />}
 
         {!showFavorites && recent.length === 0 ? (
-          <HomeEmpty
-            onOpenSample={host ? () => void openSampleDoc() : undefined}
-            onOpenFile={onOpenFile}
-            onCreate={() => setCreateOpen(true)}
-          />
+          <HomeEmpty onOpenFile={onOpenFile} onCreate={() => setCreateOpen(true)} />
         ) : items.length === 0 ? (
           <p className="mobile-muted home-frame-list-empty" data-testid="home-list-empty">
             {chip.kind === 'group' ? t('homeListGroupEmpty') : t('homeListFavoritesEmpty')}
@@ -422,7 +412,11 @@ export function HomeScreen({
         {selecting ? (
           <HomeSelectionHeader count={selection.selectedKeys.length} onClose={selection.clear} />
         ) : (
-          <header className="mobile-appbar">
+          <header
+            className="mobile-appbar home-frame-header"
+            data-testid="home-header"
+            data-scrolled={scrolled ? 'true' : undefined}
+          >
             <div className="mobile-brand-wrap">
               <IeumAppIcon size={28} />
               <h1 className="mobile-appbar-title">{t('appTitle')}</h1>
@@ -443,7 +437,11 @@ export function HomeScreen({
         )}
 
         {TabContent && host ? (
-          <main className="home-frame-panel" data-testid={`home-panel-${tab}`}>
+          <main
+            className="home-frame-panel"
+            data-testid={`home-panel-${tab}`}
+            onScroll={handleBodyScroll}
+          >
             <TabContent host={host} />
           </main>
         ) : (

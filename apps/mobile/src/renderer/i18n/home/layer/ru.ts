@@ -5,7 +5,6 @@ export const ru = {
   homeRunEditorOffBody:
     'Включите его, чтобы открыть этот файл. Выключить снова можно в настройках.',
   homeRunEditorOffConfirm: 'Включить и открыть',
-  homeRunStripSample: 'Пример документа · Только чтение',
   homeRunStripReceived: 'Полученный файл · Только чтение',
   homeRunStripReadOnly: 'Только чтение',
   homeRunStripCopy: 'Изменить копию',
@@ -22,7 +21,7 @@ export const ru = {
     'Открывайте и редактируйте HWP, PDF, Markdown и другие документы в GenOffice. Без учётной записи и рекламы, а документы остаются на этом устройстве.',
   homeRunStart: 'Начать',
   homeRunTipEditButton: 'Чтобы внести изменения, нажмите [Изменить]',
-  homeRunTipFlowView: 'Включён режим чтения · Постраничный вид здесь',
+  homeRunTipFlowView: 'Чтобы читать по ширине экрана, нажмите [Режим чтения]',
   homeRunTipFirstEdit:
     'Копия для восстановления создаётся автоматически. Оригинал сохраняется, когда вы нажимаете [Готово]',
   homeRunTipFirstKeyboard: 'Меняйте оформление текста кнопкой [Aa]',

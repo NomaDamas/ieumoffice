@@ -124,7 +124,7 @@ pub fn extract_thumbnail_from_bytes(
         MobileDocFormat::Md | MobileDocFormat::Txt => extract_markdown_or_text_thumbnail(bytes),
         MobileDocFormat::Html => extract_html_thumbnail(bytes),
         MobileDocFormat::Csv => extract_csv_thumbnail(bytes),
-        MobileDocFormat::Pdf | MobileDocFormat::Xls => ThumbnailPayload::None,
+        MobileDocFormat::Pdf | MobileDocFormat::Xls | MobileDocFormat::Docx => ThumbnailPayload::None,
     }
 }
 

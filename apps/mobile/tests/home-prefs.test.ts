@@ -537,9 +537,7 @@ describe('the home runtime', () => {
 
   it('remembers where each session came from', () => {
     expect(sessionOrigin('s1')).toBeNull()
-    markSessionOrigin('s1', 'sample')
     markSessionOrigin('s2', 'received')
-    expect(sessionOrigin('s1')).toBe('sample')
     expect(sessionOrigin('s2')).toBe('received')
     expect(sessionOrigin('s3')).toBeNull()
   })

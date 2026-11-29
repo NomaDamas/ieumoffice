@@ -13,6 +13,7 @@ import {
 import { MobileApp } from '../src/renderer/App'
 import { resetHomeRuntimeForTest } from '../src/renderer/home/homeRuntime'
 import { resetIncomingForTest } from '../src/renderer/home/incoming'
+import { ReceiveScreen } from '../src/renderer/home/layer/ReceiveScreen'
 import { tipAnchor } from '../src/renderer/home/layer/tipModel'
 import {
   providePdfToolsLink,
@@ -20,7 +21,7 @@ import {
   type PdfToolsLink,
 } from '../src/renderer/home/pdfToolsLink'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
-import { translateMobile } from '../src/renderer/i18n'
+import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 
 // The same two-kind registry the open-gate test pins, so other tracks' kinds do not change these
 // flows.
@@ -294,6 +295,40 @@ function fakeLink(seen: PdfToolFlowProps[]): PdfToolsLink {
 }
 
 describe('the receive screen', () => {
+  it('removes a received row from the list without invoking file deletion', async () => {
+    const { transport, calls } = makeMockTransport()
+    const div = document.createElement('div')
+    document.body.appendChild(div)
+    containers.push(div)
+    const root = createRoot(div)
+    roots.push(root)
+    const showToast = vi.fn()
+    act(() => {
+      root.render(
+        <MobileLocaleProvider lang="ko">
+          <ReceiveScreen
+            batch={PICTURES}
+            host={{
+              client: createMobileClient(transport),
+              openSession: vi.fn(),
+              createNew: vi.fn(),
+              refreshHome: vi.fn(),
+              openSettings: vi.fn(),
+              showToast,
+            }}
+            onClose={vi.fn()}
+          />
+        </MobileLocaleProvider>,
+      )
+    })
+    await click(q(div, 'home-file-row-more-incoming:batch-1:p1'))
+    await click(q(div, 'home-act-menu-removeFromList'))
+    expect(q(div, 'home-run-receive-list')?.textContent).not.toContain('one.jpg')
+    expect(q(div, 'home-run-receive-list')?.textContent).toContain('two.png')
+    expect(calls.some(({ command }) => command === 'mobile_home_delete')).toBe(false)
+    expect(showToast).toHaveBeenCalledWith('원본은 파일을 보낸 앱이나 파일 관리자에서 지워 주세요.')
+  })
+
   it('lists a received batch and offers [Make PDF] only once T3 has linked its tools', async () => {
     const { div } = await renderApp({ batch: PICTURES })
     const screen = q(div, 'home-run-receive')
@@ -467,17 +502,18 @@ describe('first-use tips', () => {
     expect(q(document.body, 'home-run-tip')).toBeNull()
   })
 
-  it('points the flow-view tip at the "page view" view tool, else at the flow view', () => {
+  it('points the reading-view tip at the "reading view" view tool in view mode', () => {
     const root = document.createElement('div')
-    root.innerHTML = '<div data-testid="hwp-flow-view"></div>'
     document.body.appendChild(root)
     containers.push(root)
-    const context = { mode: 'view' as const, pageViewLabel: translateMobile('ko', 'pageView') }
-    expect(tipAnchor('flowView', context, root)?.getAttribute('data-testid')).toBe('hwp-flow-view')
+    const context = { mode: 'view' as const, flowViewLabel: translateMobile('ko', 'flowView') }
+    expect(tipAnchor('flowView', context, root)).toBeNull()
     const button = document.createElement('button')
-    button.setAttribute('aria-label', translateMobile('ko', 'pageView'))
+    button.setAttribute('data-testid', 'view-tool-flowView')
+    button.setAttribute('aria-label', translateMobile('ko', 'flowView'))
     root.appendChild(button)
     expect(tipAnchor('flowView', context, root)).toBe(button)
+    expect(tipAnchor('flowView', { ...context, mode: 'edit' }, root)).toBeNull()
   })
 
   it('places header-anchored tips below the tablet formatting toolbar', async () => {

@@ -49,4 +49,5 @@ export const ms = {
   homeActRemoved: 'Dibuang daripada senarai.',
   homeActDeleted: '{count} dipadam.',
   homeActDeletePartial: '{deleted} dipadam; {failed} tidak dapat dipadam.',
+  homeActDeleteAtSource: 'Padam fail asal dalam aplikasi sumber atau pengurus fail.',
 } as const satisfies Record<keyof typeof zh, string>

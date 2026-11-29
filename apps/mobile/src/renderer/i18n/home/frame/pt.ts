@@ -16,9 +16,7 @@ export const pt = {
   homeListGroupEmpty: 'Ainda não há arquivos neste grupo.',
   homeListFavoriteLost:
     'Não foi possível abrir este arquivo. Ele pode ter sido movido ou excluído.',
-  homeEmptyText:
-    'Você ainda não abriu nenhum documento. Experimente o documento de exemplo ou abra um arquivo.',
-  homeEmptySample: 'Abrir o documento de exemplo',
+  homeEmptyText: 'Você ainda não abriu nenhum documento.',
   homeEmptyCreate: 'Criar novo',
   homeCreateFab: 'Criar novo',
   homeCreateTitle: 'Criar novo',

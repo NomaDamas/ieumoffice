@@ -1,9 +1,10 @@
 // Icons of track T6 home. Draw them with SvgIcon from './svgIcon' (not from MobileIcons, which
 // imports this folder's index). File-type pictures go in the map below.
 import { SvgIcon, type IconProps } from './svgIcon'
+import fileDocxSvg from '../../editors/docx/read/file-docx.svg'
 import type { DocTypeIconMap } from './types'
 
-export const homeDocTypeIcons: DocTypeIconMap = {}
+export const homeDocTypeIcons: DocTypeIconMap = { docx: fileDocxSvg }
 
 // HOME-T7 file actions (home/actions)
 /** Favorite mark; pass `fill="currentColor"` for the filled (starred) shape. */
@@ -131,16 +132,6 @@ export function HomeFramePlusIcon(props: IconProps) {
     <SvgIcon {...props}>
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
-    </SvgIcon>
-  )
-}
-
-/** The sample document button: an open book. */
-export function HomeFrameSampleIcon(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M3 5.5A1.5 1.5 0 0 1 4.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H4.5A1.5 1.5 0 0 1 3 16z" />
-      <path d="M21 5.5A1.5 1.5 0 0 0 19.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5h5a1.5 1.5 0 0 0 1.5-1.5z" />
     </SvgIcon>
   )
 }

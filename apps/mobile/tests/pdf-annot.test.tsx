@@ -26,7 +26,6 @@ import { setEngineAssetLoader } from '../src/renderer/editors/pdf/engine/assets'
 import { setSharedPdfEngine, type PdfEngine } from '../src/renderer/editors/pdf/engine'
 import { createInThreadPdfEngine } from '../src/renderer/editors/pdf/engine/inThread'
 import {
-  ANNOT_LONG_PRESS_MS,
   annotFeature,
   caretAt,
   highlightPenAction,
@@ -606,7 +605,7 @@ describe('annot feature in the frame', () => {
     expect(edit.services.getEdits().markups[0]!.color).toEqual([0, 0.675, 0.757])
   })
 
-  it('lets a finger scroll vertically and select by a sideways drag or a long press', async () => {
+  it('lets a finger scroll vertically and select by a sideways drag', async () => {
     const { doc } = await startDoc(await textPdf(['Hello world']))
     const host = mountWorkspace(doc)
     const { surface, scale } = await openTool(host)
@@ -636,18 +635,34 @@ describe('annot feature in the frame', () => {
     touch(surface, 'pointercancel', 46 * scale, y + 60)
     expect(selected()).toBe(0)
     expect(q(host, 'pdf-annot-pen-0')).toBeNull()
+  })
 
-    // a long press selects the word under the finger
-    touch(surface, 'pointerdown', 90 * scale, y)
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, ANNOT_LONG_PRESS_MS + 100))
+  it('replaces the highlighter drag range with the long-press menu and back', async () => {
+    const { doc } = await startDoc(await textPdf(['Hello world']))
+    const host = mountWorkspace(doc)
+    const { surface, scale } = await openTool(host)
+    const page = surface.closest<HTMLElement>('.m-pdf-page')!
+    const scroll = q(host, 'pdf-scroll')!
+    page.getBoundingClientRect = () => new DOMRect(0, 0, 400 * scale, 500 * scale)
+    scroll.getBoundingClientRect = page.getBoundingClientRect
+    const y = (500 - 404) * scale
+    const drag = () => {
+      touch(surface, 'pointerdown', 45 * scale, y)
+      touch(surface, 'pointermove', 120 * scale, y)
+      touch(surface, 'pointerup', 120 * scale, y)
+    }
+    await settle(() => {
+      drag()
+      return q(host, 'pdf-annot-selection') !== null
     })
-    expect(selected()).toBe(1)
+    touch(surface, 'pointerdown', 90 * scale, y)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 500)))
     touch(surface, 'pointerup', 90 * scale, y)
-    await settle(() => q(host, 'pdf-annot-pen-0') !== null)
-    const box = host.querySelector<HTMLElement>('[data-testid="pdf-annot-selection"]')!
-    // "world" only: it starts after "Hello " and ends at the end of the line
-    expect(parseFloat(box.style.left) / scale).toBeGreaterThan(70)
+    await settle(() => q(host, 'pdf-selection-menu') !== null)
+    expect(q(host, 'pdf-annot-selection')).toBeNull()
+    drag()
+    expect(q(host, 'pdf-annot-selection')).not.toBeNull()
+    expect(q(host, 'pdf-selection-menu')).toBeNull()
   })
 
   it('taps a saved highlight to recolor it (new + delete old) or delete it', async () => {

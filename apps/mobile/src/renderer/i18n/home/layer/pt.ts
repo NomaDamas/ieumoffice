@@ -5,7 +5,6 @@ export const pt = {
   homeRunEditorOffBody:
     'Ative-o para abrir este arquivo. Você pode desativá-lo de novo nas Configurações.',
   homeRunEditorOffConfirm: 'Ativar e abrir',
-  homeRunStripSample: 'Documento de exemplo · Somente leitura',
   homeRunStripReceived: 'Arquivo recebido · Somente leitura',
   homeRunStripReadOnly: 'Somente leitura',
   homeRunStripCopy: 'Editar uma cópia',
@@ -22,8 +21,7 @@ export const pt = {
     'Abra e edite documentos HWP, PDF, Markdown e outros com o GenOffice. Sem conta, sem anúncios, e seus documentos ficam neste aparelho.',
   homeRunStart: 'Começar',
   homeRunTipEditButton: 'Para alterar, toque em [Editar]',
-  homeRunTipFlowView:
-    'Mudamos para o modo de leitura para facilitar a leitura · A visualização de página fica aqui',
+  homeRunTipFlowView: 'Para ajustar o texto à tela, toque em [Modo de leitura]',
   homeRunTipFirstEdit:
     'Uma cópia de recuperação é criada automaticamente. O original é salvo quando você toca em [Concluir]',
   homeRunTipFirstKeyboard: 'Mude o formato do texto com [Aa]',

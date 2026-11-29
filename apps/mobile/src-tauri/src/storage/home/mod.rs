@@ -1,6 +1,6 @@
 //! Home screen service (mobile v1 track T6): linked folders, favorites and groups, file actions
 //! (rename, duplicate, delete, share, read), received files, storage usage and clearing, the
-//! bundled sample document, and app info.
+//! and app info.
 //!
 //! Document locations (URIs, bookmarks, cache paths) never leave Rust: the WebView gets opaque
 //! ids (`FolderEntry::id`, `IncomingEntry::id`, recent row ids, docKeys) and this service maps
@@ -34,6 +34,7 @@ use uuid::Uuid;
 pub const KEY_NAME_INVALID: &str = "mobile.home.nameInvalid";
 pub const KEY_NAME_TAKEN: &str = "mobile.home.nameTaken";
 pub const KEY_NOT_SUPPORTED_HERE: &str = "mobile.home.notSupportedHere";
+const KEY_DELETE_AT_SOURCE: &str = "mobile.home.deleteAtSource";
 pub const KEY_GROUP_NAME_INVALID: &str = "mobile.home.groupNameInvalid";
 pub const KEY_GROUP_NAME_TAKEN: &str = "mobile.home.groupNameTaken";
 pub const KEY_FOLDER_LOST: &str = "mobile.home.folderLost";
@@ -43,22 +44,13 @@ pub const KEY_NOT_FOUND: &str = "mobile.home.notFound";
 pub const KEY_FAILED: &str = "mobile.home.failed";
 const KEY_NOT_OPENABLE: &str = "mobile.format.notOpenable";
 
-// The product name is spelled out in these two file names on purpose: Rust cannot read
-// packages/i18n/src/product.ts, so change them together with it if the product name changes.
-/// Name of the bundled sample document for the Korean screen language.
-pub const SAMPLE_NAME_KO: &str = "이음오피스 시작하기.hwpx";
-/// Name of the bundled sample document for every other screen language.
-pub const SAMPLE_NAME_EN: &str = "Getting started with IeumOffice.hwpx";
-const SAMPLE_KO: &[u8] = include_bytes!("../samples/welcome-ko.hwpx");
-const SAMPLE_EN: &[u8] = include_bytes!("../samples/welcome-en.hwpx");
-
 /// Picture extensions the folder tab and received files show (lower case).
 pub const PICTURE_EXTENSIONS: [&str; 8] =
     ["jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif"];
 /// Extensions that map to a document format (lower case); everything else is not a document.
-const DOCUMENT_EXTENSIONS: [&str; 14] = [
+const DOCUMENT_EXTENSIONS: [&str; 15] = [
     "hwp", "hwpx", "md", "markdown", "txt", "pdf", "html", "htm", "xlsx", "xlsm", "xls", "csv",
-    "epub", "pptx",
+    "epub", "pptx", "docx",
 ];
 
 /// Longest run of " 2", " 3", ... tried when a copy name is taken (guards a provider that
@@ -386,6 +378,39 @@ fn map_home_error(e: NativeHomeError, in_folder: bool, invalid_key: &str) -> Mob
         NativeHomeErrorKind::NotFound => not_found(&e.detail),
         NativeHomeErrorKind::IoError => err(C::InternalError, KEY_FAILED, e.detail),
     }
+}
+
+// Android exposes the same SAF document through a picker URI or a linked tree URI.
+fn saf_document_identity(uri: &str) -> Option<(&str, &str)> {
+    let (provider, path) = uri.strip_prefix("content://")?.split_once('/')?;
+    let mut segments = path.split('/');
+    match segments.next()? {
+        "document" => {}
+        "tree" => {
+            segments.next()?;
+            if segments.next()? != "document" {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    let id = segments.next()?;
+    if id.is_empty() || id.contains(['?', '#']) || segments.next().is_some() {
+        return None;
+    }
+    Some((provider, id))
+}
+
+// The Android Downloads and external storage providers can give the same local file different IDs.
+fn saf_download_path<'a>((provider, id): (&str, &'a str)) -> Option<&'a str> {
+    let relative = match provider {
+        "com.android.externalstorage.documents" => id.strip_prefix("primary%3A")?,
+        "com.android.providers.downloads.documents" => {
+            id.strip_prefix("raw%3A%2Fstorage%2Femulated%2F0%2F")?
+        }
+        _ => return None,
+    };
+    relative.starts_with("Download%2F").then_some(relative)
 }
 
 // --- Service ---
@@ -1115,14 +1140,28 @@ impl HomeService {
                     .files
                     .bridge()
                     .delete_document(&uri)
-                    .map_err(|e| map_home_error(e, folder_id.is_some(), KEY_FAILED))
+                    .map_err(|e| {
+                        if e.kind == NativeHomeErrorKind::NotSupportedHere {
+                            err(MobileErrorCode::PermissionDenied, KEY_DELETE_AT_SOURCE, e.detail)
+                        } else {
+                            map_home_error(e, folder_id.is_some(), KEY_FAILED)
+                        }
+                    })
                     .and_then(|()| {
+                        let identity = saf_document_identity(&uri);
+                        let download = identity.and_then(saf_download_path);
+                        let same_location = |candidate: &str| {
+                            let other = saf_document_identity(candidate);
+                            candidate == uri
+                                || identity.is_some() && other == identity
+                                || download.is_some() && other.and_then(saf_download_path) == download
+                        };
                         self.files
                             .recent_store()
-                            .remove_where(|r| r.doc_key == doc_key || r.uri == uri)?;
+                            .remove_where(|r| r.doc_key == doc_key || same_location(&r.uri))?;
                         self.files
                             .favorite_store()
-                            .remove_where(|f| f.doc_key == doc_key || f.uri == uri)?;
+                            .remove_where(|f| f.doc_key == doc_key || same_location(&f.uri))?;
                         self.files.evict_thumbnail_cache(&doc_key);
                         self.forget_uri(&uri);
                         Ok(())
@@ -1398,21 +1437,6 @@ impl HomeService {
         }
         self.files
             .open_local(&file.name, LocalSource::CacheFile(file.path))
-    }
-
-    // --- Sample document ---
-
-    /// Opens the bundled sample (Korean for `ko`/`ko-*`, English otherwise) read-only; it is
-    /// not added to the recent list.
-    pub fn open_sample(&self, lang: &str) -> MobileResult<MobileDocSession> {
-        let lower = lang.trim().to_ascii_lowercase();
-        let korean = lower == "ko" || lower.starts_with("ko-") || lower.starts_with("ko_");
-        let (name, bytes) = if korean {
-            (SAMPLE_NAME_KO, SAMPLE_KO)
-        } else {
-            (SAMPLE_NAME_EN, SAMPLE_EN)
-        };
-        self.files.open_local(name, LocalSource::Bundled(bytes))
     }
 
     // --- Storage ---

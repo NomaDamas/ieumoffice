@@ -9,6 +9,10 @@ struct PickOpenArgs: Decodable {
     let exts: [String]
 }
 
+struct ClipboardTextArgs: Decodable {
+    let text: String?
+}
+
 struct CreateSaveArgs: Decodable {
     let suggestedName: String
     let mime: String
@@ -20,6 +24,7 @@ struct ReadUriArgs: Decodable {
 
 /// A document and a local file inside the app's own directories (bytes travel through the file).
 struct UriPathArgs: Decodable {
+    let maxBytes: Int?
     let uri: String
     let path: String
 }
@@ -46,6 +51,10 @@ struct UrisArgs: Decodable {
 
 struct KeepScreenOnArgs: Decodable {
     let on: Bool
+}
+
+struct AppThemeArgs: Decodable {
+    let theme: String
 }
 
 struct UrlArgs: Decodable {
@@ -116,6 +125,8 @@ public final class IeumFilePlugin: Plugin {
     private let lock = NSLock()
     private var activePickerDelegate: DocumentPickerDelegate?
     private var scrollOffsetObservation: NSKeyValueObservation?
+    private weak var activeWebView: WKWebView?
+    private var appTheme: String = "system"
     private var liveUrlsByToken: [String: URL] = [:]
     private var liveUrlOrder: [String] = []
 
@@ -123,6 +134,8 @@ public final class IeumFilePlugin: Plugin {
     /// fixed app header into the status bar or Dynamic Island; inner CSS containers scroll instead.
     @objc public override func load(webview: WKWebView) {
         super.load(webview: webview)
+        self.activeWebView = webview
+        self.applyAppTheme(self.appTheme)
         DispatchQueue.main.async { [weak self, weak webview] in
             guard let self, let webview else { return }
             let scrollView = webview.scrollView
@@ -210,8 +223,7 @@ public final class IeumFilePlugin: Plugin {
         return roots.contains(where: { file.path.hasPrefix($0 + "/") }) ? file : nil
     }
 
-    /// Copies a document into a local file (replaced if it exists). No size limit: the bytes never
-    /// travel as one string argument.
+    /// Copies a document or its bounded prefix into a local file (replaced if it exists).
     @objc public func copyUriToFile(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(UriPathArgs.self)
         guard let dest = appLocalFile(args.path) else {
@@ -234,7 +246,24 @@ public final class IeumFilePlugin: Plugin {
                 if FileManager.default.fileExists(atPath: dest.path) {
                     try FileManager.default.removeItem(at: dest)
                 }
-                try FileManager.default.copyItem(at: coordinatedUrl, to: dest)
+                if let limit = args.maxBytes {
+                    let input = try FileHandle(forReadingFrom: coordinatedUrl)
+                    defer { try? input.close() }
+                    guard FileManager.default.createFile(atPath: dest.path, contents: nil) else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    let output = try FileHandle(forWritingTo: dest)
+                    defer { try? output.close() }
+                    var remaining = limit
+                    while remaining > 0 {
+                        let bytes = try input.read(upToCount: min(64 * 1024, remaining)) ?? Data()
+                        if bytes.isEmpty { break }
+                        try output.write(contentsOf: bytes)
+                        remaining -= bytes.count
+                    }
+                } else {
+                    try FileManager.default.copyItem(at: coordinatedUrl, to: dest)
+                }
             } catch {
                 copyError = error
             }
@@ -820,6 +849,34 @@ public final class IeumFilePlugin: Plugin {
         }
     }
 
+    /// Overrides the iOS interface style on window, controller, and WKWebView so explicit
+    /// light/dark choices stay locked regardless of the device's Dark Mode setting.
+    private func applyAppTheme(_ theme: String) {
+        let style: UIUserInterfaceStyle
+        switch theme {
+        case "light":
+            style = .light
+        case "dark":
+            style = .dark
+        default:
+            style = .unspecified
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.activeWebView?.overrideUserInterfaceStyle = style
+            self.manager.viewController?.overrideUserInterfaceStyle = style
+            self.manager.viewController?.view.window?.overrideUserInterfaceStyle = style
+        }
+    }
+
+    @objc public func setAppTheme(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(AppThemeArgs.self)
+        let normalized = (args.theme == "light" || args.theme == "dark") ? args.theme : "system"
+        self.appTheme = normalized
+        self.applyAppTheme(normalized)
+        invoke.resolve(["ok": true])
+    }
+
     @objc public func openExternalUrl(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(UrlArgs.self)
         guard isOpenableExternalUrl(args.url), let url = URL(string: args.url) else {
@@ -833,6 +890,18 @@ public final class IeumFilePlugin: Plugin {
                 } else {
                     invoke.reject("NOT_SUPPORTED: no app can open the URL")
                 }
+            }
+        }
+    }
+
+    @objc public func clipboardText(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(ClipboardTextArgs.self)
+        DispatchQueue.main.async {
+            if let text = args.text {
+                UIPasteboard.general.string = text
+                invoke.resolve(["text": ""])
+            } else {
+                invoke.resolve(["text": UIPasteboard.general.string ?? ""])
             }
         }
     }

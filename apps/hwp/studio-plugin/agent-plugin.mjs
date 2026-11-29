@@ -22,6 +22,7 @@ import {
 } from './char-count.mjs'
 import { documentStats, engineChars, engineLength, engineSlice } from './document-info.mjs'
 import { installDialogTheme } from './dialog-theme.mjs'
+import { createMobileTextSelection } from './mobile-text-selection.mjs'
 import {
   BORDER_LINES,
   BREAK_KINDS,
@@ -179,6 +180,7 @@ const FILE_MENU = [
 ]
 /** The command that reads what the user has selected in the editor. */
 const SELECTION_COMMAND = 'ext:ieum-selection'
+const MOBILE_TEXT_SELECTION_COMMAND = 'ext:ieum-mobile-text-selection'
 /** The command that counts the document's characters for the status bar (char-count.mjs). */
 const COUNT_COMMAND = 'ext:ieum-count-characters'
 /**
@@ -8198,6 +8200,19 @@ export const agentPlugin = {
     // a change: that one is not something the user picked
     let picked = null
     let shownKey = null
+    let mobileTextSelectionResult = null
+    const runMobileTextSelection = createMobileTextSelection(wordAt)
+    try {
+      host.automation.registerCommand({
+        id: MOBILE_TEXT_SELECTION_COMMAND,
+        label: 'Mobile text selection',
+        execute: (services, request) => {
+          mobileTextSelectionResult = runMobileTextSelection(services, request)
+        },
+      })
+    } catch {
+      // The host may not offer automation commands.
+    }
     try {
       host.automation.registerCommand({
         id: SELECTION_COMMAND,
@@ -12210,6 +12225,12 @@ export const agentPlugin = {
         }
         if (shown) shownKey = placeKey(place)
         return { ok: shown }
+      }),
+
+      mobileTextSelection: guarded((request) => {
+        mobileTextSelectionResult = null
+        host.automation.execute(MOBILE_TEXT_SELECTION_COMMAND, request)
+        return mobileTextSelectionResult
       }),
 
       /**

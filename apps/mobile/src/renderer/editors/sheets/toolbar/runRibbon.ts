@@ -17,8 +17,6 @@
  *   (journal/editJournal.ts) still refuses with the desktop's text when a
  *   command reaches it some other way (the grid's filter buttons).
  */
-import { ICommandService } from '@univerjs/core'
-import { SmartToggleSheetsFilterCommand } from '@univerjs/sheets-filter'
 import type { WorkbookOperation } from '@genoffice/xlsx-gateway/domain/workbook-dsl'
 import type { ApplyOutcome } from '@genoffice/xlsx-gateway/domain/workbook.types'
 import { calculateNow, calculateSheet } from '../../../../../../sheets/src/renderer/calc-options'
@@ -75,22 +73,8 @@ function needsWholeWorkbook(command: string): 'sort' | 'filter' | null {
   return null
 }
 
-/**
- * Registers the desktop UI commands the ribbon sends that the phone's
- * Univer plugins leave out: Univer's filter toggle is registered by the
- * desktop filter UI (`SheetsFilterUIDesktopController`), not by the mobile
- * one. Once per runtime.
- */
-export function installToolbarCommands(runtime: UniverRuntime): void {
-  const commands = runtime.univer.__getInjector().get(ICommandService)
-  if (!commands.hasCommand(SmartToggleSheetsFilterCommand.id)) {
-    commands.registerCommand(SmartToggleSheetsFilterCommand)
-  }
-}
-
 export function createToolbarCommands(deps: ToolbarCommandDeps): ToolbarCommands {
   const { runtime, lazyWorkbookRef, setMessage, setPendingEdits } = deps
-  installToolbarCommands(runtime)
   const univerRef = { current: runtime }
   const sparklineDisposablesRef: { current: { dispose(): void }[] } = { current: [] }
   const sparklineTimerRef: { current: ReturnType<typeof setTimeout> | null } = { current: null }

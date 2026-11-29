@@ -1,6 +1,7 @@
 // Build settings of track T1 sheets. Owned by that track.
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
+import { sheetsFilterPanelPlugin } from './sheetsFilterPanel'
 import type { TrackBuild } from './types'
 
 /**
@@ -80,5 +81,5 @@ export function sheetsNodeShimsPlugin(): Plugin {
 }
 
 export const sheetsBuild: TrackBuild = {
-  plugins: [sheetsNodeShimsPlugin()],
+  plugins: [sheetsNodeShimsPlugin(), sheetsFilterPanelPlugin()],
 }

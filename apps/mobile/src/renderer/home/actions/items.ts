@@ -135,12 +135,11 @@ export function incomingFileItem(batchId: string, entry: IncomingEntry): HomeFil
 }
 
 /**
- * A row's [⋯] items (spec 3.6). Received files are temporary copies, so they only share and select.
- * "Move to group" needs a starred file; "remove from list" is for the recent list (in the favorites
- * list it would repeat "remove from favorites", so that list shows only the latter).
+ * A row's [⋯] items (spec 3.6). Received files are temporary copies.
+ * "Move to group" needs a starred file. Favorites already have "remove from favorites".
  */
 export function rowMenuActions(item: HomeFileItem, listKind: HomeListKind): HomeRowAction[] {
-  if (listKind === 'incoming') return ['select', 'share']
+  if (listKind === 'incoming') return ['select', 'share', 'removeFromList']
   const actions: HomeRowAction[] = ['select', 'share', 'rename', 'duplicate']
   actions.push(item.favorite ? 'favoriteRemove' : 'favoriteAdd')
   if (item.favorite) actions.push('moveToGroup')
@@ -167,7 +166,7 @@ export function selectionBarActions(
   const { listKind, pdfToolsReady } = options
   const bar: HomeBulkAction[] = ['share']
   const more: HomeBulkAction[] = []
-  if (listKind === 'recent' || listKind === 'favorites') bar.push('removeFromList')
+  if (listKind !== 'folder') bar.push('removeFromList')
   if (listKind === 'folder') bar.push('delete')
   if (pdfToolsReady && items.length > 0) {
     if (items.every(isPdfItem)) bar.push('merge')
@@ -197,6 +196,9 @@ const ERROR_KEYS: Readonly<Record<string, MobileStringKey>> = {
   'mobile.home.groupNameTaken': 'homeActGroupNameTaken',
   'mobile.home.folderLost': 'homeActFolderLost',
   'mobile.format.notOpenable': 'formatNotOpenable',
+  'mobile.format.legacyDoc': 'docxReadLegacy',
+  'mobile.docx.tooLarge': 'docxReadTooLarge',
+  'mobile.docx.encrypted': 'docxReadEncrypted',
 }
 
 /** The screen string for a backend `messageKey` (spec 3.20); unknown ones say "could not do it". */

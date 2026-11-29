@@ -144,6 +144,8 @@ describe('editing in the flow view (real rhwp engine)', () => {
       cancelable: true,
       ...init,
     })
+    if (init?.dataTransfer)
+      Object.defineProperty(event, 'dataTransfer', { value: init.dataTransfer })
     document.dispatchEvent(event)
     return event.defaultPrevented
   }
@@ -231,6 +233,35 @@ describe('editing in the flow view (real rhwp engine)', () => {
     expect(pEl(0).innerHTML).toContain('font-weight:bold')
     editor.undo()
     expect(JSON.parse(doc.getCharPropertiesAt(0, 0, 2)).bold).toBe(false)
+  })
+
+  it('keeps the selection and the document when the clipboard has no plain text', () => {
+    const textNode = document.createTreeWalker(pEl(0), NodeFilter.SHOW_TEXT).nextNode() as Text
+    const selection = document.getSelection()!
+    selection.setBaseAndExtent(textNode, 1, textNode, 4)
+    const selectedText = selection.toString()
+    const before = engineText(0)
+    const clipboard = { getData: () => '' } as unknown as DataTransfer
+
+    expect(beforeInput('insertFromPaste', { dataTransfer: clipboard })).toBe(true)
+    expect(selection.toString()).toBe(selectedText)
+    expect(engineText(0)).toBe(before)
+    expect(pEl(0).textContent).toBe(before)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(editor.canUndo()).toBe(false)
+  })
+
+  it('replaces the selected text with plain clipboard text', () => {
+    const textNode = document.createTreeWalker(pEl(0), NodeFilter.SHOW_TEXT).nextNode() as Text
+    document.getSelection()!.setBaseAndExtent(textNode, 1, textNode, 4)
+    const clipboard = {
+      getData: (format: string) => (format === 'text/plain' ? '새 과목' : ''),
+    } as unknown as DataTransfer
+
+    expect(beforeInput('insertFromPaste', { dataTransfer: clipboard })).toBe(true)
+    expect(engineText(0)).toBe('(새 과목) 교과협의록')
+    expect(pEl(0).textContent).toBe(engineText(0))
+    expect(document.getSelection()?.isCollapsed).toBe(true)
   })
 
   it('changes paragraph alignment at the caret and undoes it', () => {
@@ -405,6 +436,53 @@ describe('editing in the flow view (real rhwp engine)', () => {
     expect(cellText(cellPath(1, 0, true))).toBe('정기시험')
     editor.undo()
     expect(cellText(cellPath(3))).toBe('○○○○○○')
+  })
+
+  it.each([
+    ['body', () => pEl(0), () => engineText(0)],
+    ['cell', () => cellEl(cellPath(3)), () => cellText(cellPath(3))],
+    ['nested cell', () => cellEl(cellPath(1, 0, true)), () => cellText(cellPath(1, 0, true))],
+  ] as const)(
+    'undoes and redoes a paste over selected text in a %s as one edit',
+    (_, block, text) => {
+      const original = text()
+      document.getSelection()!.removeAllRanges()
+      document.getSelection()!.addRange(textRange(block(), 1, 3)!)
+      expect(beforeInput('insertFromPaste', { data: 'NEW' })).toBe(true)
+      const pasted = `${original.slice(0, 1)}NEW${original.slice(3)}`
+      expect(text()).toBe(pasted)
+      expect(paragraphText(block())).toBe(pasted)
+      expect(onChange).toHaveBeenCalledTimes(1)
+
+      editor.undo()
+      expect(text()).toBe(original)
+      expect(paragraphText(block())).toBe(original)
+      expect(editor.canUndo()).toBe(false)
+
+      editor.redo()
+      expect(text()).toBe(pasted)
+      expect(paragraphText(block())).toBe(pasted)
+    },
+  )
+
+  it('undoes and redoes a multiline paste in a cell in one step', () => {
+    const path = cellPath(3)
+    const original = cellText(path)
+    const count = cellCount(3)
+    placeCaret(cellEl(path), 1)
+    expect(beforeInput('insertFromPaste', { data: 'A\r\nB' })).toBe(true)
+    expect(cellCount(3)).toBe(count + 1)
+    expect(cellText(path)).toBe(`${original[0]}A`)
+    expect(cellText(cellPath(3, 1))).toBe(`B${original.slice(1)}`)
+
+    editor.undo()
+    expect(cellCount(3)).toBe(count)
+    expect(paragraphText(cellEl(path))).toBe(original)
+
+    editor.redo()
+    expect(cellCount(3)).toBe(count + 1)
+    expect(paragraphText(cellEl(path))).toBe(`${original[0]}A`)
+    expect(paragraphText(cellEl(cellPath(3, 1)))).toBe(`B${original.slice(1)}`)
   })
 
   it('splits and joins paragraphs inside a cell', () => {

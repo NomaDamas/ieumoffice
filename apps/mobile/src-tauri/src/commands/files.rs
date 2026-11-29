@@ -7,11 +7,22 @@ use crate::storage::{
 };
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OkResult {
     pub ok: bool,
+}
+
+#[tauri::command]
+pub async fn mobile_clipboard_text<R: Runtime>(
+    app: AppHandle<R>,
+    text: Option<String>,
+) -> Result<String, String> {
+    let bridge = tauri_plugin_ieum_mobile::resolve_file_bridge(&app);
+    tauri::async_runtime::spawn_blocking(move || bridge.clipboard_text(text.as_deref()))
+        .await
+        .map_err(|err| err.to_string())?
 }
 
 async fn run_blocking_file_op<T, F>(op: F) -> MobileResult<T>

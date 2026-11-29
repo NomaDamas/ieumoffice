@@ -49,4 +49,5 @@ export const de = {
   homeActRemoved: 'Aus der Liste entfernt.',
   homeActDeleted: '{count} gelöscht.',
   homeActDeletePartial: '{deleted} gelöscht, {failed} konnten nicht gelöscht werden.',
+  homeActDeleteAtSource: 'Lösche die Originaldatei in der Quell-App oder im Dateimanager.',
 } as const satisfies Record<keyof typeof zh, string>
