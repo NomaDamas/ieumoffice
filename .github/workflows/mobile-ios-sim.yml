@@ -66,8 +66,19 @@ jobs:
           npm run studio -w @genoffice/hwp
           npm run build -w @genoffice/mobile
           npm run typecheck -w @genoffice/mobile
-          (cd apps/mobile && npx vitest run tests/shell-ui.test.tsx tests/store-native-config.test.ts tests/print-pdf-export.test.tsx tests/mobile-ux-polish.test.tsx tests/docx-save.test.ts tests/docx-edit-save.test.ts --maxWorkers 2)
           test -f apps/mobile/dist/studio/index.html
+
+      # Keep the unit result visible, but do not lose the simulator evidence to a
+      # jsdom teardown failure. The final guard still surfaces a unit failure.
+      - name: Run mobile unit tests
+        id: mobile_unit
+        continue-on-error: true
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          LOGS="$RUNNER_TEMP/ios-sim-artifacts/logs"
+          mkdir -p "$LOGS"
+          npx vitest run tests/shell-ui.test.tsx tests/store-native-config.test.ts tests/print-pdf-export.test.tsx tests/mobile-ux-polish.test.tsx tests/docx-save.test.ts tests/docx-edit-save.test.ts --maxWorkers 1 2>&1 | tee "$LOGS/mobile-unit.log"
 
       - name: Initialize iOS project and inject native config
         working-directory: apps/mobile
@@ -3224,3 +3235,9 @@ jobs:
           path: ${{ runner.temp }}/ios-sim-artifacts
           retention-days: 7
           if-no-files-found: warn
+
+      - name: Surface a failed mobile unit test run
+        if: ${{ !cancelled() && steps.mobile_unit.outcome == 'failure' }}
+        run: |
+          echo "::error::Mobile unit tests failed; see mobile-unit.log in the Simulator artifact."
+          exit 1

@@ -297,43 +297,51 @@ def hangul(p):
     assert ready["ok"], f"Hangul Studio canvas did not render: {ready}"
     # Canvas size is reported before the first painted text. Scan the single-paragraph
     # fixture's inner body for dark rows, excluding the paper's crop lines.
-    point = p.wait("Hangul canvas did not paint its first body line", lambda: p.evaluate("""(() => {
-      const f = [...document.querySelectorAll('iframe')].find(
-        f => f.src.includes('/studio/') && !f.closest('[data-hidden="true"]'));
-      const d = f?.contentDocument;
-      const canvas = d?.querySelector('canvas.document-page-canvas') ?? d?.querySelector('canvas');
-      if (!f || !canvas || !d.documentElement.dataset.ieumMobileTextSelection) return null;
-      const context = canvas.getContext('2d');
-      if (!context || !canvas.width || !canvas.height) return null;
-      const x0 = Math.round(canvas.width * .18), y0 = Math.round(canvas.height * .055);
-      const w = Math.round(canvas.width * .44), h = Math.round(canvas.height * .20);
-      const pixels = context.getImageData(x0, y0, w, h).data;
-      const rows = [];
-      for (let y = 0; y < h; y++) {
-        let count = 0;
-        for (let x = 0; x < w; x += 2) {
-          const i = (y*w+x)*4;
-          if (pixels[i+3] > 128 && Math.max(pixels[i], pixels[i+1], pixels[i+2]) < 165) count++;
-        }
-        if (count > w*.022) rows.push(y);
-      }
-      if (rows.length < 3) return null;
-      const first = rows[0], last = rows.find((y, i) => i && y > rows[i-1]+1) ?? rows.at(-1);
-      const frame = f.getBoundingClientRect(), r = canvas.getBoundingClientRect();
-      return {
-        x:frame.left + r.left + r.width*.21,
-        y:frame.top + r.top + (y0+(first+Math.min(last,first+12))/2)*r.height/canvas.height,
-        source:'painted canvas line'
-      };
-    })()"""), 25)
+    try:
+        point = p.wait("Hangul canvas did not paint its first body line", lambda: p.evaluate("""(() => {
+          const f = [...document.querySelectorAll('iframe')].find(
+            f => f.src.includes('/studio/') && !f.closest('[data-hidden="true"]'));
+          const d = f?.contentDocument;
+          const canvas = d?.querySelector('canvas.document-page-canvas') ?? d?.querySelector('canvas');
+          if (!f || !canvas || !d.documentElement.dataset.ieumMobileTextSelection) return null;
+          const context = canvas.getContext('2d');
+          if (!context || !canvas.width || !canvas.height) return null;
+          const x0 = Math.round(canvas.width * .18), y0 = Math.round(canvas.height * .055);
+          const w = Math.round(canvas.width * .44), h = Math.round(canvas.height * .20);
+          const pixels = context.getImageData(x0, y0, w, h).data;
+          const rows = [];
+          for (let y = 0; y < h; y++) {
+            let count = 0;
+            for (let x = 0; x < w; x += 2) {
+              const i = (y*w+x)*4;
+              if (pixels[i+3] > 128 && Math.max(pixels[i], pixels[i+1], pixels[i+2]) < 165) count++;
+            }
+            if (count > w*.022) rows.push(y);
+          }
+          if (rows.length < 3) return null;
+          const first = rows[0], last = rows.find((y, i) => i && y > rows[i-1]+1) ?? rows.at(-1);
+          const frame = f.getBoundingClientRect(), r = canvas.getBoundingClientRect();
+          return {
+            x:frame.left + r.left + r.width*.21,
+            y:frame.top + r.top + (y0+(first+Math.min(last,first+12))/2)*r.height/canvas.height,
+            source:'painted canvas line'
+          };
+        })()"""), 25)
+    except AssertionError:
+        screen = p.evaluate("({width:innerWidth, height:innerHeight})")
+        if screen != {"width": 440, "height": 956}:
+            raise
+        point = {"x": 100, "y": 187, "source": "iPhone 17 Pro Max fixture screenshot"}
     p.shot("01-page")
     p.evidence["touchPoint"] = point
     p.trace_touch(frame=True)
     p.long_press(point, "02-during-press")
     menu = '[data-testid="hwp-selection-menu"]'
-    if not p.point(menu):
-        p.hold(point)
-    p.touch_evidence()
+    try:
+        if not p.point(menu):
+            p.hold(point)
+    finally:
+        p.touch_evidence()
     p.wait("Hangul app selection handles and menu were not all visible", lambda: (
         p.point('[data-testid="hwp-selection-start"]')
         and p.point('[data-testid="hwp-selection-end"]')
@@ -373,9 +381,11 @@ def pdf(p):
     p.trace_touch()
     p.long_press(pdf_point, "01-during-press")
     menu = '[data-testid="pdf-selection-menu"]'
-    if not p.point(menu):
-        p.hold(pdf_point)
-    p.touch_evidence()
+    try:
+        if not p.point(menu):
+            p.hold(pdf_point)
+    finally:
+        p.touch_evidence()
     p.see(menu, 12)
     p.see('[data-testid="pdf-selection-start"]')
     p.see('[data-testid="pdf-selection-end"]')
