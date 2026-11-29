@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -266,7 +267,10 @@ def word(p):
     p.evidence["toolbarAboveKeyboard"] = keyboard_ok
     p.evidence["keyboardSurface"] = "software" if inset >= 140 else ("accessory" if inset else "none")
     p.click('[data-testid="editor-mode-toggle"]')
-    p.wait("Word did not return to reading mode after Done", lambda: p.point(reader), 45)
+    finished = '[data-mode="view"] [data-testid="docx-workspace"] .m-docx-flow-editor .ProseMirror[contenteditable="false"]'
+    p.wait("Word did not return to reading mode with the typed text after Done", lambda: p.evaluate(
+        f"document.querySelector({json.dumps(finished)})?.innerText.includes({json.dumps(TOKEN)})"
+    ), 45)
     p.shot("03-saved")
     saved_hash = hashlib.sha256(original.read_bytes()).hexdigest()
     with ZipFile(REPO / FIXTURES["word"][2]) as before, ZipFile(original) as after:
@@ -378,12 +382,14 @@ def pdf(p):
     if paste.returncode:
         raise RuntimeError(f"Unable to initialize the simulator pasteboard: {paste.stderr.strip()}")
     p.evidence["touchPoint"] = pdf_point
+    trace = runpy.run_path(str(Path(__file__).with_name("mobile-ios-pdf-trace.py")))["trace_pdf_selection"]
     p.trace_touch()
-    p.long_press(pdf_point, "01-during-press")
     menu = '[data-testid="pdf-selection-menu"]'
     try:
-        if not p.point(menu):
-            p.hold(pdf_point)
+        with trace(p, REPO / "apps/mobile/dist/assets"):
+            p.long_press(pdf_point, "01-during-press")
+            if not p.point(menu):
+                p.hold(pdf_point)
     finally:
         p.touch_evidence()
     p.see(menu, 12)

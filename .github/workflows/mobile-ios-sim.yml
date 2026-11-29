@@ -64,7 +64,7 @@ jobs:
       - name: Build rhwp studio and mobile web bundle
         run: |
           npm run studio -w @genoffice/hwp
-          npm run build -w @genoffice/mobile
+          npm run build -w @genoffice/mobile -- --minify false
           npm run typecheck -w @genoffice/mobile
           test -f apps/mobile/dist/studio/index.html
 
@@ -532,17 +532,14 @@ jobs:
                   return socket_setup_sent
 
               def eval_js(self, expression, timeout_s=30.0):
+                  return self._unwrap_eval(self.request("Runtime.evaluate", {
+                      "expression": expression, "returnByValue": True, "awaitPromise": False,
+                  }, timeout_s=timeout_s))
+
+              def request(self, method, params=None, timeout_s=7.0):
                   cmd_id = self.next_id
                   self.next_id += 1
-                  inner = {
-                      "id": cmd_id,
-                      "method": "Runtime.evaluate",
-                      "params": {
-                          "expression": expression,
-                          "returnByValue": True,
-                          "awaitPromise": False,
-                      },
-                  }
+                  inner = {"id": cmd_id, "method": method, "params": params or {}}
                   if self.target_id:
                       outer_id = self.next_id
                       self.next_id += 1
@@ -590,12 +587,12 @@ jobs:
                               continue
                           inner_data = json.loads(inner_str)
                           if inner_data.get("id") == cmd_id:
-                              return self._unwrap_eval(inner_data)
+                              return inner_data
                           if inner_data.get("method") in ("Console.messageAdded", "Log.entryAdded"):
                               self.console_events.append(inner_data)
                       elif data.get("id") == cmd_id:
-                          return self._unwrap_eval(data)
-                  raise TimeoutError(f"Runtime.evaluate timed out (cmd_id={cmd_id})")
+                          return data
+                  raise TimeoutError(f"{method} timed out (cmd_id={cmd_id})")
 
               def _unwrap_eval(self, resp):
                   if "error" in resp:
