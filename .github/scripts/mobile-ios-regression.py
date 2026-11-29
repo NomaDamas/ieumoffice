@@ -406,7 +406,7 @@ def pasteboard(p):
     rc, out, error = p.h["run_cmd"](["xcrun", "simctl", "pbpaste", p.udid], timeout=6)
     value = out.strip()
     p.evidence["pasteboardProbe"] = {"rc": rc, "value": value[:120], "error": error.strip()[:160]}
-    return value if rc == 0 and value and value in "Encrypted Edit Probe" else None
+    return value if rc == 0 and value == "Encrypted" else None
 
 
 def sheets(p):
@@ -490,11 +490,21 @@ def run_regression(h):
             started_pid = out.strip().split()[-1] if out.strip() else ""
             h["app_pid"] = started_pid
             case["appPid"] = started_pid
-            client = h["connect_inspector"]()
-            if not client:
-                raise RuntimeError("No Web Inspector page was available")
+            for attempt in range(2):
+                client = h["connect_inspector"]()
+                if not client:
+                    raise RuntimeError("No Web Inspector page was available")
+                try:
+                    h["install_error_hook"](client)
+                    break
+                except (TimeoutError, RuntimeError) as error:
+                    if attempt or not (
+                        isinstance(error, TimeoutError) or "domain was not found" in str(error)
+                    ):
+                        raise
+                    client.close()
+                    client = None
             h["summary"]["inspector_connected"] = True
-            h["install_error_hook"](client)
             probe = Probe(h, client, container, key)
             case.update(shots=probe.shots, evidence=probe.evidence)
             try:

@@ -71,6 +71,10 @@ def trace_pdf_selection(probe, assets):
     evidence = probe.evidence["selectionTrace"] = {"breakpoints": {}, "entries": []}
     enabled = False
     try:
+        evidence["streams"] = probe.evaluate("""({
+          getReader: typeof ReadableStream.prototype.getReader,
+          asyncIterator: typeof ReadableStream.prototype[Symbol.asyncIterator]
+        })""")
         probe.evaluate("window.__iosQaPdfSelection = []; window.__iosQaPdfEvents = []")
         probe.evaluate(CONTROL)
         asset, positions = breakpoint_positions(assets)
