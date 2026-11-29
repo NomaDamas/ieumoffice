@@ -117,6 +117,7 @@ test('blank deck: browse, retry a real sample and explicitly apply while keeping
     const page = await waitForPageWithUrl(app, '://slides/')
     const log = testInfo.outputPath('gallery-ipc.ndjson')
     const failedCoverId = 'monochrome'
+    await stubAiReady(app)
     await observeGallery(app, log, [
       [failedCoverId, 'cover'],
       [PRISMATIC, 'analysis'],
