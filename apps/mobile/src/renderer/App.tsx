@@ -112,7 +112,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const canEditActive =
     activeDoc && openedDoc
       ? canMutateDocument({
-          writable: activeDoc.session.writable,
+          writable: activeDoc.session.writable || openedDoc.doc.editWithSaveAs === true,
           encrypted: activeDoc.encrypted,
           distribution: activeDoc.distribution,
           isUntitled: activeDoc.isUntitled,
@@ -739,6 +739,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
                   distribution: activeDoc.distribution,
                   isUntitled: activeDoc.isUntitled,
                   editable: openedDoc ? openedDoc.doc.editable !== false : true,
+                  editWithSaveAs: openedDoc?.doc.editWithSaveAs,
                 }
               : null
           }
