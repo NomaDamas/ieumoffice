@@ -427,6 +427,18 @@ mod mobile_bridge {
             Ok(())
         }
 
+        fn clipboard_text(&self, text: Option<&str>) -> Result<String, String> {
+            #[derive(Deserialize)]
+            struct ClipboardText {
+                text: String,
+            }
+            let result: ClipboardText = self
+                .handle
+                .run_mobile_plugin("clipboardText", serde_json::json!({ "text": text }))
+                .map_err(|err| err.to_string())?;
+            Ok(result.text)
+        }
+
         fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError> {
             // Refused here too, so a bad URL never reaches the native side.
             if !is_openable_external_url(url) {

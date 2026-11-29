@@ -58,6 +58,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::files::mobile_create_untitled_session,
+            commands::files::mobile_clipboard_text,
             commands::files::mobile_pick_open_file,
             commands::files::mobile_open_recent_doc,
             commands::files::mobile_consume_pending_open_intent,

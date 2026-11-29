@@ -3,6 +3,7 @@ package com.ieumoffice.mobile.plugin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
@@ -53,6 +54,11 @@ import java.util.concurrent.atomic.AtomicLong
 @InvokeArg
 class PickOpenArgs {
     var exts: List<String> = emptyList()
+}
+
+@InvokeArg
+class ClipboardTextArgs {
+    var text: String? = null
 }
 
 @InvokeArg
@@ -899,6 +905,27 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(JSObject().apply { put("ok", true) })
             } catch (err: ActivityNotFoundException) {
                 invoke.reject("NOT_SUPPORTED: no app can open the URL")
+            }
+        }
+    }
+
+    @Command
+    fun clipboardText(invoke: Invoke) {
+        val text = invoke.parseArgs(ClipboardTextArgs::class.java).text
+        activity.runOnUiThread {
+            val clipboard = activity.getSystemService(ClipboardManager::class.java)
+            if (clipboard == null) {
+                invoke.reject("System clipboard is unavailable")
+                return@runOnUiThread
+            }
+            try {
+                if (text != null) clipboard.setPrimaryClip(ClipData.newPlainText("", text))
+                val value = if (text != null) "" else clipboard.primaryClip?.let {
+                    if (it.itemCount > 0) it.getItemAt(0).text?.toString() else null
+                }.orEmpty()
+                invoke.resolve(JSObject().apply { put("text", value) })
+            } catch (_: SecurityException) {
+                invoke.reject("System clipboard is unavailable")
             }
         }
     }

@@ -9,6 +9,10 @@ struct PickOpenArgs: Decodable {
     let exts: [String]
 }
 
+struct ClipboardTextArgs: Decodable {
+    let text: String?
+}
+
 struct CreateSaveArgs: Decodable {
     let suggestedName: String
     let mime: String
@@ -869,6 +873,18 @@ public final class IeumFilePlugin: Plugin {
                 } else {
                     invoke.reject("NOT_SUPPORTED: no app can open the URL")
                 }
+            }
+        }
+    }
+
+    @objc public func clipboardText(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(ClipboardTextArgs.self)
+        DispatchQueue.main.async {
+            if let text = args.text {
+                UIPasteboard.general.string = text
+                invoke.resolve(["text": ""])
+            } else {
+                invoke.resolve(["text": UIPasteboard.general.string ?? ""])
             }
         }
     }

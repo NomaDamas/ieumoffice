@@ -224,6 +224,10 @@ pub fn is_valid_document_name(name: &str) -> bool {
 
 /// Platform bridge for OS document pickers, persistent URI/bookmark storage, atomic writes, and sharing.
 pub trait NativeFileBridge: Send + Sync {
+    fn clipboard_text(&self, _text: Option<&str>) -> Result<String, String> {
+        Err("System clipboard is unavailable".to_owned())
+    }
+
     fn pick_open_file(&self, exts: &[String]) -> Result<PickedFile, NativeFsError>;
     fn create_save_file(
         &self,
