@@ -164,6 +164,8 @@ export function createDocxEditorKind(
                 >
                   <ReadWorkspace
                     {...props}
+                    docKey={session.docKey}
+                    savedPageBytes={persisted !== original ? persisted : null}
                     result={parse.result}
                     original={original}
                     getEditor={getEditor}

@@ -1,6 +1,7 @@
 import { defineStrings } from '@genoffice/i18n'
 
 function labels(
+  pageUnavailable: string,
   layout: string,
   legacy: string,
   damaged: string,
@@ -14,6 +15,7 @@ function labels(
   return {
     docxReadKindLabel: 'Word (.docx)',
     docxReadLayout: layout,
+    docxReadPageUnavailable: pageUnavailable,
     docxReadLegacy: legacy,
     docxReadDamaged: damaged,
     docxReadTooLarge: tooLarge,
@@ -27,6 +29,7 @@ function labels(
 
 export const docxReadStrings = defineStrings({
   zh: labels(
+    '无法显示分页视图。请切换到阅读视图。',
     '排版可能与原文档不同。',
     '请转换为 Word (.docx) 或 PDF 后打开。',
     '无法打开该 Word 文档。文件可能已损坏。',
@@ -38,6 +41,7 @@ export const docxReadStrings = defineStrings({
     '只能阅读此文档。移动端不支持编辑其中的部分内容。',
   ),
   en: labels(
+    'Page view could not be displayed. Switch to Reading view.',
     'The layout may differ from the original pages.',
     'Convert this file to Word (.docx) or PDF to open it.',
     'This Word document could not be opened. The file may be damaged.',
@@ -49,6 +53,7 @@ export const docxReadStrings = defineStrings({
     'This document opens read-only because some content cannot be edited on mobile.',
   ),
   ja: labels(
+    'ページ表示を開けませんでした。リーディングビューに切り替えてください。',
     '元のページとレイアウトが異なる場合があります。',
     'Word（.docx）または PDF に変換してから開いてください。',
     'Word 文書を開けませんでした。ファイルが壊れている可能性があります。',
@@ -60,6 +65,7 @@ export const docxReadStrings = defineStrings({
     'モバイルで編集できない内容があるため、読み取り専用で開きます。',
   ),
   ko: labels(
+    '쪽 화면을 표시할 수 없습니다. 읽기 화면으로 바꿔 주세요.',
     '원래 쪽 모양과 다를 수 있어요.',
     'Word(.docx)나 PDF로 바꿔 열어 주세요.',
     'Word 문서를 열 수 없습니다. 파일이 손상됐을 수 있어요.',
@@ -71,6 +77,7 @@ export const docxReadStrings = defineStrings({
     '모바일에서 편집할 수 없는 내용이 있어 읽기 전용으로 열었습니다.',
   ),
   fr: labels(
+    'Impossible d’afficher les pages. Passez en mode lecture.',
     'La mise en page peut différer de l’original.',
     'Convertissez ce fichier en Word (.docx) ou en PDF pour l’ouvrir.',
     'Impossible d’ouvrir ce document Word. Le fichier est peut-être endommagé.',
@@ -82,6 +89,7 @@ export const docxReadStrings = defineStrings({
     'Une partie du contenu ne peut pas être modifiée sur mobile. Le document est en lecture seule.',
   ),
   de: labels(
+    'Die Seitenansicht konnte nicht angezeigt werden. Wechseln Sie zur Leseansicht.',
     'Das Layout kann von den Originalseiten abweichen.',
     'Konvertieren Sie die Datei zum Öffnen in Word (.docx) oder PDF.',
     'Dieses Word-Dokument konnte nicht geöffnet werden. Die Datei ist möglicherweise beschädigt.',
@@ -93,6 +101,7 @@ export const docxReadStrings = defineStrings({
     'Einige Inhalte lassen sich mobil nicht bearbeiten. Das Dokument wird schreibgeschützt geöffnet.',
   ),
   es: labels(
+    'No se pudo mostrar la vista de página. Cambia a la vista de lectura.',
     'La disposición puede diferir de las páginas originales.',
     'Convierte este archivo a Word (.docx) o PDF para abrirlo.',
     'No se pudo abrir este documento de Word. El archivo puede estar dañado.',
@@ -104,6 +113,7 @@ export const docxReadStrings = defineStrings({
     'Parte del contenido no se puede editar en el móvil. El documento se abre en modo de solo lectura.',
   ),
   th: labels(
+    'แสดงมุมมองหน้าไม่ได้ โปรดเปลี่ยนเป็นมุมมองการอ่าน',
     'การจัดหน้าอาจต่างจากต้นฉบับ',
     'แปลงไฟล์เป็น Word (.docx) หรือ PDF ก่อนเปิด',
     'เปิดเอกสาร Word นี้ไม่ได้ ไฟล์อาจเสียหาย',
@@ -115,6 +125,7 @@ export const docxReadStrings = defineStrings({
     'เนื้อหาบางส่วนแก้ไขบนมือถือไม่ได้ จึงเปิดแบบอ่านอย่างเดียว',
   ),
   id: labels(
+    'Tampilan halaman tidak dapat ditampilkan. Beralihlah ke tampilan baca.',
     'Tata letak mungkin berbeda dari halaman asli.',
     'Konversikan file ini ke Word (.docx) atau PDF untuk membukanya.',
     'Dokumen Word ini tidak dapat dibuka. File mungkin rusak.',
@@ -126,6 +137,7 @@ export const docxReadStrings = defineStrings({
     'Sebagian konten tidak dapat diedit di perangkat seluler. Dokumen dibuka sebagai hanya baca.',
   ),
   ru: labels(
+    'Не удалось отобразить страницы. Переключитесь в режим чтения.',
     'Расположение элементов может отличаться от исходных страниц.',
     'Чтобы открыть файл, преобразуйте его в Word (.docx) или PDF.',
     'Не удалось открыть документ Word. Возможно, файл повреждён.',
@@ -137,6 +149,7 @@ export const docxReadStrings = defineStrings({
     'Часть содержимого нельзя редактировать на мобильном устройстве. Документ открыт только для чтения.',
   ),
   ar: labels(
+    'تعذر عرض الصفحات. انتقل إلى عرض القراءة.',
     'قد يختلف التخطيط عن الصفحات الأصلية.',
     'حوّل هذا الملف إلى Word (.docx) أو PDF لفتحه.',
     'تعذر فتح مستند Word هذا. ربما يكون الملف تالفًا.',
@@ -148,6 +161,7 @@ export const docxReadStrings = defineStrings({
     'بعض المحتوى لا يمكن تحريره على الهاتف. يُفتح المستند للقراءة فقط.',
   ),
   pt: labels(
+    'Não foi possível exibir a visualização de página. Mude para o modo de leitura.',
     'O layout pode diferir das páginas originais.',
     'Converta este arquivo para Word (.docx) ou PDF para abri-lo.',
     'Não foi possível abrir este documento do Word. O arquivo pode estar danificado.',
@@ -159,6 +173,7 @@ export const docxReadStrings = defineStrings({
     'Parte do conteúdo não pode ser editada no celular. O documento é aberto somente para leitura.',
   ),
   it: labels(
+    'Impossibile mostrare le pagine. Passa alla vista lettura.',
     'L’impaginazione può differire dalle pagine originali.',
     'Converti questo file in Word (.docx) o in PDF per aprirlo.',
     'Impossibile aprire questo documento di Word. Il file potrebbe essere danneggiato.',
@@ -170,6 +185,7 @@ export const docxReadStrings = defineStrings({
     'Parte del contenuto non si può modificare da mobile. Il documento si apre in sola lettura.',
   ),
   pl: labels(
+    'Nie można wyświetlić widoku strony. Przełącz na widok do czytania.',
     'Układ może różnić się od oryginalnych stron.',
     'Aby otworzyć plik, przekonwertuj go na Word (.docx) lub PDF.',
     'Nie udało się otworzyć dokumentu Word. Plik może być uszkodzony.',
@@ -181,6 +197,7 @@ export const docxReadStrings = defineStrings({
     'Części treści nie można edytować mobilnie. Dokument otwiera się tylko do odczytu.',
   ),
   cs: labels(
+    'Zobrazení stránky se nepodařilo otevřít. Přepněte do zobrazení pro čtení.',
     'Rozložení se může lišit od původních stránek.',
     'Chcete-li soubor otevřít, převeďte jej na Word (.docx) nebo PDF.',
     'Dokument Word nelze otevřít. Soubor může být poškozený.',
@@ -192,6 +209,7 @@ export const docxReadStrings = defineStrings({
     'Část obsahu nelze na mobilu upravit. Dokument se otevře jen pro čtení.',
   ),
   nl: labels(
+    'De paginaweergave kan niet worden getoond. Schakel over naar de leesweergave.',
     'De indeling kan afwijken van de oorspronkelijke pagina’s.',
     'Converteer dit bestand naar Word (.docx) of pdf om het te openen.',
     'Dit Word-document kon niet worden geopend. Het bestand is mogelijk beschadigd.',
@@ -203,6 +221,7 @@ export const docxReadStrings = defineStrings({
     'Sommige inhoud kan mobiel niet worden bewerkt. Het document wordt alleen-lezen geopend.',
   ),
   ms: labels(
+    'Paparan halaman tidak dapat dipaparkan. Tukar kepada paparan bacaan.',
     'Reka letak mungkin berbeza daripada halaman asal.',
     'Tukar fail ini kepada Word (.docx) atau PDF untuk membukanya.',
     'Dokumen Word ini tidak dapat dibuka. Fail mungkin rosak.',
@@ -214,6 +233,7 @@ export const docxReadStrings = defineStrings({
     'Sesetengah kandungan tidak boleh disunting pada peranti mudah alih. Dokumen dibuka untuk bacaan sahaja.',
   ),
   he: labels(
+    'לא ניתן להציג את תצוגת העמוד. יש לעבור לתצוגת קריאה.',
     'הפריסה עשויה להיות שונה מעמודי המקור.',
     'כדי לפתוח את הקובץ, יש להמיר אותו ל-Word (.docx) או ל-PDF.',
     'לא ניתן היה לפתוח את מסמך ה-Word. ייתכן שהקובץ פגום.',
@@ -225,6 +245,7 @@ export const docxReadStrings = defineStrings({
     'חלק מהתוכן אינו ניתן לעריכה בנייד. המסמך נפתח לקריאה בלבד.',
   ),
   hi: labels(
+    'पृष्ठ दृश्य नहीं दिखाया जा सका। पठन दृश्य पर जाएँ।',
     'पृष्ठों का लेआउट मूल दस्तावेज़ से अलग हो सकता है।',
     'इस फ़ाइल को खोलने के लिए इसे Word (.docx) या PDF में बदलें।',
     'यह Word दस्तावेज़ नहीं खुल सका। फ़ाइल क्षतिग्रस्त हो सकती है।',
@@ -236,6 +257,7 @@ export const docxReadStrings = defineStrings({
     'कुछ सामग्री मोबाइल पर संपादित नहीं की जा सकती। दस्तावेज़ केवल पढ़ने के लिए खुलता है।',
   ),
   'zh-TW': labels(
+    '無法顯示頁面檢視。請切換到閱讀檢視。',
     '版面可能與原始頁面不同。',
     '請轉成 Word (.docx) 或 PDF 後開啟。',
     '無法開啟這份 Word 文件。檔案可能已損毀。',
@@ -247,6 +269,7 @@ export const docxReadStrings = defineStrings({
     '部分內容無法在行動裝置編輯，因此以唯讀模式開啟。',
   ),
   vi: labels(
+    'Không thể hiển thị trang. Hãy chuyển sang chế độ đọc.',
     'Bố cục có thể khác các trang gốc.',
     'Hãy chuyển tệp này sang Word (.docx) hoặc PDF để mở.',
     'Không mở được tài liệu Word này. Tệp có thể đã hỏng.',
@@ -258,6 +281,7 @@ export const docxReadStrings = defineStrings({
     'Một số nội dung không chỉnh sửa được trên thiết bị di động nên tài liệu chỉ có thể đọc.',
   ),
   tr: labels(
+    'Sayfa görünümü gösterilemedi. Okuma görünümüne geçin.',
     'Düzen özgün sayfalardan farklı olabilir.',
     'Açmak için bu dosyayı Word (.docx) veya PDF biçimine dönüştürün.',
     'Bu Word belgesi açılamadı. Dosya bozuk olabilir.',

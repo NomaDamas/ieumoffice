@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -22,9 +24,16 @@ import type {
 } from '../contract'
 import { renderDocxFlow } from './flow'
 import type { DocxReadResult } from './parseOffThread'
+import { HomePageGridIcon } from '../../../components/icons/home'
+import type { DocxPageHandle } from '../page/PageView'
+import { docxViewLayout, rememberDocxViewLayout } from '../page/layout'
 import './flow.css'
 
+const PageView = lazy(() => import('../page/PageView'))
+
 interface Props extends EditorWorkspaceProps {
+  docKey: string
+  savedPageBytes: Uint8Array | null
   result: Promise<DocxReadResult | null>
   original: Uint8Array | null
   editorContainer?: HTMLElement | undefined
@@ -54,6 +63,8 @@ export default function Workspace({
   Toolbar,
   pickImage,
   editability,
+  docKey,
+  savedPageBytes,
 }: Props) {
   const { t } = useMobileLocale()
   const [loaded, setLoaded] = useState<DocxReadResult | null>(null)
@@ -66,14 +77,23 @@ export default function Workspace({
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
+  const [layout, setLayout] = useState(() => docxViewLayout(window.localStorage, docKey))
+  const pageView = useRef<DocxPageHandle>(null)
   const editorElement = useRef<HTMLElement | undefined>(editorContainer)
   const flow = useRef<HTMLDivElement>(null)
   const editorHost = useRef<HTMLDivElement>(null)
   const parsed = loaded && 'parsed' in loaded ? loaded.parsed : null
   const canEdit = frame.canEdit && decision?.editable === true
   const editing = canEdit && mode === 'edit'
+  const showingPages = !editing && layout === 'page'
   const readOnlyReason = decision?.reason ? BLOCK_REASONS[decision.reason] : undefined
   const closeFind = useCallback(() => setFind(false), [])
+  const switchLayout = () => {
+    const next = layout === 'page' ? 'flow' : 'page'
+    setFind(false)
+    setLayout(next)
+    rememberDocxViewLayout(window.localStorage, docKey, next)
+  }
 
   useEffect(() => {
     let live = true
@@ -96,10 +116,10 @@ export default function Workspace({
   }, [editability])
 
   useEffect(() => {
-    if (!flow.current || !parsed || editor) return
+    if (!flow.current || !parsed || editor || showingPages) return
     setFlowReady(false)
     return renderDocxFlow(flow.current, parsed, () => setFlowReady(true))
-  }, [parsed, editor])
+  }, [parsed, editor, showingPages])
 
   useEffect(() => {
     if (
@@ -177,27 +197,46 @@ export default function Workspace({
       onSaveAs={canEdit ? frame.onSaveAs : undefined}
       quickActions={[]}
       viewTools={
-        editor
+        !parsed
           ? []
-          : [
-              {
-                id: 'fontSmaller',
-                label: t('fontSmaller'),
-                onPress: () => setZoom((v) => Math.max(0.8, v - 0.15)),
-              },
-              {
-                id: 'fontBigger',
-                label: t('fontBigger'),
-                onPress: () => setZoom((v) => Math.min(2.4, v + 0.15)),
-              },
-            ]
+          : showingPages
+            ? [
+                {
+                  id: 'pageThumbs',
+                  label: t('homePageThumbnails'),
+                  icon: <HomePageGridIcon size={19} />,
+                  onPress: () => pageView.current?.showThumbnails(),
+                },
+                {
+                  id: 'fitWidth',
+                  label: t('fitToWidth'),
+                  showLabel: true,
+                  onPress: () => pageView.current?.fitToWidth(),
+                },
+                { id: 'flowView', label: t('flowView'), showLabel: true, onPress: switchLayout },
+              ]
+            : editor
+              ? [{ id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout }]
+              : [
+                  {
+                    id: 'fontSmaller',
+                    label: t('fontSmaller'),
+                    onPress: () => setZoom((v) => Math.max(0.8, v - 0.15)),
+                  },
+                  {
+                    id: 'fontBigger',
+                    label: t('fontBigger'),
+                    onPress: () => setZoom((v) => Math.min(2.4, v + 0.15)),
+                  },
+                  { id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout },
+                ]
       }
       moreItems={
-        flowReady && !editor
+        flowReady && !editor && !showingPages
           ? [{ id: 'docx-find', label: t('webFindQuery'), onPress: () => setFind(true) }]
           : []
       }
-      onFitToWidth={() => setZoom(1.2)}
+      onFitToWidth={() => (showingPages ? pageView.current?.fitToWidth() : setZoom(1.2))}
     >
       <div className="m-docx-workspace" data-testid="docx-workspace">
         {readOnlyReason && (
@@ -220,13 +259,25 @@ export default function Workspace({
             {t(loaded.error)}
           </p>
         )}
+        {showingPages && parsed && (
+          <Suspense
+            fallback={
+              <p className="m-docx-message" role="status">
+                {t('checkRunning')}
+              </p>
+            }
+          >
+            <PageView ref={pageView} parsed={parsed} savedBytes={savedPageBytes} lang={lang} />
+          </Suspense>
+        )}
         {editor ? (
-          <div className="m-docx-editor" ref={editorHost} />
+          <div className="m-docx-editor" ref={editorHost} hidden={showingPages} />
         ) : (
           <div
             className="m-docx-view"
             data-testid="docx-read-view"
             ref={flow}
+            hidden={showingPages}
             style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
           />
         )}
