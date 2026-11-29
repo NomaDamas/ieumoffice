@@ -3,7 +3,15 @@ import { Editor } from '@tiptap/core'
 import { undoDepth, redoDepth } from '@tiptap/pm/history'
 import { isInTable } from '@tiptap/pm/tables'
 import { createI18n, htmlLang } from '@genoffice/i18n'
-import { readSections, type Block, type NewImage, type NumberingDef } from '@genoffice/docx-engine'
+import {
+  PAGE_MARK,
+  SECTION_PAGES_MARK,
+  TOTAL_PAGES_MARK,
+  readSections,
+  type Block,
+  type NewImage,
+  type NumberingDef,
+} from '@genoffice/docx-engine'
 import {
   blocksToPmDoc,
   pmDocOptions,
@@ -111,13 +119,18 @@ function appendBand(root: HTMLElement, parsed: DocxParsed, kind: 'header' | 'foo
   if (!text && !paragraphs?.length && !images?.length) return
   const band = root.ownerDocument.createElement(kind)
   band.className = 'm-docx-readonly-part'
+  const displayField = (value: string) =>
+    value
+      .replaceAll(PAGE_MARK, '\u2026')
+      .replaceAll(TOTAL_PAGES_MARK, '\u2026')
+      .replaceAll(SECTION_PAGES_MARK, '\u2026')
   if (paragraphs?.length) {
     for (const paragraph of paragraphs) {
       const line = root.ownerDocument.createElement('p')
-      line.textContent = paragraph.runs.map((run) => run.text).join('')
+      line.textContent = displayField(paragraph.runs.map((run) => run.text).join(''))
       band.append(line)
     }
-  } else if (text) band.textContent = text
+  } else if (text) band.textContent = displayField(text)
   for (const image of images ?? []) {
     if (!isLocalPicture(image.dataUrl)) continue
     const picture = root.ownerDocument.createElement('img')

@@ -180,6 +180,10 @@
   overflow: auto;
 }
 
+.m-docx-flow-editor :is(.doc-move-handle, .doc-sectbreak-label) {
+  display: none;
+}
+
 .m-docx-flow-editor img {
   max-width: 100%;
   height: auto;
