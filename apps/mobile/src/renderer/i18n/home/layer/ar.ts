@@ -4,7 +4,6 @@ export const ar = {
   homeRunEditorOffTitle: 'محرر {name} متوقف',
   homeRunEditorOffBody: 'شغّله لفتح هذا الملف. يمكنك إيقافه مرة أخرى من الإعدادات.',
   homeRunEditorOffConfirm: 'التشغيل والفتح',
-  homeRunStripSample: 'مستند نموذجي · للقراءة فقط',
   homeRunStripReceived: 'ملف مستلم · للقراءة فقط',
   homeRunStripReadOnly: 'للقراءة فقط',
   homeRunStripCopy: 'تحرير نسخة',

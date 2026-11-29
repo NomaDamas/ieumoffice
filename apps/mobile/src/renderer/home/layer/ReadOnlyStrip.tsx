@@ -62,12 +62,7 @@ export function ReadOnlyStrip({ origin, busy, onEditCopy, onClose }: ReadOnlyStr
   }, [top, origin])
 
   if (top === null) return null
-  const label =
-    origin === 'sample'
-      ? t('homeRunStripSample')
-      : origin === 'received'
-        ? t('homeRunStripReceived')
-        : t('homeRunStripReadOnly')
+  const label = origin === 'received' ? t('homeRunStripReceived') : t('homeRunStripReadOnly')
   return (
     <div
       ref={stripRef}

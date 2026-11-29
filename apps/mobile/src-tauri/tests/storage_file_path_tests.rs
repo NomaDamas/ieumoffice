@@ -5,10 +5,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use flate2::{Compression, write::DeflateEncoder};
 use ieumoffice_mobile_lib::error::MobileErrorCode;
 use ieumoffice_mobile_lib::hwp::{HwpFixPayload, MeasuredTab, SavePreviewInput};
-use ieumoffice_mobile_lib::storage::home::HomeService;
 use ieumoffice_mobile_lib::storage::{MobileDocFormat, MobileFileService};
 use std::io::{Cursor, Write};
-use std::path::Path;
 use std::sync::Arc;
 use tauri_plugin_ieum_mobile::fs::{HostFileBridge, MockPickedDoc};
 
@@ -263,24 +261,6 @@ fn copies_the_open_document_into_a_file() {
 
     assert_eq!(n, payload.len() as u64);
     assert!(std::fs::read(&dest).unwrap() == payload);
-}
-
-#[test]
-fn copies_the_bundled_sample_into_a_file() {
-    let e = env();
-    let home = HomeService::new(e.files.clone(), "1.0.0").unwrap();
-    let session = home.open_sample("ko").unwrap();
-    let dest = e.tmp.path().join("sample.hwpx");
-
-    e.files
-        .copy_session_to_file(&session.session_id, &dest)
-        .unwrap();
-
-    let bundled = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/storage/samples/welcome-ko.hwpx"),
-    )
-    .unwrap();
-    assert_eq!(std::fs::read(&dest).unwrap(), bundled);
 }
 
 #[test]

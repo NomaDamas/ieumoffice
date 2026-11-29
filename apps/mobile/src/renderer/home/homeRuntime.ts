@@ -30,8 +30,8 @@ export function useHomeRuntime(): HomeHost | null {
   return useSyncExternalStore(subscribe, getHomeRuntime, getHomeRuntime)
 }
 
-/** Where a session came from: the sample document, or a file another app handed over. */
-export type SessionOrigin = 'sample' | 'received'
+/** Where a session came from: a file another app handed over. */
+export type SessionOrigin = 'received'
 
 const origins = new Map<string, SessionOrigin>()
 

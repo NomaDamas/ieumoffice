@@ -5,7 +5,6 @@ export const nl = {
   homeRunEditorOffBody:
     'Zet hem aan om dit bestand te openen. In Instellingen kun je hem weer uitzetten.',
   homeRunEditorOffConfirm: 'Aanzetten en openen',
-  homeRunStripSample: 'Voorbeelddocument · Alleen-lezen',
   homeRunStripReceived: 'Ontvangen bestand · Alleen-lezen',
   homeRunStripReadOnly: 'Alleen-lezen',
   homeRunStripCopy: 'Kopie bewerken',

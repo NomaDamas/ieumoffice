@@ -158,7 +158,6 @@ pub fn run() {
             commands::home::mobile_home_recent_meta,
             commands::home::mobile_home_take_incoming,
             commands::home::mobile_home_open_incoming_entry,
-            commands::home::mobile_home_open_sample,
             commands::home::mobile_home_storage_usage,
             commands::home::mobile_home_clear_storage,
             commands::home::mobile_home_app_info,

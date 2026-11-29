@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type UIEvent } from 'react'
-import {
-  linkFolder,
-  openFavorite,
-  openSample,
-  type FavoriteEntry,
-} from '@genoffice/mobile-bridge/home'
+import { linkFolder, openFavorite, type FavoriteEntry } from '@genoffice/mobile-bridge/home'
 import {
   isMobileCommandError,
   type MobileDocFormat,
@@ -47,7 +42,7 @@ import { HomeToolFlowLayer } from '../home/frame/HomeToolFlowLayer'
 import { useHomeListData } from '../home/frame/useHomeListData'
 import '../home/frame/homeFrame.css'
 import type { HomeHost } from '../home/homeHost'
-import { bumpFoldersRevision, markSessionOrigin, useActiveFolderPath } from '../home/homeRuntime'
+import { bumpFoldersRevision, useActiveFolderPath } from '../home/homeRuntime'
 import { HOME_TABS, visibleHomeTabs, type HomeTabId } from '../home/homeTabs'
 import { usePdfToolsLink, type PdfToolStart } from '../home/pdfToolsLink'
 import { ensureLoaded, PDF_TOOLS_ID, useHomePrefs } from '../home/prefsStore'
@@ -95,7 +90,7 @@ export function HomeScreen({
   onOpenSettings,
   host,
 }: HomeScreenProps) {
-  const { lang, t } = useMobileLocale()
+  const { t } = useMobileLocale()
   const { windowClass } = useViewportLayout()
   const { prefs, isEditorOn } = useHomePrefs()
   const link = usePdfToolsLink()
@@ -231,17 +226,6 @@ export function HomeScreen({
     }
   }
 
-  const openSampleDoc = async () => {
-    if (!host) return
-    try {
-      const session = await openSample(host.client, lang)
-      markSessionOrigin(session.sessionId, 'sample')
-      await host.openSession(session)
-    } catch (err) {
-      toastError(err)
-    }
-  }
-
   const addLinkedFolder = async () => {
     if (!client) return
     try {
@@ -342,11 +326,7 @@ export function HomeScreen({
         {items.length > 0 && !selection.selecting && <HomeListToolbar />}
 
         {!showFavorites && recent.length === 0 ? (
-          <HomeEmpty
-            onOpenSample={host ? () => void openSampleDoc() : undefined}
-            onOpenFile={onOpenFile}
-            onCreate={() => setCreateOpen(true)}
-          />
+          <HomeEmpty onOpenFile={onOpenFile} onCreate={() => setCreateOpen(true)} />
         ) : items.length === 0 ? (
           <p className="mobile-muted home-frame-list-empty" data-testid="home-list-empty">
             {chip.kind === 'group' ? t('homeListGroupEmpty') : t('homeListFavoritesEmpty')}

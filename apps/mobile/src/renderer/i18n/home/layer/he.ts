@@ -4,7 +4,6 @@ export const he = {
   homeRunEditorOffTitle: 'עורך {name} כבוי',
   homeRunEditorOffBody: 'הפעילו אותו כדי לפתוח את הקובץ הזה. אפשר לכבות אותו שוב בהגדרות.',
   homeRunEditorOffConfirm: 'הפעלה ופתיחה',
-  homeRunStripSample: 'מסמך לדוגמה · לקריאה בלבד',
   homeRunStripReceived: 'קובץ שהתקבל · לקריאה בלבד',
   homeRunStripReadOnly: 'לקריאה בלבד',
   homeRunStripCopy: 'עריכת עותק',

@@ -75,6 +75,7 @@ class UriArgs {
 /** A document and a local file inside the app cache (bytes travel through the file). */
 @InvokeArg
 class UriPathArgs {
+    var maxBytes: Long? = null
     var uri: String = ""
     var path: String = ""
 }
@@ -973,7 +974,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
 
     /**
      * Streams a document into a file inside the app cache (replaced if it exists). The bytes never
-     * travel as one string argument, so there is no size limit.
+     * travel as one string argument. A bounded read streams only the requested prefix.
      */
     @Command
     fun copyUriToFile(invoke: Invoke) {
@@ -988,7 +989,22 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 dest.parentFile?.mkdirs()
                 val input = activity.contentResolver.openInputStream(Uri.parse(args.uri))
                     ?: throw SecurityException("Unable to open input stream")
-                val size = input.use { stream -> dest.outputStream().use { stream.copyTo(it) } }
+                val size = input.use { stream -> dest.outputStream().use { out ->
+                    val limit = args.maxBytes
+                    if (limit == null) {
+                        stream.copyTo(out)
+                    } else {
+                        val buffer = ByteArray(64 * 1024)
+                        var copied = 0L
+                        while (copied < limit) {
+                            val count = stream.read(buffer, 0, minOf(buffer.size.toLong(), limit - copied).toInt())
+                            if (count <= 0) break
+                            out.write(buffer, 0, count)
+                            copied += count
+                        }
+                        copied
+                    }
+                } }
                 invoke.resolve(JSObject().apply { put("size", size) })
             } catch (err: SecurityException) {
                 invoke.reject("PERMISSION_DENIED: ${err.message}")

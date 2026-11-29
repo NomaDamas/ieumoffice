@@ -5,7 +5,6 @@ export const tr = {
   homeRunEditorOffBody:
     'Bu dosyayı açmak için düzenleyiciyi etkinleştirin. Ayarlar’dan istediğiniz zaman yeniden kapatabilirsiniz.',
   homeRunEditorOffConfirm: 'Etkinleştir ve aç',
-  homeRunStripSample: 'Örnek belge · Salt okunur',
   homeRunStripReceived: 'Alınan dosya · Salt okunur',
   homeRunStripReadOnly: 'Salt okunur',
   homeRunStripCopy: 'Kopyayı düzenle',

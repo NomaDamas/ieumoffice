@@ -69,7 +69,19 @@ export function parseMobileCommandError(raw: unknown): MobileCommandError {
 }
 
 export type MobileDocFormat =
-  'hwp' | 'hwpx' | 'md' | 'txt' | 'pdf' | 'html' | 'xlsx' | 'xlsm' | 'xls' | 'csv' | 'epub' | 'pptx'
+  | 'hwp'
+  | 'hwpx'
+  | 'md'
+  | 'txt'
+  | 'pdf'
+  | 'html'
+  | 'xlsx'
+  | 'xlsm'
+  | 'xls'
+  | 'csv'
+  | 'epub'
+  | 'pptx'
+  | 'docx'
 export type MobileShareMode = 'edited' | 'original'
 export type MobileRestoreTarget = 'in-place' | 'save-as'
 export type MobileTheme = 'light' | 'dark' | 'system'

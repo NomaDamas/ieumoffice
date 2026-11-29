@@ -232,7 +232,7 @@ export function recentMeta(client: MobileClient): Promise<RecentMetaEntry[]> {
   return callList<RecentMetaEntry>(client, 'mobile_home_recent_meta')
 }
 
-// Incoming files and the sample document
+// Incoming files
 
 /**
  * Takes the waiting batch of shared files. Resolves `null` when nothing is waiting or when a
@@ -265,11 +265,6 @@ export function openIncomingEntry(
  */
 export function openFavorite(client: MobileClient, docKey: string): Promise<MobileDocSession> {
   return call(client, 'mobile_home_open_favorite', { docKey })
-}
-
-/** Opens the bundled read-only sample document; it is not added to the recent list. */
-export function openSample(client: MobileClient, lang: string): Promise<MobileDocSession> {
-  return call(client, 'mobile_home_open_sample', { lang })
 }
 
 // Settings: storage, app info, screen, links

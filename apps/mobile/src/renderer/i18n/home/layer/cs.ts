@@ -5,7 +5,6 @@ export const cs = {
   homeRunEditorOffBody:
     'Zapněte ho, abyste mohli tento soubor otevřít. Znovu ho vypnete v nastavení.',
   homeRunEditorOffConfirm: 'Zapnout a otevřít',
-  homeRunStripSample: 'Ukázkový dokument · Jen pro čtení',
   homeRunStripReceived: 'Přijatý soubor · Jen pro čtení',
   homeRunStripReadOnly: 'Jen pro čtení',
   homeRunStripCopy: 'Upravit kopii',

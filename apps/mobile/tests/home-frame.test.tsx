@@ -17,7 +17,7 @@ import {
   resetHomeFrameForTest,
 } from '../src/renderer/home/frame/frameModel'
 import type { HomeHost } from '../src/renderer/home/homeHost'
-import { resetHomeRuntimeForTest, sessionOrigin } from '../src/renderer/home/homeRuntime'
+import { resetHomeRuntimeForTest } from '../src/renderer/home/homeRuntime'
 import { HOME_TABS, HOME_TABS_ENABLED, visibleHomeTabs } from '../src/renderer/home/homeTabs'
 import {
   providePdfToolsLink,
@@ -463,11 +463,12 @@ describe('filter chips and lists', () => {
 })
 
 describe('empty state', () => {
-  it('offers the sample document, open file and create new', async () => {
-    const session = { sessionId: 'sample-1', format: 'hwpx' } as unknown as MobileDocSession
-    const fake = fakeHost({ mobile_home_open_sample: () => session })
+  it('offers open file and create new without an example document', async () => {
+    const fake = fakeHost()
     const props = await renderHome({ host: fake.host })
     expect(byTestId('home-empty')).not.toBeNull()
+    expect(byTestId('home-empty-sample')).toBeNull()
+    expect(byTestId('home-empty')?.textContent).not.toContain('\uC608\uC2DC')
 
     click(byTestId('home-empty-open'))
     expect(props.onOpenFile).toHaveBeenCalledTimes(1)
@@ -477,18 +478,6 @@ describe('empty state', () => {
     click(byTestId('home-create-md'))
     expect(props.onCreateNew).toHaveBeenCalledWith('md')
     expect(byTestId('home-create-sheet')).toBeNull()
-
-    click(byTestId('home-empty-sample'))
-    await flush()
-    expect(fake.calls('mobile_home_open_sample')).toEqual([{ lang: 'ko' }])
-    expect(fake.openSession).toHaveBeenCalledWith(session)
-    expect(sessionOrigin('sample-1')).toBe('sample')
-  })
-
-  it('has no sample button without a host', async () => {
-    await renderHome()
-    expect(byTestId('home-empty')).not.toBeNull()
-    expect(byTestId('home-empty-sample')).toBeNull()
   })
 })
 

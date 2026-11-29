@@ -5,7 +5,6 @@ export const ru = {
   homeRunEditorOffBody:
     'Включите его, чтобы открыть этот файл. Выключить снова можно в настройках.',
   homeRunEditorOffConfirm: 'Включить и открыть',
-  homeRunStripSample: 'Пример документа · Только чтение',
   homeRunStripReceived: 'Полученный файл · Только чтение',
   homeRunStripReadOnly: 'Только чтение',
   homeRunStripCopy: 'Изменить копию',

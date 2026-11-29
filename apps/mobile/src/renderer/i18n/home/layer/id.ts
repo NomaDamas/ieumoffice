@@ -5,7 +5,6 @@ export const id = {
   homeRunEditorOffBody:
     'Aktifkan untuk membuka file ini. Anda bisa menonaktifkannya lagi di Pengaturan.',
   homeRunEditorOffConfirm: 'Aktifkan dan buka',
-  homeRunStripSample: 'Dokumen contoh · Hanya-baca',
   homeRunStripReceived: 'File yang diterima · Hanya-baca',
   homeRunStripReadOnly: 'Hanya-baca',
   homeRunStripCopy: 'Edit salinan',

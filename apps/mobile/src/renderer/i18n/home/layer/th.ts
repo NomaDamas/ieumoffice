@@ -4,7 +4,6 @@ export const th = {
   homeRunEditorOffTitle: 'ตัวแก้ไข {name} ปิดอยู่',
   homeRunEditorOffBody: 'เปิดตัวแก้ไขเพื่อเปิดไฟล์นี้ ปิดอีกครั้งได้ในการตั้งค่า',
   homeRunEditorOffConfirm: 'เปิดใช้และเปิดไฟล์',
-  homeRunStripSample: 'เอกสารตัวอย่าง · อ่านอย่างเดียว',
   homeRunStripReceived: 'ไฟล์ที่ได้รับ · อ่านอย่างเดียว',
   homeRunStripReadOnly: 'อ่านอย่างเดียว',
   homeRunStripCopy: 'แก้ไขสำเนา',

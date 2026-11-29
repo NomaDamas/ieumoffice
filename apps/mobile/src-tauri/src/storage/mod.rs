@@ -79,18 +79,15 @@ pub struct RestoreBackupResult {
     pub session: Option<MobileDocSession>,
 }
 
-/// Bytes of a session that has no document location (track T6): the bundled sample document,
-/// or a received file's copy in the app cache.
+/// A received file's copy in the app cache.
 #[derive(Debug, Clone)]
 pub(crate) enum LocalSource {
-    Bundled(&'static [u8]),
     CacheFile(PathBuf),
 }
 
 impl LocalSource {
     pub(crate) fn read(&self) -> MobileResult<Vec<u8>> {
         match self {
-            Self::Bundled(bytes) => Ok(bytes.to_vec()),
             Self::CacheFile(path) => std::fs::read(path).map_err(|e| {
                 MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.to_string())
             }),
@@ -100,16 +97,6 @@ impl LocalSource {
     /// Reads the source only if its byte length is at most `max_bytes`, avoiding unbounded RAM spikes.
     pub(crate) fn read_bounded(&self, max_bytes: usize) -> MobileResult<Vec<u8>> {
         match self {
-            Self::Bundled(bytes) => {
-                if bytes.len() > max_bytes {
-                    return Err(MobileError::with_detail(
-                        MobileErrorCode::InvalidArgument,
-                        "mobile.print.tooLarge",
-                        format!("file exceeds the {max_bytes}-byte limit"),
-                    ));
-                }
-                Ok(bytes.to_vec())
-            }
             Self::CacheFile(path) => {
                 let meta = std::fs::metadata(path).map_err(|e| {
                     MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.to_string())
@@ -333,6 +320,9 @@ impl MobileFileService {
     }
 
     fn ensure_openable_name(&self, name: &str) -> MobileResult<MobileDocFormat> {
+        if name.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("doc")) {
+            return Err(MobileError::new(MobileErrorCode::InvalidArgument, "mobile.format.legacyDoc"));
+        }
         let guard = self.openable.lock().unwrap();
         let known = MobileDocFormat::from_known_name(name);
         let Some(formats) = guard.as_ref() else {
@@ -560,7 +550,16 @@ impl MobileFileService {
             let active = self.active_session(session_id)?;
             (active.uri, active.local, active.session.format)
         };
+        const DOCX_READ_MAX_BYTES: usize = 32 * 1024 * 1024;
+        let docx_too_large = || MobileError::new(MobileErrorCode::InvalidArgument, "mobile.docx.tooLarge");
         let raw = match (local, uri) {
+            (Some(local), _) if format == MobileDocFormat::Docx => local
+                .read_bounded(DOCX_READ_MAX_BYTES)
+                .map_err(|err| if err.message_key == "mobile.print.tooLarge" { docx_too_large() } else { err })?,
+            (None, Some(uri)) if format == MobileDocFormat::Docx => self.bridge
+                .read_uri_bytes_bounded(&uri, DOCX_READ_MAX_BYTES)
+                .map_err(map_fs_error)?
+                .ok_or_else(docx_too_large)?,
             (Some(local), _) => local.read()?,
             (None, Some(uri)) => self.bridge.read_uri_bytes(&uri).map_err(map_fs_error)?,
             (None, None) => {
@@ -590,6 +589,9 @@ impl MobileFileService {
                 encrypted: Some(prepared.encrypted),
                 distribution: Some(prepared.distribution),
             });
+        }
+        if format == MobileDocFormat::Docx && thumbnails::is_ole2_encrypted_ooxml(&raw) {
+            return Err(MobileError::new(MobileErrorCode::InvalidArgument, "mobile.docx.encrypted"));
         }
         let non_hwp_encrypted = match format {
             MobileDocFormat::Pdf => print::pdf_bytes_have_encrypt_dict(&raw),

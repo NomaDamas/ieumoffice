@@ -4,7 +4,6 @@ export const en = {
   homeRunEditorOffTitle: 'The {name} editor is turned off',
   homeRunEditorOffBody: 'Turn it on to open this file. You can turn it off again in Settings.',
   homeRunEditorOffConfirm: 'Turn on and open',
-  homeRunStripSample: 'Sample document · Read-only',
   homeRunStripReceived: 'Received file · Read-only',
   homeRunStripReadOnly: 'Read-only',
   homeRunStripCopy: 'Edit a copy',

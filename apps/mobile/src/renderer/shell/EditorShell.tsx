@@ -121,6 +121,8 @@ export interface EditorShellProps {
   readonly noticeBanner?: string | null
   readonly onDismissNotice?: () => void
   readonly quickActions: readonly EditorQuickActionItem[]
+  /** An editor with its own toolbar can opt out of the shell's edit toolbars. */
+  readonly showDefaultEditToolbar?: boolean
   /** Groups for the format panel ([Aa]); a group with id 'insert' moves into the [+] insert sheet. */
   readonly formatGroups?: readonly EditorFormatGroup[]
   /** Explicit items for the [+] insert sheet; defaults to any 'insert' group from `formatGroups`. */
@@ -206,6 +208,7 @@ export function EditorShell({
   noticeBanner,
   onDismissNotice,
   quickActions,
+  showDefaultEditToolbar = true,
   formatGroups = [],
   insertItems,
   moreItems = [],
@@ -494,7 +497,8 @@ export function EditorShell({
         </div>
       </header>
 
-      {isTablet &&
+      {showDefaultEditToolbar &&
+        isTablet &&
         isEdit &&
         (toolActions.length > 0 ||
           effectiveInsertItems.length > 0 ||
@@ -591,7 +595,7 @@ export function EditorShell({
         )}
       </div>
 
-      {!isTablet && isEdit && (
+      {showDefaultEditToolbar && !isTablet && isEdit && (
         <nav
           className="mobile-quick-toolbar"
           style={keyboardInsetPx > 0 ? { marginBottom: `${keyboardInsetPx}px` } : undefined}

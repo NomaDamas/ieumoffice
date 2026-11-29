@@ -4,7 +4,6 @@ export const pl = {
   homeRunEditorOffTitle: 'Edytor {name} jest wyłączony',
   homeRunEditorOffBody: 'Włącz go, aby otworzyć ten plik. Możesz go znowu wyłączyć w ustawieniach.',
   homeRunEditorOffConfirm: 'Włącz i otwórz',
-  homeRunStripSample: 'Przykładowy dokument · Tylko do odczytu',
   homeRunStripReceived: 'Odebrany plik · Tylko do odczytu',
   homeRunStripReadOnly: 'Tylko do odczytu',
   homeRunStripCopy: 'Edytuj kopię',

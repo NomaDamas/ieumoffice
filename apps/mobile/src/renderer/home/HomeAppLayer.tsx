@@ -4,10 +4,11 @@
 // new" once after an update, and the first-use tips (spec 3.8–3.10, 3.12–3.14).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { IncomingBatch } from '@genoffice/mobile-bridge/home'
-import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { EditorKind } from '../editors/editorKind'
 import { findEditorKind } from '../editors/registry'
+import { documentOpenErrorKey } from '../editors/docx/read/errors'
 import { useMobileLocale } from '../i18n'
 import { useAppInfo } from '../settings/sections/settingsHooks'
 import { editorLabel } from '../settings/sections/homeSettingsModel'
@@ -57,10 +58,6 @@ export interface HomeAppLayerProps {
 interface EditorOffAsk {
   readonly kind: EditorKind
   readonly resolve: (open: boolean) => void
-}
-
-function isFormatNotOpenable(err: unknown): boolean {
-  return isMobileCommandError(err) && err.messageKey === 'mobile.format.notOpenable'
 }
 
 export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProps) {
@@ -155,14 +152,11 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
       takingIncomingRef.current = true
       const current = hostRef.current
       void takeIncomingDocument(current.client)
-        .then(
-          (session) => (session ? current.openSession(session) : undefined),
-          (err: unknown) => {
-            if (isFormatNotOpenable(err)) {
-              current.showToast({ message: t('formatNotOpenable'), tone: 'error' })
-            }
-          },
-        )
+        .then((session) => (session ? current.openSession(session) : undefined))
+        .catch((err: unknown) => {
+          const key = documentOpenErrorKey(err)
+          if (key) current.showToast({ message: t(key), tone: 'error' })
+        })
         .finally(() => {
           takingIncomingRef.current = false
         })

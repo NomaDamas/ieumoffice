@@ -24,6 +24,7 @@ struct ReadUriArgs: Decodable {
 
 /// A document and a local file inside the app's own directories (bytes travel through the file).
 struct UriPathArgs: Decodable {
+    let maxBytes: Int?
     let uri: String
     let path: String
 }
@@ -222,8 +223,7 @@ public final class IeumFilePlugin: Plugin {
         return roots.contains(where: { file.path.hasPrefix($0 + "/") }) ? file : nil
     }
 
-    /// Copies a document into a local file (replaced if it exists). No size limit: the bytes never
-    /// travel as one string argument.
+    /// Copies a document or its bounded prefix into a local file (replaced if it exists).
     @objc public func copyUriToFile(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(UriPathArgs.self)
         guard let dest = appLocalFile(args.path) else {
@@ -246,7 +246,24 @@ public final class IeumFilePlugin: Plugin {
                 if FileManager.default.fileExists(atPath: dest.path) {
                     try FileManager.default.removeItem(at: dest)
                 }
-                try FileManager.default.copyItem(at: coordinatedUrl, to: dest)
+                if let limit = args.maxBytes {
+                    let input = try FileHandle(forReadingFrom: coordinatedUrl)
+                    defer { try? input.close() }
+                    guard FileManager.default.createFile(atPath: dest.path, contents: nil) else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    let output = try FileHandle(forWritingTo: dest)
+                    defer { try? output.close() }
+                    var remaining = limit
+                    while remaining > 0 {
+                        let bytes = try input.read(upToCount: min(64 * 1024, remaining)) ?? Data()
+                        if bytes.isEmpty { break }
+                        try output.write(contentsOf: bytes)
+                        remaining -= bytes.count
+                    }
+                } else {
+                    try FileManager.default.copyItem(at: coordinatedUrl, to: dest)
+                }
             } catch {
                 copyError = error
             }

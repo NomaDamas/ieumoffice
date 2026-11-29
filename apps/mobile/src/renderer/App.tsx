@@ -42,6 +42,7 @@ import { SettingsScreen } from './settings/SettingsScreen'
 import { BackStackProvider } from './shell/backStack'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
+import { documentOpenErrorKey } from './editors/docx/read/errors'
 import { applyDocumentTheme, useNativeSystemDark } from './theme'
 
 function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
@@ -53,11 +54,6 @@ const RECOVERY_IDLE_MS = 2000
 const RECOVERY_PERIODIC_MS = 30000
 
 type ScreenView = 'home' | 'editor' | 'settings'
-
-/** The backend's open gate refused the file (its format has no registered editor). */
-function isFormatNotOpenable(err: unknown): boolean {
-  return isMobileCommandError(err) && err.messageKey === 'mobile.format.notOpenable'
-}
 
 /** The active document, the kind that opened it and which open it was (the Workspace key). */
 interface OpenedDocument {
@@ -228,9 +224,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   }
 
   /** Refusal of a file whose format no registered editor opens (spec: open gate). */
-  const notifyNotOpenable = useCallback(() => {
-    showToast({ message: translateMobile(langRef.current, 'formatNotOpenable'), tone: 'error' })
-  }, [showToast])
+  const notifyNotOpenable = useCallback(
+    (error?: unknown) => {
+      const key = documentOpenErrorKey(error) ?? 'formatNotOpenable'
+      showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+    },
+    [showToast],
+  )
 
   const openLoadedSessionRef = useRef<(session: MobileDocSession) => Promise<boolean>>(
     async () => false,
@@ -344,11 +344,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       setPrefs({ ...loadedPrefs, lang: resolvedLang })
 
       const pending = await takeIncomingDocument(client).catch((err) => {
-        if (isFormatNotOpenable(err)) notifyNotOpenable()
+        if (documentOpenErrorKey(err)) notifyNotOpenable(err)
         return null
       })
       if (pending && mounted) {
-        await openLoadedSession(pending, { isUntitled: false })
+        await openLoadedSession(pending, { isUntitled: false }).catch((err: unknown) => {
+          if (documentOpenErrorKey(err)) notifyNotOpenable(err)
+        })
       }
     })()
     return () => {
@@ -448,8 +450,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       await openLoadedSession(session, { isUntitled: false })
     } catch (err) {
       if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
-      if (isFormatNotOpenable(err)) {
-        notifyNotOpenable()
+      if (documentOpenErrorKey(err)) {
+        notifyNotOpenable(err)
         return
       }
       setNoticeBanner(err instanceof Error ? err.message : String(err))
@@ -467,8 +469,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           setPermissionDeniedRecentId(entry.id)
           return
         }
-        if (isFormatNotOpenable(err)) {
-          notifyNotOpenable()
+        if (documentOpenErrorKey(err)) {
+          notifyNotOpenable(err)
           return
         }
         setNoticeBanner(err instanceof Error ? err.message : String(err))
@@ -502,8 +504,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         )
         if (switched) sessionControllerRef.current?.markDirty(true)
       } catch (err) {
-        if (!isFormatNotOpenable(err)) throw err
-        notifyNotOpenable()
+        if (!documentOpenErrorKey(err)) throw err
+        notifyNotOpenable(err)
       }
     },
     [client, notifyNotOpenable, openLoadedSession],
@@ -662,8 +664,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
                   await openLoadedSession(res.session, { isUntitled: false })
                 }
               } catch (err) {
-                if (!isFormatNotOpenable(err)) throw err
-                notifyNotOpenable()
+                if (!documentOpenErrorKey(err)) throw err
+                notifyNotOpenable(err)
               }
             }}
             onDeleteBackup={async (backupId) => {

@@ -196,6 +196,9 @@ const ERROR_KEYS: Readonly<Record<string, MobileStringKey>> = {
   'mobile.home.groupNameTaken': 'homeActGroupNameTaken',
   'mobile.home.folderLost': 'homeActFolderLost',
   'mobile.format.notOpenable': 'formatNotOpenable',
+  'mobile.format.legacyDoc': 'docxReadLegacy',
+  'mobile.docx.tooLarge': 'docxReadTooLarge',
+  'mobile.docx.encrypted': 'docxReadEncrypted',
 }
 
 /** The screen string for a backend `messageKey` (spec 3.20); unknown ones say "could not do it". */

@@ -5,7 +5,6 @@ export const de = {
   homeRunEditorOffBody:
     'Schalten Sie ihn ein, um diese Datei zu öffnen. In den Einstellungen können Sie ihn wieder ausschalten.',
   homeRunEditorOffConfirm: 'Einschalten und öffnen',
-  homeRunStripSample: 'Beispieldokument · Schreibgeschützt',
   homeRunStripReceived: 'Empfangene Datei · Schreibgeschützt',
   homeRunStripReadOnly: 'Schreibgeschützt',
   homeRunStripCopy: 'Kopie bearbeiten',

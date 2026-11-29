@@ -3,7 +3,6 @@ export const zh = {
   homeRunEditorOffTitle: '{name}编辑器已停用',
   homeRunEditorOffBody: '启用后才能打开这个文件。之后可以随时在设置中再停用。',
   homeRunEditorOffConfirm: '启用并打开',
-  homeRunStripSample: '示例文档 · 只读',
   homeRunStripReceived: '收到的文件 · 只读',
   homeRunStripReadOnly: '只读',
   homeRunStripCopy: '编辑副本',

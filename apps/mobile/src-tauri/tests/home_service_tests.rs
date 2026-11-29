@@ -130,15 +130,6 @@ fn folder_ref(folder_id: &str, entry_id: &str) -> FileRef {
 
 const TREE: &str = "content://tree/docs";
 
-fn sample_file(name: &str) -> Vec<u8> {
-    fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src/storage/samples")
-            .join(name),
-    )
-    .unwrap()
-}
-
 // --- FileRef and JSON shapes ---
 
 #[test]
@@ -1084,40 +1075,6 @@ fn storage_usage_and_clearing_skip_files_written_in_this_run() {
     assert!(freed.freed_bytes > 0);
     let kind: ClearStorageKind = serde_json::from_str("\"recovery\"").unwrap();
     assert_eq!(kind, ClearStorageKind::Recovery);
-}
-
-// --- Sample document ---
-
-#[test]
-fn the_sample_opens_read_only_from_bundled_bytes_and_stays_out_of_recent() {
-    let e = env();
-    let ko = e.home.open_sample("ko").unwrap();
-    assert_eq!(ko.name, "이음오피스 시작하기.hwpx");
-    assert_eq!(ko.format, MobileDocFormat::Hwpx);
-    assert!(!ko.writable);
-    assert!(ko.ephemeral);
-    let bytes = e.files.read_file_bytes(&ko.session_id).unwrap();
-    assert_eq!(
-        B64.decode(bytes.bytes_base64).unwrap(),
-        sample_file("welcome-ko.hwpx")
-    );
-    assert!(e.files.list_recent_docs().unwrap().is_empty());
-
-    let ko_region = e.home.open_sample("ko-KR").unwrap();
-    assert_eq!(ko_region.name, "이음오피스 시작하기.hwpx");
-    for lang in ["en", "ja", "kok", "tr", ""] {
-        let session = e.home.open_sample(lang).unwrap();
-        assert_eq!(
-            session.name, "Getting started with IeumOffice.hwpx",
-            "{lang}"
-        );
-        let bytes = e.files.read_file_bytes(&session.session_id).unwrap();
-        assert_eq!(
-            B64.decode(bytes.bytes_base64).unwrap(),
-            sample_file("welcome-en.hwpx")
-        );
-    }
-    assert!(e.files.list_recent_docs().unwrap().is_empty());
 }
 
 // --- App info, screen, links ---

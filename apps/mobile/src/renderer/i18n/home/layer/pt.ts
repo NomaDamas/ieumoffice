@@ -5,7 +5,6 @@ export const pt = {
   homeRunEditorOffBody:
     'Ative-o para abrir este arquivo. Você pode desativá-lo de novo nas Configurações.',
   homeRunEditorOffConfirm: 'Ativar e abrir',
-  homeRunStripSample: 'Documento de exemplo · Somente leitura',
   homeRunStripReceived: 'Arquivo recebido · Somente leitura',
   homeRunStripReadOnly: 'Somente leitura',
   homeRunStripCopy: 'Editar uma cópia',

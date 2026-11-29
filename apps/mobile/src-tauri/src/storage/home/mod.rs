@@ -1,6 +1,6 @@
 //! Home screen service (mobile v1 track T6): linked folders, favorites and groups, file actions
 //! (rename, duplicate, delete, share, read), received files, storage usage and clearing, the
-//! bundled sample document, and app info.
+//! and app info.
 //!
 //! Document locations (URIs, bookmarks, cache paths) never leave Rust: the WebView gets opaque
 //! ids (`FolderEntry::id`, `IncomingEntry::id`, recent row ids, docKeys) and this service maps
@@ -44,22 +44,13 @@ pub const KEY_NOT_FOUND: &str = "mobile.home.notFound";
 pub const KEY_FAILED: &str = "mobile.home.failed";
 const KEY_NOT_OPENABLE: &str = "mobile.format.notOpenable";
 
-// The product name is spelled out in these two file names on purpose: Rust cannot read
-// packages/i18n/src/product.ts, so change them together with it if the product name changes.
-/// Name of the bundled sample document for the Korean screen language.
-pub const SAMPLE_NAME_KO: &str = "이음오피스 시작하기.hwpx";
-/// Name of the bundled sample document for every other screen language.
-pub const SAMPLE_NAME_EN: &str = "Getting started with IeumOffice.hwpx";
-const SAMPLE_KO: &[u8] = include_bytes!("../samples/welcome-ko.hwpx");
-const SAMPLE_EN: &[u8] = include_bytes!("../samples/welcome-en.hwpx");
-
 /// Picture extensions the folder tab and received files show (lower case).
 pub const PICTURE_EXTENSIONS: [&str; 8] =
     ["jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif"];
 /// Extensions that map to a document format (lower case); everything else is not a document.
-const DOCUMENT_EXTENSIONS: [&str; 14] = [
+const DOCUMENT_EXTENSIONS: [&str; 15] = [
     "hwp", "hwpx", "md", "markdown", "txt", "pdf", "html", "htm", "xlsx", "xlsm", "xls", "csv",
-    "epub", "pptx",
+    "epub", "pptx", "docx",
 ];
 
 /// Longest run of " 2", " 3", ... tried when a copy name is taken (guards a provider that
@@ -1446,21 +1437,6 @@ impl HomeService {
         }
         self.files
             .open_local(&file.name, LocalSource::CacheFile(file.path))
-    }
-
-    // --- Sample document ---
-
-    /// Opens the bundled sample (Korean for `ko`/`ko-*`, English otherwise) read-only; it is
-    /// not added to the recent list.
-    pub fn open_sample(&self, lang: &str) -> MobileResult<MobileDocSession> {
-        let lower = lang.trim().to_ascii_lowercase();
-        let korean = lower == "ko" || lower.starts_with("ko-") || lower.starts_with("ko_");
-        let (name, bytes) = if korean {
-            (SAMPLE_NAME_KO, SAMPLE_KO)
-        } else {
-            (SAMPLE_NAME_EN, SAMPLE_EN)
-        };
-        self.files.open_local(name, LocalSource::Bundled(bytes))
     }
 
     // --- Storage ---
