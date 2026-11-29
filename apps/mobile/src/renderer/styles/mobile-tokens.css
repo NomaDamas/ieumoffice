@@ -1782,22 +1782,20 @@ input:focus-visible {
 .mobile-hwp-selection-handle::after {
   position: absolute;
   top: 0;
-  width: 18px;
-  height: 18px;
-  background: var(--color-btn-primary);
-  border: 2px solid var(--surface);
-  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  background: var(--m-accent);
+  clip-path: path('M 20 0 C 18 5 20 11 16 16 C 12 21 5 21 2 16 C -1 11 2 6 7 4 C 11 2 16 2 20 0 Z');
   content: '';
 }
 
 .mobile-hwp-selection-handle--start::after {
   right: 0;
-  border-top-right-radius: 2px;
 }
 
 .mobile-hwp-selection-handle--end::after {
   left: 0;
-  border-top-left-radius: 2px;
+  transform: scaleX(-1);
 }
 
 .mobile-hwp-selection-menu {
