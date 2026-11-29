@@ -106,3 +106,17 @@ export interface DocxSaveApi {
   /** Re-reads the saved bytes and throws when they do not open or lost content. */
   verify(saved: Uint8Array, input: DocxSaveInput): Promise<void>
 }
+
+/** A picked picture for insertImage. */
+export interface DocxPickedImage {
+  readonly bytes: Uint8Array
+  readonly mime: string
+  readonly name: string
+}
+
+/** Props of D3's toolbar component, which D0 renders under the editor while editing. */
+export interface DocxToolbarProps {
+  readonly handle: DocxEditorHandle
+  /** Opens the system photo picker (D0 supplies it from the shared picker); null when cancelled. */
+  pickImage(): Promise<DocxPickedImage | null>
+}
