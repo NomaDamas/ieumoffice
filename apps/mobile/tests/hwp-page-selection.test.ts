@@ -6,6 +6,7 @@ import { hwpSelectionLabels } from '../src/renderer/i18n/hwpSelection'
 import {
   attachPageSelectionGestures,
   pageSelectionActions,
+  selectionAutoScrollSpeed,
   selectionMenuAnchor,
   visibleSelectionEdge,
 } from '../src/renderer/editors/hwpPageSelectionModel'
@@ -16,6 +17,7 @@ describe('HWP page selection overlay', () => {
   const layout = {
     version: 1,
     adjustable: true,
+    canEditRange: true,
     start: { x: 42, top: 130, bottom: 149 },
     end: { x: 110, top: 130, bottom: 149 },
   }
@@ -36,6 +38,17 @@ describe('HWP page selection overlay', () => {
     expect(pageSelectionActions(false)).toEqual(['copy', 'all'])
     expect(pageSelectionActions(true)).toEqual(['copy', 'cut', 'paste', 'all'])
     expect(LANGS.every((lang) => Object.values(hwpSelectionLabels(lang)).every(Boolean))).toBe(true)
+  })
+
+  it('scrolls in either direction only near the edge, with a bounded speed', () => {
+    expect(selectionAutoScrollSpeed(400, 800)).toBe(0)
+    expect(selectionAutoScrollSpeed(64, 800)).toBe(0)
+    expect(selectionAutoScrollSpeed(32, 800)).toBe(-240)
+    expect(selectionAutoScrollSpeed(768, 800)).toBe(240)
+    expect(selectionAutoScrollSpeed(820, 800)).toBe(480)
+    expect(selectionAutoScrollSpeed(-20, 800)).toBe(-480)
+    expect(selectionAutoScrollSpeed(10, 80)).toBe(-240)
+    expect(selectionAutoScrollSpeed(0, 0)).toBe(0)
   })
 
   it('clears on a tap, selects on a hold, and leaves a swipe available to scroll', () => {

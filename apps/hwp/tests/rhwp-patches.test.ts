@@ -99,6 +99,54 @@ describe('rhwp mobile unload guard patch', () => {
   )
 })
 
+describe('rhwp mobile section selection patch', () => {
+  it.each([
+    [
+      'edit',
+      [
+        [0, 2, 3, 5, 80],
+        [1, 0, 0, 2, 80],
+        [2, 0, 0, 4, 7],
+      ],
+    ],
+    [
+      'view',
+      [
+        [0, 2, 3, 5, 80],
+        [1, 0, 0, 2, 80],
+        [2, 0, 0, 4, 7],
+      ],
+    ],
+    [undefined, [[0, 2, 3, 4, 7]]],
+  ])('paints each section for the mobile host (%s)', (mode, expected) => {
+    const patch = 'studio-mobile-section-selection'
+    const code = applyPatch(
+      patch,
+      [
+        '        rects = this.wasm.getSelectionRects(',
+        '          start.sectionIndex,',
+        '          start.paragraphIndex, start.charOffset,',
+        '          end.paragraphIndex, end.charOffset,',
+        '        );',
+      ].join('\n'),
+    )
+    const selection = runInNewContext(`let rects;\n${code}\nrects`, {
+      start: { sectionIndex: 0, paragraphIndex: 2, charOffset: 3 },
+      end: { sectionIndex: 2, paragraphIndex: 4, charOffset: 7 },
+      container: {
+        ownerDocument: { documentElement: { dataset: { ieumMobileTextSelection: mode } } },
+      },
+      wasm: {
+        getParagraphCount: (section: number) => (section === 0 ? 6 : 3),
+        getParagraphLength: () => 80,
+        getSelectionRects: (...args: number[]) => [args],
+      },
+    })
+    expect(selection).toEqual(expected)
+    expect(STUDIO_PATCHES).toContain(patch)
+  })
+})
+
 describe('rhwp plugin-allow patch', () => {
   it('lets the studio load the app plugin, and nothing else new', () => {
     const source = [

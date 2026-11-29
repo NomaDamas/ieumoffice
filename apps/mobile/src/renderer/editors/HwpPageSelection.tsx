@@ -5,6 +5,7 @@ import { hwpSelectionLabels } from '../i18n/hwpSelection'
 import {
   attachPageSelectionGestures,
   pageSelectionActions,
+  selectionAutoScrollSpeed,
   selectionMenuAnchor,
   visibleSelectionEdge,
   type PageSelectionAction,
@@ -25,6 +26,20 @@ interface Props {
   invoke(request: PageSelectionRequest): Promise<unknown>
 }
 
+interface HandleDrag {
+  id: number
+  edge: 'start' | 'end'
+  dx: number
+  dy: number
+  clientX: number
+  clientY: number
+  surface: HTMLElement
+  lastFrame: number
+  scrollRemainder: number
+  needsHit: boolean
+  pending: boolean
+}
+
 export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Props) {
   const [layout, setLayout] = useState<PageSelectionLayout | null>(null)
   const [menuVisible, setMenuVisible] = useState(false)
@@ -34,7 +49,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
   const allAnchor = useRef<SelectionEdge | null>(null)
   const ownsSelection = useRef(false)
   const sequence = useRef(0)
-  const drag = useRef<{ id: number; edge: 'start' | 'end'; dx: number; dy: number } | null>(null)
+  const drag = useRef<HandleDrag | null>(null)
   const dragFrame = useRef(0)
 
   const publish = useCallback((next: PageSelectionLayout | null) => {
@@ -45,7 +60,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
   const update = useCallback(
     (request: PageSelectionRequest) => {
       const id = ++sequence.current
-      void invoke(request)
+      return invoke(request)
         .then((result) => {
           if (id === sequence.current) publish(result as PageSelectionLayout | null)
         })
@@ -74,10 +89,10 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
 
     let refreshFrame = 0
     const refresh = () => {
-      if (!current.current || refreshFrame) return
+      if (!current.current || drag.current || refreshFrame) return
       refreshFrame = requestAnimationFrame(() => {
         refreshFrame = 0
-        if (current.current) update({ action: 'layout' })
+        if (current.current && !drag.current) update({ action: 'layout' })
       })
     }
     const motion = () => setMenuVisible(false)
@@ -92,6 +107,10 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
       motion,
     })
     const scroll = () => {
+      if (drag.current) {
+        drag.current.needsHit = true
+        return
+      }
       motion()
       refresh()
     }
@@ -137,6 +156,8 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
   const menuInset = 8 + (menuSize.width || Math.min(width - 16, 360)) / 2
 
   const startDrag = (event: PointerEvent<HTMLButtonElement>, edge: 'start' | 'end') => {
+    const surface = frame.contentDocument?.getElementById('scroll-container')
+    if (drag.current || !surface) return
     event.preventDefault()
     const rect = frame.getBoundingClientRect()
     const target = layout[edge]
@@ -145,33 +166,75 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
       edge,
       dx: event.clientX - rect.left - target.x,
       dy: event.clientY - rect.top - (target.top + target.bottom) / 2,
+      clientX: event.clientX,
+      clientY: event.clientY,
+      surface,
+      lastFrame: performance.now(),
+      scrollRemainder: 0,
+      needsHit: false,
+      pending: false,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
     setMenuVisible(false)
   }
-  const sendDrag = (clientX: number, clientY: number, offset: NonNullable<typeof drag.current>) => {
+  const sendDrag = (offset: HandleDrag) => {
     const rect = frame.getBoundingClientRect()
-    update({
+    return update({
       action: 'move',
       edge: offset.edge,
-      x: clientX - rect.left - offset.dx,
-      y: clientY - rect.top - offset.dy,
+      x: Math.max(0, Math.min(frame.clientWidth - 1, offset.clientX - rect.left - offset.dx)),
+      y: Math.max(0, Math.min(frame.clientHeight - 1, offset.clientY - rect.top - offset.dy)),
     })
+  }
+  const tickDrag = (now: number) => {
+    dragFrame.current = 0
+    const active = drag.current
+    if (!active) return
+    const { surface } = active
+    const y =
+      active.clientY - frame.getBoundingClientRect().top - surface.getBoundingClientRect().top
+    const speed = selectionAutoScrollSpeed(y, surface.clientHeight)
+    const elapsed = Math.min(now - active.lastFrame, 32)
+    active.lastFrame = now
+    if (speed) {
+      const before = surface.scrollTop
+      const delta = active.scrollRemainder + (speed * elapsed) / 1000
+      const pixels = Math.trunc(delta)
+      active.scrollRemainder = delta - pixels
+      if (pixels) surface.scrollTop = before + pixels
+      if (surface.scrollTop !== before) active.needsHit = true
+    } else {
+      active.scrollRemainder = 0
+    }
+    if (active.needsHit && !active.pending) {
+      active.needsHit = false
+      active.pending = true
+      void sendDrag(active).finally(() => {
+        active.pending = false
+      })
+    }
+    if (speed || active.needsHit) dragFrame.current = requestAnimationFrame(tickDrag)
   }
   const moveDrag = (event: PointerEvent<HTMLButtonElement>) => {
     const offset = drag.current
     if (!offset || offset.id !== event.pointerId) return
-    const { clientX, clientY } = event
-    cancelAnimationFrame(dragFrame.current)
-    dragFrame.current = requestAnimationFrame(() => sendDrag(clientX, clientY, offset))
+    offset.clientX = event.clientX
+    offset.clientY = event.clientY
+    offset.needsHit = true
+    if (!dragFrame.current) dragFrame.current = requestAnimationFrame(tickDrag)
   }
   const finishDrag = (event: PointerEvent<HTMLButtonElement>) => {
     const offset = drag.current
     if (!offset || offset.id !== event.pointerId) return
     drag.current = null
     cancelAnimationFrame(dragFrame.current)
+    dragFrame.current = 0
     if (event.type === 'pointerup') {
-      sendDrag(event.clientX, event.clientY, offset)
+      if (offset.clientX !== event.clientX || offset.clientY !== event.clientY || offset.needsHit) {
+        offset.clientX = event.clientX
+        offset.clientY = event.clientY
+        void sendDrag(offset)
+      }
       setMenuVisible(true)
     }
   }
@@ -225,6 +288,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
               onPointerMove={moveDrag}
               onPointerUp={finishDrag}
               onPointerCancel={finishDrag}
+              onLostPointerCapture={finishDrag}
             />
           )
         })}
@@ -238,7 +302,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
           style={{ left: Math.max(menuInset, Math.min(width - menuInset, menu.x)), top: menu.top }}
           onPointerDown={(event) => event.preventDefault()}
         >
-          {pageSelectionActions(editable).map((action) => (
+          {pageSelectionActions(editable && layout.canEditRange).map((action) => (
             <button
               key={action}
               type="button"
