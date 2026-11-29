@@ -115,6 +115,39 @@ describe('direct PDF text selection', () => {
     expect(invoke).toHaveBeenCalledWith('mobile_clipboard_text', { text: 'Hello' })
   })
 
+  it('selects text when PDF.js cannot async-iterate a ReadableStream', async () => {
+    const model = fixture()
+    const getTextContent = vi.fn(async () => {
+      throw new TypeError('ReadableStream is not async iterable')
+    })
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue({ items: [item('Hello world', 400, true)], styles: {} })
+        controller.enqueue({ items: [item('Next line', 370)], styles: {} })
+        controller.close()
+      },
+    })
+    vi.spyOn(model.proxy, 'getPage').mockResolvedValue({
+      getTextContent,
+      streamTextContent: () => stream,
+    } as unknown as Awaited<ReturnType<typeof model.proxy.getPage>>)
+    const prototype = ReadableStream.prototype
+    const iterator = Object.getOwnPropertyDescriptor(prototype, Symbol.asyncIterator)
+    Reflect.deleteProperty(prototype, Symbol.asyncIterator)
+    try {
+      const page = mount(model)
+      await hold(page, 65, 125)
+      expect(find('pdf-selection-start')).toBeTruthy()
+      expect(find('pdf-selection-end')).toBeTruthy()
+      await act(async () => find('pdf-selection-copy')!.click())
+      expect(invoke).toHaveBeenCalledWith('mobile_clipboard_text', { text: 'Next' })
+      expect(getTextContent).not.toHaveBeenCalled()
+      expect(stream.locked).toBe(false)
+    } finally {
+      if (iterator) Object.defineProperty(prototype, Symbol.asyncIterator, iterator)
+    }
+  })
+
   it('copies all pages in document order and keeps the menu anchor', async () => {
     const page = mount(fixture())
     await hold(page)
