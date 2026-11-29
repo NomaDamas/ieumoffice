@@ -2924,6 +2924,14 @@ body.vib .slide-list {
   margin-top: 24px;
 }
 
+.ai-tpl-start-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .ai-tpl-gallery-title {
   font-size: 13px;
   font-weight: 600;
@@ -3002,14 +3010,14 @@ body.vib .slide-list {
 }
 
 .ai-tpl-card-name {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .ai-tpl-card-desc {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--color-text-secondary);
 }
@@ -3064,20 +3072,303 @@ body.vib .slide-list {
   position: relative;
 }
 
-/* The gallery opened from the chip floats over the conversation, above the composer */
-.ai-tpl-popover {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 6px);
-  z-index: 30;
-  max-height: min(62vh, 560px);
-  overflow-y: auto;
+.ai-tpl-card-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ai-tpl-card-wrap > .ai-tpl-card {
+  flex: 1;
+  width: 100%;
+}
+
+.ai-tpl-cover {
+  position: relative;
+}
+
+.ai-tpl-preview-message {
+  display: grid;
+  height: 100%;
+  padding: 4px;
+  place-content: center;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.ai-tpl-preview-retry {
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-tpl-preview-retry:hover {
+  background: var(--active-bg);
+}
+
+.ai-tpl-backdrop {
   padding: 12px;
+}
+
+.ai-tpl-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1280px, 100%);
+  height: min(820px, 100%);
+  overflow: hidden;
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-12);
   background: var(--surface);
-  box-shadow: var(--shadow-menu);
+  color: var(--color-text-primary);
+  box-shadow: var(--slides-shadow-modal);
+}
+
+.ai-tpl-dialog-header,
+.ai-tpl-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.ai-tpl-dialog-header {
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.ai-tpl-dialog-header h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.ai-tpl-dialog-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.ai-tpl-dialog-close:hover {
+  background: var(--color-bg-subtle);
+}
+
+.ai-tpl-dialog-content {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.ai-tpl-list-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-end: 1px solid var(--color-border-default);
+}
+
+.ai-tpl-search-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 8px;
+}
+
+.ai-tpl-search-bar input,
+.ai-tpl-filters button {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-6);
+  background: var(--color-bg-page);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ai-tpl-search-bar input {
+  width: 100%;
+}
+
+.ai-tpl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-tpl-filters button {
+  cursor: pointer;
+}
+
+.ai-tpl-filters button:hover,
+.ai-tpl-filters button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--active-bg);
+}
+
+.ai-tpl-result-count {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.ai-tpl-result-list,
+.ai-tpl-detail {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.ai-tpl-result-list {
+  flex: 1;
+  padding: 6px 16px 16px;
+}
+
+.ai-tpl-result-list .ai-tpl-group + .ai-tpl-group {
+  margin-top: 16px;
+}
+
+.ai-tpl-dialog .ai-tpl-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ai-tpl-detail {
+  padding: 16px;
+  min-width: 0;
+}
+
+.ai-tpl-detail h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.ai-tpl-detail p {
+  margin: 6px 0 12px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ai-tpl-cover-large {
+  border: 1px solid var(--color-border-default);
+}
+
+.ai-tpl-active-preview .ai-tpl-preview-retry {
+  margin-top: 6px;
+}
+
+.ai-tpl-role-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ai-tpl-role-card {
+  text-align: center;
+}
+
+.ai-tpl-empty {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.ai-tpl-dialog-footer {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.ai-tpl-dialog-footer .ai-tpl-foot {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ai-tpl-dialog-footer .ai-tpl-fonts-row {
+  margin: 0;
+  padding: 0;
+}
+
+.ai-tpl-dialog-action {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 42%;
+}
+
+.ai-tpl-dialog-action [role='alert'] {
+  color: var(--slides-ai-error);
+  font-size: 12px;
+  text-align: end;
+}
+
+.ai-tpl-apply {
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-8);
+  background: var(--accent);
+  color: var(--slides-on-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ai-tpl-apply:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (max-width: 680px) {
+  .ai-tpl-backdrop {
+    padding: 6px;
+  }
+
+  .ai-tpl-dialog-content {
+    display: block;
+    overflow: auto;
+  }
+
+  .ai-tpl-list-pane {
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--color-border-default);
+  }
+
+  .ai-tpl-result-list {
+    max-height: 220px;
+  }
+
+  .ai-tpl-detail {
+    overflow: visible;
+  }
+
+  .ai-tpl-dialog-header,
+  .ai-tpl-dialog-footer {
+    padding: 8px 12px;
+  }
+
+  .ai-tpl-dialog-footer .ai-tpl-foot-note {
+    flex-basis: 100%;
+  }
 }
 
 .ai-tpl-bar {
