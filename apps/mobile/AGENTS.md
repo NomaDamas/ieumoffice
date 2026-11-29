@@ -1,6 +1,6 @@
 # apps/mobile (`@genoffice/mobile`)
 
-이음오피스의 Android·iOS 모바일 앱(`com.ieumoffice.mobile`, Tauri 2 Mobile)이다. 스마트폰·작은 태블릿(`<840px`)부터 큰 태블릿·폴드·DeX(`≥840px`)까지 한 화면에서 한글(`.hwp`/`.hwpx`)과 마크다운(`.md`/`.markdown`/`.txt`) 문서를 열고 고치며, AI 도우미를 함께 쓸 수 있다.
+이음오피스의 Android·iOS 모바일 앱(`com.ieumoffice.mobile`, Tauri 2 Mobile)이다. 스마트폰·작은 태블릿(`<840px`)부터 큰 태블릿·폴드·DeX(`≥840px`)까지 한 화면에서 1판 문서를 다룬다. 워드(`.docx`)는 화면 폭에 맞춘 읽기 보기와 흐름 편집을 제공한다.
 
 ## 맡은 범위
 
@@ -10,7 +10,7 @@
   - 편집기 등록표(`editors/registry.ts`, 형은 `editors/editorKind.ts`)와 형식 종류(`editors/hwpKind.tsx`, `editors/markdownKind.tsx`): 열기·저장·공유·복구 사본·AI 스킬·도구 막대·편집 화면을 종류마다 갖는다. `App.tsx`는 등록표에서 종류를 찾아 부르기만 한다. AI 실행과 AI 설정 상태는 `ai/useMobileAi.ts`, 설정 화면은 절마다 `settings/sections/*.tsx`.
   - 22개 언어 문구(`i18n/`), 토큰 전용 스타일(`styles/mobile-tokens.css`), OFL-1.1 한글 글꼴(`assets/fonts/`).
 - Tauri 2 Rust 백엔드(`src-tauri/`):
-  - 단일 활성 문서 세션·최근 목록·자동 복구·HWP 최초 덮어쓰기 전 백업(`src/storage/`). 형식 목록(`storage/session.rs`)에 1판 형식(pdf·html·xlsx·xlsm·xls·csv·epub·pptx)이 있고, 열 수 있는 형식 문지기(`mobile_set_openable_formats`)가 등록표에 없는 형식을 최근 목록에 넣기 전에 거절한다(`mobile.format.notOpenable`).
+  - 단일 활성 문서 세션·최근 목록·자동 복구·HWP 최초 덮어쓰기 전 백업(`src/storage/`). 형식 목록(`storage/session.rs`)에 1판 형식(pdf·html·xlsx·xlsm·xls·csv·epub·pptx·docx)이 있고, 열 수 있는 형식 문지기(`mobile_set_openable_formats`)가 등록표에 없는 형식을 최근 목록에 넣기 전에 거절한다(`mobile.format.notOpenable`).
   - `packages/hwp5-wasm`(`rlib`) 직접 링크 기반 HWP 컨테이너 검사·암호/배포용 판정·변경 추적 제거·저장 보정(`src/hwp/`).
   - AES-256-GCM 봉인 저장소(`src/secrets/`)와 HTTPS 전용 AI 스트리밍·ChatGPT 공식 모바일 OAuth(`src/ai/`).
   - 로컬 모바일 플러그인(`src-tauri/plugins/tauri-plugin-ieum-mobile/`): Android Kotlin(SAF·FileProvider·Keystore·Custom Tabs) / iOS Swift(`UIDocumentPicker`·보안 북마크·`UIActivityViewController`·Keychain·`ASWebAuthenticationSession`) + 호스트 테스트 스텁.
@@ -31,6 +31,11 @@
 - **한글 AI 도구**(`ai/hwpAgent.ts`): PC 한글 편집기의 도구(`apps/hwp/src/renderer/ai/hwp-skill.ts`)를 그대로 쓴다. 도구는 쪽 편집기에 이미 든 같은 플러그인(`ieum-agent`)을 `HwpMobileEditor.callPlugin`으로 부른다. 웹(웹 검색·URL 읽기·그림 검색·그림 넣기), 그림 만들기, 사진 보기, AI 창에 붙인 사진은 T7의 공용 AI 도구(`ai/tools`)로 돈다. 스킬의 가용성 질문(`webAvailable`·`imageGenAvailable`·`pictureAnalysisAvailable`)에 `getMobileAiTools().availability()`를 그대로 넘기고, 실행 동안만 `window.hwpApi`를 PC 한글 preload 모양으로 답하는 대역으로 두었다가 끝나면 되돌린다. 메모를 지우는 편집의 허락은 묻지 않고 거절한다(메모 창의 예/아니요가 휴대폰에 없음). 문구(22개 언어)와 도구, 공용 AI 도구 묶음은 AI를 쓸 때만 불러오는 덩어리(`hwpAgent`, 약 577KB, gzip 약 169KB)다. 실행 전에 흐름 보기 편집을 쪽 편집기로 넘기고(`flushFlowToStudio`), 끝나면 흐름 보기를 다시 그린다. 한 실행의 변경은 PC처럼 플러그인 `undo(단계 수, 시작 때의 바깥 변경 수)`로 한 번에 되돌리고, 그 사이 문서가 바뀌었으면 되돌리지 않고 알린다(`aiUndoRefused`). 보기/편집 게이트(`wrapSkillWithViewEditGate`)는 PC 도구의 편집 도구 목록(`HWP_EDIT_TOOLS`)으로 씌운다.
 - **질문 카드**: 한글·마크다운 모두 공용 `ask_questions`(A2UI v1.0, 결정 0164)를 함께 내놓고, 카드는 공용 `AiQuestionCard`·`useAiInlineQuestions`로 AI 시트의 대화 아래에 그린다. 카드는 그 실행 동안 보이고, 답은 이어지는 답 글이 담는다. 새 메시지는 열린 카드를 닫고(`skip`), 문서를 바꾸면 카드 상태도 비운다.
 - **스타일과 언어**: 모든 CSS는 `src/renderer/` 아래에 두고 색은 `packages/ui/src/tokens.css` 변수만 사용한다. 22개 언어 문구는 `LANGS` 전체를 유지하고 `brandText`로 제품 이름을 치환한다.
+
+- **한글 쪽 보기의 선택**: `apps/hwp/studio-plugin/mobile-text-selection.mjs`가 눌린 자리의 낱말과 범위의 사각형을 Studio에 묻는다. 1단계에서 본문 낱말과 손잡이를, 2단계에서 표·중첩 표의 칸과 글상자, 여러 쪽에 걸친 범위와 가장자리 자동 스크롤을 연결했다. 칸에서 시작한 범위는 그 칸에 머물며, 구역이 다른 범위에서는 복사를 제공한다. Studio 재빌드에는 `apps/hwp/scripts/rhwp-patches.mjs`의 `studio-mobile-unload-guard`와 `studio-mobile-section-selection`이 필요하다. 전자는 닫기와 미저장 확인을 모바일 호스트에 맡기고, 후자는 구역을 넘는 범위의 표시와 복사를 잇는다.
+- **한글 흐름 붙여넣기**: `editors/flowEditing.ts`에서 기존 엔진 연산과 되돌리기 기록을 쓴다. 범위가 지원하는 편집 경계를 벗어나 붙여넣기를 거절하면 선택을 유지한다. `tests/hwp-flow-editing.test.ts`에서 이 동작을 확인한다.
+- **Android 상태 표시줄 안전 영역**: `IeumFilePlugin.kt`가 WebView를 상태 표시줄 뒤까지 그리게 하고 그 높이를 `--m-safe-top`으로 주입한다. 홈·설정·편집 화면이 각각 상단 바 색을 뒤까지 이어 쓰며, 제목과 단추 위치는 공용 안전 영역 토큰을 따른다.
+- **앱 화면 글꼴**: `assets/fonts/ui-font.css`가 OFL-1.1 Pretendard Regular·Bold를 등록한다. `mobile-tokens.css`의 `--m-font-ui`가 앱 화면에서 쓰고, 이 글꼴이 덮지 못하는 문자는 기기 글꼴로 표시한다. 문서 본문은 읽기·편집기에서 글꼴을 정한다.
 
 ## 테스트와 빌드
 
@@ -76,6 +81,8 @@
 - **시험**: apps/mobile의 `npx vitest run tests/sheets-*`(실제 Univer·PC 모듈·게이트웨이를 돌리는 무거운 시험은 시간 제한을 적어 두었다), `packages/mobile-bridge`의 `sheets` 시험, `cargo test --offline --locked --manifest-path apps/mobile/src-tauri/Cargo.toml`(엔진 왕복·패닉·작업 폴더·저장·한글 압축 동일), 엔진 라이브러리 자체의 `cargo test --locked --manifest-path apps/mobile/src-tauri/src/sheets/engine-lib/Cargo.toml`(PC 사이드카와 같은 응답, 암호 왕복). 느린 디스크의 시간 초과는 그 파일만 다시 돌려 가린다. 브라우저 미리보기에서는 PC 사이드카 실행 파일이 엔진을 대신한다.
 - **1판에 없는 것**: 칸 길게 누르기 메뉴를 우리 시트로 바꾸기(지금은 Univer 시트, 편집 모드에서만), 차트·피벗·조건부 서식·그림·도형 편집, 시트 복제, 테두리 색 고르기, 사용자 정렬 창, 칸 넣기 창, 행 높이·열 너비 창(머리글 메뉴의 크기 입력과 자동 맞춤은 있음), 큰 시트 필터(PC `large-filter`), PC의 파일·병합·검색·그림 AI 스킬과 사용자 스킬, 약 14MB 넘는 파일의 저장·공유(T6 부품이 바뀌면 갈아탐), iPhone 실행 확인.
 
+- **엑셀 값 필터**: 열 머리글의 조건 창까지 등록하는 Univer 필터 UI 플러그인을 모바일 격자에 쓴다. `config/tracks/sheetsFilterPanel.ts`는 모바일 빌드의 값 목록에만 적용한다. 검색칸의 자동 초점을 끄고 가상 목록 행과 터치 영역을 48px로 맞춘다. `grid/formulaBarSync.ts`는 정렬·필터 뒤 수식 입력줄이 현재 선택의 값을 다시 읽게 한다. 조건과 숨은 행은 기존 XLSX 저장 흐름을 따른다. `tests/sheets-grid-filter.test.ts`·`sheets-filter-panel-build.test.ts`·`sheets-formula-bar-sync.test.ts`·`sheets-save-real-engine.test.ts`가 지킨다.
+
 ### T2 PDF (1판)
 
 PDF 보기·주석·그리기·서명·양식·글자 넣기와 고치기·쪽 작업·링크·AI(읽기·주석·양식·쪽). 계획과 결정 후보는 `docs/plans/mobile-v1/T2.md`.
@@ -84,6 +91,8 @@ PDF 보기·주석·그리기·서명·양식·글자 넣기와 고치기·쪽 �
 - **글꼴**: 휴대폰에는 설치 글꼴이 없어 앱 글꼴 셋만 쓴다. PC 편집 글꼴 id는 그대로 두고 뜻만 바꾼다(`arial`→GenOffice Sans KR, `times`→Serif KR, `courier`→Gothic KR, 대체 글꼴 첫 경로도 Sans). 흔한 한글 2,350자·영문·숫자만 그리므로, 그리지 못하는 글자는 넣기 전에 막고 문서 글꼴이 모자라 앱 글꼴로 바뀌면 알린다.
 - **구조**: 종류 `editors/pdf/kind.ts`(가벼움, 화면은 `open()` 안 동적 import) → 보기 `view/`(PDF.js, 이어 넘기기, 보이는 쪽 ±1만 그림, 찾기·목차·링크, 암호 시트) → 편집 틀 `edit/`(PC `edit-ops` 연산과 되돌리기, `SavePdfRequest` 만들기, 저장·다른 이름으로 저장(주석 그대로·굽기·빼기)·공유·복구 사본) → 기능 `features/<annot|draw|sign|form|text|pages|link>/`(각자 `PdfFeature` 하나, 쓰기는 `services.dispatch`만) → AI `ai/`(PC `pdf-skill.ts`의 `surface: 'mobile'`). 편집 막대는 [펜][형광펜][글상자][서명]·[AI]이고, 쪽 정리·링크 넣기·체크 표시는 [⋯]에 있다.
 - **지킬 것**: 고친 것이 없으면 쓰지 않는다(원본 바이트 그대로). 주석 굽기·빼기는 다른 이름으로 저장에서만, 암호 문서의 사본은 늘 그대로 두기. 암호 문서는 복구 사본을 쓰지 않는다. 읽기 전용(권한·손상·쓸 수 없는 파일)은 `editable: false`, `encrypted`는 권한 때문에 읽기 전용인 암호 PDF에만. 다른 PDF에서 쪽 가져오기는 확인을 받고 먼저 저장한 뒤 파일에 바로 쓴다. 파일 고르기는 웹뷰 파일 입력이다(`pickOpenFile`을 쓰면 열린 세션이 바뀐다). 열린 글상자는 저장·공유 전에 확정한다(`services.registerDraft`). 펜을 한 번 쓰면 펜은 그리고 손가락은 화면을 옮긴다(`features/draw/penInput.ts`, 기기에 기억, 스위치로 손가락도 그림). AI 도구는 15개만 내놓고 `apply_ops`는 정한 13개 연산만 받는다.
+
+- **PDF 길게 누르기와 폭 맞춤**: `view/PdfTextSelection.tsx`와 `view/textSelectionModel.ts`가 보기·편집 모드의 텍스트 런 선택과 손잡이, 문맥 메뉴를 맡는다. 이미지 전용 쪽에는 선택할 텍스트 런이 없고, 펜·서명 입력은 각 도구가 처리한다. 메뉴의 편집·지우기는 기존 텍스트 편집 초안으로 이어진다. 손잡이는 같은 쪽에서 범위를 바꾼다. 문서 전체 글은 [모두 선택] 뒤 [복사]로 가져올 수 있다. 한글과 PDF 쪽 보기의 [폭 맞춤]은 글자가 보이는 단추이며 확대 뒤 문서를 화면 폭에 맞춘다. PDF 선택은 `tests/pdf-text-selection.test.tsx`에서 확인한다.
 
 ### T3 PDF 도구 (1판)
 
@@ -134,9 +143,10 @@ EPUB(`.epub`)과 PowerPoint(`.pptx`)를 **읽기만** 한다(고치기는 2판).
 
 - **홈**: `components/HomeScreen.tsx`가 탭(`home/homeTabs.ts`, `visibleHomeTabs`)과 `home/frame/`(탭 막대·레일, 형식 카드, [+] 만들기 시트, 거르개 칩, 빈 상태, T3 도구 층)을 그린다. 형식 카드 항목 id와 순서·숨김 규칙은 `settings/sections/homeSettingsModel.ts` 하나에 있다(한글은 카드 하나 `hwp`가 `.hwp`/`.hwpx`를 대표). `host`가 없으면(시험) 탭 없이 최근 목록만 그린다. 기존 시험이 쓰는 testid(`home-new-hwp-btn`, `home-new-md-btn`, `home-open-file-btn`, `recent-expired-<id>` 등)는 기본 설정의 첫 그림에 있어야 한다.
 - **파일 다루기**: 줄·메뉴·여러 개 고르기·막대·시트는 `home/actions/`(목록 종류는 `listKind`). 목록은 `useHomeFileActions`의 `element`를 한 번 그린다. 다리 답이 배열이 아니면 빈 목록이다(가짜 다리는 모르는 명령에 `{ok:true}`).
+- **Android SAF 원본 지우기**: 시스템 파일 선택·저장 뒤 최근 목록에 잡힌 단일 문서도 쓰기 권한과 문서 제공자의 `FLAG_SUPPORTS_DELETE`가 있으면 원본을 지울 수 있다. 원본 삭제를 마친 뒤 그 원본에 해당하는 최근·즐겨찾기 참조를 정리한다. 읽기 권한만 받은 문서는 목록에서 빼거나 사본으로 편집하는 흐름을 쓴다. 빈 홈에는 [파일 열기]와 [새로 만들기]가 있고, 예시 전용 자산·명령과 안내는 제거했다.
 - **설정 값**: T6 칸(`editorsOff`, `homeKindsHidden`, `homeKindsOrder`, `keepScreenOnWhileReading`, `firstRunDone`, `tipsSeen`, `lastSeenVersion`)은 `home/prefsStore.ts`로 읽고 쓴다(App의 `prefs`는 옛 네 칸용). TS 칸은 모두 선택이고, 없으면 "보여 주지 않음" 쪽으로 읽는다(첫 실행·말풍선·바뀐 것). Rust는 `MobileHomePrefsPatch`로 따로 고친다(기존 통합 시험이 `MobileAppPrefsPatch`를 구조체 그대로 만든다).
 - **앱 층**: `App.tsx`가 `home/HomeAppLayer.tsx`를 한 번 그린다(첫 실행, 말풍선, 받는 화면, 읽기 전용 띠와 [사본으로 편집], 꺼진 편집기 묻기, 바뀐 것). 앱 층이 `home/homeRuntime.ts`에 `HomeHost`와 열린 문서 키를 넣고, 설정 절처럼 client를 받지 않는 화면은 `useHomeRuntime()`으로 읽는다(시험에서는 null → 그 줄을 숨김). 말풍선·띠는 편집 화면 파일을 고치지 않고 testid와 "쪽 보기" 단추 이름으로 자리를 찾는다 — 셸의 그 이름을 바꾸면 `tests/home-layer.test.tsx`가 알린다.
-- **받기**: `home/incoming.ts`의 `takeIncomingDocument`가 묶음(여러 개·사진)을 먼저 가져가 앱 층의 대기열에 두고, 하나짜리 문서는 전처럼 돌려준다(출처 `received` 기록). Android SEND 거르개에 `SEND_MULTIPLE`과 `image/*`가 있다(새 `<intent-filter>`를 만들지 않는다 — `native-config-slots` 시험).
+- **받기**: `home/incoming.ts`의 `takeIncomingDocument`가 묶음(여러 개·사진)을 먼저 가져가 앱 층의 대기열에 두고, 하나짜리 문서는 전처럼 돌려준다(출처 `received` 기록). Android SEND 거르개에 `SEND_MULTIPLE`과 `image/*`가 있다. 형식별 열기 역할은 `native-config` 조각이 정한다. Word의 `VIEW`는 `EDIT`를 함께 등록하는 거르개와 나뉜다.
 - **다른 트랙 약속**: T3는 `home/pdfToolsLink.ts`의 `providePdfToolsLink({ Flow })`를 `ToolsTab.tsx`에서 부른다(없으면 T6이 단추를 숨김). T2·T5는 읽는 화면에서 `home/keepScreenOn.ts`의 `useKeepScreenOn(client, active)`를 부른다. 임시 파일은 앱 캐시 `ieum-tmp/<트랙>/`.
 - **Rust**: `src/storage/home/`의 `HomeService`(관리 상태는 `lib.rs`의 `// T6 home state`), 명령 `commands/home.rs`(`mobile_home_*`). 화면에 문서 위치(URI·경로·책갈피)를 내보내지 않고 불투명한 id만 준다. 이름 바꾸기로 문서 키가 바뀌면 최근·즐겨찾기·복구 사본·원본 백업을 다시 묶는다.
 - **네이티브**: 플러그인 트레잇 `NativeFileBridge`의 T6 메서드(폴더·이름 바꾸기·복사·지우기·여러 파일 공유·받은 묶음·화면 켜 둠·바깥 주소)는 호스트 시험 구현 `HostFileBridge`에 같은 뜻으로 있다. iOS Swift는 빌드 확인이 안 된 코드다.
@@ -156,3 +166,20 @@ EPUB(`.epub`)과 PowerPoint(`.pptx`)를 **읽기만** 한다(고치기는 2판).
 - **설정**(`settings/sections/AiSection.tsx`, 부품은 `ai/`): AI 켜기 줄 아래 한 줄 안내, 돌고 있는 작업이 있으면 끌 때 "멈추고 끌까요?"(`ai/AiConfirmSheet.tsx`). 연결 절에 직접 운영 서버 줄(`ai/CustomServerRow.tsx`), AI 도구 카드(`ai/AiToolsCard.tsx`: 인터넷 도구 기본 켬, 그림 만들기 기본 끔이고 키가 있는 OpenAI·Gemini와 그림 모델을 고른 때만 켜짐, OpenRouter로는 만들지 않음). 도구 설정은 Rust `ai-tool-settings.json`(`mobile_ai_get/set_tool_settings`). `AiStorageRows`는 저장 공간 절이 자기 카드 뒤에 그리는 AI 결과 보관소 카드(`ai/AiResultsRows.tsx`: 크기·파일 수, 실행 중에는 지우지 않음, `mobile_ai_results_size`·`_clear`, 보관소는 앱 데이터의 `ai-results/`이고 지금은 AI가 만든 그림만 둔다).
 - **시험**: 웹뷰는 `tests/ai-*.test.ts(x)`(가짜 Rust 도우미 `ai-tools-fake.ts`·`ai-panel-fake.tsx`·`ai-settings-fake.tsx`, 대본 SSE: OpenAI 호환·Anthropic·Gemini), 다리는 `packages/mobile-bridge/tests/ai-relay-response.test.ts`, Rust는 `relay_tests.rs`·`web_tests.rs`·`tools_tests.rs`(루프백 시험 서버는 시험 주입으로만). 바깥 네트워크에 닿는 시험은 없고, 실제 키·구독으로 돌려 보지 않았다.
 - **미리보기**: 저장소의 파일이 아니다. 미리보기 때만 가짜 다리(`mock-tauri.js`, mobile-ds 미리보기에서 복사)를 저장소 밖 임시 폴더(`F:\ieum-scratch\mobile-v1-t7\preview\`, 트랙이 끝나면 지움)에만 두고 중계 SSE 대본(글 답, 흘려 오는 도구 호출, 문서를 고치는 도구 호출), Parallel MCP·DuckDuckGo 검색 대본, 주소 읽기, 도구 설정·직접 운영 서버·결과 보관소 명령을 더해 390px에서 한 바퀴 돌았다. 저장소에서 찾지 않는다. 그림과 대본 설명은 T7 PR 본문에 있다.
+
+### 워드 DOCX (1판)
+
+기본은 화면 폭에 맞춘 읽기 보기다. 원래 쪽 모양과 다를 수 있다고 알린다. `[+]`의 새 문서 만들기와 AI 연결은 1판 범위 밖이다. 편집 보호나 변경 내용 추적이 걸린 파일은 읽기 전용으로 열고, 열기 암호가 걸린 파일은 그 이유를 안내한다. `.doc`를 열면 `.docx` 또는 PDF로 변환하라고 알린다. [기능 범위](../../docs/plans/mobile-scope.md#워드-1판의-범위-11-29)
+
+| 담당 | 파일과 역할 |
+| --- | --- |
+| D0 읽기·연결 | `editors/docx/read/`, `docxKind.tsx`, `index.ts`. 열기 판정, 읽기 워커와 흐름 화면, 형식 등록·공유와 다른 세 부분의 연결을 맡는다. 네이티브와 웹의 압축 입력 한도는 32MiB다. |
+| D1 편집기 | `editors/docx/editor/`. `mountDocxEditor`가 흐름 편집기를 열고 선택·서식·표 명령과 저장 입력을 제공한다. |
+| D2 저장 | `editors/docx/save/`. `docxSave`가 편집 가능 판정·저장 바이트 생성·검증을 맡고 `buildDocxRecoveryBytes`가 복구 사본을 만든다. |
+| D3 휴대폰 화면 | `editors/docx/ui/`. `DocxToolbar`, 서식·넣기·표 시트, 입력기 조합 이후 명령 보내기를 맡는다. |
+
+- `editors/docx/contract.ts`가 편집기 핸들·선택 상태·저장 입력·도구 막대의 공통 형을 정한다. 계약을 바꿀 때는 D0~D3을 함께 맞춘다. 문구는 `i18n/docx/{read,editor,save,ui}.ts`의 자기 묶음에 22개 언어로 둔다. 빌드 설정 자리는 `config/tracks/docx.ts`다.
+- 파서와 목록 규칙은 `@genoffice/docx-engine`에서 가져온다. 편집·저장에 필요한 PC Tiptap 스키마, 변환과 저장 계획은 `apps/docs`의 렌더러 코드에서 상대 경로로 가져온다. 모바일 호스트에서 붙이는 부분을 조정하고, PC 파일의 수정이 필요하면 조율 세션에 전달한다.
+- `read/` 워커가 ZIP을 검사하고 모델을 만든다. 화면에 본문을 먼저 붙인 뒤 내장 그림을 붙이고, 문서를 닫으면 워커와 예약 렌더링을 정리한다. D0는 이 모델을 D2 편집 판정에 넘긴다. D1·D2·D3 진입점이 모두 있고 D2가 허용한 뒤 편집 버튼이 보인다. `showDefaultEditToolbar={false}`로 셸의 기본 편집 막대를 건너뛰므로 키보드 여백은 D3에서 한 번 적용된다.
+- D2가 검증한 바이트는 공용 세션 쓰기로 넘긴다. 네이티브 쓰기는 덮어쓰기 전 임시 사본을 만들고 쓰기 결과를 확인한다. 편집 중 읽기 전용으로 보이는 개체는 원본에 보존한다. 표 안의 중첩 표·머리말·꼬리말·각주·필드·차트·수식·글상자가 이에 해당한다.
+- 시험은 `tests/docx-flow.test.ts`(워커·흐름), `docx-kind.test.tsx`(열기와 트랙 연결), `docx-editor.test.ts`·`docx-edit-save.test.ts`(편집·저장 왕복), `docx-save.test.ts`(편집 판정·저장·복구), `docx-toolbar.test.tsx`(도구 막대·입력기), Rust `src-tauri/tests/formats_tests.rs`(열기 판정·크기 제한)에 둔다. Android 에뮬레이터에서 열기·편집·저장·복구를 확인했다. [남은 문제](../../docs/tracking/findings.md)
