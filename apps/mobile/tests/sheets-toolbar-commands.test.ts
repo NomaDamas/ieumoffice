@@ -4,7 +4,8 @@
 // edits land in the journal and in the save request the desktop's save flow
 // builds (as in sheets-edit-journal.test.ts).
 import { describe, expect, it } from 'vitest'
-import { installToolbarCommands } from '../src/renderer/editors/sheets/toolbar/runRibbon'
+import { ICommandService } from '@univerjs/core'
+import { SetSheetsFilterCriteriaCommand } from '@univerjs/sheets-filter'
 import { pcRibbonActions } from '../src/renderer/editors/sheets/toolbar/pcToolbarModules'
 import { toolbarCommands, toolbarGroups } from '../src/renderer/editors/sheets/toolbar/groups'
 import { boot, desktopContext, saveRequest, seed, settle } from './helpers/sheetsToolbarBoot'
@@ -25,8 +26,6 @@ describe('the sheets edit toolbar commands', () => {
       await settle()
 
       const desktop = boot()
-      // The desktop's filter UI plugin registers the filter toggle.
-      installToolbarCommands(desktop.runtime)
       seed(desktop.sheet)
       desktop.workbook.setActiveRange(desktop.sheet.getRange('A1:B3'))
       desktop.executed.length = 0
@@ -82,6 +81,61 @@ describe('the sheets edit toolbar commands', () => {
     expect(JSON.stringify(at(2, 0))).toContain('0.00')
     expect(request.structuralOps.map((op) => op.kind)).toContain('insert-rows')
     expect(request.filterStates.map((filter) => filter.sheetId)).toContain('sheet-1')
+  }, 180_000)
+
+  it('hides rows for both filter columns and restores them when the filter is toggled off', async () => {
+    const { runtime, lazyWorkbookRef, sheet, workbook, toolbar, uninstall, univer } = boot()
+    try {
+      const range = sheet.getRange('A1:B6')
+      range.setValues([
+        ['Team', 'Score'],
+        ['Blue', 30],
+        ['Red', 20],
+        ['Red', 30],
+        ['Blue', 10],
+        ['Blue', 20],
+      ])
+      const visibleRows = () =>
+        [1, 2, 3, 4, 5, 6].filter((row) => sheet.getSheet().getRowVisible(row - 1))
+      const commands = univer.__getInjector().get(ICommandService)
+      const filterBy = (col: number, value: string) =>
+        commands.executeCommand(SetSheetsFilterCriteriaCommand.id, {
+          unitId: workbook.getId(),
+          subUnitId: sheet.getSheetId(),
+          col,
+          criteria: { colId: col, filters: { filters: [value] } },
+        })
+
+      workbook.setActiveRange(range)
+      toolbar.run('filter-toggle')
+      await settle()
+      expect(await filterBy(0, 'Blue')).toBe(true)
+      expect(visibleRows()).toEqual([1, 2, 5, 6])
+      expect(await filterBy(1, '20')).toBe(true)
+      expect(visibleRows()).toEqual([1, 6])
+
+      const request = await saveRequest(runtime, lazyWorkbookRef)
+      expect(request.filterStates).toMatchObject([
+        {
+          sheetId: sheet.getSheetId(),
+          filter: {
+            columns: [
+              { colId: 0, values: ['Blue'] },
+              { colId: 1, values: ['20'] },
+            ],
+          },
+          hiddenRows: [1, 2, 3, 4],
+        },
+      ])
+
+      toolbar.run('filter-toggle')
+      await settle()
+      expect(sheet.getFilter()).toBeNull()
+      expect(visibleRows()).toEqual([1, 2, 3, 4, 5, 6])
+    } finally {
+      uninstall()
+      univer.dispose()
+    }
   }, 180_000)
 
   it('writes AutoSum below the selection and adds a sheet named on from Sheet1', async () => {

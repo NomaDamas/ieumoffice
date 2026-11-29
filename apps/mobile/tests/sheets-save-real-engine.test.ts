@@ -20,20 +20,25 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { MobileDocSession, MobileTransport } from '@genoffice/mobile-bridge/transport'
 import { saveWorkbookViaSidecar } from '@genoffice/xlsx-gateway/gateway/xlsx-package-io'
 import { buildEditFixture } from '../../sheets/tests/fixture-builder'
 import {
   MobileWorkbookSessions,
   callSheetsEngine,
+  createMobileDesktopApi,
+  installMobileDesktopApi,
   openMobileWorkbook,
 } from '../src/renderer/editors/sheets/desktop-api'
+import { createLazyWorkbookState } from '../src/renderer/editors/sheets/grid/lazyWorkbook'
+import { pcUniverSync } from '../src/renderer/editors/sheets/grid/pcGridModules'
 import { createMobileArchiveClient } from '../src/renderer/editors/sheets/save/archiveClient'
 import { saveMobileWorkbook } from '../src/renderer/editors/sheets/save/saveWorkbook'
 import { ensureWorkFolder } from '../src/renderer/editors/sheets/save/workFolder'
 import { mobileVfs } from '../src/renderer/editors/sheets/node-shims/vfs'
 import { valueEdit, emptySaveRequest } from './helpers/sheetsSaveRequest'
+import { boot, saveRequest } from './helpers/sheetsToolbarBoot'
 
 const exe = process.env.IEUM_XLSX_SIDECAR_EXE
 const available = exe !== undefined && existsSync(exe)
@@ -219,6 +224,68 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
     expect(sha(originals.get('doc-1')!)).toBe(sha(original))
     await callSheetsEngine(client, 'close', { sessionId: outcome.file.sessionId })
   })
+
+  it('saves filter criteria and hidden rows and restores both from the written XLSX', async () => {
+    const original = await JSZip.loadAsync(await buildEditFixture())
+    const part = 'xl/worksheets/sheet1.xml'
+    original.file(
+      part,
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+        <row r="1"><c r="A1" t="inlineStr"><is><t>Region</t></is></c></row>
+        <row r="2"><c r="A2" t="inlineStr"><is><t>North</t></is></c><c r="B2"><v>30</v></c></row>
+        <row r="3"><c r="A3" t="inlineStr"><is><t>South</t></is></c><c r="B3"><v>10</v></c></row>
+        <row r="4"><c r="A4" t="inlineStr"><is><t>North</t></is></c><c r="B4"><v>20</v></c></row>
+      </sheetData></worksheet>`,
+    )
+    originals.set('doc-1', await original.generateAsync({ type: 'uint8array' }))
+    const sessions = new MobileWorkbookSessions()
+    installMobileDesktopApi(createMobileDesktopApi(client, sessions))
+    const open = () =>
+      openMobileWorkbook(client, sessions, { session: document('xlsx'), locale: 'en' })
+    const { runtime, lazyWorkbookRef, uninstall, univer } = boot()
+    const load = async (file: Awaited<ReturnType<typeof open>>) => {
+      pcUniverSync.clearLazyState(lazyWorkbookRef.current)
+      const state = createLazyWorkbookState(file)
+      lazyWorkbookRef.current = state
+      pcUniverSync.loadWorkbookSkeleton(runtime, file)
+      const sheet = runtime.univerAPI.getActiveWorkbook()!.getActiveSheet()
+      await pcUniverSync.loadVisibleRange(runtime, lazyWorkbookRef, sheet, () => undefined)
+      state.flags.preloadComplete = true
+      return sheet
+    }
+    try {
+      const sheet = await load(await open())
+      expect(sheet.getRange('A3').getValue()).toBe('South')
+      const filter = sheet.getRange('A1:B4').createFilter()!
+      filter.setColumnFilterCriteria(0, { colId: 0, filters: { filters: ['North'] } })
+      expect(filter.getFilteredOutRows()).toEqual([2])
+
+      const outcome = await saveMobileWorkbook(
+        { client, sessions, locale: 'en' },
+        await saveRequest(runtime, lazyWorkbookRef),
+      )
+      const saved = await JSZip.loadAsync(originals.get('doc-1')!)
+      const xml = await saved.file(part)!.async('text')
+      expect(xml).toContain('<autoFilter ref="A1:B4">')
+      expect(xml).toContain('<filter val="North"/>')
+      expect(xml).toMatch(/<row r="3"[^>]* hidden="1"/)
+      await callSheetsEngine(client, 'close', { sessionId: outcome.file.sessionId })
+
+      const reopened = await open()
+      const savedSheet = await load(reopened)
+      await vi.waitFor(() => expect(savedSheet.getFilter()?.getFilteredOutRows()).toEqual([2]), {
+        timeout: 10_000,
+      })
+      expect(savedSheet.getSheet().getRowFiltered(2)).toBe(true)
+      savedSheet.getFilter()!.removeColumnFilterCriteria(0)
+      expect(savedSheet.getSheet().getRowFiltered(2)).toBe(false)
+      await callSheetsEngine(client, 'close', { sessionId: reopened.sessionId })
+    } finally {
+      Reflect.deleteProperty(window, 'desktopApi')
+      uninstall()
+      univer.dispose()
+    }
+  }, 120_000)
 
   it('why the unchanged save skips the engine: an empty plan through save_archive rewrites the zip directory', async () => {
     const source = `${root}/empty-source.xlsx`

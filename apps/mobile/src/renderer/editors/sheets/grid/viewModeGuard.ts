@@ -65,8 +65,9 @@ function isUndoOrRedo(id: string | undefined): boolean {
   return id === UndoCommand.id || id === RedoCommand.id
 }
 
-/** True for a mutation id that changes the workbook and is not a sheet-view setting. */
+/** True for workbook edits and the operation that opens the filter editor. */
 export function isViewModeEdit(id: string): boolean {
+  if (id === 'sheet.operation.open-filter-panel') return true
   const C = pcAppConstants
   if (id === C.SET_ZOOM_OPERATION || id === C.SET_ZOOM_COMMAND || id === C.SET_FROZEN_MUTATION) {
     return false

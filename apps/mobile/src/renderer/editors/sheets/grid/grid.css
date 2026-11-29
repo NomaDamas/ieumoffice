@@ -118,6 +118,10 @@
   min-height: var(--m-hit);
 }
 
+.m-sheets-grid-host [data-u-comp='sheets-filter-panel'] {
+  max-width: calc(100vw - 2 * var(--m-space-2));
+}
+
 .m-sheets-grid-host [data-u-comp='formula-bar'] > div:nth-child(2) > div:first-child {
   padding-top: 0;
   padding-bottom: 0;
