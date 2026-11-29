@@ -9,6 +9,7 @@ import type {
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { createMobileUniver, installDesktopFormulaBar } from './createMobileUniver'
 import { installExcelCompat } from './excelCompat'
+import { installFormulaBarSync } from './formulaBarSync'
 import { installPinchZoom } from './pinchZoom'
 import { installViewportStreaming, openLazyWorkbookOnPhone } from './lazyWorkbook'
 import { pcUniverSync } from './pcGridModules'
@@ -105,6 +106,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   // (loadWorkbookSkeleton disposes it when the file arrives).
   runtime.univerAPI.createWorkbook({})
   const formulaBar = installDesktopFormulaBar(runtime)
+  const formulaBarSync = installFormulaBarSync(runtime)
   const disposeNameBoxA11y = installNameBoxA11y(element, options.lang)
   const lazyWorkbookRef: { current: LazyWorkbookState | null } = { current: null }
   const disposeCompat = installExcelCompat(runtime, lazyWorkbookRef)
@@ -192,6 +194,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       disposeJournal()
       disposeNameBoxA11y()
       formulaBar.dispose()
+      formulaBarSync.dispose()
       disposeStreaming()
       disposeCompat()
       pcUniverSync.clearLazyState(lazyWorkbookRef.current)

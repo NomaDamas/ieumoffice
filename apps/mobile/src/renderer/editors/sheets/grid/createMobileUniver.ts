@@ -1,6 +1,6 @@
 /**
  * The phone's Univer: the mobile UI plugins Univer 0.25.1 ships
- * (`UniverMobileUIPlugin`, `UniverSheetsMobileUIPlugin` and the filter,
+ * (`UniverMobileUIPlugin`, `UniverSheetsMobileUIPlugin` and the
  * conditional-format and validation mobile UIs) over the same core plugins
  * the desktop preset registers, put together with the desktop's own
  * `createUniver` helper (apps/sheets/src/renderer/create-univer.ts).
@@ -21,7 +21,7 @@ import { UniverDataValidationPlugin } from '@univerjs/data-validation'
 import { UniverSheetsDataValidationPlugin } from '@univerjs/sheets-data-validation'
 import { UniverSheetsDataValidationMobileUIPlugin } from '@univerjs/sheets-data-validation-ui'
 import { UniverSheetsFilterPlugin } from '@univerjs/sheets-filter'
-import { UniverSheetsFilterMobileUIPlugin } from '@univerjs/sheets-filter-ui'
+import { UniverSheetsFilterUIPlugin } from '@univerjs/sheets-filter-ui'
 import { UniverSheetsFormulaPlugin } from '@univerjs/sheets-formula'
 import { UniverSheetsFormulaUIPlugin } from '@univerjs/sheets-formula-ui'
 import { UniverSheetsNotePlugin } from '@univerjs/sheets-note'
@@ -71,7 +71,7 @@ export const MOBILE_UNIVER_PLUGINS = [
   'UniverSheetsFormulaPlugin',
   'UniverSheetsFormulaUIPlugin (desktop: the cell editor component)',
   'UniverSheetsFilterPlugin',
-  'UniverSheetsFilterMobileUIPlugin',
+  'UniverSheetsFilterUIPlugin (desktop: the filter criteria panel)',
   'UniverSheetsConditionalFormattingPlugin',
   'UniverSheetsConditionalFormattingMobileUIPlugin',
   'UniverDataValidationPlugin',
@@ -134,7 +134,8 @@ export function createMobileUniver(options: MobileUniverOptions): UniverRuntime 
       // has no editor of its own.
       UniverSheetsFormulaUIPlugin,
       UniverSheetsFilterPlugin,
-      UniverSheetsFilterMobileUIPlugin,
+      // The mobile filter plugin draws the header buttons but never registers their popup.
+      UniverSheetsFilterUIPlugin,
       UniverSheetsConditionalFormattingPlugin,
       UniverSheetsConditionalFormattingMobileUIPlugin,
       UniverDataValidationPlugin,

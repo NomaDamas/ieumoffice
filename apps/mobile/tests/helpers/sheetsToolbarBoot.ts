@@ -5,7 +5,7 @@ import { FUniver } from '@univerjs/core/lib/facade'
 import { UniverFormulaEnginePlugin } from '@univerjs/engine-formula'
 import { UniverRenderEnginePlugin } from '@univerjs/engine-render'
 import { UniverSheetsPlugin } from '@univerjs/sheets'
-import { UniverSheetsFilterPlugin } from '@univerjs/sheets-filter'
+import { SmartToggleSheetsFilterCommand, UniverSheetsFilterPlugin } from '@univerjs/sheets-filter'
 import { UniverSheetsNumfmtPlugin } from '@univerjs/sheets-numfmt'
 import { UniverSheetsSortPlugin } from '@univerjs/sheets-sort'
 import sheetsEnUS from '@univerjs/sheets/locale/en-US'
@@ -95,6 +95,8 @@ export function boot(options: { preloadComplete?: boolean } = {}) {
   const workbook = univerAPI.getActiveWorkbook()!
   const sheet = workbook.getActiveSheet()
   const commandService = univer.__getInjector().get(ICommandService)
+  // In the app, the filter UI plugin registers the ribbon toggle.
+  commandService.registerCommand(SmartToggleSheetsFilterCommand)
   // Registered by the sheets UI plugin (desktop and phone alike), which
   // needs a rendered grid; a stand-in that only records the call.
   commandService.registerCommand({
