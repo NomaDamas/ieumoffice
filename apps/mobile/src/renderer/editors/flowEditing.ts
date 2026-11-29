@@ -244,7 +244,7 @@ const FONT_STEP = 100
 const FONT_MIN = 600
 const FONT_MAX = 7200
 
-type UndoEntry =
+type UndoStep =
   | { kind: 'text'; at: BlockAddress; offset: number; removed: string; inserted: string }
   | { kind: 'split'; at: BlockAddress; offset: number }
   | { kind: 'merge'; at: BlockAddress; joinOffset: number }
@@ -637,8 +637,8 @@ export function createFlowEditor({
 }: FlowEditorOptions): FlowEditor {
   const body = frameDocument.body
   const ops = blockOps(doc)
-  const undoStack: UndoEntry[] = []
-  const redoStack: UndoEntry[] = []
+  const undoStack: UndoStep[][] = []
+  const redoStack: UndoStep[][] = []
   let composing = false
   let editable = false
 
@@ -761,12 +761,14 @@ export function createFlowEditor({
     return joinOffset
   }
 
-  const record = (entry: UndoEntry) => {
-    undoStack.push(entry)
+  const recordEdit = (steps: UndoStep[]) => {
+    if (steps.length === 0) return
+    undoStack.push(steps)
     redoStack.length = 0
     refreshMemoHighlights()
     onChange()
   }
+  const record = (step: UndoStep) => recordEdit([step])
 
   /** Reconciles one block's on-screen text with the engine after typing. */
   const reconcile = (el: HTMLElement) => {
@@ -797,11 +799,11 @@ export function createFlowEditor({
 
   type Located = NonNullable<ReturnType<typeof locate>>
 
-  const deleteSelection = (start: Located, end: Located): FlowPosition | null => {
+  const deleteSelection = (start: Located, end: Located, addStep = record): FlowPosition | null => {
     if (sameAddress(start.at, end.at)) {
       const removed = ops.slice(start.at, start.offset, end.offset - start.offset)
       applyText(start.at, start.offset, removed, '')
-      record({ kind: 'text', at: start.at, offset: start.offset, removed, inserted: '' })
+      addStep({ kind: 'text', at: start.at, offset: start.offset, removed, inserted: '' })
       redraw(start.at)
       return { ...start.at, offset: start.offset }
     }
@@ -813,35 +815,35 @@ export function createFlowEditor({
     }
     const head = ops.text(start.at).slice(start.offset)
     applyText(start.at, start.offset, head, '')
-    record({ kind: 'text', at: start.at, offset: start.offset, removed: head, inserted: '' })
+    addStep({ kind: 'text', at: start.at, offset: start.offset, removed: head, inserted: '' })
     const tail = ops.text(end.at).slice(0, end.offset)
     applyText(end.at, 0, tail, '')
-    record({ kind: 'text', at: end.at, offset: 0, removed: tail, inserted: '' })
+    addStep({ kind: 'text', at: end.at, offset: 0, removed: tail, inserted: '' })
     const next = neighbour(start.at, 1)
     for (let i = first + 1; i < last; i += 1) {
       const middle = ops.text(next)
       applyText(next, 0, middle, '')
-      record({ kind: 'text', at: next, offset: 0, removed: middle, inserted: '' })
-      record({ kind: 'merge', at: next, joinOffset: doMerge(next) })
+      addStep({ kind: 'text', at: next, offset: 0, removed: middle, inserted: '' })
+      addStep({ kind: 'merge', at: next, joinOffset: doMerge(next) })
     }
-    record({ kind: 'merge', at: next, joinOffset: doMerge(next) })
+    addStep({ kind: 'merge', at: next, joinOffset: doMerge(next) })
     return { ...start.at, offset: start.offset }
   }
 
-  const insertPlain = (pos: FlowPosition, text: string): FlowPosition => {
+  const insertPlain = (pos: FlowPosition, text: string, addStep = record): FlowPosition => {
     const lines = text.replace(/\r\n?/g, '\n').split('\n')
     let at: BlockAddress = pos
     let offset = pos.offset
     lines.forEach((line, i) => {
       if (i > 0) {
         doSplit(at, offset)
-        record({ kind: 'split', at, offset })
+        addStep({ kind: 'split', at, offset })
         at = neighbour(at, 1)
         offset = 0
       }
       if (line) {
         applyText(at, offset, '', line)
-        record({ kind: 'text', at, offset, removed: '', inserted: line })
+        addStep({ kind: 'text', at, offset, removed: '', inserted: line })
         offset += line.length
       }
     })
@@ -928,14 +930,19 @@ export function createFlowEditor({
       const text = e.dataTransfer?.getData('text/plain') ?? e.data ?? ''
       // A clipboard or drop can contain only formats that the flow editor cannot insert.
       if (!text && type !== 'insertReplacementText') return
-      const at = info.collapsed
-        ? { ...start.at, offset: start.offset }
-        : deleteSelection(start, end)
-      if (!at || !text) {
-        caretTo(at)
-        return
+      const steps: UndoStep[] = []
+      const addStep = (step: UndoStep) => {
+        steps.push(step)
       }
-      caretTo(insertPlain(at, text))
+      try {
+        const at = info.collapsed
+          ? { ...start.at, offset: start.offset }
+          : deleteSelection(start, end, addStep)
+        caretTo(at && text ? insertPlain(at, text, addStep) : at)
+      } finally {
+        // Keep the applied steps undoable even if the engine refuses a later step.
+        recordEdit(steps)
+      }
       return
     }
     if (type === 'deleteContentBackward' && info.collapsed && start.offset === 0) {
@@ -991,7 +998,7 @@ export function createFlowEditor({
   frameDocument.addEventListener('compositionstart', onCompositionStart)
   frameDocument.addEventListener('compositionend', onCompositionEnd)
 
-  const applyUndo = (entry: UndoEntry, reverse: boolean) => {
+  const applyUndo = (entry: UndoStep, reverse: boolean) => {
     switch (entry.kind) {
       case 'text': {
         const removed = reverse ? entry.inserted : entry.removed
@@ -1399,7 +1406,7 @@ export function createFlowEditor({
     undo() {
       const entry = undoStack.pop()
       if (!entry) return
-      applyUndo(entry, true)
+      for (const step of [...entry].reverse()) applyUndo(step, true)
       redoStack.push(entry)
       refreshMemoHighlights()
       onChange()
@@ -1407,7 +1414,7 @@ export function createFlowEditor({
     redo() {
       const entry = redoStack.pop()
       if (!entry) return
-      applyUndo(entry, false)
+      for (const step of entry) applyUndo(step, false)
       undoStack.push(entry)
       refreshMemoHighlights()
       onChange()
