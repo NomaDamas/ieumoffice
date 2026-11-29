@@ -40,6 +40,7 @@ describe('mobile HWP studio boot config (Canvas2D forced, embed chrome)', () => 
     expect(url).toContain('chrome=embed')
     expect(url).toContain('renderer=canvas2d')
     expect(url).toContain('lang=ko')
+    expect(new URL(url, 'https://example.test').searchParams.get('host')).toBe('ieum-mobile')
   })
 })
 

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { RENDERER_SCHEME } from '../../../packages/electron-utils/src/renderer-scheme'
@@ -67,6 +68,35 @@ describe('rhwp password-flag patch', () => {
       ].join('\n'),
     )
   })
+})
+
+describe('rhwp mobile unload guard patch', () => {
+  it.each([
+    ['?host=ieum-mobile', true, 0],
+    ['?chrome=embed', true, 1],
+    ['?host=other', true, 1],
+    ['?host=ieum-mobile', false, 1],
+  ])(
+    'preserves the guard unless the mobile shell embeds Studio (%s, %s)',
+    (search, embedded, count) => {
+      const patch = 'studio-mobile-unload-guard'
+      const code = applyPatch(patch, 'documentState.installBeforeUnload(window);')
+      const window = { location: { search }, parent: {} }
+      if (!embedded) window.parent = window
+      let installed = 0
+      runInNewContext(code, {
+        window,
+        URLSearchParams,
+        documentState: {
+          installBeforeUnload: () => {
+            installed += 1
+          },
+        },
+      })
+      expect(installed).toBe(count)
+      expect(STUDIO_PATCHES).toContain(patch)
+    },
+  )
 })
 
 describe('rhwp plugin-allow patch', () => {

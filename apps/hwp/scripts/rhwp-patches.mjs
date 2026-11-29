@@ -277,6 +277,16 @@ const PATCHES = {
     find: "return protocol === 'http:' || protocol === 'https:';",
     replace: `return protocol === 'http:' || protocol === 'https:' || protocol === '${APP_SCHEME}:' || protocol === '${MOBILE_SCHEME}:';`,
   },
+  'studio-mobile-unload-guard': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
+    find: 'documentState.installBeforeUnload(window);',
+    replace: [
+      '// The mobile shell owns saving and discarding when it releases this iframe.',
+      "if (window.parent === window || new URLSearchParams(window.location.search).get('host') !== 'ieum-mobile') {",
+      '  documentState.installBeforeUnload(window);',
+      '}',
+    ].join('\n'),
+  },
   'studio-password-flag': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
     find: '    isDirty: documentState.isDirty(),',
@@ -1923,6 +1933,7 @@ const PATCHES = {
 /** The patches the studio build applies, in order; the SDK's own is applied by the renderer builds. */
 export const STUDIO_PATCHES = /** @type {const} */ ([
   'studio-scheme',
+  'studio-mobile-unload-guard',
   'studio-password-flag',
   'studio-plugin-allow',
   'studio-table-delete-at',
