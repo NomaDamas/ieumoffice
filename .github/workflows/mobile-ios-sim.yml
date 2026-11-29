@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           LOGS="$RUNNER_TEMP/ios-sim-artifacts/logs"
           mkdir -p "$LOGS"
-          npx vitest run tests/shell-ui.test.tsx tests/store-native-config.test.ts tests/print-pdf-export.test.tsx tests/mobile-ux-polish.test.tsx tests/docx-save.test.ts tests/docx-edit-save.test.ts tests/pdf-text-selection.test.tsx tests/pdf-view.test.tsx --maxWorkers 1 2>&1 | tee "$LOGS/mobile-unit.log"
+          npx vitest run tests/shell-ui.test.tsx tests/store-native-config.test.ts tests/print-pdf-export.test.tsx tests/mobile-ux-polish.test.tsx tests/docx-save.test.ts tests/docx-edit-save.test.ts tests/pdf-text-selection.test.tsx tests/pdf-view.test.tsx tests/polyfills.test.ts --maxWorkers 1 2>&1 | tee "$LOGS/mobile-unit.log"
 
       - name: Initialize iOS project and inject native config
         working-directory: apps/mobile

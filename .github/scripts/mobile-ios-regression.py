@@ -359,10 +359,8 @@ def hangul(p):
     assert len(copy_labels) <= 1, "The app and native selection menus may both be visible"
 
 
-def pdf(p):
-    p.open("pdf")
-    p.see('[data-testid="pdf-scroll"]', 35)
-    pdf_point = p.wait("PDF fixture text has no measurable selectable range", lambda: p.evaluate("""(() => {
+def pdf_text_point(p):
+    return p.wait("PDF fixture text has no measurable selectable range", lambda: p.evaluate("""(() => {
       for (const element of document.querySelectorAll('.textLayer span')) {
         const node = element.firstChild;
         const idx = node?.nodeType === Node.TEXT_NODE ? node.textContent.indexOf('Encrypted') : -1;
@@ -375,6 +373,12 @@ def pdf(p):
       }
       return null;
     })()"""), 32)
+
+
+def pdf(p):
+    p.open("pdf")
+    p.see('[data-testid="pdf-scroll"]', 35)
+    pdf_point = pdf_text_point(p)
     paste = subprocess.run(
         ["xcrun", "simctl", "pbcopy", p.udid], input="IOS-QA-SENTINEL",
         capture_output=True, text=True, timeout=10,
@@ -400,6 +404,52 @@ def pdf(p):
     actual = p.wait("No expected text reached the simulator pasteboard", lambda: pasteboard(p), 12)
     p.evidence["clipboard"] = actual
     p.shot("02-copied")
+
+
+def pdf_highlight(p):
+    p.open("pdf")
+    p.see('[data-testid="pdf-scroll"]', 35)
+    p.click('[data-testid="editor-mode-toggle"]')
+    p.see('[data-mode="edit"] [data-testid="pdf-scroll"]')
+    preview = '[data-testid="pdf-annot-pending-markup"][data-type="highlight"]'
+    assert not p.point(preview), "The PDF already has a pending highlight before the gesture"
+    point = p.evidence["touchPoint"] = pdf_text_point(p)
+    action = '[data-testid="pdf-selection-highlight"]'
+    p.trace_touch()
+    try:
+        p.long_press(point, "01-during-press")
+        if not p.point(action):
+            p.hold(point)
+    finally:
+        p.touch_evidence()
+    p.see('[data-testid="pdf-selection-start"]', 12)
+    p.see('[data-testid="pdf-selection-end"]')
+    p.see(action)
+    p.shot("02-selection-menu")
+    p.click(action)
+    p.evidence["pendingHighlight"] = p.see(preview)
+    p.shot("03-pending-highlight")
+
+
+def pdf_search(p):
+    p.open("pdf")
+    p.see('[data-testid="pdf-scroll"]', 35)
+    p.click('[data-testid="editor-more-btn"]')
+    p.click('[data-testid="editor-more-pdfSearch"]')
+    field = '[data-testid="pdf-search-input"]'
+    p.click(field)
+    query = p.evidence["query"] = "comparison"
+    p.axe("type", query)
+    p.wait("The PDF search field did not receive the query", lambda: p.evaluate(
+        f"document.querySelector({json.dumps(field)})?.value === {json.dumps(query)}"
+    ), 16)
+    count = '[data-testid="pdf-search-count"]'
+    p.wait("PDF search did not return a single match", lambda: p.evaluate(
+        f"document.querySelector({json.dumps(count)})?.textContent.trim() === '1 / 1'"
+    ), 35)
+    p.evidence["matchCount"] = p.see(count)["text"]
+    p.evidence["activeHighlight"] = p.see('[data-testid="pdf-search-hit-active"]')
+    p.shot("01-found")
 
 
 def pasteboard(p):
@@ -477,7 +527,10 @@ def run_regression(h):
                 if device["udid"] == udid:
                     info = {"name": device["name"], "runtime": runtime}
     report = {"device": info, "fixtureLocation": "app Documents/iOS Regression via seeded recents", "cases": []}
-    for key, check in (("safe-area", safe_area), ("word", word), ("hangul", hangul), ("pdf", pdf), ("sheets", sheets)):
+    for key, check in (
+        ("safe-area", safe_area), ("word", word), ("hangul", hangul), ("pdf", pdf),
+        ("pdf-highlight", pdf_highlight), ("pdf-search", pdf_search), ("sheets", sheets),
+    ):
         client = None
         case = {"case": key, "status": "blocked"}
         try:
