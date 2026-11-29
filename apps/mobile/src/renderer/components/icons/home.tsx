@@ -1,9 +1,10 @@
 // Icons of track T6 home. Draw them with SvgIcon from './svgIcon' (not from MobileIcons, which
 // imports this folder's index). File-type pictures go in the map below.
 import { SvgIcon, type IconProps } from './svgIcon'
+import fileDocxSvg from '../../editors/docx/read/file-docx.svg'
 import type { DocTypeIconMap } from './types'
 
-export const homeDocTypeIcons: DocTypeIconMap = {}
+export const homeDocTypeIcons: DocTypeIconMap = { docx: fileDocxSvg }
 
 // HOME-T7 file actions (home/actions)
 /** Favorite mark; pass `fill="currentColor"` for the filled (starred) shape. */

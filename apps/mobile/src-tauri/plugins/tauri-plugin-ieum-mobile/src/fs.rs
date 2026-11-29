@@ -238,6 +238,12 @@ pub trait NativeFileBridge: Send + Sync {
     /// the grant of a linked folder it lives under (a `NativeFolderEntry::uri`).
     fn open_persistent_uri(&self, uri: &str) -> Result<PickedFile, NativeFsError>;
     fn read_uri_bytes(&self, uri: &str) -> Result<Vec<u8>, NativeFsError>;
+    /// Returns `None` when the file exceeds the input cap. The mobile implementation limits
+    /// the stream before buffering it. In-memory test bridges already hold the source bytes.
+    fn read_uri_bytes_bounded(&self, uri: &str, max_bytes: usize) -> Result<Option<Vec<u8>>, NativeFsError> {
+        let bytes = self.read_uri_bytes(uri)?;
+        Ok((bytes.len() <= max_bytes).then_some(bytes))
+    }
     fn write_uri_bytes_atomic(&self, uri: &str, bytes: &[u8]) -> Result<(), NativeFsError>;
     fn share_file_bytes(
         &self,

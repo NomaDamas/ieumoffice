@@ -3,7 +3,7 @@ use ieumoffice_mobile_lib::storage::{MobileDocFormat, MobileDocSession, MobileFi
 use std::sync::Arc;
 use tauri_plugin_ieum_mobile::fs::{HostFileBridge, MockPickedDoc};
 
-const ALL_FORMATS: [(MobileDocFormat, &str, &str); 12] = [
+const ALL_FORMATS: [(MobileDocFormat, &str, &str); 13] = [
     (MobileDocFormat::Hwp, "hwp", "application/x-hwp"),
     (MobileDocFormat::Hwpx, "hwpx", "application/haansofthwpx"),
     (MobileDocFormat::Md, "md", "text/markdown"),
@@ -28,6 +28,11 @@ const ALL_FORMATS: [(MobileDocFormat, &str, &str); 12] = [
         "pptx",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     ),
+    (
+        MobileDocFormat::Docx,
+        "docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ),
 ];
 
 #[test]
@@ -47,6 +52,7 @@ fn from_name_maps_every_listed_extension() {
         ("a.csv", MobileDocFormat::Csv),
         ("a.epub", MobileDocFormat::Epub),
         ("a.pptx", MobileDocFormat::Pptx),
+        ("a.docx", MobileDocFormat::Docx),
     ];
     for (name, expected) in cases {
         assert_eq!(MobileDocFormat::from_name(name), expected, "{name}");
@@ -67,6 +73,7 @@ fn from_name_ignores_case() {
         ("Data.CSV", MobileDocFormat::Csv),
         ("Novel.EPUB", MobileDocFormat::Epub),
         ("Deck.PPTX", MobileDocFormat::Pptx),
+        ("Letter.DoCx", MobileDocFormat::Docx),
         ("Plain.TXT", MobileDocFormat::Txt),
     ];
     for (name, expected) in cases {
@@ -77,7 +84,7 @@ fn from_name_ignores_case() {
 #[test]
 fn from_name_falls_back_to_md_for_unknown_extensions() {
     for name in [
-        "a.docx", "a.ppt", "a.odt", "a.json", "noext", "a.", "a.xl", "a.htmlx",
+        "a.doc", "a.ppt", "a.odt", "a.json", "noext", "a.", "a.xl", "a.htmlx",
     ] {
         assert_eq!(
             MobileDocFormat::from_name(name),
@@ -137,6 +144,33 @@ fn hangul_and_markdown_gate() -> Vec<String> {
         .iter()
         .map(|s| s.to_string())
         .collect()
+}
+
+#[test]
+fn word_open_gate_accepts_docx_but_guides_legacy_doc() {
+    let (_tmp, bridge, svc) = new_service();
+    svc.set_openable_formats(&["docx".into()]);
+    bridge.set_next_pick_open(doc("content://docs/letter.docx", "LETTER.DOCX", true, false));
+    let session = svc.pick_open_file(&["docx".into()]).unwrap();
+    assert_eq!(session.format, MobileDocFormat::Docx);
+    assert!(svc.read_file_bytes(&session.session_id).is_ok());
+
+    bridge.set_next_pick_open(doc("content://docs/legacy.doc", "legacy.DOC", true, false));
+    let err = svc.pick_open_file(&["docx".into()]).unwrap_err();
+    assert_eq!(err.message_key, "mobile.format.legacyDoc");
+    assert_still_active(&svc, &session);
+}
+
+#[test]
+fn docx_read_refuses_an_oversized_file_before_returning_bytes() {
+    let (_tmp, bridge, svc) = new_service();
+    svc.set_openable_formats(&["docx".into()]);
+    let mut input = doc("content://docs/large.docx", "large.docx", true, false);
+    input.bytes.resize(16 * 1024 * 1024 + 1, 0);
+    bridge.set_next_pick_open(input);
+    let session = svc.pick_open_file(&["docx".into()]).unwrap();
+    let err = svc.read_file_bytes(&session.session_id).unwrap_err();
+    assert_eq!(err.message_key, "mobile.docx.tooLarge");
 }
 
 fn open_base_doc(bridge: &HostFileBridge, svc: &MobileFileService) -> MobileDocSession {
