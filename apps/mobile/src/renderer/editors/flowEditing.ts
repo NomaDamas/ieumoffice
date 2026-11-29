@@ -926,6 +926,8 @@ export function createFlowEditor({
     ) {
       e.preventDefault()
       const text = e.dataTransfer?.getData('text/plain') ?? e.data ?? ''
+      // A clipboard or drop can contain only formats that the flow editor cannot insert.
+      if (!text && type !== 'insertReplacementText') return
       const at = info.collapsed
         ? { ...start.at, offset: start.offset }
         : deleteSelection(start, end)

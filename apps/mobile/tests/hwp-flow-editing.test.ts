@@ -144,6 +144,8 @@ describe('editing in the flow view (real rhwp engine)', () => {
       cancelable: true,
       ...init,
     })
+    if (init?.dataTransfer)
+      Object.defineProperty(event, 'dataTransfer', { value: init.dataTransfer })
     document.dispatchEvent(event)
     return event.defaultPrevented
   }
@@ -231,6 +233,35 @@ describe('editing in the flow view (real rhwp engine)', () => {
     expect(pEl(0).innerHTML).toContain('font-weight:bold')
     editor.undo()
     expect(JSON.parse(doc.getCharPropertiesAt(0, 0, 2)).bold).toBe(false)
+  })
+
+  it('keeps the selection and the document when the clipboard has no plain text', () => {
+    const textNode = document.createTreeWalker(pEl(0), NodeFilter.SHOW_TEXT).nextNode() as Text
+    const selection = document.getSelection()!
+    selection.setBaseAndExtent(textNode, 1, textNode, 4)
+    const selectedText = selection.toString()
+    const before = engineText(0)
+    const clipboard = { getData: () => '' } as unknown as DataTransfer
+
+    expect(beforeInput('insertFromPaste', { dataTransfer: clipboard })).toBe(true)
+    expect(selection.toString()).toBe(selectedText)
+    expect(engineText(0)).toBe(before)
+    expect(pEl(0).textContent).toBe(before)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(editor.canUndo()).toBe(false)
+  })
+
+  it('replaces the selected text with plain clipboard text', () => {
+    const textNode = document.createTreeWalker(pEl(0), NodeFilter.SHOW_TEXT).nextNode() as Text
+    document.getSelection()!.setBaseAndExtent(textNode, 1, textNode, 4)
+    const clipboard = {
+      getData: (format: string) => (format === 'text/plain' ? '새 과목' : ''),
+    } as unknown as DataTransfer
+
+    expect(beforeInput('insertFromPaste', { dataTransfer: clipboard })).toBe(true)
+    expect(engineText(0)).toBe('(새 과목) 교과협의록')
+    expect(pEl(0).textContent).toBe(engineText(0))
+    expect(document.getSelection()?.isCollapsed).toBe(true)
   })
 
   it('changes paragraph alignment at the caret and undoes it', () => {
