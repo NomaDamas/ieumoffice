@@ -10,6 +10,11 @@ on:
     branches:
       - 'ci/mobile-ios-sim'
   workflow_dispatch:
+    inputs:
+      capture_store:
+        description: "Also run the existing App Store screenshot suite"
+        type: boolean
+        default: false
 
 concurrency:
   group: mobile-ios-sim-${{ github.ref }}
@@ -61,7 +66,7 @@ jobs:
           npm run studio -w @genoffice/hwp
           npm run build -w @genoffice/mobile
           npm run typecheck -w @genoffice/mobile
-          npx --prefix apps/mobile vitest run tests/shell-ui.test.tsx tests/store-native-config.test.ts tests/print-pdf-export.test.tsx tests/mobile-ux-polish.test.tsx
+          (cd apps/mobile && npx vitest run tests/shell-ui.test.tsx tests/store-native-config.test.ts tests/print-pdf-export.test.tsx tests/mobile-ux-polish.test.tsx tests/docx-save.test.ts tests/docx-edit-save.test.ts --maxWorkers 2)
           test -f apps/mobile/dist/studio/index.html
 
       - name: Initialize iOS project and inject native config
@@ -199,7 +204,7 @@ jobs:
             echo "axe_ready=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Boot iPhone Simulator (ko-KR) and run deterministic UI walk-through
+      - name: Verify recent mobile features on a notched iPhone Simulator (ko-KR)
         id: sim_smoke
         env:
           ART_DIR: ${{ steps.build_sim.outputs.art_dir }}
@@ -227,13 +232,16 @@ jobs:
               rt, name, _ = item
               non_se = 0 if 'SE' in name else 1
               non_mini = 0 if 'mini' in name else 1
-              return (rt, non_se, non_mini, name)
+              version = tuple(int(part) for part in rt.split(".iOS-")[-1].split("-") if part.isdigit())
+              return (version, non_se, non_mini, "Pro" in name, name)
           candidates.sort(key=score)
           chosen = candidates[-1]
           print(f'Selected simulator: {chosen[1]} ({chosen[0]}) -> {chosen[2]}', file=sys.stderr)
           print(chosen[2])
           ")
 
+          # Prefer the software keyboard for the Word keyboard/toolbar check.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           echo "Booting simulator $UDID..."
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
@@ -250,6 +258,8 @@ jobs:
 
           # Install the built .app and capture SpringBoard screenshot to visually verify the app icon.
           xcrun simctl install "$UDID" "$APP_PATH"
+          DATA_DIR="$(xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data)"
+          python3 .github/scripts/mobile-ios-regression.py seed "$DATA_DIR" "$BUNDLE_ID"
           sleep 3
           xcrun simctl io "$UDID" screenshot "$ART_DIR/screenshots/00-springboard-icon.png" || true
 
@@ -286,7 +296,7 @@ jobs:
           # Run deterministic UI walk-through using iOS Simulator Web Inspector
           # (com.apple.webinspectord_sim.socket) for DOM inspection + element coordinates
           # and AXe (`axe tap`) for real simulator touch input, plus simctl screenshots.
-          UDID="$UDID" APP_PID="$APP_PID" BUNDLE_ID="$BUNDLE_ID" python3 - <<'PY'
+          UDID="$UDID" APP_PID="$APP_PID" BUNDLE_ID="$BUNDLE_ID" DATA_DIR="$DATA_DIR" python3 - <<'PY'
           import glob
           import json
           import os
@@ -1750,7 +1760,8 @@ jobs:
               finally:
                   insp.close()
 
-          run_flow()
+          import runpy
+          runpy.run_path(".github/scripts/mobile-ios-regression.py")["run_regression"](globals())
 
           (logs_dir / "webinspector-trace.txt").write_text("\n".join(trace_lines) + "\n", encoding="utf-8")
           (logs_dir / "webview-console-errors.json").write_text(
@@ -1804,9 +1815,20 @@ jobs:
             cat "$ART_DIR/logs/app-stderr.txt" || true
           } > "$ART_DIR/logs/console-errors.txt"
 
+          python3 - "$ART_DIR/logs/feature-regression.json" "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          with Path(sys.argv[2]).open("a", encoding="utf-8") as summary:
+              print(f"## iOS feature checks ? {report['device']}", file=summary)
+              for case in report["cases"]:
+                  print(f"- {case['case']}: **{case['status']}** {case.get('reason', '')}", file=summary)
+          sys.exit(0 if all(case["status"] == "passed" for case in report["cases"]) else 1)
+          PY
+
       - name: Capture App Store screenshots (iPhone 6.9 & iPad 13, ko-KR & en-US)
         id: store_shots
-        if: success()
+        if: ${{ !cancelled() && inputs.capture_store && steps.build_sim.outcome == 'success' }}
         env:
           ART_DIR: ${{ steps.build_sim.outputs.art_dir }}
           APP_PATH: ${{ steps.build_sim.outputs.app_path }}
@@ -2565,9 +2587,7 @@ jobs:
               samples_dir = data_dir / "Documents" / "Samples"
               samples_dir.mkdir(parents=True, exist_ok=True)
 
-              src_hwpx = repo_root / "apps/mobile/src-tauri/src/storage/samples" / (
-                  "welcome-ko.hwpx" if short_lang == "ko" else "welcome-en.hwpx"
-              )
+              src_hwpx = repo_root / "apps/mobile/tests/fixtures/flow-fidelity-repro.hwpx"
               if short_lang == "ko":
                   names = tuple(
                       unicodedata.normalize("NFC", s)
