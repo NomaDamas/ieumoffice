@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const cs = {
+  homeRunSaveAsReceived: 'Tento soubor byl přijat. Při uložení se vytvoří nový soubor.',
   homeRunEditorOffTitle: 'Editor {name} je vypnutý',
   homeRunEditorOffBody:
     'Zapněte ho, abyste mohli tento soubor otevřít. Znovu ho vypnete v nastavení.',
   homeRunEditorOffConfirm: 'Zapnout a otevřít',
-  homeRunStripReceived: 'Přijatý soubor · Jen pro čtení',
-  homeRunStripReadOnly: 'Jen pro čtení',
-  homeRunStripCopy: 'Upravit kopii',
-  homeRunStripClose: 'Zavřít upozornění',
   homeRunReceiveTitle: 'Přijaté soubory',
   homeRunReceiveCount: 'Souborů: {count}',
   homeRunReceiveClose: 'Zavřít přijaté soubory',

@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const ru = {
+  homeRunSaveAsReceived: 'Этот файл получен. При сохранении будет создан новый файл.',
   homeRunEditorOffTitle: 'Редактор «{name}» выключен',
   homeRunEditorOffBody:
     'Включите его, чтобы открыть этот файл. Выключить снова можно в настройках.',
   homeRunEditorOffConfirm: 'Включить и открыть',
-  homeRunStripReceived: 'Полученный файл · Только чтение',
-  homeRunStripReadOnly: 'Только чтение',
-  homeRunStripCopy: 'Изменить копию',
-  homeRunStripClose: 'Закрыть уведомление',
   homeRunReceiveTitle: 'Полученные файлы',
   homeRunReceiveCount: 'Файлов: {count}',
   homeRunReceiveClose: 'Закрыть полученные файлы',

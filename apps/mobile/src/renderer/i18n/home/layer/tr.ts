@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const tr = {
+  homeRunSaveAsReceived: 'Bu, alınan bir dosya. Kaydettiğinizde yeni bir dosya oluşturulur.',
   homeRunEditorOffTitle: '{name} düzenleyicisi devre dışı',
   homeRunEditorOffBody:
     'Bu dosyayı açmak için düzenleyiciyi etkinleştirin. Ayarlar’dan istediğiniz zaman yeniden kapatabilirsiniz.',
   homeRunEditorOffConfirm: 'Etkinleştir ve aç',
-  homeRunStripReceived: 'Alınan dosya · Salt okunur',
-  homeRunStripReadOnly: 'Salt okunur',
-  homeRunStripCopy: 'Kopyayı düzenle',
-  homeRunStripClose: 'Bildirimi kapat',
   homeRunReceiveTitle: 'Alınan dosyalar',
   homeRunReceiveCount: '{count} dosya',
   homeRunReceiveClose: 'Alınan dosyaları kapat',

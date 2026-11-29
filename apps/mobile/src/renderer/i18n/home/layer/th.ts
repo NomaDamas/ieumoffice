@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const th = {
+  homeRunSaveAsReceived: 'ไฟล์นี้เป็นไฟล์ที่ได้รับ เมื่อบันทึกจะสร้างไฟล์ใหม่',
   homeRunEditorOffTitle: 'ตัวแก้ไข {name} ปิดอยู่',
   homeRunEditorOffBody: 'เปิดตัวแก้ไขเพื่อเปิดไฟล์นี้ ปิดอีกครั้งได้ในการตั้งค่า',
   homeRunEditorOffConfirm: 'เปิดใช้และเปิดไฟล์',
-  homeRunStripReceived: 'ไฟล์ที่ได้รับ · อ่านอย่างเดียว',
-  homeRunStripReadOnly: 'อ่านอย่างเดียว',
-  homeRunStripCopy: 'แก้ไขสำเนา',
-  homeRunStripClose: 'ปิดการแจ้งเตือน',
   homeRunReceiveTitle: 'ไฟล์ที่ได้รับ',
   homeRunReceiveCount: '{count} ไฟล์',
   homeRunReceiveClose: 'ปิดไฟล์ที่ได้รับ',

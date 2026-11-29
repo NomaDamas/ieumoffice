@@ -1,14 +1,11 @@
 import type { zh } from './zh'
 
 export const id = {
+  homeRunSaveAsReceived: 'Ini adalah berkas yang diterima. Menyimpannya akan membuat berkas baru.',
   homeRunEditorOffTitle: 'Editor {name} sedang nonaktif',
   homeRunEditorOffBody:
     'Aktifkan untuk membuka file ini. Anda bisa menonaktifkannya lagi di Pengaturan.',
   homeRunEditorOffConfirm: 'Aktifkan dan buka',
-  homeRunStripReceived: 'File yang diterima · Hanya-baca',
-  homeRunStripReadOnly: 'Hanya-baca',
-  homeRunStripCopy: 'Edit salinan',
-  homeRunStripClose: 'Tutup pemberitahuan',
   homeRunReceiveTitle: 'File yang diterima',
   homeRunReceiveCount: '{count} file',
   homeRunReceiveClose: 'Tutup file yang diterima',

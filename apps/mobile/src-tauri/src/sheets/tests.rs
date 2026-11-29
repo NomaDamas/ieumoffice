@@ -606,7 +606,7 @@ fn a_save_over_an_original_changed_since_it_was_opened_is_refused() {
 }
 
 /// Save As writes a new document that becomes the session; the old original
-/// is not written, and only workbook names are taken.
+/// is not written, and legacy XLS is not a save target.
 #[test]
 fn save_as_makes_a_new_document_and_leaves_the_original() {
     let dir = tempfile::tempdir().unwrap();
@@ -678,6 +678,51 @@ fn save_as_makes_a_new_document_and_leaves_the_original() {
     assert_eq!(
         bridge.read_stored_uri("host://saved/book.xlsx").unwrap(),
         b"edited again"
+    );
+}
+
+#[test]
+fn save_received_csv_as_preserves_format_and_switches_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = SheetsWorkspace::for_cache_dir(dir.path()).unwrap();
+    let (bridge, files) = host_file_service(dir.path());
+    let digests = super::save::OriginalDigests::default();
+    bridge.set_next_pick_open(tauri_plugin_ieum_mobile::fs::MockPickedDoc {
+        uri: "host://picked/ledger.csv".into(),
+        name: "ledger.csv".into(),
+        bytes: b"original\n".to_vec(),
+        writable: false,
+        ephemeral: true,
+    });
+    let original = files.pick_open_file(&["csv".into()]).unwrap();
+    let staged = workspace.root().join("f-saved.csv");
+    fs::write(&staged, b"edited\n").unwrap();
+    bridge.set_next_save_as_uri("host://saved/ledger.csv");
+    let saved = super::save::save_as_new_document(
+        &files,
+        &workspace,
+        &digests,
+        Some(&original.session_id),
+        &staged.to_string_lossy(),
+        "ledger.csv",
+    )
+    .unwrap();
+    assert_eq!(saved.format.ext(), "csv");
+    assert_ne!(saved.session_id, original.session_id);
+    assert_eq!(
+        bridge.read_stored_uri("host://picked/ledger.csv").unwrap(),
+        b"original\n"
+    );
+    assert_eq!(
+        bridge.read_stored_uri("host://saved/ledger.csv").unwrap(),
+        b"edited\n"
+    );
+    assert!(
+        files
+            .list_recent_docs()
+            .unwrap()
+            .iter()
+            .any(|entry| entry.doc_key == saved.doc_key)
     );
 }
 

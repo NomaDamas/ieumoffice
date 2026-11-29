@@ -7,7 +7,6 @@ import type { IncomingBatch } from '@genoffice/mobile-bridge/home'
 import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { EditorKind } from '../editors/editorKind'
-import { findEditorKind } from '../editors/registry'
 import { documentOpenErrorKey } from '../editors/docx/read/errors'
 import { useMobileLocale } from '../i18n'
 import { useAppInfo } from '../settings/sections/settingsHooks'
@@ -22,7 +21,7 @@ import {
 } from './help/whatsNew'
 import { WhatsNewSheet } from './help/WhatsNewSheet'
 import type { HomeHost } from './homeHost'
-import { setActiveDocKey, setHomeRuntime, sessionOrigin } from './homeRuntime'
+import { setActiveDocKey, setHomeRuntime } from './homeRuntime'
 import {
   incomingStartup,
   subscribeIncomingBatches,
@@ -31,7 +30,6 @@ import {
   type IncomingStartup,
 } from './incoming'
 import { FirstRunOverlay } from './layer/FirstRunOverlay'
-import { ReadOnlyStrip } from './layer/ReadOnlyStrip'
 import { ReceiveScreen } from './layer/ReceiveScreen'
 import { TipLayer } from './layer/TipLayer'
 import { ensureLoaded, setEditorOn, updateHomePrefs, useHomePrefs } from './prefsStore'
@@ -41,12 +39,6 @@ export type HomeAppScreen = 'home' | 'editor' | 'settings'
 /** What the layer needs of the open document. */
 export interface HomeAppDoc {
   readonly session: MobileDocSession
-  readonly encrypted: boolean
-  readonly distribution: boolean
-  readonly isUntitled: boolean
-  /** false when the document itself is read-only (e.g. damaged PDF, non-UTF-8 text). */
-  readonly editable?: boolean
-  readonly editWithSaveAs?: boolean
 }
 
 export interface HomeAppLayerProps {
@@ -187,41 +179,6 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSessionId])
 
-  // --- read-only strip (spec 3.9) ---------------------------------------------------------
-  const [stripClosedFor, setStripClosedFor] = useState<string | null>(null)
-  const [copying, setCopying] = useState(false)
-  const kind = activeDoc ? findEditorKind(activeDoc.session.format) : null
-  const showStrip =
-    screen === 'editor' &&
-    mode === 'view' &&
-    activeDoc !== null &&
-    !activeDoc.session.writable &&
-    !activeDoc.isUntitled &&
-    !activeDoc.encrypted &&
-    !activeDoc.distribution &&
-    activeDoc.editable !== false &&
-    !activeDoc.editWithSaveAs &&
-    !!kind?.editable &&
-    stripClosedFor !== activeDoc.session.sessionId
-  const editCopy = useCallback(async () => {
-    const doc = activeDoc
-    const current = hostRef.current
-    if (!doc || copying || !current.openUntitledCopy) return
-    setCopying(true)
-    try {
-      const { bytesBase64 } = await current.client.readFileBytes(doc.session.sessionId)
-      await current.openUntitledCopy({
-        format: doc.session.format,
-        name: doc.session.name,
-        bytesBase64,
-      })
-    } catch {
-      current.showToast({ message: t('homeActFailed'), tone: 'error' })
-    } finally {
-      setCopying(false)
-    }
-  }, [activeDoc, copying, t])
-
   // --- first run (spec 3.13) --------------------------------------------------------------
   // closed in this run even if saving fails; opens again when Help sets the field back to false
   const [firstRunClosed, setFirstRunClosed] = useState(false)
@@ -274,14 +231,6 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
   const askName = ask ? editorLabel(ask.kind, t) : ''
   return (
     <>
-      {showStrip && activeDoc && (
-        <ReadOnlyStrip
-          origin={sessionOrigin(activeDoc.session.sessionId)}
-          busy={copying}
-          onEditCopy={() => void editCopy()}
-          onClose={() => setStripClosedFor(activeDoc.session.sessionId)}
-        />
-      )}
       <TipLayer active={tipsActive} mode={mode} client={client} />
       {batch && <ReceiveScreen key={batch.id} batch={batch} host={host} onClose={closeBatch} />}
       {showFirstRun && <FirstRunOverlay onFinish={finishFirstRun} />}

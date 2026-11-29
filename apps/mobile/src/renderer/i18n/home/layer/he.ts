@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const he = {
+  homeRunSaveAsReceived: 'זהו קובץ שהתקבל. השמירה תיצור קובץ חדש.',
   homeRunEditorOffTitle: 'עורך {name} כבוי',
   homeRunEditorOffBody: 'הפעילו אותו כדי לפתוח את הקובץ הזה. אפשר לכבות אותו שוב בהגדרות.',
   homeRunEditorOffConfirm: 'הפעלה ופתיחה',
-  homeRunStripReceived: 'קובץ שהתקבל · לקריאה בלבד',
-  homeRunStripReadOnly: 'לקריאה בלבד',
-  homeRunStripCopy: 'עריכת עותק',
-  homeRunStripClose: 'סגירת ההודעה',
   homeRunReceiveTitle: 'קבצים שהתקבלו',
   homeRunReceiveCount: '{count} קבצים',
   homeRunReceiveClose: 'סגירת הקבצים שהתקבלו',

@@ -362,8 +362,8 @@ pub fn write_back_to_original(
     Ok(SheetsOriginalWritten { ok: true, size })
 }
 
-/// Saves the workbook at `raw_path` as a new document the person places in
-/// the system save dialog (`suggested_name`: `.xlsx` or `.xlsm`). The new
+/// Saves the workbook or CSV at `raw_path` as a new document the person places in
+/// the system save dialog. The new
 /// document becomes the active session (keeping the old one's password
 /// mark); the old original is not written.
 pub fn save_as_new_document(
@@ -376,7 +376,7 @@ pub fn save_as_new_document(
 ) -> MobileResult<MobileDocSession> {
     workspace.resolve(raw_path)?;
     let format = MobileDocFormat::from_name(suggested_name);
-    if !matches!(format, MobileDocFormat::Xlsx | MobileDocFormat::Xlsm) {
+    if !matches!(format, MobileDocFormat::Xlsx | MobileDocFormat::Xlsm | MobileDocFormat::Csv) {
         return Err(MobileError::with_detail(
             MobileErrorCode::InvalidArgument,
             "mobile.sheets.saveAsFormat",

@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const en = {
+  homeRunSaveAsReceived: 'This is a received file. Saving will create a new file.',
   homeRunEditorOffTitle: 'The {name} editor is turned off',
   homeRunEditorOffBody: 'Turn it on to open this file. You can turn it off again in Settings.',
   homeRunEditorOffConfirm: 'Turn on and open',
-  homeRunStripReceived: 'Received file · Read-only',
-  homeRunStripReadOnly: 'Read-only',
-  homeRunStripCopy: 'Edit a copy',
-  homeRunStripClose: 'Close notice',
   homeRunReceiveTitle: 'Received files',
   homeRunReceiveCount: '{count} files',
   homeRunReceiveClose: 'Close received files',

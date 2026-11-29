@@ -1,14 +1,12 @@
 import type { zh } from './zh'
 
 export const nl = {
+  homeRunSaveAsReceived:
+    'Dit is een ontvangen bestand. Bij opslaan wordt een nieuw bestand gemaakt.',
   homeRunEditorOffTitle: 'De editor {name} staat uit',
   homeRunEditorOffBody:
     'Zet hem aan om dit bestand te openen. In Instellingen kun je hem weer uitzetten.',
   homeRunEditorOffConfirm: 'Aanzetten en openen',
-  homeRunStripReceived: 'Ontvangen bestand · Alleen-lezen',
-  homeRunStripReadOnly: 'Alleen-lezen',
-  homeRunStripCopy: 'Kopie bewerken',
-  homeRunStripClose: 'Melding sluiten',
   homeRunReceiveTitle: 'Ontvangen bestanden',
   homeRunReceiveCount: '{count} bestanden',
   homeRunReceiveClose: 'Ontvangen bestanden sluiten',

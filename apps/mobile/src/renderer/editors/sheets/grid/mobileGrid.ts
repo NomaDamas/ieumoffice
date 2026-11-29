@@ -1,6 +1,7 @@
 import type { Lang } from '@genoffice/i18n'
 import { DeviceInputEventType } from '@univerjs/engine-render'
 import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
+import { disposeFormulaStreamHold } from '../../../../../../sheets/src/renderer/formula-stream-hold'
 import { setModuleLang } from '../../../../../../sheets/src/renderer/i18n/locale'
 import { applyUniverLocale } from '../../../../../../sheets/src/renderer/univer-locales'
 import type {
@@ -199,6 +200,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       disposeCompat()
       pcUniverSync.clearLazyState(lazyWorkbookRef.current)
       lazyWorkbookRef.current = null
+      disposeFormulaStreamHold(runtime)
       runtime.univer.dispose()
       element.remove()
       if (liveGrid === grid) liveGrid = null

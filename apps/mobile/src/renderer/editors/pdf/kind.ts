@@ -89,7 +89,7 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
       const release = () => void current.destroy().catch(() => {})
       return {
         // "protected, must not be changed": only a PDF whose permissions keep it read-only.
-        // A damaged or unwritable PDF is read-only through `editable: false` below.
+        // A damaged PDF is read-only through `editable: false` below.
         encrypted: reason === 'encrypted',
         noticeKey: model.failedPages.size > 0 && !model.damaged ? 'pdfViewPagesFailed' : null,
         // the switch did not go through: this PDF was never shown
@@ -105,7 +105,7 @@ export function createPdfEditorKind(deps: PdfKindDeps = {}): EditorKind {
                   current = next
                 },
               })
-          // read on every App render: a Save As of an unwritable PDF reloads a writable copy
+          // Read on every App render: after saving, the editor uses the reloaded PDF.
           Object.defineProperty(doc, 'editable', {
             get: () => current.readOnlyReason === null,
             enumerable: true,

@@ -108,7 +108,12 @@ afterEach(() => {
 async function harness(
   ext: string,
   bytes: Uint8Array,
-  options: { session?: Partial<MobileDocSession>; unlock?: boolean; untitled?: boolean } = {},
+  options: {
+    session?: Partial<MobileDocSession>
+    unlock?: boolean
+    untitled?: boolean
+    recoveryBytesBase64?: string
+  } = {},
   device = createSaveDevice({ convertedXlsx: bytes }),
 ): Promise<Harness> {
   const session = docSession(ext, options.session)
@@ -117,6 +122,7 @@ async function harness(
   const file = await openMobileWorkbook(device.client, sheetsSessions, {
     session,
     locale: 'ko',
+    recoveryBytesBase64: options.recoveryBytesBase64,
     ...(options.unlock
       ? {
           unlock: (copy) =>
@@ -433,14 +439,16 @@ describe('a .csv document asks every time', HEAVY, () => {
     expect(h.host.toasts).toEqual([])
   })
 
-  it('CSV on a read-only or share-in .csv: a CSV copy in a new file, no error', async () => {
+  it('CSV on a read-only or share-in .csv: saves a CSV and makes it the active file', async () => {
     for (const session of [{ writable: false }, { ephemeral: true }]) {
       asked.length = 0
       const h = await harness('csv', csv, { session })
       answers.csv = 'csv'
-      await h.actions.save!(h.doc(), false)
+      await expect(h.actions.save!(h.doc(), false)).resolves.toBe(true)
       expect(asked).toEqual(['csv'])
-      expect(h.device.copies.map((copy) => copy.name)).toEqual(['ledger.csv'])
+      expect(h.device.savedAs.map((copy) => copy.name)).toEqual(['ledger.csv'])
+      expect(h.host.sessions.at(-1)?.format).toBe('csv')
+      expect(h.device.savedAs[0]!.bytes[0]).toBe(0xef)
       expect(h.device.log).not.toContain('mobile_sheets_save_to_original')
       expect([...h.device.originals.get(DOC)!]).toEqual([...csv])
       expect(h.host.errors).toEqual([])
@@ -455,7 +463,7 @@ describe('a .csv document asks every time', HEAVY, () => {
       messageKey: 'mobile.fs.readOnly',
     })
     await h.actions.save!(h.doc(), false)
-    expect(h.device.copies.map((copy) => copy.name)).toEqual(['ledger.csv'])
+    expect(h.device.savedAs.map((copy) => copy.name)).toEqual(['ledger.csv'])
     expect(h.host.errors).toEqual([])
   })
 
@@ -591,6 +599,18 @@ describe('the recovery copy', HEAVY, () => {
     const h = await harness('xls', legacy, {}, createSaveDevice({ convertedXlsx: original }))
     await h.actions.writeRecovery!(h.doc())
     expect(h.device.recoveries[0]?.title).toBe('ledger.xlsx')
+  })
+
+  it('a CSV recovery uses its XLSX working bytes and saves as a new CSV', async () => {
+    const h = await harness('xlsx', original, {
+      session: { name: 'ledger.csv', writable: false },
+      untitled: true,
+      recoveryBytesBase64: Buffer.from(original).toString('base64'),
+    })
+    answers.csv = 'csv'
+    await expect(h.actions.save!(h.doc(), false)).resolves.toBe(true)
+    expect(h.device.savedAs[0]?.session).toMatchObject({ name: 'ledger.csv', format: 'csv' })
+    expect(h.device.log).not.toContain('mobile_sheets_save_to_original')
   })
 
   it('none for a workbook opened with a password', async () => {

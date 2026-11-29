@@ -185,7 +185,7 @@ export function createSaveDevice(options: SaveDeviceOptions = {}): SaveDevice {
             docKey: `saved-key-${saved}`,
             name,
             ext: name.slice(name.lastIndexOf('.') + 1),
-            format: name.endsWith('.xlsm') ? 'xlsm' : 'xlsx',
+            format: name.endsWith('.csv') ? 'csv' : name.endsWith('.xlsm') ? 'xlsm' : 'xlsx',
             writable: true,
             ephemeral: false,
             uriHint: name,

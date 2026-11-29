@@ -3,7 +3,6 @@
 // layer shows on its receive screen (spec 3.8).
 import { takeIncoming, type IncomingBatch } from '@genoffice/mobile-bridge/home'
 import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
-import { markSessionOrigin } from './homeRuntime'
 
 const batches: IncomingBatch[] = []
 const listeners = new Set<() => void>()
@@ -66,9 +65,6 @@ export async function takeIncomingDocument(client: MobileClient): Promise<Mobile
   } catch (err) {
     settleStartup('none')
     throw err
-  }
-  if (session && typeof session.sessionId === 'string') {
-    markSessionOrigin(session.sessionId, 'received')
   }
   settleStartup(session ? 'document' : 'none')
   return session

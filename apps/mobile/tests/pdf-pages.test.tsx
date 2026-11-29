@@ -586,9 +586,6 @@ describe('taking pages from another PDF', () => {
     expect(importBlockReason({ ...base, damaged: true, readOnlyReason: 'damaged' }, file)).toBe(
       'pdfPagesImportDamaged',
     )
-    expect(importBlockReason({ ...base, readOnlyReason: 'notWritable' }, file)).toBe(
-      'pdfPagesImportReadOnly',
-    )
     expect(importBlockReason(base, { writable: false, ephemeral: false })).toBe(
       'pdfPagesImportReadOnly',
     )
@@ -600,7 +597,7 @@ describe('taking pages from another PDF', () => {
     const { edit, writes } = await startDoc(await textPdf(['A']), {
       sessionOver: { writable: false },
     })
-    expect(edit.getModel().readOnlyReason).toBe('notWritable')
+    expect(edit.getModel().readOnlyReason).toBeNull()
     const save = vi.spyOn(edit.services, 'saveNow')
     const result = await runPdfImport({
       services: edit.services,

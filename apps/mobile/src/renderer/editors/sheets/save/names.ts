@@ -11,13 +11,15 @@ export function documentStem(name: string): string {
 /**
  * The recovery copy's title, the name a restored copy reopens under: the
  * document's own name for a workbook (`.xlsm` keeps its macros), `name.xlsx`
- * for a session converted from `.xls` or `.csv` (spec 2.5: it recovers as an
- * untitled `.xlsx`, whose first save is a Save As with that name).
+ * for a legacy `.xls` session. A CSV keeps its name even though the recovery
+ * bytes are an XLSX working copy, so Save can write CSV again.
  */
 export function recoveryTitle(
   document: Pick<MobileWorkbookDocument, 'name' | 'converted'>,
 ): string {
-  return document.converted ? `${documentStem(document.name)}.xlsx` : document.name
+  return document.converted && !/\.csv$/i.test(document.name)
+    ? `${documentStem(document.name)}.xlsx`
+    : document.name
 }
 
 export function odsCopyName(name: string): string {

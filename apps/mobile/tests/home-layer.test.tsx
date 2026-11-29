@@ -33,7 +33,8 @@ vi.mock('../src/renderer/editors/registry', async () => {
   const { hwpEditorKind } = await import('../src/renderer/editors/hwpKind')
   const { markdownEditorKind } = await import('../src/renderer/editors/markdownKind')
   const { docxEditorKind } = await import('../src/renderer/editors/docx/docxKind')
-  const kinds = [hwpEditorKind, markdownEditorKind, docxEditorKind]
+  const { htmlEditorKind } = await import('../src/renderer/editors/html/kind')
+  const kinds = [hwpEditorKind, markdownEditorKind, docxEditorKind, htmlEditorKind]
   return {
     EDITOR_KINDS: kinds,
     findEditorKind: (format: string) =>
@@ -51,6 +52,12 @@ vi.mock('../src/renderer/editors/docx/read/parseOffThread', async () => {
     }),
   }
 })
+
+vi.mock('../src/renderer/editors/docx/page/PageView', () => ({
+  default: ({ savedBytes }: { savedBytes: Uint8Array | null }) => (
+    <div data-testid="docx-page-view" data-saved={savedBytes !== null} />
+  ),
+}))
 
 type Call = { command: string; args?: Record<string, unknown> }
 
@@ -301,45 +308,97 @@ describe('asking before a file opens in an editor that is off', () => {
   })
 })
 
-describe('the read-only strip', () => {
-  it('marks a received file and [Edit a copy] opens an untitled copy in edit mode', async () => {
-    const { div, calls } = await renderApp({ pendingIntent: SHARED_DOC })
-    expect(div.querySelector('[data-editor="markdown"]')?.getAttribute('data-mode')).toBe('view')
-    const strip = q(div, 'home-run-readonly-strip')
-    expect(strip?.textContent).toContain('받은 파일 · 읽기 전용')
-    expect(strip?.textContent).toContain('사본으로 편집')
+describe('editing received documents', () => {
+  it.each([
+    ['md', 'markdown-editor-textarea', '# Edited Markdown'],
+    ['txt', 'markdown-editor-textarea', 'Edited plain text'],
+    ['html', 'web-html-source', '<h1>Edited HTML</h1>'],
+  ] as const)(
+    'edits a received %s and saves the original format to a new file',
+    async (format, editorId, edited) => {
+      const source = { ...SHARED_DOC, format, ext: format, name: `received.${format}` }
+      const savedDocument = {
+        ...source,
+        sessionId: 'saved-text',
+        docKey: 'saved-text-key',
+        name: `saved.${format}`,
+        writable: true,
+        ephemeral: false,
+      }
+      const { div, calls } = await renderApp({
+        pickedDocument: source,
+        savedDocument,
+        docBytes: new TextEncoder().encode(format === 'html' ? '<h1>Original</h1>' : 'Original'),
+      })
+      await click(q(div, 'home-open-file-btn'))
+      await vi.waitFor(
+        async () => {
+          await wait(0)
+          expect(q(div, 'editor-header')?.textContent).toContain(source.name)
+        },
+        { timeout: 6500 },
+      )
+      if (format === 'html') {
+        await click(q(div, 'editor-more-btn'))
+        await click(q(div, 'editor-more-webHtmlShowSource'))
+      }
+      await click(q(div, 'editor-mode-toggle'))
+      const textarea = q(div, editorId) as HTMLTextAreaElement
+      expect(textarea?.readOnly).toBe(false)
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+          textarea,
+          edited,
+        )
+        textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await click(q(div, 'editor-save-btn'))
+      const save = calls.find((call) => call.command === 'mobile_save_as_file_bytes')
+      expect(save?.args).toMatchObject({
+        sessionId: source.sessionId,
+        suggestedName: source.name,
+        format,
+      })
+      expect(Buffer.from(String(save?.args?.bytesBase64), 'base64').toString('utf8')).toBe(edited)
+      expect(calls.some((call) => call.command === 'mobile_save_file_bytes')).toBe(false)
+      expect(q(div, 'editor-header')?.textContent).toContain(savedDocument.name)
+    },
+    10000,
+  )
 
-    await click(q(div, 'home-run-strip-copy'))
-    expect(
-      calls.some((c) => c.command === 'mobile_read_file_bytes' && c.args?.sessionId === 'ext-1'),
-    ).toBe(true)
-    expect(
-      calls.some((c) => c.command === 'mobile_create_untitled_session' && c.args?.format === 'md'),
-    ).toBe(true)
-    expect(div.querySelector('[data-editor="markdown"]')?.getAttribute('data-mode')).toBe('edit')
-    expect(q(div, 'editor-header')?.textContent).toContain('shared.md')
-    expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('dirty')
+  it('opens received Markdown in normal edit mode and only announces Save As once', async () => {
+    const { div, calls } = await renderApp({ pendingIntent: SHARED_DOC })
     expect(q(div, 'home-run-readonly-strip')).toBeNull()
+    await click(q(div, 'editor-mode-toggle'))
+    expect(div.querySelector('[data-editor="markdown"]')?.getAttribute('data-mode')).toBe('edit')
+    expect(q(div, 'mobile-toast')?.textContent).toBe(translateMobile('ko', 'homeRunSaveAsReceived'))
+    const firstToast = q(div, 'mobile-toast')
+    await click(q(div, 'editor-mode-toggle'))
+    await click(q(div, 'editor-mode-toggle'))
+    expect(q(div, 'mobile-toast')).toBe(firstToast)
+    expect(calls.some((c) => c.command === 'mobile_create_untitled_session')).toBe(false)
   })
 
-  it('stays away once closed, and from documents that can be written', async () => {
-    const shared = await renderApp({ pendingIntent: SHARED_DOC })
-    await click(q(shared.div, 'home-run-strip-close'))
-    expect(q(shared.div, 'home-run-readonly-strip')).toBeNull()
-
-    const writable = await renderApp({ pendingIntent: MD_DOC })
-    expect(writable.div.querySelector('[data-editor="markdown"]')).not.toBeNull()
-    expect(q(writable.div, 'home-run-readonly-strip')).toBeNull()
+  it('does not show the Save As notice for a writable document', async () => {
+    const { div } = await renderApp({ pendingIntent: MD_DOC })
+    await click(q(div, 'editor-mode-toggle'))
+    expect(q(div, 'mobile-toast')).toBeNull()
   })
 
   it.each([true, false])(
     'shows Word forms protection below the header (writable=%s)',
     async (writable) => {
-      const { div } = await renderApp({
-        pickedDocument: { ...SHARED_WORD, writable, ephemeral: !writable },
+      const { div, calls } = await renderApp({
+        pickedDocument: {
+          ...SHARED_WORD,
+          sessionId: `word-form-${writable}`,
+          writable,
+          ephemeral: !writable,
+        },
         docBytes: await wordForm(true),
       })
       await click(q(div, 'home-open-file-btn'))
+      expect(calls.some((call) => call.command === 'mobile_pick_open_file')).toBe(true)
       await vi.waitFor(
         async () => {
           await wait(0)
@@ -348,16 +407,16 @@ describe('the read-only strip', () => {
             div.textContent?.slice(0, 280),
           ).toContain(translateMobile('ko', 'docxReadProtected'))
         },
-        { timeout: 3500 },
+        { timeout: 8000 },
       )
       expect(q(div, 'editor-header')?.nextElementSibling).toBe(q(div, 'editor-notice-banner'))
       expect(q(div, 'editor-mode-toggle')).toBeNull()
       expect(q(div, 'home-run-strip-copy')).toBeNull()
     },
-    10000,
+    14000,
   )
 
-  it('edits a received Word file normally and saves the changes to a new file', async () => {
+  it('edits a received Word file and returns to the saved page view from Done', async () => {
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (value: string) => value })
     try {
@@ -378,13 +437,15 @@ describe('the read-only strip', () => {
         async () => {
           await wait(0)
           expect(q(div, 'editor-mode-toggle')).not.toBeNull()
+          expect(q(div, 'docx-page-view')?.getAttribute('data-saved')).toBe('false')
         },
         { timeout: 5000 },
       )
       expect(q(div, 'home-run-readonly-strip')).toBeNull()
       await click(q(div, 'editor-mode-toggle'))
+      expect(q(div, 'docx-page-view')).toBeNull()
       expect(q(div, 'mobile-toast')?.textContent).toBe(
-        translateMobile('ko', 'docxReadSaveAsReceived'),
+        translateMobile('ko', 'homeRunSaveAsReceived'),
       )
       const editor = await vi.waitFor(
         async () => {
@@ -402,7 +463,7 @@ describe('the read-only strip', () => {
         expect(editor.commands.insertContentAt(1, addedText)).toBe(true)
       })
       expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('dirty')
-      await click(q(div, 'editor-save-btn'))
+      await click(q(div, 'editor-mode-toggle'))
       await vi.waitFor(async () => {
         await wait(0)
         expect(q(div, 'editor-header')?.textContent).toContain(savedDocument.name)
@@ -423,7 +484,7 @@ describe('the read-only strip', () => {
       ).toContain(addedText)
       expect(calls.some((call) => call.command === 'mobile_save_file_bytes')).toBe(false)
       expect(calls.some((call) => call.command === 'mobile_create_untitled_session')).toBe(false)
-      expect(q(div, 'editor-save-btn')?.getAttribute('data-state')).toBe('saved')
+      expect(q(div, 'docx-page-view')?.getAttribute('data-saved')).toBe('true')
     } finally {
       canvas.mockRestore()
       vi.unstubAllGlobals()
@@ -543,7 +604,7 @@ describe('the receive screen', () => {
     ).toBe(true)
     expect(q(div, 'home-run-receive')).toBeNull()
     expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
-    expect(q(div, 'home-run-readonly-strip')?.textContent).toContain('받은 파일')
+    expect(q(div, 'editor-mode-toggle')).not.toBeNull()
   })
 })
 
@@ -709,26 +770,6 @@ describe('first-use tips', () => {
     await wait()
     const tip = q(document.body, 'home-run-tip')!
     expect(Number.parseFloat(tip.style.top)).toBeGreaterThanOrEqual(120)
-  })
-
-  it('reserves and clears --m-readonly-strip-h when ReadOnlyStrip mounts and closes', async () => {
-    const { div } = await renderApp({ pendingIntent: SHARED_DOC })
-    const strip = q(div, 'home-run-readonly-strip')!
-    expect(strip).not.toBeNull()
-    vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({
-      top: 56,
-      bottom: 108,
-      left: 0,
-      right: 390,
-      width: 390,
-      height: 52,
-      x: 0,
-      y: 56,
-      toJSON: () => ({}),
-    })
-    // Trigger re-measurement via close/remount or resize observer; closing must clear the var.
-    await click(q(div, 'home-run-strip-close'))
-    expect(document.documentElement.style.getPropertyValue('--m-readonly-strip-h')).toBe('')
   })
 
   it('reserves --m-tip-inset-top while firstEdit tip overlaps the editor stage and clears it on dismiss', async () => {

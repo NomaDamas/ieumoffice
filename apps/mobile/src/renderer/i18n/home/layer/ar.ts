@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const ar = {
+  homeRunSaveAsReceived: 'هذا ملف مستلَم. عند الحفظ سيُنشأ ملف جديد.',
   homeRunEditorOffTitle: 'محرر {name} متوقف',
   homeRunEditorOffBody: 'شغّله لفتح هذا الملف. يمكنك إيقافه مرة أخرى من الإعدادات.',
   homeRunEditorOffConfirm: 'التشغيل والفتح',
-  homeRunStripReceived: 'ملف مستلم · للقراءة فقط',
-  homeRunStripReadOnly: 'للقراءة فقط',
-  homeRunStripCopy: 'تحرير نسخة',
-  homeRunStripClose: 'إغلاق التنبيه',
   homeRunReceiveTitle: 'الملفات المستلمة',
   homeRunReceiveCount: 'عدد الملفات: {count}',
   homeRunReceiveClose: 'إغلاق الملفات المستلمة',

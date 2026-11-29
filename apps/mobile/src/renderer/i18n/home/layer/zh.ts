@@ -1,12 +1,9 @@
 // Track T6 home strings, part "layer". zh defines the keys.
 export const zh = {
+  homeRunSaveAsReceived: '这是接收的文件，保存时会创建新文件。',
   homeRunEditorOffTitle: '{name}编辑器已停用',
   homeRunEditorOffBody: '启用后才能打开这个文件。之后可以随时在设置中再停用。',
   homeRunEditorOffConfirm: '启用并打开',
-  homeRunStripReceived: '收到的文件 · 只读',
-  homeRunStripReadOnly: '只读',
-  homeRunStripCopy: '编辑副本',
-  homeRunStripClose: '关闭提示',
   homeRunReceiveTitle: '收到的文件',
   homeRunReceiveCount: '{count} 个文件',
   homeRunReceiveClose: '关闭收到的文件',

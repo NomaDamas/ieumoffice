@@ -319,8 +319,8 @@ describe('the recovery copy', () => {
     expect([...device.files.keys()].filter((name) => name.endsWith('.xlsx'))).toEqual([before])
   })
 
-  it('an .xls or .csv session recovers as an untitled name.xlsx', () => {
-    expect(recoveryTitle({ name: 'list.csv', converted: true })).toBe('list.xlsx')
+  it('recovers legacy .xls as .xlsx and retains the CSV name for CSV Save As', () => {
+    expect(recoveryTitle({ name: 'list.csv', converted: true })).toBe('list.csv')
     expect(recoveryTitle({ name: 'old.xls', converted: true })).toBe('old.xlsx')
     expect(recoveryTitle({ name: 'tools.xlsm', converted: false })).toBe('tools.xlsm')
   })

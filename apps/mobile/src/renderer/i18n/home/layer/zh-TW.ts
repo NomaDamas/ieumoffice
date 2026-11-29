@@ -1,13 +1,10 @@
 import type { zh } from './zh'
 
 export const zhTW = {
+  homeRunSaveAsReceived: '這是接收的檔案，儲存時會建立新檔案。',
   homeRunEditorOffTitle: '{name}編輯器已停用',
   homeRunEditorOffBody: '啟用後才能開啟這個檔案。之後可以隨時在設定中再停用。',
   homeRunEditorOffConfirm: '啟用並開啟',
-  homeRunStripReceived: '收到的檔案 · 唯讀',
-  homeRunStripReadOnly: '唯讀',
-  homeRunStripCopy: '編輯副本',
-  homeRunStripClose: '關閉提示',
   homeRunReceiveTitle: '收到的檔案',
   homeRunReceiveCount: '{count} 個檔案',
   homeRunReceiveClose: '關閉收到的檔案',
