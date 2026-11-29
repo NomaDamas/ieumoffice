@@ -205,6 +205,11 @@
 - **Mermaid 그림에 바깥 글꼴 주소가 들어간다.** draw.io가 싣는 Mermaid 12의 기본 테마(redux)는 웹 글꼴을 쓴다. → 다리의 `mermaid.ts`는 지금 기본값이 웹 글꼴을 쓰면 버전 없이(Mermaid 11 기본값) 바꾼다. 세션이 글꼴 요청을 막더라도 파일 안에 바깥 주소가 남지 않게 하려는 것이다.
 - **`.vsdx`가 아닌 Visio 형식이 다른 변환 경로를 탄다.** draw.io의 가져오기는 파일 이름 끝으로 경로를 고르고, 옛 형식(`.vsd`·`.vdx`·`.vss` 등)은 다른 변환 경로로 보낸다. → 다리는 가져오기에 늘 `drawing.vsdx`라는 이름을 준다. 옛 형식은 뒷단이 처음부터 "열 수 없는 파일"로 거절한다.
 
+## 명령줄 MCP
+
+- **스킬 탐색 응답이 늦다.** 전체 연산 스키마를 먼저 만들면 스킬 목록만 읽는 요청도 문서 연산 카탈로그를 기다린다. `server/discover`와 스킬 리소스를 먼저 제공하고, 도구 목록 또는 도구 호출이 들어오면 스키마를 만든다. Windows 배포물의 표준 입출력 첫 탐색을 3초 기준으로 잰다.
+- **HTTP 도구 목록과 다른 요청이 겹치면 `Headers` 메서드가 사라진다.** 명령줄 문서 읽기에서 jsdom을 들이는 동안 전역 `Headers`를 잠시 대체하는 보호가 있다. 로컬 HTTP 서버는 이 보호 구간이 끝난 뒤 열고, 열려 있는 동안 네이티브 `Headers`를 사용한다. 포트 바인딩 실패는 그 시작 시도의 리소스만 정리한다.
+
 ## 에이전트 모드
 
 - **Claude의 권한 요청이 앱에 오지 않고 "This command requires approval"로 끝난다.** `--permission-prompts host`만으로는 표준 출력으로 오지 않는다. → `--permission-prompt-tool stdio`를 함께 준다. 그러면 `control_request`(`can_use_tool`)로 오고, `{ behavior: 'allow', updatedInput }` 또는 `{ behavior: 'deny', message }`로 답한다.

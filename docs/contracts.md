@@ -294,16 +294,20 @@ draw.io 다이어그램(`.drawio`, `.dio`, `.drawio.svg`, `.drawio.png`)을 읽�
 ## MCP 서버 (`ieumoffice mcp`)
 
 - 표준 입출력으로 같은 명령들을 도구로 내놓는다. `--http <포트>`를 주면 Streamable HTTP로 내놓는다(`--host`, `--token`).
+- 표준 입출력과 이 PC 주소의 HTTP `/mcp`에서 `2026-07-28` 리비전의 `server/discover`와 이전 리비전의 `initialize`를 모두 받는다. 새 HTTP 요청은 요청별 메타데이터를 보내고 세션 ID를 쓰지 않는다. 이전 HTTP는 세션을 열어 계속 쓴다. 다른 기기에서 접속하도록 연 HTTP에서는 이전 리비전을 쓴다.
+- MCP 스킬 확장(`io.modelcontextprotocol/skills`)을 지원하는 클라이언트는 서버에서 HWPX 편집(`ieumoffice-hwpx`)과 PPTX 만들기 및 확인(`ieumoffice-pptx`) 스킬을 찾을 수 있다. `skills/list`와 `skills/get`은 각 파일의 URI, SHA-256, UTF-8 바이트 수를 알려 준다. `resources/read`로 `skill://ieumoffice-hwpx/SKILL.md` 또는 `skill://ieumoffice-pptx/SKILL.md`의 본문을 읽는다. 확장을 지원하지 않는 클라이언트에서는 설치형 `ieumoffice` 스킬과 기존 MCP 도구를 쓴다. [MCP 스킬 확장 규격](https://modelcontextprotocol.io/extensions/skills/overview)
 - 등록 예: `claude mcp add --transport stdio ieumoffice -- ieumoffice mcp`. `ieumoffice mcp install <에이전트|all>`이 각 에이전트의 설정 파일에 `ieumoffice` 항목만 쓴다. 같은 이름의 항목이 다른 프로그램을 가리키면 `occupied`로 알리고 `--force` 없이는 건드리지 않는다.
 - 도구는 명령 동사마다 하나다(`docs_read`, `docs_apply`, `hwp_read`, `hwp_apply`, `diagram_read`, `diagram_apply`, `create_drawio`, `map_read`, `map_apply`, `map_create`, `sheet_apply`, `slides_render`, `convert`, `read_url`, `pdf_read`, `pdf_images`, `pdf_ai_read`, `pdf_translate`, `pdf_status`, `epub_translate`, `epub_status` 등). 매개변수는 명령의 옵션 목록에서 그대로 나온다(`allow-paid`는 `allow_paid`, `no-cover`는 `no_cover`). 두 표면이 어긋나지 않는다. `diagram_read`·`diagram_apply`·`convert`의 `page`는 다이어그램 쪽의 id나 이름(글자)이고, `create_drawio`의 `mermaid`는 Mermaid 글 그대로다.
 - `pdf_ai_read`·`pdf_translate`·`epub_translate`는 `yes`가 없으면 명령처럼 예상만 답한다. `yes`가 있으면 작업을 MCP 서버 프로세스 안에서 띄우고 바로 답한다(`detail.started: true`, `detail.estimate`). 진행, 멈춘 이유, `resetsAt`, 결과 파일 경로는 `pdf_status`(EPUB은 `epub_status`)의 `job`으로 본다. 이어하기는 같은 도구를 다시 부르면 된다.
 - 그 결과 파일은 작업이 끝날 때 쓴다. `partial: true`로 부른 작업은 멈출 때 끝난 부분만 반영해 쓴다. 위치 규칙은 명령어와 같고, 경로는 `job.outputs`로 알려 준다.
+- 새 HTTP 연결에서 시작한 작업을 같은 입력으로 조회하면 받을 수 있는 결과를 `job.output_urls`의 `[{ path, url }]`로도 알려 준다. 이 필드는 받을 수 있는 파일이 있을 때만 나온다. `job.outputs`의 경로와 작업 상태는 함께 돌려준다.
 - 서버가 끝나면 그 작업도 멈춘다(`last_error: "interrupted"`). 보관된 결과는 남는다.
 - 결과는 `--json`이 내는 것과 같은 객체다. 실패는 `isError`와 같은 `error` 이유로 온다.
 - 환경변수 `GENOFFICE_MCP_COMPACT_SCHEMAS`는 예전 철자를 유지한다. `--http`의 토큰은 `--token`, 없으면 `GENOFFICE_MCP_TOKEN`에서 읽고, 둘 다 없으면 인증 없이 받는다. 인증 없이 받는 것은 이 PC 주소(`127.0.0.1`, `localhost`, `::1`)에서 열 때뿐이다. 그 밖의 `--host`에 토큰이 없으면 서버를 열지 않고 종료 코드 1, `error: "invalid_argument"`로 끝난다. 에이전트 설정 폴더를 찾을 때의 홈 폴더는 `GENOFFICE_HOME`으로 바꿀 수 있다.
 - 안내 자료는 리소스로도 내놓는다(`ieumoffice://guide/docs`, `…/sheets`, `…/hwp`, `…/diagram`, `…/map`, `…/slides`, `…/slides/design`, `…/slides/spec`, `…/slides/templates`, 내장 템플릿마다 `…/slides/templates/<id>`).
 - 내장 디자인 템플릿은 `ieumoffice guide slides templates [<id>]`로 고른다. 목록의 `--json`은 `detail.templates`(`[{ id, name, scheme, description, fonts }]`, 정해진 순서), 템플릿 하나는 `detail`(`{ id, name, scheme, description, fonts, styleSheet }`)이다. 모르는 id는 종료 코드 1, `error: "invalid_argument"`, `detail.templates`에 쓸 수 있는 id 목록이다. MCP `guide` 도구는 세 번째 위치 인자 `name`으로 id를 받는다.
 - 디자인 템플릿 목록에는 기존 12종과 Design Diversity 기반 60종이 이 순서로 나온다. `ieumoffice guide slides spec`에는 기존 색 문자열과 함께 배경·도형·글자 그라디언트, 투명도, 점선, 회전, 자유형 경로, 그림자·광택 및 패턴을 받을 수 있는 입력 형식이 있다.
+- 새 HTTP에서 `deck_start`의 `dir`에 작업 이름을 보내면 `detail.deck`으로 작업 번호가 돌아온다. 연결을 다시 열어도 `deck_page`, `deck_build`, `deck_replace`의 `dir`에 이 번호를 써서 같은 작업을 이어간다. 서버의 인증 조건을 충족한 클라이언트는 이 번호로 작업에 접근할 수 있으므로 번호를 공개하지 않는다. `deck_build` 결과의 `output_url`은 다운로드하거나 `slides_render`, `slides_audit`, `slides_read`에 파일 인수로 넘긴다. 표준 입출력과 이전 HTTP에서는 `dir`에 폴더 경로를 쓴다.
 - 앱의 설정 → 연동 화면이 지금 설치본에 맞는 등록 예시를 보여 준다.
 
 ## 앱 안 MCP 서버
@@ -331,7 +335,7 @@ draw.io 다이어그램(`.drawio`, `.dio`, `.drawio.svg`, `.drawio.png`)을 읽�
 
 ## 에이전트 스킬
 
-- 이름과 폴더는 `ieumoffice`다. 저장소의 `skills/ieumoffice/SKILL.md`가 원본이고, 앱의 설정 → 연동에서 고른 에이전트에 설치한다. 터미널에서는 `npx skills add pblsketch/ieumoffice`.
+- 파일로 설치하는 스킬의 이름과 폴더는 `ieumoffice`다. 저장소의 `skills/ieumoffice/SKILL.md`가 원본이고, 앱의 설정 → 연동에서 고른 에이전트에 설치한다. 터미널에서는 `npx skills add pblsketch/ieumoffice`.
 - 스킬 문서는 사용자의 에이전트 폴더로 복사되고, 문서의 `metadata.version`이 커졌을 때만 새것으로 바뀐다. 본문을 고치고 버전을 올리지 않으면 고친 내용이 아무에게도 닿지 않는다(검사 `npm run check:skill-version`).
 - 스킬과 도움말이 에이전트에게 알려 주는 명령은 모두 `ieumoffice`로 시작한다.
 - 설치 자리(결정 0095). 새로 설치하는 줄은 셋이다. Claude Code(`~/.claude/skills`, `CLAUDE_CONFIG_DIR`를 따름), 공용 폴더 `agents`(`~/.agents/skills`), Windsurf(`~/.codeium/windsurf/skills`). 공용 폴더는 Codex, Cursor, Gemini CLI, Copilot, OpenCode가 읽고, `~/.agents`나 그 다섯 도구의 폴더 중 하나가 있으면(`CODEX_HOME`, `XDG_CONFIG_HOME`를 따름) 보인다.
