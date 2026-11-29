@@ -195,11 +195,6 @@ pub async fn mobile_home_open_incoming_entry(
 }
 
 #[tauri::command]
-pub fn mobile_home_open_sample(state: Home<'_>, lang: String) -> MobileResult<MobileDocSession> {
-    state.open_sample(&lang).map_err(scrub)
-}
-
-#[tauri::command]
 pub async fn mobile_home_storage_usage(state: Home<'_>) -> MobileResult<StorageUsage> {
     blocking(state, |s| s.storage_usage()).await
 }

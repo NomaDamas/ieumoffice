@@ -17,7 +17,6 @@ export const nl = {
     'Dit bestand kan niet worden geopend. Het is misschien verplaatst of verwijderd.',
   homeEmptyText:
     'Je hebt nog geen documenten geopend. Bekijk het voorbeelddocument of open een bestand.',
-  homeEmptySample: 'Voorbeelddocument openen',
   homeEmptyCreate: 'Nieuw maken',
   homeCreateFab: 'Nieuw maken',
   homeCreateTitle: 'Nieuw maken',

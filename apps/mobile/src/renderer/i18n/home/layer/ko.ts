@@ -4,7 +4,6 @@ export const ko = {
   homeRunEditorOffTitle: '{name} 편집기가 꺼져 있어요',
   homeRunEditorOffBody: '켜면 이 파일을 열 수 있어요. 설정에서 언제든 다시 끌 수 있어요.',
   homeRunEditorOffConfirm: '켜고 열기',
-  homeRunStripSample: '예시 문서 · 읽기 전용',
   homeRunStripReceived: '받은 파일 · 읽기 전용',
   homeRunStripReadOnly: '읽기 전용',
   homeRunStripCopy: '사본으로 편집',

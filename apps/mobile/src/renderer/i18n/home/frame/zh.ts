@@ -14,7 +14,6 @@ export const zh = {
   homeListGroupEmpty: '这个分组里还没有文件。',
   homeListFavoriteLost: '无法打开这个文件。它可能已被移动或删除。',
   homeEmptyText: '还没有打开过文档。可以先看看示例文档，或打开一个文件。',
-  homeEmptySample: '打开示例文档',
   homeEmptyCreate: '新建',
   homeCreateFab: '新建',
   homeCreateTitle: '新建',

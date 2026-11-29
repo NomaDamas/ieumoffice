@@ -79,18 +79,15 @@ pub struct RestoreBackupResult {
     pub session: Option<MobileDocSession>,
 }
 
-/// Bytes of a session that has no document location (track T6): the bundled sample document,
-/// or a received file's copy in the app cache.
+/// A received file's copy in the app cache.
 #[derive(Debug, Clone)]
 pub(crate) enum LocalSource {
-    Bundled(&'static [u8]),
     CacheFile(PathBuf),
 }
 
 impl LocalSource {
     pub(crate) fn read(&self) -> MobileResult<Vec<u8>> {
         match self {
-            Self::Bundled(bytes) => Ok(bytes.to_vec()),
             Self::CacheFile(path) => std::fs::read(path).map_err(|e| {
                 MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.to_string())
             }),
@@ -100,16 +97,6 @@ impl LocalSource {
     /// Reads the source only if its byte length is at most `max_bytes`, avoiding unbounded RAM spikes.
     pub(crate) fn read_bounded(&self, max_bytes: usize) -> MobileResult<Vec<u8>> {
         match self {
-            Self::Bundled(bytes) => {
-                if bytes.len() > max_bytes {
-                    return Err(MobileError::with_detail(
-                        MobileErrorCode::InvalidArgument,
-                        "mobile.print.tooLarge",
-                        format!("file exceeds the {max_bytes}-byte limit"),
-                    ));
-                }
-                Ok(bytes.to_vec())
-            }
             Self::CacheFile(path) => {
                 let meta = std::fs::metadata(path).map_err(|e| {
                     MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.to_string())

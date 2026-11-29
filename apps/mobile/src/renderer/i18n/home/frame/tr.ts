@@ -16,7 +16,6 @@ export const tr = {
   homeListGroupEmpty: 'Bu grupta henüz dosya yok.',
   homeListFavoriteLost: 'Bu dosya açılamıyor. Taşınmış ya da silinmiş olabilir.',
   homeEmptyText: 'Henüz hiç belge açmadınız. Örnek belgeye göz atın ya da bir dosya açın.',
-  homeEmptySample: 'Örnek belgeyi aç',
   homeEmptyCreate: 'Yeni oluştur',
   homeCreateFab: 'Yeni oluştur',
   homeCreateTitle: 'Yeni oluştur',

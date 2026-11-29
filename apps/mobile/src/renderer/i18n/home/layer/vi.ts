@@ -4,7 +4,6 @@ export const vi = {
   homeRunEditorOffTitle: 'Trình soạn thảo {name} đang tắt',
   homeRunEditorOffBody: 'Hãy bật lên để mở tệp này. Bạn có thể tắt lại trong Cài đặt.',
   homeRunEditorOffConfirm: 'Bật và mở',
-  homeRunStripSample: 'Tài liệu mẫu · Chỉ đọc',
   homeRunStripReceived: 'Tệp đã nhận · Chỉ đọc',
   homeRunStripReadOnly: 'Chỉ đọc',
   homeRunStripCopy: 'Sửa bản sao',

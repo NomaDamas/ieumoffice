@@ -15,7 +15,6 @@ export const th = {
   homeListGroupEmpty: 'ยังไม่มีไฟล์ในกลุ่มนี้',
   homeListFavoriteLost: 'เปิดไฟล์นี้ไม่ได้ ไฟล์อาจถูกย้ายหรือลบไปแล้ว',
   homeEmptyText: 'ยังไม่ได้เปิดเอกสารใดเลย ลองดูเอกสารตัวอย่างหรือเปิดไฟล์',
-  homeEmptySample: 'เปิดเอกสารตัวอย่าง',
   homeEmptyCreate: 'สร้างใหม่',
   homeCreateFab: 'สร้างใหม่',
   homeCreateTitle: 'สร้างใหม่',

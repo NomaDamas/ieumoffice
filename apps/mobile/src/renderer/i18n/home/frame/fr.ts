@@ -17,7 +17,6 @@ export const fr = {
   homeListFavoriteLost: "Impossible d'ouvrir ce fichier. Il a peut-être été déplacé ou supprimé.",
   homeEmptyText:
     "Vous n'avez encore ouvert aucun document. Essayez le document d'exemple ou ouvrez un fichier.",
-  homeEmptySample: "Ouvrir le document d'exemple",
   homeEmptyCreate: 'Créer',
   homeCreateFab: 'Créer',
   homeCreateTitle: 'Créer',

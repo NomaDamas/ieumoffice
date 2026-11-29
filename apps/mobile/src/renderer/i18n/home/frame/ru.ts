@@ -15,7 +15,6 @@ export const ru = {
   homeListGroupEmpty: 'В этой группе пока нет файлов.',
   homeListFavoriteLost: 'Не удаётся открыть файл. Возможно, его переместили или удалили.',
   homeEmptyText: 'Вы ещё не открывали документы. Посмотрите пример или откройте файл.',
-  homeEmptySample: 'Открыть пример документа',
   homeEmptyCreate: 'Создать',
   homeCreateFab: 'Создать',
   homeCreateTitle: 'Создать',

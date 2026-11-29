@@ -16,7 +16,6 @@ export const ar = {
   homeListGroupEmpty: 'لا توجد ملفات في هذه المجموعة بعد.',
   homeListFavoriteLost: 'تعذّر فتح هذا الملف. ربما نُقل أو حُذف.',
   homeEmptyText: 'لم تفتح أي مستند بعد. جرّب المستند النموذجي أو افتح ملفًا.',
-  homeEmptySample: 'فتح المستند النموذجي',
   homeEmptyCreate: 'إنشاء جديد',
   homeCreateFab: 'إنشاء جديد',
   homeCreateTitle: 'إنشاء جديد',

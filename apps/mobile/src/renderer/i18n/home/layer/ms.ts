@@ -5,7 +5,6 @@ export const ms = {
   homeRunEditorOffBody:
     'Hidupkannya untuk membuka fail ini. Anda boleh mematikannya semula dalam Tetapan.',
   homeRunEditorOffConfirm: 'Hidupkan dan buka',
-  homeRunStripSample: 'Dokumen contoh · Baca sahaja',
   homeRunStripReceived: 'Fail diterima · Baca sahaja',
   homeRunStripReadOnly: 'Baca sahaja',
   homeRunStripCopy: 'Sunting salinan',

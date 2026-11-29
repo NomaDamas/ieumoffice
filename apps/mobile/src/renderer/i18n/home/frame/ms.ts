@@ -16,7 +16,6 @@ export const ms = {
   homeListGroupEmpty: 'Belum ada fail dalam kumpulan ini.',
   homeListFavoriteLost: 'Fail ini tidak dapat dibuka. Ia mungkin telah dialihkan atau dipadam.',
   homeEmptyText: 'Anda belum membuka sebarang dokumen. Cuba dokumen contoh atau buka fail.',
-  homeEmptySample: 'Buka dokumen contoh',
   homeEmptyCreate: 'Cipta baharu',
   homeCreateFab: 'Cipta baharu',
   homeCreateTitle: 'Cipta baharu',

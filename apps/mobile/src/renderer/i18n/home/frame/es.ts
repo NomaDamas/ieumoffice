@@ -17,7 +17,6 @@ export const es = {
   homeListFavoriteLost: 'No se puede abrir este archivo. Puede que se haya movido o eliminado.',
   homeEmptyText:
     'Aún no has abierto ningún documento. Prueba el documento de ejemplo o abre un archivo.',
-  homeEmptySample: 'Abrir el documento de ejemplo',
   homeEmptyCreate: 'Crear nuevo',
   homeCreateFab: 'Crear nuevo',
   homeCreateTitle: 'Crear nuevo',

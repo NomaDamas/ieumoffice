@@ -18,7 +18,6 @@ import {
   openFolderEntry,
   openIncomingEntry,
   openFavorite,
-  openSample,
   readFileRefBytes,
   recentMeta,
   renameFile,
@@ -194,12 +193,6 @@ const CASES: readonly Case[] = [
     run: (c) => openFavorite(c, 'k1'),
     command: 'mobile_home_open_favorite',
     args: { docKey: 'k1' },
-  },
-  {
-    name: 'openSample',
-    run: (c) => openSample(c, 'ko'),
-    command: 'mobile_home_open_sample',
-    args: { lang: 'ko' },
   },
   {
     name: 'storageUsage',

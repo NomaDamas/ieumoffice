@@ -15,7 +15,6 @@ export const he = {
   homeListGroupEmpty: 'אין עדיין קבצים בקבוצה הזו.',
   homeListFavoriteLost: 'לא ניתן לפתוח את הקובץ. ייתכן שהוא הועבר או נמחק.',
   homeEmptyText: 'עדיין לא פתחת אף מסמך. אפשר לנסות את מסמך הדוגמה או לפתוח קובץ.',
-  homeEmptySample: 'פתיחת מסמך הדוגמה',
   homeEmptyCreate: 'יצירת חדש',
   homeCreateFab: 'יצירת חדש',
   homeCreateTitle: 'יצירת חדש',

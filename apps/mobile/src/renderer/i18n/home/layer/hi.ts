@@ -5,7 +5,6 @@ export const hi = {
   homeRunEditorOffBody:
     'इस फ़ाइल को खोलने के लिए इसे चालू करें। आप इसे सेटिंग्स में फिर से बंद कर सकते हैं।',
   homeRunEditorOffConfirm: 'चालू करें और खोलें',
-  homeRunStripSample: 'नमूना दस्तावेज़ · केवल पढ़ने के लिए',
   homeRunStripReceived: 'प्राप्त फ़ाइल · केवल पढ़ने के लिए',
   homeRunStripReadOnly: 'केवल पढ़ने के लिए',
   homeRunStripCopy: 'प्रति संपादित करें',

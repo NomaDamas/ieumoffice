@@ -15,7 +15,6 @@ export const zhTW = {
   homeListGroupEmpty: '這個群組裡還沒有檔案。',
   homeListFavoriteLost: '無法開啟這個檔案。它可能已被移動或刪除。',
   homeEmptyText: '還沒有開啟過文件。可以先看看範例文件，或開啟一個檔案。',
-  homeEmptySample: '開啟範例文件',
   homeEmptyCreate: '新增',
   homeCreateFab: '新增',
   homeCreateTitle: '新增',

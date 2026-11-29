@@ -135,16 +135,6 @@ export function HomeFramePlusIcon(props: IconProps) {
   )
 }
 
-/** The sample document button: an open book. */
-export function HomeFrameSampleIcon(props: IconProps) {
-  return (
-    <SvgIcon {...props}>
-      <path d="M3 5.5A1.5 1.5 0 0 1 4.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H4.5A1.5 1.5 0 0 1 3 16z" />
-      <path d="M21 5.5A1.5 1.5 0 0 0 19.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5h5a1.5 1.5 0 0 0 1.5-1.5z" />
-    </SvgIcon>
-  )
-}
-
 /** Add folder action in the [+] create sheet. */
 export function HomeFrameFolderPlusIcon(props: IconProps) {
   return (

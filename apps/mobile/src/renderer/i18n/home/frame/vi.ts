@@ -15,7 +15,6 @@ export const vi = {
   homeListGroupEmpty: 'Chưa có tệp nào trong nhóm này.',
   homeListFavoriteLost: 'Không mở được tệp này. Có thể tệp đã bị di chuyển hoặc xóa.',
   homeEmptyText: 'Bạn chưa mở tài liệu nào. Hãy xem tài liệu mẫu hoặc mở một tệp.',
-  homeEmptySample: 'Mở tài liệu mẫu',
   homeEmptyCreate: 'Tạo mới',
   homeCreateFab: 'Tạo mới',
   homeCreateTitle: 'Tạo mới',

@@ -16,7 +16,6 @@ export const id = {
   homeListGroupEmpty: 'Belum ada file di grup ini.',
   homeListFavoriteLost: 'File ini tidak bisa dibuka. Mungkin sudah dipindahkan atau dihapus.',
   homeEmptyText: 'Anda belum membuka dokumen apa pun. Coba dokumen contoh atau buka sebuah file.',
-  homeEmptySample: 'Buka dokumen contoh',
   homeEmptyCreate: 'Buat baru',
   homeCreateFab: 'Buat baru',
   homeCreateTitle: 'Buat baru',

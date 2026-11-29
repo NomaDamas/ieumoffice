@@ -16,7 +16,6 @@ export const pl = {
   homeListFavoriteLost: 'Nie można otworzyć tego pliku. Mógł zostać przeniesiony lub usunięty.',
   homeEmptyText:
     'Nie otwarto jeszcze żadnego dokumentu. Zobacz dokument przykładowy albo otwórz plik.',
-  homeEmptySample: 'Otwórz dokument przykładowy',
   homeEmptyCreate: 'Utwórz nowy',
   homeCreateFab: 'Utwórz nowy',
   homeCreateTitle: 'Utwórz nowy',

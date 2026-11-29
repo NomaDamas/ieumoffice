@@ -17,7 +17,6 @@ export const cs = {
   homeListFavoriteLost: 'Tento soubor nelze otevřít. Mohl být přesunut nebo smazán.',
   homeEmptyText:
     'Zatím jste neotevřeli žádný dokument. Podívejte se na ukázkový dokument nebo otevřete soubor.',
-  homeEmptySample: 'Otevřít ukázkový dokument',
   homeEmptyCreate: 'Vytvořit nový',
   homeCreateFab: 'Vytvořit nový',
   homeCreateTitle: 'Vytvořit nový',

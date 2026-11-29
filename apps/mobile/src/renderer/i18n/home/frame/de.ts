@@ -18,7 +18,6 @@ export const de = {
     'Diese Datei lässt sich nicht öffnen. Sie wurde vielleicht verschoben oder gelöscht.',
   homeEmptyText:
     'Sie haben noch kein Dokument geöffnet. Sehen Sie sich das Beispieldokument an oder öffnen Sie eine Datei.',
-  homeEmptySample: 'Beispieldokument öffnen',
   homeEmptyCreate: 'Neu erstellen',
   homeCreateFab: 'Neu erstellen',
   homeCreateTitle: 'Neu erstellen',
