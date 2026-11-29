@@ -27,6 +27,12 @@ import { findEditorKind, openableExtensions } from '../src/renderer/editors/regi
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 
+vi.mock('../src/renderer/editors/docx/page/PageView', () => ({
+  default: ({ savedBytes }: { savedBytes: Uint8Array | null }) => (
+    <div data-testid="word-fake-pages">{savedBytes ? 'Saved pages' : 'Page surface'}</div>
+  ),
+}))
+
 const session: MobileDocSession = {
   sessionId: 'word',
   docKey: 'word-key',
@@ -317,6 +323,10 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   try {
     await render('view')
+    await wait(() => expect(container.textContent).toContain('Page surface'))
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-testid="view-tool-flowView"]')!.click(),
+    )
     await wait(() => expect(container.textContent).toContain('Reading surface'))
     expect(container.querySelector('[data-testid="editor-mode-toggle"]')).toBeNull()
     expect(slots.mount).not.toHaveBeenCalled()
@@ -325,6 +335,10 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
     await wait(() =>
       expect(container.querySelector('[data-testid="editor-mode-toggle"]')).not.toBeNull(),
     )
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-testid="view-tool-pageView"]')!.click(),
+    )
+    await wait(() => expect(container.textContent).toContain('Page surface'))
     await render('edit')
     await wait(() =>
       expect(container.querySelector('[data-testid="word-fake-toolbar"]')).not.toBeNull(),
@@ -354,12 +368,14 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
     await expect(doc.save?.(state, false)).resolves.toBe(true)
     expect(request.client.saveFileBytes).toHaveBeenCalledWith('word', 'AQID')
     await render('view')
-    expect(container.textContent).toContain('Editing surface')
+    await wait(() => expect(container.textContent).toContain('Saved pages'))
+    expect(container.querySelector('.m-docx-editor')?.hasAttribute('hidden')).toBe(true)
     expect(slots.handle.setEditable).toHaveBeenLastCalledWith(false)
   } finally {
     await act(async () => root.unmount())
     doc.dispose?.()
     container.remove()
+    localStorage.removeItem('ieum.mobile.hwpLayout')
     vi.unstubAllGlobals()
   }
   expect(cancel).toHaveBeenCalledOnce()
