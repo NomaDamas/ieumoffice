@@ -468,6 +468,7 @@ describe('empty state', () => {
     const props = await renderHome({ host: fake.host })
     expect(byTestId('home-empty')).not.toBeNull()
     expect(byTestId('home-empty-sample')).toBeNull()
+    expect(byTestId('home-empty')?.textContent).not.toContain('\uC608\uC2DC')
 
     click(byTestId('home-empty-open'))
     expect(props.onOpenFile).toHaveBeenCalledTimes(1)

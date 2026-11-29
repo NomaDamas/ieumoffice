@@ -14,7 +14,7 @@ export const ru = {
   homeListFavoritesEmpty: 'В избранном пока ничего нет. Добавить файл можно через его меню [⋯].',
   homeListGroupEmpty: 'В этой группе пока нет файлов.',
   homeListFavoriteLost: 'Не удаётся открыть файл. Возможно, его переместили или удалили.',
-  homeEmptyText: 'Вы ещё не открывали документы. Посмотрите пример или откройте файл.',
+  homeEmptyText: 'Вы ещё не открывали документы.',
   homeEmptyCreate: 'Создать',
   homeCreateFab: 'Создать',
   homeCreateTitle: 'Создать',

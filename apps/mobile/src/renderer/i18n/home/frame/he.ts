@@ -14,7 +14,7 @@ export const he = {
   homeListFavoritesEmpty: 'אין עדיין מועדפים. אפשר להוסיף קובץ למועדפים דרך התפריט [⋯] שלו.',
   homeListGroupEmpty: 'אין עדיין קבצים בקבוצה הזו.',
   homeListFavoriteLost: 'לא ניתן לפתוח את הקובץ. ייתכן שהוא הועבר או נמחק.',
-  homeEmptyText: 'עדיין לא פתחת אף מסמך. אפשר לנסות את מסמך הדוגמה או לפתוח קובץ.',
+  homeEmptyText: 'עדיין לא פתחת אף מסמך.',
   homeEmptyCreate: 'יצירת חדש',
   homeCreateFab: 'יצירת חדש',
   homeCreateTitle: 'יצירת חדש',

@@ -15,8 +15,7 @@ export const cs = {
     'Zatím nemáte žádné oblíbené. Soubor přidáte do oblíbených v jeho nabídce [⋯].',
   homeListGroupEmpty: 'V této skupině zatím nejsou žádné soubory.',
   homeListFavoriteLost: 'Tento soubor nelze otevřít. Mohl být přesunut nebo smazán.',
-  homeEmptyText:
-    'Zatím jste neotevřeli žádný dokument. Podívejte se na ukázkový dokument nebo otevřete soubor.',
+  homeEmptyText: 'Zatím jste neotevřeli žádný dokument.',
   homeEmptyCreate: 'Vytvořit nový',
   homeCreateFab: 'Vytvořit nový',
   homeCreateTitle: 'Vytvořit nový',

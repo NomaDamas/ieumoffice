@@ -15,8 +15,7 @@ export const hi = {
   homeListGroupEmpty: 'इस समूह में अभी कोई फ़ाइल नहीं है।',
   homeListFavoriteLost:
     'यह फ़ाइल नहीं खुल सकी। हो सकता है वह हटा दी गई हो या कहीं और ले जाई गई हो।',
-  homeEmptyText:
-    'आपने अभी तक कोई दस्तावेज़ नहीं खोला है। नमूना दस्तावेज़ देखें या कोई फ़ाइल खोलें।',
+  homeEmptyText: 'आपने अभी तक कोई दस्तावेज़ नहीं खोला है।',
   homeEmptyCreate: 'नया बनाएँ',
   homeCreateFab: 'नया बनाएँ',
   homeCreateTitle: 'नया बनाएँ',

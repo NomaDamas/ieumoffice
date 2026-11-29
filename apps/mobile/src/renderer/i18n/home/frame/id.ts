@@ -15,7 +15,7 @@ export const id = {
     'Belum ada favorit. Gunakan [⋯] pada file untuk menambahkannya ke favorit.',
   homeListGroupEmpty: 'Belum ada file di grup ini.',
   homeListFavoriteLost: 'File ini tidak bisa dibuka. Mungkin sudah dipindahkan atau dihapus.',
-  homeEmptyText: 'Anda belum membuka dokumen apa pun. Coba dokumen contoh atau buka sebuah file.',
+  homeEmptyText: 'Anda belum membuka dokumen apa pun.',
   homeEmptyCreate: 'Buat baru',
   homeCreateFab: 'Buat baru',
   homeCreateTitle: 'Buat baru',

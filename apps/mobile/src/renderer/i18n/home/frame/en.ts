@@ -14,7 +14,7 @@ export const en = {
   homeListFavoritesEmpty: "No favorites yet. Use a file's [⋯] to add it to favorites.",
   homeListGroupEmpty: 'No files in this group yet.',
   homeListFavoriteLost: "This file can't be opened. It may have been moved or deleted.",
-  homeEmptyText: "You haven't opened any documents yet. Try the sample document or open a file.",
+  homeEmptyText: "You haven't opened any documents yet.",
   homeEmptyCreate: 'Create new',
   homeCreateFab: 'Create new',
   homeCreateTitle: 'Create new',
