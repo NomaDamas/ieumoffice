@@ -2,6 +2,7 @@
 // tracks change only their own file.
 import type { Plugin } from 'vite'
 import { aiBuild } from './ai'
+import { docxBuild } from './docx'
 import { homeBuild } from './home'
 import { pdfBuild } from './pdf'
 import { pdfToolsBuild } from './pdfTools'
@@ -18,6 +19,7 @@ const TRACKS: readonly TrackBuild[] = [
   readersBuild,
   homeBuild,
   aiBuild,
+  docxBuild,
 ]
 
 export const trackPlugins: Plugin[] = TRACKS.flatMap((track) => [...(track.plugins ?? [])])

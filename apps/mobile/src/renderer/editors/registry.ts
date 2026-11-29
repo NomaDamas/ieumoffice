@@ -1,5 +1,6 @@
 import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
 import type { EditorKind } from './editorKind'
+import { docxEditorKinds } from './docx'
 import { htmlEditorKinds } from './html'
 import { hwpEditorKind } from './hwpKind'
 import { markdownEditorKind } from './markdownKind'
@@ -26,6 +27,9 @@ export const EDITOR_KINDS: readonly EditorKind[] = [
 
   // T5 readers(epub, pptx)
   ...readersEditorKinds,
+
+  // Word (docx)
+  ...docxEditorKinds,
 ]
 
 /** The first kind that opens `format`, or null when no kind does. */
