@@ -1,54 +1,9 @@
-import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { parseDocx } from '@genoffice/docx-engine'
-import type { DocxEditorHandle } from '../contract'
-import { mountDocxEditor } from './index'
+import { describe, expect, it, vi } from 'vitest'
+import { docxEditorFixtures, useDocxEditorFixtures } from './helpers/docxEditorFixtures'
 
-const fixtures = resolve(__dirname, '../../../../../../docs/tests/pagination-corpus/docx')
-const mounted: Array<{ editor: DocxEditorHandle; element: HTMLElement }> = []
-
-beforeAll(() => {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-  if (!globalThis.CSS?.escape) {
-    vi.stubGlobal('CSS', {
-      escape: (value: string) =>
-        value.replace(/[^a-z0-9_-]/gi, (ch) => `\\${ch.codePointAt(0)!.toString(16)} `),
-    })
-  }
-  if (!Range.prototype.getClientRects) {
-    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
-    Range.prototype.getBoundingClientRect = () => new DOMRect()
-  }
-})
-
-afterAll(() => {
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-})
-
-afterEach(() => {
-  for (const { editor, element } of mounted.splice(0)) {
-    editor.destroy()
-    element.remove()
-  }
-})
-
-async function open(file = '01-simple-english.docx', editable = true) {
-  const originalBytes = new Uint8Array(await readFile(resolve(fixtures, file)))
-  const parsed = await parseDocx(originalBytes)
-  const element = document.createElement('div')
-  document.body.append(element)
-  const editor = await mountDocxEditor({
-    container: element,
-    parsed,
-    originalBytes,
-    editable,
-    theme: 'light',
-    lang: 'en',
-  })
-  mounted.push({ editor, element })
-  return { editor, element, parsed }
+const openFixture = useDocxEditorFixtures()
+function open(file = '01-simple-english.docx', editable = true) {
+  return openFixture(docxEditorFixtures + file, editable)
 }
 
 describe('mobile Word flow editor', () => {
