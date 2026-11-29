@@ -48,4 +48,5 @@ export const ko = {
   homeActRemoved: '목록에서 뺐습니다.',
   homeActDeleted: '{count}개를 지웠습니다.',
   homeActDeletePartial: '{deleted}개를 지웠고 {failed}개는 지우지 못했습니다.',
+  homeActDeleteAtSource: '원본은 파일을 보낸 앱이나 파일 관리자에서 지워 주세요.',
 } as const satisfies Record<keyof typeof zh, string>

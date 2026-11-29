@@ -48,4 +48,6 @@ export const cs = {
   homeActRemoved: 'Odebráno ze seznamu.',
   homeActDeleted: 'Smazáno: {count}.',
   homeActDeletePartial: 'Smazáno: {deleted}; nepodařilo se smazat: {failed}.',
+  homeActDeleteAtSource:
+    'Původní soubor smažte v aplikaci, která ho odeslala, nebo ve správci souborů.',
 } as const satisfies Record<keyof typeof zh, string>

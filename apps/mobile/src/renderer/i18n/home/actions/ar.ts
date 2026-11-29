@@ -48,4 +48,5 @@ export const ar = {
   homeActRemoved: 'تمت الإزالة من القائمة.',
   homeActDeleted: 'تم حذف {count}.',
   homeActDeletePartial: 'تم حذف {deleted}، وتعذّر حذف {failed}.',
+  homeActDeleteAtSource: 'احذف الملف الأصلي من التطبيق الذي أرسله أو من مدير الملفات.',
 } as const satisfies Record<keyof typeof zh, string>

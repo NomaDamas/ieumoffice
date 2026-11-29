@@ -43,17 +43,22 @@ export function ReceiveScreen({ batch, host, onClose }: ReceiveScreenProps) {
   const link = usePdfToolsLink()
   const [flowStart, setFlowStart] = useState<PdfToolStart | null>(null)
   const [busy, setBusy] = useState(false)
+  const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(() => new Set())
   const headingRef = useRef<HTMLHeadingElement | null>(null)
 
   const items = useMemo(
-    () => batch.entries.map((entry) => incomingFileItem(batch.id, entry)),
-    [batch],
+    () =>
+      batch.entries
+        .map((entry) => incomingFileItem(batch.id, entry))
+        .filter((item) => !removedKeys.has(item.key)),
+    [batch, removedKeys],
   )
   const selection = useHomeSelection(items)
   const actions = useHomeFileActions({
     listKind: 'incoming',
     host,
-    onChanged: () => {},
+    onRemoveIncoming: (rows) =>
+      setRemovedKeys((previous) => new Set([...previous, ...rows.map((row) => row.key)])),
     onOpenPdfTool: setFlowStart,
     onStartSelect: (item) => selection.start(item.key),
     onSelectionDone: selection.clear,
@@ -153,7 +158,7 @@ export function ReceiveScreen({ batch, host, onClose }: ReceiveScreenProps) {
             </button>
           </div>
         )}
-        {!anyOpens && !toolOffered && (
+        {items.length > 0 && !anyOpens && !toolOffered && (
           <p className="mobile-muted" role="status" data-testid="home-run-receive-not-openable">
             {t('formatNotOpenable')}
           </p>

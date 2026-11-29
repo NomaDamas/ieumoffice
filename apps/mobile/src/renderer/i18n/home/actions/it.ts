@@ -49,4 +49,5 @@ export const it = {
   homeActRemoved: 'Rimosso dall’elenco.',
   homeActDeleted: '{count} eliminati.',
   homeActDeletePartial: '{deleted} eliminati; non è stato possibile eliminarne {failed}.',
+  homeActDeleteAtSource: 'Elimina il file originale nell’app di origine o nel gestore file.',
 } as const satisfies Record<keyof typeof zh, string>

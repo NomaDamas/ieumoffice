@@ -48,4 +48,5 @@ export const en = {
   homeActRemoved: 'Removed from the list.',
   homeActDeleted: 'Deleted {count}.',
   homeActDeletePartial: 'Deleted {deleted}; {failed} could not be deleted.',
+  homeActDeleteAtSource: 'Delete the original in the source app or file manager.',
 } as const satisfies Record<keyof typeof zh, string>

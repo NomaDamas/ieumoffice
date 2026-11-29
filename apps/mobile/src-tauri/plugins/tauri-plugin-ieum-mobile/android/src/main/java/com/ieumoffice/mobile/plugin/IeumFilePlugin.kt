@@ -343,11 +343,13 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val flags = intent.flags
         val writable = (flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
         val persistable = (flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
+        var persisted = false
         if (persistable) {
             try {
                 val mask = Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     if (writable) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
                 activity.contentResolver.takePersistableUriPermission(uri, mask)
+                persisted = true
             } catch (_: SecurityException) {
                 // Fall back to ephemeral read-only session.
             }
@@ -355,8 +357,8 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val payload = JSObject().apply {
             put("uri", uri.toString())
             put("name", queryDisplayName(uri))
-            put("writable", writable && persistable)
-            put("ephemeral", !persistable)
+            put("writable", writable && persisted)
+            put("ephemeral", !persisted)
         }
         pendingIntents.add(payload)
         if (notifyWebView) notifyIncomingDocument()
@@ -763,12 +765,26 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(UriArgs::class.java)
         workExecutor.execute {
             try {
-                val doc = resolveHomeDoc(invoke, Uri.parse(args.uri)) ?: return@execute
-                if ((doc.flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) == 0) {
+                val uri = Uri.parse(args.uri)
+                val flags = if (DocumentsContract.isTreeUri(uri)) {
+                    resolveHomeDoc(invoke, uri)?.flags ?: return@execute
+                } else {
+                    val grant = activity.contentResolver.persistedUriPermissions
+                        .firstOrNull { it.uri == uri && it.isReadPermission && it.isWritePermission }
+                    if (grant == null || !DocumentsContract.isDocumentUri(activity, uri)) {
+                        invoke.reject("NOT_SUPPORTED: no write grant for a SAF document")
+                        return@execute
+                    }
+                    queryDocumentFlags(uri) ?: run {
+                        invoke.reject("NOT_FOUND: document missing")
+                        return@execute
+                    }
+                }
+                if ((flags and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) == 0) {
                     invoke.reject("NOT_SUPPORTED: provider cannot delete this document")
                     return@execute
                 }
-                if (!DocumentsContract.deleteDocument(activity.contentResolver, doc.uri)) {
+                if (!DocumentsContract.deleteDocument(activity.contentResolver, uri)) {
                     invoke.reject("NOT_SUPPORTED: provider refused to delete the document")
                     return@execute
                 }

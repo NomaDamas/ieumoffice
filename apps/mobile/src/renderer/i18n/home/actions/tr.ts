@@ -49,4 +49,5 @@ export const tr = {
   homeActRemoved: 'Listeden çıkarıldı.',
   homeActDeleted: '{count} silindi.',
   homeActDeletePartial: '{deleted} silindi; {failed} silinemedi.',
+  homeActDeleteAtSource: 'Orijinal dosyayı kaynak uygulamadan veya dosya yöneticisinden silin.',
 } as const satisfies Record<keyof typeof zh, string>

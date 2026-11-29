@@ -49,4 +49,5 @@ export const ru = {
   homeActRemoved: 'Убрано из списка.',
   homeActDeleted: 'Удалено: {count}.',
   homeActDeletePartial: 'Удалено: {deleted}; не удалось удалить: {failed}.',
+  homeActDeleteAtSource: 'Удалите исходный файл в приложении-источнике или в файловом менеджере.',
 } as const satisfies Record<keyof typeof zh, string>

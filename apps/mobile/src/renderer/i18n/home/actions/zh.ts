@@ -47,4 +47,5 @@ export const zh = {
   homeActRemoved: '已从列表中移除。',
   homeActDeleted: '已删除 {count} 个。',
   homeActDeletePartial: '已删除 {deleted} 个，{failed} 个未能删除。',
+  homeActDeleteAtSource: '请在来源应用或文件管理器中删除原文件。',
 } as const

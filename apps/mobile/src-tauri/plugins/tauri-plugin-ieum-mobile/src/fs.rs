@@ -283,8 +283,8 @@ pub trait NativeFileBridge: Send + Sync {
     /// are, and returns the copy's location. Same refusals as `rename_document`; on
     /// `NameTaken` the caller picks another name.
     fn copy_document(&self, uri: &str, new_name: &str) -> Result<String, NativeHomeError>;
-    /// Deletes a document under a linked folder (Android: permanently through SAF; iOS: moves
-    /// it to the Files trash). Same refusals as `rename_document` (no name checks).
+    /// Deletes a document with a writable SAF document or tree grant on Android.
+    /// On iOS, moves a document under a linked folder to the Files trash.
     fn delete_document(&self, uri: &str) -> Result<(), NativeHomeError>;
     /// Opens the OS share sheet with every file as it is (no conversion). Each item is a
     /// document location the app holds a grant for, or an absolute path inside the app cache
@@ -1125,7 +1125,19 @@ impl NativeFileBridge for HostFileBridge {
 
     fn delete_document(&self, uri: &str) -> Result<(), NativeHomeError> {
         let mut guard = self.state.lock().unwrap();
-        guard.check_home_doc(uri)?;
+        if guard.tree_of(uri).is_some() {
+            guard.check_home_doc(uri)?;
+        } else {
+            let file = guard.files.get(uri).ok_or_else(|| {
+                NativeHomeError::new(NativeHomeErrorKind::NotFound, "unknown document")
+            })?;
+            if !file.writable || file.ephemeral || guard.revoked_uris.get(uri) == Some(&true) {
+                return Err(NativeHomeError::new(
+                    NativeHomeErrorKind::NotSupportedHere,
+                    "no persistent write grant",
+                ));
+            }
+        }
         guard.files.remove(uri);
         guard.file_meta.remove(uri);
         Ok(())

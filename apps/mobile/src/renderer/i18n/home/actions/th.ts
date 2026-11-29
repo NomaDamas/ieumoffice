@@ -48,4 +48,5 @@ export const th = {
   homeActRemoved: 'นำออกจากรายการแล้ว',
   homeActDeleted: 'ลบแล้ว {count} รายการ',
   homeActDeletePartial: 'ลบแล้ว {deleted} รายการ ลบไม่ได้ {failed} รายการ',
+  homeActDeleteAtSource: 'ลบไฟล์ต้นฉบับในแอปต้นทางหรือตัวจัดการไฟล์',
 } as const satisfies Record<keyof typeof zh, string>

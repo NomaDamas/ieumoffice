@@ -451,6 +451,66 @@ describe('rename', () => {
 })
 
 describe('delete', () => {
+  it('shows a short source-app notice when the delete is refused', async () => {
+    const fake = fakeHost({
+      mobile_home_delete: () => ({
+        deleted: [],
+        failed: [{ fileRef: recentRef('shared'), messageKey: 'mobile.home.deleteAtSource' }],
+      }),
+    })
+    const item = recentItem('shared', 'shared.md')
+    render(<Harness fake={fake} listKind="recent" items={[item]} />)
+    click(byTestId(`home-file-row-more-${item.key}`))
+    click(byTestId('home-act-menu-delete'))
+    await flush()
+    click(byTestId('home-act-confirm-ok'))
+    await flush()
+    expect(fake.showToast.mock.lastCall?.[0]).toMatchObject({
+      message: '원본은 파일을 보낸 앱이나 파일 관리자에서 지워 주세요.',
+      action: { label: '목록에서 빼기' },
+    })
+  })
+
+  it('offers to remove only recent files whose original could not be deleted', async () => {
+    const fake = fakeHost({
+      mobile_home_delete: () => ({
+        deleted: [recentRef('deleted')],
+        failed: [
+          { fileRef: recentRef('read-only'), messageKey: 'mobile.home.deleteAtSource' },
+          { fileRef: recentRef('error'), messageKey: 'mobile.home.failed' },
+        ],
+      }),
+    })
+    const items = ['deleted', 'read-only', 'error'].map((id) => recentItem(id, `${id}.md`))
+    let runBulk: ((action: HomeBulkAction, list: readonly HomeFileItem[]) => void) | null = null
+    render(
+      <Harness
+        fake={fake}
+        listKind="recent"
+        items={items}
+        expose={(api) => {
+          runBulk = api.runBulk
+        }}
+      />,
+    )
+
+    act(() => runBulk?.('delete', items))
+    await flush()
+    click(byTestId('home-act-confirm-ok'))
+    await flush()
+    const notice = fake.showToast.mock.lastCall?.[0]
+    expect(notice).toMatchObject({
+      tone: 'error',
+      message: expect.stringContaining('원본은 파일을 보낸 앱이나 파일 관리자에서 지워 주세요.'),
+      action: { label: expect.any(String) },
+    })
+    expect(fake.removeRecentDoc).not.toHaveBeenCalled()
+    act(() => notice.action.onPress())
+    await flush()
+    expect(fake.removeRecentDoc.mock.calls).toEqual([['read-only']])
+    expect(fake.refreshHome).toHaveBeenCalledTimes(2)
+  })
+
   for (const [platform, wording] of [
     ['android', '되돌릴 수 없습니다'],
     ['ios', '휴지통'],

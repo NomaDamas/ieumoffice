@@ -48,4 +48,5 @@ export const hi = {
   homeActRemoved: 'सूची से हटा दिया गया।',
   homeActDeleted: '{count} मिटाई गईं।',
   homeActDeletePartial: '{deleted} मिटाई गईं; {failed} नहीं मिटाई जा सकीं।',
+  homeActDeleteAtSource: 'मूल फ़ाइल को स्रोत ऐप या फ़ाइल मैनेजर में मिटाएँ।',
 } as const satisfies Record<keyof typeof zh, string>

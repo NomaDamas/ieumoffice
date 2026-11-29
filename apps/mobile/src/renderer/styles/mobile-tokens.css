@@ -2023,6 +2023,10 @@ input:focus-visible {
 }
 
 /* Toast action (undo etc.). */
+.mobile-toast:has(.mobile-toast-action) {
+  width: max-content;
+}
+
 .mobile-toast-text {
   min-width: 0;
 }
