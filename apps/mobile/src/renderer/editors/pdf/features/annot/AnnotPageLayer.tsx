@@ -196,8 +196,11 @@ export function AnnotPageLayer(props: AnnotPageLayerProps) {
     const g = gestureRef.current
     if (!g || g.pointerId !== e.pointerId) return
     gestureRef.current = null
-    if (e.defaultPrevented) return
     const current = latest.current
+    if (e.defaultPrevented) {
+      current.onSelect(pageIndex, null, false)
+      return
+    }
     if (g.selecting) {
       const list = current.runs
       const [x, y] = toPdf(e)

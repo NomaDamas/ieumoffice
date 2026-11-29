@@ -178,6 +178,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
         return
       const page = target.closest<HTMLElement>('.m-pdf-page[data-rendered="true"]')
       if (!page) return
+      if (current.current && target.closest('.m-pdf-annot-surface[data-mode="select"]')) clear()
       const pageIndex = Number(page.dataset.page)
       const p: Press = {
         id: event.pointerId,

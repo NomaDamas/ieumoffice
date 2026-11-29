@@ -637,6 +637,34 @@ describe('annot feature in the frame', () => {
     expect(q(host, 'pdf-annot-pen-0')).toBeNull()
   })
 
+  it('replaces the highlighter drag range with the long-press menu and back', async () => {
+    const { doc } = await startDoc(await textPdf(['Hello world']))
+    const host = mountWorkspace(doc)
+    const { surface, scale } = await openTool(host)
+    const page = surface.closest<HTMLElement>('.m-pdf-page')!
+    const scroll = q(host, 'pdf-scroll')!
+    page.getBoundingClientRect = () => new DOMRect(0, 0, 400 * scale, 500 * scale)
+    scroll.getBoundingClientRect = page.getBoundingClientRect
+    const y = (500 - 404) * scale
+    const drag = () => {
+      touch(surface, 'pointerdown', 45 * scale, y)
+      touch(surface, 'pointermove', 120 * scale, y)
+      touch(surface, 'pointerup', 120 * scale, y)
+    }
+    await settle(() => {
+      drag()
+      return q(host, 'pdf-annot-selection') !== null
+    })
+    touch(surface, 'pointerdown', 90 * scale, y)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 500)))
+    touch(surface, 'pointerup', 90 * scale, y)
+    await settle(() => q(host, 'pdf-selection-menu') !== null)
+    expect(q(host, 'pdf-annot-selection')).toBeNull()
+    drag()
+    expect(q(host, 'pdf-annot-selection')).not.toBeNull()
+    expect(q(host, 'pdf-selection-menu')).toBeNull()
+  })
+
   it('taps a saved highlight to recolor it (new + delete old) or delete it', async () => {
     const { doc, edit } = await startSavedDoc([
       { op: 'addMarkup', markup: { pageIndex: 0, type: 'highlight', color: YELLOW, quads: QUADS } },
