@@ -15,6 +15,7 @@ import type { MobileStringKey } from '../../../i18n/strings'
 import type { EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { PdfEngine } from '../engine'
 import type { PageGeom, PdfOpenedDocument, PdfPageOverlayContext, PdfViewerHandle } from '../view'
+import type { PdfSelectionAction } from '../view/textSelectionModel'
 
 export type { EditSnapshot, Op, OpContext, PlanResult, StaticFormFillRecord }
 
@@ -146,6 +147,8 @@ export interface PdfFeatureChrome {
   readonly renderPageOverlay?: (page: PdfFeaturePage) => ReactNode
   /** PDF.js annotation mode of the page bitmaps (form: `AnnotationMode.ENABLE_FORMS`). */
   readonly annotationMode?: number
+  readonly blocksTextSelection?: boolean
+  readonly textSelectionActions?: readonly PdfSelectionAction[]
 }
 
 /** A feature slot. `useFeature` is a React hook called on every Workspace render. */

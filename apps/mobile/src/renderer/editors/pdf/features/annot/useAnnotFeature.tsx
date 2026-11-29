@@ -182,41 +182,46 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   /** Recolor and add in one step, carrying saved markups' /Subj over (PC paintMarkups). */
   const paint = useCallback(
     async (color: Rgb, recolor: readonly MarkupMatch[], add: Parameters<typeof paintOps>[2]) => {
+      const source = services.getModel()
       const saved = savedOf(recolor)
       const subjects =
         saved.length > 0
-          ? await readSubjects(services.getModel().originalBytes, saved)
+          ? await readSubjects(source.originalBytes, saved)
           : new Map<number, string>()
+      if (source !== services.getModel()) return
       dispatch(paintOps(color, recolor, add, subjects))
     },
     [dispatch, services],
   )
 
-  const selectionMap = (sel: Selection) => new Map([[sel.pageIndex, sel.quads]])
+  type MarkupSelection = Pick<Selection, 'pageIndex' | 'quads'>
+  const selectionMap = (sel: MarkupSelection) => new Map([[sel.pageIndex, sel.quads]])
 
-  const applyPen = async (index: number) => {
-    const sel = selection
+  const applyPen = async (index: number, direct?: MarkupSelection) => {
+    const sel = direct ?? selection
     const pen = pens[index]
-    if (!editingRef.current || !sel || !pen) return
+    if (!editingRef.current || !sel?.quads.length || !pen) return
     await catalog.ensureSaved(sel.pageIndex)
+    if (!editingRef.current || services.getModel() !== model) return
     setPenIndex(index)
     const action = highlightPenAction(world(), selectionMap(sel), pen)
     if (action.kind === 'remove') {
       dispatch(action.ops)
-      setColorRow(null)
+      if (!direct) setColorRow(null)
       return
     }
-    setColorRow('highlight')
+    if (!direct) setColorRow('highlight')
     await paint(pen, action.recolor, action.add)
   }
 
-  const applyLine = async (type: LineMarkupType) => {
-    const sel = selection
-    if (!editingRef.current || !sel) return
+  const applyLine = async (type: LineMarkupType, direct?: MarkupSelection) => {
+    const sel = direct ?? selection
+    if (!editingRef.current || !sel?.quads.length) return
     await catalog.ensureSaved(sel.pageIndex)
+    if (!editingRef.current || services.getModel() !== model) return
     const { ops, result } = toggleMarkupOps(world(), selectionMap(sel), type, lineColors[type])
     dispatch(ops)
-    setColorRow(result === 'added' ? type : null)
+    if (!direct) setColorRow(result === 'added' ? type : null)
   }
 
   /** A swatch of the color row: remember it, then recolor that markup on the selection. */
@@ -665,6 +670,19 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   const surface = editing && toolActive ? surfaceMode : 'off'
 
   return {
+    blocksTextSelection: surface === 'note',
+    textSelectionActions: [
+      {
+        id: 'highlight',
+        label: t('pdfAnnotHighlight'),
+        run: (sel) => applyPen(penIndex, sel),
+      },
+      {
+        id: 'underline',
+        label: t('pdfAnnotUnderline'),
+        run: (sel) => applyLine('underline', sel),
+      },
+    ],
     stageExtras: (
       <>
         {toolBar}

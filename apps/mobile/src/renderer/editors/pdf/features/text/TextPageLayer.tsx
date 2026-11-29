@@ -113,6 +113,7 @@ function TapCatcher({ page, onTap }: { page: PdfFeaturePage; onTap: TextPageLaye
       onPointerUp={(e) => {
         const down = downRef.current
         downRef.current = null
+        if (e.defaultPrevented) return
         if (!down || down.id !== e.pointerId) return
         if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) return
         const [vx, vy] = pointIn(e, e.currentTarget, page.scale)
@@ -276,9 +277,14 @@ function DraftBox({
     el.style.height = 'auto'
     if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`
   }, [draft.value, box.fontSize, box.width])
+  const [initialSelection] = useState(() =>
+    draft.kind === 'edit' ? draft.initialSelection : undefined,
+  )
   useEffect(() => {
-    ref.current?.focus({ preventScroll: true })
-  }, [])
+    const input = ref.current
+    input?.focus({ preventScroll: true })
+    if (initialSelection) input?.setSelectionRange(...initialSelection)
+  }, [initialSelection])
   return (
     <>
       {cover && <div className="m-pdf-text-cover m-pdf-text-draft-cover" style={cover} />}

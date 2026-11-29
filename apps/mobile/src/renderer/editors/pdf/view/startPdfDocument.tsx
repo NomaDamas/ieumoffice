@@ -28,6 +28,7 @@ import {
   type PdfViewState,
 } from './PdfViewer'
 import type { PdfReadOnlyReason } from './readOnly'
+import type { PdfSelectionOptions } from './PdfTextSelection'
 
 /** What the Workspace hands an extension (edit mode, features) on every render. */
 export interface PdfWorkspaceContext {
@@ -55,6 +56,7 @@ export interface PdfWorkspaceChrome {
   readonly rotationDeltas?: ReadonlyMap<number, number>
   /** PDF.js annotation mode of the page bitmaps (see PdfPageCanvas). */
   readonly annotationMode?: number
+  readonly textSelection?: Omit<PdfSelectionOptions, 'lang'>
 }
 
 export interface PdfDocumentOptions {
@@ -302,6 +304,7 @@ export function startPdfDocument(
             rotationDeltas={chrome.rotationDeltas}
             annotationMode={chrome.annotationMode}
             renderPageOverlay={chrome.renderPageOverlay}
+            textSelection={{ enabled: true, modeKey: mode, ...chrome.textSelection, lang }}
             labels={labels}
           />
           {pageCount > 0 && (

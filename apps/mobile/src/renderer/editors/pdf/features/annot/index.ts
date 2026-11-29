@@ -17,4 +17,3 @@ export {
   type TextRun,
 } from './textRuns'
 export { MEMO_AUTHOR_KEY } from './prefs'
-export { ANNOT_LONG_PRESS_MS } from './AnnotPageLayer'

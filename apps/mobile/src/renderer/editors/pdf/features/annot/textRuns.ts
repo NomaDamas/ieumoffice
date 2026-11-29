@@ -15,6 +15,7 @@ export interface PdfTextItemLike {
   readonly width: number
   readonly height: number
   readonly fontName?: string
+  readonly hasEOL?: boolean
 }
 
 export interface PdfTextStyleLike {
@@ -36,6 +37,7 @@ export interface TextRun {
   /** Font height; the box spans [ascent - height, ascent] across the baseline. */
   readonly height: number
   readonly ascent: number
+  readonly hasEOL?: boolean
 }
 
 /** A caret between characters: run index and character boundary (0..str.length). */
@@ -52,7 +54,13 @@ export function textRunsOf(
   const runs: TextRun[] = []
   for (const raw of items) {
     const item = raw as Partial<PdfTextItemLike>
-    if (typeof item.str !== 'string' || item.str.length === 0) continue
+    if (typeof item.str !== 'string') continue
+    if (item.str.length === 0 && item.hasEOL) {
+      const previous = runs.at(-1)
+      if (previous) runs[runs.length - 1] = { ...previous, hasEOL: true }
+      continue
+    }
+    if (item.str.length === 0) continue
     const t = item.transform
     if (!Array.isArray(t) || t.length < 6 || t.some((n) => !Number.isFinite(n))) continue
     const [a, b, c, d, e, f] = t as number[]
@@ -72,25 +80,26 @@ export function textRunsOf(
       width,
       height,
       ascent: ascentRatio * height,
+      ...(item.hasEOL ? { hasEOL: true } : {}),
     })
   }
   return runs
 }
 
 /** A point in run coordinates: u along the baseline, v across it (up). */
-function local(run: TextRun, x: number, y: number): [number, number] {
+export function runLocalPoint(run: TextRun, x: number, y: number): [number, number] {
   const dx = x - run.x
   const dy = y - run.y
   return [dx * run.cos + dy * run.sin, -dx * run.sin + dy * run.cos]
 }
 
-function point(run: TextRun, u: number, v: number): [number, number] {
+export function runPdfPoint(run: TextRun, u: number, v: number): [number, number] {
   return [run.x + u * run.cos - v * run.sin, run.y + u * run.sin + v * run.cos]
 }
 
 /** Distance from a PDF point to a run's box (0 inside). */
 export function runDistance(run: TextRun, x: number, y: number): number {
-  const [u, v] = local(run, x, y)
+  const [u, v] = runLocalPoint(run, x, y)
   const du = Math.max(0, -u, u - run.width)
   const bottom = run.ascent - run.height
   const dv = Math.max(0, bottom - v, v - run.ascent)
@@ -118,7 +127,7 @@ export function caretAt(
   })
   if (best < 0 || bestDistance > maxDistance) return null
   const run = runs[best]!
-  const [u] = local(run, x, y)
+  const [u] = runLocalPoint(run, x, y)
   const n = run.str.length
   const offset = Math.round((Math.min(Math.max(u, 0), run.width) / run.width) * n)
   return { run: best, offset: Math.min(Math.max(offset, 0), n) }
@@ -209,10 +218,10 @@ export function selectionQuads(
       boxes.push({ x1: run.x + u0, x2: run.x + u1, yMin: run.y + bottom, yMax: run.y + top })
     } else {
       rotated.push([
-        ...point(run, u0, top),
-        ...point(run, u1, top),
-        ...point(run, u0, bottom),
-        ...point(run, u1, bottom),
+        ...runPdfPoint(run, u0, top),
+        ...runPdfPoint(run, u1, top),
+        ...runPdfPoint(run, u0, bottom),
+        ...runPdfPoint(run, u1, bottom),
       ])
     }
   }
