@@ -3,24 +3,17 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseDocx } from '@genoffice/docx-engine'
 import JSZip from 'jszip'
-import {
-  blocksToPmDoc,
-  pmDocOptions,
-  type PmNode,
-} from '../../../../../../docs/src/renderer/editor/convert'
-import {
-  buildDocBytes,
-  type FileActionContext,
-} from '../../../../../../docs/src/renderer/file-actions'
-import { EMPTY_PENDING_NUMBERING } from '../../../../../../docs/src/renderer/doc-state'
+import { blocksToPmDoc, pmDocOptions, type PmNode } from '../../docs/src/renderer/editor/convert'
+import { buildDocBytes, type FileActionContext } from '../../docs/src/renderer/file-actions'
+import { EMPTY_PENDING_NUMBERING } from '../../docs/src/renderer/doc-state'
 import {
   buildDocxRecoveryBytes,
   docxSave,
   DOCX_EDIT_MAX_BYTES,
   type MobileDocxSaveInput,
-} from './index'
+} from '../src/renderer/editors/docx/save'
 
-const root = resolve(__dirname, '../../../../../../..')
+const root = resolve(__dirname, '../../..')
 const docs = 'apps/docs/tests/pagination-corpus/docx/'
 const notice = 'packages/docx2hwp/tests/fixtures/notice.docx'
 const cases = [
