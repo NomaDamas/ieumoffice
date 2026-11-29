@@ -816,6 +816,7 @@ function startHwpDocument(
         {
           id: 'fitWidth',
           label: tNow('fitToWidth'),
+          showLabel: true,
           onPress: () => {
             hwpEditorRef.current?.fitToWidth()
           },

@@ -255,10 +255,8 @@ export function IconShare(props: IconProps) {
 export function IconFitWidth(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <polyline points="15 3 21 3 21 9" />
-      <polyline points="9 21 3 21 3 15" />
-      <line x1="21" y1="3" x2="14" y2="10" />
-      <line x1="3" y1="21" x2="10" y2="14" />
+      <path d="M3 5v14M21 5v14M3 12h7m4 0h7" />
+      <path d="m7 9 3 3-3 3m10-6-3 3 3 3" />
     </SvgIcon>
   )
 }

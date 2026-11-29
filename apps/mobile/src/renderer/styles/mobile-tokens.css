@@ -967,6 +967,9 @@ input:focus-visible {
   right: calc(var(--m-space-4) + var(--m-safe-right));
   bottom: calc(var(--m-space-5) + var(--m-safe-bottom));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-inline-size: calc(100% - var(--m-space-4) * 2 - var(--m-safe-left) - var(--m-safe-right));
   align-items: center;
   gap: var(--m-space-2);
   z-index: var(--m-z-toolbar);

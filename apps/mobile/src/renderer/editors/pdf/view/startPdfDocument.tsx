@@ -257,7 +257,7 @@ export function startPdfDocument(
     const fitToWidth = useCallback(() => viewerRef.current?.fitToWidth(), [])
     const viewTools = useMemo(
       (): EditorQuickActionItem[] => [
-        { id: 'fitWidth', label: t('fitToWidth'), onPress: fitToWidth },
+        { id: 'fitWidth', label: t('fitToWidth'), showLabel: true, onPress: fitToWidth },
       ],
       [t, fitToWidth],
     )
