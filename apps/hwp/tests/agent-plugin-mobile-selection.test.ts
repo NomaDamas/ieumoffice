@@ -4,14 +4,31 @@ import {
   mobileClientRect,
 } from '../studio-plugin/mobile-text-selection.mjs'
 
-const pos = (charOffset: number) => ({ sectionIndex: 0, paragraphIndex: 0, charOffset })
+const pos = (charOffset: number, paragraphIndex = 0, sectionIndex = 0) => ({
+  sectionIndex,
+  paragraphIndex,
+  charOffset,
+})
+const nested = (offset: number, para: number, cell = 3) => ({
+  ...pos(offset, para),
+  parentParaIndex: 6,
+  controlIndex: 1,
+  cellIndex: 2,
+  cellParaIndex: 7,
+  cellPath: [
+    { controlIndex: 1, cellIndex: 2, cellParaIndex: 7 },
+    { controlIndex: 0, cellIndex: cell, cellParaIndex: para },
+  ],
+  isTextBox: undefined,
+})
+type Position = ReturnType<typeof pos> | ReturnType<typeof nested>
 const text = 'hello world'
 
 function studio() {
-  let focus = pos(0)
-  let anchor: ReturnType<typeof pos> | null = null
+  let focus: Position = pos(0)
+  let anchor: Position | null = null
   const dataset = { ieumMobileTextSelection: 'view' }
-  const hitTest = vi.fn((_page: number, x: number) => pos(Math.round(x / 10)))
+  const hitTest = vi.fn((_page: number, x: number): Position => pos(Math.round(x / 10)))
   const updateCaret = vi.fn()
   const performDelete = vi.fn()
   const input = {
@@ -27,29 +44,52 @@ function studio() {
       getPageLeftResolved: () => 30,
     },
     viewportManager: { getZoom: () => 2 },
-    pagePointFromClientPoint: (x: number, y: number) => ({ pageIdx: 0, pageX: x, pageY: y }),
+    pagePointFromClientPoint: (x: number, y: number) => ({
+      pageIdx: Math.floor(y / 200),
+      pageX: x,
+      pageY: y % 200,
+    }),
     wasm: {
       documentGeneration: 1,
       hitTest,
+      getParagraphCount: () => 1,
       getParagraphLength: () => text.length,
       getTextRange: (_sec: number, _para: number, from: number, count: number) =>
         text.slice(from, from + count),
-      getSelectionRects: (
-        _sec: number,
-        _first: number,
-        from: number,
-        _last: number,
-        to: number,
-      ) => [{ pageIndex: 0, x: from * 10, y: 10, width: (to - from) * 10, height: 14 }],
+      getCursorRect: (section: number, para: number, off: number) => ({
+        pageIndex: section + para,
+        x: off * 10,
+        y: 10,
+        height: 14,
+      }),
+      getSelectionRects: vi.fn(
+        (_sec: number, first: number, from: number, last: number, to: number) =>
+          first === last
+            ? [{ pageIndex: first, x: from * 10, y: 10, width: (to - from) * 10, height: 14 }]
+            : [
+                { pageIndex: first, x: from * 10, y: 10, width: 30, height: 14 },
+                { pageIndex: last, x: 0, y: 10, width: to * 10, height: 14 },
+              ],
+      ),
+      getCellParagraphCountByPath: vi.fn(() => 2),
+      getCellParagraphLengthByPath: vi.fn(() => text.length),
+      getTextInCellByPath: vi.fn((_sec, _parent, _path, from, count) =>
+        text.slice(from, from + count),
+      ),
+      getSelectionRectsInCellByPath: vi.fn((_sec, _parent, _path, _sp, from, _ep, to) => [
+        { pageIndex: 0, x: from * 10, y: 10, width: (to - from) * 10, height: 14 },
+      ]),
     },
     cursor: {
       getSelectionOrdered: () => {
         if (!anchor) return null
-        return anchor.charOffset <= focus.charOffset
-          ? { start: anchor, end: focus }
-          : { start: focus, end: anchor }
+        const order =
+          anchor.sectionIndex - focus.sectionIndex ||
+          anchor.paragraphIndex - focus.paragraphIndex ||
+          anchor.charOffset - focus.charOffset
+        return order <= 0 ? { start: anchor, end: focus } : { start: focus, end: anchor }
       },
-      moveTo: (next: typeof focus) => {
+      moveTo: (next: Position) => {
         focus = next
       },
       clearSelection: () => {
@@ -105,13 +145,60 @@ describe('mobile Studio text selection', () => {
     expect(updateCaret.mock.calls).toEqual([[true], [true], [true], [true]])
   })
 
-  it('ignores a margin, a table cell and a desktop host', () => {
+  it('ignores a margin, an incomplete cell hit and a desktop host', () => {
     const { dataset, invoke, hitTest } = studio()
     expect(invoke({ action: 'begin', x: 22, y: 120 })).toBeNull()
     hitTest.mockReturnValue({ ...pos(2), cellIndex: 0 } as ReturnType<typeof pos>)
     expect(invoke({ action: 'begin', x: 22, y: 17 })).toBeNull()
     dataset.ieumMobileTextSelection = ''
     expect(invoke({ action: 'begin', x: 22, y: 17 })).toBeNull()
+  })
+
+  it('extends across page boundaries and keeps off-screen endpoints', () => {
+    const { input, hitTest, invoke } = studio()
+    input.virtualScroll.getPageOffset = (page = 0) => 20 + page * 400
+    hitTest.mockImplementation((page, x) => pos(Math.round(x / 10), page))
+    invoke({ action: 'begin', x: 22, y: 18 })
+    const result = invoke({ action: 'move', edge: 'end', x: 83, y: 218 })
+    expect(input.cursor.getSelectionOrdered()).toEqual({ start: pos(0), end: pos(8, 1) })
+    expect(result).toMatchObject({ start: { top: 25 }, end: { top: 425 } })
+    expect(invoke({ action: 'layout' })).toEqual(result)
+  })
+
+  it('reads across sections and refuses editing the cross-section range', () => {
+    const { dataset, hitTest, invoke, performDelete } = studio()
+    dataset.ieumMobileTextSelection = 'edit'
+    hitTest.mockImplementation((page, x) => pos(Math.round(x / 10), 0, page))
+    invoke({ action: 'begin', x: 22, y: 18 })
+    const result = invoke({ action: 'move', edge: 'end', x: 83, y: 218 }) as { version: number }
+    expect(result).toMatchObject({ canEditRange: false, adjustable: true })
+    expect(invoke({ action: 'text', version: result.version })).toBe('hello world\nhello wo')
+    expect(invoke({ action: 'cut', version: result.version })).toBeNull()
+    expect(performDelete).not.toHaveBeenCalled()
+  })
+
+  it('uses the innermost cell paragraph and clamps an outward drag to its boundary', () => {
+    const { input, hitTest, invoke } = studio()
+    hitTest.mockReturnValue(nested(2, 0))
+    const initial = invoke({ action: 'begin', x: 22, y: 18 }) as { version: number }
+    expect(invoke({ action: 'text', version: initial.version })).toBe('hello')
+    hitTest.mockReturnValue(nested(8, 1))
+    invoke({ action: 'move', edge: 'end', x: 83, y: 18 })
+    expect(input.cursor.getSelectionOrdered()?.end).toMatchObject(nested(8, 1))
+    hitTest.mockReturnValue(nested(8, 0, 4))
+    const clamped = invoke({ action: 'move', edge: 'end', x: 114, y: 18 }) as { version: number }
+    expect(input.cursor.getSelectionOrdered()?.end).toMatchObject(nested(11, 1))
+    expect(invoke({ action: 'text', version: clamped.version })).toBe('hello world\nhello world')
+    expect(input.wasm.getSelectionRectsInCellByPath).toHaveBeenLastCalledWith(
+      0,
+      6,
+      JSON.stringify(nested(0, 0).cellPath),
+      0,
+      0,
+      1,
+      11,
+      { startPageHint: 0, endPageHint: 0 },
+    )
   })
 
   it('requires the current editable range when deleting after a clipboard write', () => {

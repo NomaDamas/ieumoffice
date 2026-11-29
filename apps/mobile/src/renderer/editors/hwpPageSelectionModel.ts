@@ -7,6 +7,7 @@ export interface SelectionEdge {
 export interface PageSelectionLayout {
   version: number
   adjustable: boolean
+  canEditRange: boolean
   start: SelectionEdge
   end: SelectionEdge
 }
@@ -26,6 +27,14 @@ export function pageSelectionActions(editable: boolean): readonly PageSelectionA
 
 export function visibleSelectionEdge(edge: SelectionEdge, width: number, height: number): boolean {
   return edge.x >= 0 && edge.x <= width && edge.bottom > 0 && edge.bottom <= height
+}
+
+export function selectionAutoScrollSpeed(y: number, height: number): number {
+  const zone = Math.min(64, height / 4)
+  if (zone <= 0) return 0
+  const up = Math.max(0, Math.min(1, (zone - y) / zone))
+  const down = Math.max(0, Math.min(1, (y - (height - zone)) / zone))
+  return (down - up) * 480
 }
 
 export function selectionMenuAnchor(
