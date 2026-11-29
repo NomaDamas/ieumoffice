@@ -103,6 +103,7 @@ export function createDocxEditorKind(
           bytes = null
           let original = mayEdit ? openedBytes : null
           let persisted = original
+          let pageDocKey = session.docKey
           const parse = (options.parse ?? parseDocxOffThread)(
             saveApi ? openedBytes.slice() : openedBytes,
           )
@@ -178,6 +179,8 @@ export function createDocxEditorKind(
                 >
                   <ReadWorkspace
                     {...props}
+                    docKey={pageDocKey}
+                    savedPageBytes={persisted !== original ? persisted : null}
                     result={parse.result}
                     original={original}
                     getEditor={getEditor}
@@ -230,6 +233,7 @@ export function createDocxEditorKind(
                         await client.saveFileBytes(doc.session.sessionId, bytesBase64)
                       }
                       persisted = saved
+                      pageDocKey = target.docKey
                       const changed = started !== revision
                       if (!changed) handle?.markSaved()
                       host.updateSession({ session: target, dirty: changed, isUntitled: false })
