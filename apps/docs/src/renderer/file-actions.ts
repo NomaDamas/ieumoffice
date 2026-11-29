@@ -75,7 +75,7 @@ import { PHASED_APPEND } from './editor/streaming-tail-guard'
 import { docTextLength, docWeight, openTierFor } from './large-document'
 import { documentToMarkdown } from './export-markdown'
 import { blocksHaveRevisions } from './editor/revision-view'
-import { docStyleCss } from './doc-style-css'
+import { docBodyEastAsiaFont, docStyleCss } from './doc-style-css'
 import { setNoteNumFmts } from './note-format'
 import type { CompareEntry } from './editor/compare'
 import { blocksToPmDoc, pmDocOptions, pmDocToSavePlan, type PmNode } from './editor/convert'
@@ -124,6 +124,8 @@ import {
 import { sectionIndexAtBlock } from './ai/pending-sections'
 import { collectPdfInternalLinks } from './pdf-internal-links'
 import type { PdfInternalLink } from '../shared/ipc'
+import type { PdfBoldMark } from '../shared/pdf-bold'
+import { preparePdfBold } from './pdf-bold'
 import { showToast } from './components/toast-bus'
 import { buildStandaloneHtml } from './html-export'
 import { aiPanelInitiallyOpen } from '@genoffice/ui'
@@ -383,7 +385,7 @@ function applyDocLayoutSettings(editor: Editor, parsed: ParsedDocFull): void {
   editor.storage.cjkPunctShrink.hangPunct = parsed.compressPunctuation !== true
   editor.storage.cjkPunctShrink.legacyLayout = (parsed.compatibilityMode ?? 0) < 15
   editor.storage.cjkPunctShrink.docEastAsiaLang = parsed.docDefaults?.eastAsiaLang ?? null
-  setHangulSpaceWidening(hangulSpaceWideningFor(parsed))
+  setHangulSpaceWidening(hangulSpaceWideningFor(parsed, docBodyEastAsiaFont(parsed)))
   // Chromium only hyphenates under an explicit lang (the app shell is zh-CN);
   // scoped to autoHyphenation docs so CJK font fallback is untouched elsewhere
   const lang = parsed.autoHyphenation ? parsed.docDefaults?.lang : undefined
@@ -1655,6 +1657,7 @@ async function printGroupParts(
   pvPages: HTMLElement[],
   groups: PrintGroup[],
   scale: number,
+  boldMarks?: PdfBoldMark[],
 ): Promise<{ ok: true; parts: string[] } | { ok: false; error?: string }> {
   const parts: string[] = []
   // every printToPDF flips the whole document between print and screen media;
@@ -1671,7 +1674,7 @@ async function printGroupParts(
         page.classList.toggle('pv-print-skip', i < g.from || i > g.to)
         page.classList.toggle('pv-print-tail', i === g.to)
       })
-      const part = await window.desktop.printPdfBuffer(g.w, g.h, scale)
+      const part = await window.desktop.printPdfBuffer(g.w, g.h, scale, boldMarks)
       if (part.ok && part.base64) {
         parts.push(part.base64)
         continue
@@ -1700,8 +1703,9 @@ async function printGroupsMerged(
   scale: number,
   outPath?: string,
   links?: PdfInternalLink[],
+  boldMarks?: PdfBoldMark[],
 ): Promise<boolean> {
-  const printed = await printGroupParts(pvPages, groups, scale)
+  const printed = await printGroupParts(pvPages, groups, scale, boldMarks)
   if (!printed.ok) {
     ctx.setStatus(t('appExportPdfFailed', { error: printed.error ?? t('appPrintGroupFailed') }))
     return false
@@ -1751,6 +1755,7 @@ export async function exportPdf(ctx: FileActionContext, outPath?: string): Promi
     return false
   }
   printJobActive = true
+  let bold: Awaited<ReturnType<typeof preparePdfBold>>
   try {
     ctx.setStatus(t('appExportingPdf'))
     // with the pagination preview open: group by actual pv-page size. Mixed paper →
@@ -1758,6 +1763,7 @@ export async function exportPdf(ctx: FileActionContext, outPath?: string): Promi
     // with pdf-lib; each page keeps its section's paper size
     const pvPages = [...document.querySelectorAll('.pv-page')] as HTMLElement[]
     if (pvPages.length > 0) {
+      bold = await preparePdfBold(pvPages, doc.parsed.embeddedFonts)
       // measured before the print zoom: fractions of each page box
       const links = collectPdfInternalLinks(pvPages, doc.parsed.blocks)
       const scale = setPrintZoom()
@@ -1777,12 +1783,29 @@ export async function exportPdf(ctx: FileActionContext, outPath?: string): Promi
       const PRINT_CHUNK = 10
       if (pvPages.length > PRINT_CHUNK) groups = chunkPrintGroups(groups, PRINT_CHUNK)
       if (groups.length > 1) {
-        return await printGroupsMerged(ctx, doc.fileName, pvPages, groups, scale, outPath, links)
+        return await printGroupsMerged(
+          ctx,
+          doc.fileName,
+          pvPages,
+          groups,
+          scale,
+          outPath,
+          links,
+          bold?.marks,
+        )
       }
       // preview open but uniform paper: single export at the preview size
       const g = groups[0]
       if (g) {
-        const result = await window.desktop.exportPdf(doc.fileName, g.w, g.h, outPath, scale, links)
+        const result = await window.desktop.exportPdf(
+          doc.fileName,
+          g.w,
+          g.h,
+          outPath,
+          scale,
+          links,
+          bold?.marks,
+        )
         if (result.ok) {
           ctx.setStatus(t('appExportedPdf', { path: result.path ?? '' }))
           return true
@@ -1804,6 +1827,7 @@ export async function exportPdf(ctx: FileActionContext, outPath?: string): Promi
             scale,
             retryPath,
             links,
+            bold?.marks,
           )
         }
         ctx.setStatus(t('appExportPdfFailed', { error: result.error }))
@@ -1825,6 +1849,7 @@ export async function exportPdf(ctx: FileActionContext, outPath?: string): Promi
     if (sizes.size > 1) ctx.setStatus(t('appMixedExportOpening'))
     return deferExportToPreview(ctx, outPath)
   } finally {
+    bold?.restore()
     clearPrintZoom()
     printJobActive = false
   }
