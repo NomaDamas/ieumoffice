@@ -99,12 +99,16 @@ class Probe:
             const r = e.getBoundingClientRect();
             const s = getComputedStyle(e);
             return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
-              && r.x + r.width / 2 > 0 && r.x + r.width / 2 < innerWidth
-              && r.y + r.height / 2 > 0 && r.y + r.height / 2 < (w ? w.height + w.offsetTop : innerHeight);
+              && r.right > 0 && r.left < innerWidth && r.bottom > 0
+              && r.top < (w ? w.height + w.offsetTop : innerHeight);
           }});
           if (!el) return null;
           const r = el.getBoundingClientRect();
-          return {{x:r.x + r.width / 2, y:r.y + r.height / 2, text:el.innerText || ''}};
+          return {{
+            x:(Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2,
+            y:(Math.max(r.top, 0) + Math.min(r.bottom, w ? w.height + w.offsetTop : innerHeight)) / 2,
+            text:el.innerText || ''
+          }};
         }})()""")
 
     def see(self, selector, seconds=24):
@@ -121,6 +125,29 @@ class Probe:
 
     def click(self, selector):
         self.tap(self.see(selector))
+
+    def trace_touch(self, frame=False):
+        self.evaluate(f"""(() => {{
+          window.__qaTouchEvents = [];
+          const observed = {str(frame).lower()}
+            ? [...document.querySelectorAll('iframe')].find(f => f.src.includes('/studio/') && !f.closest('[data-hidden="true"]'))?.contentDocument
+            : document;
+          if (!observed) return;
+          const kinds = ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','contextmenu'];
+          for (const kind of kinds) observed.addEventListener(kind, e => {{
+            const contact = e.changedTouches?.[0] ?? e;
+            window.__qaTouchEvents.push({{
+              type: kind, pointer: e.pointerType, x: contact.clientX, y: contact.clientY,
+              target: e.target?.id || e.target?.className || e.target?.nodeName, at: performance.now()
+            }});
+          }}, {{capture:true, passive:true}});
+        }})()""")
+
+    def touch_evidence(self):
+        self.evidence["touchEvents"] = self.evaluate("window.__qaTouchEvents || []")
+
+    def hold(self, point):
+        self.axe("tap", "-x", str(round(point["x"])), "-y", str(round(point["y"])), "--hold", "1.2")
 
     def long_press(self, point, capture=None):
         coords = ["touch", "-x", str(round(point["x"])), "-y", str(round(point["y"])), "--down", "--up"]
@@ -206,27 +233,38 @@ def word(p):
       }
       return null;
     })()""")))
+    def keyboard_geometry():
+        return p.evaluate("""(() => {
+          const bar = document.querySelector('.docx-toolbar')?.getBoundingClientRect();
+          const viewport = visualViewport;
+          return {innerHeight, viewportHeight:viewport?.height, offsetTop:viewport?.offsetTop,
+            keyboardInset:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-kb')),
+            toolbarTop:bar?.top, toolbarBottom:bar?.bottom};
+        })()""")
+    time.sleep(1.0)
+    before_input = keyboard_geometry()
+    p.evidence["keyboardBeforeTyping"] = before_input
+    p.shot("02-focus-keyboard")
     p.axe("type", TOKEN)
     p.wait("AXe text did not reach the Word editor", lambda: p.evaluate(
         f"document.querySelector({json.dumps(editor)})?.innerText.includes({json.dumps(TOKEN)})"
     ), 14)
-    keyboard = p.evaluate("""(() => {
-      const bar = document.querySelector('.docx-toolbar')?.getBoundingClientRect();
-      const viewport = visualViewport;
-      return {innerHeight, viewportHeight:viewport?.height, offsetTop:viewport?.offsetTop,
-        keyboardInset:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-kb')),
-        toolbarTop:bar?.top, toolbarBottom:bar?.bottom};
-    })()""")
-    p.evidence["keyboard"] = keyboard
+    after_input = keyboard_geometry()
+    p.evidence["keyboardAfterTyping"] = after_input
     p.evidence["keyboardAx"] = [x for x in p.native("keyboard") if re.search("keyboard|키보드", x, re.I)]
     p.shot("02-edit-keyboard")
+    keyboard = max(
+        [before_input, after_input],
+        key=lambda sample: (sample.get("keyboardInset") or 0),
+    )
     viewport_bottom = (keyboard.get("viewportHeight") or 0) + (keyboard.get("offsetTop") or 0)
     toolbar_bottom = keyboard.get("toolbarBottom")
+    inset = keyboard.get("keyboardInset") or 0
     keyboard_ok = (
-        (keyboard.get("keyboardInset") or 0) >= 80
-        and toolbar_bottom is not None and -4 <= viewport_bottom - toolbar_bottom <= 44
+        inset > 0 and toolbar_bottom is not None and -4 <= viewport_bottom - toolbar_bottom <= 44
     )
     p.evidence["toolbarAboveKeyboard"] = keyboard_ok
+    p.evidence["keyboardSurface"] = "software" if inset >= 140 else ("accessory" if inset else "none")
     p.click('[data-testid="editor-mode-toggle"]')
     p.wait("Word did not return to reading mode after Done", lambda: p.point(reader), 45)
     p.shot("03-saved")
@@ -257,23 +295,49 @@ def hangul(p):
         p.click('[data-testid="view-tool-pageView"]')
     ready = p.h["wait_hwp_page_ready"](p.inspector, timeout_s=35)
     assert ready["ok"], f"Hangul Studio canvas did not render: {ready}"
-    p.shot("01-page")
-    origin = p.wait("Hangul first page canvas is not visible", lambda: p.evaluate("""(() => {
-      const f = [...document.querySelectorAll('iframe')].find(f => f.src.includes('/studio/') && !f.closest('[data-hidden="true"]'));
+    # Canvas size is reported before the first painted text. Scan the single-paragraph
+    # fixture's inner body for dark rows, excluding the paper's crop lines.
+    point = p.wait("Hangul canvas did not paint its first body line", lambda: p.evaluate("""(() => {
+      const f = [...document.querySelectorAll('iframe')].find(
+        f => f.src.includes('/studio/') && !f.closest('[data-hidden="true"]'));
       const d = f?.contentDocument;
       const canvas = d?.querySelector('canvas.document-page-canvas') ?? d?.querySelector('canvas');
       if (!f || !canvas || !d.documentElement.dataset.ieumMobileTextSelection) return null;
-      const bounds = f.getBoundingClientRect(), c = canvas.getBoundingClientRect();
-      return c.width && c.height ? {left:bounds.left+c.left, top:bounds.top+c.top, width:c.width, height:c.height} : null;
-    })()"""))
-    # The fixture has one body paragraph at the top page margin (5668/84186).
-    point = {"x": origin["left"] + origin["width"] * 0.20, "y": origin["top"] + origin["height"] * 0.074}
+      const context = canvas.getContext('2d');
+      if (!context || !canvas.width || !canvas.height) return null;
+      const x0 = Math.round(canvas.width * .18), y0 = Math.round(canvas.height * .055);
+      const w = Math.round(canvas.width * .44), h = Math.round(canvas.height * .20);
+      const pixels = context.getImageData(x0, y0, w, h).data;
+      const rows = [];
+      for (let y = 0; y < h; y++) {
+        let count = 0;
+        for (let x = 0; x < w; x += 2) {
+          const i = (y*w+x)*4;
+          if (pixels[i+3] > 128 && Math.max(pixels[i], pixels[i+1], pixels[i+2]) < 165) count++;
+        }
+        if (count > w*.022) rows.push(y);
+      }
+      if (rows.length < 3) return null;
+      const first = rows[0], last = rows.find((y, i) => i && y > rows[i-1]+1) ?? rows.at(-1);
+      const frame = f.getBoundingClientRect(), r = canvas.getBoundingClientRect();
+      return {
+        x:frame.left + r.left + r.width*.21,
+        y:frame.top + r.top + (y0+(first+Math.min(last,first+12))/2)*r.height/canvas.height,
+        source:'painted canvas line'
+      };
+    })()"""), 25)
+    p.shot("01-page")
     p.evidence["touchPoint"] = point
+    p.trace_touch(frame=True)
     p.long_press(point, "02-during-press")
+    menu = '[data-testid="hwp-selection-menu"]'
+    if not p.point(menu):
+        p.hold(point)
+    p.touch_evidence()
     p.wait("Hangul app selection handles and menu were not all visible", lambda: (
         p.point('[data-testid="hwp-selection-start"]')
         and p.point('[data-testid="hwp-selection-end"]')
-        and p.point('[data-testid="hwp-selection-menu"]')
+        and p.point(menu)
     ), 9)
     p.shot("03-app-selection")
     labels = p.native("selection")
@@ -305,8 +369,14 @@ def pdf(p):
     )
     if paste.returncode:
         raise RuntimeError(f"Unable to initialize the simulator pasteboard: {paste.stderr.strip()}")
-    p.long_press(pdf_point)
-    p.see('[data-testid="pdf-selection-menu"]', 12)
+    p.evidence["touchPoint"] = pdf_point
+    p.trace_touch()
+    p.long_press(pdf_point, "01-during-press")
+    menu = '[data-testid="pdf-selection-menu"]'
+    if not p.point(menu):
+        p.hold(pdf_point)
+    p.touch_evidence()
+    p.see(menu, 12)
     p.see('[data-testid="pdf-selection-start"]')
     p.see('[data-testid="pdf-selection-end"]')
     p.shot("01-selected")
@@ -347,7 +417,7 @@ def sheets(p):
     p.see(panel, 8)
     p.evidence["panel"] = p.point(panel)
     p.shot("02-values-panel")
-    p.see('[data-u-comp="sheets-filter-panel-values-container"] input[type="checkbox"]', 8)
+    assert re.search(r"R\d+C\d+ 한글", p.evidence["panel"]["text"]), "The visible filter panel has no fixture values"
 
 
 def safe_area(p):

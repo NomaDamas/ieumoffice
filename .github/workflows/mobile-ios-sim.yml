@@ -222,6 +222,8 @@ jobs:
           echo "Booting simulator $UDID..."
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+          # Apply the Simulator keyboard preference even when simctl booted headlessly.
+          open -a Simulator --args -CurrentDeviceUDID "$UDID" || true
 
           # Set Korean locale, enable WKWebView accessibility tree exposure for AXe,
           # and forward WebKit page console messages to the unified simulator log.
