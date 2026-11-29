@@ -17,6 +17,7 @@ import { connectorAttachBridge } from '@genoffice/electron-utils/connector-attac
 import { CONNECTOR_ATTACH_BRIDGE_KEY } from '@genoffice/electron-utils/connector-attach-channels'
 import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
 import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
+import type { PdfBoldMark } from '../shared/pdf-bold'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
 import type { IpcRendererEvent } from 'electron'
 import { SUBSCRIPTION_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
@@ -231,6 +232,7 @@ const api: DesktopApi = {
     outPath?: string,
     scale?: number,
     links?: PdfInternalLink[],
+    boldMarks?: PdfBoldMark[],
   ) =>
     ipcRenderer.invoke(
       'docs:export-pdf',
@@ -240,6 +242,7 @@ const api: DesktopApi = {
       outPath,
       scale,
       links,
+      boldMarks,
     ),
   exportHtml: (defaultName: string, html: string, outPath?: string) =>
     ipcRenderer.invoke('docs:export-html', defaultName, html, outPath),
@@ -254,8 +257,13 @@ const api: DesktopApi = {
   printLayout: createPrintLayoutBridge<DocsPrintJobRequest>(ipcRenderer, 'docs'),
   printSelectionPdf: (docx: ArrayBuffer, sectPr: string | null) =>
     ipcRenderer.invoke('docs:print-selection-pdf', docx, sectPr),
-  printPdfBuffer: (pageWidthTwips: number, pageHeightTwips: number, scale?: number) =>
-    ipcRenderer.invoke('docs:print-pdf-buffer', pageWidthTwips, pageHeightTwips, scale),
+  printPdfBuffer: (
+    pageWidthTwips: number,
+    pageHeightTwips: number,
+    scale?: number,
+    boldMarks?: PdfBoldMark[],
+  ) =>
+    ipcRenderer.invoke('docs:print-pdf-buffer', pageWidthTwips, pageHeightTwips, scale, boldMarks),
   saveMergedPdf: (
     defaultName: string,
     base64Parts: string[],
