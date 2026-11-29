@@ -10,6 +10,7 @@ import {
 } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { createTauriMobileTransport } from '@genoffice/mobile-bridge/transport'
+import type { PDFPageProxy } from 'pdfjs-dist'
 import {
   geomDispSize,
   pdfRectToCss,
@@ -68,6 +69,30 @@ function pageElement(scroll: HTMLElement, pageIndex: number): HTMLElement | null
   return scroll.querySelector(`.m-pdf-page[data-page="${pageIndex}"][data-rendered="true"]`)
 }
 
+async function readPageTextRuns(page: PDFPageProxy): Promise<TextRun[]> {
+  if (Symbol.asyncIterator in ReadableStream.prototype) {
+    const { items, styles } = await page.getTextContent()
+    return textRunsOf(items, styles)
+  }
+
+  // PDF.js getTextContent async-iterates the stream, which some WKWebViews cannot do.
+  type Content = Awaited<ReturnType<PDFPageProxy['getTextContent']>>
+  const items: Content['items'] = []
+  const styles: Content['styles'] = Object.create(null)
+  const reader = (page.streamTextContent() as ReadableStream<Content>).getReader()
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      items.push(...value.items)
+      Object.assign(styles, value.styles)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return textRunsOf(items, styles)
+}
+
 export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, options }: Props) {
   const { enabled, modeKey, lang } = options
   const [selection, setSelection] = useState<Selection | null>(null)
@@ -106,9 +131,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
     async (pageIndex: number): Promise<readonly TextRun[]> => {
       if (model.failedPages.has(pageIndex + 1)) return []
       try {
-        const page = await model.proxy.getPage(pageIndex + 1)
-        const content = await page.getTextContent()
-        return textRunsOf(content.items, content.styles)
+        return await readPageTextRuns(await model.proxy.getPage(pageIndex + 1))
       } catch {
         return []
       }
