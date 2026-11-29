@@ -3,6 +3,19 @@ import json
 import re
 from contextlib import contextmanager
 
+CONTROL_URL = "ieum-ios-pdf-control.js"
+CONTROL = """(() => {
+  const scroll = document.querySelector('[data-testid="pdf-scroll"]');
+  const listener = (event) => {
+    window.__iosQaPdfEvents.push({type:event.type, primary:event.isPrimary, id:event.pointerId,
+      x:event.clientX, y:event.clientY, target:event.target?.nodeName, ms:performance.now()});
+  };
+  const types = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'contextmenu', 'click'];
+  types.forEach(type => scroll.addEventListener(type, listener, {capture:true, passive:true}));
+  window.__iosQaPdfRemoveListeners = () =>
+    types.forEach(type => scroll.removeEventListener(type, listener, true));
+})()
+//# sourceURL=ieum-ios-pdf-control.js"""
 
 BREAKPOINTS = {
     "pointer": (
@@ -17,7 +30,7 @@ BREAKPOINTS = {
     ),
     "resolved": (
         "request !== generation.current || page !==",
-        "{count:list.length, rect:page.getBoundingClientRect().toJSON(), clientToPdf:at, geom, "
+        "{count:list.length, rect:page.getBoundingClientRect().toJSON(), clientToPdf:at, "
         "generationMatches:request===generation.current, pageConnected:page.isConnected, "
         "runs:list.slice(0,6).map(({str,x,y,width,height,ascent}) => ({str,x,y,width,height,ascent}))}",
     ),
@@ -58,18 +71,23 @@ def trace_pdf_selection(probe, assets):
     evidence = probe.evidence["selectionTrace"] = {"breakpoints": {}, "entries": []}
     enabled = False
     try:
-        probe.evaluate("window.__iosQaPdfSelection = []")
+        probe.evaluate("window.__iosQaPdfSelection = []; window.__iosQaPdfEvents = []")
+        probe.evaluate(CONTROL)
         asset, positions = breakpoint_positions(assets)
         request(probe.inspector, "Debugger.enable")
         enabled = True
-        for name, (line, column) in positions.items():
-            value = BREAKPOINTS[name][1]
+        request(probe.inspector, "Debugger.setBreakpointsActive", {"active": True})
+        points = [(name, asset, line, column, BREAKPOINTS[name][1]) for name, (line, column) in positions.items()]
+        control_line = next(i for i, line in enumerate(CONTROL.splitlines()) if "PdfEvents.push" in line)
+        points.append(("control", CONTROL_URL, control_line, 0, "{type:event.type}"))
+        for name, source, line, column, value in points:
             expression = (
-                "void window.__iosQaPdfSelection.push("
-                f"{{step:{json.dumps(name)}, ms:performance.now(), ...{value}}})"
+                f"try {{ window.__iosQaPdfSelection.push({{step:{json.dumps(name)}, "
+                f"ms:performance.now(), ...{value}}}) }} catch (error) {{ "
+                f"window.__iosQaPdfSelection.push({{step:{json.dumps(name)}, error:String(error)}}) }}"
             )
             evidence["breakpoints"][name] = request(probe.inspector, "Debugger.setBreakpointByUrl", {
-                "urlRegex": re.escape(asset) + "$",
+                "urlRegex": re.escape(source) + "$",
                 "lineNumber": line,
                 "columnNumber": column,
                 "options": {"actions": [{"type": "evaluate", "data": expression}], "autoContinue": True},
@@ -78,11 +96,26 @@ def trace_pdf_selection(probe, assets):
         evidence["setupError"] = str(error)
 
     try:
+        root = request(probe.inspector, "DOM.getDocument", {"depth": 0})["root"]["nodeId"]
+        node = request(probe.inspector, "DOM.querySelector", {
+            "nodeId": root, "selector": '[data-testid="pdf-scroll"]',
+        })["nodeId"]
+        listeners = request(probe.inspector, "DOM.getEventListenersForNode", {
+            "nodeId": node, "includeAncestors": False,
+        })["listeners"]
+        evidence["listeners"] = [
+            item for item in listeners if item["type"] in {"pointerdown", "pointerup", "pointercancel"}
+        ]
+    except Exception as error:
+        evidence["listenerError"] = str(error)
+
+    try:
         yield
     finally:
         try:
             evidence["entries"] = probe.evaluate("window.__iosQaPdfSelection ?? []")
-            probe.evaluate("delete window.__iosQaPdfSelection")
+            evidence["scrollEvents"] = probe.evaluate("window.__iosQaPdfEvents ?? []")
+            probe.evaluate("window.__iosQaPdfRemoveListeners?.()")
         except Exception as error:
             evidence["readError"] = str(error)
         if enabled:
