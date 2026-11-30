@@ -1,7 +1,16 @@
 /* Home frame (HOME-T6): tabs or rail, card row, chips, [+] button, create sheet, tools layer. */
 
 .home-frame {
+  --home-safe-start: var(--m-safe-left);
+  --home-safe-end: var(--m-safe-right);
+
   position: relative;
+}
+
+/* the rail sits at the start, which is the right side here */
+html[dir='rtl'] .home-frame {
+  --home-safe-start: var(--m-safe-right);
+  --home-safe-end: var(--m-safe-left);
 }
 
 .home-frame[data-layout='rail'] {
@@ -97,11 +106,12 @@
   padding-right: calc(var(--m-space-6) + var(--m-safe-right));
 }
 
-/* In rail layout, the left navigation rail already absorbs --m-safe-left. */
+/* In rail layout, the rail already absorbs the safe area at its side. */
 .home-frame[data-layout='rail'] .home-frame-header,
 .home-frame[data-layout='rail'] .home-frame-body,
 .home-frame[data-layout='rail'] .home-frame-panel {
-  padding-left: var(--m-space-6);
+  padding-inline-start: var(--m-space-6);
+  padding-inline-end: calc(var(--m-space-6) + var(--home-safe-end));
 }
 
 /* Wide windows: one column of --m-content-max. The padding makes it, so the page still scrolls
@@ -112,9 +122,9 @@
 :root[data-window='large'] .home-frame[data-layout='rail'] .home-frame-header,
 :root[data-window='large'] .home-frame[data-layout='rail'] .home-frame-body,
 :root[data-window='large'] .home-frame[data-layout='rail'] .home-frame-panel {
-  padding-left: max(var(--m-space-6), calc((100% - var(--m-content-max)) / 2));
-  padding-right: max(
-    calc(var(--m-space-6) + var(--m-safe-right)),
+  padding-inline-start: max(var(--m-space-6), calc((100% - var(--m-content-max)) / 2));
+  padding-inline-end: max(
+    calc(var(--m-space-6) + var(--home-safe-end)),
     calc((100% - var(--m-content-max)) / 2)
   );
 }
@@ -140,9 +150,10 @@
   flex-direction: column;
   align-items: center;
   gap: var(--m-space-2);
-  width: calc(var(--m-rail-w) + var(--m-safe-left));
-  padding: calc(var(--m-safe-top) + var(--m-space-3)) 0 var(--m-safe-bottom) var(--m-safe-left);
-  border-right: 1px solid var(--border-subtle);
+  width: calc(var(--m-rail-w) + var(--home-safe-start));
+  padding-block: calc(var(--m-safe-top) + var(--m-space-3)) var(--m-safe-bottom);
+  padding-inline: var(--home-safe-start) 0;
+  border-inline-end: 1px solid var(--border-subtle);
 }
 
 .home-frame-tab {
