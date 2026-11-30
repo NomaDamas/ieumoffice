@@ -32,10 +32,10 @@ Per sapere cosa aspettarti:
 
 ## Strumenti di disegno (Annota)
 
-Sei strumenti: **inchiostro, rettangolo, ellisse, freccia, nota**, più il **riquadro di oscuramento** nella scheda Annota.
+Strumenti di disegno: **inchiostro, rettangolo, ellisse, linea, freccia, nota**, più il **riquadro di oscuramento** nella scheda Annota.
 
 - Ogni strumento è un interruttore: fai clic per attivarlo; **si disattiva da solo una volta posizionata una forma** (per continuare, fai clic di nuovo sullo strumento); fare clic sullo strumento già attivo lo disattiva comunque.
-- L'inchiostro segue lo spessore del tratto; rettangolo, ellisse e freccia si trascinano; i colori vengono dalla tavolozza di disegno.
+- L'inchiostro segue lo spessore del tratto; rettangolo, ellisse, linea e freccia si trascinano; i colori vengono dalla tavolozza di disegno.
 - Le forme posizionate si possono selezionare, eliminare, trascinare e (rettangolo ed ellisse) ridimensionare.
 - **L'oscuramento, il flusso completo** (per nascondere una riga di testo):
 

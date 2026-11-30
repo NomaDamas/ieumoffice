@@ -32,10 +32,10 @@ A ter em conta:
 
 ## Ferramentas de desenho (Anotar)
 
-Seis ferramentas: **Desenho livre, Retângulo, Elipse, Seta, Nota**, mais a **Censurar área** no separador Anotar.
+Ferramentas de desenho: **Desenho livre, Retângulo, Elipse, Linha, Seta, Nota**, mais a **Censurar área** no separador Anotar.
 
 - Cada ferramenta é um interruptor: clique para a armar; **ela desarma-se assim que uma forma é colocada** (clique outra vez na ferramenta para continuar); clicar na ferramenta armada também a desarma.
-- O traço segue a espessura do pincel; o retângulo, a elipse e a seta desenham-se arrastando; as cores vêm da paleta de desenho.
+- O traço segue a espessura do pincel; o retângulo, a elipse, a linha e a seta desenham-se arrastando; as cores vêm da paleta de desenho.
 - As formas colocadas podem ser selecionadas, eliminadas, arrastadas e (retângulo/elipse) redimensionadas.
 - **Ocultar conteúdo, o fluxo completo** (esconder uma linha de texto):
 

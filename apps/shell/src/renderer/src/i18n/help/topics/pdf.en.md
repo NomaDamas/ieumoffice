@@ -32,10 +32,10 @@ Reference:
 
 ## Drawing tools (Annotate)
 
-Six tools: **ink, rectangle, ellipse, arrow, note**, plus the **redaction box** on the Annotate tab.
+Drawing tools include **ink, rectangle, ellipse, line, arrow, note**, plus the **redaction box** on the Annotate tab.
 
 - Each tool is a toggle: click to arm; **it disarms itself once a shape lands** (click the tool again to keep going); clicking the armed tool also disarms.
-- Ink follows the stroke width; rectangle/ellipse/arrow are dragged out; colors come from the drawing palette.
+- Ink follows the stroke width; drag to draw a rectangle, ellipse, line, or arrow; colors come from the drawing palette.
 - Placed shapes can be selected, deleted, dragged, and (rect/ellipse) resized.
 - **Redaction, the full workflow** (hiding a line of text):
 

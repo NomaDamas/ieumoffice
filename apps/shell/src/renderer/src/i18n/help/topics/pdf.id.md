@@ -32,10 +32,10 @@ Catatan:
 
 ## Alat gambar (Anotasi)
 
-Enam alat: **Gambar, Persegi, Elips, Panah, Catatan**, ditambah **Redaksi area** pada tab Anotasi.
+Alat gambar: **Gambar, Persegi, Elips, Garis lurus, Panah, Catatan**, ditambah **Redaksi area** pada tab Anotasi.
 
 - Tiap alat adalah sakelar: klik untuk mengaktifkan; **alatnya menonaktifkan diri sendiri begitu sebuah bentuk ditempatkan** (klik lagi alatnya untuk melanjutkan); mengklik alat yang aktif juga menonaktifkannya.
-- Ik mengikuti lebar goresan; persegi/elips/panah digambar dengan menyeret; warna diambil dari palet gambar.
+- Ik mengikuti lebar goresan; persegi/elips/garis lurus/panah digambar dengan menyeret; warna diambil dari palet gambar.
 - Bentuk yang ditempatkan dapat dipilih, dihapus, diseret, dan (persegi/elips) diubah ukurannya.
 - **Menutupi konten, alur lengkapnya** (menyembunyikan satu baris teks):
 
