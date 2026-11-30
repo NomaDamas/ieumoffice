@@ -16,6 +16,9 @@ import {
   makeFakeRust,
 } from './ai-tools-fake'
 
+// Picture making is left out of 1.0 (tools/release.ts); these tests keep its code working.
+vi.mock('../src/renderer/ai/tools/release', () => ({ MOBILE_IMAGE_GENERATION_RELEASED: true }))
+
 // The Hangul AI's web, picture and photo tools on mobile (spec 3.6): the PC
 // skill asks the shared mobile tools whether they can run, and calls them
 // through a stand-in `window.hwpApi` that lives only during a run. No network.

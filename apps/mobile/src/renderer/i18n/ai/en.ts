@@ -54,6 +54,19 @@ export const en = {
   aiConsentBody:
     'When you ask AI, what you type, the conversation, document content, and photos you attach are sent to the AI provider you connect in Settings (such as OpenAI, Anthropic, Google, or OpenRouter) or to a server you entered. While AI internet tools are on, search queries are sent to Parallel and DuckDuckGo. Providers of free connections may use what they receive to improve their AI. You can turn this off at any time.',
   aiConsentConfirm: 'Agree and turn on',
+  aiReportOpen: 'Report',
+  aiReportTitle: 'Report an AI answer',
+  aiReportIntro:
+    'Tell the developer about a problem with an AI answer. Nothing is sent until you tap Send.',
+  aiReportOffensive: 'Offensive or hateful',
+  aiReportHarmful: 'Dangerous or harmful',
+  aiReportSexual: 'Sexual content',
+  aiReportOther: 'Something else',
+  aiReportAttach: 'Also send this AI answer',
+  aiReportSends: 'What is sent',
+  aiReportSend: 'Send',
+  aiReportSent: 'Report sent. Thank you.',
+  aiReportFailed: 'Could not send. Check your internet connection and try again.',
   aiStopOffTitle: 'AI is still working',
   aiStopOffBody:
     'Stop it and turn AI off? The current answer stops and waiting requests are cleared.',

@@ -105,6 +105,8 @@ export interface AiSheetPanelProps {
   readonly photoError?: boolean
   /** text put back into the composer (a message not sent); a new nonce applies it again */
   readonly restoreDraft?: { readonly text: string; readonly nonce: number } | null
+  /** Opens the report sheet for one finished AI answer. */
+  readonly onReportAnswer?: (answer: string) => void
 }
 
 function resetTimeText(lang: Lang, at: number): string | null {
@@ -178,6 +180,7 @@ export function AiSheetPanel({
   onRemovePhoto,
   photoError = false,
   restoreDraft = null,
+  onReportAnswer,
 }: AiSheetPanelProps) {
   const { t, lang } = useMobileLocale()
   const [draft, setDraft] = useState('')
@@ -545,6 +548,19 @@ export function AiSheetPanel({
                   {msg.text}
                 </div>
               )}
+              {msg.role === 'assistant' &&
+                onReportAnswer &&
+                msg.text.trim() !== '' &&
+                !(streaming && idx === messages.length - 1) && (
+                  <button
+                    type="button"
+                    className="ai-report-open"
+                    onClick={() => onReportAnswer(msg.text)}
+                    data-testid="ai-report-open"
+                  >
+                    {t('aiReportOpen')}
+                  </button>
+                )}
               {cardsAfter(idx).map(renderCard)}
             </Fragment>
           ))

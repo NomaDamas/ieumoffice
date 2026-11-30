@@ -55,6 +55,19 @@ export const fr = {
   aiConsentBody:
     'Quand vous sollicitez l’IA, ce que vous saisissez, la conversation, le contenu du document et les photos jointes sont envoyés au fournisseur d’IA connecté dans les réglages (par exemple OpenAI, Anthropic, Google ou OpenRouter) ou au serveur que vous avez indiqué. Tant que les outils Internet de l’IA sont activés, les recherches sont envoyées à Parallel et DuckDuckGo. Les fournisseurs des connexions gratuites peuvent utiliser ce qu’ils reçoivent pour améliorer leur IA. Vous pouvez la désactiver à tout moment.',
   aiConsentConfirm: 'Accepter et activer',
+  aiReportOpen: 'Signaler',
+  aiReportTitle: 'Signaler une réponse de l’IA',
+  aiReportIntro:
+    'Informez le développeur d’un problème dans une réponse de l’IA. Rien n’est envoyé avant que vous touchiez Envoyer.',
+  aiReportOffensive: 'Offensant ou haineux',
+  aiReportHarmful: 'Dangereux ou nuisible',
+  aiReportSexual: 'Contenu sexuel',
+  aiReportOther: 'Autre problème',
+  aiReportAttach: 'Envoyer aussi cette réponse',
+  aiReportSends: 'Ce qui est envoyé',
+  aiReportSend: 'Envoyer',
+  aiReportSent: 'Signalement envoyé. Merci.',
+  aiReportFailed: 'Envoi impossible. Vérifiez votre connexion Internet et réessayez.',
   aiStopOffTitle: 'L’IA est encore au travail',
   aiStopOffBody:
     'L’arrêter et désactiver l’IA ? La réponse en cours s’arrête et les demandes en attente sont effacées.',

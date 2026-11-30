@@ -54,6 +54,19 @@ export const nl = {
   aiConsentBody:
     'Als u de AI iets vraagt, worden uw tekst, het gesprek, de inhoud van het document en bijgevoegde foto’s verzonden naar de AI-aanbieder die u in de instellingen hebt verbonden (zoals OpenAI, Anthropic, Google of OpenRouter) of naar de server die u hebt ingevoerd. Zolang de internethulpmiddelen van de AI aan staan, gaan zoekopdrachten naar Parallel en DuckDuckGo. Aanbieders van gratis verbindingen kunnen wat ze ontvangen gebruiken om hun AI te verbeteren. U kunt dit altijd uitzetten.',
   aiConsentConfirm: 'Akkoord en aanzetten',
+  aiReportOpen: 'Melden',
+  aiReportTitle: 'AI-antwoord melden',
+  aiReportIntro:
+    'Meld de ontwikkelaar een probleem met een AI-antwoord. Er wordt niets verzonden totdat u op Verzenden tikt.',
+  aiReportOffensive: 'Beledigend of haatdragend',
+  aiReportHarmful: 'Gevaarlijk of schadelijk',
+  aiReportSexual: 'Seksuele inhoud',
+  aiReportOther: 'Ander probleem',
+  aiReportAttach: 'Dit AI-antwoord meesturen',
+  aiReportSends: 'Wat wordt verzonden',
+  aiReportSend: 'Verzenden',
+  aiReportSent: 'Melding verzonden. Bedankt.',
+  aiReportFailed: 'Verzenden mislukt. Controleer de internetverbinding en probeer het opnieuw.',
   aiStopOffTitle: 'De AI is nog bezig',
   aiStopOffBody:
     'Stoppen en AI uitzetten? Het lopende antwoord stopt en wachtende verzoeken worden gewist.',

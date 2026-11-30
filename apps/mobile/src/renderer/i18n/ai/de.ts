@@ -54,6 +54,20 @@ export const de = {
   aiConsentBody:
     'Wenn Sie die KI etwas fragen, werden Ihre Eingaben, die Unterhaltung, Dokumentinhalte und angehängte Fotos an den in den Einstellungen verbundenen KI-Anbieter (etwa OpenAI, Anthropic, Google oder OpenRouter) oder an den von Ihnen eingetragenen Server gesendet. Solange die Internetwerkzeuge der KI eingeschaltet sind, werden Suchanfragen an Parallel und DuckDuckGo gesendet. Anbieter kostenloser Verbindungen können die empfangenen Inhalte zur Verbesserung ihrer KI verwenden. Sie können die KI jederzeit ausschalten.',
   aiConsentConfirm: 'Zustimmen und einschalten',
+  aiReportOpen: 'Melden',
+  aiReportTitle: 'KI-Antwort melden',
+  aiReportIntro:
+    'Melden Sie dem Entwickler ein Problem mit einer KI-Antwort. Vor dem Tippen auf Senden wird nichts übertragen.',
+  aiReportOffensive: 'Beleidigend oder hasserfüllt',
+  aiReportHarmful: 'Gefährlich oder schädlich',
+  aiReportSexual: 'Sexuelle Inhalte',
+  aiReportOther: 'Anderes Problem',
+  aiReportAttach: 'Diese KI-Antwort mitsenden',
+  aiReportSends: 'Was gesendet wird',
+  aiReportSend: 'Senden',
+  aiReportSent: 'Meldung gesendet. Vielen Dank.',
+  aiReportFailed:
+    'Senden nicht möglich. Prüfen Sie die Internetverbindung und versuchen Sie es erneut.',
   aiStopOffTitle: 'Die KI arbeitet noch',
   aiStopOffBody:
     'Anhalten und KI ausschalten? Die laufende Antwort stoppt und wartende Anfragen werden geleert.',

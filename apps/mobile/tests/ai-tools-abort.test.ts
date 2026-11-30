@@ -23,6 +23,9 @@ import {
   type FakeRust,
 } from './ai-tools-fake'
 
+// Picture making is left out of 1.0 (tools/release.ts); these tests keep its code working.
+vi.mock('../src/renderer/ai/tools/release', () => ({ MOBILE_IMAGE_GENERATION_RELEASED: true }))
+
 // A Stop cuts the requests the AI tools started (spec 3.4 "stop: that run and
 // its Rust requests"), like PC abortMediaCalls: the tool answers `cancelled`,
 // Rust gets the cancel command, a picture made after the stop is not stored,
