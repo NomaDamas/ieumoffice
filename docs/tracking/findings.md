@@ -1,5 +1,11 @@
 # 풀리지 않은 문제
 
+## 엑셀 계산: 일부 `LOOKUP` 수식이 Excel과 다른 결과를 낸다
+
+- **조건.** 조회 범위 끝에 빈 행이 있거나, 조회 범위로 여러 열을 지정한다.
+- **보이는 것.** 신고된 문서에서 수식을 보존한 뒤에도 계산 엔진이 `0`이나 `#ERROR!`를 돌려 보정값이 달라졌다. 실제 기준값이 있는 한 열로 범위를 좁힌 시험에서는 Excel과 일치했다.
+- **남은 범위.** 조회 함수의 계산 호환 문제다. Calamine 0.39.0으로 해결한 `.xls` 공유 수식과 참조 가져오기와는 별개의 수정이 필요하다. Calamine은 [#827](https://github.com/tafia/calamine/pull/827)을 닫고 [#788](https://github.com/tafia/calamine/pull/788)을 병합했다. 별도 Access 기준표를 읽는 VBA 함수는 해당 데이터와 Excel 기준 결과가 있어야 재현할 수 있다.
+
 ## 슬라이드 PDF의 글자 그라디언트가 색 사각형으로 보인다
 
 - **조건.** Windows에서 글자 런에 선형 그라디언트가 있는 PPTX를 PDF로 내보낸다. 고정된 Design Diversity 원본 `ppt-prismatic-dark-deck`의 3쪽과 새 프리즘 견본에서 확인했다.
