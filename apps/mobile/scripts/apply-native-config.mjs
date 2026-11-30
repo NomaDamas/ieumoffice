@@ -3,6 +3,14 @@
  * Deterministically (idempotently) injects IeumOffice Mobile Android and iOS
  * native configuration into Tauri's generated `src-tauri/gen/android` and
  * `src-tauri/gen/apple` projects after `tauri android init --ci` / `tauri ios init --ci`.
+ *
+ * Environment:
+ *   IEUM_ANDROID_V2_TEST=1  (or `true`; unset, empty, `0`, and `false` mean off)
+ *     Android only. Turns the generated project into the side-by-side v2 test app:
+ *     applicationId com.ieumoffice.mobile.v2test and its own label. Run this script
+ *     again without the value to restore the normal project byte for byte. tauri.conf.json,
+ *     the Kotlin namespace, plugin registrations, and key aliases never change. The value is
+ *     read here, not by Gradle, so run the script right before each build.
  */
 import {
   copyFileSync,
@@ -82,7 +90,78 @@ android {
 }
 // IEUM_MOBILE_GRADLE_SIGNING_END`
 
+const V2_TEST_LABEL = '이음오피스 2판 시험'
+const V2_TEST_START = '// IEUM_MOBILE_V2TEST_START'
+const V2_TEST_END = '// IEUM_MOBILE_V2TEST_END'
+
+// The label lives in a build-type resource directory because build types outrank src/main in the
+// resource merge; Tauri's own strings.xml therefore stays untouched.
+const GRADLE_V2_TEST_BLOCK = `${V2_TEST_START}
+android {
+    defaultConfig {
+        applicationIdSuffix = ".v2test"
+    }
+    sourceSets {
+        getByName("debug") { res.srcDir("src/ieum-v2test/res") }
+        getByName("release") { res.srcDir("src/ieum-v2test/res") }
+    }
+}
+${V2_TEST_END}`
+
+const V2_TEST_STRINGS = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">"${V2_TEST_LABEL}"</string>
+    <string name="main_activity_title">"${V2_TEST_LABEL}"</string>
+</resources>
+`
+
+/** Whether the build asks for the side-by-side test app. Unknown values stop the build. */
+export function isV2TestAppEnabled(env = process.env) {
+  const value = env.IEUM_ANDROID_V2_TEST ?? ''
+  if (value === '1' || value === 'true') return true
+  if (value === '' || value === '0' || value === 'false') return false
+  throw new Error(`IEUM_ANDROID_V2_TEST must be 1, true, 0, or false (got "${value}").`)
+}
+
+function removeV2TestBlock(gradle) {
+  const start = gradle.indexOf(V2_TEST_START)
+  const end = gradle.indexOf(V2_TEST_END)
+  if (start === -1 && end === -1) return gradle
+  if (start === -1 || end < start) {
+    throw new Error(
+      'Damaged IEUM_MOBILE_V2TEST block in build.gradle.kts; run `tauri android init` again.',
+    )
+  }
+  const tail = gradle.slice(end + V2_TEST_END.length).replace(/^\r?\n/, '')
+  return gradle.slice(0, start) + tail
+}
+
+function applyV2TestBlock(gradle, enabled) {
+  const clean = removeV2TestBlock(gradle)
+  if (!enabled) return clean
+  // Line right after the managed signing block, which is always present at this point.
+  const signingEnd = '// IEUM_MOBILE_GRADLE_SIGNING_END\n'
+  const at = clean.indexOf(signingEnd)
+  if (at === -1) {
+    throw new Error('Could not locate the signing block for the IEUM_MOBILE_V2TEST block.')
+  }
+  const insertAt = at + signingEnd.length
+  return clean.slice(0, insertAt) + GRADLE_V2_TEST_BLOCK + '\n' + clean.slice(insertAt)
+}
+
+function applyV2TestLabel(androidAppDir, enabled) {
+  const overlayDir = join(androidAppDir, 'src', 'ieum-v2test')
+  if (!enabled) {
+    rmSync(overlayDir, { recursive: true, force: true })
+    return
+  }
+  const valuesDir = join(overlayDir, 'res', 'values')
+  mkdirSync(valuesDir, { recursive: true })
+  writeFileSync(join(valuesDir, 'strings.xml'), V2_TEST_STRINGS, 'utf8')
+}
+
 export function applyAndroidConfig(genRoot = GEN_DIR) {
+  const v2Test = isV2TestAppEnabled()
   const androidAppDir = join(genRoot, 'android', 'app')
   const androidAppMain = join(androidAppDir, 'src', 'main')
   const manifestPath = join(androidAppMain, 'AndroidManifest.xml')
@@ -153,6 +232,9 @@ export function applyAndroidConfig(genRoot = GEN_DIR) {
 
   // Inject env-driven release signing & versionCode override into Gradle when present.
   const gradlePath = join(androidAppDir, 'build.gradle.kts')
+  if (v2Test && !existsSync(gradlePath)) {
+    throw new Error(`The v2 test app needs build.gradle.kts, which is missing at ${gradlePath}.`)
+  }
   if (existsSync(gradlePath)) {
     let gradle = readFileSync(gradlePath, 'utf8')
     const anchor = /apply\s*\(\s*from\s*=\s*file\("tauri\.build\.gradle\.kts"\)\s*\)/
@@ -167,10 +249,12 @@ export function applyAndroidConfig(genRoot = GEN_DIR) {
     } else {
       gradle = `${gradle.trimEnd()}\n\n${GRADLE_SIGNING_BLOCK}\n`
     }
+    gradle = applyV2TestBlock(gradle, v2Test)
     writeFileSync(gradlePath, gradle, 'utf8')
   }
+  applyV2TestLabel(androidAppDir, v2Test)
 
-  return { applied: true, manifestPath, gradlePatched: existsSync(gradlePath) }
+  return { applied: true, manifestPath, gradlePatched: existsSync(gradlePath), v2Test }
 }
 
 function findIosInfoPlist(iosRoot) {
