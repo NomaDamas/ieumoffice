@@ -26,6 +26,8 @@ export interface SlideGestureOptions {
   readonly tapZones: 'edges' | 'anywhere'
   readonly onNext: () => void
   readonly onPrev: () => void
+  /** Two fingers are zooming / no longer are. */
+  readonly onZooming?: (on: boolean) => void
   /** Size of the slide on screen, to keep a pan inside it */
   readonly slideWidth: number
   readonly slideHeight: number
@@ -67,6 +69,18 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
   const pinch = useRef<{ dist: number; zoom: number } | null>(null)
   const pan = useRef<{ from: Point; x: number; y: number } | null>(null)
 
+  const setPinch = (next: { dist: number; zoom: number } | null) => {
+    if (!!next !== !!pinch.current) optionsRef.current.onZooming?.(next !== null)
+    pinch.current = next
+  }
+  useEffect(
+    () => () => {
+      if (pinch.current) optionsRef.current.onZooming?.(false)
+      pinch.current = null
+    },
+    [],
+  )
+
   useEffect(() => {
     setView(UNZOOMED)
   }, [options.resetKey])
@@ -94,14 +108,14 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     const left = [...pointers.current.values()]
     if (left.length === 1) {
       // a pinch ended with one finger still down: that finger pans from here
-      pinch.current = null
+      setPinch(null)
       startPan(left[0]!)
       return
     }
     if (left.length > 0) return
     const g = gesture.current
     gesture.current = null
-    pinch.current = null
+    setPinch(null)
     pan.current = null
     if (!g || cancelled || g.multi || viewRef.current.zoom > ZOOM_SNAP) return
     const { onNext, onPrev, tapZones } = optionsRef.current
@@ -137,7 +151,7 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
         if (gesture.current) gesture.current.multi = true
         if (pointers.current.size === 2 && optionsRef.current.zoomable) {
           const [a, b] = [...pointers.current.values()]
-          pinch.current = { dist: Math.max(1, distance(a!, b!)), zoom: viewRef.current.zoom }
+          setPinch({ dist: Math.max(1, distance(a!, b!)), zoom: viewRef.current.zoom })
           pan.current = null
         }
       },

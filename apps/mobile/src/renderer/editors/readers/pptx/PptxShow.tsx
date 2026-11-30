@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { IconClose } from '../../../components/MobileIcons'
+import { IconButton, iconPx } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
 import type { PptxController } from './pptxDocument'
 import { PptxSlide } from './PptxSlide'
@@ -143,16 +144,13 @@ export function PptxShow({ controller, sequence, startStep, t, onClose }: PptxSh
           />
         )}
       </div>
-      <button
-        type="button"
+      <IconButton
         className="mobile-pptx-show-close"
+        label={t('readersA11yClosePresent')}
+        icon={<IconClose size={iconPx('l')} />}
         onClick={close}
-        aria-label={t('readersA11yClosePresent')}
-        title={t('readersA11yClosePresent')}
         data-testid="pptx-show-close"
-      >
-        <IconClose size={22} />
-      </button>
+      />
     </div>
   )
 }
