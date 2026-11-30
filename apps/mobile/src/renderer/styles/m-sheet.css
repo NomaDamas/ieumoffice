@@ -8,7 +8,7 @@
 .mobile-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--color-bg-overlay);
+  background: var(--m-scrim);
   display: flex;
   z-index: var(--m-z-sheet);
 }
@@ -35,7 +35,7 @@
   border-top-left-radius: var(--m-radius-sheet);
   border-top-right-radius: var(--m-radius-sheet);
   padding: 0 var(--m-space-4) calc(var(--m-space-4) + var(--m-safe-bottom));
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--m-elev-3);
   outline: none;
   transition:
     height var(--m-motion-sheet) var(--m-ease-standard),
@@ -45,7 +45,7 @@
 .mobile-sheet-handle {
   width: 36px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--m-radius-full);
   background: var(--border-strong);
   margin: 0 auto var(--m-space-2);
 }
@@ -88,9 +88,9 @@
   gap: var(--m-space-4);
   padding: var(--m-space-5);
   border-radius: var(--radius-16);
-  background: var(--surface);
+  background: var(--m-surface-raised);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow-modal-strong);
+  box-shadow: var(--m-elev-3);
 }
 
 .mobile-menu-stack {
@@ -165,9 +165,9 @@
 }
 
 .mobile-menu-pair-btn[aria-pressed='true'] {
-  background: var(--active-bg);
-  border-color: var(--border-strong);
-  color: var(--m-accent);
+  border-color: var(--m-selected-ring);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
+  color: var(--m-selected-fg);
 }
 
 .mobile-menu-row-btn {
@@ -175,10 +175,10 @@
   display: flex;
   align-items: center;
   gap: var(--m-space-3);
-  min-height: 48px;
+  min-height: var(--m-btn-h);
   padding: 0 var(--m-space-3);
   border: 0;
-  border-radius: var(--radius-12);
+  border-radius: var(--m-radius-control);
   background: transparent;
   color: var(--text-primary);
   font-size: var(--m-text-body);
@@ -189,4 +189,8 @@
 
 .mobile-menu-row-btn:hover {
   background: var(--bg-hover-subtle);
+}
+
+.mobile-menu-row-btn:active {
+  background: var(--pressed);
 }

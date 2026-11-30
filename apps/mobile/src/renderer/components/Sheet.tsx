@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { iconPx } from '../ds/sizes'
 import { useBackLayer } from '../shell/backStack'
 import { IconClose } from './MobileIcons'
 
@@ -118,7 +119,7 @@ export function Sheet({
             aria-label={closeLabel}
             title={closeLabel}
           >
-            <IconClose size={20} />
+            <IconClose size={iconPx('m')} />
           </button>
         </header>
       </div>

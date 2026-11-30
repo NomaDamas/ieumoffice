@@ -102,7 +102,7 @@
   gap: var(--m-space-half);
 }
 
-/* ── Home Recent Section & Segmented Filter Pills ──────────────────────── */
+/* ── Home Recent Section ───────────────────────────────────────────────── */
 
 .mobile-section {
   display: flex;
@@ -139,42 +139,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mobile-filter-pills {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--m-space-half);
-  border-radius: var(--radius-8);
-  background: var(--bg-hover-strong);
-  gap: var(--m-space-half);
-}
-
-.mobile-filter-pill {
-  min-height: var(--m-control-s);
-  min-width: 34px;
-  padding: 0 var(--m-space-3);
-  border: 0;
-  border-radius: var(--radius-6);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--m-text-caption);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.mobile-filter-pill.active {
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: var(--ai-composer-shadow);
-}
-
 .mobile-card {
   display: flex;
   flex-direction: column;
   gap: var(--m-space-3);
   padding: var(--m-space-4);
-  border-radius: var(--radius-12);
+  border-radius: var(--m-radius-card);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--m-surface-raised);
+  box-shadow: var(--m-elev-0);
 }
 
 .mobile-card-subtitle {
@@ -188,6 +161,7 @@
   margin: 0;
   font-size: var(--m-text-body);
   font-weight: 600;
+  line-height: var(--m-line-tight);
 }
 
 .mobile-muted {
@@ -204,9 +178,9 @@
   justify-content: center;
   gap: var(--m-space-3);
   padding: var(--m-space-8) var(--m-space-5);
-  border-radius: var(--radius-12);
+  border-radius: var(--m-radius-card);
   border: 1px dashed var(--border-strong);
-  background: var(--surface);
+  background: var(--m-surface-raised);
   text-align: center;
   word-break: keep-all;
 }
@@ -214,7 +188,7 @@
 .mobile-empty-icon {
   width: var(--m-hit);
   height: var(--m-hit);
-  border-radius: 50%;
+  border-radius: var(--m-radius-full);
   background: var(--surface-subtle);
   color: var(--text-tertiary);
   display: inline-flex;

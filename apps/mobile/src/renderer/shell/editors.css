@@ -244,11 +244,11 @@
 }
 
 .mobile-spinner {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: var(--m-icon-xl);
+  height: var(--m-icon-xl);
+  border-radius: var(--m-radius-full);
   border: 3px solid var(--border-strong);
-  border-top-color: var(--color-brand-secondary);
+  border-top-color: var(--m-accent);
   animation: mobile-spin 0.8s linear infinite;
 }
 
