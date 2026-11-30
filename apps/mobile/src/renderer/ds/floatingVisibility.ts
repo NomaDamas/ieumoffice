@@ -19,7 +19,7 @@ export const FLOATING_TUNING = {
   doubleTapMs: 300,
   doubleTapPx: 24,
   /** After a finger or wheel, scrolling without a longer pause than this is still theirs. */
-  momentumGapMs: 200,
+  momentumGapMs: 400,
   /** Scroll events this long after a programmatic scroll belong to it. */
   programMs: 150,
   /** A zoom this close (as a ratio) to the fitted one counts as fitted. */
@@ -103,11 +103,10 @@ function scrolled(
     const travel = Math.min(0, state.travel + event.delta)
     return travel <= -showAfterPx ? shown(state) : { ...state, travel }
   }
-  const travel = Math.max(0, state.travel + event.delta)
+  // near an edge no distance is kept: it would hide the row on the way back
   const mayHide = event.fromStart > edgePx && event.fromEnd > endKeepPx
-  return travel >= hideAfterPx && mayHide
-    ? { ...state, scrolledAway: true, travel: 0 }
-    : { ...state, travel }
+  const travel = mayHide ? Math.max(0, state.travel + event.delta) : 0
+  return travel >= hideAfterPx ? { ...state, scrolledAway: true, travel: 0 } : { ...state, travel }
 }
 
 export function floatingHideReducer(

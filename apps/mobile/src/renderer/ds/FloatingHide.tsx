@@ -199,6 +199,19 @@ export function useFloatingSurface(
   }, [active, ref, reporter])
 }
 
+/** useFloatingSurface for an editor that renders the shell itself: put it among its children. */
+export function FloatingSurface({
+  target,
+  active,
+  ...options
+}: FloatingSurfaceOptions & {
+  readonly target: RefObject<HTMLElement | null>
+  readonly active?: boolean
+}): null {
+  useFloatingSurface(target, options, active)
+  return null
+}
+
 /** Render it inside the document area for a find bar or a menu that is not a dialog. */
 export function FloatingFreeze({ active }: { readonly active: boolean }): null {
   const host = useContext(HostContext)

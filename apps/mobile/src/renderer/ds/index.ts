@@ -62,6 +62,7 @@ export {
 } from './floatingVisibility'
 export {
   FloatingFreeze,
+  FloatingSurface,
   FloatingVisibilityProvider,
   useFloatingReporter,
   useFloatingSurface,

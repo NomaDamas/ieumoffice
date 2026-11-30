@@ -79,11 +79,13 @@ export function attachFloatingSurface(
     const at = Math.min(Math.max(offset, 0), max)
     return { at, fromStart: at, fromEnd: max - at }
   }
-  const measure = () => {
-    const scroller = root()
-    const { at, fromStart, fromEnd } = place(scroller)
-    offsets.set(scroller, at)
+  const report = () => {
+    const { fromStart, fromEnd } = place(root())
     dispatch({ type: 'metrics', fromStart, fromEnd })
+  }
+  const measure = () => {
+    offsets.set(root(), place(root()).at)
+    report()
   }
 
   // ── whose scrolling it is ──
@@ -139,13 +141,13 @@ export function attachFloatingSurface(
     dispatch({ type: 'scroll', delta, by, fromStart, fromEnd })
   }
 
-  // ── blank taps ──
+  // ── blank taps ── timed by the events themselves: a busy page handles them late
   let press: { x: number; y: number; time: number } | null = null
   let lastTap: { x: number; y: number; time: number } | null = null
 
   const onPointerDown = (event: Event) => {
     const { isPrimary, clientX, clientY } = event as PointerEvent
-    press = isPrimary === false ? null : { x: clientX, y: clientY, time: Date.now() }
+    press = isPrimary === false ? null : { x: clientX, y: clientY, time: event.timeStamp }
   }
   const onPointerMove = (event: Event) => {
     const { clientX, clientY } = event as PointerEvent
@@ -157,7 +159,7 @@ export function attachFloatingSurface(
   const onClick = (event: Event) => {
     const tap = press
     press = null
-    const now = Date.now()
+    const now = event.timeStamp
     const at = event.target as Element | null
     const blank =
       tap !== null &&
@@ -191,7 +193,12 @@ export function attachFloatingSurface(
     programScroll()
     measure()
   }
-  const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
+  // content that grows (a picture, a page drawn late) leaves the reader's scrolling alone
+  const onSizes = (entries: readonly ResizeObserverEntry[]) => {
+    if (entries.some((entry) => entry.target === root())) onResize()
+    else report()
+  }
+  const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onSizes)
   const watch = () => {
     sizes?.disconnect()
     sizes?.observe(root())

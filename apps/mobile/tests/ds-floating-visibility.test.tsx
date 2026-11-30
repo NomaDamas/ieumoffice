@@ -149,6 +149,14 @@ describe('the state machine', () => {
       expect(seen(run([scroll(HIDE, { fromEnd: near + 1 })]))).toBe('hidden')
     })
 
+    it('reaching the end and scrolling back, by a little or a lot, stays shown', () => {
+      for (const back of [-1, -30, -900]) {
+        const there = [scroll(5000, { fromEnd: 0 }), scroll(back, { fromEnd: -back })]
+        expect(seen(run(there))).toBe('shown')
+        expect(seen(run(there, scrolled))).toBe('shown')
+      }
+    })
+
     it('a scroll back starts the distance on again', () => {
       expect(seen(run([scroll(HIDE - 1), scroll(-3), scroll(3)]))).toBe('shown')
       const back = run([scroll(-(SHOW - 1)), scroll(3), scroll(-3)], scrolled)
@@ -316,7 +324,9 @@ function drag(top: number) {
 
 function pointer(type: string, target: Element, x = 100, y = 100) {
   const init = { bubbles: true, cancelable: true, clientX: x, clientY: y }
-  act(() => void target.dispatchEvent(new MouseEvent(type, init)))
+  const event = new MouseEvent(type, init)
+  Object.defineProperty(event, 'timeStamp', { value: now })
+  act(() => void target.dispatchEvent(event))
 }
 
 function tap(target: Element, x = 100, y = 100, hold = 60) {
