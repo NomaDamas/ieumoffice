@@ -188,7 +188,9 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     () => model.pages.map((_, i) => pdfPageDisplaySize(model, i, rotationDeltas?.get(i) ?? 0)),
     [model, rotationDeltas],
   )
-  const scale = fitWidth && viewport.width > 0 ? fitWidthScale(sizes, viewport.width) : manualScale
+  // looks at every page: not again on each scroll render
+  const fitScale = useMemo(() => fitWidthScale(sizes, viewport.width), [sizes, viewport.width])
+  const scale = fitWidth && viewport.width > 0 ? fitScale : manualScale
   const layout = useMemo(
     () => computePageLayout(sizes, scale, viewport.width),
     [sizes, scale, viewport.width],
@@ -252,7 +254,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     onCurrentPageChange?.(currentPage)
   }, [currentPage, onCurrentPageChange])
 
-  const fits = viewport.width === 0 || fitsWidth(scale, fitWidthScale(sizes, viewport.width))
+  const fits = viewport.width === 0 || fitsWidth(scale, fitScale)
   useEffect(() => {
     onFitChange?.(fits)
   }, [fits, onFitChange])
