@@ -610,3 +610,81 @@ describe('PowerPoint pill', () => {
     expect(visibility()).toBe('shown')
   })
 })
+
+function swipeSlide(el: Element, from: number, to: number) {
+  pointer(el, 'pointerdown', from)
+  pointer(el, 'pointermove', to)
+  pointer(el, 'pointerup', to)
+}
+function tapSlide(el: Element, x: number) {
+  pointer(el, 'pointerdown', x)
+  pointer(el, 'pointerup', x)
+}
+
+describe('PowerPoint direction', () => {
+  const at = () => byId('pptx-position')!.textContent!.split(' ')[0]
+  const key = (name: string) =>
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: name })))
+
+  it.each([
+    ['en', 1],
+    ['ar', -1],
+    ['he', -1],
+  ] as const)('%s: buttons, swipes, edges and arrow keys agree', (lang, way) => {
+    drawDeck(fakeDeck(), lang)
+    const stage = byId('pptx-stage')!
+    // x of the side the next slide is on, and of the other one
+    const [next, back] = way === 1 ? [380, 10] : [10, 380]
+    press(byId('pptx-next'))
+    expect(at()).toBe('2')
+    tapSlide(stage, next)
+    expect(at()).toBe('3')
+    tapSlide(stage, back)
+    expect(at()).toBe('2')
+    swipeSlide(stage, next, back)
+    expect(at()).toBe('3')
+    swipeSlide(stage, back, next)
+    expect(at()).toBe('2')
+    key(way === 1 ? 'ArrowRight' : 'ArrowLeft')
+    expect(at()).toBe('3')
+    key(way === 1 ? 'ArrowLeft' : 'ArrowRight')
+    expect(at()).toBe('2')
+    // reading order, not a side
+    key('PageDown')
+    expect(at()).toBe('3')
+    key('PageUp')
+    expect(at()).toBe('2')
+  })
+
+  it.each([
+    ['en', 1],
+    ['ar', -1],
+  ] as const)('%s: the show turns the same way', (lang, way) => {
+    drawDeck(fakeDeck(), lang)
+    press(byId('view-tool-pptxPresent'))
+    const stage = byId('pptx-show-stage')!
+    const slide = () => stage.querySelector('[role="img"]')!.getAttribute('aria-label')
+    const n = (current: number) =>
+      translateMobile(lang, 'readersPptxSlideA11y', { current, total: 5 })
+    const [next, back] = way === 1 ? [380, 10] : [10, 380]
+    tapSlide(stage, 200) // the middle goes on
+    expect(slide()).toBe(n(2))
+    tapSlide(stage, next)
+    expect(slide()).toBe(n(3))
+    tapSlide(stage, back)
+    expect(slide()).toBe(n(2))
+    swipeSlide(stage, next, back)
+    expect(slide()).toBe(n(3))
+    swipeSlide(stage, back, next)
+    expect(slide()).toBe(n(2))
+    key(way === 1 ? 'ArrowRight' : 'ArrowLeft')
+    expect(slide()).toBe(n(3))
+    key(way === 1 ? 'ArrowLeft' : 'ArrowRight')
+    expect(slide()).toBe(n(2))
+    key(' ')
+    key('PageDown')
+    expect(slide()).toBe(n(4))
+    key('PageUp')
+    expect(slide()).toBe(n(3))
+  })
+})

@@ -3,6 +3,7 @@
  * notes panel, the slide list and search sheets, and the full-screen show. All deck state
  * lives in the controller (the EditorDocument closure); this component only draws it.
  */
+import { isRtlLang } from '@genoffice/i18n'
 import {
   useCallback,
   useEffect,
@@ -32,7 +33,7 @@ import { PptxShow, showStartStep, visibleSlides } from './PptxShow'
 import { fittedSlideWidth, PptxSlide, useElementSize } from './PptxSlide'
 import { PptxSlideListSheet } from './PptxSlideListSheet'
 import type { PptxTranslate } from './pptxTypes'
-import { useSlideGestures } from './slideGestures'
+import { arrowKeyStep, useSlideGestures } from './slideGestures'
 import './pptxReader.css'
 
 export interface PptxWorkspaceProps extends EditorWorkspaceProps {
@@ -45,10 +46,12 @@ export interface PptxWorkspaceProps extends EditorWorkspaceProps {
 function SlideStage({
   controller,
   current,
+  rtl,
   t,
 }: {
   readonly controller: PptxController
   readonly current: number
+  readonly rtl: boolean
   readonly t: PptxTranslate
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null)
@@ -61,6 +64,7 @@ function SlideStage({
   const gestures = useSlideGestures({
     zoomable: true,
     tapZones: 'edges',
+    rtl,
     onNext: () => controller.goTo(controller.current() + 1),
     onPrev: () => controller.goTo(controller.current() - 1),
     onZooming: floating.zooming,
@@ -147,6 +151,7 @@ export function PptxWorkspace({
 }: PptxWorkspaceProps) {
   useSyncExternalStore(controller.subscribe, controller.version)
   const t = useCallback<PptxTranslate>((key, params) => translateMobile(lang, key, params), [lang])
+  const rtl = isRtlLang(lang)
   const { isTablet } = useViewportLayout()
   const status = controller.status()
   const count = controller.slideCount()
@@ -197,13 +202,12 @@ export function PptxWorkspace({
     if (status !== 'ready' || overlayOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') controller.goTo(controller.current() + 1)
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp')
-        controller.goTo(controller.current() - 1)
+      const step = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : arrowKeyStep(e.key, rtl)
+      if (step !== 0) controller.goTo(controller.current() + step)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [controller, overlayOpen, status])
+  }, [controller, overlayOpen, rtl, status])
 
   const goFromSheet = useCallback(
     (index: number) => {
@@ -272,7 +276,7 @@ export function PptxWorkspace({
     body = (
       <div className="mobile-pptx" data-notes={isTablet ? 'side' : 'below'}>
         <div className="mobile-pptx-main">
-          <SlideStage controller={controller} current={current} t={t} />
+          <SlideStage controller={controller} current={current} rtl={rtl} t={t} />
           <nav className="mobile-pptx-nav">
             <PageIndicator
               row="own"
@@ -328,6 +332,7 @@ export function PptxWorkspace({
               controller={controller}
               sequence={show.sequence}
               startStep={show.start}
+              rtl={rtl}
               t={t}
               onClose={closeShow}
             />

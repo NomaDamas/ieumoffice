@@ -24,6 +24,8 @@ export interface SlideGestureOptions {
    * third back, the rest on — the show)
    */
   readonly tapZones: 'edges' | 'anywhere'
+  /** The screen language runs from the right: left and right swap. */
+  readonly rtl: boolean
   readonly onNext: () => void
   readonly onPrev: () => void
   /** Two fingers are zooming / no longer are. */
@@ -51,6 +53,13 @@ interface Point {
 }
 
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
+
+/** What a left or right arrow key does to the slides; 0 for another key. */
+export function arrowKeyStep(key: string, rtl: boolean): 1 | -1 | 0 {
+  if (key === 'ArrowRight') return rtl ? -1 : 1
+  if (key === 'ArrowLeft') return rtl ? 1 : -1
+  return 0
+}
 
 /**
  * Swipe and tap to turn slides; pinch to zoom, and while zoomed a one-finger drag pans
@@ -118,17 +127,19 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     setPinch(null)
     pan.current = null
     if (!g || cancelled || g.multi || viewRef.current.zoom > ZOOM_SNAP) return
-    const { onNext, onPrev, tapZones } = optionsRef.current
+    const { onNext, onPrev, tapZones, rtl } = optionsRef.current
     const dx = e.clientX - g.start.x
     const dy = e.clientY - g.start.y
     if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
-      if (dx < 0) onNext()
+      if (dx < 0 !== rtl) onNext()
       else onPrev()
       return
     }
     if (g.moved) return
     const rect = e.currentTarget.getBoundingClientRect()
-    const rel = rect.width > 0 ? (g.start.x - rect.left) / rect.width : 0.5
+    const fromLeft = rect.width > 0 ? (g.start.x - rect.left) / rect.width : 0.5
+    // from the side the slides start on
+    const rel = rtl ? 1 - fromLeft : fromLeft
     if (tapZones === 'anywhere') {
       if (rel < 1 / 3) onPrev()
       else onNext()
