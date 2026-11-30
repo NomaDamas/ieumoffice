@@ -32,10 +32,10 @@ Referencia:
 
 ## Herramientas de dibujo (Anotar)
 
-Seis herramientas: **Dibujar, Rectángulo, Elipse, Flecha, Nota**, más **Censurar área** en la pestaña Anotar.
+Herramientas de dibujo: **Dibujar, Rectángulo, Elipse, Línea, Flecha, Nota**, más **Censurar área** en la pestaña Anotar.
 
 - Cada herramienta es un conmutador: pulse para activarla; **se desactiva sola en cuanto se coloca una forma** (vuelva a pulsar la herramienta para seguir); pulsar la herramienta activa también la desactiva.
-- El dibujo libre sigue el grosor del trazo; rectángulo/elipse/flecha se trazan arrastrando; los colores salen de la paleta de dibujo.
+- El dibujo libre sigue el grosor del trazo; rectángulo/elipse/línea/flecha se trazan arrastrando; los colores salen de la paleta de dibujo.
 - Las formas colocadas se pueden seleccionar, borrar, arrastrar y (rectángulo/elipse) cambiar de tamaño.
 - **La censura, el procedimiento completo** (para ocultar una línea de texto):
 

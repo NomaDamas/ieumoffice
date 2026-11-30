@@ -174,6 +174,8 @@ export const hi = {
   backupRestoreSaveAs: 'प्रति के रूप में सहेजें',
   backupDelete: 'हटाएँ',
   formatNotOpenable: 'इस प्रकार की फ़ाइल नहीं खोली जा सकती।',
+  incomingOpening: '“{name}” खोली जा रही है…',
+  incomingOpenFailed: 'फ़ाइल नहीं खुल सकी। फिर से कोशिश करें।',
   incomingUnreadable:
     'यह फ़ाइल भेजने वाले ऐप ने इसे पढ़ने की अनुमति नहीं दी। इसे Files से खोलें या फिर से भेजें।',
   insertPanel: 'सम्मिलित करें',

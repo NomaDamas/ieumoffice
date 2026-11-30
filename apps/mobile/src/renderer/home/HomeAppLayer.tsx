@@ -4,10 +4,9 @@
 // new" once after an update, and the first-use tips (spec 3.8–3.10, 3.12–3.14).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { IncomingBatch } from '@genoffice/mobile-bridge/home'
-import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { EditorKind } from '../editors/editorKind'
-import { documentOpenErrorKey } from '../editors/docx/read/errors'
 import { useMobileLocale } from '../i18n'
 import { useAppInfo } from '../settings/sections/settingsHooks'
 import { editorLabel } from '../settings/sections/homeSettingsModel'
@@ -25,11 +24,12 @@ import { setActiveDocKey, setHomeRuntime } from './homeRuntime'
 import {
   incomingStartup,
   subscribeIncomingBatches,
-  takeIncomingDocument,
+  receiveIncomingDocument,
   takeQueuedIncomingBatch,
   type IncomingStartup,
 } from './incoming'
 import { FirstRunOverlay } from './layer/FirstRunOverlay'
+import { OpeningOverlay } from './layer/OpeningOverlay'
 import { ReceiveScreen } from './layer/ReceiveScreen'
 import { TipLayer } from './layer/TipLayer'
 import { ensureLoaded, setEditorOn, updateHomePrefs, useHomePrefs } from './prefsStore'
@@ -137,25 +137,14 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
 
   // App takes what is waiting at start; files sent while the app runs are taken on return or
   // immediately when Android delivers an intent to the already-visible activity (onNewIntent).
-  const takingIncomingRef = useRef(false)
   useEffect(() => {
     if (typeof document === 'undefined') return
     const pullIncoming = () => {
-      if (takingIncomingRef.current) return
-      takingIncomingRef.current = true
-      const current = hostRef.current
-      void takeIncomingDocument(current.client)
-        .then((session) => (session ? current.openSession(session) : undefined))
-        .catch((err: unknown) => {
-          // A sender may share a file without letting the app read it; say so instead of
-          // staying silently on the home screen.
-          const cancelled = isMobileCommandError(err) && err.code === 'USER_CANCELLED'
-          const key = documentOpenErrorKey(err) ?? (cancelled ? undefined : 'incomingUnreadable')
-          if (key) current.showToast({ message: t(key), tone: 'error' })
-        })
-        .finally(() => {
-          takingIncomingRef.current = false
-        })
+      void receiveIncomingDocument(
+        hostRef.current.client,
+        (session) => hostRef.current.openSession(session),
+        (key) => hostRef.current.showToast({ message: t(key), tone: 'error' }),
+      )
     }
     const onVisibility = () => {
       if (document.visibilityState === 'visible') pullIncoming()
@@ -234,6 +223,7 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
   const askName = ask ? editorLabel(ask.kind, t) : ''
   return (
     <>
+      {screen === 'home' && <OpeningOverlay />}
       <TipLayer active={tipsActive} mode={mode} client={client} />
       {batch && <ReceiveScreen key={batch.id} batch={batch} host={host} onClose={closeBatch} />}
       {showFirstRun && <FirstRunOverlay onFinish={finishFirstRun} />}

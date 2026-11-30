@@ -168,6 +168,8 @@ export const zh = {
   backupRestoreSaveAs: '另存为副本',
   backupDelete: '删除',
   formatNotOpenable: '无法打开此类型的文件。',
+  incomingOpening: '正在打开“{name}”…',
+  incomingOpenFailed: '无法打开文件，请重试。',
   incomingUnreadable: '发送此文件的应用未允许读取它。请从“文件”中打开，或重新发送。',
   insertPanel: '插入',
   keyboardLock: '锁定键盘',

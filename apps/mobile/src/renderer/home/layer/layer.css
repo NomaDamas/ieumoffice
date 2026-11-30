@@ -96,6 +96,30 @@
   padding: 0 var(--m-space-3) var(--m-space-2);
 }
 
+/* A received document is opening. Below sheets and dialogs: a password or a question stays usable. */
+.home-run-opening {
+  position: fixed;
+  inset: 0;
+  z-index: var(--m-z-toolbar);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-space-3);
+  padding: calc(var(--m-space-4) + var(--m-safe-top)) calc(var(--m-space-4) + var(--m-safe-right))
+    calc(var(--m-space-4) + var(--m-safe-bottom)) calc(var(--m-space-4) + var(--m-safe-left));
+  background: var(--bg-content);
+}
+
+.home-run-opening-text {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: var(--m-text-body);
+  color: var(--text-primary);
+}
+
 /* First-run guide: a full-screen layer over the home, which stays mounted below it. */
 .home-run-first {
   position: fixed;

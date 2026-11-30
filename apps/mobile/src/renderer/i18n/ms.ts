@@ -171,6 +171,8 @@ export const ms = {
   backupRestoreSaveAs: 'Simpan sebagai salinan',
   backupDelete: 'Padam',
   formatNotOpenable: 'Jenis fail ini tidak boleh dibuka.',
+  incomingOpening: 'Membuka “{name}”…',
+  incomingOpenFailed: 'Fail tidak dapat dibuka. Sila cuba lagi.',
   incomingUnreadable:
     'Aplikasi yang menghantar fail ini tidak membenarkannya dibaca. Buka dari Fail atau hantar semula.',
   insertPanel: 'Sisip',
