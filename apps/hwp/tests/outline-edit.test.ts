@@ -501,6 +501,24 @@ describe('changeOutlineLevel follows the levels the document already has', () =>
     expect(headAt(doc, 0)).toMatchObject({ headType: 'Outline', paraLevel: 2 })
   })
 
+  it.each([false, true])(
+    'keeps a custom level 8 heading in the outline at levels 9 and 10 (other level 9 style: %s)',
+    (hasOtherStyle) => {
+      const doc = makeBlankDoc(['Custom heading'])
+      doc.applyStyle(0, 0, outlineStyle(doc, 'Custom 8', 8))
+      if (hasOtherStyle) outlineStyle(doc, 'Custom 9', 9)
+
+      for (const level of [9, 10]) {
+        const styleName = `개요 ${level}`
+        expect(changeOutlineLevel(doc, { sec: 0, para: 0, delta: 1 })).toMatchObject({
+          ok: true,
+          changed: [{ fromLevel: level - 1, toLevel: level, styleName }],
+        })
+        expect(readOutline(doc).items).toMatchObject([{ level, styleName }])
+      }
+    },
+  )
+
   it('refuses a level past 8 that no style of the document gives, changing nothing', () => {
     const doc = makeBlankDoc(['직접 지정한 8수준'])
     doc.applyParaFormat(0, 0, JSON.stringify({ headType: 'Outline', paraLevel: 7 }))

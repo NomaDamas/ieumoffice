@@ -48,16 +48,37 @@ function studioOf(doc: HwpDocument) {
   const wasm = {
     getStyleList: () => styles(doc),
     moveStyle: (from: number, to: number) => doc.moveStyle(from, to),
+    saveSnapshot: () => doc.saveSnapshot(),
+    restoreSnapshot: (id: number) => doc.restoreSnapshot(id),
+    discardSnapshot: (id: number) => doc.discardSnapshot(id),
+  }
+  type Command = {
+    type: string
+    execute: (bridge: typeof wasm) => unknown
+    undo: (bridge: typeof wasm) => unknown
   }
   const operations: string[] = []
+  const history: Command[] = []
+  const redoStack: Command[] = []
   const handler = {
     getPosition: () => ({ sectionIndex: 0, paragraphIndex: 0, charOffset: 0 }),
-    executeOperation: (desc: { operationType: string; operation: (w: typeof wasm) => unknown }) => {
-      desc.operation(wasm)
-      operations.push(desc.operationType)
+    executeOperation: ({ command }: { kind: 'command'; command: Command }) => {
+      command.execute(wasm)
+      history.push(command)
+      operations.push(command.type)
     },
   }
-  return { wasm, services: { getInputHandler: () => handler }, operations }
+  const undo = () => {
+    const command = history.pop()!
+    command.undo(wasm)
+    redoStack.push(command)
+  }
+  const redo = () => {
+    const command = redoStack.pop()!
+    command.execute(wasm)
+    history.push(command)
+  }
+  return { wasm, services: { getInputHandler: () => handler }, operations, undo, redo }
 }
 
 describe('moving a style in the style list', () => {
@@ -94,6 +115,56 @@ describe('moving a style in the style list', () => {
     expect(moveStyleInList(wasm, services, undefined, from - 1, 1)).toBe(from)
     expect(names(doc)).toEqual(before)
     expect(styleAt(doc, 0)).toBe('개요 3')
+  })
+
+  it.each(['before', 'after'])(
+    'keeps the style in content copied %s the move on undo and redo',
+    (when) => {
+      const doc = makeDoc(['First', 'Second'])
+      const from = idOf(doc, '개요 3')
+      doc.applyStyle(0, 0, from)
+      doc.applyStyle(0, 1, from)
+      const { wasm, services, undo, redo } = studioOf(doc)
+      const copy = () => doc.copySelection(0, 0, 0, 1, 'Second'.length)
+      if (when === 'before') copy()
+      expect(moveStyleInList(wasm, services, undefined, from, -1)).toBe(from - 1)
+      if (when === 'after') copy()
+
+      const pasteAtEnd = () => {
+        const snapshot = doc.saveSnapshot()
+        try {
+          const para = doc.getParagraphCount(0)
+          doc.insertParagraph(0, para)
+          doc.pasteInternal(0, para, 0)
+          return styleAt(doc, para + 1)
+        } finally {
+          doc.restoreSnapshot(snapshot)
+          doc.discardSnapshot(snapshot)
+        }
+      }
+      undo()
+      expect(idOf(doc, '개요 3')).toBe(from)
+      expect(pasteAtEnd()).toBe('개요 3')
+
+      redo()
+      expect(idOf(doc, '개요 3')).toBe(from - 1)
+      expect(pasteAtEnd()).toBe('개요 3')
+    },
+  )
+
+  it('restores the original HWP export on undo', () => {
+    const fixture = new URL('./fixtures/memo-source.hwp', import.meta.url)
+    const doc = new HwpDocument(readFileSync(fixture))
+    const before = doc.exportHwp()
+    const { wasm, services, undo, redo } = studioOf(doc)
+
+    expect(moveStyleInList(wasm, services, undefined, 2, -1)).toBe(1)
+    const moved = doc.exportHwp()
+    expect(Buffer.from(moved).equals(before)).toBe(false)
+    undo()
+    expect(Buffer.from(doc.exportHwp()).equals(before)).toBe(true)
+    redo()
+    expect(Buffer.from(doc.exportHwp()).equals(moved)).toBe(true)
   })
 
   it('keeps each style pointing at the same next style', () => {

@@ -605,10 +605,17 @@ export function planHeadLevelChange({ head, style, styles, headOfStyle, delta, s
     return candidateHead?.headType === 'Outline' && candidateHead.paraLevel + 1 === level
   }
 
+  const needsNamedStyle = own.headType === 'Outline' && toLevel > MAX_DIRECT_OUTLINE_LEVEL
   let target = null
   const current = style ? (list.find((s) => s.id === style.id) ?? null) : null
   if (own.headType === 'Outline' && current && gives(current, fromLevel)) {
-    if (canonicalOutlineStyleLevel(current) === fromLevel) {
+    if (needsNamedStyle) {
+      target = list.find(
+        (s) =>
+          Number(HIGH_OUTLINE_STYLE_RE.exec(s.name || s.englishName)?.[1]) === toLevel &&
+          gives(s, toLevel),
+      )
+    } else if (canonicalOutlineStyleLevel(current) === fromLevel) {
       target = list.find((s) => canonicalOutlineStyleLevel(s) === toLevel && gives(s, toLevel))
     } else {
       const currentName = current.name || current.englishName
@@ -626,7 +633,7 @@ export function planHeadLevelChange({ head, style, styles, headOfStyle, delta, s
   }
   target ??= null
 
-  if (!target && own.headType === 'Outline' && toLevel > MAX_DIRECT_OUTLINE_LEVEL) {
+  if (!target && needsNamedStyle) {
     return {
       ok: false,
       reason: 'missing_style_in_doc',

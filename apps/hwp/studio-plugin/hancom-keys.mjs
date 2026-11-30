@@ -883,7 +883,7 @@ export function styleMoveLabels() {
  * Hangul's 한 줄 위로/아래로 in the style dialog: the style moves one place in the document's
  * style list (step -1 up, 1 down), and with it the key that applies it (Ctrl+1..0 reach the
  * first ten). Only the styles' numbers change; the engine moves every reference along, so
- * each paragraph keeps its style and its look. One undo step, like the dialog's delete.
+ * each paragraph keeps its style and its look. Each move is one undo step.
  *
  * 바탕글 stays first: a deleted style's paragraphs go to the first style.
  *
@@ -907,13 +907,40 @@ export function moveStyleInList(wasm, services, eventBus, styleId, step) {
     if (styleId < 0 || styleId >= count || to >= count) return null
     const ih = services?.getInputHandler?.()
     if (ih) {
+      const position = ih.getPosition()
+      let before = null
+      const move = (bridge, from, target) => {
+        if (!bridge.moveStyle(from, target)) throw new Error('the style did not move')
+      }
+      const discard = (bridge) => {
+        if (before === null) return
+        bridge.discardSnapshot(before)
+        before = null
+      }
       ih.executeOperation({
-        kind: 'snapshot',
-        operationType: 'moveStyle',
-        operation: (bridge) => {
-          // nothing moved is no entry in the undo history
-          if (!bridge.moveStyle(styleId, to)) throw new Error('the style did not move')
-          return ih.getPosition()
+        kind: 'command',
+        command: {
+          type: 'moveStyle',
+          timestamp: Date.now(),
+          execute(bridge) {
+            before ??= bridge.saveSnapshot()
+            try {
+              move(bridge, styleId, to)
+            } catch (err) {
+              discard(bridge)
+              throw err
+            }
+            return { ...position }
+          },
+          undo(bridge) {
+            // Reverse the live clipboard mapping, then recover the document's original raw streams.
+            move(bridge, to, styleId)
+            bridge.restoreSnapshot(before)
+            return { ...position }
+          },
+          mergeWith: () => null,
+          snapshotResourceCount: () => (before === null ? 0 : 1),
+          discard,
         },
       })
     } else {
