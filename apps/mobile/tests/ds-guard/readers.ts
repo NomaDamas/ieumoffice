@@ -2,11 +2,6 @@ import type { GroupPins } from './lib/pins'
 
 export default {
   icons: [
-    'editors/readers/epub/EpubWorkspace.tsx: IconChevronRight size=20',
-    'editors/readers/epub/EpubWorkspace.tsx: IconChevronRight size=20',
-    'editors/readers/epub/EpubWorkspace.tsx: IconReaderSearch size=19',
-    'editors/readers/epub/EpubWorkspace.tsx: IconReaderSettings size=19',
-    'editors/readers/epub/EpubWorkspace.tsx: IconReaderToc size=19',
     'editors/readers/pptx/PptxShow.tsx: IconClose size=22',
     'editors/readers/pptx/PptxWorkspace.tsx: IconBack size=20',
     'editors/readers/pptx/PptxWorkspace.tsx: IconChevronDown size=18',
@@ -19,8 +14,5 @@ export default {
   ],
   layering: [
     'editors/readers/pptx/pptxReader.css: .mobile-pptx-slide box-shadow: var(--shadow-sm)',
-  ],
-  selected: [
-    "editors/readers/epub/epubReader.css: .epub-toc-entry[aria-current='true'] background: var(--active-bg)",
   ],
 } satisfies GroupPins

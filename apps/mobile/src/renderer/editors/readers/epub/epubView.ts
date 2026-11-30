@@ -131,6 +131,35 @@ export function scrollCss(
   ].join('\n')
 }
 
+/**
+ * Room at the end of a scrolled chapter, on the side the writing runs to (vertical books too).
+ * A box after the content, not a padding: a book may give html or body a fixed height. The
+ * scroll mode zooms the root by the text size, which must not grow the room.
+ */
+export function scrollEndCss(px: number, fontScale: number): string {
+  const size = Math.round((px / fontScale) * 100) / 100
+  return `body::after { content: '' !important; display: block !important; position: static !important; float: none !important; clear: both !important; block-size: ${size}px !important; }`
+}
+
+type ScrollBox = Pick<
+  Element,
+  'scrollTop' | 'scrollLeft' | 'scrollHeight' | 'scrollWidth' | 'clientHeight' | 'clientWidth'
+>
+
+/** How far a scrolled chapter is read: downwards, or sideways in a vertical book. */
+export function scrollProgress(
+  box: ScrollBox,
+  writingMode: string,
+): { offset: number; max: number } {
+  if (!/^(?:vertical|sideways)/.test(writingMode))
+    return { offset: box.scrollTop, max: Math.max(0, box.scrollHeight - box.clientHeight) }
+  // lines that run on to the left scroll below zero
+  return {
+    offset: writingMode.endsWith('-rl') ? -box.scrollLeft : box.scrollLeft,
+    max: Math.max(0, box.scrollWidth - box.clientWidth),
+  }
+}
+
 /** The pages advance this way: vertical writing runs downwards, rtl and vertical-rl turn leftwards. */
 export function readingFlow(
   facts: { rtl: boolean; verticalWriting: boolean },
