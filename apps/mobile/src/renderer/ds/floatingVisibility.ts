@@ -42,6 +42,8 @@ export type FloatingHideEvent =
     } & Edges)
   | ({ readonly type: 'metrics' } & Edges)
   | { readonly type: 'blankTap' }
+  /** A tap that hides and shows by itself, or only hides; like a scroll, without scrolling. */
+  | { readonly type: 'toggle' | 'hide' }
   | { readonly type: 'selecting' | 'zooming'; readonly on: boolean }
   /** A sheet, find or a menu is open. */
   | { readonly type: 'freeze'; readonly on: boolean }
@@ -120,6 +122,12 @@ export function floatingHideReducer(
       return atEdge(state, event)
     case 'blankTap':
       return state.frozen ? state : shown(state)
+    case 'toggle':
+    case 'hide': {
+      if (state.frozen || state.scrollable === false) return state
+      const scrolledAway = event.type === 'hide' || !state.scrolledAway
+      return { ...state, scrolledAway, travel: 0 }
+    }
     case 'selecting':
     case 'zooming':
       if (state[event.type] === event.on) return state

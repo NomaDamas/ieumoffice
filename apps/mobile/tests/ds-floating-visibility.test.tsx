@@ -222,6 +222,45 @@ describe('the state machine', () => {
   })
 })
 
+describe('a tap that hides and shows by itself (a book turned page by page)', () => {
+  const toggle: FloatingHideEvent = { type: 'toggle' }
+  const hide: FloatingHideEvent = { type: 'hide' }
+
+  it('toggles, and hide only hides', () => {
+    expect(seen(run([toggle]))).toBe('hidden')
+    expect(seen(run([toggle, toggle]))).toBe('shown')
+    expect(seen(run([hide, hide]))).toBe('hidden')
+    expect(seen(run([hide, { type: 'blankTap' }]))).toBe('shown')
+  })
+
+  it('says nothing about scrolling', () => {
+    expect(run([toggle]).scrollable).toBeNull()
+    expect(run([hide]).scrollable).toBeNull()
+  })
+
+  it('gives way to a screen reader, a keyboard, edit mode and wide windows', () => {
+    for (const env of [
+      { screenReader: true },
+      { hardwareKeyboard: true },
+      { editing: true },
+      { wide: true },
+    ])
+      expect(seen(run([toggle]), env)).toBe('shown')
+  })
+
+  it('does nothing while a layer is open, or where nothing scrolls', () => {
+    expect(seen(run([freeze, toggle, thaw]))).toBe('shown')
+    expect(seen(run([toggle, freeze, toggle, thaw]))).toBe('hidden')
+    expect(seen(run([freeze, hide, thaw]))).toBe('shown')
+    const short: FloatingHideEvent = { type: 'metrics', fromStart: 0, fromEnd: 0 }
+    expect(run([short, toggle]).scrolledAway).toBe(false)
+  })
+
+  it('keeps the AI circle while AI answers, like a scroll', () => {
+    expect(seen(run([toggle]), { aiBusy: true })).toBe('busy-only')
+  })
+})
+
 // ── reporting ───────────────────────────────────────────────────────────────
 
 let host: HTMLDivElement
@@ -599,6 +638,56 @@ describe('a document surface', () => {
     expect(visibility).toBe('shown')
   })
 
+  it.each([
+    ['a wide window', { wide: true }],
+    ['a screen reader', { screenReader: true }],
+    ['an external keyboard', { hardwareKeyboard: true }],
+  ])('%s collects nothing to hide with: it ends, and begins, shown', (_name, env) => {
+    draw({}, env)
+    drag(500)
+    expect(visibility).toBe('shown')
+    draw()
+    expect(visibility).toBe('shown')
+    now += 1000
+    drag(900)
+    expect(visibility).toBe('hidden')
+    draw({}, env)
+    expect(visibility).toBe('shown')
+    draw()
+    expect(visibility).toBe('shown')
+  })
+
+  it('a short document is still known as short after such a change', () => {
+    draw({}, { wide: true })
+    size(scroller(), 600, 600)
+    draw()
+    act(() => reporter.zooming(true))
+    expect(visibility).toBe('shown')
+  })
+
+  it('an answer that says no instead of unknown changes nothing', () => {
+    draw({}, { screenReader: null, hardwareKeyboard: null })
+    drag(500)
+    expect(visibility).toBe('hidden')
+    draw({}, { screenReader: false, hardwareKeyboard: false })
+    expect(visibility).toBe('hidden')
+  })
+
+  it('reports a tap that toggles', () => {
+    draw()
+    act(() => reporter.toggle())
+    expect(visibility).toBe('hidden')
+    act(() => reporter.toggle())
+    expect(visibility).toBe('shown')
+    act(() => reporter.hide())
+    expect(visibility).toBe('hidden')
+    const dialog = document.body.appendChild(document.createElement('section'))
+    dialog.setAttribute('role', 'dialog')
+    act(() => reporter.toggle())
+    expect(visibility).toBe('hidden')
+    dialog.remove()
+  })
+
   it('reporting outside a row does nothing', () => {
     act(() => root.render(<Surface options={{}} />))
     expect(() => {
@@ -606,6 +695,8 @@ describe('a document surface', () => {
       reporter.selecting(true)
       reporter.programScroll()
       reporter.blankTap()
+      reporter.toggle()
+      reporter.hide()
       reporter.reset()
       reporter.refresh()
       drag(500)

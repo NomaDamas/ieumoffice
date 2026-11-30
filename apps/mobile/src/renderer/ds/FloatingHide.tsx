@@ -44,6 +44,9 @@ export interface FloatingReporter {
   /** The reader moved a view that draws its own scrolling (a grid). Positive is on. */
   scrolled(report: { delta: number; fromStart: number; fromEnd: number }): void
   blankTap(): void
+  /** The reader's own show/hide tap (a book turned page by page): attach nothing for it. */
+  toggle(): void
+  hide(): void
   /** A document was opened or its view changed. `attach` does this itself. */
   reset(): void
 }
@@ -61,6 +64,8 @@ const OUTSIDE: Host = {
   zooming: noop,
   scrolled: noop,
   blankTap: noop,
+  toggle: noop,
+  hide: noop,
   reset: noop,
   freeze: noop,
 }
@@ -132,6 +137,8 @@ function createHost(onChange: (state: FloatingHideState) => void) {
     zooming: (on) => dispatch({ type: 'zooming', on }),
     scrolled: (report) => dispatch({ type: 'scroll', by: 'user', ...report }),
     blankTap: () => dispatch({ type: 'blankTap' }),
+    toggle: () => dispatch({ type: 'toggle' }),
+    hide: () => dispatch({ type: 'hide' }),
     reset: () => dispatch({ type: 'reset' }),
     freeze(on) {
       openBars = Math.max(0, openBars + (on ? 1 : -1))
@@ -153,15 +160,19 @@ export function FloatingVisibilityProvider({ children, ...env }: FloatingVisibil
     [],
   )
   useEffect(() => stopWatching, [stopWatching])
-  const { editing } = env
-  const wasEditing = useRef(editing)
+  // What was reported while hiding is not allowed must not hide the row once it is, so every
+  // such change starts shown.
+  const { editing, wide } = env
+  const assisted = env.screenReader === true || env.hardwareKeyboard === true
+  const rules = `${editing} ${wide} ${assisted}`
+  const oldRules = useRef(rules)
   useLayoutEffect(() => {
-    if (wasEditing.current === editing) return
-    wasEditing.current = editing
+    if (oldRules.current === rules) return
+    oldRules.current = rules
     host.reset()
     // the reset forgets what the documents measured
     host.refresh()
-  }, [host, editing])
+  }, [host, rules])
   return (
     <HostContext.Provider value={host}>
       {children(floatingVisibility(state, env))}
