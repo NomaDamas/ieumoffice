@@ -15,6 +15,8 @@ export const tr = {
     'Henüz favori yok. Bir dosyayı [⋯] menüsünden favorilere ekleyebilirsiniz.',
   homeListGroupEmpty: 'Bu grupta henüz dosya yok.',
   homeListFavoriteLost: 'Bu dosya açılamıyor. Taşınmış ya da silinmiş olabilir.',
+  homeNewKind: 'Yeni {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Henüz hiç belge açmadınız.',
   homeEmptyCreate: 'Yeni oluştur',
   homeCreateFab: 'Yeni oluştur',

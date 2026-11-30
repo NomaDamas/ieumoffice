@@ -13,6 +13,8 @@ export const zh = {
   homeListFavoritesEmpty: '还没有收藏的文件。可以在文件的 [⋯] 中添加到收藏。',
   homeListGroupEmpty: '这个分组里还没有文件。',
   homeListFavoriteLost: '无法打开这个文件。它可能已被移动或删除。',
+  homeNewKind: '新建 {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: '还没有打开过文档。',
   homeEmptyCreate: '新建',
   homeCreateFab: '新建',

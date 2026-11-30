@@ -14,6 +14,8 @@ export const vi = {
   homeListFavoritesEmpty: 'Chưa có tệp yêu thích. Dùng [⋯] của tệp để thêm vào yêu thích.',
   homeListGroupEmpty: 'Chưa có tệp nào trong nhóm này.',
   homeListFavoriteLost: 'Không mở được tệp này. Có thể tệp đã bị di chuyển hoặc xóa.',
+  homeNewKind: '{name} mới',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Bạn chưa mở tài liệu nào.',
   homeEmptyCreate: 'Tạo mới',
   homeCreateFab: 'Tạo mới',

@@ -16,6 +16,8 @@ export const it = {
   homeListGroupEmpty: 'Nessun file in questo gruppo per ora.',
   homeListFavoriteLost:
     'Impossibile aprire questo file. Potrebbe essere stato spostato o eliminato.',
+  homeNewKind: 'Nuovo {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Non hai ancora aperto nessun documento.',
   homeEmptyCreate: 'Crea nuovo',
   homeCreateFab: 'Crea nuovo',

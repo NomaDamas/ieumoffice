@@ -15,6 +15,8 @@ export const nl = {
   homeListGroupEmpty: 'Nog geen bestanden in deze groep.',
   homeListFavoriteLost:
     'Dit bestand kan niet worden geopend. Het is misschien verplaatst of verwijderd.',
+  homeNewKind: 'Nieuw {name}-document',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Je hebt nog geen documenten geopend.',
   homeEmptyCreate: 'Nieuw maken',
   homeCreateFab: 'Nieuw maken',

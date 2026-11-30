@@ -101,9 +101,8 @@ export function HomeCreateSheet({
                 }}
               >
                 <DocTypeIcon format={format} size={34} />
-                <span className="home-frame-create-tile-title">
-                  {homeCardTitle(item, format, t)}
-                </span>
+                <span className="home-frame-create-tile-title">{homeCardTitle(item, t)}</span>
+                <span className="mobile-quick-card-sub">.{format}</span>
               </button>
             )
           })}

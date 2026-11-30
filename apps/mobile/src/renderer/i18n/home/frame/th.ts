@@ -14,6 +14,8 @@ export const th = {
   homeListFavoritesEmpty: 'ยังไม่มีรายการโปรด ใช้ [⋯] ของไฟล์เพื่อเพิ่มลงในรายการโปรด',
   homeListGroupEmpty: 'ยังไม่มีไฟล์ในกลุ่มนี้',
   homeListFavoriteLost: 'เปิดไฟล์นี้ไม่ได้ ไฟล์อาจถูกย้ายหรือลบไปแล้ว',
+  homeNewKind: '{name} ใหม่',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'ยังไม่ได้เปิดเอกสารใดเลย',
   homeEmptyCreate: 'สร้างใหม่',
   homeCreateFab: 'สร้างใหม่',

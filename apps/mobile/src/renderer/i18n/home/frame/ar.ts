@@ -15,6 +15,8 @@ export const ar = {
     'لا توجد ملفات مفضّلة بعد. استخدم [⋯] الخاصة بالملف لإضافته إلى المفضّلة.',
   homeListGroupEmpty: 'لا توجد ملفات في هذه المجموعة بعد.',
   homeListFavoriteLost: 'تعذّر فتح هذا الملف. ربما نُقل أو حُذف.',
+  homeNewKind: 'ملف {name} جديد',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'لم تفتح أي مستند بعد.',
   homeEmptyCreate: 'إنشاء جديد',
   homeCreateFab: 'إنشاء جديد',

@@ -2,6 +2,7 @@
 // part rules of the home and settings screens.
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { LANGS, type Params } from '@genoffice/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMobileClient,
@@ -11,11 +12,14 @@ import {
   type MobileTransport,
 } from '@genoffice/mobile-bridge/transport'
 import { MobileApp } from '../src/renderer/App'
+import { EDITOR_KINDS } from '../src/renderer/editors/registry'
 import { resetHomeFrameForTest } from '../src/renderer/home/frame/frameModel'
+import { homeCardTitle } from '../src/renderer/home/frame/HomeCards'
 import { resetHomeRuntimeForTest } from '../src/renderer/home/homeRuntime'
 import { resetIncomingForTest } from '../src/renderer/home/incoming'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { translateMobile } from '../src/renderer/i18n'
+import { homeCardItemsOf } from '../src/renderer/settings/sections/homeSettingsModel'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -390,5 +394,38 @@ describe('settings opened while a document is open', () => {
     expect(byTestId('home-run-first')).toBeNull()
     await click(byTestId('editor-back-btn'))
     expect(byTestId('home-run-first')).not.toBeNull()
+  })
+})
+
+describe('names of new documents', () => {
+  it('follow one pattern in every language, without the extension', () => {
+    const items = homeCardItemsOf(EDITOR_KINDS)
+    expect(items.map((item) => item.id)).toEqual(
+      expect.arrayContaining(['hwp', 'docx', 'md', 'xlsx', 'html', 'pdf']),
+    )
+    for (const lang of LANGS) {
+      const t = (key: Parameters<typeof translateMobile>[1], params?: Params) =>
+        translateMobile(lang, key, params)
+      const [before, after] = t('homeNewKind', { name: '\u0000' }).split('\u0000')
+      expect(`${before}${after}`.trim(), lang).not.toBe('')
+      const names = items.map((item) => homeCardTitle(item, t))
+      expect(new Set(names).size, lang).toBe(names.length)
+      for (const name of names) {
+        expect(name.startsWith(before) && name.endsWith(after), `${lang}: ${name}`).toBe(true)
+        expect(name, lang).not.toMatch(/\.[a-z]{2,}/)
+      }
+    }
+  })
+
+  it('are the same on the cards and in the create sheet', async () => {
+    await renderApp()
+    const card = byTestId('home-new-md-btn')?.textContent
+    expect(card).toBe('새 마크다운.md')
+    await click(byTestId('home-fab'))
+    for (const id of ['hwp', 'docx', 'md', 'xlsx', 'html', 'pdf']) {
+      expect(byTestId(`home-create-${id}`)?.textContent).toBe(
+        byTestId(`home-new-${id}-btn`)?.textContent,
+      )
+    }
   })
 })

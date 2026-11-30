@@ -14,6 +14,8 @@ export const pl = {
   homeListFavoritesEmpty: 'Nie masz jeszcze ulubionych. Dodaj plik do ulubionych z jego menu [⋯].',
   homeListGroupEmpty: 'W tej grupie nie ma jeszcze plików.',
   homeListFavoriteLost: 'Nie można otworzyć tego pliku. Mógł zostać przeniesiony lub usunięty.',
+  homeNewKind: 'Nowy dokument {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Nie otwarto jeszcze żadnego dokumentu.',
   homeEmptyCreate: 'Utwórz nowy',
   homeCreateFab: 'Utwórz nowy',

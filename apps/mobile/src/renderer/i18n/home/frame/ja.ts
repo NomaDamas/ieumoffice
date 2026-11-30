@@ -15,6 +15,8 @@ export const ja = {
     'お気に入りのファイルはまだありません。ファイルの [⋯] からお気に入りに追加できます。',
   homeListGroupEmpty: 'このグループにはまだファイルがありません。',
   homeListFavoriteLost: 'このファイルを開けません。移動または削除された可能性があります。',
+  homeNewKind: '新規 {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'まだ文書を開いていません。',
   homeEmptyCreate: '新規作成',
   homeCreateFab: '新規作成',

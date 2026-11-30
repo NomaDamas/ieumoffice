@@ -15,6 +15,8 @@ export const ms = {
     'Belum ada kegemaran. Gunakan [⋯] pada fail untuk menambahkannya ke kegemaran.',
   homeListGroupEmpty: 'Belum ada fail dalam kumpulan ini.',
   homeListFavoriteLost: 'Fail ini tidak dapat dibuka. Ia mungkin telah dialihkan atau dipadam.',
+  homeNewKind: '{name} baharu',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Anda belum membuka sebarang dokumen.',
   homeEmptyCreate: 'Cipta baharu',
   homeCreateFab: 'Cipta baharu',

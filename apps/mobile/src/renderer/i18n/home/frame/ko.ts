@@ -15,6 +15,8 @@ export const ko = {
     '즐겨찾기한 파일이 아직 없어요. 파일의 [⋯]에서 즐겨찾기에 추가할 수 있어요.',
   homeListGroupEmpty: '이 그룹에 든 파일이 아직 없어요.',
   homeListFavoriteLost: '이 파일을 열 수 없어요. 옮겨졌거나 지워졌을 수 있어요.',
+  homeNewKind: '새 {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: '아직 연 문서가 없어요.',
   homeEmptyCreate: '새로 만들기',
   homeCreateFab: '새로 만들기',

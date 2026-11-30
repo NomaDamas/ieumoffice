@@ -8,12 +8,11 @@ import './homeFrame.css'
 
 type Translate = ReturnType<typeof useMobileLocale>['t']
 
-/** The card title: the familiar "New HWP (.hwpx)" / "New Markdown" names, else the kind's name. */
-export function homeCardTitle(item: HomeCardItem, format: MobileDocFormat, t: Translate): string {
-  if (item.id === 'hwp') return format === 'hwpx' ? t('newHwpx') : t('newHwp')
-  if (item.id === 'docx') return t('docxUiNewDocument')
-  if (item.id === 'md') return t('newMarkdown')
-  return cardLabel(item, t)
+/** The one naming of cards and create tiles: "New HWP", "New Word". The extension is its own line. */
+export function homeCardTitle(item: HomeCardItem, t: Translate): string {
+  // Word's name in the settings lists carries its extension
+  const name = item.id === 'docx' ? t('homeNewNameWord') : cardLabel(item, t)
+  return t('homeNewKind', { name })
 }
 
 /** The ".hwp · .hwpx · .md …" line of the "Open file" card, from the registry. */
@@ -52,7 +51,7 @@ export function HomeCards({ cards, hwpFormat, onCreate, onOpenFile }: HomeCardsP
               >
                 <DocTypeIcon format={format} size={38} />
                 <span className="mobile-quick-card-text">
-                  <span className="mobile-quick-card-title">{homeCardTitle(item, format, t)}</span>
+                  <span className="mobile-quick-card-title">{homeCardTitle(item, t)}</span>
                   <span className="mobile-quick-card-sub">.{format}</span>
                 </span>
               </button>

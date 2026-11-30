@@ -15,6 +15,8 @@ export const es = {
     'Aún no tienes favoritos. Usa el menú [⋯] de un archivo para añadirlo a favoritos.',
   homeListGroupEmpty: 'Todavía no hay archivos en este grupo.',
   homeListFavoriteLost: 'No se puede abrir este archivo. Puede que se haya movido o eliminado.',
+  homeNewKind: 'Nuevo {name}',
+  homeNewNameWord: 'Word',
   homeEmptyText: 'Aún no has abierto ningún documento.',
   homeEmptyCreate: 'Crear nuevo',
   homeCreateFab: 'Crear nuevo',
