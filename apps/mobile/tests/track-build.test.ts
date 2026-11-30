@@ -2,14 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { trackAlias, trackDefine, trackPlugins, trackTestSetupFiles } from '../config/tracks'
 import { aiBuild } from '../config/tracks/ai'
 import { homeBuild } from '../config/tracks/home'
+import { mindmapBuild } from '../config/tracks/mindmap'
 import { pdfBuild } from '../config/tracks/pdf'
 import { pdfToolsBuild } from '../config/tracks/pdfTools'
 import { readersBuild } from '../config/tracks/readers'
+import { scanBuild } from '../config/tracks/scan'
 import { sheetsBuild } from '../config/tracks/sheets'
 import { webBuild } from '../config/tracks/web'
 
 // The merged build settings carry every track's own file; tracks fill their file, never this list.
-const TRACKS = [sheetsBuild, pdfBuild, pdfToolsBuild, webBuild, readersBuild, homeBuild, aiBuild]
+const TRACKS = [
+  sheetsBuild,
+  pdfBuild,
+  pdfToolsBuild,
+  webBuild,
+  readersBuild,
+  homeBuild,
+  aiBuild,
+  mindmapBuild,
+  scanBuild,
+]
 
 describe('per-track build settings', () => {
   it('merges every track file into the bundle and test settings', () => {

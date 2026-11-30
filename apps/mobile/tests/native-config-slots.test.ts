@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 // The per-track slots in the "open with other apps" declarations. Each editor track adds its own
 // lines directly under its own marker, so parallel tracks never edit the same lines.
-const TRACKS = ['T1 sheets', 'T2 pdf', 'T4 html', 'T5 readers']
+const TRACKS = ['T1 sheets', 'T2 pdf', 'T4 html', 'T5 readers', 'V1 mindmap']
 const ANDROID_MARKERS = TRACKS.map((t) => `<!-- ${t} MIME types -->`)
 const IOS_DOCUMENT_MARKERS = TRACKS.map((t) => `<!-- ${t} document types -->`)
 const IOS_IMPORTED_MARKERS = TRACKS.map((t) => `<!-- ${t} imported types -->`)
@@ -37,6 +37,16 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 const NATIVE_CONFIG = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'native-config')
 const ANDROID_FRAGMENT = readFileSync(
   join(NATIVE_CONFIG, 'android', 'intent-filters-fragment.xml'),
+  'utf8',
+)
+// The scan track declares permissions and usage descriptions, not document formats.
+const IOS_SCAN_MARKER = '<!-- V2 scan usage descriptions -->'
+const ANDROID_SCAN_MARKER = '<!-- V2 scan permissions -->'
+const PLUGIN_MANIFEST = readFileSync(
+  resolve(
+    NATIVE_CONFIG,
+    '../src-tauri/plugins/tauri-plugin-ieum-mobile/android/src/main/AndroidManifest.xml',
+  ),
   'utf8',
 )
 const IOS_FRAGMENT = readFileSync(join(NATIVE_CONFIG, 'ios', 'Info-fragment.plist'), 'utf8')
@@ -134,6 +144,13 @@ function expectIosSlots(plist: string): void {
     expect(count(plist, marker)).toBe(1)
     expect(importedTypes.indexOf(marker)).toBeGreaterThan(lastBaseImported)
   }
+  // Top-level keys go below the scan marker, so it sits after the last array of the fragment.
+  expect(count(plist, IOS_SCAN_MARKER)).toBe(1)
+  const importedEnd = plist.indexOf(importedTypes) + importedTypes.length
+  expect(plist.indexOf(IOS_SCAN_MARKER)).toBeGreaterThan(importedEnd)
+  expect(plist.indexOf(IOS_SCAN_MARKER)).toBeLessThan(
+    plist.indexOf('<!-- IEUM_MOBILE_IOS_PLIST_END -->'),
+  )
   expect(
     arrayStringsAfterKey(plist, 'LSItemContentTypes').slice(0, BASE_ITEM_CONTENT_TYPES.length),
   ).toEqual(BASE_ITEM_CONTENT_TYPES)
@@ -146,6 +163,12 @@ describe('per-track slots in the open-with declarations', () => {
   it('the fragments carry every marker, with the base formats first', () => {
     expectAndroidSlots(ANDROID_FRAGMENT)
     expectIosSlots(IOS_FRAGMENT)
+  })
+
+  it('the plugin manifest carries the scan marker inside its root element', () => {
+    expect(count(PLUGIN_MANIFEST, ANDROID_SCAN_MARKER)).toBe(1)
+    const root = /<manifest\b[^>]*[^/]>([\s\S]*)<\/manifest>/.exec(PLUGIN_MANIFEST)
+    expect(root?.[1]).toContain(ANDROID_SCAN_MARKER)
   })
 
   it('apply-native-config keeps the markers and the base formats in the generated files', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
 import { EDITOR_KINDS, findEditorKind, openableExtensions } from '../src/renderer/editors/registry'
+import { mindmapEditorKinds } from '../src/renderer/editors/mindmap'
 import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
 import { markdownEditorKind } from '../src/renderer/editors/markdownKind'
 
@@ -50,6 +51,13 @@ describe('the editor registry', () => {
         )
         seen.set(format, kind.id)
       }
+    }
+  })
+
+  it('spreads the mindmap slot and leaves .xmind to it', () => {
+    for (const kind of mindmapEditorKinds) expect(EDITOR_KINDS).toContain(kind)
+    for (const kind of EDITOR_KINDS) {
+      if (!mindmapEditorKinds.includes(kind)) expect(kind.openExtensions).not.toContain('xmind')
     }
   })
 

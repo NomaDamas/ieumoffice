@@ -54,6 +54,10 @@ pub fn run() {
 
             // T7 ai state
 
+            // V1 mindmap state
+
+            // V2 scan state
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -180,6 +184,10 @@ pub fn run() {
             commands::ai::tools::mobile_ai_results_clear,
             commands::ai::tools::mobile_ai_results_put_image,
             commands::ai::tools::mobile_ai_results_read_image,
+
+            // V1 mindmap
+
+            // V2 scan
         ])
         .run(tauri::generate_context!())
         .expect("error while running IeumOffice mobile application");

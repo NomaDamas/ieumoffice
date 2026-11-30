@@ -19,6 +19,8 @@
     "./html": "./src/html/index.ts",
     "./readers": "./src/readers/index.ts",
     "./home": "./src/home/index.ts",
+    "./mindmap": "./src/mindmap/index.ts",
+    "./scan": "./src/scan/index.ts",
     "./print": "./src/print/index.ts"
   },
   "scripts": {

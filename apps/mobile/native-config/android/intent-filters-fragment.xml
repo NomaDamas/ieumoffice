@@ -39,6 +39,8 @@
     <!-- T5 readers MIME types -->
     <data android:mimeType="application/epub+zip" />
     <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+
+    <!-- V1 mindmap MIME types -->
 </intent-filter>
 
 <intent-filter>
@@ -82,5 +84,7 @@
     <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
     <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
     <data android:mimeType="image/*" />
+
+    <!-- V1 mindmap MIME types -->
 </intent-filter>
 <!-- IEUM_MOBILE_INTENT_FILTERS_END -->

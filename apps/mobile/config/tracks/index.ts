@@ -4,9 +4,11 @@ import type { Plugin } from 'vite'
 import { aiBuild } from './ai'
 import { docxBuild } from './docx'
 import { homeBuild } from './home'
+import { mindmapBuild } from './mindmap'
 import { pdfBuild } from './pdf'
 import { pdfToolsBuild } from './pdfTools'
 import { readersBuild } from './readers'
+import { scanBuild } from './scan'
 import { sheetsBuild } from './sheets'
 import type { TrackBuild } from './types'
 import { webBuild } from './web'
@@ -20,6 +22,8 @@ const TRACKS: readonly TrackBuild[] = [
   homeBuild,
   aiBuild,
   docxBuild,
+  mindmapBuild,
+  scanBuild,
 ]
 
 export const trackPlugins: Plugin[] = TRACKS.flatMap((track) => [...(track.plugins ?? [])])
