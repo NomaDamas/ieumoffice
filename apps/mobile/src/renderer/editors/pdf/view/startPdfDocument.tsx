@@ -10,7 +10,7 @@ import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/tr
 import type { SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { translateMobile, type MobileStringKey } from '../../../i18n/strings'
 import { useKeepScreenOn } from '../../../home/keepScreenOn'
-import { PageIndicator } from '../../../ds'
+import { FloatingFreeze, PageIndicator } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { EditorDocument, EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -288,6 +288,7 @@ export function startPdfDocument(
               <span>{t(READ_ONLY_KEYS[model.readOnlyReason])}</span>
             </div>
           )}
+          <FloatingFreeze active={searchOpen} />
           {searchOpen && (
             <PdfSearchBar
               key={`search-${modelKey(model)}`}
@@ -306,6 +307,7 @@ export function startPdfDocument(
             onViewChange={onViewChange}
             onCurrentPageChange={setCurrentPage}
             onFitChange={setFitted}
+            doubleTapFits={mode === 'view'}
             onGoToDest={(dest) => void goToDest(dest)}
             onOpenExternalUrl={handleOpenExternalUrl}
             hits={hits ?? undefined}

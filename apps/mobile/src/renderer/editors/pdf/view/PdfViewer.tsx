@@ -15,7 +15,7 @@ import {
 } from 'react'
 import { pdfRectToCss, type PageGeom } from '../../../../../../pdf/src/renderer/annotations'
 import { clampScale } from '../../../../../../pdf/src/renderer/view-config'
-import { fitsWidth } from '../../../ds'
+import { fitsWidth, useFloatingReporter, useFloatingSurface } from '../../../ds'
 import {
   computePageLayout,
   currentPageAt,
@@ -88,6 +88,8 @@ export interface PdfViewerProps {
   readonly onCurrentPageChange?: (pageIndex: number) => void
   /** Whether the zoom is (nearly) the one that fits the width. */
   readonly onFitChange?: (fits: boolean) => void
+  /** View mode: two taps on a blank place fit the width. */
+  readonly doubleTapFits?: boolean
   readonly onGoToDest: (dest: unknown) => void
   readonly onOpenExternalUrl?: (url: string) => void
   readonly hits?: ReadonlyMap<number, PdfPageHits>
@@ -147,6 +149,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     onViewChange,
     onCurrentPageChange,
     onFitChange,
+    doubleTapFits = false,
     onGoToDest,
     onOpenExternalUrl,
     hits,
@@ -179,6 +182,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     clientY: 0,
   })
   const pinchRef = useRef<PinchState | null>(null)
+  const floating = useFloatingReporter()
 
   const sizes = useMemo(
     () => model.pages.map((_, i) => pdfPageDisplaySize(model, i, rotationDeltas?.get(i) ?? 0)),
@@ -227,10 +231,11 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     const page = Math.min(Math.max(anchor.page, 0), layout.tops.length - 1)
     const top = layout.tops[page]! + anchor.fy * layout.heights[page]! - anchor.clientY
     const left = pageLeft(layout, page) + anchor.fx * layout.widths[page]! - anchor.clientX
+    floating.programScroll()
     el.scrollTop = Math.max(0, top)
     el.scrollLeft = Math.max(0, left)
     setScrollTop(el.scrollTop)
-  }, [layout, viewport.width])
+  }, [layout, viewport.width, floating])
 
   // what outlives the viewer: zoom and the page at the top
   useEffect(() => {
@@ -272,6 +277,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     if (!el) return
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 2) return
+      floating.zooming(true)
       const rect = el.getBoundingClientRect()
       const clientX = (e.touches[0]!.clientX + e.touches[1]!.clientX) / 2 - rect.left
       const clientY = (e.touches[0]!.clientY + e.touches[1]!.clientY) / 2 - rect.top
@@ -304,6 +310,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
       const pinch = pinchRef.current
       if (!pinch || e.touches.length >= 2) return
       pinchRef.current = null
+      floating.zooming(false)
       const pages = pagesRef.current
       if (pages) {
         pages.style.transform = ''
@@ -328,16 +335,31 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
       el.removeEventListener('touchend', onEnd)
       el.removeEventListener('touchcancel', onEnd)
     }
-  }, [])
+  }, [floating])
 
-  const scrollToPage = useCallback((pageIndex: number) => {
-    const el = scrollRef.current
-    const l = layoutRef.current
-    if (!el || l.tops.length === 0) return
-    const page = Math.min(Math.max(pageIndex, 0), l.tops.length - 1)
-    el.scrollTop = Math.max(0, l.tops[page]! - PDF_PAGE_GAP)
-    setScrollTop(el.scrollTop)
-  }, [])
+  const scrollToPage = useCallback(
+    (pageIndex: number) => {
+      const el = scrollRef.current
+      const l = layoutRef.current
+      if (!el || l.tops.length === 0) return
+      const page = Math.min(Math.max(pageIndex, 0), l.tops.length - 1)
+      floating.programScroll()
+      el.scrollTop = Math.max(0, l.tops[page]! - PDF_PAGE_GAP)
+      setScrollTop(el.scrollTop)
+    },
+    [floating],
+  )
+
+  const fitToWidth = useCallback(() => {
+    anchorTop()
+    setFitWidth(true)
+  }, [anchorTop])
+  useFloatingSurface(scrollRef, {
+    selection: 'reported',
+    onDoubleTap: () => {
+      if (doubleTapFits && !fits) fitToWidth()
+    },
+  })
 
   useImperativeHandle(
     ref,
@@ -349,6 +371,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
         if (!el || pageIndex < 0 || pageIndex >= l.tops.length) return
         const geom = pdfPageGeom(model, pageIndex, rotationDeltas?.get(pageIndex) ?? 0)
         const box = pdfRectToCss(geom, rect, l.scale)
+        floating.programScroll()
         el.scrollTop = Math.max(0, l.tops[pageIndex]! + box.top - el.clientHeight / 3)
         const left = pageLeft(l, pageIndex) + box.left
         if (left < el.scrollLeft || left + box.width > el.scrollLeft + el.clientWidth) {
@@ -356,15 +379,12 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
         }
         setScrollTop(el.scrollTop)
       },
-      fitToWidth() {
-        anchorTop()
-        setFitWidth(true)
-      },
+      fitToWidth,
       getScale: () => scaleRef.current,
       getCurrentPage: () => currentPageAt(layoutRef.current, scrollTop, viewport.height),
       getRenderWindow: () => win,
     }),
-    [anchorTop, model, rotationDeltas, scrollToPage, scrollTop, viewport.height, win],
+    [fitToWidth, floating, model, rotationDeltas, scrollToPage, scrollTop, viewport.height, win],
   )
 
   return (
