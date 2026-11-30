@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const ja = {
+  homeSetGeneralTitle: '一般',
   homeSetEditorsTitle: 'エディター',
   homeSetEditorsHint:
     'オフにしたエディターは新規作成の一覧に出ません。すべてオフにするとすべてオンとして扱います。',

@@ -2,6 +2,7 @@
 import { useId } from 'react'
 import type { EditorKind } from '../../editors/editorKind'
 import { EDITOR_KINDS } from '../../editors/registry'
+import { SwitchRow } from '../../ds'
 import { useHomeRuntime } from '../../home/homeRuntime'
 import { PDF_TOOLS_ID, setEditorOn, updateHomePrefs } from '../../home/prefsStore'
 import { useMobileLocale } from '../../i18n'
@@ -44,17 +45,13 @@ export function EditorsRows({ kinds = EDITOR_KINDS }: EditorsRowsProps) {
         <span className="home-set-desc">{t('homeSetEditorsHint')}</span>
       </div>
       {entries.map((entry) => (
-        <label key={entry.id} className="mobile-set-row home-set-subrow">
-          <span className="home-set-name">{entry.label}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="mobile-switch"
-            checked={isEditorOn(entry.id)}
-            onChange={(e) => onSwitch(entry.id, e.target.checked)}
-            data-testid={`home-set-editor-${entry.id}`}
-          />
-        </label>
+        <SwitchRow
+          key={entry.id}
+          title={entry.label}
+          checked={isEditorOn(entry.id)}
+          onChange={(on) => onSwitch(entry.id, on)}
+          testId={`home-set-editor-${entry.id}`}
+        />
       ))}
     </div>
   )

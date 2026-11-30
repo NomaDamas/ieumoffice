@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const en = {
+  homeSetGeneralTitle: 'General',
   homeSetEditorsTitle: 'Editors',
   homeSetEditorsHint:
     'Editors you turn off leave the new-document list. Turning all of them off counts as all on.',

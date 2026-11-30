@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const nl = {
+  homeSetGeneralTitle: 'Algemeen',
   homeSetEditorsTitle: 'Editors',
   homeSetEditorsHint:
     'Uitgeschakelde editors verdwijnen uit de lijst met nieuwe documenten. Staan ze allemaal uit, dan gelden ze allemaal als aan.',
