@@ -2882,6 +2882,7 @@ export const aiSettingsInputSchema = z
     pdfSendNoticeSeen: z.number().int().nonnegative().optional(),
     readUrl: z.object({ githubToken: z.string().optional() }).strict().optional(),
     internetTools: z.boolean().optional(),
+    skipAddressCheck: z.boolean().optional(),
   })
   .strict()
 

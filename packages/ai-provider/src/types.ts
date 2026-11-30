@@ -475,6 +475,12 @@ export interface AiSettings {
    * outbound tools off; absent = on. The terminal command and MCP do not read it.
    */
   internetTools?: boolean | undefined
+  /**
+   * "Fetch new addresses without asking" (decision 0190): only true skips the
+   * question about an address that has not appeared in the conversation;
+   * absent = ask.
+   */
+  skipAddressCheck?: boolean | undefined
 }
 
 /** pre-provider settings shape (single OpenAI-compatible endpoint); migrated into "custom" */
