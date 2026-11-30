@@ -372,6 +372,8 @@ function attachStudioReadOnlyGuard(
       'compositionstart',
       'paste',
       'cut',
+      // a double click only starts edits in the studio (it may even create a header)
+      'dblclick',
     ] as const
     doc.addEventListener('focusin', blockFocus, true)
     for (const name of inputEvents) doc.addEventListener(name, blockInput, true)

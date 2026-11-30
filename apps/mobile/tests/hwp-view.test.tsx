@@ -417,6 +417,18 @@ describe('HWP page view', () => {
     expect(studioDoc().getElementById('scroll-content')!.getAttribute('style')).toBeNull()
     expect(studio.invoke).not.toHaveBeenCalled()
   })
+
+  it('keeps double clicks, which only start edits, from the page editor in view mode', async () => {
+    const { render } = await draw()
+    const seen = vi.fn()
+    surface().addEventListener('dblclick', seen)
+    const press = () => canvas().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    press()
+    expect(seen).not.toHaveBeenCalled()
+    render('edit')
+    press()
+    expect(seen).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('HWP reading view', () => {
