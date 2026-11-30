@@ -170,6 +170,8 @@ export const he = {
   backupRestoreSaveAs: 'שמור כעותק',
   backupDelete: 'מחק',
   formatNotOpenable: 'לא ניתן לפתוח סוג קובץ זה.',
+  incomingOpening: '“{name}” נפתח…',
+  incomingOpenFailed: 'לא ניתן היה לפתוח את הקובץ. נסו שוב.',
   incomingUnreadable:
     'האפליקציה ששלחה את הקובץ לא אפשרה לקרוא אותו. פתחו אותו מ״קבצים״ או שלחו אותו שוב.',
   insertPanel: 'הוספה',

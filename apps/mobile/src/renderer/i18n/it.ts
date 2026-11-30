@@ -175,6 +175,8 @@ export const it = {
   backupRestoreSaveAs: 'Salva come copia',
   backupDelete: 'Elimina',
   formatNotOpenable: 'Questo tipo di file non può essere aperto.',
+  incomingOpening: 'Apertura di “{name}”…',
+  incomingOpenFailed: 'Impossibile aprire il file. Riprova.',
   incomingUnreadable:
     "L'app che ha inviato questo file non ne consente la lettura. Aprilo da File o invialo di nuovo.",
   insertPanel: 'Inserisci',

@@ -171,6 +171,8 @@ export const vi = {
   backupRestoreSaveAs: 'Lưu thành bản sao',
   backupDelete: 'Xóa',
   formatNotOpenable: 'Không thể mở loại tệp này.',
+  incomingOpening: 'Đang mở “{name}”…',
+  incomingOpenFailed: 'Không mở được tệp. Hãy thử lại.',
   incomingUnreadable: 'Ứng dụng gửi tệp này không cho phép đọc. Hãy mở từ Tệp hoặc gửi lại.',
   insertPanel: 'Chèn',
   keyboardLock: 'Khóa bàn phím',

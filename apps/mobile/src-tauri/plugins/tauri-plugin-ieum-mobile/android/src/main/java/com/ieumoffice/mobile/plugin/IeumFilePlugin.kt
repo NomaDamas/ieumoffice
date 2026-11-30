@@ -50,6 +50,7 @@ import java.io.InputStream
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONObject
 
 @InvokeArg
 class PickOpenArgs {
@@ -187,6 +188,24 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         applySystemBarInsets()
         installDarkModeObserver(webView)
         captureIncomingIntent(activity.intent, notifyWebView = false)
+        // The page may not exist yet on the first push; repeat while it loads.
+        for (delay in longArrayOf(0, 150, 400, 1500, 3000)) {
+            webView.postDelayed({ announcePendingDocument(webView) }, delay)
+        }
+    }
+
+    /**
+     * Names the document waiting to open, so the app can say "opening" from its first screen.
+     * Nothing is pushed once the page has taken it.
+     */
+    private fun announcePendingDocument(webView: WebView) {
+        val name = pendingIntents.peek()?.optString("name").orEmpty()
+        if (name.isEmpty()) return
+        webView.evaluateJavascript(
+            "window.__ieumIncomingPending=${JSONObject.quote(name)};" +
+                "window.dispatchEvent(new CustomEvent('ieum:incoming-pending'));",
+            null
+        )
     }
 
     private fun isSystemNightMode(config: Configuration = activity.resources.configuration): Boolean =
