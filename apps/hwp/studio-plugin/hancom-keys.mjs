@@ -2247,7 +2247,7 @@ const sameProp = (key, value, shown) =>
 /**
  * 표/셀 속성 opened on a cell block writes its cell tab into every selected cell, as Hangul
  * does; the studio wrote only the cell the caret is in. The other cells take what the user
- * changed from what the dialog showed (and the size when its box is ticked), so
+ * changed from what the dialog showed (and the height when the size box is ticked), so
  * what differs from cell to cell and was left alone stays. Called from the dialog's apply, in
  * the same undo step (studio-hancom-cell-props-block).
  */
@@ -2264,6 +2264,8 @@ export function hancomBlockCellProps(dialog, props) {
   const shown = dialog.cellProps ?? {}
   const changed = {}
   for (const [key, value] of Object.entries(props)) {
+    // the caret cell's width, left as it was, is not a width for the block's other columns
+    if (key === 'width' && roundedFrom(value, shown.width)) continue
     if (CELL_PROPS_ALWAYS.includes(key) || !sameProp(key, value, shown[key])) changed[key] = value
   }
   if (Object.keys(changed).length === 0) return

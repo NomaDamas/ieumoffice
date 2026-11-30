@@ -1,0 +1,331 @@
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from 'react'
+import { Sheet } from '../../../components/Sheet'
+import { useMobileLocale } from '../../../i18n'
+import type { MobileStringKey } from '../../../i18n/strings'
+import { EditorShell } from '../../../shell/EditorShell'
+import type { EditorWorkspaceProps } from '../../editorKind'
+import { clearFindHighlights, findInRenderedText, paintFindHighlights } from '../../markdownFind'
+import type {
+  DocxEditability,
+  DocxEditBlock,
+  DocxEditorHandle,
+  DocxPickedImage,
+  DocxToolbarProps,
+  MountDocxEditor,
+} from '../contract'
+import { renderDocxFlow } from './flow'
+import type { DocxReadResult } from './parseOffThread'
+import { HomePageGridIcon } from '../../../components/icons/home'
+import type { DocxPageHandle } from '../page/PageView'
+import { docxViewLayout, rememberDocxViewLayout } from '../page/layout'
+import './flow.css'
+
+const PageView = lazy(() => import('../page/PageView'))
+
+interface Props extends EditorWorkspaceProps {
+  docKey: string
+  savedPageBytes: Uint8Array | null
+  result: Promise<DocxReadResult | null>
+  original: Uint8Array | null
+  editorContainer?: HTMLElement | undefined
+  getEditor: (options: Parameters<MountDocxEditor>[0]) => Promise<DocxEditorHandle | null>
+  Toolbar: ComponentType<DocxToolbarProps> | null
+  pickImage(): Promise<DocxPickedImage | null>
+  editability: Promise<DocxEditability | null>
+}
+
+const BLOCK_REASONS: Record<DocxEditBlock, MobileStringKey> = {
+  encrypted: 'docxReadEncrypted',
+  protected: 'docxReadProtected',
+  trackedChanges: 'docxReadTracked',
+  tooLarge: 'docxReadTooLarge',
+  unsupported: 'docxReadUnsupported',
+}
+
+export default function Workspace({
+  frame,
+  mode,
+  lang,
+  theme,
+  result,
+  original,
+  editorContainer,
+  getEditor,
+  Toolbar,
+  pickImage,
+  editability,
+  docKey,
+  savedPageBytes,
+}: Props) {
+  const { t } = useMobileLocale()
+  const [loaded, setLoaded] = useState<DocxReadResult | null>(null)
+  const [decision, setDecision] = useState<DocxEditability | null>(null)
+  const [editor, setEditor] = useState<DocxEditorHandle | null>(null)
+  const [editorFailed, setEditorFailed] = useState(false)
+  const [flowReady, setFlowReady] = useState(false)
+  const [zoom, setZoom] = useState(1.2)
+  const [find, setFind] = useState(false)
+  const [query, setQuery] = useState('')
+  const [matches, setMatches] = useState<Range[]>([])
+  const [current, setCurrent] = useState(0)
+  const [layout, setLayout] = useState(() => docxViewLayout(window.localStorage, docKey))
+  const layoutKey = useRef(docKey)
+  const pageView = useRef<DocxPageHandle>(null)
+  const editorElement = useRef<HTMLElement | undefined>(editorContainer)
+  const flow = useRef<HTMLDivElement>(null)
+  const editorHost = useRef<HTMLDivElement>(null)
+  const parsed = loaded && 'parsed' in loaded ? loaded.parsed : null
+  const canEdit = frame.canEdit && decision?.editable === true && !editorFailed
+  const editing = canEdit && mode === 'edit'
+  const readOnlyReason =
+    loaded && 'error' in loaded
+      ? loaded.error
+      : editorFailed
+        ? 'docxReadUnsupported'
+        : decision?.editable === false
+          ? BLOCK_REASONS[decision.reason ?? 'unsupported']
+          : undefined
+  const showingPages = layout === 'page' && (mode === 'view' || readOnlyReason !== undefined)
+  const closeFind = useCallback(() => setFind(false), [])
+  const switchLayout = () => {
+    const next = layout === 'page' ? 'flow' : 'page'
+    setFind(false)
+    setLayout(next)
+    rememberDocxViewLayout(window.localStorage, docKey, next)
+  }
+
+  useEffect(() => {
+    if (layoutKey.current === docKey) return
+    layoutKey.current = docKey
+    rememberDocxViewLayout(window.localStorage, docKey, layout)
+  }, [docKey, layout])
+
+  useEffect(() => {
+    let live = true
+    void result.then((data) => {
+      if (live) setLoaded(data)
+    })
+    return () => {
+      live = false
+    }
+  }, [result])
+
+  useEffect(() => {
+    let live = true
+    void editability.then((data) => {
+      if (live) setDecision(data)
+    })
+    return () => {
+      live = false
+    }
+  }, [editability])
+
+  useEffect(() => {
+    if (!flow.current || !parsed || editor || showingPages) return
+    setFlowReady(false)
+    return renderDocxFlow(flow.current, parsed, () => setFlowReady(true))
+  }, [parsed, editor, showingPages])
+
+  useEffect(() => {
+    if (
+      !parsed ||
+      !original ||
+      editor ||
+      !Toolbar ||
+      !canEdit ||
+      (!editing && !editorElement.current)
+    )
+      return
+    let live = true
+    const container = editorElement.current ?? document.createElement('div')
+    editorElement.current = container
+    setEditorFailed(false)
+    void getEditor({
+      container,
+      parsed,
+      originalBytes: original,
+      editable: false,
+      theme:
+        theme === 'system'
+          ? document.documentElement.dataset.theme === 'dark'
+            ? 'dark'
+            : 'light'
+          : theme,
+      lang,
+    }).then(
+      (handle) => {
+        if (live) setEditor(handle)
+      },
+      () => {
+        if (live) setEditorFailed(true)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [parsed, original, editor, Toolbar, editing, canEdit, getEditor, theme, lang])
+
+  useEffect(() => {
+    const element = editorElement.current
+    const host = editorHost.current
+    if (!editor || !element || !host) return
+    host.append(element)
+    return () => element.remove()
+  }, [editor])
+
+  useEffect(() => {
+    editor?.setEditable(editing)
+  }, [editor, editing])
+
+  useEffect(() => {
+    const ranges =
+      find && flowReady && flow.current && !editor
+        ? findInRenderedText(flow.current, query.trim())
+        : []
+    setMatches(ranges)
+    setCurrent(0)
+  }, [query, find, flowReady, editor])
+
+  useEffect(() => {
+    if (!find || !matches.length) return
+    paintFindHighlights(window, matches, current)
+    matches[current]?.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+    return () => clearFindHighlights(window)
+  }, [matches, current, find])
+
+  return (
+    <EditorShell
+      {...frame}
+      showDefaultEditToolbar={false}
+      mode={editing ? 'edit' : 'view'}
+      canEdit={canEdit}
+      noticeBanner={readOnlyReason ? t(readOnlyReason) : frame.noticeBanner}
+      onDismissNotice={readOnlyReason ? undefined : frame.onDismissNotice}
+      onSaveAs={canEdit ? frame.onSaveAs : undefined}
+      quickActions={[]}
+      viewTools={
+        !parsed
+          ? []
+          : showingPages
+            ? [
+                {
+                  id: 'pageThumbs',
+                  label: t('homePageThumbnails'),
+                  icon: <HomePageGridIcon size={19} />,
+                  onPress: () => pageView.current?.showThumbnails(),
+                },
+                {
+                  id: 'fitWidth',
+                  label: t('fitToWidth'),
+                  showLabel: true,
+                  onPress: () => pageView.current?.fitToWidth(),
+                },
+                { id: 'flowView', label: t('flowView'), showLabel: true, onPress: switchLayout },
+              ]
+            : editor
+              ? [{ id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout }]
+              : [
+                  {
+                    id: 'fontSmaller',
+                    label: t('fontSmaller'),
+                    onPress: () => setZoom((v) => Math.max(0.8, v - 0.15)),
+                  },
+                  {
+                    id: 'fontBigger',
+                    label: t('fontBigger'),
+                    onPress: () => setZoom((v) => Math.min(2.4, v + 0.15)),
+                  },
+                  { id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout },
+                ]
+      }
+      moreItems={
+        flowReady && !editor && !showingPages
+          ? [{ id: 'docx-find', label: t('webFindQuery'), onPress: () => setFind(true) }]
+          : []
+      }
+      onFitToWidth={() => (showingPages ? pageView.current?.fitToWidth() : setZoom(1.2))}
+    >
+      <div className="m-docx-workspace" data-testid="docx-workspace">
+        {!loaded && (
+          <p className="m-docx-message" role="status">
+            {t('checkRunning')}
+          </p>
+        )}
+        {showingPages && parsed && (
+          <Suspense
+            fallback={
+              <p className="m-docx-message" role="status">
+                {t('checkRunning')}
+              </p>
+            }
+          >
+            <PageView ref={pageView} parsed={parsed} savedBytes={savedPageBytes} lang={lang} />
+          </Suspense>
+        )}
+        {editor ? (
+          <div className="m-docx-editor" ref={editorHost} hidden={showingPages} />
+        ) : (
+          <div
+            className="m-docx-view"
+            data-testid="docx-read-view"
+            ref={flow}
+            hidden={showingPages}
+            style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
+          />
+        )}
+        {Toolbar && editor && editing && <Toolbar handle={editor} pickImage={pickImage} />}
+      </div>
+      <Sheet
+        open={find && !editor}
+        title={t('webFindQuery')}
+        closeLabel={t('webFindClose')}
+        onClose={closeFind}
+        modal={false}
+        initialDetent="auto"
+        testId="docx-find-sheet"
+      >
+        <div className="m-docx-find">
+          <input
+            type="search"
+            className="mobile-input"
+            aria-label={t('webFindQuery')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <output>
+            {matches.length
+              ? `${current + 1} / ${matches.length}`
+              : query
+                ? t('webFindNoMatch')
+                : ''}
+          </output>
+          <button
+            type="button"
+            className="mobile-touch-btn mobile-btn-secondary"
+            disabled={!matches.length}
+            onClick={() => setCurrent((value) => (value + matches.length - 1) % matches.length)}
+          >
+            {t('webFindPrev')}
+          </button>
+          <button
+            type="button"
+            className="mobile-touch-btn mobile-btn-secondary"
+            disabled={!matches.length}
+            onClick={() => setCurrent((value) => (value + 1) % matches.length)}
+          >
+            {t('webFindNext')}
+          </button>
+        </div>
+      </Sheet>
+    </EditorShell>
+  )
+}

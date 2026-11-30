@@ -9,20 +9,55 @@ pub enum MobileDocFormat {
     Hwpx,
     Md,
     Txt,
+    Pdf,
+    Html,
+    Xlsx,
+    Xlsm,
+    Xls,
+    Csv,
+    Epub,
+    Pptx,
+    Docx,
 }
 
 impl MobileDocFormat {
-    pub fn from_name(name: &str) -> Self {
+    /// Maps a file name with a known document extension to its format; returns `None` for
+    /// unknown or missing extensions so the open gate can refuse unsupported files.
+    pub fn from_known_name(name: &str) -> Option<Self> {
         let lower = name.to_ascii_lowercase();
         if lower.ends_with(".hwpx") {
-            Self::Hwpx
+            Some(Self::Hwpx)
         } else if lower.ends_with(".hwp") {
-            Self::Hwp
+            Some(Self::Hwp)
+        } else if lower.ends_with(".md") || lower.ends_with(".markdown") {
+            Some(Self::Md)
         } else if lower.ends_with(".txt") {
-            Self::Txt
+            Some(Self::Txt)
+        } else if lower.ends_with(".pdf") {
+            Some(Self::Pdf)
+        } else if lower.ends_with(".html") || lower.ends_with(".htm") {
+            Some(Self::Html)
+        } else if lower.ends_with(".xlsx") {
+            Some(Self::Xlsx)
+        } else if lower.ends_with(".xlsm") {
+            Some(Self::Xlsm)
+        } else if lower.ends_with(".xls") {
+            Some(Self::Xls)
+        } else if lower.ends_with(".csv") {
+            Some(Self::Csv)
+        } else if lower.ends_with(".epub") {
+            Some(Self::Epub)
+        } else if lower.ends_with(".pptx") {
+            Some(Self::Pptx)
+        } else if lower.ends_with(".docx") {
+            Some(Self::Docx)
         } else {
-            Self::Md
+            None
         }
+    }
+
+    pub fn from_name(name: &str) -> Self {
+        Self::from_known_name(name).unwrap_or(Self::Md)
     }
 
     pub fn ext(self) -> &'static str {
@@ -31,6 +66,15 @@ impl MobileDocFormat {
             Self::Hwpx => "hwpx",
             Self::Md => "md",
             Self::Txt => "txt",
+            Self::Pdf => "pdf",
+            Self::Html => "html",
+            Self::Xlsx => "xlsx",
+            Self::Xlsm => "xlsm",
+            Self::Xls => "xls",
+            Self::Csv => "csv",
+            Self::Epub => "epub",
+            Self::Pptx => "pptx",
+            Self::Docx => "docx",
         }
     }
 
@@ -40,6 +84,17 @@ impl MobileDocFormat {
             Self::Hwpx => "application/haansofthwpx",
             Self::Md => "text/markdown",
             Self::Txt => "text/plain",
+            Self::Pdf => "application/pdf",
+            Self::Html => "text/html",
+            Self::Xlsx => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            Self::Xlsm => "application/vnd.ms-excel.sheet.macroEnabled.12",
+            Self::Xls => "application/vnd.ms-excel",
+            Self::Csv => "text/csv",
+            Self::Epub => "application/epub+zip",
+            Self::Docx => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            Self::Pptx => {
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            }
         }
     }
 

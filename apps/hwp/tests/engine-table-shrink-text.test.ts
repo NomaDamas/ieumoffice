@@ -1,6 +1,6 @@
 /**
  * A table of a saved .hwp follows its text and its size down while the document is open
- * (rhwp patch 0065).
+ * (rhwp patch 0067).
  *
  * In an editing session the engine floors every row at the height it was drawn at when the file
  * was opened. Patch 0041 lets that floor down with the cells' stored height, but not with their

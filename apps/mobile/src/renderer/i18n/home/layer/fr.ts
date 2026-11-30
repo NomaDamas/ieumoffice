@@ -1,0 +1,25 @@
+import type { zh } from './zh'
+
+export const fr = {
+  homeRunSaveAsReceived: 'Ce fichier a été reçu. L’enregistrement créera un nouveau fichier.',
+  homeRunEditorOffTitle: 'L’éditeur {name} est désactivé',
+  homeRunEditorOffBody:
+    'Activez-le pour ouvrir ce fichier. Vous pourrez le désactiver à nouveau dans les paramètres.',
+  homeRunEditorOffConfirm: 'Activer et ouvrir',
+  homeRunReceiveTitle: 'Fichiers reçus',
+  homeRunReceiveCount: '{count} fichiers',
+  homeRunReceiveClose: 'Fermer les fichiers reçus',
+  homeRunReceiveOpen: 'Ouvrir',
+  homeRunReceivePdfOff: 'Les outils PDF sont désactivés',
+  homeRunReceivePdfOn: 'Activer et continuer',
+  homeRunGuideLabel: 'Guide de bienvenue',
+  homeRunWelcomeTitle: 'Bienvenue',
+  homeRunWelcomeBody:
+    'Ouvrez et modifiez des documents HWP, PDF, Markdown et plus encore avec GenOffice. Sans compte, sans publicité, et vos documents restent sur cet appareil.',
+  homeRunStart: 'Commencer',
+  homeRunTipEditButton: 'Pour modifier, touchez [Modifier]',
+  homeRunTipFlowView: 'Pour adapter le texte à l’écran, touchez [Mode lecture]',
+  homeRunTipFirstEdit:
+    'Une copie de récupération est créée automatiquement. L’original est enregistré quand vous touchez [Terminer]',
+  homeRunTipFirstKeyboard: 'Changez le style du texte avec [Aa]',
+} as const satisfies Record<keyof typeof zh, string>

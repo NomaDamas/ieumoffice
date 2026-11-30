@@ -1,0 +1,25 @@
+import type { zh } from './zh'
+
+export const cs = {
+  homeRunSaveAsReceived: 'Tento soubor byl přijat. Při uložení se vytvoří nový soubor.',
+  homeRunEditorOffTitle: 'Editor {name} je vypnutý',
+  homeRunEditorOffBody:
+    'Zapněte ho, abyste mohli tento soubor otevřít. Znovu ho vypnete v nastavení.',
+  homeRunEditorOffConfirm: 'Zapnout a otevřít',
+  homeRunReceiveTitle: 'Přijaté soubory',
+  homeRunReceiveCount: 'Souborů: {count}',
+  homeRunReceiveClose: 'Zavřít přijaté soubory',
+  homeRunReceiveOpen: 'Otevřít',
+  homeRunReceivePdfOff: 'Nástroje PDF jsou vypnuté',
+  homeRunReceivePdfOn: 'Zapnout a pokračovat',
+  homeRunGuideLabel: 'Úvodní průvodce',
+  homeRunWelcomeTitle: 'Vítejte',
+  homeRunWelcomeBody:
+    'V GenOffice otevřete a upravíte dokumenty HWP, PDF, Markdown a další. Bez účtu, bez reklam a dokumenty zůstávají v tomto zařízení.',
+  homeRunStart: 'Začít',
+  homeRunTipEditButton: 'Chcete-li provést změny, klepněte na [Upravit]',
+  homeRunTipFlowView: 'Pro čtení přizpůsobené obrazovce klepněte na [Zobrazení pro čtení]',
+  homeRunTipFirstEdit:
+    'Kopie pro obnovení se vytváří automaticky. Originál se uloží, když klepnete na [Hotovo]',
+  homeRunTipFirstKeyboard: 'Formát textu změníte tlačítkem [Aa]',
+} as const satisfies Record<keyof typeof zh, string>

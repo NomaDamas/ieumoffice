@@ -324,6 +324,13 @@ describe("표/셀 속성 on a cell block writes every selected cell's cell tab",
     ])
   })
 
+  it('sets only the height of a block when the width was left as it was', () => {
+    const d = dialog([0, 1])
+    const cellProps = { ...d.cellProps, width: 13803, height: 283 }
+    hancomBlockCellProps({ ...d, cellProps }, { width: 13805, height: 312, verticalAlign: 0 })
+    expect(d.wasm.setCellProperties.mock.calls).toEqual([[0, 1, 0, 1, { height: 312 }]])
+  })
+
   it('passes a margin the user changed on', () => {
     const d = dialog([0, 1])
     hancomBlockCellProps(d, { paddingLeft: 567, verticalAlign: 0 })

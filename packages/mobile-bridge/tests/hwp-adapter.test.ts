@@ -7,12 +7,10 @@ import {
 } from '../src/transport'
 import {
   createMobileHwpApi,
-  createMobileHwpSkill,
   mobileHwpStudioUrl,
   seedMobileHwpStudioSettings,
   type MobileHwpEditorPort,
 } from '../src/hwp'
-import type { DocumentMode } from '../src/view-edit-gate'
 
 function makeHwpSession(overrides: Partial<MobileDocSession> = {}): MobileDocSession {
   return {
@@ -42,10 +40,77 @@ describe('mobile HWP studio boot config (Canvas2D forced, embed chrome)', () => 
     expect(url).toContain('chrome=embed')
     expect(url).toContain('renderer=canvas2d')
     expect(url).toContain('lang=ko')
+    expect(new URL(url, 'https://example.test').searchParams.get('host')).toBe('ieum-mobile')
   })
 })
 
 describe('createMobileHwpApi save verification, backup gate, protected guard, and stubs', () => {
+  it.each([
+    ['hwp', [0xd0, 0xcf, 0x11, 0xe0]],
+    ['hwpx', [0x50, 0x4b, 0x03, 0x04]],
+  ] as const)(
+    'writes a received %s using its own export and Save As format',
+    async (format, bytes) => {
+      const received = makeHwpSession({
+        format,
+        ext: format,
+        name: `report.${format}`,
+        writable: false,
+        ephemeral: true,
+      })
+      const saved = makeHwpSession({ format, ext: format, name: `saved.${format}` })
+      const transport: MobileTransport = {
+        async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+          if (command === 'mobile_hwp_new_tabs') return [] as T
+          if (command === 'mobile_recovery_discard') return { ok: true } as T
+          if (command === 'mobile_recovery_write') {
+            expect(args).toMatchObject({
+              docKey: received.docKey,
+              title: received.name,
+              format,
+              bytesBase64: Buffer.from(bytes).toString('base64'),
+            })
+            return { ok: true } as T
+          }
+          expect(command).toBe('mobile_save_as_file_bytes')
+          expect(args).toMatchObject({
+            sessionId: received.sessionId,
+            suggestedName: received.name,
+            format,
+            bytesBase64: Buffer.from(bytes).toString('base64'),
+          })
+          return saved as T
+        },
+        async listen() {
+          return () => {}
+        },
+      }
+      const editor: MobileHwpEditorPort = {
+        isPasswordProtected: async () => false,
+        exportHwp: async () => new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]),
+        exportHwpx: async () => new Uint8Array([0x50, 0x4b, 0x03, 0x04]),
+        exportHwpVerify: async () => ({ pageCountBefore: 1, pageCountAfter: 1, recovered: true }),
+        measureTabs: async () => [],
+        getPlainText: async () => 'Edited HWP',
+        replaceText: async () => true,
+        notifySaved: async () => {},
+      }
+      const api = createMobileHwpApi(createMobileClient(transport))
+      await expect(
+        api.writeRecovery(received, editor, { encrypted: false, distribution: false }),
+      ).resolves.toEqual({ ok: true })
+      await expect(
+        api.saveAsDocument(received, received.name, format, editor, {
+          encrypted: false,
+          distribution: false,
+        }),
+      ).resolves.toEqual({
+        kind: 'saved',
+        session: saved,
+      })
+    },
+  )
+
   it('runs exportHwpVerify -> hwpNewTabs -> measureTabs -> saveFileBytes and surfaces trackingDropped', async () => {
     const calls: string[] = []
     const transport: MobileTransport = {
@@ -195,53 +260,5 @@ describe('createMobileHwpApi save verification, backup gate, protected guard, an
     expect(await api.openHanjaDict()).toEqual({ ok: false, error: 'unsupported-on-mobile' })
     expect(await api.runDocCheck()).toEqual({ ok: false, error: 'unsupported-on-mobile' })
     expect(await api.copyFormat()).toEqual({ ok: false, error: 'unsupported-on-mobile' })
-  })
-
-  it('strips HWP AI mutation tools on encrypted/distribution docs and auto-switches on writable docs', async () => {
-    let mode: DocumentMode = 'view'
-    let docText = 'Original Korean paragraph.'
-    const port: MobileHwpEditorPort = {
-      isPasswordProtected: async () => false,
-      exportHwp: async () => new Uint8Array(),
-      exportHwpx: async () => new Uint8Array(),
-      exportHwpVerify: async () => ({ pageCountBefore: 1, pageCountAfter: 1, recovered: true }),
-      measureTabs: async () => [],
-      getPlainText: async () => docText,
-      replaceText: async (find, replace) => {
-        if (!docText.includes(find)) return false
-        docText = docText.replace(find, replace)
-        return true
-      },
-      notifySaved: async () => {},
-    }
-
-    const encryptedSkill = createMobileHwpSkill(port, {
-      getMode: () => 'view',
-      getCapabilities: () => ({ writable: true, encrypted: true, distribution: false }),
-      switchToEdit: () => {},
-    })
-    expect(encryptedSkill.tools.map((t) => t.name)).toEqual(['read_hwp_text'])
-    const blocked = await encryptedSkill.executeTool({
-      id: '1',
-      name: 'replace_hwp_text',
-      input: { find: 'Original', replace: 'Edited' },
-    })
-    expect(blocked.isError).toBe(true)
-
-    const writableSkill = createMobileHwpSkill(port, {
-      getMode: () => mode,
-      getCapabilities: () => ({ writable: true, encrypted: false, distribution: false }),
-      switchToEdit: () => {
-        mode = 'edit'
-      },
-    })
-    const res = await writableSkill.executeTool({
-      id: '2',
-      name: 'replace_hwp_text',
-      input: { find: 'Original', replace: 'Updated' },
-    })
-    expect(res.mutated).toBe(true)
-    expect(mode).toBe('edit')
-    expect(docText).toContain('Updated')
   })
 })

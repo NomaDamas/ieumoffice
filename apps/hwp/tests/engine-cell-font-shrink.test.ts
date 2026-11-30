@@ -1,6 +1,6 @@
 /**
  * A smaller font or line spacing in a table cell saves the table at its new height (rhwp patch
- * 0064).
+ * 0066).
  *
  * A character or paragraph format that changes the text flow re-wraps the cell paragraph, and
  * the open document lays the table out at the new height. The saved file did not follow: a
