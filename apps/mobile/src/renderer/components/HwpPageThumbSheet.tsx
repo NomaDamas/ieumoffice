@@ -7,6 +7,7 @@
  * directly to the tapped page.
  */
 import { useEffect, useRef, useState } from 'react'
+import { PageThumbGrid } from '../ds'
 import { useMobileLocale } from '../i18n'
 import { Sheet } from './Sheet'
 import './hwpPageThumbSheet.css'
@@ -23,6 +24,8 @@ export interface HwpPageThumbSheetProps {
   readonly open: boolean
   readonly onClose: () => void
   readonly getPageCount: () => Promise<number>
+  /** The page on screen (0-based); null when it cannot be told. */
+  readonly getCurrentPage?: () => Promise<number | null>
   readonly loadPreviewPage: (pageIndex: number) => Promise<HwpPagePreviewData | null>
   readonly onSelectPage: (pageIndex: number) => void
 }
@@ -99,25 +102,22 @@ async function svgToThumbSrc(
   }
 }
 
-function ThumbCell({
+function ThumbPicture({
   index,
   loadPreviewPage,
   enqueue,
-  onSelect,
 }: {
   readonly index: number
   readonly loadPreviewPage: (pageIndex: number) => Promise<HwpPagePreviewData | null>
   readonly enqueue: <T>(task: () => Promise<T>) => Promise<T>
-  readonly onSelect: (pageIndex: number) => void
 }) {
-  const { t } = useMobileLocale()
-  const cellRef = useRef<HTMLButtonElement | null>(null)
+  const paperRef = useRef<HTMLSpanElement | null>(null)
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined')
   const [thumbSrc, setThumbSrc] = useState<string | null>(null)
 
   useEffect(() => {
     if (visible || typeof IntersectionObserver === 'undefined') return
-    const el = cellRef.current
+    const el = paperRef.current
     if (!el) return
     const observer = new IntersectionObserver(
       (entries) => {
@@ -159,26 +159,15 @@ function ThumbCell({
   }, [visible, index, loadPreviewPage, enqueue])
 
   return (
-    <li className="hwp-thumb-item">
-      <button
-        ref={cellRef}
-        type="button"
-        className="hwp-thumb-cell"
-        data-testid={`hwp-page-thumb-${index}`}
-        onClick={() => onSelect(index)}
-      >
-        <span className="hwp-thumb-paper">
-          {thumbSrc ? (
-            <img className="hwp-thumb-img" src={thumbSrc} alt="" />
-          ) : (
-            <span className="hwp-thumb-placeholder" aria-hidden="true">
-              {index + 1}
-            </span>
-          )}
+    <span ref={paperRef} className="hwp-thumb-paper">
+      {thumbSrc ? (
+        <img className="hwp-thumb-img" src={thumbSrc} alt="" />
+      ) : (
+        <span className="hwp-thumb-placeholder" aria-hidden="true">
+          {index + 1}
         </span>
-        <span className="hwp-thumb-label">{t('homePageThumbCount', { n: index + 1 })}</span>
-      </button>
-    </li>
+      )}
+    </span>
   )
 }
 
@@ -186,11 +175,13 @@ export function HwpPageThumbSheet({
   open,
   onClose,
   getPageCount,
+  getCurrentPage,
   loadPreviewPage,
   onSelectPage,
 }: HwpPageThumbSheetProps) {
   const { t } = useMobileLocale()
   const [pageCount, setPageCount] = useState(0)
+  const [current, setCurrent] = useState<number | null>(null)
   const enqueueRef = useRef<ReturnType<typeof createConcurrencyLimiter> | null>(null)
   if (!enqueueRef.current) {
     enqueueRef.current = createConcurrencyLimiter(MAX_CONCURRENT_PREVIEWS)
@@ -199,6 +190,12 @@ export function HwpPageThumbSheet({
   useEffect(() => {
     if (!open) return
     let alive = true
+    setCurrent(null)
+    void getCurrentPage?.()
+      .then((page) => {
+        if (alive) setCurrent(page)
+      })
+      .catch(() => {})
     void getPageCount()
       .then((count) => {
         if (alive) setPageCount(Math.max(0, Math.trunc(count)))
@@ -209,7 +206,7 @@ export function HwpPageThumbSheet({
     return () => {
       alive = false
     }
-  }, [open, getPageCount])
+  }, [open, getPageCount, getCurrentPage])
 
   return (
     <Sheet
@@ -219,20 +216,25 @@ export function HwpPageThumbSheet({
       onClose={onClose}
       testId="hwp-page-thumb-sheet"
     >
-      <ul className="hwp-thumb-grid" data-testid="hwp-page-thumb-grid">
-        {Array.from({ length: pageCount }, (_, i) => (
-          <ThumbCell
-            key={i}
-            index={i}
+      <PageThumbGrid
+        count={pageCount}
+        current={current}
+        currentValue="page"
+        onPick={(page) => {
+          onClose()
+          onSelectPage(page)
+        }}
+        renderThumb={(index) => (
+          <ThumbPicture
+            index={index}
             loadPreviewPage={loadPreviewPage}
             enqueue={enqueueRef.current!}
-            onSelect={(page) => {
-              onClose()
-              onSelectPage(page)
-            }}
           />
-        ))}
-      </ul>
+        )}
+        caption={(index) => t('homePageThumbCount', { n: index + 1 })}
+        cellTestId={(index) => `hwp-page-thumb-${index}`}
+        testId="hwp-page-thumb-grid"
+      />
     </Sheet>
   )
 }
