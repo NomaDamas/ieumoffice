@@ -68,6 +68,7 @@ export function HelpSection({ onClose }: HelpSectionProps) {
           title={t('homeHelpFeedback')}
           trailing={chevron}
           onPress={() => setFeedbackOpen(true)}
+          hasPopup="dialog"
           testId="home-help-feedback"
         />
         <ListRow
@@ -75,6 +76,7 @@ export function HelpSection({ onClose }: HelpSectionProps) {
           title={t('homeHelpWhatsNew')}
           trailing={chevron}
           onPress={() => setWhatsNewOpen(true)}
+          hasPopup="dialog"
           testId="home-help-whats-new"
         />
       </SettingsGroup>
