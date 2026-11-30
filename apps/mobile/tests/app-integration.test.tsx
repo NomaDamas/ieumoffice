@@ -190,7 +190,8 @@ describe('apply-native-config idempotency for Android and iOS', () => {
       expect(a2.applied).toBe(true)
       const manifest = readFileSync(join(androidMain, 'AndroidManifest.xml'), 'utf8')
       expect(manifest.match(/IEUM_MOBILE_INTENT_FILTERS_START/g)?.length).toBe(1)
-      expect(manifest).toContain('com.ieumoffice.mobile.fileprovider')
+      // Gradle resolves the placeholder to com.ieumoffice.mobile.fileprovider in a normal build.
+      expect(manifest).toContain('android:authorities="${applicationId}.fileprovider"')
       expect(manifest).not.toContain('ieumoffice.com')
       expect(existsSync(join(androidMain, 'res', 'drawable', 'ic_launcher_background.xml'))).toBe(
         true,
