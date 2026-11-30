@@ -14,6 +14,7 @@ import DocxWorkspace from '../src/renderer/editors/docx/read/Workspace'
 import type { EditorFrameProps, EditorHost } from '../src/renderer/editors/editorKind'
 import { MarkdownMobileEditor } from '../src/renderer/editors/MarkdownMobileEditor'
 import { attachPinchZoom } from '../src/renderer/editors/pinchZoom'
+import { fitWidthScale } from '../src/renderer/editors/pdf/view/layout'
 import type { PdfOpenedDocument } from '../src/renderer/editors/pdf/view/model'
 import { startPdfDocument } from '../src/renderer/editors/pdf/view/startPdfDocument'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
@@ -28,9 +29,14 @@ vi.mock('../../docs/src/renderer/components/PaginationPreview', () => ({
     </div>
   ),
 }))
+const preview = vi.hoisted(() => ({ ready: Promise.resolve({}) as Promise<object> }))
 vi.mock('../src/renderer/editors/docx/page/previewSource', () => ({
-  openPreviewSource: () => ({ ready: Promise.resolve({}), dispose: () => {} }),
+  openPreviewSource: () => ({ ready: preview.ready, dispose: () => {} }),
 }))
+vi.mock('../src/renderer/editors/pdf/view/layout', async (original) => {
+  const real = await original<typeof import('../src/renderer/editors/pdf/view/layout')>()
+  return { ...real, fitWidthScale: vi.fn(real.fitWidthScale) }
+})
 vi.mock('../src/renderer/editors/docx/read/flow', () => ({
   renderDocxFlow: (root: HTMLElement, _parsed: unknown, done?: () => void) => {
     root.innerHTML = '<article class="m-docx-flow"><p>text</p><a href="#n">note</a></article>'
@@ -79,6 +85,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   localStorage.clear()
+  preview.ready = Promise.resolve({})
   vi.restoreAllMocks()
 })
 
@@ -275,6 +282,15 @@ describe('PDF', () => {
     expect(byId('view-tool-fitWidth')).toBeNull()
   })
 
+  it('does not measure every page again while scrolling', async () => {
+    await draw()
+    drag(scroller(), 900)
+    const measured = vi.mocked(fitWidthScale).mock.calls.length
+    expect(measured).toBeGreaterThan(0)
+    for (let top = 1000; top < 1500; top += 50) scrollTo(scroller(), top)
+    expect(vi.mocked(fitWidthScale).mock.calls.length).toBe(measured)
+  })
+
   it('two taps on a page that already fits leave the place alone', async () => {
     await draw()
     scrollTo(scroller(), 3210)
@@ -381,6 +397,19 @@ describe('Word', () => {
     tap(pages())
     tap(pages())
     expect(zoom()).toBe(fitted)
+    expect(byId('view-tool-fitWidth')).toBeNull()
+  })
+
+  it('a zoom left behind in page view is not offered to be undone before the pages are back', async () => {
+    await draw()
+    pinch(pages(), noop)
+    expect(byId('view-tool-fitWidth')).not.toBeNull()
+    await act(async () => byId('view-tool-flowView')!.click())
+    await settle()
+    preview.ready = new Promise(noop)
+    await act(async () => byId('view-tool-pageView')!.click())
+    await settle()
+    expect(byId('view-tool-flowView')).not.toBeNull()
     expect(byId('view-tool-fitWidth')).toBeNull()
   })
 

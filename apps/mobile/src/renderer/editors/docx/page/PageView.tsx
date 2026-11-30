@@ -234,6 +234,8 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     scroll.addEventListener('touchcancel', end)
     return () => {
       unwatch()
+      // the next pages start fitted
+      reportFit.current?.(true)
       fit.current = noop
       cancelAnimationFrame(frame)
       observe.disconnect()
