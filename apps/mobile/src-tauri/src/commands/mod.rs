@@ -2,6 +2,7 @@ pub mod ai;
 pub mod files;
 pub mod home;
 pub mod html;
+pub mod input_access;
 pub mod mindmap;
 pub mod pdf;
 pub mod pdf_tools;

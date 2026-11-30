@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod fs;
+pub mod input_access;
 
 use crate::auth::{HostAuthBridge, NativeAuthBridge};
 use crate::fs::{HostFileBridge, NativeFileBridge};
@@ -18,6 +19,7 @@ mod mobile_bridge {
         PickedFolder, WRITE_WORK_RELATIVE_DIR, is_openable_external_url, unique_work_path,
         write_uri_from_file,
     };
+    use crate::input_access::InputAccess;
     use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
     use serde::{Deserialize, Serialize};
     use std::path::{Path, PathBuf};
@@ -445,6 +447,12 @@ mod mobile_bridge {
                 .run_mobile_plugin("setAppTheme", AppThemeArgs { theme })
                 .map_err(map_home_invoke_err)?;
             Ok(())
+        }
+
+        fn input_access(&self) -> InputAccess {
+            self.handle
+                .run_mobile_plugin("inputAccess", ())
+                .unwrap_or_default()
         }
 
         fn clipboard_text(&self, text: Option<&str>) -> Result<String, String> {

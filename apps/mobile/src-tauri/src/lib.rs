@@ -90,6 +90,7 @@ pub fn run() {
             commands::files::mobile_print_session_pdf,
             commands::prefs::mobile_get_app_prefs,
             commands::prefs::mobile_set_app_prefs,
+            commands::input_access::mobile_input_access,
             commands::ai::mobile_get_ai_settings,
             commands::ai::mobile_set_ai_settings,
             commands::ai::mobile_ai_validate_key,

@@ -1,3 +1,4 @@
+use crate::input_access::InputAccess;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -305,6 +306,11 @@ pub trait NativeFileBridge: Send + Sync {
     fn set_app_theme(&self, _theme: &str) -> Result<(), NativeHomeError> {
         Ok(())
     }
+    /// Reads whether a screen reader is on and an external keyboard is attached, right now.
+    /// Needs no permission and never fails: what cannot be read is unknown.
+    fn input_access(&self) -> InputAccess {
+        InputAccess::UNKNOWN
+    }
     /// Opens an `https://` URL in the system browser. Anything else is `InvalidArgument`.
     fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError>;
     /// The app cache directory and the share-out temporary copy directory.
@@ -402,6 +408,7 @@ struct HostFsState {
     incoming_mimes: BTreeMap<PathBuf, String>,
     keep_screen_on: bool,
     app_theme: String,
+    input_access: InputAccess,
     opened_urls: Vec<String>,
     last_shared_files: Vec<SharedFile>,
     cache_dir: Option<PathBuf>,
@@ -795,6 +802,11 @@ impl HostFileBridge {
         } else {
             theme.clone()
         }
+    }
+
+    /// What the next `input_access` calls answer (unknown before the first call).
+    pub fn set_input_access(&self, state: InputAccess) {
+        self.state.lock().unwrap().input_access = state;
     }
 
     /// Every URL `open_external_url` accepted, oldest first.
@@ -1224,6 +1236,10 @@ impl NativeFileBridge for HostFileBridge {
         };
         self.state.lock().unwrap().app_theme = normalized.to_string();
         Ok(())
+    }
+
+    fn input_access(&self) -> InputAccess {
+        self.state.lock().unwrap().input_access
     }
 
     fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError> {
