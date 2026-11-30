@@ -200,7 +200,7 @@ describe('DOCX toolbar', () => {
     expect(fake.commands.setHeading).toHaveBeenCalledWith(2)
     expect(fake.commands.setAlign).toHaveBeenCalledWith('center')
     act(() => fake.setSelection({ heading: 2, align: 'center' }))
-    expect(button('Heading 2').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Heading 2').getAttribute('aria-checked')).toBe('true')
     click('Close')
     expect(sheet()).toBeNull()
 
