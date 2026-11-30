@@ -760,6 +760,7 @@ const KNOWN_SETTINGS_FIELDS: Record<keyof AiSettings | keyof LegacyAiSettings, t
   subscriptionNoticeVersion: true,
   pdfSendNoticeSeen: true,
   internetTools: true,
+  skipAddressCheck: true,
   apiKey: true,
   model: true,
   baseUrl: true,
@@ -1034,6 +1035,9 @@ export function resolveAiSettings(stored: unknown, defaults: AiSettings): AiSett
         : 0,
     ...((settings.internetTools ?? defaults.internetTools) === false
       ? { internetTools: false }
+      : {}),
+    ...((settings.skipAddressCheck ?? defaults.skipAddressCheck) === true
+      ? { skipAddressCheck: true }
       : {}),
     // clamped on read: a hand-edited settings file with an absurd cap must not be
     // forwarded to the endpoint verbatim
