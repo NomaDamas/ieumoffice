@@ -81,9 +81,21 @@ export function attachFloatingSurface(
     const at = Math.min(Math.max(offset, 0), max)
     return { at, fromStart: at, fromEnd: max - at }
   }
+  // the scroller that moved last: an inner box speaks for a document that does not scroll
+  let active: Element | null = null
   const report = () => {
-    const { fromStart, fromEnd } = place(root())
+    if (active && (!active.isConnected || place(active).fromStart + place(active).fromEnd <= 1))
+      active = null
+    const { fromStart, fromEnd } = place(active ?? root())
     dispatch({ type: 'metrics', fromStart, fromEnd })
+  }
+  /** Where the inner boxes under a finger or wheel are before they move. */
+  const noteBoxes = (event: Event) => {
+    if (!options.nested) return
+    let el = event.target as Element | null
+    if (el?.nodeType !== Node.ELEMENT_NODE) el = null
+    for (; el && el !== root(); el = el.parentElement)
+      if (!offsets.has(el) && el.scrollHeight > el.clientHeight + 1) offsets.set(el, place(el).at)
   }
   const measure = () => {
     offsets.set(root(), place(root()).at)
@@ -91,6 +103,7 @@ export function attachFloatingSurface(
   }
 
   // ── whose scrolling it is ──
+  let lift: Event | null = null
   let finger: { x: number; y: number; moved: boolean; multi: boolean } | null = null
   let readerUntil = 0
   let programUntil = 0
@@ -100,6 +113,7 @@ export function attachFloatingSurface(
     programUntil = Date.now() + T.programMs
   }
   const onTouchStart = (event: Event) => {
+    noteBoxes(event)
     const touches = touchesOf(event)
     const first = touches[0]
     readerUntil = 0
@@ -113,11 +127,13 @@ export function attachFloatingSurface(
       finger.moved = true
   }
   const onTouchEnd = (event: Event) => {
+    lift = event
     if (touchesOf(event).length > 0) return
     if (finger?.moved && !finger.multi) readerUntil = Date.now() + T.momentumGapMs
     finger = null
   }
-  const onWheel = () => {
+  const onWheel = (event: Event) => {
+    noteBoxes(event)
     readerUntil = Date.now() + T.momentumGapMs
   }
   const byReader = () => {
@@ -135,18 +151,26 @@ export function attachFloatingSurface(
     if (scroller !== main && !options.nested) return
     const { at, fromStart, fromEnd } = place(scroller)
     if (scroller !== main && fromStart + fromEnd <= 1) return
-    const delta = at - (offsets.get(scroller) ?? 0)
+    // a box seen for the first time is only a place to start from
+    const delta = at - (offsets.get(scroller) ?? at)
     offsets.set(scroller, at)
+    active = scroller
     const by = byReader() ? 'user' : 'program'
     dispatch({ type: 'scroll', delta, by, fromStart, fromEnd })
   }
 
   // ── blank taps ── timed by the events themselves: a busy page handles them late
   let press: { x: number; y: number; time: number } | null = null
+  /** The tap under way was judged without its click, which may still come. */
+  let judged = false
+  let waiting: ReturnType<typeof setTimeout> | undefined
   let lastTap: { x: number; y: number; time: number } | null = null
 
   const onPointerDown = (event: Event) => {
     const { isPrimary, clientX, clientY } = event as PointerEvent
+    clearTimeout(waiting)
+    judged = false
+    lift = null
     press = isPrimary === false ? null : { x: clientX, y: clientY, time: event.timeStamp }
   }
   const onPointerMove = (event: Event) => {
@@ -156,7 +180,22 @@ export function attachFloatingSurface(
   const onPointerCancel = () => {
     press = null
   }
+  // WebKit may send no click for plain text when only the document listens for it, so a frame
+  // is judged soon after the finger left unless its click comes first.
+  const onPointerUp = (event: Event) => {
+    if (!isDocument || !press || event.timeStamp - press.time >= T.tapMs) return
+    clearTimeout(waiting)
+    waiting = setTimeout(() => {
+      judged = true
+      judge(event, lift?.defaultPrevented === true)
+    }, T.clickWaitMs)
+  }
+  // seen even when the page stops the click on its way
+  const onClickStart = () => clearTimeout(waiting)
   const onClick = (event: Event) => {
+    if (!judged) judge(event)
+  }
+  const judge = (event: Event, taken = false) => {
     const tap = press
     press = null
     const now = event.timeStamp
@@ -164,6 +203,7 @@ export function attachFloatingSurface(
     const blank =
       tap !== null &&
       now - tap.time < T.tapMs &&
+      !taken &&
       !event.defaultPrevented &&
       at?.nodeType === Node.ELEMENT_NODE &&
       !at.closest(OWN_ACTION) &&
@@ -193,10 +233,16 @@ export function attachFloatingSurface(
     programScroll()
     measure()
   }
-  // content that grows (a picture, a page drawn late) leaves the reader's scrolling alone
-  const onSizes = (entries: readonly ResizeObserverEntry[]) => {
-    if (entries.some((entry) => entry.target === root())) onResize()
-    else report()
+  // Content that grows (a picture, a page drawn late) and an observer that starts again leave
+  // the reader's scrolling alone. The root of a frame is as tall as its content: there the
+  // window says when the view itself changed.
+  const viewSize = () => `${root().clientWidth} ${root().clientHeight}`
+  let lastSize = viewSize()
+  const onSizes = () => {
+    const now = viewSize()
+    if (isDocument || now === lastSize) return report()
+    lastSize = now
+    onResize()
   }
   const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onSizes)
   const watch = () => {
@@ -217,13 +263,17 @@ export function attachFloatingSurface(
     ['wheel', onWheel, true],
     ['pointerdown', onPointerDown, true],
     ['pointermove', onPointerMove, true],
+    ['pointerup', onPointerUp, true],
     ['pointercancel', onPointerCancel, true],
+    ['click', onClickStart, true],
     ['click', onClick, false],
   ]
   for (const [name, listener, capture] of listeners)
     target.addEventListener(name, listener, { passive: true, capture })
   const native = options.selection !== 'reported'
   if (native) doc.addEventListener('selectionchange', onSelection)
+  const view = isDocument ? doc.defaultView : null
+  view?.addEventListener('resize', onResize)
   watch()
   children?.observe(root(), { childList: true })
   measure()
@@ -232,6 +282,8 @@ export function attachFloatingSurface(
     refresh: onResize,
     programScroll,
     dispose() {
+      clearTimeout(waiting)
+      view?.removeEventListener('resize', onResize)
       for (const [name, listener, capture] of listeners)
         target.removeEventListener(name, listener, { capture })
       if (native) doc.removeEventListener('selectionchange', onSelection)

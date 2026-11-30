@@ -16,6 +16,8 @@ export const FLOATING_TUNING = {
   tapSlopPx: 10,
   /** A press as long as this is not a tap. */
   tapMs: 400,
+  /** No click this long after the finger left means the web view sends none. */
+  clickWaitMs: 60,
   doubleTapMs: 300,
   doubleTapPx: 24,
   /** After a finger or wheel, scrolling without a longer pause than this is still theirs. */

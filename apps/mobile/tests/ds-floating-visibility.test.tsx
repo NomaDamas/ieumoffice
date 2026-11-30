@@ -333,12 +333,16 @@ function draw(
 const byId = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
 const scroller = () => byId('scroller')
 
-function touch(type: string, points: ReadonlyArray<readonly [number, number]>) {
+function touch(
+  type: string,
+  points: ReadonlyArray<readonly [number, number]>,
+  at: EventTarget = scroller(),
+) {
   const event = new Event(type, { bubbles: true, cancelable: true })
   Object.defineProperty(event, 'touches', {
     value: points.map(([clientX, clientY]) => ({ clientX, clientY })),
   })
-  act(() => void scroller().dispatchEvent(event))
+  act(() => void at.dispatchEvent(event))
 }
 
 function scrollTo(top: number, el: HTMLElement = scroller()) {
@@ -348,9 +352,9 @@ function scrollTo(top: number, el: HTMLElement = scroller()) {
   })
 }
 
-function press() {
-  touch('touchstart', [[100, 400]])
-  touch('touchmove', [[100, 360]])
+function press(at: EventTarget = scroller()) {
+  touch('touchstart', [[100, 400]], at)
+  touch('touchmove', [[100, 360]], at)
 }
 
 /** One finger drags the document from its current place to `top`. */
@@ -575,9 +579,100 @@ describe('a document surface', () => {
     expect(visibility).toBe('shown')
     draw({ nested: true }, {}, null, 'b')
     size(byId('inner'), 100, 2000)
-    press()
+    press(byId('inner'))
     scrollTo(300, byId('inner'))
     expect(visibility).toBe('hidden')
+  })
+
+  it('an inner box that was somewhere already is measured from there', () => {
+    draw({ nested: true })
+    const inner = byId('inner')
+    size(inner, 100, 2000)
+    inner.scrollTop = 800
+    press(inner)
+    scrollTo(802, inner)
+    expect(visibility).toBe('shown')
+    scrollTo(850, inner)
+    expect(visibility).toBe('hidden')
+    // seen first by its own scrolling: that place is only the start
+    draw({ nested: true }, {}, null, 'b')
+    const other = byId('inner')
+    size(other, 100, 2000)
+    other.scrollTop = 800
+    press()
+    scrollTo(802, other)
+    expect(visibility).toBe('shown')
+    scrollTo(850, other)
+    expect(visibility).toBe('hidden')
+  })
+
+  it('an inner box that scrolls speaks for the document that does not', () => {
+    draw({ nested: true })
+    size(scroller(), 600, 600)
+    act(() => reporter.refresh())
+    now += 1000
+    const inner = byId('inner')
+    size(inner, 100, 2000)
+    press(inner)
+    scrollTo(300, inner)
+    touch('touchend', [], inner)
+    expect(visibility).toBe('hidden')
+    act(() => reporter.refresh())
+    expect(visibility).toBe('hidden')
+    inner.remove()
+    act(() => reporter.refresh())
+    expect(visibility).toBe('shown')
+  })
+
+  it('content that grows during a fling does not end it, a resized view does', () => {
+    const observers: Array<{ run: () => void; seen: Set<Element> }> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly entry
+        constructor(callback: ResizeObserverCallback) {
+          const seen = new Set<Element>()
+          const run = () =>
+            callback(
+              [...seen].map((target) => ({ target }) as ResizeObserverEntry),
+              this,
+            )
+          this.entry = { run, seen }
+          observers.push(this.entry)
+        }
+        observe(el: Element) {
+          this.entry.seen.add(el)
+        }
+        unobserve() {}
+        disconnect() {
+          this.entry.seen.clear()
+        }
+      },
+    )
+    try {
+      draw()
+      // the observer's first call, and a re-observe, report sizes that did not change
+      const fling = (change: () => void) => {
+        scrollTo(0)
+        now += 5000
+        press()
+        touch('touchend', [])
+        act(() => {
+          change()
+          for (const each of observers) each.run()
+        })
+        now += 16
+        scrollTo(200)
+      }
+      fling(() => {})
+      expect(visibility).toBe('hidden')
+      fling(() => size(scroller(), 600, 9000))
+      expect(visibility).toBe('hidden')
+      fling(() => size(scroller(), 400, 9000))
+      expect(visibility).toBe('shown')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('reads the progress the caller gives (a book that moves on sideways)', () => {
@@ -686,6 +781,135 @@ describe('a document surface', () => {
     act(() => reporter.toggle())
     expect(visibility).toBe('hidden')
     dialog.remove()
+  })
+
+  describe('of a frame', () => {
+    let frame: HTMLIFrameElement
+    let doc: Document
+    let detach: () => void
+    const onDoubleTap = vi.fn()
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      onDoubleTap.mockClear()
+      draw({}, {}, null, 'none')
+      frame = host.appendChild(document.createElement('iframe'))
+      doc = frame.contentDocument!
+      doc.body.innerHTML = '<p id="text">text</p><span id="js">js</span><a id="a" href="#x">a</a>'
+      Object.defineProperty(doc, 'scrollingElement', { value: doc.documentElement })
+      size(doc.documentElement, 600, 5000)
+      act(() => {
+        detach = reporter.attach(doc, { onDoubleTap })
+      })
+    })
+
+    afterEach(() => {
+      act(() => detach())
+      vi.useRealTimers()
+    })
+
+    const later = (ms: number) => {
+      now += ms
+      act(() => void vi.advanceTimersByTime(ms))
+    }
+    const at = (id: string) => doc.getElementById(id)!
+    function away() {
+      press(doc.body)
+      scrollTo(300, doc.documentElement)
+      touch('touchend', [], doc.body)
+      later(1000)
+      expect(visibility).toBe('hidden')
+      doc.documentElement.scrollTop = 0
+    }
+    /** The finger of a tap, without the click that WebKit may keep for itself. */
+    function finger(target: Element, hold = 60) {
+      pointer('pointerdown', target)
+      now += hold
+      pointer('pointerup', target)
+      touch('touchend', [], target)
+    }
+
+    it('a tap on its text, body or root shows without a click, at once to the eye', () => {
+      for (const target of [at('text'), doc.body, doc.documentElement]) {
+        away()
+        finger(target)
+        later(80)
+        expect(visibility, target.tagName).toBe('shown')
+        scrollTo(0, doc.documentElement)
+      }
+    })
+
+    it('with a click it counts once, and a late click does not count again', () => {
+      for (const clickAfter of [0, 200]) {
+        onDoubleTap.mockClear()
+        away()
+        finger(at('text'))
+        if (clickAfter > 0) later(clickAfter)
+        pointer('click', at('text'))
+        expect(visibility).toBe('shown')
+        later(80)
+        expect(onDoubleTap).not.toHaveBeenCalled()
+        scrollTo(0, doc.documentElement)
+        later(1000)
+      }
+    })
+
+    it('two taps without clicks are a double tap', () => {
+      finger(at('text'))
+      later(80)
+      finger(at('text'))
+      later(80)
+      expect(onDoubleTap).toHaveBeenCalledTimes(1)
+    })
+
+    it('a link, a drag, a long press and a tap the page took are not blank', () => {
+      away()
+      finger(at('a'))
+      later(80)
+      expect(visibility).toBe('hidden')
+      finger(at('text'), FLOATING_TUNING.tapMs)
+      later(80)
+      expect(visibility).toBe('hidden')
+      pointer('pointerdown', at('text'))
+      pointer('pointermove', at('text'), 100, 160)
+      pointer('pointerup', at('text'), 100, 160)
+      later(80)
+      expect(visibility).toBe('hidden')
+      at('js').addEventListener('click', (event) => event.stopPropagation())
+      finger(at('js'))
+      pointer('click', at('js'))
+      later(80)
+      expect(visibility).toBe('hidden')
+      at('js').addEventListener('touchend', (event) => event.preventDefault())
+      finger(at('js'))
+      later(80)
+      expect(visibility).toBe('hidden')
+    })
+
+    it('works on after its body was replaced, and not after it was left', () => {
+      doc.body.replaceWith(doc.createElement('body'))
+      away()
+      finger(doc.body)
+      later(80)
+      expect(visibility).toBe('shown')
+      scrollTo(0, doc.documentElement)
+      away()
+      finger(doc.body)
+      act(() => detach())
+      later(80)
+      act(() => reporter.hide())
+      finger(doc.body)
+      later(80)
+      expect(visibility).toBe('hidden')
+    })
+
+    it('a resize of its window is not the reader', () => {
+      press(doc.body)
+      touch('touchend', [], doc.body)
+      act(() => void doc.defaultView!.dispatchEvent(new Event('resize')))
+      scrollTo(300, doc.documentElement)
+      expect(visibility).toBe('shown')
+    })
   })
 
   it('reporting outside a row does nothing', () => {
