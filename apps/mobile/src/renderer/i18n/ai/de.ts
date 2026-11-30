@@ -50,6 +50,10 @@ export const de = {
   aiPhotoUnreadable: 'Das Foto konnte nicht gelesen werden. Wähle ein anderes.',
   aiEnabledHint:
     'Wenn eingeschaltet, erscheinen KI-Schaltflächen, die beim Bearbeiten und Zusammenfassen von Dokumenten helfen. Dafür ist eine KI-Verbindung nötig.',
+  aiConsentTitle: 'KI einschalten?',
+  aiConsentBody:
+    'Wenn Sie die KI etwas fragen, werden Ihre Eingaben, die Unterhaltung, Dokumentinhalte und angehängte Fotos an den in den Einstellungen verbundenen KI-Anbieter (etwa OpenAI, Anthropic, Google oder OpenRouter) oder an den von Ihnen eingetragenen Server gesendet. Solange die Internetwerkzeuge der KI eingeschaltet sind, werden Suchanfragen an Parallel und DuckDuckGo gesendet. Anbieter kostenloser Verbindungen können die empfangenen Inhalte zur Verbesserung ihrer KI verwenden. Sie können die KI jederzeit ausschalten.',
+  aiConsentConfirm: 'Zustimmen und einschalten',
   aiStopOffTitle: 'Die KI arbeitet noch',
   aiStopOffBody:
     'Anhalten und KI ausschalten? Die laufende Antwort stoppt und wartende Anfragen werden geleert.',

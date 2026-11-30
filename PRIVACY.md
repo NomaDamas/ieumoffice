@@ -611,9 +611,9 @@ yourself if you want them gone.
 
 ## IeumOffice Mobile (Android and iOS)
 
-IeumOffice Mobile opens, edits, and saves documents (`.hwp`, `.hwpx`, `.pdf`,
-`.xlsx`, `.xlsm`, `.xls`, `.csv`, `.md`, `.txt`, `.html`) and reads `.epub` and
-`.pptx` files locally on your phone or tablet. Built-in PDF tools (merge, split,
+IeumOffice Mobile opens, edits, and saves documents (`.hwp`, `.hwpx`, `.docx`,
+`.pdf`, `.xlsx`, `.xlsm`, `.xls`, `.csv`, `.md`, `.txt`, `.html`) and reads
+`.epub` and `.pptx` files locally on your phone or tablet. Built-in PDF tools (merge, split,
 extract pages, reverse, rotate, remove blank pages, images to PDF, text export,
 compress, encrypt, decrypt, repair, and remove annotations) also run entirely on
 the device. The mobile app has no accounts, no ads, no analytics, no telemetry,
@@ -625,7 +625,8 @@ and no tracking, and sends nothing to IeumOffice or its maintainers.
   OS folder grant or security-scoped bookmark), and files you share into the app
   from other apps. It does not scan the rest of your device storage.
 - **AI is off by default.** On a fresh installation, AI is switched off
-  (**Settings → Use AI**) and all AI controls are hidden. While AI is off, the
+  (**Settings → Use AI**) and all AI controls are hidden. Turning it on first
+  shows what is sent and to whom, and asks you to agree. While AI is off, the
   app makes no AI or search network requests.
 - **No subscriptions or CLI programs.** Desktop Claude Code / Codex programs and
   ChatGPT direct connection are not used in the mobile v1 release.

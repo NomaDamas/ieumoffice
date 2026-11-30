@@ -50,6 +50,10 @@ export const tr = {
   aiPhotoUnreadable: 'Fotoğraf okunamadı. Başka bir fotoğraf seçin.',
   aiEnabledHint:
     'Açıldığında belgeleri düzenlemeye ve özetlemeye yardım eden yapay zekâ düğmeleri görünür. Bunları kullanmak için bir yapay zekâ bağlantısı gerekir.',
+  aiConsentTitle: 'Yapay zekâ açılsın mı?',
+  aiConsentBody:
+    'Yapay zekâdan bir şey istediğinizde yazdıklarınız, konuşma, belge içeriği ve eklediğiniz fotoğraflar Ayarlar’da bağladığınız yapay zekâ sağlayıcısına (OpenAI, Anthropic, Google veya OpenRouter gibi) ya da girdiğiniz sunucuya gönderilir. Yapay zekâ internet araçları açıkken arama sorguları Parallel ve DuckDuckGo’ya gönderilir. Ücretsiz bağlantıların sağlayıcıları aldıklarını yapay zekâlarını geliştirmek için kullanabilir. İstediğiniz zaman kapatabilirsiniz.',
+  aiConsentConfirm: 'Kabul et ve aç',
   aiStopOffTitle: 'Yapay zekâ hâlâ çalışıyor',
   aiStopOffBody: 'Durdurup kapatılsın mı? Süren yanıt durur ve bekleyen istekler temizlenir.',
   aiStopOffConfirm: 'Durdur ve kapat',
