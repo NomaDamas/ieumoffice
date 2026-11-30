@@ -17,7 +17,11 @@
   max-width: min(100%, calc(var(--m-measure) + 2 * var(--m-space-5)));
   width: 100%;
   margin: 0 auto;
-  padding: var(--m-space-5) var(--m-space-5) calc(var(--m-fab-size) + var(--m-space-8));
+  padding: var(--m-space-5);
+  /* room after the text for the floating row */
+  padding-bottom: calc(
+    var(--m-space-5) + max(var(--m-safe-bottom), var(--ds-floating-reserved, 0px))
+  );
   font-family: var(--gs-font-sans);
   font-size: var(--m-text-body);
   line-height: 1.72;
