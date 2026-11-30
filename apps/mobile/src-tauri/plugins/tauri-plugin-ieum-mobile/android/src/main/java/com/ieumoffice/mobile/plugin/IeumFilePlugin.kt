@@ -278,8 +278,14 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 // its height goes to CSS as --m-safe-top instead of env(), which some WebViews
                 // report and others leave at 0.
                 view.setPadding(insets.left, 0, insets.right, insets.bottom)
+                // The top comes from the bars' size whether or not they are showing: coming back
+                // from the system file picker, insets can arrive once with the status bar hidden
+                // (top 0), and that 0 would stay until the next inset change.
+                val top = windowInsets.getInsetsIgnoringVisibility(
+                    WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+                ).top
                 val density = activity.resources.displayMetrics.density
-                safeTopCss = if (density > 0f) insets.top / density else 0f
+                safeTopCss = if (density > 0f) maxOf(top, insets.top) / density else 0f
                 activeWebView?.let { pushSafeTop(it) }
                 // Consumed so the WebView never adds env(safe-area-inset-*) on top of this.
                 WindowInsetsCompat.CONSUMED
@@ -305,6 +311,18 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 null
             )
         }
+    }
+
+    /** Back from the file picker, share sheet or another app: hand the WebView the status bar height again. */
+    override fun onResume() {
+        super.onResume()
+        val webView = activeWebView ?: return
+        activity.runOnUiThread {
+            activity.window?.decorView?.findViewById<View>(android.R.id.content)?.let {
+                ViewCompat.requestApplyInsets(it)
+            }
+        }
+        pushSafeTop(webView)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1432,18 +1450,27 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * A sender may share a URI without granting read access; the provider then throws. That must
+     * not end the app: the name falls back to the URI, and opening reports the file as unreadable.
+     */
     private fun queryDisplayName(uri: Uri): String {
-        activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) {
-                        val value = cursor.getString(idx)
-                        if (!value.isNullOrBlank()) return value
+        try {
+            activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) {
+                            val value = cursor.getString(idx)
+                            if (!value.isNullOrBlank()) return value
+                        }
                     }
                 }
-            }
-        return uri.lastPathSegment ?: "document"
+        } catch (_: Exception) {
+            // Fall through to the name in the URI.
+        }
+        val segment = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+        return if (segment.isNullOrBlank()) "document" else segment
     }
 
     private companion object {
