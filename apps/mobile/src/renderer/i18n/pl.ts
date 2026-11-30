@@ -180,6 +180,8 @@ export const pl = {
   insertPanel: 'Wstaw',
   keyboardLock: 'Zablokuj klawiaturę',
   keyboardUnlock: 'Odblokuj klawiaturę',
+  viewToolsGroup: 'Narzędzia widoku',
+  editToolsGroup: 'Narzędzia edycji',
   moreSectionDocument: 'Dokument',
   moreSectionFile: 'Plik',
   viewModeLabel: 'Widok',

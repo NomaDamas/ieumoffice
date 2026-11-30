@@ -177,6 +177,8 @@ export const ru = {
   insertPanel: 'Вставка',
   keyboardLock: 'Заблокировать клавиатуру',
   keyboardUnlock: 'Разблокировать клавиатуру',
+  viewToolsGroup: 'Инструменты просмотра',
+  editToolsGroup: 'Инструменты правки',
   moreSectionDocument: 'Документ',
   moreSectionFile: 'Файл',
   viewModeLabel: 'Вид',

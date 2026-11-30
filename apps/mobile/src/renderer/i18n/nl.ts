@@ -186,6 +186,8 @@ export const nl = {
   insertPanel: 'Invoegen',
   keyboardLock: 'Toetsenbord vergrendelen',
   keyboardUnlock: 'Toetsenbord ontgrendelen',
+  viewToolsGroup: 'Weergavehulpmiddelen',
+  editToolsGroup: 'Bewerkingshulpmiddelen',
   moreSectionDocument: 'Document',
   moreSectionFile: 'Bestand',
   viewModeLabel: 'Weergave',

@@ -179,6 +179,8 @@ export const ja = {
   insertPanel: '挿入',
   keyboardLock: 'キーボードをロック',
   keyboardUnlock: 'キーボードのロックを解除',
+  viewToolsGroup: '表示ツール',
+  editToolsGroup: '編集ツール',
   moreSectionDocument: '文書ツール',
   moreSectionFile: 'ファイル',
   viewModeLabel: '表示',

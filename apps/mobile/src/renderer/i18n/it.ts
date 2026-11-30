@@ -182,6 +182,8 @@ export const it = {
   insertPanel: 'Inserisci',
   keyboardLock: 'Blocca tastiera',
   keyboardUnlock: 'Sblocca tastiera',
+  viewToolsGroup: 'Strumenti di visualizzazione',
+  editToolsGroup: 'Strumenti di modifica',
   moreSectionDocument: 'Documento',
   moreSectionFile: 'File',
   viewModeLabel: 'Vista',

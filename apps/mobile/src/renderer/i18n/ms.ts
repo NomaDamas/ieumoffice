@@ -178,6 +178,8 @@ export const ms = {
   insertPanel: 'Sisip',
   keyboardLock: 'Kunci papan kekunci',
   keyboardUnlock: 'Buka kunci papan kekunci',
+  viewToolsGroup: 'Alat paparan',
+  editToolsGroup: 'Alat penyuntingan',
   moreSectionDocument: 'Alat dokumen',
   moreSectionFile: 'Fail',
   viewModeLabel: 'Paparan',

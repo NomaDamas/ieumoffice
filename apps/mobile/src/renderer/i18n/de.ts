@@ -186,6 +186,8 @@ export const de = {
   insertPanel: 'Einfügen',
   keyboardLock: 'Tastatur sperren',
   keyboardUnlock: 'Tastatur entsperren',
+  viewToolsGroup: 'Ansichtswerkzeuge',
+  editToolsGroup: 'Bearbeitungswerkzeuge',
   moreSectionDocument: 'Dokument',
   moreSectionFile: 'Datei',
   viewModeLabel: 'Ansicht',

@@ -179,6 +179,8 @@ export const ko = {
   insertPanel: '넣기',
   keyboardLock: '키보드 잠금',
   keyboardUnlock: '키보드 잠금 해제',
+  viewToolsGroup: '보기 도구',
+  editToolsGroup: '편집 도구',
   moreSectionDocument: '문서 도구',
   moreSectionFile: '파일',
   viewModeLabel: '화면 보기',

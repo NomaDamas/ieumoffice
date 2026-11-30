@@ -177,6 +177,8 @@ export const cs = {
   insertPanel: 'Vložit',
   keyboardLock: 'Zamknout klávesnici',
   keyboardUnlock: 'Odemknout klávesnici',
+  viewToolsGroup: 'Nástroje zobrazení',
+  editToolsGroup: 'Nástroje úprav',
   moreSectionDocument: 'Dokument',
   moreSectionFile: 'Soubor',
   viewModeLabel: 'Zobrazení',

@@ -178,6 +178,8 @@ export const tr = {
   insertPanel: 'Ekle',
   keyboardLock: 'Klavyeyi kilitle',
   keyboardUnlock: 'Klavye kilidini aç',
+  viewToolsGroup: 'Görünüm araçları',
+  editToolsGroup: 'Düzenleme araçları',
   moreSectionDocument: 'Belge araçları',
   moreSectionFile: 'Dosya',
   viewModeLabel: 'Görünüm',

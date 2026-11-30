@@ -183,6 +183,8 @@ export const pt = {
   insertPanel: 'Inserir',
   keyboardLock: 'Bloquear teclado',
   keyboardUnlock: 'Desbloquear teclado',
+  viewToolsGroup: 'Ferramentas de exibição',
+  editToolsGroup: 'Ferramentas de edição',
   moreSectionDocument: 'Documento',
   moreSectionFile: 'Arquivo',
   viewModeLabel: 'Visualização',

@@ -177,6 +177,8 @@ export const ar = {
   insertPanel: 'إدراج',
   keyboardLock: 'قفل لوحة المفاتيح',
   keyboardUnlock: 'إلغاء قفل لوحة المفاتيح',
+  viewToolsGroup: 'أدوات العرض',
+  editToolsGroup: 'أدوات التحرير',
   moreSectionDocument: 'أدوات المستند',
   moreSectionFile: 'الملف',
   viewModeLabel: 'العرض',

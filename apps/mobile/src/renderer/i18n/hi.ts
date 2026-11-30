@@ -181,6 +181,8 @@ export const hi = {
   insertPanel: 'सम्मिलित करें',
   keyboardLock: 'कीबोर्ड लॉक करें',
   keyboardUnlock: 'कीबोर्ड अनलॉक करें',
+  viewToolsGroup: 'दृश्य उपकरण',
+  editToolsGroup: 'संपादन उपकरण',
   moreSectionDocument: 'दस्तावेज़ उपकरण',
   moreSectionFile: 'फ़ाइल',
   viewModeLabel: 'दृश्य',

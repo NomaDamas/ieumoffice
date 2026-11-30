@@ -30,22 +30,31 @@
   height: max(100%, var(--m-hit));
   transform: translate(-50%, -50%);
 }
+/* Name over save state. The save state is a button as high as the bar: it lies over the
+ * stack and keeps its text on the second line. */
 .mobile-header-title-stack {
+  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  align-items: flex-start;
+  justify-content: center;
   min-width: 0;
+  min-height: var(--m-hit);
 }
-.mobile-header-title-stack .mobile-header-title {
-  max-width: 100%;
+.mobile-header-title-stack:has(.mobile-save-state) {
+  padding-bottom: calc(var(--m-text-caption) * var(--m-line-tight));
 }
 .mobile-save-state {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
   display: inline-flex;
   align-items: center;
   gap: var(--m-space-1);
-  min-height: 0;
-  min-width: 0;
-  padding: 0;
+  min-height: var(--m-hit);
+  min-width: var(--m-hit);
+  max-width: 100%;
+  padding: calc(var(--m-text-body) * var(--m-line-tight)) 0 0;
   border: 0;
   background: transparent;
   color: var(--text-muted);
@@ -53,19 +62,14 @@
   font-weight: 600;
   line-height: var(--m-line-tight);
   white-space: nowrap;
-  position: relative;
 }
 .mobile-save-state:disabled {
   opacity: 1;
 }
-.mobile-save-state:not(:disabled)::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100%, var(--m-hit));
-  height: max(100%, var(--m-hit));
-  transform: translate(-50%, -50%);
+.mobile-save-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mobile-save-state[data-state='dirty'] {
   color: var(--m-accent);
@@ -75,9 +79,10 @@
 }
 
 .mobile-save-dot {
+  flex-shrink: 0;
   width: var(--m-space-2);
   height: var(--m-space-2);
-  border-radius: 50%;
+  border-radius: var(--m-radius-full);
   background: currentColor;
 }
 .mobile-save-state[data-state='saved'] .mobile-save-dot {
@@ -112,14 +117,7 @@
   background: var(--danger);
 }
 
-/* Format panel ([Aa]) and fixed buttons at the end of the bottom bar (5.4, 5.6). */
-.mobile-quick-fixed-btn {
-  flex-shrink: 0;
-}
-.mobile-quick-fixed-btn[aria-pressed='true'] {
-  color: var(--m-accent);
-  background: var(--active-bg);
-}
+/* Format panel ([Aa]) and insert sheet ([+]) (5.4, 5.6). */
 .mobile-format-panel {
   display: flex;
   flex-direction: column;

@@ -240,7 +240,7 @@
   align-items: center;
   justify-content: center;
   background: var(--canvas);
-  z-index: 5;
+  z-index: var(--m-z-page-5);
 }
 
 .mobile-spinner {
