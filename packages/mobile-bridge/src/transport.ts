@@ -68,7 +68,20 @@ export function parseMobileCommandError(raw: unknown): MobileCommandError {
   })
 }
 
-export type MobileDocFormat = 'hwp' | 'hwpx' | 'md' | 'txt'
+export type MobileDocFormat =
+  | 'hwp'
+  | 'hwpx'
+  | 'md'
+  | 'txt'
+  | 'pdf'
+  | 'html'
+  | 'xlsx'
+  | 'xlsm'
+  | 'xls'
+  | 'csv'
+  | 'epub'
+  | 'pptx'
+  | 'docx'
 export type MobileShareMode = 'edited' | 'original'
 export type MobileRestoreTarget = 'in-place' | 'save-as'
 export type MobileTheme = 'light' | 'dark' | 'system'
@@ -168,6 +181,20 @@ export interface MobileAppPrefs {
   readonly theme: MobileTheme
   readonly hwpDefaultFormat: 'hwp' | 'hwpx'
   readonly aiEnabled: boolean
+  // Home fields (track T6). Optional: an older backend or a test double may leave them out, and
+  // the home reads a missing field as described in apps/mobile/src/renderer/home/prefsStore.ts.
+  /** Editor kind ids (and 'pdfTools') the user turned off. */
+  readonly editorsOff?: readonly string[]
+  /** Home card item ids hidden from the new-document cards. */
+  readonly homeKindsHidden?: readonly string[]
+  /** Home card item ids in the user's order; ids not listed follow in registry order. */
+  readonly homeKindsOrder?: readonly string[]
+  readonly keepScreenOnWhileReading?: boolean
+  readonly firstRunDone?: boolean
+  /** Ids of the first-use tips already shown. */
+  readonly tipsSeen?: readonly string[]
+  /** App version whose "what's new" was last seen; '' means none recorded. */
+  readonly lastSeenVersion?: string
 }
 
 export interface MobileAppPrefsPatch {
@@ -175,6 +202,14 @@ export interface MobileAppPrefsPatch {
   readonly theme?: MobileTheme
   readonly hwpDefaultFormat?: 'hwp' | 'hwpx'
   readonly aiEnabled?: boolean
+  /** Lists replace the stored list wholesale. */
+  readonly editorsOff?: readonly string[]
+  readonly homeKindsHidden?: readonly string[]
+  readonly homeKindsOrder?: readonly string[]
+  readonly keepScreenOnWhileReading?: boolean
+  readonly firstRunDone?: boolean
+  readonly tipsSeen?: readonly string[]
+  readonly lastSeenVersion?: string
 }
 
 export interface ConfiguredProviderSummary {
@@ -262,8 +297,9 @@ export interface MobileTransport {
 
 export interface MobileClient {
   readonly transport: MobileTransport
-  createUntitledSession(format: 'hwp' | 'hwpx' | 'md'): Promise<MobileDocSession>
+  createUntitledSession(format: MobileDocFormat): Promise<MobileDocSession>
   pickOpenFile(exts: readonly string[]): Promise<MobileDocSession>
+  setOpenableExtensions(exts: readonly string[]): Promise<{ ok: boolean }>
   openRecentDoc(id: string): Promise<MobileDocSession>
   consumePendingOpenIntent(): Promise<MobileDocSession | null>
   readFileBytes(sessionId: string): Promise<ReadFileBytesResult>
@@ -318,7 +354,12 @@ export interface MobileClient {
   chatgptSignOut(): Promise<{ ok: boolean }>
 }
 
-async function invokeChecked<T>(
+/**
+ * Invokes a Tauri command and turns any rejection into a `MobileCommandError`.
+ * Tracks build their own command wrappers with `client.transport` and this helper
+ * instead of widening `MobileClient`.
+ */
+export async function invokeMobileCommand<T>(
   transport: MobileTransport,
   command: string,
   args?: Record<string, unknown>,
@@ -330,25 +371,48 @@ async function invokeChecked<T>(
   }
 }
 
+/** Promotes a staged pending session to active once the frontend confirms switching to it. */
+export async function commitMobileSession(
+  client: Pick<MobileClient, 'transport'>,
+  sessionId: string,
+): Promise<{ ok: boolean }> {
+  if (!client.transport) return { ok: true }
+  return invokeMobileCommand(client.transport, 'mobile_commit_session', { sessionId })
+}
+
+/** Discards a cancelled pending session or closed active session on the Rust side. */
+export async function discardMobileSession(
+  client: Pick<MobileClient, 'transport'>,
+  sessionId: string,
+): Promise<{ ok: boolean }> {
+  if (!client.transport) return { ok: true }
+  return invokeMobileCommand(client.transport, 'mobile_discard_session', { sessionId })
+}
+
 export function createMobileClient(transport: MobileTransport): MobileClient {
   return {
     transport,
     createUntitledSession: (format) =>
-      invokeChecked(transport, 'mobile_create_untitled_session', { format }),
-    pickOpenFile: (exts) => invokeChecked(transport, 'mobile_pick_open_file', { exts: [...exts] }),
-    openRecentDoc: (id) => invokeChecked(transport, 'mobile_open_recent_doc', { id }),
-    consumePendingOpenIntent: () => invokeChecked(transport, 'mobile_consume_pending_open_intent'),
-    readFileBytes: (sessionId) => invokeChecked(transport, 'mobile_read_file_bytes', { sessionId }),
+      invokeMobileCommand(transport, 'mobile_create_untitled_session', { format }),
+    pickOpenFile: (exts) =>
+      invokeMobileCommand(transport, 'mobile_pick_open_file', { exts: [...exts] }),
+    setOpenableExtensions: (exts) =>
+      invokeMobileCommand(transport, 'mobile_set_openable_formats', { exts: [...exts] }),
+    openRecentDoc: (id) => invokeMobileCommand(transport, 'mobile_open_recent_doc', { id }),
+    consumePendingOpenIntent: () =>
+      invokeMobileCommand(transport, 'mobile_consume_pending_open_intent'),
+    readFileBytes: (sessionId) =>
+      invokeMobileCommand(transport, 'mobile_read_file_bytes', { sessionId }),
     hwpNewTabs: (sessionId, bytesBase64, format) =>
-      invokeChecked(transport, 'mobile_hwp_new_tabs', { sessionId, bytesBase64, format }),
+      invokeMobileCommand(transport, 'mobile_hwp_new_tabs', { sessionId, bytesBase64, format }),
     saveFileBytes: (sessionId, bytesBase64, hwpFix) =>
-      invokeChecked(transport, 'mobile_save_file_bytes', {
+      invokeMobileCommand(transport, 'mobile_save_file_bytes', {
         sessionId,
         bytesBase64,
         ...(hwpFix ? { hwpFix } : {}),
       }),
     saveAsFileBytes: (params) =>
-      invokeChecked(transport, 'mobile_save_as_file_bytes', {
+      invokeMobileCommand(transport, 'mobile_save_as_file_bytes', {
         sessionId: params.sessionId ?? null,
         suggestedName: params.suggestedName,
         format: params.format,
@@ -356,44 +420,48 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
         ...(params.hwpFix ? { hwpFix: params.hwpFix } : {}),
       }),
     shareFile: (params) =>
-      invokeChecked(transport, 'mobile_share_file', {
+      invokeMobileCommand(transport, 'mobile_share_file', {
         sessionId: params.sessionId,
         suggestedName: params.suggestedName,
         mode: params.mode,
         bytesBase64: params.bytesBase64 ?? null,
       }),
-    listRecentDocs: () => invokeChecked(transport, 'mobile_list_recent_docs'),
-    removeRecentDoc: (id) => invokeChecked(transport, 'mobile_remove_recent_doc', { id }),
-    recoveryWrite: (params) => invokeChecked(transport, 'mobile_recovery_write', { ...params }),
-    recoveryList: () => invokeChecked(transport, 'mobile_recovery_list'),
-    recoveryRead: (docKey) => invokeChecked(transport, 'mobile_recovery_read', { docKey }),
-    recoveryDiscard: (docKey) => invokeChecked(transport, 'mobile_recovery_discard', { docKey }),
-    hwpBackupList: () => invokeChecked(transport, 'mobile_hwp_backup_list'),
+    listRecentDocs: () => invokeMobileCommand(transport, 'mobile_list_recent_docs'),
+    removeRecentDoc: (id) => invokeMobileCommand(transport, 'mobile_remove_recent_doc', { id }),
+    recoveryWrite: (params) =>
+      invokeMobileCommand(transport, 'mobile_recovery_write', { ...params }),
+    recoveryList: () => invokeMobileCommand(transport, 'mobile_recovery_list'),
+    recoveryRead: (docKey) => invokeMobileCommand(transport, 'mobile_recovery_read', { docKey }),
+    recoveryDiscard: (docKey) =>
+      invokeMobileCommand(transport, 'mobile_recovery_discard', { docKey }),
+    hwpBackupList: () => invokeMobileCommand(transport, 'mobile_hwp_backup_list'),
     hwpBackupRestore: (backupId, target) =>
-      invokeChecked(transport, 'mobile_hwp_backup_restore', { backupId, target }),
+      invokeMobileCommand(transport, 'mobile_hwp_backup_restore', { backupId, target }),
     hwpBackupDelete: (backupId) =>
-      invokeChecked(transport, 'mobile_hwp_backup_delete', { backupId }),
-    getAppPrefs: () => invokeChecked(transport, 'mobile_get_app_prefs'),
-    setAppPrefs: (patch) => invokeChecked(transport, 'mobile_set_app_prefs', { ...patch }),
-    getAiSettings: () => invokeChecked(transport, 'mobile_get_ai_settings'),
-    setAiSettings: (patch) => invokeChecked(transport, 'mobile_set_ai_settings', { ...patch }),
+      invokeMobileCommand(transport, 'mobile_hwp_backup_delete', { backupId }),
+    getAppPrefs: () => invokeMobileCommand(transport, 'mobile_get_app_prefs'),
+    setAppPrefs: (patch) => invokeMobileCommand(transport, 'mobile_set_app_prefs', { ...patch }),
+    getAiSettings: () => invokeMobileCommand(transport, 'mobile_get_ai_settings'),
+    setAiSettings: (patch) =>
+      invokeMobileCommand(transport, 'mobile_set_ai_settings', { ...patch }),
     validateAiKey: (params) =>
-      invokeChecked(transport, 'mobile_ai_validate_key', {
+      invokeMobileCommand(transport, 'mobile_ai_validate_key', {
         provider: params.provider,
         apiKey: params.apiKey,
         freeOnly: params.freeOnly ?? null,
       }),
-    startAiStream: (request) => invokeChecked(transport, 'mobile_ai_stream_start', { ...request }),
+    startAiStream: (request) =>
+      invokeMobileCommand(transport, 'mobile_ai_stream_start', { ...request }),
     cancelAiStream: (requestId) =>
-      invokeChecked(transport, 'mobile_ai_stream_cancel', { requestId }),
+      invokeMobileCommand(transport, 'mobile_ai_stream_cancel', { requestId }),
     onAiStreamChunk: (handler) =>
       transport.listen<MobileAiStreamChunk>('mobile:ai-stream-chunk', handler),
-    chatgptStatus: () => invokeChecked(transport, 'mobile_chatgpt_status'),
+    chatgptStatus: () => invokeMobileCommand(transport, 'mobile_chatgpt_status'),
     chatgptSignIn: (reconsent) =>
-      invokeChecked(transport, 'mobile_chatgpt_sign_in', { reconsent: reconsent ?? false }),
+      invokeMobileCommand(transport, 'mobile_chatgpt_sign_in', { reconsent: reconsent ?? false }),
     chatgptCompleteCallback: (url) =>
-      invokeChecked(transport, 'mobile_chatgpt_complete_callback', { url }),
-    chatgptSignOut: () => invokeChecked(transport, 'mobile_chatgpt_sign_out'),
+      invokeMobileCommand(transport, 'mobile_chatgpt_complete_callback', { url }),
+    chatgptSignOut: () => invokeMobileCommand(transport, 'mobile_chatgpt_sign_out'),
   }
 }
 

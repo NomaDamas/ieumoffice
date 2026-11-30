@@ -35,6 +35,7 @@ interface HoldState {
   timer: ReturnType<typeof setTimeout> | null
   fullRecalc: boolean
   schedule: (() => void) | null
+  subscriptions: readonly { dispose(): void }[]
 }
 
 const states = new WeakMap<UniverRuntime, HoldState>()
@@ -70,6 +71,17 @@ export function requestFullRecalcAfterStream(): void {
   current.schedule?.()
 }
 
+export function disposeFormulaStreamHold(runtime: UniverRuntime): void {
+  const state = states.get(runtime)
+  if (!state) return
+  states.delete(runtime)
+  if (current === state) current = null
+  if (state.timer !== null) clearTimeout(state.timer)
+  state.timer = null
+  state.schedule = null
+  for (const subscription of state.subscriptions) subscription.dispose()
+}
+
 export function installFormulaStreamHold(runtime: UniverRuntime): void {
   if (states.has(runtime)) {
     current = states.get(runtime) ?? null
@@ -82,6 +94,7 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
     timer: null,
     fullRecalc: false,
     schedule: null,
+    subscriptions: [],
   }
   states.set(runtime, state)
   current = state
@@ -120,7 +133,7 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
   }
   state.schedule = schedule
 
-  commandService.beforeCommandExecuted((command) => {
+  const before = commandService.beforeCommandExecuted((command) => {
     if (command.id !== START_MUTATION || !holding()) return
     const params = command.params as { forceCalculation?: boolean } | undefined
     if (params?.forceCalculation) return
@@ -133,10 +146,11 @@ export function installFormulaStreamHold(runtime: UniverRuntime): void {
     schedule()
     throw new CustomCommandExecutionError('formula calculation held while file data streams in')
   })
-  commandService.onCommandExecuted((command) => {
+  const after = commandService.onCommandExecuted((command) => {
     if (command.id === STOP_MUTATION) state.inProgress = false
     if (command.id !== NOTIFICATION_MUTATION) return
     const params = command.params as { stageInfo?: unknown } | undefined
     state.inProgress = params?.stageInfo != null
   })
+  state.subscriptions = [before, after]
 }

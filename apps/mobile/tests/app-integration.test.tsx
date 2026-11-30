@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createMobileClient,
@@ -15,12 +15,15 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const containers: HTMLElement[] = []
+const mounts: Array<{ div: HTMLElement; root: Root }> = []
 
-afterEach(() => {
-  while (containers.length > 0) {
-    containers.pop()?.remove()
-  }
+afterEach(async () => {
+  await act(async () => {
+    for (const { div, root } of mounts.splice(0)) {
+      root.unmount()
+      div.remove()
+    }
+  })
 })
 
 function makeMockTransport(options?: { pendingIntent?: MobileDocSession | null }): {
@@ -114,8 +117,8 @@ describe('MobileApp end-to-end integration', () => {
 
     const div = document.createElement('div')
     document.body.appendChild(div)
-    containers.push(div)
     const root = createRoot(div)
+    mounts.push({ div, root })
 
     await act(async () => {
       root.render(<MobileApp client={client} />)
@@ -133,8 +136,8 @@ describe('MobileApp end-to-end integration', () => {
 
     const div = document.createElement('div')
     document.body.appendChild(div)
-    containers.push(div)
     const root = createRoot(div)
+    mounts.push({ div, root })
 
     await act(async () => {
       root.render(<MobileApp client={client} />)
@@ -188,7 +191,7 @@ describe('apply-native-config idempotency for Android and iOS', () => {
       const manifest = readFileSync(join(androidMain, 'AndroidManifest.xml'), 'utf8')
       expect(manifest.match(/IEUM_MOBILE_INTENT_FILTERS_START/g)?.length).toBe(1)
       expect(manifest).toContain('com.ieumoffice.mobile.fileprovider')
-      expect(manifest).toContain('ieumoffice.com')
+      expect(manifest).not.toContain('ieumoffice.com')
       expect(existsSync(join(androidMain, 'res', 'drawable', 'ic_launcher_background.xml'))).toBe(
         true,
       )

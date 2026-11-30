@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SUBSCRIPTION_CHATGPT_USAGE_URL } from '@genoffice/ai-provider/browser'
 import type {
@@ -10,26 +10,29 @@ import type {
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { HomeScreen } from '../src/renderer/components/HomeScreen'
 import { EditorShell } from '../src/renderer/shell/EditorShell'
+import { useViewportLayout, windowClassForWidth } from '../src/renderer/shell/useViewportLayout'
 import { SettingsScreen } from '../src/renderer/settings/SettingsScreen'
 
-const containers: HTMLElement[] = []
+const mounts: Array<{ div: HTMLElement; root: Root }> = []
 
 function renderInDom(node: React.ReactNode): HTMLElement {
   const div = document.createElement('div')
   document.body.appendChild(div)
-  containers.push(div)
   const root = createRoot(div)
+  mounts.push({ div, root })
   act(() => {
     root.render(<MobileLocaleProvider lang="ko">{node}</MobileLocaleProvider>)
   })
   return div
 }
 
-afterEach(() => {
-  while (containers.length > 0) {
-    const el = containers.pop()
-    el?.remove()
-  }
+afterEach(async () => {
+  await act(async () => {
+    for (const { div, root } of mounts.splice(0)) {
+      root.unmount()
+      div.remove()
+    }
+  })
 })
 
 const defaultPrefs: MobileAppPrefs = {
@@ -53,21 +56,35 @@ const baseAiSettings: MobileAiSettingsSnapshot = {
   subscriptionNoticeVersion: 0,
 }
 
-describe('responsive mobile shell layout (<768px phone vs >=768px tablet)', () => {
-  it('renders phone quick toolbar in edit mode and bottom sheet AI on <768px', () => {
+describe('window size classes', () => {
+  it('splits widths at 600, 840 and 1200', () => {
+    expect(windowClassForWidth(390)).toBe('compact')
+    expect(windowClassForWidth(599)).toBe('compact')
+    expect(windowClassForWidth(600)).toBe('medium')
+    expect(windowClassForWidth(839)).toBe('medium')
+    expect(windowClassForWidth(840)).toBe('expanded')
+    expect(windowClassForWidth(1199)).toBe('expanded')
+    expect(windowClassForWidth(1200)).toBe('large')
+  })
+})
+
+describe('responsive mobile shell layout (<840px phone layout vs >=840px tablet layout)', () => {
+  it('renders phone quick toolbar in edit mode and bottom sheet AI on <840px', () => {
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
     const el = renderInDom(
       <EditorShell
         docTitle="plan.md"
         docFormat="md"
-        dirty={false}
+        saveState="saved"
         mode="edit"
         canEdit={true}
         aiEnabled={true}
         quickActions={[{ id: 'bold', label: 'B', onPress: () => {} }]}
         aiPanelContent={<div>AI Content</div>}
         onBack={() => {}}
-        onToggleMode={() => {}}
+        onEnterEdit={() => {}}
+        onDone={() => {}}
+        onExitEdit={() => {}}
         onSave={() => {}}
         onSaveAs={() => {}}
         onShare={() => {}}
@@ -83,20 +100,56 @@ describe('responsive mobile shell layout (<768px phone vs >=768px tablet)', () =
     expect(el.querySelector('[data-testid="tablet-toolbar"]')).toBeNull()
   })
 
-  it('renders tablet toolbar and docked AI toggle on >=768px', () => {
+  it('keeps the phone layout on a medium window (700px) and publishes data-window', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 700, configurable: true })
+    const el = renderInDom(
+      <EditorShell
+        docTitle="plan.md"
+        docFormat="md"
+        saveState="saved"
+        mode="edit"
+        canEdit={true}
+        aiEnabled={false}
+        quickActions={[{ id: 'bold', label: 'B', onPress: () => {} }]}
+        aiPanelContent={<div>AI Content</div>}
+        onBack={() => {}}
+        onEnterEdit={() => {}}
+        onDone={() => {}}
+        onExitEdit={() => {}}
+        onSave={() => {}}
+        onSaveAs={() => {}}
+        onShare={() => {}}
+        onFitToWidth={() => {}}
+        onOpenBackups={() => {}}
+      >
+        <div>Doc body</div>
+      </EditorShell>,
+    )
+
+    expect(el.querySelector('[data-layout="phone"]')).not.toBeNull()
+    expect(document.documentElement.dataset.window).toBe('medium')
+    expect(el.textContent).not.toContain('AI Content')
+  })
+
+  it('renders tablet toolbar and docked AI toggle on >=840px', () => {
     Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
     const el = renderInDom(
       <EditorShell
         docTitle="report.hwp"
         docFormat="hwp"
-        dirty={true}
+        saveState="dirty"
         mode="edit"
         canEdit={true}
         aiEnabled={true}
-        quickActions={[{ id: 'undo', label: 'Undo', onPress: () => {} }]}
+        quickActions={[
+          { id: 'undo', label: 'Undo', onPress: () => {} },
+          { id: 'bold', label: 'Bold', onPress: () => {} },
+        ]}
         aiPanelContent={<div>AI Dock</div>}
         onBack={() => {}}
-        onToggleMode={() => {}}
+        onEnterEdit={() => {}}
+        onDone={() => {}}
+        onExitEdit={() => {}}
         onSave={() => {}}
         onSaveAs={() => {}}
         onShare={() => {}}
@@ -111,6 +164,56 @@ describe('responsive mobile shell layout (<768px phone vs >=768px tablet)', () =
     expect(el.querySelector('[data-testid="tablet-toolbar"]')).not.toBeNull()
     expect(el.querySelector('[data-testid="phone-quick-toolbar"]')).toBeNull()
     expect(el.querySelector('[data-testid="tablet-ai-toggle"]')).not.toBeNull()
+  })
+
+  it('exposes stable data-testid hooks on the More sheet actions including Save As', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+    const onSaveAs = vi.fn()
+    const onShare = vi.fn()
+    const onFitToWidth = vi.fn()
+    const onOpenBackups = vi.fn()
+    const el = renderInDom(
+      <EditorShell
+        docTitle="report.hwp"
+        docFormat="hwp"
+        saveState="saved"
+        mode="view"
+        canEdit={true}
+        aiEnabled={false}
+        quickActions={[]}
+        aiPanelContent={null}
+        onBack={() => {}}
+        onEnterEdit={() => {}}
+        onDone={() => {}}
+        onExitEdit={() => {}}
+        onSave={() => {}}
+        onSaveAs={onSaveAs}
+        onShare={onShare}
+        onFitToWidth={onFitToWidth}
+        onOpenBackups={onOpenBackups}
+      >
+        <div>HWP body</div>
+      </EditorShell>,
+    )
+
+    const moreBtn = el.querySelector<HTMLButtonElement>('[data-testid="editor-more-btn"]')
+    expect(moreBtn).not.toBeNull()
+    act(() => {
+      moreBtn!.click()
+    })
+
+    const saveAsBtn = document.querySelector<HTMLButtonElement>(
+      '[data-testid="editor-save-as-btn"]',
+    )
+    expect(saveAsBtn).not.toBeNull()
+    expect(document.querySelector('[data-testid="editor-sheet-share-btn"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="editor-fit-width-btn"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="editor-backups-btn"]')).not.toBeNull()
+
+    act(() => {
+      saveAsBtn!.click()
+    })
+    expect(onSaveAs).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -209,5 +312,57 @@ describe('HomeScreen permission-expired recent doc recovery UI', () => {
     )
 
     expect(el.querySelector('[data-testid="recent-expired-rec-1"]')).not.toBeNull()
+  })
+})
+
+describe('useViewportLayout root scroll reset', () => {
+  it('calls window.scrollTo(0, 0) when iOS visualViewport drifts off top on focus or scroll', () => {
+    const scrollToSpy = vi.fn()
+    const origScrollTo = window.scrollTo
+    const origVisualViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const listeners = new Map<string, Set<EventListener>>()
+    const fakeVv = {
+      height: 844,
+      width: 420,
+      offsetTop: 0,
+      offsetLeft: 0,
+      scale: 1,
+      addEventListener: (type: string, fn: EventListener) => {
+        if (!listeners.has(type)) listeners.set(type, new Set())
+        listeners.get(type)!.add(fn)
+      },
+      removeEventListener: (type: string, fn: EventListener) => {
+        listeners.get(type)?.delete(fn)
+      },
+    }
+
+    function Probe() {
+      const layout = useViewportLayout()
+      return <div data-testid="vp-probe" data-kb={String(layout.keyboardInsetPx)} />
+    }
+
+    window.scrollTo = scrollToSpy
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: fakeVv,
+    })
+
+    try {
+      renderInDom(<Probe />)
+      expect(scrollToSpy).not.toHaveBeenCalled()
+
+      fakeVv.offsetTop = 47
+      act(() => {
+        for (const fn of listeners.get('scroll') ?? []) fn(new Event('scroll'))
+      })
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 0)
+    } finally {
+      window.scrollTo = origScrollTo
+      if (origVisualViewport) {
+        Object.defineProperty(window, 'visualViewport', origVisualViewport)
+      } else {
+        delete (window as unknown as { visualViewport?: unknown }).visualViewport
+      }
+    }
   })
 })

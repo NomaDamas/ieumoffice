@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { RENDERER_SCHEME } from '../../../packages/electron-utils/src/renderer-scheme'
@@ -74,6 +75,83 @@ describe('rhwp password-flag patch', () => {
         '',
       ].join('\n'),
     )
+  })
+})
+
+describe('rhwp mobile unload guard patch', () => {
+  it.each([
+    ['?host=ieum-mobile', true, 0],
+    ['?chrome=embed', true, 1],
+    ['?host=other', true, 1],
+    ['?host=ieum-mobile', false, 1],
+  ])(
+    'preserves the guard unless the mobile shell embeds Studio (%s, %s)',
+    (search, embedded, count) => {
+      const patch = 'studio-mobile-unload-guard'
+      const code = applyPatch(patch, 'documentState.installBeforeUnload(window);')
+      const window = { location: { search }, parent: {} }
+      if (!embedded) window.parent = window
+      let installed = 0
+      runInNewContext(code, {
+        window,
+        URLSearchParams,
+        documentState: {
+          installBeforeUnload: () => {
+            installed += 1
+          },
+        },
+      })
+      expect(installed).toBe(count)
+      expect(STUDIO_PATCHES).toContain(patch)
+    },
+  )
+})
+
+describe('rhwp mobile section selection patch', () => {
+  it.each([
+    [
+      'edit',
+      [
+        [0, 2, 3, 5, 80],
+        [1, 0, 0, 2, 80],
+        [2, 0, 0, 4, 7],
+      ],
+    ],
+    [
+      'view',
+      [
+        [0, 2, 3, 5, 80],
+        [1, 0, 0, 2, 80],
+        [2, 0, 0, 4, 7],
+      ],
+    ],
+    [undefined, [[0, 2, 3, 4, 7]]],
+  ])('paints each section for the mobile host (%s)', (mode, expected) => {
+    const patch = 'studio-mobile-section-selection'
+    const code = applyPatch(
+      patch,
+      [
+        '        rects = this.wasm.getSelectionRects(',
+        '          start.sectionIndex,',
+        '          start.paragraphIndex, start.charOffset,',
+        '          end.paragraphIndex, end.charOffset,',
+        '        );',
+      ].join('\n'),
+    )
+    const selection = runInNewContext(`let rects;\n${code}\nrects`, {
+      start: { sectionIndex: 0, paragraphIndex: 2, charOffset: 3 },
+      end: { sectionIndex: 2, paragraphIndex: 4, charOffset: 7 },
+      container: {
+        ownerDocument: { documentElement: { dataset: { ieumMobileTextSelection: mode } } },
+      },
+      wasm: {
+        getParagraphCount: (section: number) => (section === 0 ? 6 : 3),
+        getParagraphLength: () => 80,
+        getSelectionRects: (...args: number[]) => [args],
+      },
+    })
+    expect(selection).toEqual(expected)
+    expect(STUDIO_PATCHES).toContain(patch)
   })
 })
 

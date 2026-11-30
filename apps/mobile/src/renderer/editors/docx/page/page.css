@@ -1,0 +1,93 @@
+.m-docx-paged {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.m-docx-page-stack {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.m-docx-page-scope .m-docx-measure-source {
+  position: absolute !important;
+  left: -20000px;
+  top: 0;
+  width: max-content;
+  height: auto;
+  overflow: visible !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.m-docx-page-stack .pagination-preview {
+  position: absolute !important;
+  background: var(--canvas) !important;
+}
+
+.m-docx-page-stack .pv-toolbar {
+  display: none !important;
+}
+
+.m-docx-page-stack .pv-scroll {
+  padding: var(--m-space-2) var(--m-space-2) calc(var(--m-safe-bottom) + var(--m-space-8)) !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.m-docx-page-stack .pv-scroll .pv-page {
+  zoom: var(--docx-paper-zoom, 0.46);
+  content-visibility: auto;
+  margin-bottom: var(--m-space-4);
+}
+
+.m-docx-page-scope :is(.doc-page, .pv-page) {
+  font-family:
+    Calibri, 'DengXian', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'GenOffice Sans KR',
+    sans-serif;
+}
+
+.m-docx-page-scope :is(.doc-move-handle, .doc-sectbreak-label) {
+  visibility: hidden;
+}
+
+.m-docx-page-number {
+  position: absolute;
+  z-index: var(--m-z-toolbar);
+  inset-inline-start: var(--m-space-4);
+  bottom: calc(var(--m-safe-bottom) + var(--m-space-4) + var(--m-hit) + var(--m-space-2));
+}
+
+.m-docx-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: var(--m-space-3);
+}
+
+.m-docx-thumb {
+  display: grid;
+  gap: var(--m-space-1);
+  padding: var(--m-space-1);
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--m-radius-control);
+  text-align: center;
+}
+
+.m-docx-thumb[aria-current='page'] {
+  border-color: var(--m-accent);
+}
+
+.m-docx-thumb-page {
+  min-width: 0;
+  aspect-ratio: 0.72;
+  overflow: hidden;
+  background: var(--surface-subtle);
+  pointer-events: none;
+}

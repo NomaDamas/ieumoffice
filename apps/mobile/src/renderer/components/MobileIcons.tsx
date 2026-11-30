@@ -1,30 +1,12 @@
-import type { SVGProps } from 'react'
 import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
 import appIconSvg from '../assets/brand/app-icon.svg'
 import fileHwpSvg from '../assets/brand/file-hwp.svg'
 import fileMdSvg from '../assets/brand/file-md.svg'
 import fileTxtSvg from '../assets/brand/file-txt.svg'
+import { TRACK_DOC_TYPE_ICONS } from './icons'
+import { SvgIcon, type IconProps } from './icons/svgIcon'
 
-type IconProps = SVGProps<SVGSVGElement> & { readonly size?: number }
-
-function SvgIcon({ size = 20, children, ...rest }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...rest}
-    >
-      {children}
-    </svg>
-  )
-}
+export { SvgIcon, type IconProps }
 
 export function IeumAppIcon({ size = 28 }: { readonly size?: number }) {
   return (
@@ -48,7 +30,8 @@ export function DocTypeIcon({
   readonly size?: number
 }) {
   const src =
-    format === 'hwp' || format === 'hwpx' ? fileHwpSvg : format === 'txt' ? fileTxtSvg : fileMdSvg
+    TRACK_DOC_TYPE_ICONS[format] ??
+    (format === 'hwp' || format === 'hwpx' ? fileHwpSvg : format === 'txt' ? fileTxtSvg : fileMdSvg)
   return (
     <img
       src={src}
@@ -214,6 +197,39 @@ export function IconList(props: IconProps) {
   )
 }
 
+export function IconNumberedList(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <line x1="10" y1="6" x2="21" y2="6" />
+      <line x1="10" y1="12" x2="21" y2="12" />
+      <line x1="10" y1="18" x2="21" y2="18" />
+      <path d="M4 5h1v4" />
+      <path d="M3.5 13.5a1.25 1.25 0 0 1 2.5 0c0 1-2.5 1.5-2.5 2.5h2.5" />
+    </SvgIcon>
+  )
+}
+
+export function IconMemo(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+      <line x1="8" y1="8" x2="17" y2="8" />
+      <line x1="8" y1="12" x2="14" y2="12" />
+    </SvgIcon>
+  )
+}
+
+export function IconTable(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" ry="2" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <line x1="3" y1="15" x2="21" y2="15" />
+      <line x1="10" y1="4" x2="10" y2="20" />
+    </SvgIcon>
+  )
+}
+
 export function IconImage(props: IconProps) {
   return (
     <SvgIcon {...props}>
@@ -239,10 +255,8 @@ export function IconShare(props: IconProps) {
 export function IconFitWidth(props: IconProps) {
   return (
     <SvgIcon {...props}>
-      <polyline points="15 3 21 3 21 9" />
-      <polyline points="9 21 3 21 3 15" />
-      <line x1="21" y1="3" x2="14" y2="10" />
-      <line x1="3" y1="21" x2="10" y2="14" />
+      <path d="M3 5v14M21 5v14M3 12h7m4 0h7" />
+      <path d="m7 9 3 3-3 3m10-6-3 3 3 3" />
     </SvgIcon>
   )
 }
@@ -286,6 +300,91 @@ export function IconStop(props: IconProps) {
   return (
     <SvgIcon {...props}>
       <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
+    </SvgIcon>
+  )
+}
+
+export function IconTextFormat(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 19 8.5 5 14 19" />
+      <path d="M5.2 14h6.6" />
+      <circle cx="18" cy="16.5" r="2.5" />
+      <path d="M20.5 13.5V19" />
+    </SvgIcon>
+  )
+}
+
+export function IconKeyboardHide(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="2" y="3" width="20" height="12" rx="2" />
+      <path d="M6 7h.01M10 7h.01M14 7h.01M18 7h.01M7 11h10" />
+      <path d="m9 18 3 3 3-3" />
+    </SvgIcon>
+  )
+}
+
+export function IconFlowView(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M4 6h16M4 10h16M4 14h12M4 18h9" />
+    </SvgIcon>
+  )
+}
+
+export function IconPageView(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="5" y="3" width="14" height="18" rx="1.5" />
+      <path d="M8 8h8M8 12h8M8 16h5" />
+    </SvgIcon>
+  )
+}
+
+export function IconTextSmaller(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 18 7.5 6 12 18" />
+      <path d="M4.8 14h5.4" />
+      <path d="M15 12h6" />
+    </SvgIcon>
+  )
+}
+
+export function IconTextBigger(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 18 7.5 6 12 18" />
+      <path d="M4.8 14h5.4" />
+      <path d="M15 12h6M18 9v6" />
+    </SvgIcon>
+  )
+}
+
+export function IconPlus(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </SvgIcon>
+  )
+}
+
+export function IconLock(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </SvgIcon>
+  )
+}
+
+export function IconUnlock(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 7.4-2" />
     </SvgIcon>
   )
 }

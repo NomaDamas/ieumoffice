@@ -1,75 +1,62 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AgentLoop, type AgentMessage } from '@genoffice/agent-core'
-import { AI_SUBSCRIPTION_NOTICE_VERSION } from '@genoffice/ai-provider/browser'
 import { normalizeLang, type Lang } from '@genoffice/i18n'
-import {
-  createMobileAgentTransport,
-  createMobileAiMemoryStore,
-} from '@genoffice/mobile-bridge/ai-bridge'
-import { createMobileHwpApi, createMobileHwpSkill } from '@genoffice/mobile-bridge/hwp'
-import {
-  base64ToUtf8,
-  createMobileMarkdownApi,
-  createMobileMarkdownSkill,
-} from '@genoffice/mobile-bridge/markdown'
 import {
   createMobileSessionController,
   type ActiveDocState,
   type UnsavedSwitchChoice,
 } from '@genoffice/mobile-bridge/session-state'
 import {
+  commitMobileSession,
   createMobileClient,
   createTauriMobileTransport,
+  discardMobileSession,
   isMobileCommandError,
   type HwpBackupEntry,
-  type MobileAiSettingsSnapshot,
   type MobileAppPrefs,
   type MobileAppPrefsPatch,
-  type MobileChatGptStatus,
   type MobileClient,
+  type MobileDocFormat,
   type MobileDocSession,
   type MobileRestoreTarget,
   type RecentDocEntry,
   type RecoveryEntry,
 } from '@genoffice/mobile-bridge/transport'
-import {
-  canMutateDocument,
-  initialDocumentMode,
-  type DocumentMode,
-} from '@genoffice/mobile-bridge/view-edit-gate'
-import { AiSheetPanel, type ChatGptRecoveryNoticeKind } from './components/AiSheetPanel'
+import { initialDocumentMode, type DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
+import { useMobileAi } from './ai/useMobileAi'
 import { HomeScreen } from './components/HomeScreen'
+import { ToastHost, useToast } from './components/Toast'
 import { UnsavedModal } from './components/UnsavedModal'
-import { HwpMobileEditor, type HwpMobileEditorHandle } from './editors/HwpMobileEditor'
-import {
-  MarkdownMobileEditor,
-  type MarkdownMobileEditorHandle,
-} from './editors/MarkdownMobileEditor'
+import type { EditorDocument, EditorHost, EditorKind } from './editors/editorKind'
+import { findEditorKind, openableExtensions } from './editors/registry'
+import { confirmEditorOn } from './home/editorGate'
+import { HomeAppLayer } from './home/HomeAppLayer'
+import type { HomeHost } from './home/homeHost'
+import { takeIncomingDocument } from './home/incoming'
 import { MobileLocaleProvider, translateMobile } from './i18n'
+import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsScreen } from './settings/SettingsScreen'
-import { EditorShell, type EditorQuickActionItem } from './shell/EditorShell'
+import { BackStackProvider } from './shell/backStack'
+import type { EditorSaveState } from './shell/EditorShell'
+import { useViewportLayout } from './shell/useViewportLayout'
+import { documentOpenErrorKey } from './editors/docx/read/errors'
+import { applyDocumentTheme, useNativeSystemDark } from './theme'
 
-const DEFAULT_PREFS: MobileAppPrefs = {
-  lang: 'ko',
-  theme: 'system',
-  hwpDefaultFormat: 'hwp',
-  aiEnabled: true,
+function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
+  if (saving) return 'saving'
+  return dirty ? 'dirty' : 'saved'
 }
-
-const DEFAULT_AI_SETTINGS: MobileAiSettingsSnapshot = {
-  selectedProvider: 'auto',
-  modelByProvider: {},
-  configuredProviders: {},
-  chatgptVisible: false,
-  subscriptionNoticeVersion: 0,
-}
-
-const DEFAULT_CHATGPT_STATUS: MobileChatGptStatus = { state: 'hidden' }
 
 const RECOVERY_IDLE_MS = 2000
 const RECOVERY_PERIODIC_MS = 30000
 
 type ScreenView = 'home' | 'editor' | 'settings'
+
+/** The active document, the kind that opened it and which open it was (the Workspace key). */
+interface OpenedDocument {
+  readonly kind: EditorKind
+  readonly doc: EditorDocument
+  readonly seq: number
+}
 
 export interface MobileAppProps {
   readonly client?: MobileClient
@@ -80,14 +67,16 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     () => injectedClient ?? createMobileClient(createTauriMobileTransport()),
     [injectedClient],
   )
-  const markdownApi = useMemo(() => createMobileMarkdownApi(client), [client])
-  const hwpApi = useMemo(() => createMobileHwpApi(client), [client])
-  const aiMemoryRef = useRef(createMobileAiMemoryStore())
+  // Publishes data-window and --m-kb on <html> for every screen, not only the editor.
+  const viewport = useViewportLayout()
+  const windowClassRef = useRef(viewport.windowClass)
+  windowClassRef.current = viewport.windowClass
 
   const [screen, setScreen] = useState<ScreenView>('home')
-  const [prefs, setPrefs] = useState<MobileAppPrefs>(DEFAULT_PREFS)
-  const [aiSettings, setAiSettings] = useState<MobileAiSettingsSnapshot>(DEFAULT_AI_SETTINGS)
-  const [chatgptStatus, setChatgptStatus] = useState<MobileChatGptStatus>(DEFAULT_CHATGPT_STATUS)
+  const [prefs, setPrefs] = useState<MobileAppPrefs>(() => ({
+    ...DEFAULT_PREFS,
+    lang: detectSystemLang(),
+  }))
   const [recentDocs, setRecentDocs] = useState<RecentDocEntry[]>([])
   const [recoveryEntries, setRecoveryEntries] = useState<RecoveryEntry[]>([])
   const [backups, setBackups] = useState<HwpBackupEntry[]>([])
@@ -95,64 +84,71 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   const [activeDoc, setActiveDoc] = useState<ActiveDocState | null>(null)
   const [mode, setMode] = useState<DocumentMode>('view')
-  const [markdownText, setMarkdownText] = useState('')
-  const [hwpBytes, setHwpBytes] = useState<Uint8Array | null>(null)
-  const [zoomScale, setZoomScale] = useState(1)
+  const [openedDoc, setOpenedDoc] = useState<OpenedDocument | null>(null)
+  const openedDocRef = useRef<OpenedDocument | null>(null)
+  const openSeqRef = useRef(0)
+  // Bumped on every content change the document reports: restarts the recovery idle timer.
+  const [contentVersion, setContentVersion] = useState(0)
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
-  const [toastMessage, setToastMessage] = useState<string | null>(null)
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const showToast = useCallback((message: string) => {
-    setToastMessage(message)
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage(null)
-      toastTimerRef.current = null
-    }, 2600)
-  }, [])
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    }
-  }, [])
-
-  const [aiMessages, setAiMessages] = useState<readonly AgentMessage[]>([])
-  const [aiStreaming, setAiStreaming] = useState(false)
-  const [aiAutoSwitched, setAiAutoSwitched] = useState(false)
-  const [aiRecoveryNotice, setAiRecoveryNotice] = useState<ChatGptRecoveryNoticeKind>(null)
-  const [lastAiUndo, setLastAiUndo] = useState<{ summary: string; undo: () => void } | null>(null)
-  const [lastAiPrompt, setLastAiPrompt] = useState<string | null>(null)
-  const [hwpVerifyFailed, setHwpVerifyFailed] = useState(false)
+  const { toast, showToast, dismissToast } = useToast()
+  const [saving, setSaving] = useState(false)
+  const saveAsNoticeFor = useRef<number | null>(null)
 
   const [unsavedPromptDoc, setUnsavedPromptDoc] = useState<string | null>(null)
   const unsavedResolverRef = useRef<((choice: UnsavedSwitchChoice) => void) | null>(null)
 
-  const markdownEditorRef = useRef<MarkdownMobileEditorHandle | null>(null)
-  const hwpEditorRef = useRef<HwpMobileEditorHandle | null>(null)
-  const activeRunCancelRef = useRef<(() => void) | null>(null)
-
   const lang: Lang = normalizeLang(prefs.lang)
-  const tNow = useCallback(
-    (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),
-    [lang],
-  )
+  const langRef = useRef(lang)
+  langRef.current = lang
 
   const modeRef = useRef(mode)
   modeRef.current = mode
   const activeDocRef = useRef(activeDoc)
   activeDocRef.current = activeDoc
-  const markdownTextRef = useRef(markdownText)
-  markdownTextRef.current = markdownText
+
+  const canEditActive =
+    activeDoc && openedDoc
+      ? !activeDoc.encrypted &&
+        !activeDoc.distribution &&
+        openedDoc.kind.editable &&
+        openedDoc.doc.editable !== false
+      : false
+
+  function enterEdit() {
+    if (!activeDoc || !openedDoc || !canEditActive) return
+    if (
+      !activeDoc.isUntitled &&
+      (!activeDoc.session.writable || activeDoc.session.ephemeral) &&
+      saveAsNoticeFor.current !== openedDoc.seq
+    ) {
+      saveAsNoticeFor.current = openedDoc.seq
+      showToast(translateMobile(langRef.current, 'homeRunSaveAsReceived'))
+    }
+    setMode('edit')
+  }
+
+  const ai = useMobileAi({
+    client,
+    aiEnabled: prefs.aiEnabled,
+    canMutate: canEditActive && Boolean(activeDoc?.session.writable || activeDoc?.isUntitled),
+    getActiveDoc: () => activeDocRef.current,
+    getOpenedDocument: () => openedDocRef.current?.doc ?? null,
+    getMode: () => modeRef.current,
+    setModeEdit: () => {
+      setMode('edit')
+      modeRef.current = 'edit'
+    },
+    getLang: () => langRef.current,
+    openSettings: () => setScreen('settings'),
+  })
+  const { refreshAiState, resetForDocument: resetAiForDocument, cancel: cancelAiRun } = ai
+
+  const nativeSystemDark = useNativeSystemDark()
 
   useEffect(() => {
     if (typeof document === 'undefined') return
-    if (prefs.theme === 'system') {
-      document.documentElement.removeAttribute('data-theme')
-    } else {
-      document.documentElement.setAttribute('data-theme', prefs.theme)
-    }
-  }, [prefs.theme])
+    applyDocumentTheme(document, prefs.theme, nativeSystemDark)
+  }, [prefs.theme, nativeSystemDark])
 
   const refreshHomeData = useCallback(async () => {
     const [recent, recovery, bk] = await Promise.all([
@@ -163,15 +159,6 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     setRecentDocs(recent)
     setRecoveryEntries(recovery)
     setBackups(bk)
-  }, [client])
-
-  const refreshAiState = useCallback(async () => {
-    const [settings, cgStatus] = await Promise.all([
-      client.getAiSettings().catch(() => DEFAULT_AI_SETTINGS),
-      client.chatgptStatus().catch(() => DEFAULT_CHATGPT_STATUS),
-    ])
-    setAiSettings(settings)
-    setChatgptStatus(cgStatus)
   }, [client])
 
   const requestUnsavedChoice = useCallback(
@@ -193,87 +180,34 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   const saveDocumentInternal = useCallback(
     async (doc: ActiveDocState, forceSaveAs = false): Promise<boolean> => {
-      const { session } = doc
-      if (session.format === 'md' || session.format === 'txt') {
-        const currentText = markdownEditorRef.current?.getMarkdown() ?? markdownTextRef.current
-        if (forceSaveAs || !session.writable || session.ephemeral) {
-          try {
-            const nextSession = await markdownApi.saveAsDocument(session, session.name, currentText)
-            sessionControllerRef.current?.updateSessionMetadata({
-              session: nextSession,
-              dirty: false,
-              isUntitled: false,
-            })
-            showToast(tNow('savedNotice'))
-            await refreshHomeData()
-            return true
-          } catch (err) {
-            if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return false
-            setNoticeBanner(tNow('readonlyShareNotice'))
-            return false
-          }
-        }
-        try {
-          await markdownApi.saveDocument(session, currentText)
-          sessionControllerRef.current?.markDirty(false)
-          showToast(tNow('savedNotice'))
-          await refreshHomeData()
-          return true
-        } catch (err) {
-          if (isMobileCommandError(err) && err.code === 'READ_ONLY_URI') {
-            setNoticeBanner(tNow('readonlyShareNotice'))
-            return saveDocumentInternal(doc, true)
-          }
-          return false
-        }
-      }
-
-      // HWP / HWPX save pipeline
-      const port = hwpEditorRef.current?.getSavePort()
-      if (!port) return false
-      const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
-      const targetFormat: 'hwp' | 'hwpx' =
-        forceSaveAs && hwpVerifyFailed ? 'hwpx' : session.format === 'hwpx' ? 'hwpx' : 'hwp'
-      const suggestedName =
-        targetFormat === 'hwpx' && session.name.toLowerCase().endsWith('.hwp')
-          ? `${session.name.slice(0, -4)}.hwpx`
-          : session.name
-      const outcome =
-        forceSaveAs || !session.writable || session.ephemeral
-          ? await hwpApi.saveAsDocument(session, suggestedName, targetFormat, port, flags)
-          : await hwpApi.saveDocument(session, port, flags)
-
-      if (outcome.kind === 'saved') {
-        setHwpVerifyFailed(false)
-        if (outcome.session) {
-          sessionControllerRef.current?.updateSessionMetadata({
-            session: outcome.session,
-            dirty: false,
-            isUntitled: false,
-          })
-        } else {
-          sessionControllerRef.current?.markDirty(false)
-        }
-        showToast(tNow('savedNotice'))
-        await refreshHomeData()
-        return true
-      }
-
-      if (outcome.reason === 'protected') {
-        setNoticeBanner(tNow('hwpProtectedSaveError'))
-      } else if (outcome.reason === 'verify') {
-        setHwpVerifyFailed(true)
-        setNoticeBanner(tNow('hwpVerifyFailedPrompt'))
-      } else if (outcome.reason === 'backup-failed') {
-        setNoticeBanner(tNow('hwpBackupFailedError'))
-      } else if (outcome.reason === 'read-only') {
-        setNoticeBanner(tNow('readonlyShareNotice'))
-        if (!forceSaveAs) return saveDocumentInternal(doc, true)
-      }
-      return false
+      // a kind without saving does not save
+      return (await openedDocRef.current?.doc.save?.(doc, forceSaveAs)) ?? false
     },
-    [hwpApi, hwpVerifyFailed, markdownApi, refreshHomeData, showToast, tNow],
+    [],
   )
+
+  /** Saves the active document and keeps the app bar's save state in step. */
+  const runSave = useCallback(
+    async (doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean> => {
+      setSaving(true)
+      try {
+        return await saveDocumentInternal(doc, forceSaveAs)
+      } finally {
+        setSaving(false)
+      }
+    },
+    [saveDocumentInternal],
+  )
+
+  /** [완료]: write the original only when there are changes, then go back to view mode. */
+  const handleDone = useCallback(async () => {
+    const doc = activeDocRef.current
+    if (doc?.dirty) {
+      const ok = await runSave(doc, false)
+      if (!ok) return
+    }
+    setMode('view')
+  }, [runSave])
 
   const saveDocumentRef = useRef(saveDocumentInternal)
   saveDocumentRef.current = saveDocumentInternal
@@ -287,11 +221,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         await client.recoveryDiscard(docKey).catch(() => {})
       },
       onResetAiMemory: (_prev, nextDocKey) => {
-        activeRunCancelRef.current?.()
-        aiMemoryRef.current.resetForDoc(nextDocKey)
-        setAiMessages([])
-        setLastAiUndo(null)
-        setAiAutoSwitched(false)
+        resetAiForDocument(nextDocKey)
       },
       onSessionChanged: (next) => {
         setActiveDoc(next)
@@ -299,50 +229,75 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     })
   }
 
+  /** Refusal of a file whose format no registered editor opens (spec: open gate). */
+  const notifyNotOpenable = useCallback(
+    (error?: unknown) => {
+      const key = documentOpenErrorKey(error) ?? 'formatNotOpenable'
+      showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+    },
+    [showToast],
+  )
+
+  const openLoadedSessionRef = useRef<(session: MobileDocSession) => Promise<boolean>>(
+    async () => false,
+  )
+
+  /** What App lends the open document (stable; reads the latest state through refs). */
+  const editorHost = useMemo<EditorHost>(
+    () => ({
+      client,
+      markDirty: (dirty) => sessionControllerRef.current?.markDirty(dirty),
+      updateSession: (meta) => sessionControllerRef.current?.updateSessionMetadata(meta),
+      setNotice: (text) => setNoticeBanner(text),
+      showToast: (input) => showToast(input),
+      contentChanged: () => setContentVersion((version) => version + 1),
+      refreshHome: () => refreshHomeData(),
+      openSession: async (session) => {
+        await openLoadedSessionRef.current(session)
+      },
+      translate: (key, params) => translateMobile(langRef.current, key, params),
+      windowClass: () => windowClassRef.current,
+    }),
+    [client, refreshHomeData, showToast],
+  )
+
   const openLoadedSession = useCallback(
     async (
       session: MobileDocSession,
       options?: { isUntitled?: boolean; recoveryBytesBase64?: string },
-    ) => {
+    ): Promise<boolean> => {
       const controller = sessionControllerRef.current!
+      const discardStaged = () => {
+        void discardMobileSession(client, session.sessionId).catch(() => {})
+      }
+      const kind = findEditorKind(session.format)
+      if (!kind) {
+        discardStaged()
+        notifyNotOpenable()
+        return false
+      }
+      if (!(await confirmEditorOn(kind, client))) {
+        discardStaged()
+        return false
+      }
       const isUntitled =
         options?.isUntitled ?? (!session.writable && !session.ephemeral && !session.uriHint)
 
-      if (session.format === 'md' || session.format === 'txt') {
-        const text = options?.recoveryBytesBase64
-          ? base64ToUtf8(options.recoveryBytesBase64)
-          : isUntitled
-            ? ''
-            : (await markdownApi.readDocument(session)).text
-        const outcome = await controller.switchTo(async () => ({
+      let opened: Awaited<ReturnType<EditorKind['open']>>
+      try {
+        opened = await kind.open({
           session,
+          client,
           isUntitled,
-        }))
-        if (!outcome.switched) return
-        setMarkdownText(text)
-        setHwpBytes(null)
-        setMode(initialDocumentMode({ isUntitled }))
-        setNoticeBanner(null)
-        setScreen('editor')
-        await refreshHomeData()
-        return
+          lang: langRef.current,
+          recoveryBytesBase64: options?.recoveryBytesBase64,
+        })
+      } catch (err) {
+        discardStaged()
+        // the editor asked something while opening (e.g. a password) and the user cancelled
+        if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return false
+        throw err
       }
-
-      const opened = options?.recoveryBytesBase64
-        ? {
-            bytes: Uint8Array.from(atob(options.recoveryBytesBase64), (c) => c.charCodeAt(0)),
-            trackingDropped: false,
-            encrypted: false,
-            distribution: false,
-          }
-        : isUntitled
-          ? {
-              bytes: new Uint8Array(),
-              trackingDropped: false,
-              encrypted: false,
-              distribution: false,
-            }
-          : await hwpApi.readDocument(session)
 
       const outcome = await controller.switchTo(async () => ({
         session,
@@ -351,16 +306,33 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         trackingDropped: opened.trackingDropped,
         isUntitled,
       }))
-      if (!outcome.switched) return
-      setHwpBytes(opened.bytes)
-      setMarkdownText('')
-      setMode(initialDocumentMode({ isUntitled }))
-      setNoticeBanner(opened.trackingDropped ? tNow('hwpTrackingDroppedNotice') : null)
+      if (!outcome.switched) {
+        opened.discard?.()
+        discardStaged()
+        return false
+      }
+      void commitMobileSession(client, session.sessionId).catch(() => {})
+      openedDocRef.current?.doc.dispose?.()
+      openSeqRef.current += 1
+      const next: OpenedDocument = {
+        kind,
+        doc: opened.start(editorHost),
+        seq: openSeqRef.current,
+      }
+      openedDocRef.current = next
+      setOpenedDoc(next)
+      // a read-only kind or document opens in view mode, even when untitled
+      setMode(
+        kind.editable && next.doc.editable !== false ? initialDocumentMode({ isUntitled }) : 'view',
+      )
+      setNoticeBanner(opened.noticeKey ? translateMobile(langRef.current, opened.noticeKey) : null)
       setScreen('editor')
       await refreshHomeData()
+      return true
     },
-    [hwpApi, markdownApi, refreshHomeData, tNow],
+    [client, editorHost, notifyNotOpenable, refreshHomeData],
   )
+  openLoadedSessionRef.current = openLoadedSession
 
   // Initial load + external Share-In / Open-With intent check.
   useEffect(() => {
@@ -370,38 +342,36 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         client.getAppPrefs().catch(() => DEFAULT_PREFS),
         refreshHomeData(),
         refreshAiState(),
+        // the open gate: only the registered editors' formats open
+        client.setOpenableExtensions(openableExtensions()).catch(() => {}),
       ])
       if (!mounted) return
-      setPrefs(loadedPrefs)
+      const resolvedLang = resolveInitialLang(loadedPrefs.lang)
+      langRef.current = resolvedLang
+      setPrefs({ ...loadedPrefs, lang: resolvedLang })
 
-      const pending = await client.consumePendingOpenIntent().catch(() => null)
+      const pending = await takeIncomingDocument(client).catch((err) => {
+        if (documentOpenErrorKey(err)) notifyNotOpenable(err)
+        return null
+      })
       if (pending && mounted) {
-        await openLoadedSession(pending, { isUntitled: false })
+        await openLoadedSession(pending, { isUntitled: false }).catch((err: unknown) => {
+          if (documentOpenErrorKey(err)) notifyNotOpenable(err)
+        })
       }
     })()
     return () => {
       mounted = false
     }
-  }, [client, openLoadedSession, refreshAiState, refreshHomeData])
+  }, [client, notifyNotOpenable, openLoadedSession, refreshAiState, refreshHomeData])
 
   // Write recovery copy on idle, periodic tick, and backgrounding; cancel active AI stream on hide.
   const writeRecoveryNow = useCallback(async () => {
     const doc = activeDocRef.current
     if (!doc || !doc.dirty || doc.encrypted || doc.distribution) return
-    if (doc.session.format === 'md' || doc.session.format === 'txt') {
-      const text = markdownEditorRef.current?.getMarkdown() ?? markdownTextRef.current
-      await markdownApi.writeRecovery(doc.session, text).catch(() => {})
-      return
-    }
-    const port = hwpEditorRef.current?.getSavePort()
-    if (!port) return
-    await hwpApi
-      .writeRecovery(doc.session, port, {
-        encrypted: doc.encrypted,
-        distribution: doc.distribution,
-      })
-      .catch(() => {})
-  }, [hwpApi, markdownApi])
+    // a kind without a recovery copy writes none
+    await openedDocRef.current?.doc.writeRecovery?.(doc)
+  }, [])
 
   useEffect(() => {
     if (!activeDoc?.dirty) return
@@ -415,38 +385,85 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       clearTimeout(idleTimer)
       clearInterval(periodic)
     }
-  }, [activeDoc?.dirty, markdownText, writeRecoveryNow])
+  }, [activeDoc?.dirty, contentVersion, writeRecoveryNow])
 
   useEffect(() => {
     if (typeof document === 'undefined') return
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
-        activeRunCancelRef.current?.()
+        cancelAiRun()
         void writeRecoveryNow()
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [writeRecoveryNow])
+  }, [cancelAiRun, writeRecoveryNow])
 
   const handleCreateNew = useCallback(
-    async (format: 'hwp' | 'hwpx' | 'md') => {
+    async (format: MobileDocFormat) => {
       const session = await client.createUntitledSession(format)
       await openLoadedSession(session, { isUntitled: true })
     },
     [client, openLoadedSession],
   )
 
+  const openSettingsFromHome = useCallback(() => {
+    void refreshAiState()
+    void refreshHomeData()
+    setScreen('settings')
+  }, [refreshAiState, refreshHomeData])
+
+  /** What the home's tabs and sheets (T6, T3) may ask of the app. */
+  const homeHost = useMemo<HomeHost>(
+    () => ({
+      client,
+      openSession: async (session) => {
+        await openLoadedSession(session)
+      },
+      createNew: (format) => handleCreateNew(format),
+      showToast: (input) => showToast(input),
+      refreshHome: refreshHomeData,
+      openSettings: openSettingsFromHome,
+      openUntitledCopy: async ({ format, name, bytesBase64 }) => {
+        const kind = findEditorKind(format)
+        if (!kind) {
+          notifyNotOpenable()
+          return false
+        }
+        const session = await client.createUntitledSession(kind.recoveryFormat(format))
+        const switched = await openLoadedSession(
+          { ...session, name },
+          { isUntitled: true, recoveryBytesBase64: bytesBase64 },
+        )
+        if (switched) sessionControllerRef.current?.markDirty(true)
+        return switched
+      },
+    }),
+    [
+      client,
+      handleCreateNew,
+      notifyNotOpenable,
+      openLoadedSession,
+      openSettingsFromHome,
+      refreshHomeData,
+      showToast,
+    ],
+  )
+
   const handlePickOpenFile = useCallback(async () => {
     try {
-      const session = await client.pickOpenFile(['hwp', 'hwpx', 'md', 'markdown', 'txt'])
+      const session = await client.pickOpenFile(openableExtensions())
       setPermissionDeniedRecentId(null)
       await openLoadedSession(session, { isUntitled: false })
     } catch (err) {
       if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
+      if (documentOpenErrorKey(err)) {
+        notifyNotOpenable(err)
+        return
+      }
       setNoticeBanner(err instanceof Error ? err.message : String(err))
     }
-  }, [client, openLoadedSession])
+  }, [client, notifyNotOpenable, openLoadedSession])
 
   const handleOpenRecent = useCallback(
     async (entry: RecentDocEntry) => {
@@ -459,10 +476,14 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           setPermissionDeniedRecentId(entry.id)
           return
         }
+        if (documentOpenErrorKey(err)) {
+          notifyNotOpenable(err)
+          return
+        }
         setNoticeBanner(err instanceof Error ? err.message : String(err))
       }
     },
-    [client, openLoadedSession],
+    [client, notifyNotOpenable, openLoadedSession],
   )
 
   const handleRemoveRecent = useCallback(
@@ -476,17 +497,25 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   const handleRestoreRecovery = useCallback(
     async (entry: RecoveryEntry) => {
-      const bytesBase64 = await client.recoveryRead(entry.docKey)
-      const fmt: 'hwp' | 'hwpx' | 'md' =
-        entry.format === 'hwpx' ? 'hwpx' : entry.format === 'hwp' ? 'hwp' : 'md'
-      const session = await client.createUntitledSession(fmt)
-      await openLoadedSession(
-        { ...session, name: entry.title },
-        { isUntitled: true, recoveryBytesBase64: bytesBase64 },
-      )
-      sessionControllerRef.current?.markDirty(true)
+      try {
+        const bytesBase64 = await client.recoveryRead(entry.docKey)
+        const kind = findEditorKind(entry.format)
+        if (!kind) {
+          notifyNotOpenable()
+          return
+        }
+        const session = await client.createUntitledSession(kind.recoveryFormat(entry.format))
+        const switched = await openLoadedSession(
+          { ...session, name: entry.title },
+          { isUntitled: true, recoveryBytesBase64: bytesBase64 },
+        )
+        if (switched) sessionControllerRef.current?.markDirty(true)
+      } catch (err) {
+        if (!documentOpenErrorKey(err)) throw err
+        notifyNotOpenable(err)
+      }
     },
-    [client, openLoadedSession],
+    [client, notifyNotOpenable, openLoadedSession],
   )
 
   const handleDiscardRecovery = useCallback(
@@ -498,399 +527,216 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   )
 
   const handleBackFromEditor = useCallback(async () => {
+    const closingSessionId = activeDocRef.current?.session.sessionId ?? null
     const outcome = await sessionControllerRef.current!.closeActive()
     if (outcome.switched) {
+      if (closingSessionId) {
+        void discardMobileSession(client, closingSessionId).catch(() => {})
+      }
+      openedDocRef.current?.doc.dispose?.()
+      openedDocRef.current = null
+      setOpenedDoc(null)
       setScreen('home')
       setNoticeBanner(null)
       await refreshHomeData()
     }
-  }, [refreshHomeData])
+  }, [client, refreshHomeData])
 
   const handleShare = useCallback(async () => {
     const doc = activeDocRef.current
     if (!doc) return
-    if (doc.session.format === 'md' || doc.session.format === 'txt') {
-      const text = markdownEditorRef.current?.getMarkdown() ?? markdownTextRef.current
-      await markdownApi.shareDocument(doc.session, text).catch(() => {})
-      return
-    }
-    const port = hwpEditorRef.current?.getSavePort()
-    if (!port) return
-    try {
-      await hwpApi.shareDocument(doc.session, port, {
-        encrypted: doc.encrypted,
-        distribution: doc.distribution,
-      })
-    } catch (err) {
-      if (isMobileCommandError(err) && err.code === 'PASSWORD_PROTECTED') {
-        setNoticeBanner(tNow('hwpProtectedShareError'))
-      }
-    }
-  }, [hwpApi, markdownApi, tNow])
+    await openedDocRef.current?.doc.share(doc)
+  }, [])
 
-  const handleSendAi = useCallback(
-    async (prompt: string) => {
+  const exportingPdfRef = useRef(false)
+  const runPdfAction = useCallback(
+    async (target: 'print' | 'share') => {
       const doc = activeDocRef.current
-      if (!doc || !prefs.aiEnabled) return
-      setLastAiPrompt(prompt)
-      setAiRecoveryNotice(null)
-      setAiStreaming(true)
-      let classifiedError = false
-
-      const caps = {
-        writable: doc.session.writable,
-        encrypted: doc.encrypted,
-        distribution: doc.distribution,
-        isUntitled: doc.isUntitled,
-      }
-
-      const switchToEdit = () => {
-        setMode('edit')
-        modeRef.current = 'edit'
-        setAiAutoSwitched(true)
-      }
-
-      const skill =
-        doc.session.format === 'md' || doc.session.format === 'txt'
-          ? createMobileMarkdownSkill(
-              {
-                getMarkdown: () =>
-                  markdownEditorRef.current?.getMarkdown() ?? markdownTextRef.current,
-                setMarkdown: (next) => {
-                  markdownEditorRef.current?.setMarkdown(next)
-                  setMarkdownText(next)
-                  sessionControllerRef.current?.markDirty(true)
-                },
-              },
-              {
-                getMode: () => modeRef.current,
-                getCapabilities: () => caps,
-                switchToEdit,
-                onDocumentMutated: (summary, prev) => {
-                  setLastAiUndo({
-                    summary,
-                    undo: () => {
-                      markdownEditorRef.current?.setMarkdown(prev)
-                      setMarkdownText(prev)
-                      setLastAiUndo(null)
-                    },
-                  })
-                },
-              },
-            )
-          : createMobileHwpSkill(hwpEditorRef.current!.getSavePort(), {
-              getMode: () => modeRef.current,
-              getCapabilities: () => caps,
-              switchToEdit,
-              onDocumentMutated: (summary) => {
-                sessionControllerRef.current?.markDirty(true)
-                setLastAiUndo({
-                  summary,
-                  undo: () => {
-                    hwpEditorRef.current?.runAction('undo')
-                    setLastAiUndo(null)
-                  },
-                })
-              },
-            })
-
-      const transport = createMobileAgentTransport(client, {
-        onStreamError: (detail) => {
-          classifiedError = true
-          if (detail.errorCode === 'rate-limit') {
-            setAiRecoveryNotice('usage-limit')
-          } else if (detail.errorCode === 'signed-out') {
-            setAiRecoveryNotice('reauth')
-          } else {
-            setAiRecoveryNotice('connection-error')
-          }
-        },
-      })
-
-      const history = [...aiMemoryRef.current.getMessages()]
-      aiMemoryRef.current.append({ role: 'user', text: prompt })
-      setAiMessages(aiMemoryRef.current.getMessages())
-
-      await new Promise<void>((resolve) => {
-        const loop = new AgentLoop({
-          transport,
-          skill,
-          events: {
-            onDone: (result) => {
-              if (result.text) {
-                aiMemoryRef.current.append({ role: 'assistant', text: result.text })
-                setAiMessages(aiMemoryRef.current.getMessages())
-              }
-              resolve()
-            },
-            onError: () => {
-              if (!classifiedError) {
-                setAiRecoveryNotice((prev) => prev ?? 'connection-error')
-              }
-              resolve()
-            },
-          },
+      const opened = openedDocRef.current
+      if (!doc || !opened?.doc.exportPdf || exportingPdfRef.current) return
+      if (doc.encrypted || doc.distribution) {
+        showToast({
+          message: translateMobile(langRef.current, 'homePrintProtected'),
+          tone: 'error',
         })
-        if (history.length > 0) {
-          loop.appendHistory(history)
+        return
+      }
+      exportingPdfRef.current = true
+      try {
+        showToast(translateMobile(langRef.current, 'homePdfExportWorking'))
+        const exported = await opened.doc.exportPdf(doc, target)
+        if (!exported) return
+        const printBridge = await import('@genoffice/mobile-bridge/print')
+        if (exported.kind === 'session-original') {
+          if (target === 'print') {
+            await printBridge.printSessionPdf(client, doc.session.sessionId)
+          } else {
+            await opened.doc.share(doc)
+          }
+        } else if (target === 'print') {
+          await printBridge.printPdfBytes(client, {
+            sessionId: doc.session.sessionId,
+            suggestedName: exported.fileName,
+            bytes: exported.bytes,
+          })
+          if (exported.noticeKey) {
+            showToast(translateMobile(langRef.current, exported.noticeKey))
+          }
+        } else {
+          await printBridge.sharePdfBytes(client, {
+            sessionId: doc.session.sessionId,
+            suggestedName: exported.fileName,
+            bytes: exported.bytes,
+          })
+          if (exported.noticeKey) {
+            showToast(translateMobile(langRef.current, exported.noticeKey))
+          }
         }
-        activeRunCancelRef.current = () => {
-          loop.cancel()
-          resolve()
+      } catch (err) {
+        if (isMobileCommandError(err)) {
+          if (err.code === 'USER_CANCELLED') return
+          if (err.code === 'PASSWORD_PROTECTED') {
+            showToast({
+              message: translateMobile(langRef.current, 'homePrintProtected'),
+              tone: 'error',
+            })
+            return
+          }
+          if (err.messageKey === 'mobile.print.tooLarge') {
+            showToast({
+              message: translateMobile(langRef.current, 'homePrintTooLarge'),
+              tone: 'error',
+            })
+            return
+          }
         }
-        loop.run(prompt)
-      })
-      activeRunCancelRef.current = null
-      setAiStreaming(false)
+        showToast({
+          message: translateMobile(
+            langRef.current,
+            target === 'print' ? 'homePrintFailed' : 'homePdfExportFailed',
+          ),
+          tone: 'error',
+        })
+      } finally {
+        exportingPdfRef.current = false
+      }
     },
-    [client, prefs.aiEnabled],
+    [client, showToast],
   )
 
   const handleUpdatePrefs = useCallback(
     async (patch: MobileAppPrefsPatch) => {
       const updated = await client.setAppPrefs(patch)
-      setPrefs(updated)
+      const resolvedLang = resolveInitialLang(updated.lang)
+      langRef.current = resolvedLang
+      setPrefs({ ...updated, lang: resolvedLang })
     },
     [client],
   )
 
-  const handleHwpDirty = useCallback(() => {
-    sessionControllerRef.current?.markDirty(true)
-  }, [])
-
-  const handleHwpError = useCallback((msg: string) => {
-    setNoticeBanner(msg)
-  }, [])
-
-  const canEditActive = activeDoc
-    ? canMutateDocument({
-        writable: activeDoc.session.writable,
-        encrypted: activeDoc.encrypted,
-        distribution: activeDoc.distribution,
-        isUntitled: activeDoc.isUntitled,
-      })
-    : false
-
-  const quickActions: EditorQuickActionItem[] = useMemo(() => {
-    if (!activeDoc) return []
-    if (activeDoc.session.format === 'md' || activeDoc.session.format === 'txt') {
-      return [
-        {
-          id: 'undo',
-          label: tNow('undo'),
-          onPress: () => markdownEditorRef.current?.runAction('undo'),
-        },
-        {
-          id: 'redo',
-          label: tNow('redo'),
-          onPress: () => markdownEditorRef.current?.runAction('redo'),
-        },
-        {
-          id: 'bold',
-          label: tNow('bold'),
-          onPress: () => markdownEditorRef.current?.runAction('bold'),
-        },
-        {
-          id: 'italic',
-          label: tNow('italic'),
-          onPress: () => markdownEditorRef.current?.runAction('italic'),
-        },
-        {
-          id: 'heading',
-          label: tNow('heading'),
-          onPress: () => markdownEditorRef.current?.runAction('heading'),
-        },
-        {
-          id: 'list',
-          label: '•',
-          onPress: () => markdownEditorRef.current?.runAction('list'),
-        },
-        {
-          id: 'image',
-          label: tNow('insertImage'),
-          onPress: () => markdownEditorRef.current?.runAction('insertImage'),
-        },
-      ]
-    }
-    return [
-      { id: 'undo', label: tNow('undo'), onPress: () => hwpEditorRef.current?.runAction('undo') },
-      { id: 'redo', label: tNow('redo'), onPress: () => hwpEditorRef.current?.runAction('redo') },
-      { id: 'bold', label: tNow('bold'), onPress: () => hwpEditorRef.current?.runAction('bold') },
-      {
-        id: 'italic',
-        label: tNow('italic'),
-        onPress: () => hwpEditorRef.current?.runAction('italic'),
-      },
-      {
-        id: 'underline',
-        label: tNow('underline'),
-        onPress: () => hwpEditorRef.current?.runAction('underline'),
-      },
-    ]
-  }, [activeDoc, tNow])
+  const ActiveWorkspace = openedDoc?.doc.Workspace ?? null
 
   return (
     <MobileLocaleProvider lang={lang}>
-      {screen === 'home' && (
-        <HomeScreen
-          recentDocs={recentDocs}
-          recoveryEntries={recoveryEntries}
-          permissionDeniedRecentId={permissionDeniedRecentId}
-          defaultHwpFormat={prefs.hwpDefaultFormat}
-          onCreateNew={(fmt) => void handleCreateNew(fmt)}
-          onOpenFile={() => void handlePickOpenFile()}
-          onOpenRecent={(entry) => void handleOpenRecent(entry)}
-          onRemoveRecent={(id) => void handleRemoveRecent(id)}
-          onRestoreRecovery={(entry) => void handleRestoreRecovery(entry)}
-          onDiscardRecovery={(docKey) => void handleDiscardRecovery(docKey)}
-          onOpenSettings={() => {
-            void refreshAiState()
-            void refreshHomeData()
-            setScreen('settings')
-          }}
-        />
-      )}
+      <BackStackProvider>
+        {screen === 'home' && (
+          <HomeScreen
+            recentDocs={recentDocs}
+            recoveryEntries={recoveryEntries}
+            permissionDeniedRecentId={permissionDeniedRecentId}
+            defaultHwpFormat={prefs.hwpDefaultFormat}
+            onCreateNew={(fmt) => void handleCreateNew(fmt)}
+            onOpenFile={() => void handlePickOpenFile()}
+            onOpenRecent={(entry) => void handleOpenRecent(entry)}
+            onRemoveRecent={(id) => void handleRemoveRecent(id)}
+            onRestoreRecovery={(entry) => void handleRestoreRecovery(entry)}
+            onDiscardRecovery={(docKey) => void handleDiscardRecovery(docKey)}
+            onOpenSettings={openSettingsFromHome}
+            host={homeHost}
+          />
+        )}
 
-      {screen === 'settings' && (
-        <SettingsScreen
-          prefs={prefs}
-          aiSettings={aiSettings}
-          chatgptStatus={chatgptStatus}
-          backups={backups}
-          onBack={() => setScreen(activeDoc ? 'editor' : 'home')}
-          onUpdatePrefs={(patch) => void handleUpdatePrefs(patch)}
-          onSelectProvider={(provider) => {
-            void client.setAiSettings({ selectedProvider: provider }).then(setAiSettings)
-          }}
-          onValidateAndSaveKey={async ({ provider, apiKey, freeOnly }) => {
-            const validated = await client.validateAiKey({ provider, apiKey, freeOnly })
-            if (!validated.ok) {
-              throw new Error('API key validation failed.')
-            }
-            const updated = await client.setAiSettings({
-              selectedProvider: provider,
-              providerKeyPatch: { provider, apiKey, freeOnly },
-              ...(validated.models[0]
-                ? { modelPatch: { provider, model: validated.models[0] } }
+        {screen === 'settings' && (
+          <SettingsScreen
+            prefs={prefs}
+            {...ai.settingsProps}
+            backups={backups}
+            onBack={() => setScreen(activeDoc ? 'editor' : 'home')}
+            onUpdatePrefs={(patch) => void handleUpdatePrefs(patch)}
+            onRestoreBackup={async (backupId, target: MobileRestoreTarget) => {
+              try {
+                const res = await client.hwpBackupRestore(backupId, target)
+                await refreshHomeData()
+                if (res.session) {
+                  await openLoadedSession(res.session, { isUntitled: false })
+                }
+              } catch (err) {
+                if (!documentOpenErrorKey(err)) throw err
+                notifyNotOpenable(err)
+              }
+            }}
+            onDeleteBackup={async (backupId) => {
+              await client.hwpBackupDelete(backupId)
+              await refreshHomeData()
+            }}
+            aiSlot={ai.settingsSlot}
+          />
+        )}
+
+        {screen === 'editor' && activeDoc && openedDoc && ActiveWorkspace && (
+          <ActiveWorkspace
+            key={openedDoc.seq}
+            frame={{
+              docTitle: activeDoc.session.name,
+              docFormat: activeDoc.session.format,
+              saveState: editorSaveState(saving, activeDoc.dirty),
+              mode,
+              canEdit: canEditActive,
+              aiEnabled:
+                prefs.aiEnabled && openedDoc.kind.hasAi && openedDoc.doc.aiAvailable !== false,
+              noticeBanner,
+              onDismissNotice: () => setNoticeBanner(null),
+              onBack: () => void handleBackFromEditor(),
+              onEnterEdit: enterEdit,
+              onDone: () => void handleDone(),
+              onExitEdit: () => setMode('view'),
+              onSave: () => void runSave(activeDoc, false),
+              ...(openedDoc.kind.editable && typeof openedDoc.doc.save === 'function'
+                ? { onSaveAs: () => void runSave(activeDoc, true) }
                 : {}),
-            })
-            setAiSettings(updated)
-          }}
-          onRemoveKey={async (provider) => {
-            const updated = await client.setAiSettings({
-              providerKeyPatch: { provider, apiKey: null },
-            })
-            setAiSettings(updated)
-          }}
-          onChatgptSignIn={async (reconsent) => {
-            await client.chatgptSignIn(reconsent)
-            await refreshAiState()
-          }}
-          onChatgptSignOut={async () => {
-            await client.chatgptSignOut()
-            await refreshAiState()
-          }}
-          onRestoreBackup={async (backupId, target: MobileRestoreTarget) => {
-            const res = await client.hwpBackupRestore(backupId, target)
-            await refreshHomeData()
-            if (res.session) {
-              await openLoadedSession(res.session, { isUntitled: false })
-            }
-          }}
-          onDeleteBackup={async (backupId) => {
-            await client.hwpBackupDelete(backupId)
-            await refreshHomeData()
-          }}
-        />
-      )}
-
-      {screen === 'editor' && activeDoc && (
-        <EditorShell
-          docTitle={activeDoc.session.name}
-          docFormat={activeDoc.session.format}
-          dirty={activeDoc.dirty}
-          mode={mode}
-          canEdit={canEditActive}
-          aiEnabled={prefs.aiEnabled}
-          noticeBanner={noticeBanner}
-          onDismissNotice={() => setNoticeBanner(null)}
-          toastMessage={toastMessage}
-          quickActions={quickActions}
-          onBack={() => void handleBackFromEditor()}
-          onToggleMode={() => setMode((prev) => (prev === 'view' ? 'edit' : 'view'))}
-          onSave={() => void saveDocumentInternal(activeDoc, false)}
-          onSaveAs={() => void saveDocumentInternal(activeDoc, true)}
-          onShare={() => void handleShare()}
-          onFitToWidth={() => {
-            setZoomScale(1)
-            hwpEditorRef.current?.fitToWidth()
-          }}
-          onOpenBackups={() => {
-            void refreshHomeData()
-            setScreen('settings')
-          }}
-          aiPanelContent={
-            <AiSheetPanel
-              aiEnabled={prefs.aiEnabled}
-              aiSettings={aiSettings}
-              chatgptStatus={chatgptStatus}
-              messages={aiMessages}
-              streaming={aiStreaming}
-              canMutate={canEditActive}
-              autoSwitchedNotice={aiAutoSwitched}
-              recoveryNotice={aiRecoveryNotice}
-              lastChangeSummary={lastAiUndo?.summary ?? null}
-              onUndoLastChange={lastAiUndo?.undo}
-              onSend={(p) => void handleSendAi(p)}
-              onStop={() => activeRunCancelRef.current?.()}
-              onOpenSettings={() => {
-                void refreshAiState()
+              onShare: () => void handleShare(),
+              ...(typeof openedDoc.doc.exportPdf === 'function'
+                ? {
+                    onPrint: () => void runPdfAction('print'),
+                    ...(activeDoc.session.format !== 'pdf'
+                      ? { onSharePdf: () => void runPdfAction('share') }
+                      : {}),
+                    ...(openedDoc.doc.exportPdfScope
+                      ? { printScope: openedDoc.doc.exportPdfScope }
+                      : {}),
+                  }
+                : {}),
+              onOpenBackups: () => {
+                void refreshHomeData()
                 setScreen('settings')
-              }}
-              onAcknowledgeSubscriptionNotice={() => {
-                void client
-                  .setAiSettings({ subscriptionNoticeVersion: AI_SUBSCRIPTION_NOTICE_VERSION })
-                  .then(setAiSettings)
-              }}
-              onChatgptReconsent={() => void client.chatgptSignIn(true).then(refreshAiState)}
-              onChatgptReconnect={() => void client.chatgptSignIn(false).then(refreshAiState)}
-              onRetryLast={lastAiPrompt ? () => void handleSendAi(lastAiPrompt) : undefined}
-            />
-          }
-        >
-          {activeDoc.session.format === 'md' || activeDoc.session.format === 'txt' ? (
-            <MarkdownMobileEditor
-              ref={markdownEditorRef}
-              value={markdownText}
-              mode={mode}
-              isPlainText={activeDoc.session.format === 'txt'}
-              zoomScale={zoomScale}
-              onChange={(next) => {
-                setMarkdownText(next)
-                sessionControllerRef.current?.markDirty(true)
-              }}
-              onErrorNotice={(key) => setNoticeBanner(tNow(key))}
-            />
-          ) : (
-            <HwpMobileEditor
-              ref={hwpEditorRef}
-              fileName={activeDoc.session.name}
-              documentBytes={hwpBytes}
-              mode={mode}
-              lang={lang}
-              theme={prefs.theme}
-              onDirty={handleHwpDirty}
-              onError={handleHwpError}
-            />
-          )}
-        </EditorShell>
-      )}
+              },
+              aiPanelContent: ai.panel,
+            }}
+            mode={mode}
+            canEdit={canEditActive}
+            lang={lang}
+            theme={prefs.theme}
+          />
+        )}
 
-      <UnsavedModal
-        open={unsavedPromptDoc !== null}
-        docTitle={unsavedPromptDoc ?? ''}
-        onChoice={resolveUnsavedChoice}
-      />
+        <UnsavedModal
+          open={unsavedPromptDoc !== null}
+          docTitle={unsavedPromptDoc ?? ''}
+          onChoice={resolveUnsavedChoice}
+        />
+        <HomeAppLayer host={homeHost} screen={screen} activeDoc={activeDoc} mode={mode} />
+        <ToastHost toast={toast} onDismiss={dismissToast} />
+      </BackStackProvider>
     </MobileLocaleProvider>
   )
 }
