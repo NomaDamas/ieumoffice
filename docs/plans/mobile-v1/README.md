@@ -1,6 +1,6 @@
 # 모바일 1판 트랙
 
-모바일 1판에 남은 일을 트랙 일곱이 나란히 만든다. 세션 0(S0)이 공용 파일을 트랙 자리로 갈라 둔 뒤(가지 `feat/mobile-v1-base`), 트랙마다 자기 사본·가지(`feat/mobile-v1-<트랙ID 소문자>`)에서 일하고 `feat/mobile-v1-base`로 PR을 연다. 범위의 근거는 `docs/plans/mobile-scope.md`, 화면 부품·AI 보임 규칙은 `docs/plans/mobile-design-system.md`, 결정 0165.
+모바일 1판에 남은 일을 트랙 일곱이 나란히 만든다. 세션 0(S0)이 공용 파일을 트랙 자리로 갈라 둔 뒤(가지 `feat/mobile-v1-base`), 트랙마다 자기 사본·가지(`feat/mobile-v1-<트랙ID 소문자>`)에서 일하고 `feat/mobile-v1-base`로 PR을 연다. 범위의 근거는 `docs/plans/mobile-scope.md`, 화면 부품·AI 보임 규칙은 `docs/plans/mobile-design-system.md`, 결정 0180.
 
 ## 트랙
 

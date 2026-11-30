@@ -1,6 +1,6 @@
 # 이음오피스 모바일 앱 (Android · iOS) 계획
 
-상태: **1판 트랙 구현 완료(바탕 S0, 디자인 시스템 앞 단계, 트랙 T1~T7 — 통합 수정·디자인 뒤 단계·병합·실기기 확인 남음, 2026-11-27)**. 결정 [0165](../tracking/decisions/0165-mobile-scope-and-design-system.md), 1판 트랙 결정 [0171](../tracking/decisions/0171-mobile-v1-track-slots-and-format-gate.md)~[0179](../tracking/decisions/0179-mobile-v1-ai-relay-and-tools.md).
+상태: **1판 트랙 구현 완료(바탕 S0, 디자인 시스템 앞 단계, 트랙 T1~T7 — 통합 수정·디자인 뒤 단계·병합·실기기 확인 남음, 2026-11-27)**. 결정 [0180](../tracking/decisions/0180-mobile-scope-and-design-system.md), 1판 트랙 결정 [0181](../tracking/decisions/0181-mobile-v1-track-slots-and-format-gate.md)~[0189](../tracking/decisions/0189-mobile-v1-ai-relay-and-tools.md).
 
 ## 개요
 
@@ -17,14 +17,14 @@ Android 1판 알파 대응과 워드 트랙을 모바일 통합 가지(`c871219a
 ## 1차 수직 슬라이스 (초기 구현)
 
 - **단일 활성 문서 반응형 셸(`apps/mobile`, `packages/mobile-bridge`)**:
-  - 스마트폰·작은 태블릿(`<840px`, 창 크기 compact·medium) 미니 헤더 + `visualViewport` 가상 키보드 연동 하단 퀵 툴바 + 바텀시트(AI 도우미·문서 메뉴), 큰 태블릿·폴드·DeX(`≥840px`, expanded·large) 상단 도구 줄 + 오른쪽 도킹 AI 패널. 처음 768px였던 경계를 디자인 시스템(결정 0165)에 맞춰 바꿨다.
+  - 스마트폰·작은 태블릿(`<840px`, 창 크기 compact·medium) 미니 헤더 + `visualViewport` 가상 키보드 연동 하단 퀵 툴바 + 바텀시트(AI 도우미·문서 메뉴), 큰 태블릿·폴드·DeX(`≥840px`, expanded·large) 상단 도구 줄 + 오른쪽 도킹 AI 패널. 처음 768px였던 경계를 디자인 시스템(결정 0180)에 맞춰 바꿨다.
   - 보기 우선 열기, 미저장 문서 전환 충돌 확인 모달, 자동 복구 사본, OS 파일 선택기·외부 공유 열기·OS 공유 시트.
 - **핵심 2종 편집기**:
   - 마크다운(`.md`, `.markdown`, `.txt`): 보기/편집 전환, 5 MiB 이하 인라인 `data:` 그림 첨부, 기존 상대 경로 그림 문법 보존, 문서 AI 도구.
   - 한글(`.hwp`, `.hwpx`): `rhwp-studio`(`chrome=embed`, Canvas2D 강제, `canvaskit-wasm` 비활성화), OFL-1.1 한글 글꼴 번들, Rust(`hwp5-wasm`) 기반 컨테이너 검사·암호/배포용 차단·변경 추적 제거·저장 보정·최초 덮어쓰기 전 앱 전용 원본 백업 및 복원 UI.
 - **AI 도우미**:
   - ChatGPT 공식 모바일 OAuth 구조(OIDC 오리진 고정, HTTP 리다이렉트 차단, PKCE S256, RS256 JWKS, `pendingRefresh` 체크포인트, API 401 세션 비삭제, 사용량 관리 링크 `https://chatgpt.com/settings/usage`), 릴리스 빌드에서 `IEUM_MOBILE_CHATGPT_CLIENT_ID` 미설정 시 카드 숨김, `dev-chatgpt-loopback` 개발 전용 피처 격리.
-  - 무료 연결(OpenRouter `freeOnly: true` `:free` 전용, Gemini API 키), HTTPS 클라우드 BYOK, AI 켜기 스위치(**기본 꺼짐**, 결정 0165).
+  - 무료 연결(OpenRouter `freeOnly: true` `:free` 전용, Gemini API 키), HTTPS 클라우드 BYOK, AI 켜기 스위치(**기본 꺼짐**, 결정 0180).
   - 한글 문서의 AI는 PC 한글 편집기의 도구를 그대로 쓰고(웹·그림·첨부 도구는 뺌), 묻는 것은 공용 A2UI 질문 카드(결정 0164)로 한다.
 - **22개 화면 언어 및 토큰 전용 테마**: `LANGS` 전체 번역과 `packages/ui/src/tokens.css` 토큰 전용 스타일.
 - **CI 검증**: `.github/workflows/mobile-build.yml`에서 Rust 라이선스/테스트, 모바일 TS 테스트, 스튜디오+웹 번들, Android(`aarch64`) 및 iOS(`aarch64-apple-ios`) 미서명 빌드를 검증한다.
@@ -50,7 +50,7 @@ Android 1판 알파 대응과 워드 트랙을 모바일 통합 가지(`c871219a
 
 ## 후속 단계
 
-기능 범위와 판 나누기는 [mobile-scope.md](mobile-scope.md), 화면 규칙은 [mobile-design-system.md](mobile-design-system.md)가 정한다(결정 0165). 요약:
+기능 범위와 판 나누기는 [mobile-scope.md](mobile-scope.md), 화면 규칙은 [mobile-design-system.md](mobile-design-system.md)가 정한다(결정 0180). 요약:
 
 - **1판**에는 한글·PDF·마크다운·HTML·엑셀 편집, 워드 `.docx` 읽기·흐름 편집, EPUB·PPT 읽기, PDF 도구(페이지 정리·변환·용량·보안·주석 지우기), 공유와 받기, 한글 흐름 보기, 첫 실행 안내가 들어간다.
 - **2판**에는 마인드맵·화이트보드·PPT·다이어그램 편집, 워드 쪽 편집·`.odt`·AI, PDF 스캔 도구(문서 모드 → 책 모드), 인쇄 준비 도구, 사용자 스킬·주소형 MCP가 남아 있다.
