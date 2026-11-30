@@ -1,13 +1,9 @@
 .docx-toolbar {
   flex: none;
   min-inline-size: 0;
-  margin-block-end: var(--m-kb);
 }
 
-.docx-toolbar .mobile-quick-scroll {
-  gap: var(--m-space-2);
-}
-
+/* the sheet stays above the bar, so the bar keeps working while it is open */
 .docx-toolbar .mobile-sheet-layer-nonmodal {
   padding-block-end: calc(var(--m-kb) + var(--m-toolbar-h) + var(--m-safe-bottom));
 }
@@ -18,34 +14,55 @@
   );
 }
 
-.docx-toolbar button[aria-pressed='true'] {
-  color: var(--m-accent);
-  background: var(--active-bg);
-  border-color: var(--m-accent);
+.docx-panel,
+.docx-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-4);
 }
 
-.docx-toolbar button:disabled {
-  opacity: 0.4;
-  cursor: default;
+.docx-group {
+  gap: var(--m-space-2);
 }
 
-.docx-toolbar .mobile-format-grid {
+.docx-group-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--m-text-caption);
+  font-weight: 700;
+}
+
+/* three tiles in a phone row, as before the shared parts; the default tiles leave two */
+.docx-panel .ds-choice-group {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--m-hit) * 2.3)), 1fr));
+}
+
+/* point sizes are short, so more of them fit in a row */
+.docx-panel .docx-sizes .ds-choice-group {
   grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, calc(var(--m-hit) + var(--m-space-10))), 1fr)
+    auto-fill,
+    minmax(min(100%, calc(var(--m-hit) + var(--m-space-6))), 1fr)
   );
 }
 
-.docx-toolbar .mobile-format-btn {
-  min-block-size: var(--m-hit);
-  height: auto;
-  overflow-wrap: anywhere;
-  word-break: normal;
+.docx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--m-space-2);
 }
 
-.docx-toolbar .mobile-sheet-header .mobile-icon-btn {
-  min-inline-size: var(--m-hit);
-  min-block-size: var(--m-hit);
+/* long labels and large text wrap instead of running out of the sheet */
+.docx-actions .ds-btn {
+  max-inline-size: 100%;
+  padding-block: var(--m-space-2);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.docx-toggle[aria-pressed='true'] {
+  border-color: var(--m-selected-ring);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 
 .docx-table-size {
@@ -56,24 +73,13 @@
   gap: var(--m-space-2);
 }
 
-.docx-table-stepper {
-  display: flex;
-  align-items: center;
-  gap: var(--m-space-2);
+.docx-table-size-label {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
-.docx-table-stepper output {
-  min-inline-size: var(--m-space-8);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.docx-color-sample {
-  inline-size: var(--m-space-6);
-  block-size: var(--m-space-5);
-  background: var(--docx-color);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-4);
+html[dir='rtl'] .docx-icon-inline {
+  transform: scaleX(-1);
 }
 
 .docx-toolbar-error {

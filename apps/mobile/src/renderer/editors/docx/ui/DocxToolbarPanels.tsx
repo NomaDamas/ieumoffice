@@ -1,7 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { IconImage, IconTable } from '../../../components/MobileIcons'
+import { ActionList, Button, ChoiceGroup, Stepper, Swatch, iconPx } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { DocxEditorCommands, DocxSelectionState } from '../contract'
+import { IconTableDelete, IconTableInsert } from './DocxTableIcons'
 
 type Run = (action: () => void) => void
 
@@ -10,37 +12,13 @@ interface PanelProps {
   readonly run: Run
 }
 
-function Choice({
-  children,
-  onClick,
-  pressed,
-  disabled,
-}: {
-  readonly children: ReactNode
-  readonly onClick: () => void
-  readonly pressed?: boolean
-  readonly disabled?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      className="mobile-format-btn"
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  )
-}
-
 function Group({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <div role="group" aria-label={label}>
-      <h3 className="mobile-format-group-title" aria-hidden="true">
+    <div className="docx-group" role="group" aria-label={label}>
+      <h3 className="docx-group-title" aria-hidden="true">
         {label}
       </h3>
-      <div className="mobile-format-grid">{children}</div>
+      {children}
     </div>
   )
 }
@@ -52,6 +30,8 @@ const alignments = [
   ['justify', 'alignJustify'],
 ] as const
 
+const BODY = 'body'
+const headingLevels = [1, 2, 3, 4, 5, 6]
 const fontSizes = [8, 10, 11, 12, 14, 16, 18, 24, 32, 48, 72]
 const colors = [
   ['#000000', 'docxUiBlack'],
@@ -79,82 +59,89 @@ export function FormatPanel({
   const currentColor = colorStyle.color
 
   return (
-    <div className="mobile-format-panel">
+    <>
       <Group label={t('fmtGroupParagraph')}>
-        <Choice
-          onClick={() => run(() => commands.setHeading(null))}
-          pressed={selection.heading === null}
-        >
-          {t('docxUiBody')}
-        </Choice>
-        {[1, 2, 3, 4, 5, 6].map((level) => (
-          <Choice
-            key={level}
-            onClick={() => run(() => commands.setHeading(level))}
-            pressed={selection.heading === level}
-          >
-            {t('docxUiHeadingLevel', { level: number.format(level) })}
-          </Choice>
-        ))}
-        {alignments.map(([alignment, label]) => (
-          <Choice
-            key={alignment}
-            onClick={() => run(() => commands.setAlign(alignment))}
-            pressed={selection.align === alignment}
-          >
-            {t(label)}
-          </Choice>
-        ))}
-        <Choice onClick={() => run(() => commands.indent())}>{t('docxUiIndent')}</Choice>
-        <Choice onClick={() => run(() => commands.outdent())}>{t('docxUiOutdent')}</Choice>
+        <ChoiceGroup
+          label={t('docxUiParagraphStyle')}
+          value={selection.heading === null ? BODY : String(selection.heading)}
+          options={[
+            { value: BODY, label: t('docxUiBody') },
+            ...headingLevels.map((level) => ({
+              value: String(level),
+              label: t('docxUiHeadingLevel', { level: number.format(level) }),
+            })),
+          ]}
+          onChange={(value) =>
+            run(() => commands.setHeading(value === BODY ? null : Number(value)))
+          }
+        />
+        <ChoiceGroup
+          label={t('docxUiAlignment')}
+          value={selection.align}
+          options={alignments.map(([value, label]) => ({ value, label: t(label) }))}
+          onChange={(value) => run(() => commands.setAlign(value))}
+        />
+        <div className="docx-actions">
+          <Button onClick={() => run(() => commands.indent())}>{t('docxUiIndent')}</Button>
+          <Button onClick={() => run(() => commands.outdent())}>{t('docxUiOutdent')}</Button>
+        </div>
       </Group>
       <Group label={t('fmtGroupText')}>
-        <Choice onClick={() => run(() => commands.toggleStrike())} pressed={selection.strike}>
-          {t('strikethrough')}
-        </Choice>
-        <Choice onClick={() => run(() => commands.clearFormatting())}>
-          {t('docxUiClearFormatting')}
-        </Choice>
+        <div className="docx-actions">
+          <Button
+            className="docx-toggle"
+            aria-pressed={selection.strike}
+            onClick={() => run(() => commands.toggleStrike())}
+          >
+            {t('strikethrough')}
+          </Button>
+          <Button onClick={() => run(() => commands.clearFormatting())}>
+            {t('docxUiClearFormatting')}
+          </Button>
+        </div>
       </Group>
       <Group label={t('docxUiFontSize')}>
-        <Choice onClick={() => run(() => commands.setFontSize(null))}>{t('docxUiDefault')}</Choice>
-        {sizes.map((size) => (
-          <Choice
-            key={size}
-            pressed={currentSize === size}
-            onClick={() => run(() => commands.setFontSize(size))}
-          >
-            <bdi>{number.format(size)} pt</bdi>
-          </Choice>
-        ))}
+        <div className="docx-actions">
+          <Button onClick={() => run(() => commands.setFontSize(null))}>
+            {t('docxUiDefault')}
+          </Button>
+        </div>
+        <div className="docx-sizes">
+          <ChoiceGroup
+            label={t('docxUiFontSize')}
+            value={currentSize === null ? null : String(currentSize)}
+            options={sizes.map((size) => ({
+              value: String(size),
+              label: <bdi>{number.format(size)} pt</bdi>,
+            }))}
+            onChange={(value) => run(() => commands.setFontSize(Number(value)))}
+          />
+        </div>
       </Group>
       <Group label={t('docxUiTextColor')}>
-        <Choice onClick={() => run(() => commands.setColor(null))}>{t('docxUiDefault')}</Choice>
-        {colors.map(([color, label]) => {
-          colorStyle.color = color
-          return (
-            <Choice
-              key={color}
-              pressed={currentColor === colorStyle.color}
-              onClick={() => run(() => commands.setColor(color))}
-            >
-              <span
-                className="docx-color-sample"
-                style={{ '--docx-color': color } as CSSProperties}
-                aria-hidden="true"
+        <div className="docx-actions">
+          <Button onClick={() => run(() => commands.setColor(null))}>{t('docxUiDefault')}</Button>
+          {colors.map(([color, label]) => {
+            colorStyle.color = color
+            return (
+              <Swatch
+                key={color}
+                label={t(label)}
+                color={color}
+                selected={currentColor === colorStyle.color}
+                onSelect={() => run(() => commands.setColor(color))}
               />
-              {t(label)}
-            </Choice>
-          )
-        })}
+            )
+          })}
+        </div>
       </Group>
-    </div>
+    </>
   )
 }
 
 const MIN_TABLE_SIZE = 1
 
-function TableStepper({
+function TableSize({
   label,
   less,
   more,
@@ -169,28 +156,21 @@ function TableStepper({
 }) {
   const { lang } = useMobileLocale()
   return (
-    <div className="docx-table-size" role="group" aria-label={label}>
-      <span>{label}</span>
-      <div className="docx-table-stepper">
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
-          aria-label={less}
-          disabled={value <= MIN_TABLE_SIZE}
-          onClick={() => setValue(value - 1)}
-        >
-          −
-        </button>
-        <output aria-label={label}>{new Intl.NumberFormat(lang).format(value)}</output>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
-          aria-label={more}
-          onClick={() => setValue(value + 1)}
-        >
-          +
-        </button>
-      </div>
+    <div className="docx-table-size">
+      <span className="docx-table-size-label" aria-hidden="true">
+        {label}
+      </span>
+      <Stepper
+        label={label}
+        value={value}
+        min={MIN_TABLE_SIZE}
+        // the editor command caps the size
+        max={Number.POSITIVE_INFINITY}
+        onChange={setValue}
+        decreaseLabel={less}
+        increaseLabel={more}
+        formatValue={(size) => new Intl.NumberFormat(lang).format(size)}
+      />
     </div>
   )
 }
@@ -211,28 +191,35 @@ export function InsertPanel({
   const [columns, setColumns] = useState(2)
 
   return (
-    <div className="mobile-format-panel" aria-busy={imageBusy}>
-      <TableStepper
-        label={t('docxUiRows')}
-        less={t('docxUiFewerRows')}
-        more={t('docxUiMoreRows')}
-        value={rows}
-        setValue={setRows}
-      />
-      <TableStepper
-        label={t('docxUiColumns')}
-        less={t('docxUiFewerColumns')}
-        more={t('docxUiMoreColumns')}
-        value={columns}
-        setValue={setColumns}
-      />
-      <div className="mobile-format-grid">
-        <Choice onClick={() => onTable(rows, columns)} disabled={imageBusy}>
-          <IconTable size={20} /> {t('insertTable')}
-        </Choice>
-        <Choice onClick={onImage} disabled={imageBusy}>
-          <IconImage size={20} /> {t('insertImage')}
-        </Choice>
+    <div className="docx-panel" aria-busy={imageBusy}>
+      <div className="docx-group">
+        <TableSize
+          label={t('docxUiRows')}
+          less={t('docxUiFewerRows')}
+          more={t('docxUiMoreRows')}
+          value={rows}
+          setValue={setRows}
+        />
+        <TableSize
+          label={t('docxUiColumns')}
+          less={t('docxUiFewerColumns')}
+          more={t('docxUiMoreColumns')}
+          value={columns}
+          setValue={setColumns}
+        />
+      </div>
+      <div className="docx-actions">
+        <Button
+          wide
+          icon={<IconTable size={iconPx('m')} />}
+          onClick={() => onTable(rows, columns)}
+          disabled={imageBusy}
+        >
+          {t('insertTable')}
+        </Button>
+        <Button wide icon={<IconImage size={iconPx('m')} />} onClick={onImage} disabled={imageBusy}>
+          {t('insertImage')}
+        </Button>
       </div>
       {imageFailed && (
         <div className="docx-toolbar-error" role="alert">
@@ -246,20 +233,54 @@ export function InsertPanel({
 export function TablePanel({ commands, run }: PanelProps) {
   const { t } = useMobileLocale()
   return (
-    <div className="mobile-format-grid">
-      <Choice onClick={() => run(() => commands.addRow('before'))}>
-        {t('docxUiAddRowBefore')}
-      </Choice>
-      <Choice onClick={() => run(() => commands.addRow('after'))}>{t('docxUiAddRowAfter')}</Choice>
-      <Choice onClick={() => run(() => commands.addColumn('before'))}>
-        {t('docxUiAddColumnBefore')}
-      </Choice>
-      <Choice onClick={() => run(() => commands.addColumn('after'))}>
-        {t('docxUiAddColumnAfter')}
-      </Choice>
-      <Choice onClick={() => run(() => commands.deleteRow())}>{t('docxUiDeleteRow')}</Choice>
-      <Choice onClick={() => run(() => commands.deleteColumn())}>{t('docxUiDeleteColumn')}</Choice>
-      <Choice onClick={() => run(() => commands.deleteTable())}>{t('docxUiDeleteTable')}</Choice>
-    </div>
+    <ActionList
+      items={[
+        {
+          id: 'docx-row-before',
+          label: t('docxUiAddRowBefore'),
+          icon: <IconTableInsert place="rowBefore" />,
+          onSelect: () => run(() => commands.addRow('before')),
+        },
+        {
+          id: 'docx-row-after',
+          label: t('docxUiAddRowAfter'),
+          icon: <IconTableInsert place="rowAfter" />,
+          onSelect: () => run(() => commands.addRow('after')),
+        },
+        {
+          id: 'docx-column-before',
+          label: t('docxUiAddColumnBefore'),
+          icon: <IconTableInsert place="columnBefore" />,
+          onSelect: () => run(() => commands.addColumn('before')),
+        },
+        {
+          id: 'docx-column-after',
+          label: t('docxUiAddColumnAfter'),
+          icon: <IconTableInsert place="columnAfter" />,
+          onSelect: () => run(() => commands.addColumn('after')),
+        },
+        {
+          id: 'docx-delete-row',
+          label: t('docxUiDeleteRow'),
+          icon: <IconTableDelete part="row" />,
+          danger: true,
+          onSelect: () => run(() => commands.deleteRow()),
+        },
+        {
+          id: 'docx-delete-column',
+          label: t('docxUiDeleteColumn'),
+          icon: <IconTableDelete part="column" />,
+          danger: true,
+          onSelect: () => run(() => commands.deleteColumn()),
+        },
+        {
+          id: 'docx-delete-table',
+          label: t('docxUiDeleteTable'),
+          icon: <IconTableDelete part="table" />,
+          danger: true,
+          onSelect: () => run(() => commands.deleteTable()),
+        },
+      ]}
+    />
   )
 }
