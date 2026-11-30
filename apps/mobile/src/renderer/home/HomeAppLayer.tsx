@@ -44,6 +44,8 @@ export interface HomeAppDoc {
 export interface HomeAppLayerProps {
   readonly host: HomeHost
   readonly screen: HomeAppScreen
+  /** The home shows its settings tab: the welcome guide and "what's new" wait. */
+  readonly settingsTabOpen?: boolean
   readonly activeDoc: HomeAppDoc | null
   readonly mode: DocumentMode
 }
@@ -53,8 +55,15 @@ interface EditorOffAsk {
   readonly resolve: (open: boolean) => void
 }
 
-export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProps) {
+export function HomeAppLayer({
+  host,
+  screen,
+  settingsTabOpen = false,
+  activeDoc,
+  mode,
+}: HomeAppLayerProps) {
   const { t } = useMobileLocale()
+  const homeShown = screen === 'home' && !settingsTabOpen
   const { prefs, loaded } = useHomePrefs()
   const client = host.client
   const info = useAppInfo(client)
@@ -180,10 +189,10 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
   // A document received at start-up opens first; the guide waits until the home shows again.
   const [leftHomeSinceStart, setLeftHomeSinceStart] = useState(false)
   useEffect(() => {
-    if (screen !== 'home') setLeftHomeSinceStart(true)
-  }, [screen])
+    if (!homeShown) setLeftHomeSinceStart(true)
+  }, [homeShown])
   const showFirstRun =
-    screen === 'home' &&
+    homeShown &&
     loaded &&
     !prefs.firstRunDone &&
     !firstRunClosed &&
@@ -201,7 +210,7 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
   const whatsNewCheckedRef = useRef(false)
   useEffect(() => {
     if (whatsNewCheckedRef.current) return
-    if (screen !== 'home' || !loaded || !prefs.firstRunDone) return
+    if (!homeShown || !loaded || !prefs.firstRunDone) return
     const lastSeen = prefs.lastSeenVersion
     // a missing field reads as the current version: nothing to show or write
     if (lastSeen === null) {
@@ -214,7 +223,7 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
     const entries = whatsNewToShow(lastSeen, info.version, WHATS_NEW_ENTRIES)
     if (entries.length > 0) setWhatsNew(entries)
     void markWhatsNewSeen(info.version, hostRef.current.client).catch(() => {})
-  }, [screen, loaded, prefs.firstRunDone, prefs.lastSeenVersion, info])
+  }, [homeShown, loaded, prefs.firstRunDone, prefs.lastSeenVersion, info])
 
   // --- tips (spec 3.14) -------------------------------------------------------------------
   const tipsActive =
@@ -228,7 +237,7 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
       {batch && <ReceiveScreen key={batch.id} batch={batch} host={host} onClose={closeBatch} />}
       {showFirstRun && <FirstRunOverlay onFinish={finishFirstRun} />}
       <WhatsNewSheet
-        open={whatsNew !== null && screen === 'home'}
+        open={whatsNew !== null && homeShown}
         entries={whatsNew ?? []}
         onClose={() => setWhatsNew(null)}
       />

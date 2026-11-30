@@ -28,6 +28,7 @@ import { ToastHost, useToast } from './components/Toast'
 import { UnsavedModal } from './components/UnsavedModal'
 import type { EditorDocument, EditorHost, EditorKind } from './editors/editorKind'
 import { findEditorKind, openableExtensions } from './editors/registry'
+import { homeActErrorKeyOf } from './home/actions'
 import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
@@ -656,6 +657,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     [client],
   )
 
+  /** A backup action that failed; a cancelled file picker says nothing. */
+  const notifyBackupError = (err: unknown) => {
+    const key = homeActErrorKeyOf(err)
+    if (key) showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+  }
+
   const handleRestoreBackup = async (
     backupId: string,
     target: MobileRestoreTarget,
@@ -668,8 +675,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         await openLoadedSession(res.session, { isUntitled: false, returnToSettingsTab })
       }
     } catch (err) {
-      if (!documentOpenErrorKey(err)) throw err
-      notifyNotOpenable(err)
+      notifyBackupError(err)
     }
   }
 
@@ -679,8 +685,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     backups,
     onUpdatePrefs: (patch: MobileAppPrefsPatch) => void handleUpdatePrefs(patch),
     onDeleteBackup: async (backupId: string) => {
-      await client.hwpBackupDelete(backupId)
-      await refreshHomeData()
+      try {
+        await client.hwpBackupDelete(backupId)
+        await refreshHomeData()
+      } catch (err) {
+        notifyBackupError(err)
+      }
     },
     aiSlot: ai.settingsSlot,
   }
@@ -782,8 +792,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         />
         <HomeAppLayer
           host={homeHost}
-          // the guide and the notices of the home wait while its settings tab shows
-          screen={screen === 'home' && settingsTabOpen ? 'settings' : screen}
+          screen={screen}
+          settingsTabOpen={settingsTabOpen}
           activeDoc={activeDoc}
           mode={mode}
         />

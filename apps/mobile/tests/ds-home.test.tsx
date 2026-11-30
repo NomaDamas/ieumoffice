@@ -56,6 +56,11 @@ interface AppOptions {
   readonly prefs?: Partial<MobileAppPrefs>
   readonly pending?: MobileDocSession
   readonly failRead?: boolean
+  /** What the restore command rejects with. */
+  readonly restoreError?: unknown
+  readonly deleteError?: unknown
+  /** Holds the reading of a document until it resolves. */
+  readonly readGate?: Promise<void>
 }
 
 function fakeTransport(options: AppOptions) {
@@ -104,7 +109,11 @@ function fakeTransport(options: AppOptions) {
             },
           ] as T
         case 'mobile_hwp_backup_restore':
+          if (options.restoreError) throw options.restoreError
           return { ok: true, session: RESTORED } as T
+        case 'mobile_hwp_backup_delete':
+          if (options.deleteError) throw options.deleteError
+          return { ok: true } as T
         case 'mobile_consume_pending_open_intent': {
           const next = pending
           pending = null
@@ -125,6 +134,7 @@ function fakeTransport(options: AppOptions) {
             ephemeral: false,
           } as T
         case 'mobile_read_file_bytes':
+          await options.readGate
           if (options.failRead) throw { code: 'USER_CANCELLED', messageKey: 'cancelled' }
           return { bytesBase64: Buffer.from('# Body', 'utf8').toString('base64') } as T
         default:
@@ -135,7 +145,7 @@ function fakeTransport(options: AppOptions) {
       return () => {}
     },
   }
-  return { transport, calls }
+  return { transport, calls, receive: (session: MobileDocSession) => (pending = session) }
 }
 
 const roots: Root[] = []
@@ -168,10 +178,10 @@ async function unmountAll(): Promise<void> {
 }
 
 async function renderApp(options: AppOptions = {}) {
-  const { transport, calls } = fakeTransport(options)
+  const { transport, calls, receive } = fakeTransport(options)
   const div = await mount(<MobileApp client={createMobileClient(transport)} />)
   await wait(120)
-  return { div, calls }
+  return { div, calls, receive }
 }
 
 function byTestId(id: string): HTMLElement | null {
@@ -347,6 +357,105 @@ describe('the settings tab', () => {
     expect(byTestId('mobile-settings-screen')).not.toBeNull()
   })
 
+  describe('backups that cannot be restored', () => {
+    const rejections: unknown[] = []
+    const onRejection = (reason: unknown) => rejections.push(reason)
+    beforeEach(() => {
+      rejections.length = 0
+      process.on('unhandledRejection', onRejection)
+    })
+    afterEach(() => {
+      process.off('unhandledRejection', onRejection)
+    })
+
+    it('says nothing when the place to save was not picked', async () => {
+      await renderApp({ restoreError: { code: 'USER_CANCELLED', messageKey: 'cancelled' } })
+      await click(byTestId('home-tab-settings'))
+      await restoreBackup()
+      expect(byTestId('mobile-toast')).toBeNull()
+      expect(currentTab()).toBe('home-tab-settings')
+      expect(rejections).toEqual([])
+    })
+
+    it.each(['tab', 'editor'] as const)('reports a failed restore (%s)', async (from) => {
+      await renderApp({ restoreError: { code: 'IO_ERROR', messageKey: 'mobile.file.writeFailed' } })
+      if (from === 'tab') await click(byTestId('home-tab-settings'))
+      else {
+        await click(byTestId('home-new-md-btn'))
+        await openSettingsFromEditor()
+      }
+      await restoreBackup()
+      expect(byTestId('mobile-toast')?.textContent).toBe(tr('homeActFailed'))
+      expect(byTestId('mobile-settings-screen')).not.toBeNull()
+      expect(rejections).toEqual([])
+    })
+
+    it('reports a failed delete', async () => {
+      await renderApp({ deleteError: { code: 'IO_ERROR', messageKey: 'mobile.file.writeFailed' } })
+      await click(byTestId('home-tab-settings'))
+      await click(buttonNamed(tr('backupDelete')))
+      expect(byTestId('mobile-toast')?.textContent).toBe(tr('homeActFailed'))
+      expect(rejections).toEqual([])
+    })
+  })
+
+  it('covers the settings tab while a received document opens', async () => {
+    let open = () => {}
+    const readGate = new Promise<void>((done) => {
+      open = done
+    })
+    const { div, receive } = await renderApp({ readGate })
+    await click(byTestId('home-tab-settings'))
+    receive(RECEIVED)
+    await act(async () => {
+      window.dispatchEvent(new Event('ieum:incoming-document'))
+    })
+    await wait()
+    expect(byTestId('mobile-settings-screen')).not.toBeNull()
+    expect(byTestId('home-run-opening')?.textContent).toContain(RECEIVED.name)
+    open()
+    await wait(120)
+    expect(byTestId('home-run-opening')).toBeNull()
+    expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
+  })
+
+  it('keeps the welcome guide waiting while the settings tab shows', async () => {
+    let open = () => {}
+    const readGate = new Promise<void>((done) => {
+      open = done
+    })
+    // the received document is cancelled, so the guide waits until the home shows again
+    await renderApp({ prefs: { firstRunDone: false }, pending: RECEIVED, failRead: true, readGate })
+    await click(byTestId('home-tab-settings'))
+    open()
+    await wait(120)
+    expect(byTestId('home-run-first')).toBeNull()
+    await click(byTestId('home-tab-recent'))
+    expect(byTestId('home-run-first')).not.toBeNull()
+  })
+
+  it('keeps "what\'s new" waiting while the settings tab shows', async () => {
+    await renderApp({ prefs: { firstRunDone: true, lastSeenVersion: '0.0.1' } })
+    const sheet = () => byTestId('home-help-whats-new-sheet')
+    expect(sheet()).not.toBeNull()
+    await act(async () => {
+      byTestId('home-tab-settings')?.click()
+    })
+    await wait()
+    expect(sheet()).toBeNull()
+    await click(byTestId('home-tab-recent'))
+    expect(sheet()).not.toBeNull()
+  })
+
+  it('says which help rows open a dialog', async () => {
+    await renderApp()
+    await click(byTestId('home-tab-settings'))
+    for (const id of ['home-help-feedback', 'home-help-whats-new']) {
+      expect(byTestId(id)?.getAttribute('aria-haspopup')).toBe('dialog')
+    }
+    expect(byTestId('home-help-replay')?.hasAttribute('aria-haspopup')).toBe(false)
+  })
+
   it('"show the welcome guide again" goes to [Recent] and shows the guide there', async () => {
     const { calls } = await renderApp({ prefs: { firstRunDone: true } })
     await click(byTestId('home-tab-folders'))
@@ -484,6 +593,26 @@ describe('parts and widths', () => {
     }
   })
 
+  it('follows the side of the rail for the safe areas', () => {
+    const rules = [...css('home/frame/homeFrame.css').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    const of = (selector: string) =>
+      rules.filter(([, s]) => s.trim() === selector).map(([, , body]) => body)
+    expect(of('.home-frame').join()).toMatch(
+      /--home-safe-start: var\(--m-safe-left\);\s+--home-safe-end: var\(--m-safe-right\)/,
+    )
+    expect(of("html[dir='rtl'] .home-frame").join()).toMatch(
+      /--home-safe-start: var\(--m-safe-right\);\s+--home-safe-end: var\(--m-safe-left\)/,
+    )
+    expect(of('.home-frame-tabs-rail').join()).toContain('var(--home-safe-start)')
+    const rail = rules.filter(([, s]) => /data-layout='rail'\] \.home-frame-(body|panel)/.test(s))
+    expect(rail.length).toBeGreaterThanOrEqual(2)
+    for (const [, selector, body] of rail) {
+      expect(body, selector).toContain('padding-inline-start:')
+      expect(body, selector).toMatch(/padding-inline-end:[^;]*var\(--home-safe-end\)/)
+      expect(body, selector).not.toMatch(/padding-(?:left|right):/)
+    }
+  })
+
   it('caps the home, folders, tools and settings at the content width from 840px up', () => {
     const rules = [
       ...css('home/frame/homeFrame.css').matchAll(/([^{}]+)\{([^{}]*--m-content-max[^{}]*)\}/g),
@@ -496,7 +625,9 @@ describe('parts and widths', () => {
             .split(',')
             .some((part) => part.includes(`data-window='${size}'`) && part.includes(target)),
         )
-        expect(rule?.[2], `${size} ${target}`).toMatch(/padding-left:.*padding-right:/s)
+        expect(rule?.[2], `${size} ${target}`).toMatch(
+          /padding-(?:left|inline-start):.*padding-(?:right|inline-end):/s,
+        )
       }
     }
     for (const [, selector] of rules) expect(selector).not.toMatch(/compact|medium/)
