@@ -605,7 +605,8 @@ html[dir='rtl'] .ds-page-indicator-physical {
   pointer-events: none;
 }
 
-.ds-floating-row[data-visibility='hidden'] .ds-floating-tools-scroll {
+.ds-floating-row:is([data-visibility='hidden'], [data-visibility='busy-only'])
+  .ds-floating-tools-scroll {
   pointer-events: none;
 }
 
