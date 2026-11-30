@@ -176,6 +176,8 @@ export const pt = {
   backupRestoreSaveAs: 'Salvar como cópia',
   backupDelete: 'Excluir',
   formatNotOpenable: 'Este tipo de arquivo não pode ser aberto.',
+  incomingUnreadable:
+    'O app que enviou este arquivo não permite lê-lo. Abra-o em Arquivos ou envie-o novamente.',
   insertPanel: 'Inserir',
   keyboardLock: 'Bloquear teclado',
   keyboardUnlock: 'Desbloquear teclado',

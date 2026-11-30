@@ -172,6 +172,8 @@ export const ja = {
   backupRestoreSaveAs: 'コピーとして保存',
   backupDelete: '削除',
   formatNotOpenable: 'このファイル形式は開けません。',
+  incomingUnreadable:
+    '送信元のアプリがこのファイルの読み取りを許可していません。ファイルアプリから開くか、もう一度送ってください。',
   insertPanel: '挿入',
   keyboardLock: 'キーボードをロック',
   keyboardUnlock: 'キーボードのロックを解除',

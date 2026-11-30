@@ -170,6 +170,8 @@ export const cs = {
   backupRestoreSaveAs: 'Uložit jako kopii',
   backupDelete: 'Smazat',
   formatNotOpenable: 'Tento typ souboru nelze otevřít.',
+  incomingUnreadable:
+    'Aplikace, která soubor odeslala, nepovolila jeho čtení. Otevřete ho ze Souborů nebo ho pošlete znovu.',
   insertPanel: 'Vložit',
   keyboardLock: 'Zamknout klávesnici',
   keyboardUnlock: 'Odemknout klávesnici',

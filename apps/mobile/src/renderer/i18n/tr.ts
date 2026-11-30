@@ -171,6 +171,8 @@ export const tr = {
   backupRestoreSaveAs: 'Kopya olarak kaydet',
   backupDelete: 'Sil',
   formatNotOpenable: 'Bu dosya türü açılamaz.',
+  incomingUnreadable:
+    'Bu dosyayı gönderen uygulama okunmasına izin vermedi. Dosyalar uygulamasından açın veya yeniden gönderin.',
   insertPanel: 'Ekle',
   keyboardLock: 'Klavyeyi kilitle',
   keyboardUnlock: 'Klavye kilidini aç',

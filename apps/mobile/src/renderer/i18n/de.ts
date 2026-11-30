@@ -179,6 +179,8 @@ export const de = {
   backupRestoreSaveAs: 'Als Kopie speichern',
   backupDelete: 'Löschen',
   formatNotOpenable: 'Dieser Dateityp kann nicht geöffnet werden.',
+  incomingUnreadable:
+    'Die App, die diese Datei gesendet hat, erlaubt das Lesen nicht. Öffnen Sie sie über „Dateien“ oder senden Sie sie erneut.',
   insertPanel: 'Einfügen',
   keyboardLock: 'Tastatur sperren',
   keyboardUnlock: 'Tastatur entsperren',

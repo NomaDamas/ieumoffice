@@ -170,6 +170,8 @@ export const ar = {
   backupRestoreSaveAs: 'حفظ كنسخة',
   backupDelete: 'حذف',
   formatNotOpenable: 'لا يمكن فتح هذا النوع من الملفات.',
+  incomingUnreadable:
+    'التطبيق الذي أرسل هذا الملف لم يسمح بقراءته. افتحه من تطبيق الملفات أو أرسله مرة أخرى.',
   insertPanel: 'إدراج',
   keyboardLock: 'قفل لوحة المفاتيح',
   keyboardUnlock: 'إلغاء قفل لوحة المفاتيح',

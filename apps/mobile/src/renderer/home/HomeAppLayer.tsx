@@ -4,7 +4,7 @@
 // new" once after an update, and the first-use tips (spec 3.8–3.10, 3.12–3.14).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { IncomingBatch } from '@genoffice/mobile-bridge/home'
-import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { EditorKind } from '../editors/editorKind'
 import { documentOpenErrorKey } from '../editors/docx/read/errors'
@@ -147,7 +147,10 @@ export function HomeAppLayer({ host, screen, activeDoc, mode }: HomeAppLayerProp
       void takeIncomingDocument(current.client)
         .then((session) => (session ? current.openSession(session) : undefined))
         .catch((err: unknown) => {
-          const key = documentOpenErrorKey(err)
+          // A sender may share a file without letting the app read it; say so instead of
+          // staying silently on the home screen.
+          const cancelled = isMobileCommandError(err) && err.code === 'USER_CANCELLED'
+          const key = documentOpenErrorKey(err) ?? (cancelled ? undefined : 'incomingUnreadable')
           if (key) current.showToast({ message: t(key), tone: 'error' })
         })
         .finally(() => {

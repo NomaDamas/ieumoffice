@@ -175,6 +175,8 @@ export const en = {
   backupRestoreSaveAs: 'Save as copy',
   backupDelete: 'Delete',
   formatNotOpenable: "This file type can't be opened.",
+  incomingUnreadable:
+    "The app that sent this file didn't allow it to be read. Open it from Files or send it again.",
   insertPanel: 'Insert',
   keyboardLock: 'Lock keyboard',
   keyboardUnlock: 'Unlock keyboard',

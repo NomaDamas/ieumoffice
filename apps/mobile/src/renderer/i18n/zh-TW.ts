@@ -170,6 +170,7 @@ export const zhTW = {
   backupRestoreSaveAs: '另存副本',
   backupDelete: '刪除',
   formatNotOpenable: '無法開啟此類型的檔案。',
+  incomingUnreadable: '傳送此檔案的應用程式未允許讀取。請從「檔案」開啟，或重新傳送。',
   insertPanel: '插入',
   keyboardLock: '鎖定鍵盤',
   keyboardUnlock: '解鎖鍵盤',

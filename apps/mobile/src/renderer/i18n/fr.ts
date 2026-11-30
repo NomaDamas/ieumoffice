@@ -179,6 +179,8 @@ export const fr = {
   backupRestoreSaveAs: 'Enregistrer une copie',
   backupDelete: 'Supprimer',
   formatNotOpenable: 'Ce type de fichier ne peut pas être ouvert.',
+  incomingUnreadable:
+    "L'application qui a envoyé ce fichier n'en autorise pas la lecture. Ouvrez-le depuis Fichiers ou renvoyez-le.",
   insertPanel: 'Insérer',
   keyboardLock: 'Verrouiller le clavier',
   keyboardUnlock: 'Déverrouiller le clavier',

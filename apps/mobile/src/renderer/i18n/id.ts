@@ -172,6 +172,8 @@ export const id = {
   backupRestoreSaveAs: 'Simpan sebagai salinan',
   backupDelete: 'Hapus',
   formatNotOpenable: 'Jenis file ini tidak dapat dibuka.',
+  incomingUnreadable:
+    'Aplikasi pengirim file ini tidak mengizinkannya dibaca. Buka dari File atau kirim ulang.',
   insertPanel: 'Sisipkan',
   keyboardLock: 'Kunci papan ketik',
   keyboardUnlock: 'Buka kunci papan ketik',

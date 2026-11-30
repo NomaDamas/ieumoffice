@@ -173,6 +173,8 @@ export const pl = {
   backupRestoreSaveAs: 'Zapisz jako kopię',
   backupDelete: 'Usuń',
   formatNotOpenable: 'Nie można otworzyć pliku tego typu.',
+  incomingUnreadable:
+    'Aplikacja, która wysłała ten plik, nie pozwala go odczytać. Otwórz go z aplikacji Pliki lub wyślij ponownie.',
   insertPanel: 'Wstaw',
   keyboardLock: 'Zablokuj klawiaturę',
   keyboardUnlock: 'Odblokuj klawiaturę',
