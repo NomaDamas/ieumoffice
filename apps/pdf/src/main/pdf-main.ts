@@ -11,7 +11,7 @@ import {
 import { createHash, randomUUID, type Hash } from 'node:crypto'
 import { mkdir, open, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { BrowserWindow, WebContentsView, app, dialog, ipcMain, shell, webContents } from 'electron'
 import type { WebContents } from 'electron'
 import {
@@ -113,6 +113,7 @@ import type {
   SignaturePosition,
 } from '../shared/ipc'
 import { writePdfAtomically } from './atomic-write'
+import { imagesToPdfBytes } from './images-to-pdf'
 import { watchDiskFile, type DiskWatch, type DiskWatchDeps } from './disk-watch'
 import {
   copyPdfToPath,
@@ -171,7 +172,7 @@ const tDlg = createI18n({
   zh: {
     dlgExportImages: '导出图片到文件夹',
     dlgExtract: '抽取页面为 PDF',
-    dlgInsert: '选择要导入的 PDF',
+    dlgInsert: '选择要导入的 PDF 或图片',
     dlgSplit: '拆分 PDF 到文件夹',
     dlgMerge: '选择要合并的 PDF',
     dlgMergeSave: '合并 PDF 保存为',
@@ -192,7 +193,7 @@ const tDlg = createI18n({
   en: {
     dlgExportImages: 'Export Images to Folder',
     dlgExtract: 'Extract Pages as PDF',
-    dlgInsert: 'Choose a PDF to Import',
+    dlgInsert: 'Choose a PDF or Image to Import',
     dlgSplit: 'Split PDF into Folder',
     dlgMerge: 'Choose PDFs to Merge',
     dlgMergeSave: 'Save Merged PDF As',
@@ -213,7 +214,7 @@ const tDlg = createI18n({
   vi: {
     dlgExportImages: 'Xuất hình ảnh vào thư mục',
     dlgExtract: 'Trích xuất các trang dưới dạng PDF',
-    dlgInsert: 'Chọn một tệp PDF để nhập',
+    dlgInsert: 'Chọn tệp PDF hoặc ảnh để nhập',
     dlgSplit: 'Tách PDF vào thư mục',
     dlgMerge: 'Chọn các tệp PDF để ghép',
     dlgMergeSave: 'Lưu tệp PDF đã ghép dưới dạng',
@@ -234,7 +235,7 @@ const tDlg = createI18n({
   tr: {
     dlgExportImages: 'Görselleri Klasöre Aktar',
     dlgExtract: 'Sayfaları PDF Olarak Çıkar',
-    dlgInsert: 'İçe Aktarılacak PDF’i Seç',
+    dlgInsert: 'İçe Aktarılacak PDF veya Görseli Seç',
     dlgSplit: 'PDF’i Klasöre Böl',
     dlgMerge: 'Birleştirilecek PDF’leri Seç',
     dlgMergeSave: 'Birleştirilmiş PDF’i Farklı Kaydet',
@@ -255,7 +256,7 @@ const tDlg = createI18n({
   ja: {
     dlgExportImages: '画像をフォルダに書き出す',
     dlgExtract: 'ページを PDF として抽出',
-    dlgInsert: 'インポートする PDF を選択',
+    dlgInsert: 'インポートする PDF または画像を選択',
     dlgSplit: 'PDF をフォルダに分割',
     dlgMerge: '結合する PDF を選択',
     dlgMergeSave: '結合した PDF の保存先',
@@ -276,7 +277,7 @@ const tDlg = createI18n({
   ko: {
     dlgExportImages: '이미지를 폴더로 내보내기',
     dlgExtract: '페이지를 PDF로 추출',
-    dlgInsert: '가져올 PDF 선택',
+    dlgInsert: '가져올 PDF 또는 이미지 선택',
     dlgSplit: 'PDF를 폴더로 분할',
     dlgMerge: '병합할 PDF 선택',
     dlgMergeSave: '병합된 PDF 저장',
@@ -297,7 +298,7 @@ const tDlg = createI18n({
   fr: {
     dlgExportImages: 'Exporter les images vers un dossier',
     dlgExtract: 'Extraire les pages en PDF',
-    dlgInsert: 'Choisir un PDF à importer',
+    dlgInsert: 'Choisir un PDF ou une image à importer',
     dlgSplit: 'Diviser le PDF dans un dossier',
     dlgMerge: 'Choisir les PDF à fusionner',
     dlgMergeSave: 'Enregistrer le PDF fusionné sous',
@@ -318,7 +319,7 @@ const tDlg = createI18n({
   de: {
     dlgExportImages: 'Bilder in Ordner exportieren',
     dlgExtract: 'Seiten als PDF extrahieren',
-    dlgInsert: 'Zu importierendes PDF wählen',
+    dlgInsert: 'PDF oder Bild zum Importieren auswählen',
     dlgSplit: 'PDF in Ordner aufteilen',
     dlgMerge: 'Zu vereinende PDFs wählen',
     dlgMergeSave: 'Zusammengeführtes PDF speichern unter',
@@ -339,7 +340,7 @@ const tDlg = createI18n({
   es: {
     dlgExportImages: 'Exportar imágenes a una carpeta',
     dlgExtract: 'Extraer páginas como PDF',
-    dlgInsert: 'Elegir un PDF para importar',
+    dlgInsert: 'Elegir un PDF o una imagen para importar',
     dlgSplit: 'Dividir PDF en una carpeta',
     dlgMerge: 'Elegir PDF para combinar',
     dlgMergeSave: 'Guardar PDF combinado como',
@@ -360,7 +361,7 @@ const tDlg = createI18n({
   th: {
     dlgExportImages: 'ส่งออกรูปภาพไปยังโฟลเดอร์',
     dlgExtract: 'แยกหน้าเป็น PDF',
-    dlgInsert: 'เลือก PDF ที่จะนำเข้า',
+    dlgInsert: 'เลือก PDF หรือรูปภาพที่จะนำเข้า',
     dlgSplit: 'แยก PDF ไปยังโฟลเดอร์',
     dlgMerge: 'เลือก PDF ที่จะรวม',
     dlgMergeSave: 'บันทึก PDF ที่รวมแล้วเป็น',
@@ -381,7 +382,7 @@ const tDlg = createI18n({
   id: {
     dlgExportImages: 'Ekspor gambar ke folder',
     dlgExtract: 'Ekstrak halaman sebagai PDF',
-    dlgInsert: 'Pilih PDF untuk diimpor',
+    dlgInsert: 'Pilih PDF atau gambar untuk diimpor',
     dlgSplit: 'Pisahkan PDF ke folder',
     dlgMerge: 'Pilih PDF untuk digabung',
     dlgMergeSave: 'Simpan PDF gabungan sebagai',
@@ -402,7 +403,7 @@ const tDlg = createI18n({
   ru: {
     dlgExportImages: 'Экспорт изображений в папку',
     dlgExtract: 'Извлечь страницы в PDF',
-    dlgInsert: 'Выберите PDF для импорта',
+    dlgInsert: 'Выберите PDF или изображение для импорта',
     dlgSplit: 'Разделить PDF в папку',
     dlgMerge: 'Выберите PDF для объединения',
     dlgMergeSave: 'Сохранить объединённый PDF как',
@@ -423,7 +424,7 @@ const tDlg = createI18n({
   ar: {
     dlgExportImages: 'تصدير الصور إلى مجلد',
     dlgExtract: 'استخراج الصفحات كملف PDF',
-    dlgInsert: 'اختر PDF للاستيراد',
+    dlgInsert: 'اختر ملف PDF أو صورة للاستيراد',
     dlgSplit: 'تقسيم PDF إلى مجلد',
     dlgMerge: 'اختر ملفات PDF للدمج',
     dlgMergeSave: 'حفظ PDF المدمج باسم',
@@ -444,7 +445,7 @@ const tDlg = createI18n({
   pt: {
     dlgExportImages: 'Exportar imagens para pasta',
     dlgExtract: 'Extrair páginas como PDF',
-    dlgInsert: 'Escolher um PDF para importar',
+    dlgInsert: 'Escolher um PDF ou uma imagem para importar',
     dlgSplit: 'Dividir PDF em uma pasta',
     dlgMerge: 'Escolher PDFs para mesclar',
     dlgMergeSave: 'Salvar PDF mesclado como',
@@ -465,7 +466,7 @@ const tDlg = createI18n({
   it: {
     dlgExportImages: 'Esporta immagini in una cartella',
     dlgExtract: 'Estrai pagine come PDF',
-    dlgInsert: 'Scegli un PDF da importare',
+    dlgInsert: 'Scegli un PDF o un’immagine da importare',
     dlgSplit: 'Dividi il PDF in una cartella',
     dlgMerge: 'Scegli i PDF da unire',
     dlgMergeSave: 'Salva il PDF unito come',
@@ -486,7 +487,7 @@ const tDlg = createI18n({
   pl: {
     dlgExportImages: 'Eksportuj obrazy do folderu',
     dlgExtract: 'Wyodrębnij strony jako PDF',
-    dlgInsert: 'Wybierz PDF do zaimportowania',
+    dlgInsert: 'Wybierz PDF lub obraz do zaimportowania',
     dlgSplit: 'Podziel PDF do folderu',
     dlgMerge: 'Wybierz pliki PDF do scalenia',
     dlgMergeSave: 'Zapisz scalony PDF jako',
@@ -507,7 +508,7 @@ const tDlg = createI18n({
   cs: {
     dlgExportImages: 'Exportovat obrázky do složky',
     dlgExtract: 'Extrahovat stránky jako PDF',
-    dlgInsert: 'Vyberte PDF k importu',
+    dlgInsert: 'Vyberte PDF nebo obrázek k importu',
     dlgSplit: 'Rozdělit PDF do složky',
     dlgMerge: 'Vyberte soubory PDF ke sloučení',
     dlgMergeSave: 'Uložit sloučený PDF jako',
@@ -528,7 +529,7 @@ const tDlg = createI18n({
   nl: {
     dlgExportImages: 'Afbeeldingen naar map exporteren',
     dlgExtract: "Pagina's extraheren als PDF",
-    dlgInsert: 'Kies een PDF om te importeren',
+    dlgInsert: 'Kies een PDF of afbeelding om te importeren',
     dlgSplit: 'PDF splitsen naar map',
     dlgMerge: "Kies PDF's om samen te voegen",
     dlgMergeSave: 'Samengevoegde PDF opslaan als',
@@ -549,7 +550,7 @@ const tDlg = createI18n({
   ms: {
     dlgExportImages: 'Eksport imej ke folder',
     dlgExtract: 'Ekstrak halaman sebagai PDF',
-    dlgInsert: 'Pilih PDF untuk diimport',
+    dlgInsert: 'Pilih PDF atau imej untuk diimport',
     dlgSplit: 'Pisahkan PDF ke folder',
     dlgMerge: 'Pilih PDF untuk digabungkan',
     dlgMergeSave: 'Simpan PDF gabungan sebagai',
@@ -570,7 +571,7 @@ const tDlg = createI18n({
   he: {
     dlgExportImages: 'ייצוא תמונות לתיקייה',
     dlgExtract: 'חילוץ עמודים כ-PDF',
-    dlgInsert: 'בחרו PDF לייבוא',
+    dlgInsert: 'בחרו קובץ PDF או תמונה לייבוא',
     dlgSplit: 'פיצול PDF לתיקייה',
     dlgMerge: 'בחרו קובצי PDF למיזוג',
     dlgMergeSave: 'שמירת ה-PDF הממוזג בשם',
@@ -591,7 +592,7 @@ const tDlg = createI18n({
   hi: {
     dlgExportImages: 'चित्र फ़ोल्डर में निर्यात करें',
     dlgExtract: 'पृष्ठों को PDF के रूप में निकालें',
-    dlgInsert: 'आयात करने के लिए PDF चुनें',
+    dlgInsert: 'आयात करने के लिए PDF या छवि चुनें',
     dlgSplit: 'PDF को फ़ोल्डर में विभाजित करें',
     dlgMerge: 'मर्ज करने के लिए PDF चुनें',
     dlgMergeSave: 'मर्ज किया गया PDF इस रूप में सहेजें',
@@ -612,7 +613,7 @@ const tDlg = createI18n({
   'zh-TW': {
     dlgExportImages: '匯出圖片到資料夾',
     dlgExtract: '擷取頁面為 PDF',
-    dlgInsert: '選擇要匯入的 PDF',
+    dlgInsert: '選擇要匯入的 PDF 或圖片',
     dlgSplit: '拆分 PDF 到資料夾',
     dlgMerge: '選擇要合併的 PDF',
     dlgMergeSave: '合併 PDF 儲存為',
@@ -2401,15 +2402,20 @@ function registerPdfIpc(): void {
         BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined
       const picked = await showOpenDialogWithMemory(dialog, win, {
         title: tm('dlgInsert'),
-        filters: [{ name: tm('filterPdf'), extensions: ['pdf'] }],
+        filters: [{ name: 'PDF, JPG, PNG', extensions: ['pdf', 'jpg', 'jpeg', 'png'] }],
         properties: ['openFile'],
       })
       const other = picked.filePaths[0]
       if (picked.canceled || !other) return { ok: true, canceled: true }
       try {
+        const source = await readFile(other)
+        const sourcePdf =
+          extname(other).toLowerCase() === '.pdf'
+            ? source
+            : await imagesToPdfBytes([source], { paper: null, marginPt: 0 })
         const { merged, count } = await insertPdfBytes(
           new Uint8Array(await readFile(path)),
-          new Uint8Array(await readFile(other)),
+          sourcePdf,
           typeof afterPageIndex === 'number' ? afterPageIndex : -1,
         )
         await writeOwnFile(e.sender.id, path, () => writePdfAtomically(path, merged))
