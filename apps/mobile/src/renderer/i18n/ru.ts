@@ -170,6 +170,8 @@ export const ru = {
   backupRestoreSaveAs: 'Сохранить копию',
   backupDelete: 'Удалить',
   formatNotOpenable: 'Файлы этого типа нельзя открыть.',
+  incomingOpening: 'Открывается «{name}»…',
+  incomingOpenFailed: 'Не удалось открыть файл. Попробуйте ещё раз.',
   incomingUnreadable:
     'Приложение, отправившее файл, не разрешило его прочитать. Откройте его из «Файлов» или отправьте снова.',
   insertPanel: 'Вставка',
