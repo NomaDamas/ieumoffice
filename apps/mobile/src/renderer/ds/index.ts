@@ -39,14 +39,43 @@ export {
   EmptyState,
   StickyActions,
   InlineNotice,
-  FloatingTools,
-  PageIndicator,
   type ScreenHeaderProps,
   type EmptyStateProps,
   type InlineNoticeProps,
-  type FloatingToolsProps,
-  type PageIndicatorProps,
 } from './Layout'
+export {
+  FloatingRow,
+  useFloatingRow,
+  type FloatingRowProps,
+  type FloatingRowState,
+  type FloatingVisibility,
+} from './FloatingRow'
+export {
+  floatingRowLayout,
+  type FloatingRowDecision,
+  type FloatingRowInput,
+} from './floatingRowLayout'
+export { FloatingTools, type FloatingToolItem, type FloatingToolsProps } from './FloatingTools'
+export { PageIndicator, type PageIndicatorProps, type PageStep } from './PageIndicator'
+export {
+  EditBar,
+  EditBarButton,
+  type EditBarButtonItem,
+  type EditBarItem,
+  type EditBarProps,
+} from './EditBar'
+export {
+  SelectionHandles,
+  SelectionLayer,
+  SelectionMenu,
+  type SelectionEdgeName,
+  type SelectionHandle,
+  type SelectionHandlesProps,
+  type SelectionMenuAction,
+  type SelectionMenuProps,
+} from './Selection'
+export { Stepper, type StepperProps } from './Stepper'
+export { PageThumbGrid, type PageThumbGridProps } from './PageThumbGrid'
 export {
   Spinner,
   LinearProgress,

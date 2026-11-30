@@ -13,6 +13,7 @@ import {
   Chip,
   ChoiceGroup,
   DocSkeleton,
+  EditBar,
   EmptyState,
   FloatingTools,
   Icon,
@@ -23,10 +24,15 @@ import {
   LinearProgress,
   ListRow,
   PageIndicator,
+  PageThumbGrid,
   pickTipBox,
   ScreenHeader,
+  SelectionHandles,
+  SelectionLayer,
+  SelectionMenu,
   SettingsGroup,
   Spinner,
+  Stepper,
   StickyActions,
   Swatch,
   SwitchRow,
@@ -154,6 +160,39 @@ describe('choices', () => {
     expect(onChange).toHaveBeenLastCalledWith('c')
     act(() => radios[1].click())
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('a pair is two toggle buttons that can be pressed again', () => {
+    const onChange = vi.fn()
+    draw(
+      <ChoiceGroup
+        label="View"
+        layout="pair"
+        value="page"
+        onChange={onChange}
+        testId="pair"
+        options={[
+          { value: 'page', label: 'Page', testId: 'pair-page' },
+          { value: 'flow', label: 'Read', testId: 'pair-flow' },
+        ]}
+      />,
+    )
+    const group = host.querySelector('[data-testid="pair"]')
+    expect(group?.getAttribute('role')).toBe('group')
+    expect(group?.className).toContain('ds-choice-group-pair')
+    const page = host.querySelector<HTMLButtonElement>('[data-testid="pair-page"]')
+    const flow = host.querySelector<HTMLButtonElement>('[data-testid="pair-flow"]')
+    expect(page?.getAttribute('aria-pressed')).toBe('true')
+    expect(flow?.getAttribute('aria-pressed')).toBe('false')
+    expect(flow?.hasAttribute('role')).toBe(false)
+    // plain toggle buttons: both in the tab order, arrow keys move nothing
+    expect([page?.tabIndex, flow?.tabIndex]).toEqual([0, 0])
+    act(() => {
+      page?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => page?.click())
+    expect(onChange).toHaveBeenCalledWith('page')
   })
 
   it('a swatch is named and pressed, and keeps the document color as its face', () => {
@@ -327,10 +366,227 @@ describe('screen parts', () => {
     expect(tools?.getAttribute('aria-label')).toBe('View tools')
     expect(tools?.className).toContain('ds-floating-dimmed')
     expect(host.querySelector('.ds-icon-btn-round')).not.toBeNull()
-    expect(host.querySelector('.ds-page-indicator-text')?.getAttribute('aria-hidden')).toBe('true')
-    expect(host.querySelector('.ds-page-indicator .mobile-sr-only')?.textContent).toBe(
-      'Page 3 of 12',
+    const centre = host.querySelector('.ds-page-indicator-centre')
+    expect(centre?.textContent).toBe('3 / 12')
+    expect(centre?.getAttribute('aria-label')).toBe('Page 3 of 12')
+  })
+})
+
+const barIcon = <Icon>{dot}</Icon>
+
+describe('edit bar', () => {
+  const press = (el: Element): boolean => {
+    const event = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
+    act(() => {
+      el.dispatchEvent(event)
+    })
+    return event.defaultPrevented
+  }
+
+  it('draws buttons, toggles, disclosures, separators and custom slots', () => {
+    const onPress = vi.fn()
+    draw(
+      <EditBar
+        label="Editing tools"
+        testId="bar"
+        items={[
+          { id: 'undo', label: 'Undo', icon: barIcon, onPress, disabled: true },
+          { id: 'sep', kind: 'separator' },
+          { id: 'bold', kind: 'toggle', label: 'Bold', icon: barIcon, pressed: true, onPress },
+          { id: 'size', kind: 'custom', content: <input aria-label="Formula" /> },
+          { id: 'plain', label: 'Plain', icon: null, onPress, testId: 'plain' },
+        ]}
+        trailing={[
+          {
+            id: 'fmt',
+            kind: 'disclosure',
+            label: 'Format',
+            icon: barIcon,
+            expanded: false,
+            onPress,
+          },
+          { id: 'ai', label: 'AI', icon: barIcon, tone: 'ai', onPress },
+        ]}
+      />,
     )
+    const bar = host.querySelector('[data-testid="bar"]') as HTMLElement
+    expect(bar.getAttribute('role')).toBe('toolbar')
+    expect(bar.getAttribute('aria-label')).toBe('Editing tools')
+    const named = (name: string) => bar.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)
+    expect(named('Undo')?.disabled).toBe(true)
+    expect(named('Undo')?.hasAttribute('aria-pressed')).toBe(false)
+    expect(named('Bold')?.getAttribute('aria-pressed')).toBe('true')
+    expect(named('Format')?.getAttribute('aria-expanded')).toBe('false')
+    expect(named('Format')?.hasAttribute('aria-pressed')).toBe(false)
+    expect(bar.querySelector('[role="separator"]')).not.toBeNull()
+    expect(host.querySelector('[data-testid="plain"]')?.textContent).toBe('Plain')
+    // the moving part holds the items, the end keeps its place
+    expect(named('Bold')?.closest('.ds-edit-bar-scroll')).not.toBeNull()
+    expect(named('Format')?.closest('.ds-edit-bar-scroll')).toBeNull()
+    act(() => named('Bold')?.click())
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('pressing a button keeps the text focus, pressing an input in a slot does not block it', () => {
+    draw(
+      <EditBar
+        label="Editing tools"
+        items={[
+          { id: 'b', label: 'Bold', icon: barIcon, onPress: () => {} },
+          { id: 'f', kind: 'custom', content: <input aria-label="Formula" /> },
+        ]}
+      />,
+    )
+    expect(press(host.querySelector('button svg') as Element)).toBe(true)
+    expect(press(host.querySelector('input') as Element)).toBe(false)
+  })
+})
+
+describe('selection parts', () => {
+  it('handles pass the grab, drag and release events with their edge', () => {
+    const log: string[] = []
+    draw(
+      <SelectionLayer testId="layer">
+        <SelectionHandles
+          handles={[
+            { edge: 'start', x: 10, y: 20, label: 'Start', testId: 'h-start' },
+            { edge: 'end', x: 90, y: 40, label: 'End', testId: 'h-end' },
+          ]}
+          onGrab={(_, edge) => log.push(`grab ${edge}`)}
+          onDrag={(_, edge) => log.push(`drag ${edge}`)}
+          onRelease={(event, edge) => log.push(`${event.type} ${edge}`)}
+        />
+      </SelectionLayer>,
+    )
+    const start = host.querySelector<HTMLElement>('[data-testid="h-start"]') as HTMLElement
+    expect(start.parentElement).toBe(host.querySelector('[data-testid="layer"]'))
+    expect(start.getAttribute('aria-label')).toBe('Start')
+    expect(start.tabIndex).toBe(-1)
+    expect([start.style.left, start.style.top]).toEqual(['10px', '20px'])
+    expect(start.className).toContain('ds-selection-handle-start')
+    act(() => {
+      for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+        start.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+      }
+      start.dispatchEvent(new MouseEvent('lostpointercapture', { bubbles: true }))
+    })
+    expect(log).toEqual([
+      'grab start',
+      'drag start',
+      'pointerup start',
+      'pointercancel start',
+      'lostpointercapture start',
+    ])
+  })
+
+  it('the menu is a named toolbar at the given place and keeps the selection on press', () => {
+    const onPress = vi.fn()
+    const ref: { current: HTMLDivElement | null } = { current: null }
+    draw(
+      <SelectionMenu
+        ref={ref}
+        label="Selection"
+        x={120}
+        y={30}
+        testId="menu"
+        actions={[{ id: 'copy', label: 'Copy', onPress, testId: 'menu-copy' }]}
+      />,
+    )
+    const menu = host.querySelector<HTMLElement>('[data-testid="menu"]') as HTMLElement
+    expect(ref.current).toBe(menu)
+    expect(menu.getAttribute('role')).toBe('toolbar')
+    expect(menu.getAttribute('aria-label')).toBe('Selection')
+    expect([menu.style.left, menu.style.top]).toEqual(['120px', '30px'])
+    const event = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
+    const copy = host.querySelector<HTMLButtonElement>('[data-testid="menu-copy"]')
+    act(() => {
+      copy?.dispatchEvent(event)
+      copy?.click()
+    })
+    expect(event.defaultPrevented).toBe(true)
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('stepper', () => {
+  const stepper = (value: number, onChange: (next: number) => void, step = 1) => (
+    <Stepper
+      label="Text size"
+      value={value}
+      min={1}
+      max={3}
+      step={step}
+      onChange={onChange}
+      decreaseLabel="Smaller"
+      increaseLabel="Bigger"
+      formatValue={(n) => `${n} pt`}
+      testId="step"
+    />
+  )
+  const named = (name: string) =>
+    host.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`) as HTMLButtonElement
+
+  it('names the value, steps inside its limits and turns off at them', () => {
+    const onChange = vi.fn()
+    draw(stepper(2, onChange))
+    const group = host.querySelector('[data-testid="step"]')
+    expect(group?.getAttribute('role')).toBe('group')
+    expect(group?.getAttribute('aria-label')).toBe('Text size')
+    expect(host.querySelector('output')?.textContent).toBe('2 pt')
+    act(() => named('Smaller').click())
+    act(() => named('Bigger').click())
+    expect(onChange.mock.calls).toEqual([[1], [3]])
+    draw(stepper(1, onChange))
+    expect(named('Smaller').disabled).toBe(true)
+    expect(named('Bigger').disabled).toBe(false)
+    draw(stepper(3, onChange))
+    expect(named('Bigger').disabled).toBe(true)
+  })
+
+  it('clamps an uneven step and keeps decimals clean', () => {
+    const onChange = vi.fn()
+    draw(stepper(2.5, onChange))
+    act(() => named('Bigger').click())
+    draw(stepper(1.1, onChange, 0.1))
+    act(() => named('Bigger').click())
+    expect(onChange.mock.calls).toEqual([[3], [1.2]])
+  })
+})
+
+describe('page thumb grid', () => {
+  it('marks only the current page and lets the caller draw the pictures', () => {
+    const onPick = vi.fn()
+    const onCell = vi.fn()
+    const grid = (current: number | null) => (
+      <PageThumbGrid
+        count={3}
+        current={current}
+        currentValue="page"
+        onPick={onPick}
+        renderThumb={(index) => <img alt="" data-index={index} />}
+        caption={(index) => `${index + 1}`}
+        cellLabel={(index) => `Page ${index + 1}`}
+        cellTestId={(index) => `thumb-${index}`}
+        dimmed={(index) => index === 2}
+        onCell={onCell}
+        testId="grid"
+      />
+    )
+    draw(grid(1))
+    const cells = [...host.querySelectorAll<HTMLButtonElement>('button')]
+    expect(cells.map((cell) => cell.getAttribute('aria-current'))).toEqual([null, 'page', null])
+    expect(cells[0].getAttribute('aria-label')).toBe('Page 1')
+    expect(cells[0].textContent).toBe('1')
+    expect(cells[2].dataset.hidden).toBe('true')
+    expect(cells[2].dataset.testid).toBe('thumb-2')
+    expect(cells[1].querySelector('img')?.dataset.index).toBe('1')
+    expect(onCell).toHaveBeenCalledWith(0, cells[0])
+    act(() => cells[2].click())
+    expect(onPick).toHaveBeenCalledWith(2)
+    const calls = onCell.mock.calls.length
+    draw(grid(null))
+    expect(host.querySelector('[aria-current]')).toBeNull()
+    expect(onCell).toHaveBeenCalledTimes(calls)
   })
 })
 
