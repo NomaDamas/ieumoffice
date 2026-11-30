@@ -21,8 +21,9 @@ function blockDigest(file: string, start: string, end: string): string {
 
 describe('the desktop code behind the phone edit journal', () => {
   it('still has the listener and the edit gate the phone re-states', () => {
-    // A new digest means the desktop's App.tsx listener changed: carry the
-    // change over to journal/editJournal.ts, then update the digest here.
+    // Compare changes here against journal/editJournal.ts before updating a
+    // digest. Both reload the active sheet after filter removal. Mobile has
+    // no live charts and gates filters until preload completes.
     expect(
       blockDigest(
         'App.tsx',
@@ -30,7 +31,7 @@ describe('the desktop code behind the phone edit journal', () => {
         'const structuralDisposable =',
       ),
       'App.tsx journalDisposable',
-    ).toBe('e46876c34ca05ac6af112c12de6711a8e36dd0e2b46de9fcc272fe13755d2201')
+    ).toBe('bc17fa69ef0a1ae5525801d988ab127ee355ac47aaaa7401757c7e86edf672b4')
     expect(
       blockDigest(
         'App.tsx',
@@ -38,7 +39,7 @@ describe('the desktop code behind the phone edit journal', () => {
         '// File-menu accelerators',
       ),
       'App.tsx structuralDisposable',
-    ).toBe('1dc39a27fcd2d098e3e270aaf61dca5bcd61b52e6be4947cb9099a2790eede68')
+    ).toBe('aa0edc7d081bae8680ee8fe06f147676e820099d89969a3514f86033312ec8b8')
   })
 
   it('exports the journal functions the phone calls', () => {

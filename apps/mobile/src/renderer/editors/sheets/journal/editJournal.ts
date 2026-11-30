@@ -335,6 +335,10 @@ function installJournalListener(
       }
       if (event.id === 'sheet.mutation.remove-filter') {
         resetLargeFilter(state, params.subUnitId)
+        const worksheet = api.getActiveWorkbook()?.getActiveSheet()
+        if (worksheet && worksheet.getSheetId() === params.subUnitId) {
+          void pcUniverSyncJournal.loadVisibleRange(runtime, lazyWorkbookRef, worksheet, setStatus)
+        }
       }
       setPendingEdits(journalSize(state.editJournal))
       return

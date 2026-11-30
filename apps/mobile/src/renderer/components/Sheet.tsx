@@ -38,6 +38,8 @@ export function Sheet({
   const [dragY, setDragY] = useState(0)
   const dragStartRef = useRef<number | null>(null)
   const surfaceRef = useRef<HTMLElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useBackLayer(open, onClose)
 
@@ -53,14 +55,14 @@ export function Sheet({
       modal && document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (modal) surfaceRef.current?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onCloseRef.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       if (opener?.isConnected) opener.focus()
     }
-  }, [open, onClose, modal])
+  }, [open, modal])
 
   if (!open) return null
 

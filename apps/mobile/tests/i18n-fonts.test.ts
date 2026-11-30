@@ -56,23 +56,24 @@ describe('mobile bundled OFL-1.1 Korean fonts', () => {
     expect(uiFontCss).toContain('Pretendard-Regular.woff2')
     expect(uiFontCss).toContain('Pretendard-Bold.woff2')
 
-    const tokensCss = readFileSync(
-      resolve(HERE, '../src/renderer/styles/mobile-tokens.css'),
-      'utf8',
-    )
-    expect(tokensCss).toContain("@import '../assets/fonts/ui-font.css';")
+    const entry = readFileSync(resolve(HERE, '../src/renderer/styles/mobile-tokens.css'), 'utf8')
+    expect(entry).toContain("@import '../assets/fonts/ui-font.css';")
+    expect(entry).toContain("@import './m-tokens.css';")
+    expect(entry).toContain("@import '../shell/editors.css';")
+    const tokensCss = readFileSync(resolve(HERE, '../src/renderer/styles/m-tokens.css'), 'utf8')
     expect(tokensCss).toContain("--m-font-ui: 'Pretendard', var(--gs-font-sans);")
     for (const lang of ['ja', 'zh', 'zh-TW', 'th', 'ar', 'he', 'hi']) {
       expect(tokensCss).toContain(`:root:lang(${lang})`)
     }
     // Markdown/plain-text document bodies stay on --gs-font-sans rather than inheriting Pretendard.
-    expect(tokensCss).toMatch(
+    const editorCss = readFileSync(resolve(HERE, '../src/renderer/shell/editors.css'), 'utf8')
+    expect(editorCss).toMatch(
       /\.mobile-markdown-preview\s*\{[^}]*font-family:\s*var\(--gs-font-sans\);/,
     )
-    expect(tokensCss).toMatch(
+    expect(editorCss).toMatch(
       /\.mobile-plain-text-view\s*\{[^}]*font-family:\s*var\(--gs-font-sans\);/,
     )
-    expect(tokensCss).toMatch(
+    expect(editorCss).toMatch(
       /\.mobile-markdown-textarea\s*\{[^}]*font-family:\s*var\(--gs-font-sans\);/,
     )
   })

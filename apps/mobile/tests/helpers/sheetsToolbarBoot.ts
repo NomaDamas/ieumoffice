@@ -84,9 +84,10 @@ export function boot(options: { preloadComplete?: boolean } = {}) {
   const state = createLazyWorkbookState(file)
   state.flags.preloadComplete = options.preloadComplete ?? true
   state.loadedRanges.set('sheet-1', { startRow: 0, endRow: 19, startColumn: 0, endColumn: 7 })
-  // The sheet's file state (protection) as the first range read leaves it;
-  // the desktop executor checks it before a row or sheet change.
+  // The desktop dispatcher checks the metadata from a complete engine read.
   state.sheetProtections.set('sheet-1', { protected: false } as never)
+  state.sheetPageBreaks.set('sheet-1', { rowBreaks: [], colBreaks: [] })
+  state.sheetProtectedRanges.set('sheet-1', [])
   const lazyWorkbookRef: { current: LazyWorkbookState | null } = { current: state }
   const messages: string[] = []
   const uninstall = installEditJournal(runtime, lazyWorkbookRef, {

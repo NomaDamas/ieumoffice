@@ -311,11 +311,13 @@ describe('native mobile theme plugins', () => {
     const swift = readFileSync(swiftPath, 'utf8')
     expect(swift).toContain('scrollView.contentInsetAdjustmentBehavior = .never')
 
-    const tokensCss = readFileSync(
-      resolve(HERE, '..', 'src', 'renderer', 'styles', 'mobile-tokens.css'),
-      'utf8',
-    )
+    const renderer = resolve(HERE, '..', 'src', 'renderer')
+    const entry = readFileSync(resolve(renderer, 'styles', 'mobile-tokens.css'), 'utf8')
+    expect(entry).toContain("@import './m-tokens.css';")
+    expect(entry).toContain("@import '../shell/shell.css';")
+    const tokensCss = readFileSync(resolve(renderer, 'styles', 'm-tokens.css'), 'utf8')
     expect(tokensCss).toContain('--m-editor-bar-h: 48px;')
-    expect(tokensCss).toContain('min-height: calc(var(--m-editor-bar-h) + var(--m-safe-top));')
+    const shellCss = readFileSync(resolve(renderer, 'shell', 'shell.css'), 'utf8')
+    expect(shellCss).toContain('min-height: calc(var(--m-editor-bar-h) + var(--m-safe-top));')
   })
 })
