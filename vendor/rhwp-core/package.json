@@ -1,6 +1,6 @@
 {
   "name": "@rhwp/core",
-  "version": "0.9.1-ieum.41",
+  "version": "0.9.1-ieum.42",
   "description": "rhwp v0.9.1 HWP/HWPX engine (WebAssembly) rebuilt with the patches in ./patches",
   "private": true,
   "type": "module",
@@ -62,9 +62,10 @@
       "0060-body-wide-para-float-owner-column.patch",
       "0061-cell-picture-square-relayout.patch",
       "0062-hwpx-reused-deflate-without-gzip-trailer.patch",
-      "0063-move-style.patch"
+      "0063-move-style.patch",
+      "0064-cell-format-syncs-tac-host-row.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "c019ae1f88350a7c190c9da2fae4f3347fe619c64c92f85be58e479d677db6a8"
+    "wasmSha256": "2d85ec6d10622a9a66af7fe018140d6a0970eda3276011b575b3d3224114e56f"
   }
 }
