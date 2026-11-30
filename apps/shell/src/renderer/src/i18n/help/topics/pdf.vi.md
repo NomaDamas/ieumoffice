@@ -32,10 +32,10 @@ Lưu ý:
 
 ## Công cụ vẽ (Chú thích)
 
-Sáu công cụ: **Vẽ, Hình chữ nhật, Hình elip, Mũi tên, Ghi chú**, cộng với **hộp che nội dung** ở thẻ Chú thích.
+Công cụ vẽ: **Vẽ, Hình chữ nhật, Hình elip, Đường thẳng, Mũi tên, Ghi chú**, cộng với **hộp che nội dung** ở thẻ Chú thích.
 
 - Mỗi công cụ đều là một nút bật/tắt: nhấp để trang bị; **nó tự ngắm sau khi một hình được đặt xuống** (nhấp lại vào công cụ nếu muốn vẽ tiếp); nhấp vào công cụ đang bật cũng để tắt.
-- Nét vẽ bám theo độ rộng bút; hình chữ nhật/elip/mũi tên được kéo ra; màu lấy từ bảng màu vẽ.
+- Nét vẽ bám theo độ rộng bút; kéo chuột để vẽ hình chữ nhật, elip, đường thẳng hoặc mũi tên; màu lấy từ bảng màu vẽ.
 - Hình đã đặt có thể chọn, xóa, kéo, và (chữ nhật/elip) đổi kích thước.
 - **Che nội dung, quy trình đầy đủ** (để giấu một dòng văn bản):
 

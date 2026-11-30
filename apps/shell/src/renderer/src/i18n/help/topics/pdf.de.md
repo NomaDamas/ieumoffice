@@ -32,10 +32,10 @@ Referenz:
 
 ## Zeichnungswerkzeuge (Anmerken)
 
-Sechs Werkzeuge: **Freihand, Rechteck, Ellipse, Pfeil, Notiz** sowie **Bereich schwärzen** auf dem Tab „Anmerken“.
+Zeichenwerkzeuge: **Freihand, Rechteck, Ellipse, Linie, Pfeil, Notiz** sowie **Bereich schwärzen** auf dem Tab „Anmerken“.
 
 - Jedes Werkzeug ist ein Umschalter: Klicken Sie, um es zu aktivieren; **es deaktiviert sich, sobald eine Form platziert ist** (für weitere Formen erneut anklicken); ein Klick auf das aktive Werkzeug deaktiviert es ebenfalls.
-- Freihand folgt der Strichstärke; Rechteck/Ellipse/Pfeil werden durch Ziehen aufgezogen; die Farben kommen aus der Zeichnungspalette.
+- Freihand folgt der Strichstärke; Rechteck/Ellipse/Linie/Pfeil werden durch Ziehen aufgezogen; die Farben kommen aus der Zeichnungspalette.
 - Platzierte Formen lassen sich auswählen, löschen, verschieben und (Rechteck/Ellipse) in der Größe ändern.
 - **Schwärzen, der vollständige Ablauf** (um eine Textzeile zu verbergen):
 

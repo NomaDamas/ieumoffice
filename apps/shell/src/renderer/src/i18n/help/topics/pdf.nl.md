@@ -32,10 +32,10 @@ Verwacht gedrag:
 
 ## Tekengereedschappen (Annoteren)
 
-Zes gereedschappen: **inkt, rechthoek, ellips, pijl, notitie**, plus de **zwartmaakvlak** op het tabblad Annoteren.
+Tekengereedschappen: **inkt, rechthoek, ellips, lijn, pijl, notitie**, plus de **zwartmaakvlak** op het tabblad Annoteren.
 
 - Elk gereedschap is een schakelaar: klik om het te activeren; **het schakelt zichzelf uit zodra er een vorm is geplaatst** (klik nogmaals op het gereedschap om door te gaan); klikken op het actieve gereedschap schakelt het ook uit.
-- Inkt volgt de lijndikte; rechthoek, ellips en pijl sleep je uit; de kleuren komen uit het tekenpalet.
+- Inkt volgt de lijndikte; rechthoek, ellips, lijn en pijl sleep je uit; de kleuren komen uit het tekenpalet.
 - Geplaatste vormen kun je selecteren, verwijderen, slepen en (rechthoek en ellips) van grootte veranderen.
 - **Zwart maken, de hele werkstroom** (een tekstregel verbergen):
 

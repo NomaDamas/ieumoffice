@@ -32,10 +32,10 @@ Co očekávat:
 
 ## Nástroje kreslení (Anotace)
 
-Šest nástrojů: **tuš, obdélník, elipsa, šipka, poznámka**, navíc **začerňovací rameček** na kartě Anotace.
+Nástroje: **tuš, obdélník, elipsa, čára, šipka, poznámka**, navíc **začerňovací rameček** na kartě Anotace.
 
 - Každý nástroj je přepínač: kliknutím jej zapnete; **sám se vypne, jakmile je umístěna figura** (chcete-li pokračovat, klikněte na nástroj znovu); kliknutí na již zapnutý nástroj jej rovněž vypne.
-- Tuš sleduje šířku tahu; obdélník, elipsa a šipka se táhnou; barvy pocházejí z kreslicí palety.
+- Tuš sleduje šířku tahu; obdélník, elipsa, čára a šipka se táhnou; barvy pocházejí z kreslicí palety.
 - Umístěné figury lze vybrat, odstranit, přetáhnout a (obdélník a elipsu) změnit velikost.
 - **Začerňování, celý postup** (například skrytí řádku textu):
 
