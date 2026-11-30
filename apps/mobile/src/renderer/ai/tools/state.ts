@@ -23,6 +23,7 @@ import type {
   MobileChatGptStatus,
   MobileClient,
 } from '@genoffice/mobile-bridge/transport'
+import { MOBILE_IMAGE_GENERATION_RELEASED } from './release'
 import type { MobileAiAttachment, MobileAiToolAvailability } from './types'
 
 /** What useMobileAi hands the tools; the getters read its latest state. */
@@ -70,7 +71,7 @@ function normalized(raw: unknown): MobileAiToolSettings | null {
     : []
   return {
     internetTools: r.internetTools === true,
-    imageGeneration: r.imageGeneration === true,
+    imageGeneration: MOBILE_IMAGE_GENERATION_RELEASED && r.imageGeneration === true,
     imageProvider: isImageProvider(r.imageProvider) ? r.imageProvider : null,
     imageModel: typeof r.imageModel === 'string' && r.imageModel.trim() ? r.imageModel : null,
     imageProvidersReady: ready,

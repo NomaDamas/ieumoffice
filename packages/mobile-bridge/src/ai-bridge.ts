@@ -417,6 +417,26 @@ export function setMobileAiToolSettings(
   return invokeMobileCommand(client.transport, 'mobile_ai_set_tool_settings', argsOf(patch))
 }
 
+/** Why an AI answer is reported; Rust refuses anything else. */
+export const MOBILE_AI_REPORT_REASONS = ['offensive', 'harmful', 'sexual', 'other'] as const
+export type MobileAiReportReason = (typeof MOBILE_AI_REPORT_REASONS)[number]
+
+/** A report of one AI answer. `answer` is present only when the person chose to attach it. */
+export interface MobileAiReport {
+  readonly reason: MobileAiReportReason
+  readonly appVersion: string
+  readonly os: string
+  readonly model: string
+  readonly answer?: string
+}
+
+export async function sendMobileAiReport(
+  client: MobileAiCommandClient,
+  report: MobileAiReport,
+): Promise<void> {
+  await invokeMobileCommand(client.transport, 'mobile_ai_report_send', argsOf(report))
+}
+
 export function getMobileAiResultsSize(
   client: MobileAiCommandClient,
 ): Promise<MobileAiResultsSize> {

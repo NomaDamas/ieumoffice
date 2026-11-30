@@ -29,6 +29,9 @@ import {
   type NetStart,
 } from './ai-tools-fake'
 
+// Picture making is left out of 1.0 (tools/release.ts); these tests keep its code working.
+vi.mock('../src/renderer/ai/tools/release', () => ({ MOBILE_IMAGE_GENERATION_RELEASED: true }))
+
 // The shared mobile AI tools (T7.md section 1) over a scripted Rust: web and
 // picture search, reading an address, fetching and making pictures, showing
 // pictures to the chat model, and the attached photos. No network, no key.
