@@ -3,7 +3,7 @@
 // non-modal over a usable grid, and a button press reaching the workbook and
 // its edit journal.
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { MobileLocaleProvider, translateMobile, type MobileStringKey } from '../src/renderer/i18n'
@@ -15,10 +15,15 @@ import type { SheetsGridAccess } from '../src/renderer/editors/sheets/workspace/
 import { useToolbarWorkspaceItems } from '../src/renderer/editors/sheets/toolbar/workspaceSlot'
 import { boot, seed, settle } from './helpers/sheetsToolbarBoot'
 
-const containers: HTMLElement[] = []
+const mounts: Array<{ div: HTMLElement; root: Root }> = []
 
-afterEach(() => {
-  while (containers.length > 0) containers.pop()?.remove()
+afterEach(async () => {
+  await act(async () => {
+    for (const { div, root } of mounts.splice(0)) {
+      root.unmount()
+      div.remove()
+    }
+  })
 })
 
 function fakeHost() {
@@ -98,9 +103,10 @@ function render(props: Parameters<typeof Screen>[0]): HTMLElement {
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
   const div = document.createElement('div')
   document.body.appendChild(div)
-  containers.push(div)
+  const root = createRoot(div)
+  mounts.push({ div, root })
   act(() => {
-    createRoot(div).render(
+    root.render(
       <MobileLocaleProvider lang="en">
         <Screen {...props} />
       </MobileLocaleProvider>,

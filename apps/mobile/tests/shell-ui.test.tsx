@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SUBSCRIPTION_CHATGPT_USAGE_URL } from '@genoffice/ai-provider/browser'
 import type {
@@ -13,24 +13,26 @@ import { EditorShell } from '../src/renderer/shell/EditorShell'
 import { useViewportLayout, windowClassForWidth } from '../src/renderer/shell/useViewportLayout'
 import { SettingsScreen } from '../src/renderer/settings/SettingsScreen'
 
-const containers: HTMLElement[] = []
+const mounts: Array<{ div: HTMLElement; root: Root }> = []
 
 function renderInDom(node: React.ReactNode): HTMLElement {
   const div = document.createElement('div')
   document.body.appendChild(div)
-  containers.push(div)
   const root = createRoot(div)
+  mounts.push({ div, root })
   act(() => {
     root.render(<MobileLocaleProvider lang="ko">{node}</MobileLocaleProvider>)
   })
   return div
 }
 
-afterEach(() => {
-  while (containers.length > 0) {
-    const el = containers.pop()
-    el?.remove()
-  }
+afterEach(async () => {
+  await act(async () => {
+    for (const { div, root } of mounts.splice(0)) {
+      root.unmount()
+      div.remove()
+    }
+  })
 })
 
 const defaultPrefs: MobileAppPrefs = {

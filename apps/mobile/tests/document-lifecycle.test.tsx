@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMobileClient,
@@ -111,7 +111,7 @@ function makeClient() {
   return createMobileClient(transport)
 }
 
-const containers: HTMLElement[] = []
+const mounts: Array<{ div: HTMLElement; root: Root }> = []
 const originalWidth = window.innerWidth
 const settle = () => new Promise((r) => setTimeout(r, 30))
 
@@ -125,16 +125,21 @@ beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
 })
 
-afterEach(() => {
-  while (containers.length > 0) containers.pop()?.remove()
+afterEach(async () => {
+  await act(async () => {
+    for (const { div, root } of mounts.splice(0)) {
+      root.unmount()
+      div.remove()
+    }
+  })
   Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true })
 })
 
 async function renderApp(): Promise<HTMLElement> {
   const div = document.createElement('div')
   document.body.appendChild(div)
-  containers.push(div)
   const root = createRoot(div)
+  mounts.push({ div, root })
   await act(async () => {
     root.render(<MobileApp client={makeClient()} />)
     await settle()
