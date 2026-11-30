@@ -174,10 +174,16 @@ function mergeLineBoxes(boxes: readonly Box[]): Box[] {
     } else lines.push({ lo: box.yMin, hi: box.yMax, minSize: size, boxes: [box] })
   }
   return lines.flatMap((line) => {
+    // Justified text can open a word gap about as wide as a glyph, and a small punctuation
+    // piece must not narrow the limit: allow up to the line's typical (median) text height.
+    const heights = line.boxes.map((b) => b.yMax - b.yMin).sort((p, q) => p - q)
+    const maxGap =
+      (heights[Math.floor((heights.length - 1) / 2)]! + heights[Math.floor(heights.length / 2)]!) /
+      2
     const out: Box[] = []
     for (const box of [...line.boxes].sort((p, q) => p.x1 - q.x1)) {
       const last = out[out.length - 1]
-      if (last && box.x1 - last.x2 <= line.minSize / 2) {
+      if (last && box.x1 - last.x2 <= maxGap) {
         out[out.length - 1] = {
           x1: Math.min(last.x1, box.x1),
           x2: Math.max(last.x2, box.x2),

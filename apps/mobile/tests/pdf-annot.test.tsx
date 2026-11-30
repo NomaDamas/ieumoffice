@@ -332,6 +332,23 @@ describe('text runs', () => {
     // spaces alone mark nothing
     expect(selectionQuads(runs, { run: 0, offset: 5 }, { run: 0, offset: 6 })).toEqual([])
   })
+
+  it('keeps one quad across a justified word gap after small punctuation, but not across columns', () => {
+    // A justified line: "있다" (12pt), a small "." run (9pt tall), an 11pt word gap, "이를" (12pt);
+    // then a second column 60pt away on the same baseline.
+    const line = [
+      { str: '있다', transform: [12, 0, 0, 12, 100, 500], width: 24, height: 12, fontName: 'f' },
+      { str: '.', transform: [9, 0, 0, 9, 124, 500], width: 3, height: 9, fontName: 'f' },
+      { str: '이를', transform: [12, 0, 0, 12, 138, 500], width: 24, height: 12, fontName: 'f' },
+      { str: '다음', transform: [12, 0, 0, 12, 222, 500], width: 24, height: 12, fontName: 'f' },
+    ]
+    const lineRuns = textRunsOf(line, { f: { ascent: 0.8 } })
+    const quads = selectionQuads(lineRuns, { run: 0, offset: 0 }, { run: 2, offset: 2 })
+    expect(quads).toHaveLength(1)
+    expect([quads[0]![0], quads[0]![2]]).toEqual([100, 162])
+    // the column gap (60pt, five times the text height) still splits the marks
+    expect(selectionQuads(lineRuns, { run: 0, offset: 0 }, { run: 3, offset: 2 })).toHaveLength(2)
+  })
 })
 
 // ── markup rules ────────────────────────────────────────────────────────────
