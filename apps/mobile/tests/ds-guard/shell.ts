@@ -50,7 +50,6 @@ export default {
     'shell/shell.css: .mobile-fab-btn box-shadow: var(--shadow-menu)',
     'shell/shell.css: .mobile-fab-mini box-shadow: var(--shadow-menu)',
     'shell/shell.css: .mobile-fab-pill box-shadow: var(--shadow-menu)',
-    'shell/shell.css: .mobile-toast box-shadow: var(--shadow-menu)',
   ],
   selected: [
     "shell/appbar.css: .mobile-quick-fixed-btn[aria-pressed='true'] background: var(--active-bg)",

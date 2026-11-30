@@ -50,7 +50,6 @@ export default {
   layering: [
     'home/frame/homeFrame.css: .home-frame-fab box-shadow: var(--shadow-md)',
     'home/layer/layer.css: .home-run-tip box-shadow: var(--shadow-modal-strong)',
-    'styles/m-home.css: .mobile-filter-pill.active box-shadow: var(--ai-composer-shadow)',
     'styles/m-home.css: .mobile-open-card:hover box-shadow: var(--ai-composer-shadow)',
     'styles/m-home.css: .mobile-quick-card:hover box-shadow: var(--ai-composer-shadow)',
   ],
@@ -59,8 +58,5 @@ export default {
     "home/frame/homeFrame.css: .home-frame-chip[aria-pressed='true'] border-color: var(--border-strong)",
     "home/frame/homeFrame.css: .home-frame-chip[aria-pressed='true'] color: var(--text-primary)",
     "home/frame/homeFrame.css: .home-frame-view-btn[aria-pressed='true'] background: var(--active-bg)",
-    'styles/m-home.css: .mobile-filter-pill.active background: var(--surface)',
-    'styles/m-home.css: .mobile-filter-pill.active box-shadow: var(--ai-composer-shadow)',
-    'styles/m-home.css: .mobile-filter-pill.active color: var(--text-primary)',
   ],
 } satisfies GroupPins

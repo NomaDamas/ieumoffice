@@ -126,14 +126,14 @@
   align-items: center;
   gap: var(--m-space-2);
   max-width: min(calc(100vw - 2 * var(--m-space-4)), 560px);
-  min-height: var(--m-icon-btn);
+  min-height: var(--m-btn-h);
   padding: var(--m-space-2) var(--m-space-2) var(--m-space-2) var(--m-space-4);
   border-radius: var(--m-radius-card);
-  background: var(--color-btn-primary);
-  color: var(--color-btn-primary-text);
+  background: var(--m-primary);
+  color: var(--m-on-primary);
   font-size: var(--m-text-body-s);
   font-weight: 600;
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--m-elev-2);
   z-index: var(--m-z-modal);
 }
 

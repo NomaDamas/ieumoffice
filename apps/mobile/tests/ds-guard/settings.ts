@@ -12,6 +12,6 @@ export default {
     'settings/sections/HomeKindsRows.tsx: IconChevronDown size=18',
     'settings/sections/HomeKindsRows.tsx: IconChevronDown size=18',
   ],
-  layering: ['styles/m-settings.css: .mobile-switch::after box-shadow: var(--shadow-btn-hover)'],
+  layering: [],
   selected: [],
 } satisfies GroupPins
