@@ -7,6 +7,7 @@ import {
   type PageNumberSetting,
   type PageNumberShape,
 } from '../editors/pageNumbers'
+import { Button, ChoiceGroup, SwitchRow } from '../ds'
 import { useMobileLocale, type MobileStringKey } from '../i18n'
 import { Sheet } from './Sheet'
 
@@ -55,58 +56,42 @@ export function PageNumberSheet({ open, onClose, current, onApply }: PageNumberS
     >
       <div className="mobile-choice-sheet">
         <h3 className="mobile-format-group-title">{t('pageNumberPlace')}</h3>
-        <div className="mobile-choice-grid" role="radiogroup" aria-label={t('pageNumberPlace')}>
-          {(Object.keys(PAGE_NUMBER_PLACES) as PageNumberPlace[]).map((place) => (
-            <button
-              key={place}
-              type="button"
-              role="radio"
-              aria-checked={setting.place === place}
-              className="mobile-choice-btn"
-              onClick={() => setSetting((s) => ({ ...s, place }))}
-            >
-              {t(PLACE_LABELS[place])}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup
+          label={t('pageNumberPlace')}
+          value={setting.place}
+          onChange={(place) => setSetting((s) => ({ ...s, place }))}
+          options={(Object.keys(PAGE_NUMBER_PLACES) as PageNumberPlace[]).map((value) => ({
+            value,
+            label: t(PLACE_LABELS[value]),
+          }))}
+        />
         {numbered && (
           <>
             <h3 className="mobile-format-group-title">{t('pageNumberShape')}</h3>
-            <div className="mobile-choice-grid" role="radiogroup" aria-label={t('pageNumberShape')}>
-              {(Object.keys(PAGE_NUMBER_SHAPES) as PageNumberShape[]).map((shape) => (
-                <button
-                  key={shape}
-                  type="button"
-                  role="radio"
-                  aria-checked={setting.shape === shape}
-                  className="mobile-choice-btn"
-                  onClick={() => setSetting((s) => ({ ...s, shape }))}
-                >
-                  {SHAPE_EXAMPLES[shape]}
-                </button>
-              ))}
-            </div>
-            <label className="mobile-set-row">
-              <span className="mobile-set-label">{t('pageNumberDash')}</span>
-              <input
-                type="checkbox"
-                className="mobile-switch"
-                checked={setting.dash}
-                onChange={(event) => setSetting((s) => ({ ...s, dash: event.target.checked }))}
-              />
-            </label>
+            <ChoiceGroup
+              label={t('pageNumberShape')}
+              value={setting.shape}
+              onChange={(shape) => setSetting((s) => ({ ...s, shape }))}
+              options={(Object.keys(PAGE_NUMBER_SHAPES) as PageNumberShape[]).map((value) => ({
+                value,
+                label: SHAPE_EXAMPLES[value],
+              }))}
+            />
+            <SwitchRow
+              title={t('pageNumberDash')}
+              checked={setting.dash}
+              onChange={(dash) => setSetting((s) => ({ ...s, dash }))}
+            />
           </>
         )}
-        <div className="mobile-memo-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-primary"
-            data-testid="hwp-page-number-apply"
-            onClick={() => onApply(setting)}
-          >
-            {t('pageNumberApply')}
-          </button>
-        </div>
+        <Button
+          variant="primary"
+          wide
+          data-testid="hwp-page-number-apply"
+          onClick={() => onApply(setting)}
+        >
+          {t('pageNumberApply')}
+        </Button>
       </div>
     </Sheet>
   )

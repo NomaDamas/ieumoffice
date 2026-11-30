@@ -29,6 +29,13 @@
   pointer-events: none;
 }
 
+/* the page-shaped placeholder fills the width while a document opens */
+.mobile-hwp-loading > .ds-doc-skeleton {
+  flex: 1;
+  align-self: flex-start;
+  min-width: 0;
+}
+
 /* HWP memo sheet */
 .mobile-memo-sheet {
   display: flex;
@@ -84,6 +91,7 @@
 
 .mobile-memo-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--m-space-1);
   padding: 0 var(--m-space-2) var(--m-space-2);
