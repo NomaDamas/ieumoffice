@@ -18,7 +18,6 @@ export default {
     'editors/readers/pptx/PptxWorkspace.tsx: IconReaderSearch size=19',
   ],
   layering: [
-    'editors/readers/pptx/pptxOpening.css: .mobile-pptx-opening-page box-shadow: var(--shadow-sm)',
     'editors/readers/pptx/pptxReader.css: .mobile-pptx-slide box-shadow: var(--shadow-sm)',
   ],
   selected: [
