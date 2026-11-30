@@ -9,7 +9,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { Sheet } from '../../../components/Sheet'
-import { iconPx } from '../../../ds'
+import { FloatingSurface, iconPx } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
@@ -309,6 +309,11 @@ export default function Workspace({
             style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
           />
         )}
+        <FloatingSurface
+          key={editor ? 'editor' : 'flow'}
+          target={editor ? editorHost : flow}
+          active={!showingPages}
+        />
         {Toolbar && editor && editing && <Toolbar handle={editor} pickImage={pickImage} />}
       </div>
       <Sheet

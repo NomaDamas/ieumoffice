@@ -11,7 +11,7 @@ import type { Lang } from '@genoffice/i18n'
 import { PaginationPreview } from '../../../../../../docs/src/renderer/components/PaginationPreview'
 import { HomePageGridIcon } from '../../../components/icons/home'
 import { Sheet } from '../../../components/Sheet'
-import { fitsWidth, iconPx, PageIndicator } from '../../../ds'
+import { fitsWidth, iconPx, PageIndicator, useFloatingReporter } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { DocxParsed } from '../contract'
 import { parseDocxOffThread } from '../read/parseOffThread'
@@ -80,6 +80,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
   const [active, setActive] = useState(0)
   const [thumbs, setThumbs] = useState(false)
   const fit = useRef<() => void>(noop)
+  const floating = useFloatingReporter()
   const reportFit = useRef(onFitChange)
   reportFit.current = onFitChange
   const closeThumbs = useCallback(() => setThumbs(false), [])
@@ -178,6 +179,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     }
     fit.current = () => {
       followingFit = true
+      floating.programScroll()
       const page = currentPage()
       zoom(fitScale)
       scroll.scrollLeft = 0
@@ -195,6 +197,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     }
     const start = (event: TouchEvent) => {
       if (event.touches.length !== 2) return
+      floating.zooming(true)
       const p = points(event)
       pinch = { ...p, scale, ox: scroll.scrollLeft + p.x, oy: scroll.scrollTop + p.y }
     }
@@ -208,10 +211,17 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
       scroll.scrollLeft = (pinch.ox * next) / pinch.scale - p.x
       scroll.scrollTop = (pinch.oy * next) / pinch.scale - p.y
     }
-    const end = () => {
+    const end = (event: TouchEvent) => {
       pinch = null
+      if (event.touches.length < 2) floating.zooming(false)
     }
     refresh()
+    const unwatch = floating.attach(scroll, {
+      selection: 'reported',
+      onDoubleTap: () => {
+        if (!fitsWidth(scale, fitScale)) fit.current()
+      },
+    })
     const observe = new MutationObserver(refresh)
     observe.observe(scroll, { childList: true })
     const size = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
@@ -223,6 +233,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     scroll.addEventListener('touchend', end)
     scroll.addEventListener('touchcancel', end)
     return () => {
+      unwatch()
       fit.current = noop
       cancelAnimationFrame(frame)
       observe.disconnect()
@@ -234,13 +245,14 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
       scroll.removeEventListener('touchend', end)
       scroll.removeEventListener('touchcancel', end)
     }
-  }, [snapshot])
+  }, [snapshot, floating])
 
   const go = (index: number) => {
     const page = sheets[index]
     const scroll = page?.closest<HTMLElement>('.pv-scroll')
     if (!page || !scroll) return
     setActive(index)
+    floating.programScroll()
     scroll.scrollTop += page.getBoundingClientRect().top - scroll.getBoundingClientRect().top
     closeThumbs()
   }
