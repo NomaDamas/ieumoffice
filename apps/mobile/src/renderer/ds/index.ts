@@ -51,6 +51,25 @@ export {
   type FloatingVisibility,
 } from './FloatingRow'
 export {
+  fitsWidth,
+  FLOATING_TUNING,
+  floatingHideReducer,
+  floatingVisibility,
+  INITIAL_FLOATING_HIDE,
+  type FloatingEnvironment,
+  type FloatingHideEvent,
+  type FloatingHideState,
+} from './floatingVisibility'
+export {
+  FloatingFreeze,
+  FloatingVisibilityProvider,
+  useFloatingReporter,
+  useFloatingSurface,
+  type FloatingReporter,
+  type FloatingVisibilityProviderProps,
+} from './FloatingHide'
+export type { FloatingProgress, FloatingSurfaceOptions } from './floatingSurface'
+export {
   floatingRowLayout,
   type FloatingRowDecision,
   type FloatingRowInput,

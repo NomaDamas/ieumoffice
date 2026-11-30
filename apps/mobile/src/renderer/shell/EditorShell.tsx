@@ -2,13 +2,18 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type PointerEvent,
   type ReactNode,
 } from 'react'
 import { AiMark } from '@genoffice/ui'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
-import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import {
+  createTauriMobileTransport,
+  type MobileDocFormat,
+} from '@genoffice/mobile-bridge/transport'
+import { mobileAiRunState, subscribeMobileAiRunState } from '../ai/runState'
 import { useMobileLocale } from '../i18n'
 import { Sheet } from '../components/Sheet'
 import { HomePrintIcon, HomeSharePdfIcon } from '../components/icons/home'
@@ -18,6 +23,7 @@ import {
   EditBarButton,
   FloatingRow,
   FloatingTools,
+  FloatingVisibilityProvider,
   Icon,
   IconButton,
   iconPx,
@@ -62,7 +68,11 @@ import {
 } from '../components/MobileIcons'
 import { useBackLayer } from './backStack'
 import { HeaderTitle } from './HeaderTitle'
+import { useInputAccess } from './useInputAccess'
 import { useViewportLayout } from './useViewportLayout'
+
+/** One client for every editor: useInputAccess reads again whenever it changes. */
+const inputAccessClient = { transport: createTauriMobileTransport() }
 
 export interface EditorQuickActionItem {
   readonly id: string
@@ -301,6 +311,9 @@ export function EditorShell({
 }: EditorShellProps) {
   const { t } = useMobileLocale()
   const { isTablet, keyboardInsetPx } = useViewportLayout()
+  const inputAccess = useInputAccess(inputAccessClient)
+  const aiRun = useSyncExternalStore(subscribeMobileAiRunState, mobileAiRunState, mobileAiRunState)
+  const aiBusy = aiEnabled && aiRun.running
   const stageRef = useRef<HTMLElement | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -694,16 +707,26 @@ export function EditorShell({
           className="mobile-editor-stage"
           data-keyboard-locked={isEdit && keyboardLocked ? 'true' : undefined}
         >
-          <FloatingRow wide={isTablet}>
-            {children}
-            {!isTablet && !isEdit && (
-              <FloatingTools
-                label={t('viewToolsGroup')}
-                items={floatingTools}
-                sizingItems={floatingTools}
-              />
+          <FloatingVisibilityProvider
+            wide={isTablet}
+            editing={isEdit}
+            screenReader={inputAccess.screenReader}
+            hardwareKeyboard={inputAccess.hardwareKeyboard}
+            aiBusy={aiBusy}
+          >
+            {(visibility) => (
+              <FloatingRow wide={isTablet} visibility={visibility}>
+                {children}
+                {!isTablet && !isEdit && (
+                  <FloatingTools
+                    label={t('viewToolsGroup')}
+                    items={floatingTools}
+                    sizingItems={floatingTools}
+                  />
+                )}
+              </FloatingRow>
             )}
-          </FloatingRow>
+          </FloatingVisibilityProvider>
         </section>
 
         {isTablet && aiEnabled && aiOpen && (
