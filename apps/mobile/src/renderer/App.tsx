@@ -28,13 +28,14 @@ import { ToastHost, useToast } from './components/Toast'
 import { UnsavedModal } from './components/UnsavedModal'
 import type { EditorDocument, EditorHost, EditorKind } from './editors/editorKind'
 import { findEditorKind, openableExtensions } from './editors/registry'
+import { homeActErrorKeyOf } from './home/actions'
 import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
 import { receiveIncomingDocument } from './home/incoming'
 import { MobileLocaleProvider, translateMobile } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
-import { SettingsScreen } from './settings/SettingsScreen'
+import { SettingsContent, SettingsScreen } from './settings/SettingsScreen'
 import { BackStackProvider } from './shell/backStack'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
@@ -73,6 +74,10 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   windowClassRef.current = viewport.windowClass
 
   const [screen, setScreen] = useState<ScreenView>('home')
+  // The home's [Settings] tab. 'settings' of ScreenView is the Back screen over an open document.
+  const [settingsTabOpen, setSettingsTabOpen] = useState(false)
+  // The open document was restored in the settings tab: closing it goes back there, once.
+  const returnToSettingsTabRef = useRef(false)
   const [prefs, setPrefs] = useState<MobileAppPrefs>(() => ({
     ...DEFAULT_PREFS,
     lang: detectSystemLang(),
@@ -268,7 +273,11 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const openLoadedSession = useCallback(
     async (
       session: MobileDocSession,
-      options?: { isUntitled?: boolean; recoveryBytesBase64?: string },
+      options?: {
+        isUntitled?: boolean
+        recoveryBytesBase64?: string
+        returnToSettingsTab?: boolean
+      },
     ): Promise<boolean> => {
       const controller = sessionControllerRef.current!
       const discardStaged = () => {
@@ -331,6 +340,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       )
       setNoticeBanner(opened.noticeKey ? translateMobile(langRef.current, opened.noticeKey) : null)
       setScreen('editor')
+      setSettingsTabOpen(false)
+      returnToSettingsTabRef.current = options?.returnToSettingsTab ?? false
       await refreshHomeData()
       return true
     },
@@ -412,6 +423,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     void refreshAiState()
     void refreshHomeData()
     setScreen('settings')
+  }, [refreshAiState, refreshHomeData])
+
+  const openSettingsTab = useCallback(() => {
+    void refreshAiState()
+    void refreshHomeData()
+    setSettingsTabOpen(true)
   }, [refreshAiState, refreshHomeData])
 
   /** What the home's tabs and sheets (T6, T3) may ask of the app. */
@@ -539,9 +556,14 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       setOpenedDoc(null)
       setScreen('home')
       setNoticeBanner(null)
-      await refreshHomeData()
+      if (returnToSettingsTabRef.current) {
+        returnToSettingsTabRef.current = false
+        openSettingsTab()
+      } else {
+        await refreshHomeData()
+      }
     }
-  }, [client, refreshHomeData])
+  }, [client, openSettingsTab, refreshHomeData])
 
   const handleShare = useCallback(async () => {
     const doc = activeDocRef.current
@@ -635,6 +657,44 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     [client],
   )
 
+  /** A backup action that failed; a cancelled file picker says nothing. */
+  const notifyBackupError = (err: unknown) => {
+    const key = homeActErrorKeyOf(err)
+    if (key) showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+  }
+
+  const handleRestoreBackup = async (
+    backupId: string,
+    target: MobileRestoreTarget,
+    returnToSettingsTab: boolean,
+  ) => {
+    try {
+      const res = await client.hwpBackupRestore(backupId, target)
+      await refreshHomeData()
+      if (res.session) {
+        await openLoadedSession(res.session, { isUntitled: false, returnToSettingsTab })
+      }
+    } catch (err) {
+      notifyBackupError(err)
+    }
+  }
+
+  const settingsProps = {
+    prefs,
+    ...ai.settingsProps,
+    backups,
+    onUpdatePrefs: (patch: MobileAppPrefsPatch) => void handleUpdatePrefs(patch),
+    onDeleteBackup: async (backupId: string) => {
+      try {
+        await client.hwpBackupDelete(backupId)
+        await refreshHomeData()
+      } catch (err) {
+        notifyBackupError(err)
+      }
+    },
+    aiSlot: ai.settingsSlot,
+  }
+
   const ActiveWorkspace = openedDoc?.doc.Workspace ?? null
 
   return (
@@ -653,34 +713,29 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
             onRestoreRecovery={(entry) => void handleRestoreRecovery(entry)}
             onDiscardRecovery={(docKey) => void handleDiscardRecovery(docKey)}
             onOpenSettings={openSettingsFromHome}
+            settingsTab={{
+              open: settingsTabOpen,
+              onOpen: openSettingsTab,
+              onClose: () => setSettingsTabOpen(false),
+              render: (goToRecent) => (
+                <SettingsContent
+                  {...settingsProps}
+                  onReplayGuide={goToRecent}
+                  onRestoreBackup={(backupId, target) =>
+                    handleRestoreBackup(backupId, target, true)
+                  }
+                />
+              ),
+            }}
             host={homeHost}
           />
         )}
 
         {screen === 'settings' && (
           <SettingsScreen
-            prefs={prefs}
-            {...ai.settingsProps}
-            backups={backups}
+            {...settingsProps}
             onBack={() => setScreen(activeDoc ? 'editor' : 'home')}
-            onUpdatePrefs={(patch) => void handleUpdatePrefs(patch)}
-            onRestoreBackup={async (backupId, target: MobileRestoreTarget) => {
-              try {
-                const res = await client.hwpBackupRestore(backupId, target)
-                await refreshHomeData()
-                if (res.session) {
-                  await openLoadedSession(res.session, { isUntitled: false })
-                }
-              } catch (err) {
-                if (!documentOpenErrorKey(err)) throw err
-                notifyNotOpenable(err)
-              }
-            }}
-            onDeleteBackup={async (backupId) => {
-              await client.hwpBackupDelete(backupId)
-              await refreshHomeData()
-            }}
-            aiSlot={ai.settingsSlot}
+            onRestoreBackup={(backupId, target) => handleRestoreBackup(backupId, target, false)}
           />
         )}
 
@@ -735,7 +790,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           docTitle={unsavedPromptDoc ?? ''}
           onChoice={resolveUnsavedChoice}
         />
-        <HomeAppLayer host={homeHost} screen={screen} activeDoc={activeDoc} mode={mode} />
+        <HomeAppLayer
+          host={homeHost}
+          screen={screen}
+          settingsTabOpen={settingsTabOpen}
+          activeDoc={activeDoc}
+          mode={mode}
+        />
         <ToastHost toast={toast} onDismiss={dismissToast} />
       </BackStackProvider>
     </MobileLocaleProvider>

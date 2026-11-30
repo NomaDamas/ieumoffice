@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const ko = {
+  homeSetGeneralTitle: '일반',
   homeSetEditorsTitle: '편집기',
   homeSetEditorsHint: '끈 편집기는 새 문서 목록에서 빠집니다. 모두 끄면 모두 켜진 것으로 봅니다.',
   homeSetEditorHwp: '한글',

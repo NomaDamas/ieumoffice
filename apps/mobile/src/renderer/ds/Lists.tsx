@@ -80,6 +80,8 @@ export interface ListRowProps {
   readonly current?: boolean
   readonly danger?: boolean
   readonly disabled?: boolean
+  /** What pressing the row opens, spoken with its name. */
+  readonly hasPopup?: 'dialog' | 'menu'
   /** `settings` draws the `mobile-set-row` look so the row can sit in a SettingsGroup card. */
   readonly variant?: 'list' | 'settings'
   readonly testId?: string
@@ -96,6 +98,7 @@ export function ListRow({
   current,
   danger,
   disabled,
+  hasPopup,
   variant = 'list',
   testId,
 }: ListRowProps) {
@@ -131,6 +134,7 @@ export function ListRow({
       disabled={disabled}
       aria-pressed={selected === undefined ? undefined : selected}
       aria-current={current || undefined}
+      aria-haspopup={hasPopup}
       data-testid={testId}
     >
       {body}

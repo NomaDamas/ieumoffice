@@ -11,6 +11,7 @@ import {
   HomeActTrashIcon,
 } from '../../components/icons/home'
 import { IconShare } from '../../components/MobileIcons'
+import { iconPx } from '../../ds'
 import type { MobileStringKey } from '../../i18n'
 import type { HomeBulkAction, HomeRowAction } from './types'
 
@@ -44,7 +45,8 @@ export function actionLabelKey(action: AnyAction, onBar = false): MobileStringKe
   }
 }
 
-export function actionIcon(action: AnyAction, size: number): ReactNode {
+export function actionIcon(action: AnyAction): ReactNode {
+  const size = iconPx('m')
   switch (action) {
     case 'select':
       return <HomeActSelectIcon size={size} />

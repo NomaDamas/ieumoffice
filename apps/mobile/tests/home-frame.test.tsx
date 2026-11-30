@@ -337,7 +337,7 @@ describe('new-document cards', () => {
     const fake = fakeHost()
     const props = await renderHome({ host: fake.host })
     expect(testIds('home-new-').slice(0, 2)).toEqual(['home-new-hwp-btn', 'home-new-docx-btn'])
-    expect(byTestId('home-new-docx-btn')?.textContent).toContain('새 Word(.docx)')
+    expect(byTestId('home-new-docx-btn')?.textContent).toBe('새 Word.docx')
     click(byTestId('home-new-docx-btn'))
     expect(props.onCreateNew).toHaveBeenCalledWith('docx')
     click(byTestId('home-fab'))
@@ -346,7 +346,7 @@ describe('new-document cards', () => {
         .filter((id) => id !== 'home-create-sheet')
         .slice(0, 2),
     ).toEqual(['home-create-hwp', 'home-create-docx'])
-    expect(byTestId('home-create-docx')?.textContent).toBe('새 Word(.docx)')
+    expect(byTestId('home-create-docx')?.textContent).toBe('새 Word.docx')
     click(byTestId('home-create-docx'))
     expect(props.onCreateNew).toHaveBeenCalledTimes(2)
     expect(props.onCreateNew).toHaveBeenLastCalledWith('docx')

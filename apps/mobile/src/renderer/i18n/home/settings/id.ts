@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const id = {
+  homeSetGeneralTitle: 'Umum',
   homeSetEditorsTitle: 'Editor',
   homeSetEditorsHint:
     'Editor yang dimatikan tidak muncul di daftar dokumen baru. Jika semua dimatikan, semuanya dianggap menyala.',

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { IconClose, IconMore } from '../../components/MobileIcons'
+import { EditBar, IconButton, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { usePdfToolsLink } from '../pdfToolsLink'
 import { PDF_TOOLS_ID, useHomePrefs } from '../prefsStore'
@@ -20,16 +21,12 @@ export function HomeSelectionHeader({ count, onClose }: HomeSelectionHeaderProps
   const { t } = useMobileLocale()
   return (
     <div className="home-act-selection-header" data-testid="home-act-selection-header">
-      <button
-        type="button"
-        className="mobile-icon-btn"
+      <IconButton
+        label={t('homeActCloseSelection')}
+        icon={<IconClose size={iconPx('m')} />}
         data-testid="home-act-selection-close"
-        aria-label={t('homeActCloseSelection')}
-        title={t('homeActCloseSelection')}
         onClick={onClose}
-      >
-        <IconClose size={20} />
-      </button>
+      />
       <span className="home-act-selection-count" role="status" aria-live="polite">
         {t('homeActSelectedCount', { count })}
       </span>
@@ -60,38 +57,37 @@ export function HomeSelectionBar({ listKind, items, onAction }: HomeSelectionBar
 
   return (
     <>
-      <div
-        className="home-act-bar"
-        role="toolbar"
-        aria-label={t('homeActBarLabel')}
-        data-testid="home-act-bar"
-      >
-        {layout.bar.map((action) => (
-          <button
-            key={action}
-            type="button"
-            className="home-act-bar-btn"
-            data-testid={`home-act-bar-${action}`}
-            disabled={items.length === 0}
-            onClick={() => onAction(action)}
-          >
-            {actionIcon(action, 20)}
-            <span>{t(actionLabelKey(action, true))}</span>
-          </button>
-        ))}
-        {layout.more.length > 0 && (
-          <button
-            type="button"
-            className="home-act-bar-btn"
-            data-testid="home-act-bar-more"
-            aria-haspopup="dialog"
-            disabled={items.length === 0}
-            onClick={() => setMoreOpen(true)}
-          >
-            <IconMore size={20} />
-            <span>{t('homeActMore')}</span>
-          </button>
-        )}
+      <div className="home-act-bar">
+        <EditBar
+          label={t('homeActBarLabel')}
+          testId="home-act-bar"
+          items={[
+            ...layout.bar.map((action) => ({
+              id: action,
+              label: t(actionLabelKey(action, true)),
+              icon: actionIcon(action),
+              showLabel: true,
+              disabled: items.length === 0,
+              testId: `home-act-bar-${action}`,
+              onPress: () => onAction(action),
+            })),
+            ...(layout.more.length > 0
+              ? [
+                  {
+                    id: 'more',
+                    kind: 'disclosure' as const,
+                    expanded: moreOpen,
+                    label: t('homeActMore'),
+                    icon: <IconMore size={iconPx('m')} />,
+                    showLabel: true,
+                    disabled: items.length === 0,
+                    testId: 'home-act-bar-more',
+                    onPress: () => setMoreOpen(true),
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
       <Sheet
         open={moreOpen}
@@ -116,7 +112,7 @@ export function HomeSelectionBar({ listKind, items, onAction }: HomeSelectionBar
                 onAction(action)
               }}
             >
-              {actionIcon(action, 19)}
+              {actionIcon(action)}
               <span>{t(actionLabelKey(action))}</span>
             </button>
           ))}

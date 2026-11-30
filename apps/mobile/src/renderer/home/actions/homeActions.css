@@ -8,7 +8,7 @@
 .home-act-row-line {
   display: flex;
   align-items: center;
-  padding-right: var(--m-space-1);
+  padding-inline-end: var(--m-space-1);
 }
 
 .home-act-row-btn {
@@ -20,7 +20,8 @@
 }
 
 .home-act-row[data-selected='true'] {
-  background: var(--active-bg);
+  background: var(--m-selected-bg);
+  color: var(--m-selected-fg);
 }
 
 .home-act-row-check {
@@ -64,43 +65,28 @@
   color: var(--text-primary);
 }
 
-.home-act-bar {
-  display: flex;
+/* The selection bar: a few actions side by side, the words under the icons. */
+.home-act-bar .ds-edit-bar-scroll {
   align-items: stretch;
-  justify-content: space-around;
-  gap: var(--m-space-1);
-  min-height: var(--m-toolbar-h);
-  padding: var(--m-space-1) var(--m-space-2) calc(var(--m-space-1) + var(--m-safe-bottom));
-  background: var(--m-surface-raised);
-  border-top: 1px solid var(--border-subtle);
 }
 
-.home-act-bar-btn {
-  flex: 1;
-  min-width: var(--m-hit);
-  min-height: var(--m-hit);
-  display: inline-flex;
+.home-act-bar .ds-edit-bar-btn-text {
+  flex: 1 1 auto;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
   gap: var(--m-space-half);
+  min-width: min-content;
+  max-width: none;
+  height: auto;
+  min-height: var(--m-hit);
   padding: var(--m-space-1);
-  border: 0;
-  border-radius: var(--m-radius-control);
-  background: transparent;
-  color: var(--text-primary);
   font-size: var(--m-text-caption);
   font-weight: 600;
-  cursor: pointer;
+  line-height: var(--m-line-tight);
+  white-space: normal;
 }
 
-.home-act-bar-btn:hover {
-  background: var(--bg-hover-subtle);
-}
-
-.home-act-bar-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+.home-act-bar .ds-edit-bar-label {
+  min-width: calc(var(--m-hit) - 2 * var(--m-space-1));
 }
 
 .home-act-form {
@@ -143,12 +129,6 @@
   justify-content: space-between;
 }
 
-.home-act-btn-danger {
-  background: var(--danger-bg);
-  color: var(--danger);
-  border-color: var(--danger-border);
-}
-
 .home-act-group-row {
   display: flex;
   align-items: center;
@@ -158,6 +138,12 @@
 .home-act-group-row > .mobile-menu-row-btn {
   flex: 1;
   min-width: 0;
+}
+
+/* the group the files are in: the row fill of a chosen row, and the check mark */
+.home-act-group-btn[aria-current='true'] {
+  background: var(--m-selected-bg);
+  color: var(--m-selected-fg);
 }
 
 .home-act-group-edit {

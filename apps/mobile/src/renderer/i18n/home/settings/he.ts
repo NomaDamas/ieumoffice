@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const he = {
+  homeSetGeneralTitle: 'כללי',
   homeSetEditorsTitle: 'עורכים',
   homeSetEditorsHint:
     'עורכים כבויים לא מופיעים ברשימת המסמכים החדשים. כיבוי של כולם נחשב כהפעלה של כולם.',
