@@ -1243,10 +1243,14 @@ describe('the table/cell properties dialog on a cell block', () => {
       '',
     ].join('\n')
     const patched = applyPatch('studio-hancom-cell-props-block', source)
-    expect(patched).toContain(`import { hancomBlockCellProps } from '${HANCOM_KEYS_MODULE}';`)
     expect(patched).toContain(
-      '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);\n' +
-        '      hancomBlockCellProps(this, newCellProps);\n' +
+      `import { hancomBlockCellProps, keepUntouchedLengths } from '${HANCOM_KEYS_MODULE}';`,
+    )
+    expect(patched).toContain(
+      '      hancomBlockCellProps(this, newCellProps);\n' +
+        '      keepUntouchedLengths(newCellProps, this.cellProps);\n' +
+        '      keepUntouchedLengths(newTableProps, this.tableProps);\n' +
+        '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);\n' +
         '      this.wasm.setTableProperties(',
     )
     // after the border/fill patch, which rewrites the lines just above
