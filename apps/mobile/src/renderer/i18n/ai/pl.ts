@@ -49,6 +49,10 @@ export const pl = {
   aiPhotoUnreadable: 'Nie udało się odczytać zdjęcia. Wybierz inne.',
   aiEnabledHint:
     'Po włączeniu pojawią się przyciski AI, które pomagają edytować i streszczać dokumenty. Do korzystania z nich potrzebne jest połączenie z AI.',
+  aiConsentTitle: 'Włączyć AI?',
+  aiConsentBody:
+    'Gdy prosisz o coś AI, wpisany tekst, rozmowa, treść dokumentu i dołączone zdjęcia są wysyłane do dostawcy AI połączonego w ustawieniach (np. OpenAI, Anthropic, Google lub OpenRouter) albo na podany przez Ciebie serwer. Gdy narzędzia internetowe AI są włączone, zapytania wyszukiwania trafiają do Parallel i DuckDuckGo. Dostawcy bezpłatnych połączeń mogą wykorzystywać otrzymane treści do ulepszania swojej AI. Możesz to wyłączyć w każdej chwili.',
+  aiConsentConfirm: 'Zgadzam się i włączam',
   aiStopOffTitle: 'AI wciąż pracuje',
   aiStopOffBody:
     'Zatrzymać i wyłączyć AI? Bieżąca odpowiedź zostanie przerwana, a oczekujące prośby usunięte.',
