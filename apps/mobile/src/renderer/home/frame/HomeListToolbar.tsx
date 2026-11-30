@@ -4,6 +4,7 @@ import {
   HomeFrameSortAscIcon,
   HomeFrameSortDescIcon,
 } from '../../components/icons/home'
+import { Button, IconButton, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import {
   updateHomeListPrefs,
@@ -64,46 +65,44 @@ export function HomeListToolbar(props: HomeListToolbarProps) {
       data-testid="home-list-toolbar"
     >
       <div className="home-frame-list-bar-sort">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           className="home-frame-sort-btn"
           data-testid="home-sort-field-btn"
           aria-label={`${t('homeListSortLabel')}: ${fieldLabel}`}
           onClick={toggleField}
         >
-          <span>{fieldLabel}</span>
-        </button>
-        <button
-          type="button"
-          className="home-frame-sort-dir-btn"
+          {fieldLabel}
+        </Button>
+        {/* not a toggle: its name is the direction in use */}
+        <IconButton
+          className="home-frame-list-bar-icon"
+          label={dirLabel}
+          icon={
+            sortDir === 'desc' ? (
+              <HomeFrameSortDescIcon size={iconPx('m')} />
+            ) : (
+              <HomeFrameSortAscIcon size={iconPx('m')} />
+            )
+          }
           data-testid="home-sort-dir-btn"
-          aria-label={dirLabel}
-          title={dirLabel}
-          aria-pressed={sortDir === 'asc'}
           onClick={toggleDir}
-        >
-          {sortDir === 'desc' ? (
-            <HomeFrameSortDescIcon size={16} />
-          ) : (
-            <HomeFrameSortAscIcon size={16} />
-          )}
-        </button>
+        />
       </div>
-      <button
-        type="button"
-        className="home-frame-view-btn"
+      <IconButton
+        className="home-frame-list-bar-icon"
+        label={nextViewLabel}
+        pressed={viewMode === 'grid'}
+        icon={
+          viewMode === 'list' ? (
+            <HomeFrameGridViewIcon size={iconPx('m')} />
+          ) : (
+            <HomeFrameListViewIcon size={iconPx('m')} />
+          )
+        }
         data-testid="home-view-mode-btn"
-        aria-label={nextViewLabel}
-        title={nextViewLabel}
-        aria-pressed={viewMode === 'grid'}
         onClick={toggleView}
-      >
-        {viewMode === 'list' ? (
-          <HomeFrameGridViewIcon size={20} />
-        ) : (
-          <HomeFrameListViewIcon size={20} />
-        )}
-      </button>
+      />
     </div>
   )
 }

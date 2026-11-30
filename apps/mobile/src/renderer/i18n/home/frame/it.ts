@@ -11,13 +11,14 @@ export const it = {
   homeListChips: "Filtra l'elenco",
   homeListFamilyHwp: 'HWP',
   homeListFamilyMd: 'Markdown',
-  homeListFavoritesEmpty:
-    'Nessun preferito per ora. Usa il menu [⋯] di un file per aggiungerlo ai preferiti.',
+  homeListFavoritesEmpty: 'Nessun preferito per ora.',
+  homeListFavoritesEmptyHow: 'Usa il menu [⋯] di un file per aggiungerlo ai preferiti.',
   homeListGroupEmpty: 'Nessun file in questo gruppo per ora.',
   homeListFavoriteLost:
     'Impossibile aprire questo file. Potrebbe essere stato spostato o eliminato.',
   homeNewKind: 'Nuovo {name}',
   homeNewNameWord: 'Word',
+  homeNewNamePdf: 'PDF',
   homeEmptyText: 'Non hai ancora aperto nessun documento.',
   homeEmptyCreate: 'Crea nuovo',
   homeCreateFab: 'Crea nuovo',

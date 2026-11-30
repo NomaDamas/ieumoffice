@@ -10,12 +10,6 @@
   gap: var(--m-space-3);
 }
 
-.mobile-home-create-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--m-space-3);
-}
-
 .mobile-quick-card {
   display: flex;
   flex-direction: column;
@@ -28,13 +22,12 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-primary);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
 .mobile-quick-card:hover {
   border-color: var(--border-hover);
-  box-shadow: var(--ai-composer-shadow);
 }
 
 .mobile-quick-card-text {
@@ -72,13 +65,12 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-primary);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
 .mobile-open-card:hover {
   border-color: var(--border-hover);
-  box-shadow: var(--ai-composer-shadow);
 }
 
 .mobile-quick-folder {
@@ -220,7 +212,7 @@
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -269,11 +261,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--m-space-3);
-}
-
-.mobile-backup-item + .mobile-backup-item {
-  padding-top: var(--m-space-3);
-  border-top: 1px solid var(--border-subtle);
 }
 
 .mobile-list-row {

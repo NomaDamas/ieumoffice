@@ -104,6 +104,21 @@
   padding-left: var(--m-space-6);
 }
 
+/* Wide windows: one column of --m-content-max. The padding makes it, so the page still scrolls
+   from its edges. */
+:root[data-window='expanded'] .home-frame[data-layout='rail'] .home-frame-header,
+:root[data-window='expanded'] .home-frame[data-layout='rail'] .home-frame-body,
+:root[data-window='expanded'] .home-frame[data-layout='rail'] .home-frame-panel,
+:root[data-window='large'] .home-frame[data-layout='rail'] .home-frame-header,
+:root[data-window='large'] .home-frame[data-layout='rail'] .home-frame-body,
+:root[data-window='large'] .home-frame[data-layout='rail'] .home-frame-panel {
+  padding-left: max(var(--m-space-6), calc((100% - var(--m-content-max)) / 2));
+  padding-right: max(
+    calc(var(--m-space-6) + var(--m-safe-right)),
+    calc((100% - var(--m-content-max)) / 2)
+  );
+}
+
 /* ── Tabs (compact) and rail (medium and up) ── */
 
 .home-frame-tabs {
@@ -169,16 +184,16 @@
   transition: background var(--m-motion-fast) var(--m-ease-standard);
 }
 
-.home-frame-tab[data-active='true'] {
-  color: var(--m-accent);
+.home-frame-tab[aria-current='page'] {
+  color: var(--m-current);
 }
 
-.home-frame-tab[data-active='true'] .home-frame-tab-icon {
-  background: var(--active-bg);
+.home-frame-tab[aria-current='page'] .home-frame-tab-icon {
+  background: var(--m-selected-bg);
 }
 
-.home-frame-tab[data-active='true'] .home-frame-tab-label {
-  color: var(--text-primary);
+.home-frame-tab[aria-current='page'] .home-frame-tab-label {
+  color: var(--m-selected-fg);
   font-weight: 700;
 }
 
@@ -217,6 +232,17 @@
 .home-frame-card {
   min-height: 104px;
   gap: var(--m-space-3);
+}
+
+/* The capped column of wide windows holds six cards side by side. */
+:root[data-window='expanded'] .home-frame-card-row,
+:root[data-window='large'] .home-frame-card-row {
+  grid-auto-columns: minmax(calc(var(--m-hit) * 2.25), 1fr);
+}
+
+:root[data-window='expanded'] .home-frame-card,
+:root[data-window='large'] .home-frame-card {
+  padding: var(--m-space-3);
 }
 
 /* ── Filter chips ── */
@@ -264,36 +290,14 @@
   transform: translate(-50%, -50%);
 }
 
-.home-frame-chip[aria-pressed='true'] {
-  background: var(--active-bg);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.home-frame-list-empty {
-  padding: var(--m-space-4) var(--m-space-1);
-}
-
 /* ── Empty state ── */
 
-.home-frame-empty {
-  width: 100%;
-  max-width: 100%;
-  gap: var(--m-space-2);
-  padding: var(--m-space-5) var(--m-space-4);
-}
-
-.home-frame-empty-actions {
-  width: 100%;
-  max-width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--m-space-2);
-}
-
 /* Allow empty-state action labels to wrap cleanly at 2.0x system font scale without overflowing. */
-.home-frame-empty-actions .mobile-touch-btn {
+.home-frame .ds-empty-actions {
+  width: 100%;
+}
+
+.home-frame .ds-empty-actions .ds-btn {
   max-width: 100%;
   height: auto;
   min-height: var(--m-hit);
@@ -304,7 +308,7 @@
   overflow-wrap: anywhere;
 }
 
-.home-frame-empty-actions .mobile-touch-btn svg {
+.home-frame .ds-empty-actions .ds-btn-icon {
   flex-shrink: 0;
 }
 
@@ -322,9 +326,9 @@
   height: var(--m-fab-size);
   border: 0;
   border-radius: var(--m-radius-card);
-  background: var(--color-btn-primary);
-  color: var(--color-btn-primary-text);
-  box-shadow: var(--shadow-md);
+  background: var(--m-primary);
+  color: var(--m-on-primary);
+  box-shadow: var(--m-elev-1);
   cursor: pointer;
 }
 
@@ -398,6 +402,10 @@
   overflow-wrap: anywhere;
 }
 
+.home-frame-create-tile .mobile-quick-card-sub {
+  font-weight: 400;
+}
+
 .home-frame-create-secondary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
@@ -456,35 +464,18 @@
   gap: var(--m-space-1);
 }
 
-.home-frame-sort-btn,
-.home-frame-sort-dir-btn,
-.home-frame-view-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--m-space-1);
-  min-height: var(--m-hit);
-  min-width: var(--m-hit);
+.home-frame-sort-btn {
   padding: 0 var(--m-space-2);
-  border: 0;
-  border-radius: var(--m-radius-control);
-  background: transparent;
+}
+
+.home-frame-list-bar-icon {
   color: var(--text-secondary);
-  font-size: var(--m-text-body-s);
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .home-frame-sort-btn:hover,
-.home-frame-sort-dir-btn:hover,
-.home-frame-view-btn:hover {
+.home-frame-list-bar-icon:hover {
   background: var(--bg-hover-subtle);
   color: var(--text-primary);
-}
-
-.home-frame-view-btn[aria-pressed='true'] {
-  color: var(--m-accent);
-  background: var(--active-bg);
 }
 
 /* ── Card grid view mode for recent, favorites, and folder entries ── */

@@ -1,18 +1,24 @@
 import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
 import { DocTypeIcon, IconChevronRight, IconFolderOpen } from '../../components/MobileIcons'
+import { iconPx } from '../../ds'
 import { openableExtensions } from '../../editors/registry'
-import { useMobileLocale } from '../../i18n'
+import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { cardLabel, type HomeCardItem } from '../../settings/sections/homeSettingsModel'
 import { cardFormat } from './frameModel'
 import './homeFrame.css'
 
 type Translate = ReturnType<typeof useMobileLocale>['t']
 
+/** Cards whose editor's name does not name a document ("Word (.docx)", "PDF editor"). */
+const DOCUMENT_NAMES: Readonly<Record<string, MobileStringKey>> = {
+  docx: 'homeNewNameWord',
+  pdf: 'homeNewNamePdf',
+}
+
 /** The one naming of cards and create tiles: "New HWP", "New Word". The extension is its own line. */
 export function homeCardTitle(item: HomeCardItem, t: Translate): string {
-  // Word's name in the settings lists carries its extension
-  const name = item.id === 'docx' ? t('homeNewNameWord') : cardLabel(item, t)
-  return t('homeNewKind', { name })
+  const nameKey = DOCUMENT_NAMES[item.id]
+  return t('homeNewKind', { name: nameKey ? t(nameKey) : cardLabel(item, t) })
 }
 
 /** The ".hwp · .hwpx · .md …" line of the "Open file" card, from the registry. */
@@ -67,13 +73,13 @@ export function HomeCards({ cards, hwpFormat, onCreate, onOpenFile }: HomeCardsP
         data-testid="home-open-file-btn"
       >
         <span className="mobile-quick-folder" aria-hidden="true">
-          <IconFolderOpen size={19} />
+          <IconFolderOpen size={iconPx('m')} />
         </span>
         <span className="mobile-open-card-text">
           <span className="mobile-quick-card-title">{t('openFile')}</span>
           <span className="mobile-quick-card-sub">{openableExtensionsLine()}</span>
         </span>
-        <IconChevronRight size={18} className="mobile-chevron" />
+        <IconChevronRight size={iconPx('s')} className="mobile-chevron" />
       </button>
     </section>
   )

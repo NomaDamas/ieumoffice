@@ -1,6 +1,9 @@
 // BASE2-11: the [Settings] tab inside the home, one naming for new documents, and the width and
 // part rules of the home and settings screens.
 import { act, type ReactNode } from 'react'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createRoot, type Root } from 'react-dom/client'
 import { LANGS, type Params } from '@genoffice/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +25,12 @@ import { translateMobile } from '../src/renderer/i18n'
 import { homeCardItemsOf } from '../src/renderer/settings/sections/homeSettingsModel'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const here = dirname(fileURLToPath(import.meta.url))
+const css = (path: string): string =>
+  readFileSync(resolve(here, '../src/renderer', path), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
 
 type Call = { command: string; args?: Record<string, unknown> }
 
@@ -417,6 +426,25 @@ describe('names of new documents', () => {
     }
   })
 
+  it('name the document, not its editor', () => {
+    const items = homeCardItemsOf(EDITOR_KINDS)
+    const name = (lang: 'ko' | 'en', id: string) =>
+      homeCardTitle(
+        items.find((item) => item.id === id) ?? items[0],
+        (key: Parameters<typeof translateMobile>[1], params?: Params) =>
+          translateMobile(lang, key, params),
+      )
+    expect(['hwp', 'docx', 'md', 'xlsx', 'html', 'pdf'].map((id) => name('ko', id))).toEqual([
+      '새 한글',
+      '새 Word',
+      '새 마크다운',
+      '새 엑셀',
+      '새 HTML',
+      '새 PDF',
+    ])
+    expect(name('en', 'pdf')).toBe('New PDF')
+  })
+
   it('are the same on the cards and in the create sheet', async () => {
     await renderApp()
     const card = byTestId('home-new-md-btn')?.textContent
@@ -427,5 +455,50 @@ describe('names of new documents', () => {
         byTestId(`home-new-${id}-btn`)?.textContent,
       )
     }
+  })
+})
+
+describe('parts and widths', () => {
+  it('gives every settings card a heading outside it, the first one too', async () => {
+    await renderApp()
+    await click(byTestId('home-tab-settings'))
+    const cards = [...document.body.querySelectorAll('.mobile-set-card')]
+    expect(cards.length).toBeGreaterThanOrEqual(5)
+    for (const card of cards) {
+      expect(card.previousElementSibling?.matches('h2.mobile-section-heading')).toBe(true)
+    }
+    expect(cards[0].previousElementSibling?.textContent).toBe(tr('homeSetGeneralTitle'))
+  })
+
+  it('draws the empty lists as the one empty state', async () => {
+    await renderApp()
+    for (const open of [
+      () => null,
+      () => click(byTestId('home-chip-favorites')),
+      () => click(byTestId('home-tab-folders')),
+    ]) {
+      await open()
+      const state = document.body.querySelector('.mobile-empty-state')
+      expect(state?.querySelector('h2.ds-empty-title')?.textContent).toBeTruthy()
+      expect(state?.querySelector('.mobile-empty-icon svg')?.getAttribute('width')).toBe('32')
+    }
+  })
+
+  it('caps the home, folders, tools and settings at the content width from 840px up', () => {
+    const rules = [
+      ...css('home/frame/homeFrame.css').matchAll(/([^{}]+)\{([^{}]*--m-content-max[^{}]*)\}/g),
+      ...css('styles/m-settings.css').matchAll(/([^{}]+)\{([^{}]*--m-content-max[^{}]*)\}/g),
+    ]
+    for (const target of ['.home-frame-body', '.home-frame-panel', '.mobile-settings-body']) {
+      for (const size of ['expanded', 'large']) {
+        const rule = rules.find(([, selector]) =>
+          selector
+            .split(',')
+            .some((part) => part.includes(`data-window='${size}'`) && part.includes(target)),
+        )
+        expect(rule?.[2], `${size} ${target}`).toMatch(/padding-left:.*padding-right:/s)
+      }
+    }
+    for (const [, selector] of rules) expect(selector).not.toMatch(/compact|medium/)
   })
 })

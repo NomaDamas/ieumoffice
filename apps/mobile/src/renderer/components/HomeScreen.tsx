@@ -6,6 +6,7 @@ import {
   type RecentDocEntry,
   type RecoveryEntry,
 } from '@genoffice/mobile-bridge/transport'
+import { Button, EmptyState, IconButton, iconPx } from '../ds'
 import { EDITOR_KINDS } from '../editors/registry'
 import {
   favoriteFileItem,
@@ -49,6 +50,7 @@ import { ensureLoaded, PDF_TOOLS_ID, useHomePrefs } from '../home/prefsStore'
 import { useMobileLocale } from '../i18n'
 import { useBackLayer } from '../shell/backStack'
 import { useViewportLayout } from '../shell/useViewportLayout'
+import { HomeActGroupIcon, HomeActStarIcon } from './icons/home'
 import { DocTypeIcon, IconSettings, IeumAppIcon } from './MobileIcons'
 
 const NO_ITEMS: readonly HomeFileItem[] = []
@@ -308,20 +310,12 @@ export function HomeScreen({
                   </div>
                 </div>
                 <div className="mobile-row-actions">
-                  <button
-                    type="button"
-                    className="mobile-touch-btn mobile-btn-primary"
-                    onClick={() => onRestoreRecovery(entry)}
-                  >
+                  <Button variant="primary" onClick={() => onRestoreRecovery(entry)}>
                     {t('recoveryRestore')}
-                  </button>
-                  <button
-                    type="button"
-                    className="mobile-touch-btn mobile-btn-ghost"
-                    onClick={() => onDiscardRecovery(entry.docKey)}
-                  >
+                  </Button>
+                  <Button variant="ghost" onClick={() => onDiscardRecovery(entry.docKey)}>
                     {t('recoveryDiscard')}
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -349,9 +343,18 @@ export function HomeScreen({
         {!showFavorites && recent.length === 0 ? (
           <HomeEmpty onOpenFile={onOpenFile} onCreate={() => setCreateOpen(true)} />
         ) : items.length === 0 ? (
-          <p className="mobile-muted home-frame-list-empty" data-testid="home-list-empty">
-            {chip.kind === 'group' ? t('homeListGroupEmpty') : t('homeListFavoritesEmpty')}
-          </p>
+          <EmptyState
+            testId="home-list-empty"
+            icon={
+              chip.kind === 'group' ? (
+                <HomeActGroupIcon size={iconPx('xl')} />
+              ) : (
+                <HomeActStarIcon size={iconPx('xl')} />
+              )
+            }
+            title={chip.kind === 'group' ? t('homeListGroupEmpty') : t('homeListFavoritesEmpty')}
+            body={chip.kind === 'group' ? undefined : t('homeListFavoritesEmptyHow')}
+          />
         ) : (
           <ul
             className="mobile-doc-list"
@@ -381,20 +384,10 @@ export function HomeScreen({
                       >
                         <p className="mobile-alert-text">{t('recentPermissionExpired')}</p>
                         <div className="mobile-row-actions">
-                          <button
-                            type="button"
-                            className="mobile-touch-btn mobile-btn-secondary"
-                            onClick={onOpenFile}
-                          >
-                            {t('repickFile')}
-                          </button>
-                          <button
-                            type="button"
-                            className="mobile-touch-btn mobile-btn-ghost"
-                            onClick={() => onRemoveRecent(entry.id)}
-                          >
+                          <Button onClick={onOpenFile}>{t('repickFile')}</Button>
+                          <Button variant="ghost" onClick={() => onRemoveRecent(entry.id)}>
                             {t('removeFromRecent')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ) : undefined
@@ -443,16 +436,12 @@ export function HomeScreen({
               <h1 className="mobile-appbar-title">{t('appTitle')}</h1>
             </div>
             {tabs.length === 0 && (
-              <button
-                type="button"
-                className="mobile-icon-btn"
+              <IconButton
+                label={t('settings')}
+                icon={<IconSettings size={iconPx('m')} />}
                 onClick={onOpenSettings}
-                aria-label={t('settings')}
-                title={t('settings')}
                 data-testid="home-settings-btn"
-              >
-                <IconSettings size={21} />
-              </button>
+              />
             )}
           </header>
         )}

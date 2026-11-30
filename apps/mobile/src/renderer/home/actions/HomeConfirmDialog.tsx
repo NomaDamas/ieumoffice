@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { AppPlatform } from '@genoffice/mobile-bridge/home'
+import { Button } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import './homeActions.css'
@@ -76,24 +77,19 @@ export function HomeConfirmDialog({
           <button
             ref={cancelRef}
             type="button"
-            className="mobile-touch-btn mobile-btn-ghost"
+            className="mobile-touch-btn mobile-btn-ghost ds-btn"
             data-testid={`${testId}-cancel`}
             onClick={onCancel}
           >
             {cancelLabel ?? t('homeActCancel')}
           </button>
-          <button
-            type="button"
-            className={
-              danger
-                ? 'mobile-touch-btn home-act-btn-danger'
-                : 'mobile-touch-btn mobile-btn-primary'
-            }
+          <Button
+            variant={danger ? 'danger' : 'primary'}
             data-testid={`${testId}-ok`}
             onClick={onConfirm}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </section>
     </div>

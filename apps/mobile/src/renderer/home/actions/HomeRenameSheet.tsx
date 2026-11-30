@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Sheet } from '../../components/Sheet'
+import { Button } from '../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { homeActErrorKeyOf, splitFileName, validateBaseName } from './items'
 import './homeActions.css'
@@ -105,17 +106,17 @@ export function HomeRenameSheet({ open, name, onClose, onRename }: HomeRenameShe
           </p>
         )}
         <div className="home-act-form-actions">
-          <button type="button" className="mobile-touch-btn mobile-btn-ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             {t('homeActCancel')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            className="mobile-touch-btn mobile-btn-primary"
+            variant="primary"
             data-testid="home-act-rename-submit"
             disabled={pending}
           >
             {t('homeActRenameSave')}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>
