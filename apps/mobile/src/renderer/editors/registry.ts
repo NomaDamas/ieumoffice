@@ -4,6 +4,7 @@ import { docxEditorKinds } from './docx'
 import { htmlEditorKinds } from './html'
 import { hwpEditorKind } from './hwpKind'
 import { markdownEditorKind } from './markdownKind'
+import { mindmapEditorKinds } from './mindmap'
 import { pdfEditorKinds } from './pdf'
 import { readersEditorKinds } from './readers'
 import { sheetsEditorKinds } from './sheets'
@@ -30,6 +31,9 @@ export const EDITOR_KINDS: readonly EditorKind[] = [
 
   // Word (docx)
   ...docxEditorKinds,
+
+  // V1 mindmap
+  ...mindmapEditorKinds,
 ]
 
 /** The first kind that opens `format`, or null when no kind does. */
