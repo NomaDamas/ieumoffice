@@ -171,6 +171,8 @@ export const tr = {
   backupRestoreSaveAs: 'Kopya olarak kaydet',
   backupDelete: 'Sil',
   formatNotOpenable: 'Bu dosya türü açılamaz.',
+  incomingOpening: '“{name}” açılıyor…',
+  incomingOpenFailed: 'Dosya açılamadı. Lütfen tekrar deneyin.',
   incomingUnreadable:
     'Bu dosyayı gönderen uygulama okunmasına izin vermedi. Dosyalar uygulamasından açın veya yeniden gönderin.',
   insertPanel: 'Ekle',

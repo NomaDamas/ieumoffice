@@ -172,6 +172,8 @@ export const ko = {
   backupRestoreSaveAs: '사본으로 저장',
   backupDelete: '삭제',
   formatNotOpenable: '이 파일 형식은 열 수 없습니다.',
+  incomingOpening: '‘{name}’ 여는 중…',
+  incomingOpenFailed: '파일을 열지 못했습니다. 다시 시도해 주세요.',
   incomingUnreadable:
     '보낸 앱이 이 파일을 읽도록 허락하지 않았습니다. 파일 앱에서 열거나 다시 보내 주세요.',
   insertPanel: '넣기',
