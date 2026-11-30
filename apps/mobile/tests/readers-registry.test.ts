@@ -62,8 +62,16 @@ describe('the T5 reader kinds in the registry', () => {
   it('declares the reader document types under the T5 marker on iOS, as a viewer', () => {
     const plist = nativeConfig('ios/Info-fragment.plist')
     const own = plist.split('<!-- T5 readers document types -->')[1]!.split('</array>\n  <key>')[0]!
-    expect(own).toContain('<string>org.idpf.epub-container</string>')
-    expect(own).toContain('<string>org.openxmlformats.presentationml.presentation</string>')
-    expect(own.match(/<string>Viewer<\/string>/g)).toHaveLength(2)
+    const declarations = own.match(/<dict>[\s\S]*?<\/dict>/g) ?? []
+    for (const type of [
+      'org.idpf.epub-container',
+      'org.openxmlformats.presentationml.presentation',
+    ]) {
+      const matching = declarations.filter((entry) =>
+        entry.includes('<string>' + type + '</string>'),
+      )
+      expect(matching, type).toHaveLength(1)
+      expect(matching[0]).toMatch(/<key>CFBundleTypeRole<\/key>\s*<string>Viewer<\/string>/)
+    }
   })
 })
