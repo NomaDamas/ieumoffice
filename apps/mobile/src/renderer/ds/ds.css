@@ -35,6 +35,15 @@
   color: var(--m-accent);
 }
 
+.ds-icon-btn:not(.ds-icon-btn-round)[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--m-selected-border);
+}
+
+/* the round button keeps its elevation, so its border carries the state */
+.ds-icon-btn-round[aria-pressed='true'] {
+  border-color: var(--m-selected-border);
+}
+
 .ds-icon-btn-round {
   width: var(--m-floating-h);
   height: var(--m-floating-h);
@@ -104,7 +113,7 @@
   width: calc(var(--m-hit) - var(--m-space-4));
   height: calc(var(--m-hit) - var(--m-space-4));
   border-radius: var(--m-radius-full);
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: 0 0 0 1px var(--m-control-edge);
 }
 
 .ds-swatch[aria-pressed='true'] .ds-swatch-face {
@@ -183,6 +192,7 @@ button.ds-list-row {
 .ds-list-row[aria-pressed='true'] {
   background: var(--m-selected-bg);
   color: var(--m-selected-fg);
+  box-shadow: inset 0 0 0 1px var(--m-selected-border);
 }
 
 .ds-list-row-current .ds-list-row-title {
@@ -672,6 +682,7 @@ html[dir='rtl'] .ds-page-indicator-physical {
 .ds-edit-bar-btn[aria-expanded='true'] {
   background: var(--m-selected-bg);
   color: var(--m-accent);
+  box-shadow: inset 0 0 0 1px var(--m-selected-border);
 }
 
 .ds-edit-bar-separator {
