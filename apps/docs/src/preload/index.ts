@@ -3,6 +3,8 @@ import { driveAiBridge } from '@genoffice/electron-utils/drive-ai-bridge'
 import { generateEditorBridge } from '@genoffice/electron-utils/generate-editor-bridge'
 import { mcpToolsBridge } from '@genoffice/electron-utils/mcp-tools-bridge'
 import { outboundBridge } from '@genoffice/electron-utils/outbound-bridge'
+import { ACP_TOOL_BRIDGE_KEY } from '@genoffice/electron-utils/acp-tool-channels'
+import { acpToolBridge } from '@genoffice/electron-utils/acp-tool-bridge'
 import { userSkillsBridge } from '@genoffice/electron-utils/user-skills-bridge'
 import {
   PROJECT_FOLDER_BRIDGE_KEY,
@@ -15,6 +17,7 @@ import { connectorAttachBridge } from '@genoffice/electron-utils/connector-attac
 import { CONNECTOR_ATTACH_BRIDGE_KEY } from '@genoffice/electron-utils/connector-attach-channels'
 import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
 import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
+import type { PdfBoldMark } from '../shared/pdf-bold'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
 import type { IpcRendererEvent } from 'electron'
 import { SUBSCRIPTION_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
@@ -229,6 +232,7 @@ const api: DesktopApi = {
     outPath?: string,
     scale?: number,
     links?: PdfInternalLink[],
+    boldMarks?: PdfBoldMark[],
   ) =>
     ipcRenderer.invoke(
       'docs:export-pdf',
@@ -238,6 +242,7 @@ const api: DesktopApi = {
       outPath,
       scale,
       links,
+      boldMarks,
     ),
   exportHtml: (defaultName: string, html: string, outPath?: string) =>
     ipcRenderer.invoke('docs:export-html', defaultName, html, outPath),
@@ -252,8 +257,13 @@ const api: DesktopApi = {
   printLayout: createPrintLayoutBridge<DocsPrintJobRequest>(ipcRenderer, 'docs'),
   printSelectionPdf: (docx: ArrayBuffer, sectPr: string | null) =>
     ipcRenderer.invoke('docs:print-selection-pdf', docx, sectPr),
-  printPdfBuffer: (pageWidthTwips: number, pageHeightTwips: number, scale?: number) =>
-    ipcRenderer.invoke('docs:print-pdf-buffer', pageWidthTwips, pageHeightTwips, scale),
+  printPdfBuffer: (
+    pageWidthTwips: number,
+    pageHeightTwips: number,
+    scale?: number,
+    boldMarks?: PdfBoldMark[],
+  ) =>
+    ipcRenderer.invoke('docs:print-pdf-buffer', pageWidthTwips, pageHeightTwips, scale, boldMarks),
   saveMergedPdf: (
     defaultName: string,
     base64Parts: string[],
@@ -415,6 +425,7 @@ contextBridge.exposeInMainWorld('desktop', api)
 // Google Drive for this editor's AI: search and read only (decision 0033)
 contextBridge.exposeInMainWorld('aiOfficeDriveAi', driveAiBridge())
 contextBridge.exposeInMainWorld('aiOfficeOutbound', outboundBridge())
+contextBridge.exposeInMainWorld(ACP_TOOL_BRIDGE_KEY, acpToolBridge())
 // the person's MCP servers for this editor's AI: list and call approved tools (the shell checks each)
 contextBridge.exposeInMainWorld('aiOfficeMcpTools', mcpToolsBridge())
 // the person's skills: the AI panel's `/` list and skill reads, skill cards (shell main checks each)

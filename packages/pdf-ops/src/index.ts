@@ -18,3 +18,7 @@ export * from './qpdf'
 export * from './pdfium'
 export * from './mirror-pages'
 export * from './mirror-text'
+
+export * from './interleave'
+export * from './merge-v2'
+export * from './organize-pages'

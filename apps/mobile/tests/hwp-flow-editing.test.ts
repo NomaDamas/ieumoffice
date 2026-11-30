@@ -672,6 +672,79 @@ describe('editing captions, text boxes and bulleted paragraphs (real rhwp engine
     expect(captions[1].textContent).toBe(before)
   })
 
+  it('splits and rejoins a picture caption nested in a table cell by path', () => {
+    const d = open('caption-footnote-flow.hwpx')
+    const original = document.querySelector<HTMLElement>('.flow-caption .flow-p')!
+    const sourcePara = Number(original.getAttribute('data-para'))
+    const [{ controlIndex }] = JSON.parse(original.getAttribute('data-path')!) as {
+      controlIndex: number
+    }[]
+    d.copyControl(0, sourcePara, '[]', controlIndex)
+    const at = d.getParagraphCount(0)
+    d.insertParagraph(0, at)
+    const table = JSON.parse(d.createTable(0, at, 0, 1, 1)) as {
+      paraIdx: number
+      controlIdx: number
+    }
+    d.pasteInternalInCell(0, table.paraIdx, table.controlIdx, 0, 0, 0)
+    document.body.innerHTML = buildFlowHtml(d as unknown as FlowEditDocument)
+
+    const captions = () => [...document.querySelectorAll<HTMLElement>('td .flow-caption .flow-p')]
+    const [caption] = captions()
+    const path = JSON.parse(caption.getAttribute('data-path')!) as unknown[]
+    expect(path).toHaveLength(2)
+    const before = pathText(d, table.paraIdx, path)
+    expect(before.length).toBeGreaterThan(1)
+
+    const split = vi.spyOn(d, 'splitParagraphInCellByPath')
+    const merge = vi.spyOn(d, 'mergeParagraphInCellByPath')
+    placeCaret(caption, 1)
+    const enter = new InputEvent('beforeinput', {
+      inputType: 'insertParagraph',
+      bubbles: true,
+      cancelable: true,
+    })
+    document.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(true)
+    expect(split).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(split.mock.results[0].value)).toMatchObject({
+      cellParaIndex: 1,
+      charOffset: 0,
+    })
+    expect(captions().map((el) => el.textContent)).toEqual([before.slice(0, 1), before.slice(1)])
+
+    placeCaret(captions()[1], 0)
+    const backspace = new InputEvent('beforeinput', {
+      inputType: 'deleteContentBackward',
+      bubbles: true,
+      cancelable: true,
+    })
+    document.dispatchEvent(backspace)
+    expect(backspace.defaultPrevented).toBe(true)
+    expect(merge).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(merge.mock.results[0].value)).toMatchObject({
+      cellParaIndex: 0,
+      charOffset: 1,
+    })
+    expect(captions().map((el) => el.textContent)).toEqual([before])
+    expect(pathText(d, table.paraIdx, path)).toBe(before)
+  })
+
+  it.each([true, false])(
+    'refuses path edits to a header or footer root (header=%s)',
+    (isHeader) => {
+      const d = open('header-footer-paper-tables.hwpx')
+      const info = [0, 2, 1]
+        .map((applyTo) => JSON.parse(d.getHeaderFooter(0, isHeader, applyTo)))
+        .find((entry) => entry.exists) as { paraIndex: number; controlIndex: number; text: string }
+      expect(info).toBeDefined()
+      const at = (index: number) =>
+        JSON.stringify([{ controlIndex: info.controlIndex, cellIndex: 0, cellParaIndex: index }])
+      expect(() => d.splitParagraphInCellByPath(0, info.paraIndex, at(0), 0)).toThrow(/머리말/)
+      expect(() => d.mergeParagraphInCellByPath(0, info.paraIndex, at(1))).toThrow(/머리말/)
+    },
+  )
+
   it('edits a table caption and undoes it', () => {
     const d = open('caption-footnote-flow.hwpx')
     const el = [...document.querySelectorAll<HTMLElement>('.flow-caption .flow-p')].find((p) =>
@@ -690,7 +763,7 @@ describe('editing captions, text boxes and bulleted paragraphs (real rhwp engine
     expect(capText()).toBe(before)
   })
 
-  it('splits and joins a text box paragraph inside a table cell (engine patch 0058)', () => {
+  it('splits and joins a text box paragraph inside a table cell', () => {
     // no sample has a text box in a cell: make one in the engine and paste it into cell 3
     doc = new HwpDocument(new Uint8Array(readFileSync(join(fixtures, 'nested-form.hwp'))))
     const made = JSON.parse(
@@ -755,7 +828,7 @@ describe('editing captions, text boxes and bulleted paragraphs (real rhwp engine
     expect(el.textContent).toBe(`${before}!`)
   })
 
-  it('shows automatic numbers and shifts them after Enter (engine patch 0057)', () => {
+  it('shows automatic numbers and shifts them after Enter (engine patch 0063)', () => {
     const d = HwpDocument.createEmpty()
     d.createBlankDocument()
     d.insertText(0, 0, 0, '첫째')

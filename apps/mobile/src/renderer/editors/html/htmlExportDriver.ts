@@ -57,11 +57,7 @@ function parentTimers(): Timers {
 }
 
 /** Internal html2docx globals shadowed on the frame window so `<div id="...">` cannot clobber them. */
-const SHADOWED_H2D_GLOBALS = [
-  '__h2dTraceSelector',
-  '__h2dTrace',
-  '__h2dWordFontLineWidth',
-] as const
+const SHADOWED_H2D_GLOBALS = ['__h2dTraceSelector', '__h2dTrace', '__h2dWordFontLineWidth'] as const
 
 function shadowInternalGlobals(win: Window): void {
   for (const name of SHADOWED_H2D_GLOBALS) {

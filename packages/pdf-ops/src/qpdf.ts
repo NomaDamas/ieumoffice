@@ -139,3 +139,30 @@ export async function qpdfDecrypt(
   if (result.output) return result.output
   throw new QpdfFailedError()
 }
+
+export interface OptimizePdfOptions {
+  /** Fast Web View (--linearize) */
+  linearize?: boolean
+  /** password when the source PDF is encrypted */
+  password?: string
+}
+
+/** Optimize a PDF with qpdf: object streams, Flate recompression, unreferenced resource cleanup, and optional linearization */
+export async function qpdfOptimize(
+  create: CreateQpdf,
+  wasmLocation: string,
+  bytes: Uint8Array,
+  options: OptimizePdfOptions = {},
+): Promise<Uint8Array> {
+  const result = await run(create, wasmLocation, bytes, (p) => [
+    ...(options.password ? [`--password=${options.password}`] : []),
+    '--object-streams=generate',
+    '--recompress-flate',
+    '--remove-unreferenced-resources=yes',
+    ...(options.linearize ? ['--linearize'] : []),
+    p.in,
+    p.out,
+  ])
+  if (result.output) return result.output
+  throw new QpdfFailedError()
+}

@@ -1,5 +1,10 @@
 # 알아 두지 않으면 걸리는 것
 
+## 슬라이드 디자인 견본과 글자 그라디언트
+
+- 글자 그라디언트가 문단을 나눈 뒤 사라지면 새 런의 XML을 확인한다. 런 수나 문단의 구조가 바뀌면 엔진이 런을 다시 쓰므로 원본 XML만으로 효과를 보존할 수 없다. 그라디언트가 남는 경우와 사용자가 단색을 골라 바꾸는 경우를 각각 저장·재열기로 확인한다.
+- 디자인 견본마다 PPTX를 만들어 다시 읽고 배치를 검사한다. 여러 팩을 하나의 테스트에서 차례로 검사하면 Windows에서 CPU를 함께 쓰는 검증이 시작될 때 테스트 제한 시간을 넘길 수 있다. 팩별 테스트로 나눠 역할과 언어마다 같은 검사를 수행한다.
+
 ## 빌드와 실행
 
 - **편집기 뒷단을 고쳤는데 아무 변화가 없다.** `apps/*/src/main`의 코드는 껍데기 앱을 빌드할 때 함께 묶인다. 고친 뒤 껍데기 앱을 다시 빌드하지 않으면 예전 코드가 그대로 돈다. 오류도 나지 않는다. → `npm run build -w @genoffice/shell` 후 실행해 확인한다.
@@ -103,6 +108,7 @@
 - **한 쪽이 망가진 PDF에서 그 뒤의 여러 쪽까지 열리지 않는다.** 디스크에서 쪽 객체 하나가 지워지면(0으로 덮인 구역 등) PDF.js는 쪽 나무를 따라가다 그 자식에서 예외를 내, 같은 가지의 뒤쪽 쪽들까지 잃는다. Acrobat·MuPDF는 그 쪽만 비운다. → 쪽을 읽다 실패하면 `page-tree-patch.ts`가 메모리의 사본 뒤에 빈 쪽을 정의하는 증분 갱신을 붙여 다시 연다. 디스크 파일은 그대로이고, 저장 쪽이 보는 쪽 번호가 화면과 어긋나므로 그 문서는 읽기 전용이다. 인쇄·AI 읽기처럼 파일을 다시 읽는 기능은 여전히 그 쪽들에서 실패한다.
 - **한국 프로그램이 만든 PDF에서 글꼴 이름이 깨진다.** PDFium의 `FPDFFont_GetBaseFontName`은 PDF 이름의 바이트를 그대로 돌려주고, 한국 프로그램은 이름을 CP949로 적는다(`/#B9#D9#C5#C1`). UTF-8로 읽으면 `�`만 남아 이름이 같은 글꼴도, 비슷한 글꼴도 찾지 못한다. → `src/shared/font-classes.ts`의 `decodeFontName`으로 UTF-8 → CP949 → Latin-1 순으로 푼다. PDF.js는 같은 이름을 바이트당 한 글자로 주므로 화면 쪽은 `redecodeByteString`을 거친다.
 - **글꼴이 들어 있지 않은 PDF에서 PDFium의 글꼴 정보 일부는 문서의 것이 아니다.** `FPDFFont_GetFamilyName`은 PDFium이 대신 그린 글꼴 이름(`Chrome Serif MM`, `Chrome Sans MM`)을 주고, `FPDFFont_GetWeight`는 글꼴 설명의 `FontWeight`를 반영하지 않는다(시험 2026-11-07, 700을 적어도 400). 글자 폭이 모두 같으면 Flags에 고정폭 비트가 더해진다. → 비슷한 글꼴은 이름, 넣어 둔 글꼴의 OS/2, Flags의 바탕·붓글씨 비트로 고르고, 고정폭 비트는 라틴 글자에만 믿는다.
+- **스캔 PDF를 열면 자동 OCR이 도는 동안 스크롤과 입력이 수 초씩 멈춘다.** PDF 편집기 메인 프로세스의 페이지 OCR(`apps/pdf/src/main/ocr.ts`)이 OS OCR 도우미(`win-ocr.exe`·`vision-ocr`)를 `spawnSync`로 부르면, 쪽마다 1~3초 넘게 Electron 메인 프로세스(= 브라우저 UI 스레드)가 막혀 창 전체의 휠·입력이 밀린다. → 메인 프로세스에서는 OCR 도우미를 `spawnSync`로 실행하지 않고 비동기 `spawn`(`windowsHide: true`)과 단일 동시성 대기열로 실행하며, `will-quit`·`exit`에서 살아 있는 도우미를 끝낸다. `packages/pdf2docx`의 동기 `OcrEngine`(`spawnSync`)은 변환 파이프라인용이라 그대로 두되, 셸의 PDF → 워드·파워포인트·엑셀 내보내기도 `pdf-structure`의 별도 `utilityProcess`(`convertDoc` 작업)에서 실행해 메인 프로세스를 막지 않는다.
 
 ## 마크다운 인쇄
 
@@ -175,6 +181,7 @@
 - **작업 사본에서 `node tools/build-rhwp-core.mjs`를 돌리면 본 검사본의 받아 둔 rhwp 사본을 지운다.** 연결로 나눠 쓰는 사본의 `node_modules/.cache`는 본 검사본으로 이어지고, 스크립트는 시작할 때 `node_modules/.cache/rhwp-core/<태그>`를 지우고 새로 받는다. 다른 세션이 쓰는 중일 수 있다. → `node_modules`가 없는 `git worktree add` 사본을 `F:\ieum-scratch` 아래에 만들어 거기서 돌리고, `vendor/rhwp-core`의 결과 파일과 `package.json`을 가져온다.
 - **AI가 표 칸 안의 9자 넘는 글을 바꾸지 못했다(v0.12.5~0.12.9).** 칸 안 바꾸기는 메모를 지키려고 엔진의 `replaceTextInCellDeferredPagination` 한 번으로 하는데, 이 함수는 원래 입력기 조합용이라 지울 글자와 넣을 글자를 **둘 다** 1~8자만 받는다(`렌더링 오류: deferred 셀 replace는 … 1~8자 교체만 지원합니다`). 학교 양식은 제목을 표 칸에 두는 일이 많아 "제목 바꿔 줘"가 통째로 거절됐다. → `replaceHit`가 긴 찾은 글을 끝에서부터 8자씩 1자로 줄여 가며 같은 함수를 여러 번 부르고, 마지막 한 번에 새 글의 앞 8자를 넣은 뒤 나머지를 친다. 지우기(`deleteTextInCellByPath`)로 뒷부분을 먼저 걷어내면 그 부분에만 걸린 메모가 함께 지워져 메모 승인을 묻게 되므로 쓰지 않는다. 시험은 `tests/agent-plugin-memo-guard.test.ts`의 "replacing text in a memo’s cell".
 - **작업 사본에서 엔진이 npm 0.8.7로 풀린다.** 사본의 `node_modules/@rhwp/core`가 본 검사본의 npm 패키지를 가리키는 연결이면 시험과 빌드가 패치 전 엔진을 쓴다. → 사본의 `node_modules/@rhwp`를 실제 폴더로 두고 `core`만 사본의 `vendor/rhwp-core`로 연결한다. 사본을 지우기 전에는 이 연결부터 끊는다.
+- **`.hwp`를 HWPX로 저장한 파일을 이음오피스가 다시 읽지 못했다(0.13.x, 이슈 #693).** `zip rejected: part BinData/… cannot be inflated: Trailing junk found after the end of the compressed stream`. 한컴 한글과 한글 탭은 그 파일을 열고 `unzip -t`도 통과해서 파일이 멀쩡해 보인다. 거절은 글을 꺼내는 길의 zip 관문(`DecompressionStream`)에서만 난다. 엔진이 HWP의 압축 그림 스트림을 다시 압축하지 않고 옮기면서, 한컴이 deflate 뒤에 붙인 gzip 꼬리(CRC-32·크기 8바이트)까지 엔트리에 넣었다. → 엔트리를 raw deflate로 풀어 `inflateRawSync(data, { info: true }).engine.bytesWritten`과 엔트리 길이를 견주면 스트림 뒤 바이트 수가 나온다. 패치 0062가 저장 쪽을, `zip-gate`가 이미 저장된 파일을 맡는다(결정 0177). 엔진에서 저장 스트림을 그대로 옮기는 새 길을 만들면 스트림 끝(`total_in`)에서 자른다.
 
 ### 한글의 화면 글꼴과 인쇄 글꼴 (결정 0144)
 
@@ -197,6 +204,11 @@
 - **앱 안 MCP의 연산이 두 번 들어간다.** draw.io가 뜨는 동안에는 화면이 질문에 답하지 않는다. 읽기는 답이 올 때까지 다시 물어도 되지만, 연산 적용을 다시 보내면 두 번 적용된다. → 읽기에 답이 온 뒤(화면이 듣고 있다는 뜻) 연산 목록을 한 번만 보낸다(`mcp-queries.ts`). 한 보기의 적용은 하나씩 차례로 돈다.
 - **Mermaid 그림에 바깥 글꼴 주소가 들어간다.** draw.io가 싣는 Mermaid 12의 기본 테마(redux)는 웹 글꼴을 쓴다. → 다리의 `mermaid.ts`는 지금 기본값이 웹 글꼴을 쓰면 버전 없이(Mermaid 11 기본값) 바꾼다. 세션이 글꼴 요청을 막더라도 파일 안에 바깥 주소가 남지 않게 하려는 것이다.
 - **`.vsdx`가 아닌 Visio 형식이 다른 변환 경로를 탄다.** draw.io의 가져오기는 파일 이름 끝으로 경로를 고르고, 옛 형식(`.vsd`·`.vdx`·`.vss` 등)은 다른 변환 경로로 보낸다. → 다리는 가져오기에 늘 `drawing.vsdx`라는 이름을 준다. 옛 형식은 뒷단이 처음부터 "열 수 없는 파일"로 거절한다.
+
+## 명령줄 MCP
+
+- **스킬 탐색 응답이 늦다.** 전체 연산 스키마를 먼저 만들면 스킬 목록만 읽는 요청도 문서 연산 카탈로그를 기다린다. `server/discover`와 스킬 리소스를 먼저 제공하고, 도구 목록 또는 도구 호출이 들어오면 스키마를 만든다. Windows 배포물의 표준 입출력 첫 탐색을 3초 기준으로 잰다.
+- **HTTP 도구 목록과 다른 요청이 겹치면 `Headers` 메서드가 사라진다.** 명령줄 문서 읽기에서 jsdom을 들이는 동안 전역 `Headers`를 잠시 대체하는 보호가 있다. 로컬 HTTP 서버는 이 보호 구간이 끝난 뒤 열고, 열려 있는 동안 네이티브 `Headers`를 사용한다. 포트 바인딩 실패는 그 시작 시도의 리소스만 정리한다.
 
 ## 에이전트 모드
 

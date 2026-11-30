@@ -32,11 +32,14 @@ const TAG_ATTRIBUTE = /([^\s/>"'=]+)(\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]*)))?/
 /** Decodes HTML numeric character references and ASCII whitespace entities in an attribute value. */
 function decodeMetaAttributeValue(value: string): string {
   return value
-    .replace(/&#(?:x([0-9a-f]+)|(\d+));?/gi, (_match, hex: string | undefined, dec: string | undefined) => {
-      const codePoint = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? '', 10)
-      if (!Number.isFinite(codePoint) || codePoint <= 0 || codePoint > 0x10ffff) return ''
-      return String.fromCodePoint(codePoint)
-    })
+    .replace(
+      /&#(?:x([0-9a-f]+)|(\d+));?/gi,
+      (_match, hex: string | undefined, dec: string | undefined) => {
+        const codePoint = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? '', 10)
+        if (!Number.isFinite(codePoint) || codePoint <= 0 || codePoint > 0x10ffff) return ''
+        return String.fromCodePoint(codePoint)
+      },
+    )
     .replace(/&(?:tab|newline);/gi, ' ')
 }
 

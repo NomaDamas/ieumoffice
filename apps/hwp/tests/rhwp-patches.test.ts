@@ -21,8 +21,16 @@ import {
   noteTextHooks,
   patchTargets,
   pluginHooks,
+  textboxEditHooks,
 } from '../scripts/rhwp-patches.mjs'
 import { AGENT_PLUGIN_ID, EASY_WORDS_COMMAND } from '../studio-plugin/agent-plugin.mjs'
+import {
+  INDEX_MARK_COMMAND,
+  INDEX_REFRESH_COMMAND,
+  INDEX_REFRESH_CONTEXT_COMMAND,
+  TOC_REFRESH_COMMAND,
+  TOC_REFRESH_CONTEXT_COMMAND,
+} from '../studio-plugin/toc-dialogs.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -185,7 +193,7 @@ describe('a patch whose text is gone', () => {
 
 describe('what the plugin reaches into the studio for', () => {
   const complete = (file: string) => {
-    const needles = [...pluginHooks, ...hancomHooks, ...noteTextHooks]
+    const needles = [...pluginHooks, ...hancomHooks, ...noteTextHooks, ...textboxEditHooks]
       .filter((hook) => hook.file === file)
       .flatMap((hook) => hook.needles)
     return needles.length > 0 ? needles.join('\n') : null
@@ -527,6 +535,61 @@ describe('rhwp easy-words menu patch', () => {
         menus.replace('/** 특수 키 처리', '/** 키 처리'),
       ),
     ).toThrow(/rhwp patch/)
+  })
+})
+
+describe('rhwp TOC and Index context menu patch', () => {
+  const menus = [
+    '  private getTableContextMenuItems(): ContextMenuItem[] {',
+    '    return [',
+    "      { type: 'command', commandId: 'table:formula', label: '계산식(F)...' },",
+    "      { type: 'separator' },",
+    "      { type: 'command', commandId: 'table:split', label: '표 나누기' },",
+    "      { type: 'command', commandId: 'table:delete' },",
+    '    ];',
+    '  }',
+    '',
+    '  /** 일반 컨텍스트 메뉴 항목 */',
+    '  private getDefaultContextMenuItems(): ContextMenuItem[] {',
+    '    return [',
+    "      { type: 'command', commandId: 'format:para-num-shape', label: '문단 번호 모양(N)...' },",
+    '    ];',
+    '  }',
+    '',
+    '  /** 특수 키 처리 (Backspace, Enter, 화살표, Ctrl+Z/Y) */',
+    '  private onKeyDown(e: KeyboardEvent): void {',
+  ].join('\n')
+
+  it('adds conditional TOC/Index refresh and body Mark Index items cleanly', () => {
+    const patched = applyPatch('studio-toc-index-context-menu', menus)
+    const at = patched.indexOf('getDefaultContextMenuItems')
+    const table = patched.slice(0, at)
+    const body = patched.slice(at)
+    expect(body).toContain(`'${TOC_REFRESH_CONTEXT_COMMAND}'`)
+    expect(body).toContain(`commandId: '${TOC_REFRESH_COMMAND}'`)
+    expect(body).toContain(`{ type: 'command', commandId: '${INDEX_MARK_COMMAND}' }`)
+    expect(body).toContain(`'${INDEX_REFRESH_CONTEXT_COMMAND}'`)
+    expect(body).toContain(`commandId: '${INDEX_REFRESH_COMMAND}'`)
+    expect(table).toContain(`commandId: '${TOC_REFRESH_COMMAND}'`)
+    expect(table).toContain(`commandId: '${INDEX_REFRESH_COMMAND}'`)
+    expect(table).not.toContain(INDEX_MARK_COMMAND)
+  })
+
+  it('chains cleanly after memo and easy-words patches and preserves CRLF', () => {
+    expect(STUDIO_PATCHES.indexOf('studio-toc-index-context-menu')).toBe(
+      STUDIO_PATCHES.indexOf('studio-easy-words-context-menu') + 1,
+    )
+    const chained = applyPatch(
+      'studio-toc-index-context-menu',
+      applyPatch('studio-easy-words-context-menu', applyPatch('studio-memo-context-menu', menus)),
+    )
+    expect(chained).toContain(EASY_WORDS_COMMAND)
+    expect(chained).toContain(TOC_REFRESH_COMMAND)
+    expect(chained).toContain(INDEX_MARK_COMMAND)
+    expect(chained).toContain(INDEX_REFRESH_COMMAND)
+
+    const crlf = applyPatch('studio-toc-index-context-menu', menus.replaceAll('\n', '\r\n'))
+    expect(crlf).not.toMatch(/[^\r]\n/)
   })
 })
 
@@ -904,6 +967,9 @@ describe('the studio source the build fetched', () => {
     'src/i18n/locales/en.ts',
     'src/view/canvas-view.ts',
     'src/view/viewport-manager.ts',
+    'src/view/ruler.ts',
+    'src/view/ruler-pin-geometry.ts',
+    'src/plugin/host.ts',
   ].map((file) => join(studio, file))
 
   // only where a build has fetched it; a fresh checkout has nothing to look at
@@ -1669,6 +1735,144 @@ describe('rhwp hyperlink open patches', () => {
       /studio-hyperlink-preview/,
     )
     expect(STUDIO_PATCHES).toContain('studio-hyperlink-open')
+    expect(STUDIO_PATCHES).toContain('studio-hyperlink-bookmark')
     expect(STUDIO_PATCHES).toContain('studio-hyperlink-preview')
+  })
+})
+
+describe('rhwp hyperlink bookmark navigation patch', () => {
+  const snippet = [
+    '    for (const link of context.links as HyperlinkInfo[]) {',
+    '      if (!self.wasm.classifyHyperlinkDestination(link.uri)) continue;',
+    '    }',
+    '    const destination = self.wasm.classifyHyperlinkDestination(current.link.uri);',
+    '    if (!destination) return;',
+    '    const generation = self.wasm.documentGeneration;',
+  ].join('\n')
+
+  it('recognizes ?bookmark links, resolves exact raw names before decode fallback, scrolls caret, and skips visited purple color', () => {
+    const patched = applyPatch('studio-hyperlink-bookmark', snippet)
+    expect(patched).toContain(
+      "const isBookmarkLink = Boolean(link.bookmark) || link.uri.startsWith('?');",
+    )
+    expect(patched).toContain(
+      'if (!isBookmarkLink && !self.wasm.classifyHyperlinkDestination(link.uri)) continue;',
+    )
+    expect(patched).toContain("if (destination.kind === 'documentAnchor') {")
+    expect(patched).toContain('bookmarks.find((item: any) => item.name === rawName)')
+    expect(patched).toContain('bookmarks.find((item: any) => item.name === decodedName)')
+    expect(patched).toContain(
+      'self.moveCursorTo({ sectionIndex: bookmark.sec, paragraphIndex: bookmark.para, charOffset: bookmark.charPos })',
+    )
+    expect(patched).toContain('self.updateCaret?.();')
+    // Returns before navigateLink / visitHyperlink so internal bookmark links do not turn purple.
+    expect(patched.indexOf('return;\n    }')).toBeLessThan(
+      patched.indexOf('const generation = self.wasm.documentGeneration;'),
+    )
+  })
+
+  it('keeps CRLF sources working, fails when the text is gone, and composes cleanly on cached studio source', () => {
+    const crlf = applyPatch('studio-hyperlink-bookmark', snippet.replaceAll('\n', '\r\n'))
+    expect(crlf).toContain("if (destination.kind === 'documentAnchor') {\r\n")
+    expect(crlf).not.toMatch(/[^\r]\n/)
+    expect(() => applyPatch('studio-hyperlink-bookmark', 'if (!destination) return;')).toThrow(
+      /studio-hyperlink-bookmark/,
+    )
+
+    const core = JSON.parse(
+      readFileSync(
+        join(__dirname, '..', '..', '..', 'vendor', 'rhwp-core', 'package.json'),
+        'utf8',
+      ),
+    )
+    const hyperlinkFile = join(
+      __dirname,
+      '..',
+      'node_modules',
+      '.cache',
+      'rhwp-studio',
+      core.rhwp.tag,
+      'rhwp-studio',
+      'src',
+      'engine',
+      'input-handler-hyperlink.ts',
+    )
+    if (existsSync(hyperlinkFile)) {
+      const raw = readFileSync(hyperlinkFile, 'utf8')
+      const combined = applyPatch(
+        'studio-hyperlink-bookmark',
+        applyPatch('studio-hyperlink-open', raw),
+      )
+      const out = ts.transpileModule(combined, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+        reportDiagnostics: true,
+      })
+      expect(out.diagnostics ?? []).toEqual([])
+    }
+  })
+})
+
+describe('rhwp macro error toast and plugin tx no-op patches', () => {
+  const mainSnippet = [
+    '      publish: (payload: CommandErrorV1) => {',
+    "        window.dispatchEvent(new CustomEvent('rhwp-command-error', { detail: payload }));",
+    '        if (payload.documentSessionId !== inputHandler?.getCommandErrorState()?.documentSessionId) return;',
+    "        showToast({ message: payload.recovery === 'succeeded'",
+    "          ? '명령을 완료하지 못했습니다. 편집 상태를 복구했습니다.'",
+    "          : '편집 상태를 확인할 수 없습니다. 문서를 다시 열어 주세요.' });",
+    '      },',
+  ].join('\n')
+
+  const hostSnippet = [
+    '    let deferred = false;',
+    '    let ran = false;',
+    '    let result!: T;',
+    '',
+    '    const tx: Tx = {',
+    '      doc: () => this.requireDocument(),',
+    '      deferPagination: () => {',
+    '        if (deferred) return;',
+    '        deferred = true;',
+    '        this.deps.wasm.beginDeferredPagination();',
+    '      },',
+    '    };',
+    '',
+    '    this.ledger.activeTx += 1;',
+    '    try {',
+    '      ih.executeOperation({',
+    "        kind: 'snapshot',",
+    '        operationType: `plugin:${this.pluginId}:${label}`,',
+    '        operation: () => {',
+    '          result = fn(tx);',
+    '          ran = true;',
+    '          // 조판은 커밋 직전에 한 번만 turn — 호출당 재조판을 없애는 자리다.',
+    '          if (deferred) this.deps.wasm.flushDeferredPagination();',
+    '          return ih.getCursorPosition();',
+    '        },',
+    '      });',
+  ].join('\n')
+
+  it('suppresses duplicate studio Korean toast only when macro recovery succeeded', () => {
+    const patched = applyPatch('studio-macro-error-toast', mainSnippet)
+    expect(patched).toContain(`payload.operation === 'plugin:${AGENT_PLUGIN_ID}:macro'`)
+    expect(patched).toContain("payload.recovery === 'succeeded') return;")
+    // Non-succeeded recovery still falls through to showToast.
+    expect(patched).toContain("showToast({ message: payload.recovery === 'succeeded'")
+    expect(STUDIO_PATCHES).toContain('studio-macro-error-toast')
+
+    const crlf = applyPatch('studio-macro-error-toast', mainSnippet.replaceAll('\n', '\r\n'))
+    expect(crlf).not.toMatch(/[^\r]\n/)
+  })
+
+  it('adds markNoOp to PluginHostFacade.transaction and returns null for no-op snapshots', () => {
+    const patched = applyPatch('studio-plugin-tx-noop', hostSnippet)
+    expect(patched).toContain('let noOp = false;')
+    expect(patched).toContain('markNoOp: () => {')
+    expect(patched).toContain('if (noOp) this.deps.wasm.cancelDeferredPagination();')
+    expect(patched).toContain('return noOp ? null : ih.getCursorPosition();')
+    expect(STUDIO_PATCHES).toContain('studio-plugin-tx-noop')
+
+    const crlf = applyPatch('studio-plugin-tx-noop', hostSnippet.replaceAll('\n', '\r\n'))
+    expect(crlf).not.toMatch(/[^\r]\n/)
   })
 })

@@ -10,7 +10,6 @@ import {
   PDF_TOOL_PAPERS,
   type PdfToolPaper,
   type PdfToolAccept,
-  type PdfToolInputKind,
   PDF_TOOL_SHEET_PAGES,
   PDF_TOOL_ANNOT_KINDS,
   type PdfToolAnnotKind,
@@ -19,6 +18,11 @@ import {
   type PdfToolOptions,
   type PdfInputProblem,
   COMPRESS_LEVELS,
+  COMPRESS_MODES,
+  type CompressMode,
+  type PdfConvertFormat,
+  type PdfImageOptimize,
+  type PdfImageOrientation,
 } from './tool-ids'
 import {
   type SplitPlanRequest,
@@ -73,7 +77,7 @@ export function toolAccepts(tool: PdfToolId): PdfToolAccept {
 export const MAX_PASSWORD_BYTES = 127
 
 /** imagesToPdf takes pictures; every other tool takes PDFs */
-export function toolInputKind(tool: PdfToolId): PdfToolInputKind {
+export function toolInputKind(tool: PdfToolId): 'pdf' | 'image' {
   return tool === 'imagesToPdf' ? 'image' : 'pdf'
 }
 
@@ -87,7 +91,15 @@ export function toolOutputExtension(tool: PdfToolId): 'pdf' | 'txt' {
  * or none of the chosen kinds of annotation (stripAnnots)
  */
 export class PdfToolRefusal extends Error {
-  constructor(readonly reason: 'no-text' | 'no-annots' | 'not-smaller' | 'no-bookmarks') {
+  constructor(
+    readonly reason:
+      | 'no-text'
+      | 'no-annots'
+      | 'not-smaller'
+      | 'no-ocr-changes'
+      | 'no-embedded-images'
+      | 'no-bookmarks',
+  ) {
     super(reason)
   }
 }
@@ -106,8 +118,15 @@ export type CheckedOptions =
         | 'password-empty'
         | 'password-same'
         | 'password-long'
+        | 'invalid-target-size'
         | 'invalid-size'
     }
+
+const CONVERT_FORMATS: readonly PdfConvertFormat[] = ['docx', 'xlsx', 'pptx', 'hwpx', 'md', 'epub']
+const IMAGE_ORIENTATIONS: readonly PdfImageOrientation[] = ['auto', 'portrait', 'landscape']
+const IMAGE_OPTIMIZES: readonly PdfImageOptimize[] = ['original', 'balanced', 'compact']
+const IMAGE_DPIS = [150, 200, 300] as const
+const IMAGE_QUALITIES = ['high', 'medium', 'small'] as const
 
 /** Annotation kinds stripAnnots removes when the window sends none (links stay) */
 export const DEFAULT_ANNOT_KINDS: PdfToolAnnotKind[] = PDF_TOOL_ANNOT_KINDS.filter(
@@ -255,15 +274,40 @@ export function checkOptions(
       if (!password) return { ok: false, error: 'password-empty' }
       return { ok: true, options: { password } }
     }
-    case 'compress':
-      return {
-        ok: true,
-        options: {
-          compressLevel: (COMPRESS_LEVELS as readonly unknown[]).includes(o.compressLevel)
-            ? (o.compressLevel as 'light' | 'medium' | 'strong')
-            : 'medium',
-        },
+    case 'compress': {
+      const legacyLevel = (COMPRESS_LEVELS as readonly unknown[]).includes(o.compressLevel)
+        ? (o.compressLevel as 'light' | 'medium' | 'strong')
+        : 'medium'
+      const hasV2 =
+        o.compressMode !== undefined ||
+        o.targetSizeMb !== undefined ||
+        o.grayscaleImages !== undefined ||
+        o.linearize !== undefined ||
+        o.stripMetadata !== undefined
+      if (!hasV2) {
+        return { ok: true, options: { compressLevel: legacyLevel } }
       }
+      const mode: CompressMode = (COMPRESS_MODES as readonly unknown[]).includes(o.compressMode)
+        ? (o.compressMode as CompressMode)
+        : legacyLevel
+      let targetSizeMb: number | undefined
+      if (mode === 'target') {
+        const rawMb = typeof o.targetSizeMb === 'number' ? o.targetSizeMb : Number(o.targetSizeMb)
+        if (!Number.isFinite(rawMb) || rawMb <= 0 || rawMb > 10_000) {
+          return { ok: false, error: 'invalid-target-size' }
+        }
+        targetSizeMb = rawMb
+      }
+      const out: PdfToolOptions = {
+        compressLevel: mode === 'light' || mode === 'strong' ? mode : 'medium',
+        compressMode: mode,
+        ...(targetSizeMb !== undefined ? { targetSizeMb } : {}),
+        grayscaleImages: mode === 'lossless' ? false : o.grayscaleImages === true,
+        linearize: o.linearize === true,
+        stripMetadata: o.stripMetadata === true,
+      }
+      return { ok: true, options: out }
+    }
     case 'blankPages': {
       const raw = typeof o.removePages === 'string' ? o.removePages : ''
       const pages = [...new Set(raw.split(',').map((p) => Number(p.trim())))]
@@ -308,20 +352,128 @@ export function checkOptions(
             : 1,
         },
       }
-    case 'imagesToPdf':
+    case 'imagesToPdf': {
+      const base: PdfToolOptions = {
+        imagePaper:
+          o.imagePaper === 'image' || (PDF_TOOL_PAPERS as readonly unknown[]).includes(o.imagePaper)
+            ? (o.imagePaper as PdfToolPaper | 'image')
+            : 'A4',
+        margin: (PDF_TOOL_MARGINS as readonly unknown[]).includes(o.margin)
+          ? (o.margin as PdfToolMargin)
+          : 'small',
+      }
+      if (o.imageOrientation !== undefined) {
+        base.imageOrientation = (IMAGE_ORIENTATIONS as readonly unknown[]).includes(
+          o.imageOrientation,
+        )
+          ? (o.imageOrientation as PdfImageOrientation)
+          : 'auto'
+      }
+      if (o.imageOptimize !== undefined) {
+        base.imageOptimize = (IMAGE_OPTIMIZES as readonly unknown[]).includes(o.imageOptimize)
+          ? (o.imageOptimize as PdfImageOptimize)
+          : 'original'
+      }
+      if (
+        o.itemRotations &&
+        typeof o.itemRotations === 'object' &&
+        !Array.isArray(o.itemRotations)
+      ) {
+        const clean: Record<string, 0 | 90 | 180 | 270> = {}
+        for (const [k, v] of Object.entries(o.itemRotations as Record<string, unknown>)) {
+          if (v === 0 || v === 90 || v === 180 || v === 270) clean[k] = v
+        }
+        base.itemRotations = clean
+      }
+      return { ok: true, options: base }
+    }
+    case 'merge': {
+      const out: PdfToolOptions = {}
+      if (o.addBookmarks !== undefined) out.addBookmarks = o.addBookmarks !== false
+      if (o.unifyPaper !== undefined) {
+        out.unifyPaper =
+          o.unifyPaper === 'keep' || (PDF_TOOL_PAPERS as readonly unknown[]).includes(o.unifyPaper)
+            ? (o.unifyPaper as 'keep' | PdfToolPaper)
+            : 'keep'
+      }
+      if (o.mergeRanges && typeof o.mergeRanges === 'object' && !Array.isArray(o.mergeRanges)) {
+        const clean: Record<string, string> = {}
+        for (const [k, v] of Object.entries(o.mergeRanges as Record<string, unknown>)) {
+          if (typeof v === 'string' && v.trim()) clean[k] = v.trim()
+        }
+        out.mergeRanges = clean
+      }
+      return { ok: true, options: out }
+    }
+    case 'interleave':
+      return { ok: true, options: { reverseEven: o.reverseEven !== false } }
+    case 'ocr': {
+      const text = typeof o.applyPages === 'string' ? o.applyPages.trim() : ''
+      const range = text ? parsePageRange(text, pageCount) : null
+      if (range && !range.ok) return { ok: false, error: 'range' }
       return {
         ok: true,
         options: {
-          imagePaper:
-            o.imagePaper === 'image' ||
-            (PDF_TOOL_PAPERS as readonly unknown[]).includes(o.imagePaper)
-              ? (o.imagePaper as PdfToolPaper | 'image')
-              : 'A4',
-          margin: (PDF_TOOL_MARGINS as readonly unknown[]).includes(o.margin)
-            ? (o.margin as PdfToolMargin)
-            : 'small',
+          applyPages: range?.ok ? range.pages.join(',') : '',
+          reocrExisting: o.reocrExisting === true,
         },
       }
+    }
+    case 'pdfToImages': {
+      const text = typeof o.applyPages === 'string' ? o.applyPages.trim() : ''
+      const range = text ? parsePageRange(text, pageCount) : null
+      if (range && !range.ok) return { ok: false, error: 'range' }
+      return {
+        ok: true,
+        options: {
+          pdfToImagesMode: o.pdfToImagesMode === 'embedded' ? 'embedded' : 'pages',
+          imageFormat: o.imageFormat === 'png' ? 'png' : 'jpg',
+          imageDpi: (IMAGE_DPIS as readonly unknown[]).includes(o.imageDpi)
+            ? (o.imageDpi as 150 | 200 | 300)
+            : 200,
+          imageQuality: (IMAGE_QUALITIES as readonly unknown[]).includes(o.imageQuality)
+            ? (o.imageQuality as 'high' | 'medium' | 'small')
+            : 'medium',
+          imageOutMode: o.imageOutMode === 'folder' ? 'folder' : 'zip',
+          applyPages: range?.ok ? range.pages.join(',') : '',
+        },
+      }
+    }
+    case 'convertFromPdf': {
+      const text = typeof o.applyPages === 'string' ? o.applyPages.trim() : ''
+      const range = text ? parsePageRange(text, pageCount) : null
+      if (range && !range.ok) return { ok: false, error: 'range' }
+      const targetFormat: PdfConvertFormat = (CONVERT_FORMATS as readonly unknown[]).includes(
+        o.targetFormat,
+      )
+        ? (o.targetFormat as PdfConvertFormat)
+        : 'docx'
+      return {
+        ok: true,
+        options: {
+          targetFormat,
+          applyPages: range?.ok ? range.pages.join(',') : '',
+          ...(typeof o.epubTitle === 'string'
+            ? { epubTitle: o.epubTitle.trim().slice(0, 200) }
+            : {}),
+          ...(typeof o.epubAuthor === 'string'
+            ? { epubAuthor: o.epubAuthor.trim().slice(0, 200) }
+            : {}),
+          epubCover: o.epubCover !== false,
+          epubPageBreaks: o.epubPageBreaks === true,
+        },
+      }
+    }
+    case 'docsToPdf':
+      return {
+        ok: true,
+        options: {
+          docsOutputMode: o.docsOutputMode === 'merge' ? 'merge' : 'each',
+          addBookmarks: o.addBookmarks !== false,
+        },
+      }
+    case 'organize':
+      return { ok: true, options: {} }
     default:
       return { ok: true, options: {} }
   }
@@ -377,8 +529,22 @@ export function outputNames(
   sourceName: string,
   count: number,
   options: PdfToolOptions,
+  desktop = false,
 ): string[] {
-  const base = sourceName.replace(SOURCE_ENDING, '') || 'document'
+  if (desktop && tool === 'imagesToPdf') {
+    const imgBase = sourceName.replace(/\.(jpe?g|png|webp|bmp|gif)$/i, '') || 'document'
+    return [`${imgBase}.pdf`]
+  }
+  if (tool === 'docsToPdf') {
+    const docBase = sourceName.replace(/\.(drawio\.(svg|png)|[a-z0-9]{1,10})$/i, '') || 'document'
+    return options.docsOutputMode === 'merge' ? [`${docBase}-merged.pdf`] : [`${docBase}.pdf`]
+  }
+  if (desktop && tool === 'merge') {
+    const mixBase = sourceName.replace(/\.(drawio\.(svg|png)|[a-z0-9]{1,10})$/i, '') || 'document'
+    return [`${mixBase}-merged.pdf`]
+  }
+  const base = sourceName.replace(desktop ? /\.(pdf|jpe?g|png)$/i : SOURCE_ENDING, '') || 'document'
+  if (tool === 'imagesToPdf') return [`${base}.pdf`]
   if (tool === 'split') {
     const stem = options.splitPrefix ? sanitizeSplitName(options.splitPrefix, base, 60) : base
     const padWidth = count >= 10 ? String(count).length : 1
@@ -387,14 +553,29 @@ export function outputNames(
       (_, i) => `${stem}-${String(i + 1).padStart(padWidth, '0')}.pdf`,
     )
   }
-  if (tool === 'imagesToPdf') return [`${base}.pdf`]
+  if (tool === 'pdfToImages') {
+    return options.imageOutMode === 'folder' ? [base] : [`${base}-images.zip`]
+  }
+  if (tool === 'convertFromPdf') {
+    const ext = options.targetFormat ?? 'docx'
+    return [`${base}.${ext}`]
+  }
   if (tool === 'toText') return [`${base}.txt`]
-  const suffix: Record<Exclude<PdfToolId, 'split' | 'imagesToPdf' | 'toText'>, string> = {
+  const suffix: Record<
+    Exclude<
+      PdfToolId,
+      'split' | 'imagesToPdf' | 'docsToPdf' | 'pdfToImages' | 'convertFromPdf' | 'toText'
+    >,
+    string
+  > = {
+    organize: 'organized',
     merge: 'merged',
+    interleave: 'interleaved',
     duplex: 'duplex',
     overlay: 'background',
     stripAnnots: 'clean',
     blankPages: 'no-blank',
+    ocr: 'ocr',
     compress: 'smaller',
     encrypt: 'locked',
     decrypt: 'unlocked',

@@ -13,12 +13,21 @@
  */
 import { PDFDocument } from 'pdf-lib'
 import { stripAnnotsBytes } from './annot-strip'
-import { compressPdfBytes, type ImageRecoder } from './compress'
+import {
+  compressPdfBytes,
+  compressPdfV2Bytes,
+  type ImageRecoder,
+  type PdfCompressionCodecs,
+} from './compress'
 import { imagesToPdfBytes, readImageInfo } from './images'
+import { interleavePdfBytes } from './interleave'
+import { mergePdfV2Bytes } from './merge-v2'
+import { organizePdfBytes, type OrganizePageSpec } from './organize-pages'
 import { overlayPdfBytes } from './overlay'
+import { parsePageRange } from './page-range'
 import { duplexMergeBytes } from './print-prep'
 import { executeSplitPlan, readPdfBookmarks } from './split'
-import type { PdfToolId, PdfToolOptions } from './tool-ids'
+import type { CompressMode, PdfToolId, PdfToolOptions } from './tool-ids'
 import {
   PAPER_POINTS,
   MARGIN_POINTS,
@@ -96,6 +105,14 @@ export interface RunDeps {
   recode?: ImageRecoder
   onProgress?: (done: number, total: number) => void
   signal?: AbortSignal
+  compressionCodecs?: PdfCompressionCodecs
+  /** merge v2: display filenames aligned with `inputs` */
+  sourceNames?: string[]
+  /** merge v2 / imagesToPdf: inputIds aligned with `inputs` */
+  inputIds?: string[]
+  /** organize: map of sourceId -> PDF bytes and the ordered page plan */
+  sourceMap?: ReadonlyMap<string, Uint8Array>
+  organizePlan?: readonly OrganizePageSpec[]
 }
 
 /** Run the split tool and return output bytes paired with computed filenames and warnings */
@@ -147,12 +164,60 @@ export async function runPdfTool(
   options: PdfToolOptions,
   deps: RunDeps,
 ): Promise<Uint8Array[]> {
+  if (tool === 'organize') {
+    if (!deps.sourceMap || !deps.organizePlan || deps.organizePlan.length === 0) {
+      throw new Error('empty-organize')
+    }
+    return [await organizePdfBytes(deps.sourceMap, deps.organizePlan)]
+  }
   const [first, ...rest] = inputs
   if (!first) throw new Error('no input')
   const { engine } = deps
   switch (tool) {
-    case 'merge':
-      return [(await engine.mergePdfBytes(first, rest)).merged]
+    case 'merge': {
+      const wantsV2 =
+        options.addBookmarks !== undefined ||
+        (options.unifyPaper !== undefined && options.unifyPaper !== 'keep') ||
+        (options.mergeRanges !== undefined && Object.keys(options.mergeRanges).length > 0)
+      if (!wantsV2) {
+        return [(await engine.mergePdfBytes(first, rest)).merged]
+      }
+      const mergeInputs = await Promise.all(
+        inputs.map(async (bytes, idx) => {
+          const id = deps.inputIds?.[idx]
+          const rangeText = id ? options.mergeRanges?.[id]?.trim() : ''
+          let pages: number[] | undefined
+          if (rangeText) {
+            const count = (await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount()
+            const parsed = parsePageRange(rangeText, count)
+            if (!parsed.ok) throw new Error('range')
+            pages = parsed.pages.map((p) => p - 1)
+          }
+          return {
+            bytes,
+            name: deps.sourceNames?.[idx] ?? `document-${idx + 1}.pdf`,
+            ...(pages ? { pages } : {}),
+          }
+        }),
+      )
+      const paper =
+        options.unifyPaper && options.unifyPaper !== 'keep'
+          ? PAPER_POINTS[options.unifyPaper]
+          : null
+      const merged = await mergePdfV2Bytes(mergeInputs, {
+        addBookmarks: options.addBookmarks !== false,
+        unifyPaper: paper,
+      })
+      return [merged.bytes]
+    }
+    case 'interleave': {
+      const even = inputs[1]
+      if (!even) throw new Error('need even')
+      return [
+        (await interleavePdfBytes(first, even, { reverseEven: options.reverseEven !== false }))
+          .bytes,
+      ]
+    }
     case 'split':
       return (await runSplitPdfTool(first, 'document.pdf', options, deps)).parts
     case 'extract': {
@@ -191,10 +256,16 @@ export async function runPdfTool(
     }
     case 'imagesToPdf': {
       const paper = options.imagePaper ?? 'A4'
+      const rotations =
+        options.itemRotations && deps.inputIds
+          ? deps.inputIds.map((id) => options.itemRotations?.[id] ?? 0)
+          : undefined
       return [
         await imagesToPdfBytes(inputs, {
           paper: paper === 'image' ? null : PAPER_POINTS[paper],
           marginPt: MARGIN_POINTS[options.margin ?? 'small'],
+          ...(options.imageOrientation ? { orientation: options.imageOrientation } : {}),
+          ...(rotations ? { rotations } : {}),
         }),
       ]
     }
@@ -218,15 +289,51 @@ export async function runPdfTool(
     case 'encrypt':
     case 'decrypt':
     case 'repair':
-      // these run apart (the PC's PDF job process, the phone's engine worker)
+    case 'ocr':
+    case 'pdfToImages':
+    case 'convertFromPdf':
+    case 'docsToPdf':
+      // the window runs these in the PDF job process or headless runner
       throw new Error(`${tool} runs as a job`)
     case 'compress': {
-      if (!deps.recode) throw new Error('no picture code')
-      const made = await compressPdfBytes(first, options.compressLevel ?? 'medium', deps.recode, {
-        ...(deps.onProgress ? { onProgress: deps.onProgress } : {}),
-        ...(deps.signal ? { signal: deps.signal } : {}),
-      })
-      // a file that did not get smaller is not worth a copy
+      const mode: CompressMode = options.compressMode ?? options.compressLevel ?? 'medium'
+      if (mode !== 'lossless' && !deps.recode) throw new Error('no picture code')
+      const useV2 =
+        options.compressMode !== undefined ||
+        options.grayscaleImages === true ||
+        options.stripMetadata === true ||
+        options.targetSizeMb !== undefined
+      if (!useV2) {
+        const made = await compressPdfBytes(
+          first,
+          options.compressLevel ?? 'medium',
+          deps.recode!,
+          {
+            ...(deps.onProgress ? { onProgress: deps.onProgress } : {}),
+            ...(deps.signal ? { signal: deps.signal } : {}),
+          },
+        )
+        // a file that did not get smaller is not worth a copy
+        if (made.bytes.length >= first.length) throw new PdfToolRefusal('not-smaller')
+        return [made.bytes]
+      }
+      const made = await compressPdfV2Bytes(
+        first,
+        {
+          mode,
+          ...(options.targetSizeMb !== undefined
+            ? { targetBytes: Math.round(options.targetSizeMb * 1024 * 1024) }
+            : {}),
+          grayscaleImages: options.grayscaleImages === true,
+          stripMetadata: options.stripMetadata === true,
+        },
+        deps.recode ?? (async () => null),
+        needs(deps.compressionCodecs, tool),
+        {
+          ...(deps.onProgress ? { onProgress: deps.onProgress } : {}),
+          ...(deps.signal ? { signal: deps.signal } : {}),
+        },
+      )
       if (made.bytes.length >= first.length) throw new PdfToolRefusal('not-smaller')
       return [made.bytes]
     }

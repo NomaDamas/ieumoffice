@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       capture_store:
-        description: "Also run the existing App Store screenshot suite"
+        description: 'Also run the existing App Store screenshot suite'
         type: boolean
         default: false
 

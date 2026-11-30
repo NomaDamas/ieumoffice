@@ -1,6 +1,6 @@
 # 이음오피스 모바일 기능 범위 (PC판과 맞추기)
 
-상태는 **확정**이다(2026-11-24). 바탕 S0, 디자인 시스템 앞 단계, 트랙 T1~T7의 구현을 마쳤다(2026-11-27). 2026-11-29에 워드 읽기와 흐름 편집을 1판으로 옮겼다. [결정 0180](../tracking/decisions/0180-mobile-scope-and-design-system.md) · 1판 트랙 결정 [0181](../tracking/decisions/0181-mobile-v1-track-slots-and-format-gate.md)~[0189](../tracking/decisions/0189-mobile-v1-ai-relay-and-tools.md) · [모바일 디자인 시스템](mobile-design-system.md)
+상태는 **확정**이다(2026-11-24). 바탕 S0, 디자인 시스템 앞 단계, 트랙 T1~~T7의 구현을 마쳤다(2026-11-27). 2026-11-29에 워드 읽기와 흐름 편집을 1판으로 옮겼다. [결정 0180](../tracking/decisions/0180-mobile-scope-and-design-system.md) · 1판 트랙 결정 [0181](../tracking/decisions/0181-mobile-v1-track-slots-and-format-gate.md)~~[0189](../tracking/decisions/0189-mobile-v1-ai-relay-and-tools.md) · [모바일 디자인 시스템](mobile-design-system.md)
 
 원칙: **PC판 기능을 모바일에도 두는 것이 기본이다.** 아래 세 가지만 예외로 따로 적는다.
 

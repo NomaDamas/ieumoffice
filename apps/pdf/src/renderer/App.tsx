@@ -24,7 +24,6 @@ import {
   type SavedAnnotCounts,
 } from './annotation-catalog'
 import {
-  AUTO_OCR_PAGE_CAP,
   OcrTextLayer,
   renderPageForOcr,
   runAutoOcr,
@@ -66,7 +65,14 @@ import {
 import type { DrawTool, LocalDrawing, SavedNotePin } from './DrawLayer'
 import { NoteMarginColumn } from './NoteMargin'
 import type { NoteMarginDraft, NoteMarginThread } from './NoteMargin'
-import { flattenThread, pendingNoteKey, threadSubtree, visibleNoteThreads } from './note-threads'
+import {
+  findThreadRoot,
+  flattenThread,
+  pendingNoteKey,
+  savedNoteKey,
+  threadSubtree,
+  visibleNoteThreads,
+} from './note-threads'
 import type { NoteInput, NoteThreadItem, SavedNoteAnnot } from './note-threads'
 import { FormLayer } from './FormLayer'
 import {
@@ -314,6 +320,7 @@ import {
   printLayoutIssueText,
   printLayoutText,
   QuickPrintButton,
+  shortcutLetterOf,
   useAutoSavePref,
   useDismissablePopover,
   useRibbonCollapse,
@@ -577,17 +584,25 @@ const DRAW_TOOLS = [
 ]
 
 /** Pages tab ▸ PDF tools: the window's tasks that take this file, named as the window names them */
-const PDF_TOOLS_MENU = [
+const PDF_TOOLS_MENU: readonly (readonly [PdfToolsHandoffTool, string] | 'sep')[] = [
+  ['organize', 'pdfToolsOrganize'],
+  ['interleave', 'pdfToolsInterleave'],
   ['blankPages', 'pdfToolsBlankPages'],
+  'sep',
   ['duplex', 'pdfToolsDuplex'],
   ['overlay', 'pdfToolsOverlay'],
   ['stripAnnots', 'pdfToolsStripAnnots'],
+  'sep',
+  ['ocr', 'pdfToolsOcr'],
+  ['pdfToImages', 'pdfToolsPdfToImages'],
+  ['convertFromPdf', 'pdfToolsConvertFromPdf'],
   ['toText', 'pdfToolsToText'],
+  'sep',
   ['compress', 'pdfToolsCompress'],
   ['encrypt', 'pdfToolsEncrypt'],
   ['decrypt', 'pdfToolsDecrypt'],
   ['repair', 'pdfToolsRepair'],
-] as const satisfies readonly (readonly [PdfToolsHandoffTool, string])[]
+]
 
 // ── ribbon tabs (docs-style tab strip over a fixed 80px band) ──
 const RIBBON_TABS = [
@@ -1559,15 +1574,12 @@ export default function App() {
   const [searchIndexCache] = useState(createSearchIndexCache)
   /** In-flight auto-OCR pass, so its toast can stop it */
   const ocrAbortRef = useRef<AbortController | null>(null)
-  /** Auto-OCR progress: `stop: null` while the pass runs (the toast offers Stop),
-      then the reason it ended, for the cap and a user cancel alike. `pending` is
-      the queue a capped pass can be continued over. */
+  /** Auto-OCR progress: `stop: null` while the pass runs (the toast offers Cancel),
+      then `'cancelled'` when the user stops it. */
   const [ocrRun, setOcrRun] = useState<{
     done: number
     total: number
-    stop: Extract<AutoOcrStop, 'cap' | 'cancelled'> | null
-    /** The pages the pass left, which its Continue button hands to the next pass */
-    pending?: number[] | null
+    stop: Extract<AutoOcrStop, 'cancelled'> | null
   } | null>(null)
   const warnedXfaPathRef = useRef('')
   const searchJumpRef = useRef<{ matches: SearchMatch[]; cur: number } | null>(null)
@@ -3256,82 +3268,59 @@ export default function App() {
   // reproject. The pass runs renderer-side, one page at a time, so the user's
   // Stop only has to abort this signal.
 
-  /** Start a pass over the document's scanned pages. `pending` continues a
-      capped pass over the pages it left; `null` starts at the current page.
-      `doneBefore` is what the passes already recognized, so a continued
-      pass keeps reporting the count for the whole document and not just for
-      itself. A cap is a pause and not a cancel, so a continuation reuses the
-      finished pass's signal while that signal is still live, which is also what
-      keeps the toast's Stop working on the resumed pass. A signal torn down in
-      between (the document or its page count changed) is already aborted and
-      would cancel the pass on its first check, so a fresh one replaces it. */
-  const startOcrPass = useCallback(
-    (pending: number[] | null, doneBefore = 0) => {
-      if (!doc) return
-      const live = ocrAbortRef.current
-      const controller = live && !live.signal.aborted ? live : new AbortController()
-      ocrAbortRef.current = controller
-      setOcrRun((prev) => ({
-        done: doneBefore,
-        total: prev?.total ?? 0,
-        stop: null,
-        pending: null,
-      }))
-      void (async () => {
-        let result: AutoOcrResult | null = null
-        try {
-          result = await runAutoOcr({
-            doc,
-            cache: searchIndexCache,
-            fromPage: () => currentOrigIdxRef.current,
-            ...(pending === null ? {} : { pending }),
-            signal: controller.signal,
-            geom: (origIdx) => pageGeomRef.current(origIdx),
-            render: renderPageForOcr,
-            ocrPage: (png) => window.pdfApi.ocrPage(png),
-            onPage: (origIdx, data) => {
-              setOcrPages((prev) => new Map(prev).set(origIdx, data))
-              // blocks clustered before the words were recognized are empty: redo them
-              setPageBlocks((prev) => {
-                if (!prev.has(origIdx)) return prev
-                const next = new Map(prev)
-                next.delete(origIdx)
-                return next
-              })
-            },
-            onProgress: (done, total) =>
-              setOcrRun({ done: doneBefore + done, total, stop: null, pending: null }),
-          })
-        } catch {
-          // the document is gone or unreadable: nothing left to recognize
-        }
-        if (ocrAbortRef.current !== controller) return // a newer pass took over
-        // A finished pass and a platform without an OCR engine are not worth a
-        // toast; a cap or a user cancel is, and it says how far the pass got
-        setOcrRun(
-          result && (result.stop === 'cap' || result.stop === 'cancelled')
-            ? {
-                done: doneBefore + result.done,
-                total: result.total,
-                stop: result.stop,
-                pending: result.pending,
-              }
-            : null,
-        )
-      })()
-    },
-    [doc, searchIndexCache],
-  )
-
-  /** The pages the toast's Continue resumes over: only a capped pass has any,
-      and a scan that ran out has nothing left to resume. */
-  const ocrPending = ocrRun?.stop === 'cap' ? (ocrRun.pending ?? null) : null
+  /** Start a background OCR pass over every scanned page in the document
+      (decision 0171: no page cap; checks the current page before each step). */
+  const startOcrPass = useCallback(() => {
+    if (!doc) return
+    const controller = new AbortController()
+    ocrAbortRef.current = controller
+    setOcrRun({ done: 0, total: 0, stop: null })
+    void (async () => {
+      let result: AutoOcrResult | null = null
+      try {
+        result = await runAutoOcr({
+          doc,
+          cache: searchIndexCache,
+          fromPage: () => currentOrigIdxRef.current,
+          signal: controller.signal,
+          geom: (origIdx) => pageGeomRef.current(origIdx),
+          render: renderPageForOcr,
+          ocrPage: (png) => window.pdfApi.ocrPage(png),
+          onPage: (origIdx, data) => {
+            setOcrPages((prev) => new Map(prev).set(origIdx, data))
+            // blocks clustered before the words were recognized are empty: redo them
+            setPageBlocks((prev) => {
+              if (!prev.has(origIdx)) return prev
+              const next = new Map(prev)
+              next.delete(origIdx)
+              return next
+            })
+          },
+          onProgress: (done, total) => setOcrRun({ done, total, stop: null }),
+        })
+      } catch {
+        // the document is gone or unreadable: nothing left to recognize
+      }
+      if (ocrAbortRef.current !== controller) return // a newer pass took over
+      // A finished pass and a platform without an OCR engine are not worth a
+      // toast; a user cancel is, and it says how far the pass got
+      setOcrRun(
+        result && result.stop === 'cancelled'
+          ? {
+              done: result.done,
+              total: result.total,
+              stop: result.stop,
+            }
+          : null,
+      )
+    })()
+  }, [doc, searchIndexCache])
 
   useEffect(() => {
     setOcrPages(new Map())
     setOcrRun(null)
     if (!doc || sizes.length !== doc.numPages) return
-    startOcrPass(null)
+    startOcrPass()
     return () => {
       // tears down the pass this effect started, so its teardown still cancels
       ocrAbortRef.current?.abort()
@@ -4089,14 +4078,21 @@ export default function App() {
       const m = onPage[i]!
       if (hitQuads(m.quads)) return select({ kind: 'markup', id: m.id, ...at })
     }
-    if (readOnly) return
     // Markup annotations already saved in the file (skipping ones pending deletion)
     const pendingDeleted = new Set(annotDeletes.map((d) => d.annot.objNum))
     const saved = savedMarkups.get(origIdx) ?? []
     for (let i = saved.length - 1; i >= 0; i--) {
       const a = saved[i]!
       if (pendingDeleted.has(a.objNum) || !hitQuads(a.quads)) continue
-      return select({ kind: 'savedMarkup', annot: a, ...at })
+      const root = findThreadRoot(noteThreadsOn(origIdx), savedNoteKey(a.objNum))
+      if (root) {
+        e.stopPropagation()
+        setSelected(null)
+        setNoteDraft(null)
+        setActiveNote({ origIdx, rootKey: root.key })
+        return
+      }
+      if (!readOnly) return select({ kind: 'savedMarkup', annot: a, ...at })
     }
   }
 
@@ -6090,11 +6086,15 @@ export default function App() {
       subtype: d.annot.type,
       rect: d.annot.rect,
       // A note thread's comments all share the root's rect; contents disambiguates
-      ...(d.annot.type === 'note' ? { contents: d.annot.contents } : {}),
+      ...('contents' in d.annot
+        ? { contents: d.annot.contents, quadPoints: d.annot.quadPoints }
+        : {}),
     })),
     noteEdits: (noteFlush?.noteEdits ?? noteEdits).map((e): NoteEditInput => ({
       pageIndex: e.annot.pageIndex,
       objNum: e.annot.objNum,
+      subtype: e.annot.type,
+      quadPoints: e.annot.quadPoints,
       rect: e.annot.rect,
       oldContents: e.annot.contents,
       contents: e.contents,
@@ -6389,6 +6389,8 @@ export default function App() {
               {
                 pageIndex: ni,
                 objNum: e.annot.objNum,
+                subtype: e.annot.type,
+                quadPoints: e.annot.quadPoints,
                 rect: e.annot.rect,
                 oldContents: inFlightWrites.get(e.annot.objNum) ?? e.annot.contents,
                 contents: e.contents,
@@ -7821,7 +7823,7 @@ export default function App() {
         objNum: a.objNum,
         subtype: a.type,
         rect: a.rect,
-        ...(a.type === 'note' ? { contents: a.contents } : {}),
+        ...('contents' in a ? { contents: a.contents, quadPoints: a.quadPoints } : {}),
       }))
       const annotKey = excludedAnnots
         .map((a) => `${a.objNum}:${a.subtype}:${imageRectKey(a.rect)}`)
@@ -8009,6 +8011,8 @@ export default function App() {
             ? {
                 replyToSaved: {
                   objNum: root.saved.objNum,
+                  subtype: root.saved.type,
+                  quadPoints: root.saved.quadPoints,
                   rect: root.saved.rect,
                   contents: root.saved.contents,
                 },
@@ -8834,9 +8838,8 @@ export default function App() {
     let deletedMarkups = 0
     for (const d of annotDeletes) {
       if (deleted.has(d.annot.pageIndex)) continue // its whole page is already excluded
-      if (d.annot.type === 'note') {
-        if (d.annot.inReplyTo === null) deletedThreads++
-      } else deletedMarkups++
+      if ('inReplyTo' in d.annot && d.annot.inReplyTo === null) deletedThreads++
+      if (d.annot.type !== 'note') deletedMarkups++
     }
     // scan still running: "unknown" must not read as "none" — a run started right
     // after open would otherwise never hear the file carries review feedback
@@ -9680,9 +9683,9 @@ export default function App() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable)
-      if (!shouldHandleDocumentUndo(e.target, e.key, e.metaKey || e.ctrlKey)) return
+      if (!shouldHandleDocumentUndo(e.target, e.key, e.metaKey || e.ctrlKey, e.code)) return
       if (e.metaKey || e.ctrlKey) {
-        const k = e.key.toLowerCase()
+        const k = shortcutLetterOf(e) ?? e.key.toLowerCase()
         if (ribbonTab === 'formDesign' && !formDesignPreview && !inEditable) {
           if (k === 'c' && selectedFormFieldIds.length > 0) {
             e.preventDefault()
@@ -11742,11 +11745,23 @@ export default function App() {
                       </button>
                       {pdfToolsOpen && (
                         <div className="rb-drop rb-menu">
-                          {PDF_TOOLS_MENU.map(([tool, label]) => (
-                            <button key={tool} onClick={() => void openInPdfTools(tool)}>
-                              {t(label)}
-                            </button>
-                          ))}
+                          {PDF_TOOLS_MENU.map((entry, idx) =>
+                            entry === 'sep' ? (
+                              <div
+                                key={`sep-${idx}`}
+                                role="separator"
+                                style={{
+                                  height: 1,
+                                  background: 'var(--border-subtle)',
+                                  margin: '4px 6px',
+                                }}
+                              />
+                            ) : (
+                              <button key={entry[0]} onClick={() => void openInPdfTools(entry[0])}>
+                                {t(entry[1] as Parameters<typeof t>[0])}
+                              </button>
+                            ),
+                          )}
                         </div>
                       )}
                     </div>
@@ -14267,32 +14282,16 @@ export default function App() {
                 <span>
                   {ocrRun.stop === null
                     ? t('ocrRunning', { done: ocrRun.done, total: ocrRun.total })
-                    : ocrRun.stop === 'cap'
-                      ? t('ocrPageCap', {
-                          done: ocrRun.done,
-                          total: ocrRun.total,
-                          limit: AUTO_OCR_PAGE_CAP,
-                        })
-                      : t('ocrStopped', { done: ocrRun.done, total: ocrRun.total })}
+                    : t('ocrStopped', { done: ocrRun.done, total: ocrRun.total })}
                 </span>
                 {ocrRun.stop === null ? (
                   <button type="button" onClick={() => ocrAbortRef.current?.abort()}>
                     {t('cancel')}
                   </button>
                 ) : (
-                  <>
-                    {ocrPending !== null && (
-                      <button
-                        type="button"
-                        onClick={() => startOcrPass(ocrPending, ocrRun?.done ?? 0)}
-                      >
-                        {t('ocrContinue')}
-                      </button>
-                    )}
-                    <button type="button" onClick={() => setOcrRun(null)}>
-                      {t('ok')}
-                    </button>
-                  </>
+                  <button type="button" onClick={() => setOcrRun(null)}>
+                    {t('ok')}
+                  </button>
                 )}
               </div>
             )}

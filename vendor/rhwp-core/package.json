@@ -1,6 +1,6 @@
 {
   "name": "@rhwp/core",
-  "version": "0.9.1-ieum.38",
+  "version": "0.9.1-ieum.41",
   "description": "rhwp v0.9.1 HWP/HWPX engine (WebAssembly) rebuilt with the patches in ./patches",
   "private": true,
   "type": "module",
@@ -57,11 +57,15 @@
       "0054-duplicate-floating-control.patch",
       "0055-nested-table-path-calls.patch",
       "0056-atomic-table-save-verify.patch",
-      "0057-paragraph-head-text.patch",
-      "0058-path-split-merge-in-text-boxes.patch",
-      "0060-body-wide-para-float-owner-column.patch"
+      "0057-textbox-hit-test-and-in-cell-edit.patch",
+      "0059-list-object-captions.patch",
+      "0060-body-wide-para-float-owner-column.patch",
+      "0061-cell-picture-square-relayout.patch",
+      "0062-hwpx-reused-deflate-without-gzip-trailer.patch",
+      "0063-paragraph-head-text.patch",
+      "0064-picture-caption-paragraph-paths.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "80edc6ea3396df696cceb50955d5447543d5d4162bff5f0f034ebd3edd79a13b"
+    "wasmSha256": "15f6041b7932e1c10fef53048d91cd9a376471db4fde4f642ee1c0a7263290e1"
   }
 }

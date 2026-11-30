@@ -80,6 +80,11 @@ import { readPdfText, type ReadPdfTextOptions } from '../../pdf/src/main/read-te
 import { qpdfWasmPath } from '../../pdf/src/main/wasm-path'
 import type { ImageRecoder } from '../../pdf/src/main/compress'
 import {
+  outputNames as legacyOutputNames,
+  toolInputKind as legacyToolInputKind,
+  toolTakesMany as legacyToolTakesMany,
+} from '@genoffice/pdf-ops/tool-rules'
+import {
   DEFAULT_ANNOT_KINDS,
   MAX_PASSWORD_BYTES,
   MAX_TOOL_INPUT_BYTES,
@@ -92,18 +97,15 @@ import {
   isPdfToolId,
   jobBytesOf,
   jobFor,
-  outputNames,
   pagesToText,
   readBookmarksBytes,
   runPdfTool,
   runSplitPdfTool,
   splitPlanFromOptions,
   toolAccepts,
-  toolInputKind,
   toolMinInputs,
   toolOutputExtension,
   toolRunsAsJob,
-  toolTakesMany,
   type RunDeps,
 } from '../src/main/pdf-tools/tools'
 import {
@@ -507,11 +509,23 @@ add('samples', () =>
   Object.fromEntries(Object.entries(s).map(([name, bytes]) => [name, sha(bytes as Uint8Array)])),
 )
 
+// The byte baseline predates the PC v2 jobs and batch/mixed picker. Keep it
+// pinned to the tools and naming rules the original mobile extraction shares.
+const v2Tools = new Set<PdfToolId>([
+  'organize',
+  'interleave',
+  'docsToPdf',
+  'pdfToImages',
+  'convertFromPdf',
+  'ocr',
+])
+const legacyToolIds = PDF_TOOL_IDS.filter((tool) => !v2Tools.has(tool))
+
 add('constants', () => ({
   MAX_TOOL_INPUT_BYTES,
   MAX_PASSWORD_BYTES,
   DEFAULT_ANNOT_KINDS,
-  PDF_TOOL_IDS,
+  PDF_TOOL_IDS: legacyToolIds,
   PDF_TOOL_PAPERS,
   PDF_TOOL_MARGINS,
   PDF_TOOL_SHEET_PAGES,
@@ -520,15 +534,15 @@ add('constants', () => ({
 
 add('tool-table', () =>
   Object.fromEntries(
-    PDF_TOOL_IDS.map((tool) => [
+    legacyToolIds.map((tool) => [
       tool,
       {
         isPdfToolId: isPdfToolId(tool),
-        takesMany: toolTakesMany(tool),
+        takesMany: legacyToolTakesMany(tool),
         minInputs: toolMinInputs(tool),
         accepts: toolAccepts(tool),
         runsAsJob: toolRunsAsJob(tool),
-        inputKind: toolInputKind(tool),
+        inputKind: legacyToolInputKind(tool),
         outputExtension: toolOutputExtension(tool),
       },
     ]),
@@ -681,9 +695,9 @@ add('check-options', () =>
 
 add('output-names', () => {
   const rows: unknown[] = []
-  for (const tool of PDF_TOOL_IDS) {
+  for (const tool of legacyToolIds) {
     for (const source of ['Report.pdf', 'Photo 1.JPEG', 'scan.png', 'x.jpg', '.pdf', 'notes']) {
-      rows.push({ tool, source, names: outputNames(tool, source, 1, {}) })
+      rows.push({ tool, source, names: legacyOutputNames(tool, source, 1, {}) })
     }
   }
   const options: [PdfToolId, string, number, PdfToolOptions][] = [
@@ -699,7 +713,7 @@ add('output-names', () => {
     ['pageSize', 'a.pdf', 1, { paper: 'A3' }],
   ]
   for (const [tool, source, count, opts] of options) {
-    rows.push({ tool, source, count, opts, names: outputNames(tool, source, count, opts) })
+    rows.push({ tool, source, count, opts, names: legacyOutputNames(tool, source, count, opts) })
   }
   return rows
 })

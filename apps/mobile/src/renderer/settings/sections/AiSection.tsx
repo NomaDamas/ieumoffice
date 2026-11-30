@@ -300,9 +300,10 @@ export function AiSection({
                     aiSlot?.client
                       ? (e) => {
                           e.preventDefault()
-                          void openExternalUrl(aiSlot.client!, SUBSCRIPTION_CHATGPT_USAGE_URL).catch(
-                            () => {},
-                          )
+                          void openExternalUrl(
+                            aiSlot.client!,
+                            SUBSCRIPTION_CHATGPT_USAGE_URL,
+                          ).catch(() => {})
                         }
                       : undefined
                   }

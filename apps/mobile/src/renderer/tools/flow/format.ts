@@ -119,6 +119,7 @@ export function optionsErrorKey(error: ToolOptionsError): MobileStringKey {
     case 'password-mismatch':
       return 'pdfToolsPasswordMismatch'
     case 'invalid-size':
+    case 'invalid-target-size':
       return 'pdfToolsErrInvalidSize'
   }
 }

@@ -74,7 +74,7 @@ export async function removePdfPages(bytes: Uint8Array, pages: number[]): Promis
   // applySaveRequest reads the page list before its stages; kept for the same steps
   pdfDoc.getPages()
   // descending, so the indices still name the original pages
-  for (const idx of [...pages].sort((a, b) => b - a)) {
+  for (const idx of [...new Set(pages)].sort((a, b) => b - a)) {
     if (idx >= 0 && idx < pdfDoc.getPageCount() && pdfDoc.getPageCount() > 1) pdfDoc.removePage(idx)
   }
   refreshFieldAppearances(pdfDoc)

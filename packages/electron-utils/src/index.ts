@@ -90,12 +90,20 @@ export {
 } from './console-output'
 export {
   DROP_OPEN_CHANNEL,
+  USER_FILE_PATHS_SEEN_CHANNEL,
   droppableFilePaths,
   installDropOpenBridge,
   KNOWN_UNSUPPORTED_DOC_RE,
   OPENABLE_DOC_RE,
   partitionDropPayload,
+  seenFilePaths,
 } from './drop-open'
+export {
+  createPathGrants,
+  isBesideDocument,
+  sharedPathGrants,
+  type PathGrants,
+} from './path-grants'
 export { safeExternalUrl, type SafeExternalUrlOptions } from './safe-external-url'
 export {
   fetchWithSsrfGuard,
@@ -139,6 +147,7 @@ export {
   DIAGRAM_FILE_TARGETS,
   HEADLESS_EXIT,
   HEADLESS_EXPORT_FLAG,
+  HEADLESS_PDF_EXTENSIONS,
   HEADLESS_SUPPORTED_EXTENSIONS,
   HEADLESS_TARGETS,
   formatHeadlessEnvelope,
@@ -183,6 +192,7 @@ export {
   templateFontsDir,
   type TemplateFontsHost,
 } from './template-fonts-dir'
+export { UI_FONTS_DIR_NAME, UI_FONTS_REPO_DIR, uiFontsDir } from './ui-fonts-dir'
 export {
   RECOVERY_COPY_MAX_AGE_MS,
   RECOVERY_EDITOR_KINDS,

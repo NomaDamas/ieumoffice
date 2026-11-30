@@ -101,7 +101,11 @@ export const OWNER_PASSWORD_BYTES = 32
 
 /** The outcome for an error thrown by a tool */
 function failureOf(err: unknown): ToolRunOutcome {
-  if (err instanceof PdfToolRefusal) return { ok: false, reason: err.reason }
+  if (err instanceof PdfToolRefusal) {
+    const reason = err.reason
+    if (reason === 'no-ocr-changes' || reason === 'no-embedded-images') return FAILED
+    return { ok: false, reason }
+  }
   if (err instanceof WrongPasswordError) return { ok: false, reason: 'wrong-password' }
   return { ok: false, reason: isOutOfMemory(err) ? 'too-large' : 'failed' }
 }

@@ -160,6 +160,21 @@
 | [0162](0162-hwp-engine-on-rhwp-0-9-1.md)                      | 한글 엔진과 편집기를 rhwp v0.9.1 배포판에 맞추고 상위에 들어간 패치(0023·0044·0049, 글꼴 별칭)를 뺀다             | 2026-11-23 |
 | [0163](0163-print-upgrade-destination-preview-overlays.md)    | 인쇄 출력 대상(프린터·PDF·그림) 통합, 10개 편집기 온디맨드 라이브 미리보기, 워터마크·머리글/바닥글·한글 범위 확장 | 2026-11-23 |
 | [0164](0164-a2ui-question-card.md)                            | AI 질문 카드(`ask_questions`)를 A2UI v1.0 메시지로 주고받고, HTML·슬라이드의 옛 질문 도구를 없앤다                | 2026-11-24 |
+| [0165](0165-pdf-tools-v2-and-drop-input.md)                   | PDF 도구 창을 24개 직접 도구·UX 고도화로 넓히고, 끌어다 놓기는 preload webUtils.getPathForFile로만 허가한다       | 2026-11-24 |
+| [0166](0166-faster-install-and-update.md)                     | Windows 업데이트는 바뀐 부분만 받고, draw.io 묶음은 asar 하나로, CLI의 jsdom 사본은 실행 파일만 싣는다            | 2026-11-26 |
+| [0167](0167-mac-linux-out-of-beta.md)                         | Mac과 Linux 배포판에서 베타 표시를 뗀다                                                                           | 2026-11-26 |
+| [0168](0168-files-panel-beside-editors.md)                    | 편집기 탭 옆에 파일 목록 칸을 두고, 칸은 문서를 덮지 않고 옆으로 민다                                             | 2026-11-26 |
+| [0169](0169-hwp-ruler-paragraph-marks.md)                     | 한글 눈금자에 한컴식 문단 마커 넷과 이름을 두고, AI가 둘째 줄 시작 위치를 맞추고 점검한다                         | 2026-11-26 |
+| [0170](0170-antigravity-acp-subscription.md)                  | Google Antigravity 구독을 공식 ACP 클라이언트(`agy acp`)로 기본 AI 창과 에이전트 모드에 연동한다                  | 2026-11-26 |
+| [0171](0171-pdf-auto-ocr-no-cap.md)                           | 스캔 PDF 자동 OCR의 40페이지 상한을 없애고, 보고 있는 쪽부터 낮은 우선순위로 끝까지 인식한다                      | 2026-11-26 |
+| [0172](0172-hwp-workpane.md)                                  | 한글 왼쪽 작업창(개요·찾기), 문서 안 표시(`doc-marks`), 개요 수준 연결·편집과 다범위 찾기·바꾸기를 둔다           | 2026-11-27 |
+| [0173](0173-file-panel-quick-look.md)                         | 편집기 탭 옆 파일 목록 칸에서 스페이스바로 기존 미리보기 창을 칸 옆 문서 위에 띄운다                              | 2026-11-27 |
+| [0174](0174-hwp-toc-index-submission.md)                      | 한글 차례(점선 탭·표·캡션), 다단 색인, 낡은 것 알림, 제출본 저장과 캡션 읽기 엔진 패치 0059를 둔다                | 2026-11-27 |
+| [0175](0175-hwp-bibliography.md)                              | 한글 참고문헌 모음, 네 가지 인용 꼴, 본문 인용·목록·점검, 낡은 것 알림과 확인 필수 AI 문헌 찾기를 둔다            | 2026-11-27 |
+| [0176](0176-hwp-macros.md)                                    | 한글 키 매크로·제한된 동기 스크립트 해석기·호환 객체(`HAction`·`HParameterSet`)·로컬 저장소와 AI 초안을 둔다      | 2026-11-27 |
+| [0177](0177-hwpx-reused-deflate-without-gzip-trailer.md)      | HWP → HWPX 저장에서 다시 쓰는 그림 압축의 gzip 꼬리를 빼고(엔진 0062), zip 관문은 정확히 그 꼬리만 받는다         | 2026-11-28 |
+| [0178](0178-slide-template-gallery.md)                        | 편집기 너비의 갤러리에서 슬라이드 AI 디자인 72종의 견본을 비교하고 적용한다                                       | 2026-11-29 |
+| [0179](0179-mcp-skills-on-the-existing-endpoint.md)           | 기존 MCP 주소에서 스킬과 도구를 함께 제공하고, 새 로컬 HTTP의 PPTX 작업은 번호로 이어 간다                        | 2026-11-29 |
 | [0180](0180-mobile-scope-and-design-system.md)                | 모바일판은 PC 기능 맞추기를 기본으로 1판·2판으로 나누고, AI는 기본 꺼짐, 겉모습은 하나인 디자인 시스템을 쓴다     | 2026-11-24 |
 | [0181](0181-mobile-v1-track-slots-and-format-gate.md)         | 모바일 1판 바탕 공사: 편집기 등록표와 트랙 자리를 나누고, 열 수 있는 형식은 등록표가 정해 Rust가 지킨다           | 2026-11-26 |
 | [0182](0182-mobile-v1-design-system-tokens-and-components.md) | 모바일 1판 디자인 시스템: 토큰 층·공용 부품(`ds/`)·검사를 세우고, 주 동작 색·보기 도구·넓은 창 폭을 정한다        | 2026-11-26 |

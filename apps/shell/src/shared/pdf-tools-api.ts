@@ -1,11 +1,14 @@
-import type { Lang } from '@genoffice/i18n'
 import type {
   PdfInputProblem,
+  PdfOrganizePageSpec,
+  PdfPickedFileKind,
   PdfToolAccept,
   PdfToolId,
   PdfToolInputKind,
   PdfToolOptions,
 } from '@genoffice/pdf-ops/tool-ids'
+
+import type { Lang } from '@genoffice/i18n'
 
 /**
  * The PDF tools window: pick a task first, then the files it needs, then get
@@ -19,6 +22,18 @@ import type {
 export const PDF_TOOLS_CHANNELS = {
   getInit: 'pdf-tools:get-init',
   pickInputs: 'pdf-tools:pick-inputs',
+  dropInputs: 'pdf-tools:drop-inputs',
+  releaseInputs: 'pdf-tools:release-inputs',
+  unlockInput: 'pdf-tools:unlock-input',
+  promoteResult: 'pdf-tools:promote-result',
+  promoteInput: 'pdf-tools:promote-input',
+  auditSpace: 'pdf-tools:audit-space',
+  ocrAvailable: 'pdf-tools:ocr-available',
+  renderThumbs: 'pdf-tools:render-thumbs',
+  cancelThumbs: 'pdf-tools:cancel-thumbs',
+  mixStatus: 'pdf-tools:mix-status',
+  confirmSavePartial: 'pdf-tools:confirm-save-partial',
+  openInEditorWithInput: 'pdf-tools:open-in-editor-with-input',
   run: 'pdf-tools:run',
   openResult: 'pdf-tools:open-result',
   revealResult: 'pdf-tools:reveal-result',
@@ -27,21 +42,17 @@ export const PDF_TOOLS_CHANNELS = {
   readBookmarks: 'pdf-tools:read-bookmarks',
   findBlankPages: 'pdf-tools:find-blank-pages',
   cancelFind: 'pdf-tools:cancel-find',
-  /** stop a tool that reports progress (compress) */
+  /** stop a tool that reports progress (compress, batch, ocr, etc.) */
   cancelRun: 'pdf-tools:cancel-run',
   /** the task the PDF editor's ribbon asked for, taken once */
   takeStart: 'pdf-tools:take-start',
   /** main → window: a task from the ribbon is waiting */
   startReady: 'pdf-tools:start-ready',
-  /** main → window: { done, total } while blank pages are being looked for */
+  /** main → window: PdfProgressEvent while work runs */
   progress: 'pdf-tools:progress',
   close: 'pdf-tools:close',
 } as const
 
-// The tools' own ids, choices and options are shared with the phone in
-// @genoffice/pdf-ops; this file keeps every name it exported for its
-// importers. The constants come from a side-effect-free package, so a bundle
-// that does not use them leaves them out.
 export {
   PDF_TOOL_ANNOT_KINDS,
   PDF_TOOL_IDS,
@@ -50,7 +61,13 @@ export {
   PDF_TOOL_SHEET_PAGES,
 } from '@genoffice/pdf-ops/tool-ids'
 export type {
+  PdfCompressMode,
+  PdfConvertFormat,
+  PdfImageOptimize,
+  PdfImageOrientation,
   PdfInputProblem,
+  PdfOrganizePageSpec,
+  PdfPickedFileKind,
   PdfToolAccept,
   PdfToolAnnotKind,
   PdfToolId,
@@ -61,17 +78,24 @@ export type {
 } from '@genoffice/pdf-ops/tool-ids'
 
 /** Tools that need the PDF editor's view; their cards open the file in a PDF tab */
-export const PDF_EDITOR_TOOL_IDS = ['stamps', 'crop', 'exportImages', 'convert', 'edit'] as const
+export const PDF_EDITOR_TOOL_IDS = ['stamps', 'crop', 'edit'] as const
 export type PdfEditorToolId = (typeof PDF_EDITOR_TOOL_IDS)[number]
 
 /** One picked file, as the window may see it: an opaque id, never the path */
 export interface PdfToolInput {
   id: string
-  kind: PdfToolInputKind
+  kind: PdfPickedFileKind
   name: string
-  /** 1 for a picture */
+  /** 1 for a picture; 0 while a document is pending conversion */
   pages: number
   size: number
+  encrypted?: boolean
+  unlocked?: boolean
+  unsavedWarning?: boolean
+  hasTextLayer?: boolean
+  mixState?: 'pending' | 'converting' | 'ready' | 'error'
+  mixError?: string
+  thumb?: string | null
 }
 
 export interface PdfPickResult {
@@ -90,6 +114,7 @@ export type PdfToolError =
   | 'busy'
   | 'no-text'
   | 'need-background'
+  | 'need-even'
   | 'no-annots'
   | 'no-kinds'
   | 'all-pages'
@@ -100,27 +125,77 @@ export type PdfToolError =
   | 'password-same'
   | 'password-long'
   | 'wrong-password'
+  | 'no-ocr-engine'
+  | 'no-ocr-changes'
+  | 'no-embedded-images'
+  | 'invalid-target-size'
+  | 'mix-converting'
+  | 'mix-failed'
+  | 'empty-organize'
   | 'no-bookmarks'
   | 'invalid-size'
   | 'failed'
 
 export interface PdfToolRunRequest {
   tool: PdfToolId
-  /** ids from pickInputs, in the order the user arranged them */
+  /** ids from pickInputs/dropInputs, in the order the user arranged them */
   inputIds: string[]
   options: PdfToolOptions
   /** overlay: the id of the PDF picked as the background */
   backgroundId?: string
+  /** interleave: even-pages PDF input id */
+  evenId?: string
+  /** organize: full or selected page descriptors to assemble */
+  organizePlan?: PdfOrganizePageSpec[]
+}
+
+export interface PdfBatchItemOutcome {
+  inputId: string
+  name: string
+  status: 'ok' | 'target-not-met' | 'skipped' | 'failed'
+  outputs?: { id: string; name: string; size: number }[]
+  reason?: PdfToolError | 'unlocked-missing'
+  achievedBytes?: number
+  targetBytes?: number
+}
+
+export interface PdfSpaceAudit {
+  totalBytes: number
+  imagesBytes: number
+  fontsBytes: number
+  contentBytes: number
+  otherBytes: number
+  duplicateImageCount: number
+  duplicateImageSavableBytes: number
+}
+
+export interface PdfProgressEvent {
+  done: number
+  total: number
+  fileDone?: number
+  fileTotal?: number
+  currentName?: string
 }
 
 export type PdfToolRunResult =
   | {
       ok: true
       outputs: { id: string; name: string; size: number }[]
+      notice?: 'unlocked-unencrypted'
+      ocrSummary?: { ocredPages: number; skippedPages: number }
+      batch?: PdfBatchItemOutcome[]
       /** 1-based pages that exceeded maxSize on their own */
       oversizedPages?: number[]
     }
-  | { ok: false; canceled: true }
+  | {
+      ok: false
+      targetMissed: true
+      pendingId: string
+      achievedBytes: number
+      targetBytes: number
+      originalBytes: number
+    }
+  | { ok: false; canceled: true; savedCount?: number }
   | { ok: false; error: PdfToolError }
 
 export interface PdfBookmarkItem {
@@ -149,7 +224,7 @@ export type PdfBlankPagesResult =
   | { ok: false; canceled: true }
   | { ok: false; error: 'no-input' | 'missing' | 'busy' | 'failed' }
 
-/** A task opened from the PDF editor's ribbon, its file already picked */
+/** A task opened from the PDF editor's ribbon or promoted from another tool */
 export interface PdfToolsStart {
   tool: PdfToolId
   inputs: PdfToolInput[]
@@ -163,6 +238,23 @@ export interface PdfToolsInit {
   theme: PdfToolsTheme
 }
 
+export interface PdfMixStatusEvent {
+  inputId: string
+  state: 'pending' | 'converting' | 'ready' | 'error'
+  pages?: number
+  thumb?: string | null
+  error?: string
+}
+
+export interface PdfRenderThumbsResultOk {
+  ok: true
+  pageCount: number
+  thumbs: { page: number; widthPt: number; heightPt: number; thumb: string }[]
+}
+
+export type PdfRenderThumbsResult =
+  PdfRenderThumbsResultOk | { ok: false; canceled?: true; error?: PdfToolError }
+
 export interface PdfToolsWindowApi {
   getInit(): Promise<PdfToolsInit>
   onThemeChanged(handler: (theme: PdfToolsTheme) => void): () => void
@@ -172,11 +264,39 @@ export interface PdfToolsWindowApi {
     kind?: PdfToolInputKind,
     accept?: PdfToolAccept,
   ): Promise<PdfPickResult>
+  /** drag-and-drop: preload resolves File -> path via webUtils.getPathForFile, main returns opaque ids */
+  dropInputs(files: File[], kind?: PdfToolInputKind, accept?: PdfToolAccept): Promise<PdfPickResult>
+  /** release removed or abandoned input ids so main clears cached passwords, bytes, and mix temp PDFs */
+  releaseInputs(ids: string[]): Promise<void>
+  unlockInput(
+    inputId: string,
+    password: string,
+  ): Promise<
+    { ok: true; pages: number } | { ok: false; error: 'wrong-password' | 'missing' | 'failed' }
+  >
+  promoteResult(
+    outputId: string,
+    nextTool: PdfToolId,
+  ): Promise<{ ok: true; start: PdfToolsStart } | { ok: false; error: PdfToolError }>
+  promoteInput(
+    inputId: string,
+    nextTool: PdfToolId,
+  ): Promise<{ ok: true; start: PdfToolsStart } | { ok: false; error: PdfToolError }>
+  auditSpace(
+    inputId: string,
+  ): Promise<{ ok: true; audit: PdfSpaceAudit } | { ok: false; error: PdfToolError }>
+  ocrAvailable(): Promise<{ available: boolean; platform: string }>
+  renderThumbs(inputId: string, startPage: number, endPage: number): Promise<PdfRenderThumbsResult>
+  cancelThumbs(): Promise<void>
+  onMixStatus(handler: (ev: PdfMixStatusEvent) => void): () => void
+  confirmSavePartial(pendingId: string, save: boolean): Promise<PdfToolRunResult>
   run(request: PdfToolRunRequest): Promise<PdfToolRunResult>
   openResult(id: string): Promise<void>
   revealResult(id: string): Promise<void>
   /** pick a PDF and open it in a PDF editor tab */
   openInEditor(): Promise<void>
+  /** open an already-picked PDF input in a PDF editor tab */
+  openInEditorWithInput(inputId: string): Promise<void>
   /** open a picked PDF in the editor and immediately launch the visual Split dialog */
   openSplitInEditor(inputId: string): Promise<void>
   /** read document bookmarks for a picked PDF */
@@ -185,7 +305,7 @@ export interface PdfToolsWindowApi {
   findBlankPages(inputId: string): Promise<PdfBlankPagesResult>
   cancelFind(): Promise<void>
   cancelRun(): Promise<void>
-  onProgress(handler: (done: number, total: number) => void): () => void
+  onProgress(handler: (done: number, total: number, detail?: PdfProgressEvent) => void): () => void
   /** the task the editor's ribbon opened this window on, once; null when none waits */
   takeStart(): Promise<PdfToolsStart | null>
   onStartReady(handler: () => void): () => void

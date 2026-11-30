@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import {
   AiAttachMenu,
   AiAssistantBody,
@@ -97,9 +98,15 @@ import { createDeckContextGate } from './deck-context-gate'
 import { buildPageSystemPrompt } from './page-system-prompt'
 import { defaultFontsPageNote, defaultFontsStyleNote } from './default-fonts'
 import { slidesAiFontRoles } from '@genoffice/ui/slides-ai-fonts'
-import { templateSelectionState } from './template-selection-state'
-import { TemplateStartGallery } from './TemplateGallery'
+import { createWindowTemplateSelectionState } from './template-selection-state'
+import { TemplateGallery, TemplateStartGallery } from './TemplateGallery'
 import { TemplatePicker } from './TemplatePicker'
+import { DeckOptionsBar } from './DeckOptionsBar'
+import { SPEAKER_NOTES_SEPARATE_DEFAULT } from './speaker-notes-option'
+import {
+  findSlideDeckStructure,
+  type SlideDeckStructureId,
+} from '@genoffice/pipelines/slides/templates'
 import { EditQueueCard } from './EditQueueCard'
 import { deriveDeckProgressView, type DeckProgressSnapshot } from './deck-progress-view'
 import {
@@ -583,6 +590,14 @@ export function AiPanel({
   const inlineQuestions = useAiInlineQuestions()
   const [attachedMemos, setAttachedMemos] = useState<ReviewMemoItem[]>([])
   const [qualityFindings, setQualityFindings] = useState<QualityFinding[]>([])
+  const [deckStructureId, setDeckStructureId] = useState<SlideDeckStructureId | null>(null)
+  const deckStructureIdRef = useRef<SlideDeckStructureId | null>(null)
+  deckStructureIdRef.current = deckStructureId
+  const [speakerNotesSeparate, setSpeakerNotesSeparate] = useState<boolean>(
+    SPEAKER_NOTES_SEPARATE_DEFAULT,
+  )
+  const speakerNotesSeparateRef = useRef<boolean>(SPEAKER_NOTES_SEPARATE_DEFAULT)
+  speakerNotesSeparateRef.current = speakerNotesSeparate
   // Shared AI panel pref (Settings → General): the bespoke slides composer
   // must honor it like the shared AiComposer does.
   const { spellcheck } = useAiPanelPrefs()
@@ -751,6 +766,20 @@ export function AiPanel({
   const logRef = useRef<HTMLDivElement>(null)
   const scrollBottom = useScrollToBottom(logRef)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const [templateSelection] = useState(createWindowTemplateSelectionState)
+  const [templateSelectionReady, setTemplateSelectionReady] = useState(false)
+  const [templateGallery, setTemplateGallery] = useState<{ initialTemplateId?: string } | null>(
+    null,
+  )
+  const [templateNotice, setTemplateNotice] = useState(false)
+  const focusInputAfterGallery = useRef(false)
+  const browseTemplates = (initialTemplateId?: string) => setTemplateGallery({ initialTemplateId })
+  useEffect(() => {
+    if (templateGallery === null && focusInputAfterGallery.current) {
+      focusInputAfterGallery.current = false
+      inputRef.current?.focus()
+    }
+  }, [templateGallery])
   /**
    * The `@` document list in the input attaches through the same route as the
    * buttons (merge is read when a pick lands, after it is declared below)
@@ -995,8 +1024,14 @@ export function AiPanel({
   // The design template remembered for this document: read once per panel (the panel
   // resets by key with the document), so the model's context names it from the first run.
   useEffect(() => {
-    void templateSelectionState.refresh()
-  }, [])
+    let live = true
+    void templateSelection.refresh().then(() => {
+      if (live) setTemplateSelectionReady(true)
+    })
+    return () => {
+      live = false
+    }
+  }, [templateSelection])
 
   /** the path the deck had when the panel last looked: a new one is a save (as) */
   const savedPathRef = useRef(currentFilePath)
@@ -1540,6 +1575,7 @@ export function AiPanel({
           canvasW: args.canvasW,
           canvasH: args.canvasH,
           templateDevices: args.templateDevices === true,
+          templateEffects: args.templateEffects,
         })
         const imgBlock = args.images.length
           ? `\nAvailable image URLs (put them into image elements; do not invent placeholder blocks):\n${args.images.map((u, i) => `${i + 1}. ${u}`).join('\n')}`
@@ -1782,7 +1818,13 @@ export function AiPanel({
         }
       },
       // The document's chosen design template and the requests added to it
-      templateSelection: templateSelectionState,
+      templateSelection,
+      speakerNotesSeparate: () => speakerNotesSeparateRef.current,
+      deckStructure: () => {
+        if (skillsRef.current.chips.some((c) => c.template || c.templateMissing)) return undefined
+        const id = deckStructureIdRef.current
+        return id ? findSlideDeckStructure(id) : undefined
+      },
       imageGenAvailable: () => toolGatesOf(toolCapabilitiesRef.current).imageGeneration,
       mediaAnalysisAvailable: () => toolGatesOf(toolCapabilitiesRef.current).mediaAnalysis,
       unreadTextAttachments: () =>
@@ -2052,6 +2094,10 @@ export function AiPanel({
       }
     },
     fill: (text) => setInput(text),
+    onSpeakerNotesSeparate: (enabled) => {
+      speakerNotesSeparateRef.current = enabled
+      setSpeakerNotesSeparate(enabled)
+    },
     send: (text) => {
       // the create window's request: the deck goes into the project once it ends well
       handedRunRef.current.arm()
@@ -2854,7 +2900,9 @@ export function AiPanel({
               ))}
             </div>
             <AiEmptyHints lang={lang} showSkill={Boolean(skills.composer)} showDocMention />
-            {deckEmpty && <TemplateStartGallery />}
+            {deckEmpty && (
+              <TemplateStartGallery state={templateSelection} onBrowse={browseTemplates} />
+            )}
           </div>
         )}
         {chat.map((entry, i) => {
@@ -3085,8 +3133,19 @@ export function AiPanel({
         {projectPanel.notices}
         <AiSubscriptionUsageLine usage={subscriptionUsage} lang={lang} />
         <TemplatePicker
-          deckEmpty={deckEmpty ?? false}
-          galleryShown={!!deckEmpty && chat.length === 0 && historicChat.length === 0}
+          state={templateSelection}
+          galleryOpen={templateGallery !== null}
+          appliesNotice={templateNotice}
+          onBrowse={browseTemplates}
+          onRemove={() => setTemplateNotice(false)}
+        />
+        <DeckOptionsBar
+          lang={lang}
+          structureId={deckStructureId}
+          onSelectStructure={setDeckStructureId}
+          lockedBySkillTemplate={skills.chips.some((c) => Boolean(c.template || c.templateMissing))}
+          speakerNotesSeparate={speakerNotesSeparate}
+          onToggleSpeakerNotes={setSpeakerNotesSeparate}
         />
         {projectPanel.hint}
         <div className="ai-input-box">
@@ -3292,6 +3351,21 @@ export function AiPanel({
           </div>
         )}
       </div>
+      {templateGallery &&
+        createPortal(
+          <TemplateGallery
+            state={templateSelection}
+            initialTemplateId={templateGallery.initialTemplateId}
+            selectionReady={templateSelectionReady}
+            onDismiss={() => setTemplateGallery(null)}
+            onPicked={(changed) => {
+              if (changed) setTemplateNotice(!deckEmpty)
+              focusInputAfterGallery.current = true
+              setTemplateGallery(null)
+            }}
+          />,
+          document.body,
+        )}
     </aside>
   )
 }

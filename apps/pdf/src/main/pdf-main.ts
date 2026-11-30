@@ -58,6 +58,7 @@ import { copyFileExclusiveSync } from '@genoffice/electron-utils/copy-file'
 import { sharedSubscriptionStatuses } from '@genoffice/ai-provider/subscription'
 import { PDF_CHANNELS, PDF_TOOLS_HANDOFF, type PdfToolsHandoffTool } from '../shared/ipc'
 import { CertificateEncryptionError, WrongPasswordError, decryptDocument } from './pdf-crypt'
+import { killAllOcrHelpers, ocrPagePng } from './ocr'
 import { AI_OFF_FALLBACK, createScreenAiJobs } from './screen-ai-jobs'
 import {
   buildExportImagePaths,
@@ -2266,7 +2267,6 @@ function registerPdfIpc(): void {
   ipcMain.handle(PDF_CHANNELS.ocrPage, async (_e, png: unknown) => {
     // bad payload = failed page ([]), never "no engine" (null) — null stops the caller's pass
     if (typeof png !== 'string' || png.length === 0 || png.length > 64 * 1024 * 1024) return []
-    const { ocrPagePng } = await import('./ocr')
     return ocrPagePng(png)
   })
 
@@ -3078,7 +3078,15 @@ function registerPdfIpc(): void {
   )
 
   ipcMain.on(PDF_CHANNELS.releaseCertificate, (e, certId: unknown) => {
-    releaseCertEntry(certEntryOf(e.sender.id, certId))
+    if (typeof certId !== 'string') return
+    const entries = certEntriesByWc.get(e.sender.id)
+    const entry = entries?.get(certId)
+    if (!entry) return
+    releaseCertEntry(entry)
+    // The renderer releases when its dialog closes (#2927): the id stops
+    // resolving, so inspect and sign cannot start from it again
+    entries!.delete(certId)
+    if (entries!.size === 0) certEntriesByWc.delete(e.sender.id)
   })
 
   ipcMain.handle(
@@ -3278,6 +3286,13 @@ function registerPdfIpc(): void {
   // Language channel shared with other modules; removeHandler tolerates duplicate registration
   ipcMain.removeHandler(PDF_CHANNELS.getLanguage)
   ipcMain.handle(PDF_CHANNELS.getLanguage, () => getUiLang())
+
+  // no OCR helper process outlives the app: will-quit for normal exit, 'exit'
+  // for app.exit() / process.exit() (which skip will-quit)
+  if (typeof app.on === 'function') {
+    app.on('will-quit', () => killAllOcrHelpers())
+  }
+  process.on('exit', () => killAllOcrHelpers())
 }
 
 function grantAndTrack(wc: WebContents, openPath?: string | null): void {

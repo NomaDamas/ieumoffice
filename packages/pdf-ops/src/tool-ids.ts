@@ -2,9 +2,11 @@
  * The PDF tools' domain: tool ids, choices and options. Pure values and types
  * with no pdf-lib, so screens and preload code can import them cheaply.
  */
-/** Tools the window runs itself, each making a new file from the picked PDFs */
+/** Tools the window runs itself, each making a new file from the picked files */
 export const PDF_TOOL_IDS = [
+  'organize',
   'merge',
+  'interleave',
   'split',
   'extract',
   'reverse',
@@ -13,11 +15,15 @@ export const PDF_TOOL_IDS = [
   'pageSize',
   'splitPages',
   'imagesToPdf',
+  'docsToPdf',
+  'pdfToImages',
+  'convertFromPdf',
   'toText',
   'duplex',
   'overlay',
   'stripAnnots',
   'blankPages',
+  'ocr',
   'compress',
   'encrypt',
   'decrypt',
@@ -32,13 +38,21 @@ export type PdfToolPaper = (typeof PDF_TOOL_PAPERS)[number]
 /** Which PDFs a tool takes: readable ones, only password-protected ones (decrypt), or damaged ones too (repair) */
 export type PdfToolAccept = 'pdf' | 'encrypted' | 'damaged'
 
-/** What a tool takes: PDFs, or JPEG and PNG pictures (imagesToPdf) */
-export type PdfToolInputKind = 'pdf' | 'image'
+/** Actual kind of one picked file */
+export type PdfPickedFileKind = 'pdf' | 'image' | 'document'
+
+/** What a tool accepts when picking or dropping files */
+export type PdfToolInputKind = 'pdf' | 'image' | 'document' | 'mixed'
+
+export type PdfCompressMode = 'lossless' | 'light' | 'medium' | 'strong' | 'target'
+export type PdfImageOrientation = 'auto' | 'portrait' | 'landscape'
+export type PdfImageOptimize = 'original' | 'balanced' | 'compact'
+export type PdfConvertFormat = 'docx' | 'xlsx' | 'pptx' | 'hwpx' | 'md' | 'epub'
 
 /** Pages a sheet will later hold N-up (duplex): 1 for no N-up */
 export const PDF_TOOL_SHEET_PAGES = [1, 2, 4, 6, 8, 9, 16] as const
 
-/** Kinds of annotation stripAnnots can remove (annot-strip.ts) */
+/** Kinds of annotation stripAnnots can remove (apps/pdf/src/main/annot-strip.ts) */
 export const PDF_TOOL_ANNOT_KINDS = [
   'comments',
   'highlights',
@@ -52,6 +66,19 @@ export type PdfToolAnnotKind = (typeof PDF_TOOL_ANNOT_KINDS)[number]
 /** Space around a picture on its page (imagesToPdf) */
 export const PDF_TOOL_MARGINS = ['none', 'small', 'large'] as const
 export type PdfToolMargin = (typeof PDF_TOOL_MARGINS)[number]
+
+/** One page entry in the visual Organize Pages plan */
+export interface PdfOrganizePageSpec {
+  /** picked/inserted PDF input id, or 'blank' for an inserted blank page */
+  sourceId: string | 'blank'
+  /** 0-based page index in sourceId (ignored when sourceId === 'blank') */
+  sourcePageIndex: number
+  /** clockwise extra rotation added on top of the source page's /Rotate */
+  extraRotation: 0 | 90 | 180 | 270
+  /** page size in pt for 'blank' pages */
+  widthPt?: number
+  heightPt?: number
+}
 
 export interface PdfToolOptions {
   /** split: legacy pages per output file */
@@ -100,13 +127,13 @@ export interface PdfToolOptions {
   layer?: 'behind' | 'front'
   /** overlay: 1-based page of the background PDF */
   backgroundPage?: number
-  /** overlay, stripAnnots: "1-3,5" style pages to work on, '' for every page */
+  /** overlay, stripAnnots, ocr, pdfToImages, convertFromPdf: "1-3,5" style pages, '' for every page */
   applyPages?: string
   /** stripAnnots: the kinds to remove */
   annotKinds?: PdfToolAnnotKind[]
   /** blankPages: "3,7" style 1-based pages to remove, all among the pages found */
   removePages?: string
-  /** compress: how hard to shrink the pictures */
+  /** compress: kept for backward compatibility; when compressMode is absent, maps to compressMode */
   compressLevel?: 'light' | 'medium' | 'strong'
   /** encrypt: the password asked for on opening; decrypt: the one that opens it now */
   password?: string
@@ -115,10 +142,40 @@ export interface PdfToolOptions {
   /** encrypt: refuse printing, copying and changes without `permissionPassword` */
   restrict?: boolean
   permissionPassword?: string
+
+  // v2 additions
+  compressMode?: PdfCompressMode
+  targetSizeMb?: number
+  grayscaleImages?: boolean
+  linearize?: boolean
+  stripMetadata?: boolean
+  reocrExisting?: boolean
+  reverseEven?: boolean
+  itemRotations?: Record<string, 0 | 90 | 180 | 270>
+  imageOrientation?: PdfImageOrientation
+  imageOptimize?: PdfImageOptimize
+  pdfToImagesMode?: 'pages' | 'embedded'
+  imageFormat?: 'png' | 'jpg'
+  imageDpi?: 150 | 200 | 300
+  imageQuality?: 'high' | 'medium' | 'small'
+  imageOutMode?: 'zip' | 'folder'
+  targetFormat?: PdfConvertFormat
+  epubTitle?: string
+  epubAuthor?: string
+  epubCover?: boolean
+  epubPageBreaks?: boolean
+  addBookmarks?: boolean
+  unifyPaper?: 'keep' | PdfToolPaper
+  /** merge: per-inputId 1-based page range string ("1-3,5"), empty = all pages */
+  mergeRanges?: Record<string, string>
+  docsOutputMode?: 'each' | 'merge'
 }
 
 export type PdfInputProblem =
-  'encrypted' | 'unreadable' | 'too-large' | 'not-image' | 'not-encrypted'
+  'encrypted' | 'unreadable' | 'too-large' | 'not-image' | 'not-encrypted' | 'unsupported-document'
+
+export const COMPRESS_MODES = ['lossless', 'light', 'medium', 'strong', 'target'] as const
+export type CompressMode = (typeof COMPRESS_MODES)[number]
 
 export const COMPRESS_LEVELS = ['light', 'medium', 'strong'] as const
 export type CompressLevel = (typeof COMPRESS_LEVELS)[number]

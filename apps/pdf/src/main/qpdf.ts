@@ -7,7 +7,14 @@
  */
 import { randomUUID } from 'node:crypto'
 import createQpdf from '@neslinesli93/qpdf-wasm'
-import { qpdfDecrypt, qpdfEncrypt, type CreateQpdf, type EncryptOptions } from '@genoffice/pdf-ops'
+import {
+  qpdfDecrypt,
+  qpdfEncrypt,
+  qpdfOptimize,
+  type CreateQpdf,
+  type EncryptOptions,
+  type OptimizePdfOptions,
+} from '@genoffice/pdf-ops'
 
 export { QpdfFailedError, WrongPasswordError } from '@genoffice/pdf-ops'
 export type { EncryptOptions } from '@genoffice/pdf-ops'
@@ -41,4 +48,14 @@ export async function decryptPdfBytes(
   opens: (bytes: Uint8Array, password: string) => 'ok' | 'wrong-password' | 'unreadable',
 ): Promise<Uint8Array> {
   return qpdfDecrypt(createQpdf as unknown as CreateQpdf, wasmPath, bytes, password, opens)
+}
+
+export type { OptimizePdfOptions } from '@genoffice/pdf-ops'
+
+export function optimizePdfBytes(
+  wasmPath: string,
+  bytes: Uint8Array,
+  options: OptimizePdfOptions = {},
+): Promise<Uint8Array> {
+  return qpdfOptimize(createQpdf as unknown as CreateQpdf, wasmPath, bytes, options)
 }

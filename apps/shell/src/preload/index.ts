@@ -20,6 +20,8 @@ import type {
 import { installDropOpenBridge } from '@genoffice/electron-utils/drop-open'
 import { mcpToolsBridge } from '@genoffice/electron-utils/mcp-tools-bridge'
 import { outboundBridge } from '@genoffice/electron-utils/outbound-bridge'
+import { ACP_TOOL_BRIDGE_KEY } from '@genoffice/electron-utils/acp-tool-channels'
+import { acpToolBridge } from '@genoffice/electron-utils/acp-tool-bridge'
 import { userSkillsBridge } from '@genoffice/electron-utils/user-skills-bridge'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
 import { VERSION_TIMELINE_BRIDGE_KEY } from '@genoffice/electron-utils/version-timeline-channels'
@@ -71,6 +73,13 @@ import type { ResultStoreApi } from '../shared/result-store-api'
 import type { TabsApi, TabSummary } from '../shared/tabs-api'
 import { TABS_CHANNELS } from '../shared/tabs-api'
 import { SPLIT_TABS_CHANNELS } from '../shared/split-view-api'
+import {
+  FILE_PANEL_CHANNELS,
+  type FilePanelApi,
+  type FilePanelItemAction,
+  type FilePanelQuickLookState,
+  type FilePanelState,
+} from '../shared/file-panel-api'
 import type { SplitHint, SplitViewState } from '../shared/split-view-api'
 import type { GenerateHomeApi } from '../shared/generate-api'
 import { GENERATE_HOME_CHANNELS } from '../shared/generate-home-channels'
@@ -834,6 +843,7 @@ contextBridge.exposeInMainWorld(PROJECT_FOLDER_BRIDGE_KEY, projectFolderBridge(i
 // the home AI question's outbound guard: the internet-tools switch and the address
 // question (decision 0062); without it the guard in the renderer blocks nothing
 contextBridge.exposeInMainWorld('aiOfficeOutbound', outboundBridge())
+contextBridge.exposeInMainWorld(ACP_TOOL_BRIDGE_KEY, acpToolBridge())
 // the person's MCP servers for the home AI question: list and call approved tools
 // (the main process checks each). The home window gets no Drive bridge.
 contextBridge.exposeInMainWorld('aiOfficeMcpTools', mcpToolsBridge())
@@ -1002,6 +1012,78 @@ const tabsApi: TabsApi = {
 }
 
 contextBridge.exposeInMainWorld('aiOfficeTabs', tabsApi)
+
+const ITEM_ACTIONS: ReadonlySet<FilePanelItemAction> = new Set([
+  'open',
+  'quickLook',
+  'reveal',
+  'copyPath',
+  'addRoot',
+])
+
+const filePanelApi: FilePanelApi = {
+  async get() {
+    return (await ipcRenderer.invoke(FILE_PANEL_CHANNELS.get)) as FilePanelState
+  },
+  setOpen(open) {
+    ipcRenderer.send(FILE_PANEL_CHANNELS.setOpen, open)
+  },
+  setWidth(width, commit) {
+    ipcRenderer.send(FILE_PANEL_CHANNELS.setWidth, width, commit)
+  },
+  onChanged(handler) {
+    const listener = (_event: IpcRendererEvent, state: FilePanelState) => handler(state)
+    ipcRenderer.on(FILE_PANEL_CHANNELS.changed, listener)
+    return () => ipcRenderer.removeListener(FILE_PANEL_CHANNELS.changed, listener)
+  },
+  async listDocumentFolder(dir) {
+    const result = (await ipcRenderer.invoke(
+      FILE_PANEL_CHANNELS.listDocumentFolder,
+      dir,
+    )) as FolderListing | null
+    return result ?? { dir, folders: [], files: [], missing: true }
+  },
+  async showItemMenu(kind, path, x, y, canAddRoot) {
+    const result: unknown = await ipcRenderer.invoke(
+      FILE_PANEL_CHANNELS.itemMenu,
+      kind,
+      path,
+      x,
+      y,
+      canAddRoot,
+    )
+    return typeof result === 'string' && ITEM_ACTIONS.has(result as FilePanelItemAction)
+      ? (result as FilePanelItemAction)
+      : null
+  },
+  async quickLookOpen(path, nav) {
+    return (await ipcRenderer.invoke(FILE_PANEL_CHANNELS.quickLookOpen, path, nav)) === true
+  },
+  quickLookClose() {
+    ipcRenderer.send(FILE_PANEL_CHANNELS.quickLookClose)
+  },
+  onQuickLookChanged(handler) {
+    const listener = (_event: IpcRendererEvent, state: unknown) => {
+      if (!state || typeof state !== 'object') return
+      const rec = state as Partial<FilePanelQuickLookState>
+      handler({
+        open: rec.open === true,
+        path: typeof rec.path === 'string' ? rec.path : null,
+      })
+    }
+    ipcRenderer.on(FILE_PANEL_CHANNELS.quickLookChanged, listener)
+    return () => ipcRenderer.removeListener(FILE_PANEL_CHANNELS.quickLookChanged, listener)
+  },
+  onQuickLookStep(handler) {
+    const listener = (_event: IpcRendererEvent, delta: unknown) => {
+      if (delta === -1 || delta === 1) handler(delta)
+    }
+    ipcRenderer.on(FILE_PANEL_CHANNELS.quickLookStep, listener)
+    return () => ipcRenderer.removeListener(FILE_PANEL_CHANNELS.quickLookStep, listener)
+  },
+}
+
+contextBridge.exposeInMainWorld('aiOfficeFilePanel', filePanelApi)
 
 // Home's entry points into the generate window ("make a new document from these files")
 const generateHomeApi: GenerateHomeApi = {

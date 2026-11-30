@@ -8,11 +8,17 @@
  * and the source bytes are only read.
  */
 import { PDFDocument } from 'pdf-lib'
+import { headlessModuleFor } from '@genoffice/electron-utils'
 import {
+  outputNames as sharedOutputNames,
   runPdfTool as runSharedPdfTool,
   runSplitPdfTool as runSharedSplitPdfTool,
   type FoundBlankPages,
-  type ImageRecoder,
+  type InspectResult,
+  type RunDeps as SharedRunDeps,
+  type PdfConvertFormat,
+  type PdfPickedFileKind,
+  type PdfToolInputKind,
   type PageEngine,
   type PdfToolId,
   type PdfToolOptions,
@@ -25,6 +31,8 @@ import {
   setPageSizeBytes,
   splitPagesBytes,
 } from '../../../../pdf/src/main/save-pdf'
+import { desktopCompressionCodecs } from '../../../../pdf/src/main/compress'
+import { isSupportedWebImageBytes, readImageInfo } from '../../../../pdf/src/main/images-to-pdf'
 import { readPdfText } from '../../../../pdf/src/main/read-text'
 import type { StructureJob } from '../pdf-structure/protocol'
 
@@ -34,27 +42,142 @@ export {
   PdfToolRefusal,
   checkOptions,
   encryptedPageCount,
-  inspectImage,
   inspectPdf,
   isPdfToolId,
-  outputNames,
   pagesToText,
   readBookmarksBytes,
   splitPlanFromOptions,
   toolAccepts,
-  toolInputKind,
   toolMinInputs,
-  toolOutputExtension,
-  toolTakesMany,
 } from '@genoffice/pdf-ops'
 export type { CheckedOptions, FoundBlankPages, InspectResult, PageEngine } from '@genoffice/pdf-ops'
 
 /** Bytes one run may read in total, the editor's merge cap */
 export const MAX_TOOL_INPUT_BYTES = 1024 * 1024 * 1024
 
-/** Tools that run in the PDF job process (qpdf, PDFium repair) rather than here */
-export function toolRunsAsJob(tool: PdfToolId): tool is 'encrypt' | 'decrypt' | 'repair' {
-  return tool === 'encrypt' || tool === 'decrypt' || tool === 'repair'
+/** Batch-capable tools (spec 3.1): single-file tools that can also process a folder of files; `split` is excluded */
+const BATCH_TOOL_SET: ReadonlySet<PdfToolId> = new Set<PdfToolId>([
+  'reverse',
+  'rotate',
+  'nup',
+  'pageSize',
+  'splitPages',
+  'overlay',
+  'stripAnnots',
+  'ocr',
+  'docsToPdf',
+  'pdfToImages',
+  'convertFromPdf',
+  'toText',
+  'compress',
+  'encrypt',
+  'decrypt',
+  'repair',
+])
+
+/** Tools eligible as a tool-chaining target (spec 3.1): `split`, `imagesToPdf`, `docsToPdf`, `decrypt` are excluded */
+const CHAIN_TARGET_SET: ReadonlySet<PdfToolId> = new Set<PdfToolId>([
+  'organize',
+  'merge',
+  'interleave',
+  'extract',
+  'reverse',
+  'rotate',
+  'blankPages',
+  'duplex',
+  'nup',
+  'pageSize',
+  'splitPages',
+  'overlay',
+  'stripAnnots',
+  'ocr',
+  'pdfToImages',
+  'convertFromPdf',
+  'toText',
+  'compress',
+  'encrypt',
+  'repair',
+])
+
+export function isBatchTool(tool: PdfToolId): boolean {
+  return BATCH_TOOL_SET.has(tool)
+}
+
+export function isChainTarget(tool: PdfToolId): boolean {
+  return CHAIN_TARGET_SET.has(tool)
+}
+
+/** Whether a tool input requirement accepts an actual picked file kind (spec 3.2) */
+export function acceptsFileKind(toolKind: PdfToolInputKind, fileKind: PdfPickedFileKind): boolean {
+  return toolKind === 'mixed' ? true : toolKind === fileKind
+}
+
+/** Multi-input tools plus batch-capable tools accept picking several files (`split` stays false) */
+export function toolTakesMany(tool: PdfToolId): boolean {
+  return (
+    tool === 'merge' ||
+    tool === 'imagesToPdf' ||
+    tool === 'duplex' ||
+    tool === 'docsToPdf' ||
+    isBatchTool(tool)
+  )
+}
+
+export type JobPdfToolId =
+  'encrypt' | 'decrypt' | 'repair' | 'ocr' | 'pdfToImages' | 'convertFromPdf'
+
+/** Tools that run in the PDF job process rather than in-process pdf-lib */
+export function toolRunsAsJob(tool: PdfToolId): tool is JobPdfToolId {
+  return (
+    tool === 'encrypt' ||
+    tool === 'decrypt' ||
+    tool === 'repair' ||
+    tool === 'ocr' ||
+    tool === 'pdfToImages' ||
+    tool === 'convertFromPdf'
+  )
+}
+
+/** Input kind accepted by each tool (spec 3.1) */
+export function toolInputKind(tool: PdfToolId): PdfToolInputKind {
+  if (tool === 'imagesToPdf') return 'image'
+  if (tool === 'docsToPdf') return 'document'
+  if (tool === 'merge') return 'mixed'
+  return 'pdf'
+}
+
+/** The kind of file a tool writes */
+export function toolOutputExtension(
+  tool: PdfToolId,
+  options?: PdfToolOptions,
+): 'pdf' | 'txt' | 'zip' | PdfConvertFormat {
+  if (tool === 'toText') return 'txt'
+  if (tool === 'convertFromPdf') return options?.targetFormat ?? 'docx'
+  if (tool === 'pdfToImages') return options?.imageOutMode === 'zip' ? 'zip' : 'pdf'
+  return 'pdf'
+}
+
+/**
+ * A picked picture counts as one page: JPEG/PNG via `readImageInfo`, or
+ * WebP/BMP/GIF via magic bytes (optionally verified by Chromium `extraCheck`).
+ */
+export function inspectImage(
+  bytes: Uint8Array,
+  extraCheck?: (bytes: Uint8Array) => boolean,
+): InspectResult {
+  if (readImageInfo(bytes)) return { ok: true, pages: 1 }
+  if (isSupportedWebImageBytes(bytes) && (!extraCheck || extraCheck(bytes))) {
+    return { ok: true, pages: 1 }
+  }
+  return { ok: false, problem: 'not-image' }
+}
+
+/** A picked non-PDF document supported by headless PDF export (rejects `.odp` etc.) */
+export function inspectDocument(filePath: string, sizeBytes: number): InspectResult {
+  if (sizeBytes > MAX_TOOL_INPUT_BYTES) return { ok: false, problem: 'too-large' }
+  return headlessModuleFor(filePath)
+    ? { ok: true, pages: 0 }
+    : { ok: false, problem: 'unsupported-document' }
 }
 
 /** The empty save request the editor's page functions take, a change added per tool */
@@ -86,13 +209,8 @@ export const pcPageEngine: PageEngine = {
   splitPagesBytes: (bytes, perPage) => splitPagesBytes(bytes, perPage),
 }
 
-/** What a long tool needs from the window: Chromium's picture code, progress, a stop */
-export interface PcRunDeps {
-  /** the PC engine when left out */
+export type PcRunDeps = Omit<SharedRunDeps, 'engine' | 'compressionCodecs'> & {
   engine?: PageEngine
-  recode?: ImageRecoder
-  onProgress?: (done: number, total: number) => void
-  signal?: AbortSignal
 }
 export type RunDeps = PcRunDeps
 
@@ -113,7 +231,20 @@ export function runPdfTool(
   options: PdfToolOptions,
   deps: PcRunDeps = {},
 ): Promise<Uint8Array[]> {
-  return runSharedPdfTool(tool, inputs, options, { ...deps, engine: deps.engine ?? pcPageEngine })
+  return runSharedPdfTool(tool, inputs, options, {
+    ...deps,
+    engine: deps.engine ?? pcPageEngine,
+    compressionCodecs: desktopCompressionCodecs,
+  })
+}
+
+export function outputNames(
+  tool: PdfToolId,
+  sourceName: string,
+  count: number,
+  options: PdfToolOptions,
+) {
+  return sharedOutputNames(tool, sourceName, count, options, true)
 }
 
 /** The blank-pages job's answer, checked; null when it is not that shape */
@@ -143,13 +274,28 @@ export function foundBlankPagesOf(value: unknown): FoundBlankPages | null {
 
 /** The PDF job process's work for a tool that runs there, on the file at `path` */
 export function jobFor(
-  tool: 'encrypt' | 'decrypt' | 'repair',
+  tool: 'encrypt' | 'decrypt' | 'repair' | 'ocr',
   path: string,
   options: PdfToolOptions,
+  password?: string,
 ): StructureJob {
-  const source = { pdfPath: path }
+  const pages =
+    tool === 'ocr' && options.applyPages
+      ? options.applyPages
+          .split(',')
+          .map((p) => Number(p))
+          .filter((p) => Number.isInteger(p) && p >= 1)
+      : undefined
+  const source = {
+    pdfPath: path,
+    ...(password !== undefined ? { password } : {}),
+    ...(pages && pages.length > 0 ? { pages } : {}),
+  }
   if (tool === 'repair') return { op: 'repair', source }
   if (tool === 'decrypt') return { op: 'decrypt', source, password: options.password ?? '' }
+  if (tool === 'ocr') {
+    return { op: 'ocrPdf', source, reocrExisting: options.reocrExisting === true }
+  }
   return {
     op: 'encrypt',
     source,
