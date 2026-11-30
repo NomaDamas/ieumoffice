@@ -937,6 +937,9 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
             else -> "system"
         }
         applySystemBarAppearance(isEffectiveDark())
+        // The app reads its settings (which lands here) as soon as its page runs: hand it the status
+        // bar height then, because the timed pushes can all come before a slow first load.
+        activeWebView?.let { pushSafeTop(it) }
         invoke.resolve(JSObject().apply { put("ok", true) })
     }
 
