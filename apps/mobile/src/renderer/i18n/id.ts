@@ -179,6 +179,8 @@ export const id = {
   insertPanel: 'Sisipkan',
   keyboardLock: 'Kunci papan ketik',
   keyboardUnlock: 'Buka kunci papan ketik',
+  viewToolsGroup: 'Alat tampilan',
+  editToolsGroup: 'Alat pengeditan',
   moreSectionDocument: 'Alat dokumen',
   moreSectionFile: 'Berkas',
   viewModeLabel: 'Tampilan',

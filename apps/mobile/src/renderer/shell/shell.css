@@ -27,8 +27,7 @@
 }
 
 .mobile-editor-header .mobile-icon-btn {
-  width: 44px;
-  min-width: 44px;
+  width: var(--m-hit);
   height: var(--m-hit);
 }
 
@@ -43,59 +42,32 @@
   gap: var(--m-space-2);
   min-width: 0;
   flex: 1;
-  padding-right: var(--m-space-1);
+  padding-inline-end: var(--m-space-1);
 }
 
 .mobile-header-title {
+  position: relative;
+  display: block;
   margin: 0;
   font-size: var(--m-text-body);
   font-weight: 600;
   line-height: var(--m-line-tight);
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* the name keeps its own direction (dir=auto) but starts at the screen's start side */
+html[dir='rtl'] .mobile-header-title {
+  text-align: right;
+}
+
+/* no gap: the 48px buttons touch, so nothing between them is dead */
 .mobile-header-actions {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: var(--m-space-1);
-  flex-shrink: 0;
-}
-
-.mobile-editor-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--m-space-2);
-  padding: var(--m-space-2) var(--m-space-3) var(--m-space-2) var(--m-space-4);
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-primary);
-  font-size: var(--m-text-body-s);
-  line-height: 1.4;
-  flex-shrink: 0;
-}
-
-.mobile-editor-banner-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.mobile-banner-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--m-control-s);
-  height: var(--m-control-s);
-  min-width: var(--m-control-s);
-  min-height: var(--m-control-s);
-  border: 0;
-  border-radius: var(--radius-8);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
   flex-shrink: 0;
 }
 
@@ -148,27 +120,6 @@
   flex-shrink: 0;
 }
 
-.mobile-toolbar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--m-space-2);
-  min-height: var(--m-icon-btn);
-  padding: 0 var(--m-space-3);
-  border: 0;
-  border-radius: var(--radius-8);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--m-text-body-s);
-  font-weight: 500;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.mobile-toolbar-btn:hover {
-  background: var(--bg-hover-subtle);
-}
-
 .mobile-tablet-ai-dock {
   width: var(--m-panel-w);
   border-left: 1px solid var(--border);
@@ -179,7 +130,8 @@
   min-height: 0;
 }
 
-/* ── Bottom Quick Formatting Bar ───────────────────────────────────────── */
+/* ── Bottom Quick Formatting Bar ─────────────────────────────────────────
+ * Only the Word toolbar still draws these; the shell itself uses EditBar. */
 
 .mobile-quick-toolbar {
   display: flex;
@@ -230,37 +182,37 @@
   background: var(--bg-hover-subtle);
 }
 
-.mobile-quick-ai-btn {
-  flex-shrink: 0;
+/* ── Floating row ──────────────────────────────────────────────────────
+ * The look is in ds.css; here only what the editors' own pieces still need. */
+
+/* one size for the shell's and the editors' own icons */
+.mobile-shell .ds-floating-tool-icon > svg {
+  width: var(--m-icon-l);
+  height: var(--m-icon-l);
 }
 
-.mobile-view-fab-bar {
-  position: fixed;
-  right: calc(var(--m-space-4) + var(--m-safe-right));
-  bottom: calc(var(--m-space-5) + var(--m-safe-bottom));
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-inline-size: calc(100% - var(--m-space-4) * 2 - var(--m-safe-left) - var(--m-safe-right));
-  align-items: center;
-  gap: var(--m-space-2);
-  z-index: var(--m-z-toolbar);
+/* Excel's group buttons write their name inside their icon */
+.mobile-shell .ds-edit-bar-btn:has(> .m-sheets-tb-group) {
+  width: auto;
+  min-width: var(--m-hit);
+  padding: 0 var(--m-space-2);
 }
 
-.mobile-fab-mini {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--m-hit);
-  height: var(--m-hit);
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-menu);
-  cursor: pointer;
+/* Page places the editors still draw themselves (until they use PageIndicator): on the
+ * tools' line at the start side, one line up where the tools leave no room for them. */
+.mobile-shell-phone .ds-floating-row .m-pdf-page-chip {
+  left: auto;
+  inset-inline-start: calc(var(--m-floating-inset) + var(--ds-safe-start));
+  bottom: var(--m-floating-bottom);
 }
 
+@media (max-width: 479px) {
+  .mobile-shell-phone .ds-floating-row:has(.ds-floating-tool-ai) .m-pdf-page-chip {
+    bottom: calc(var(--m-floating-bottom) + var(--m-floating-h) + var(--m-space-2));
+  }
+}
+
+/* the Word page number */
 .mobile-fab-pill {
   display: inline-flex;
   align-items: center;
@@ -268,14 +220,14 @@
   gap: var(--m-space-1);
   min-height: var(--m-hit);
   padding: 0 var(--m-space-4);
-  border-radius: var(--radius-30);
+  border-radius: var(--m-radius-full);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--m-surface-raised);
   color: var(--text-primary);
   font-size: var(--m-text-body-s);
   font-weight: 600;
   white-space: nowrap;
-  box-shadow: var(--shadow-menu);
+  box-shadow: var(--m-elev-1);
   cursor: pointer;
 }
 
@@ -290,6 +242,7 @@
   justify-content: center;
   gap: var(--m-space-1);
   min-height: var(--m-hit);
+  margin-inline: var(--m-space-half);
   padding: 0 var(--m-space-3);
   border-radius: var(--m-radius-full);
   border: 1px solid var(--border);
@@ -301,18 +254,17 @@
   cursor: pointer;
 }
 
-.mobile-fab-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--m-space-2);
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-5);
-  border: 0;
-  border-radius: var(--radius-30);
-  font-size: var(--m-text-body-s);
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: var(--shadow-menu);
-  cursor: pointer;
+/* ── Paired cells of the [⋯] sheet: long names go under the label, words stay whole ── */
+.mobile-shell .mobile-menu-pair-row {
+  flex-wrap: wrap;
+}
+
+.mobile-shell .mobile-menu-pair-row .ds-choice-group {
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.mobile-shell .mobile-menu-pair-row .ds-choice {
+  padding-inline: var(--m-space-3);
+  overflow-wrap: break-word;
 }

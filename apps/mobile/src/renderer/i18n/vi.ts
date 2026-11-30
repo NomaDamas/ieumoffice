@@ -177,6 +177,8 @@ export const vi = {
   insertPanel: 'Chèn',
   keyboardLock: 'Khóa bàn phím',
   keyboardUnlock: 'Mở khóa bàn phím',
+  viewToolsGroup: 'Công cụ xem',
+  editToolsGroup: 'Công cụ chỉnh sửa',
   moreSectionDocument: 'Công cụ tài liệu',
   moreSectionFile: 'Tệp',
   viewModeLabel: 'Chế độ xem',

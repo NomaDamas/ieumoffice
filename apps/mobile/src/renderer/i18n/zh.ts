@@ -174,6 +174,8 @@ export const zh = {
   insertPanel: '插入',
   keyboardLock: '锁定键盘',
   keyboardUnlock: '解锁键盘',
+  viewToolsGroup: '查看工具',
+  editToolsGroup: '编辑工具',
   moreSectionDocument: '文档工具',
   moreSectionFile: '文件',
   viewModeLabel: '视图',

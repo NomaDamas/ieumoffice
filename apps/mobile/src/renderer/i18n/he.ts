@@ -177,6 +177,8 @@ export const he = {
   insertPanel: 'הוספה',
   keyboardLock: 'נעילת מקלדת',
   keyboardUnlock: 'שחרור נעילת מקלדת',
+  viewToolsGroup: 'כלי תצוגה',
+  editToolsGroup: 'כלי עריכה',
   moreSectionDocument: 'כלי מסמך',
   moreSectionFile: 'קובץ',
   viewModeLabel: 'תצוגה',

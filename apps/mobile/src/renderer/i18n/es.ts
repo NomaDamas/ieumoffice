@@ -183,6 +183,8 @@ export const es = {
   insertPanel: 'Insertar',
   keyboardLock: 'Bloquear teclado',
   keyboardUnlock: 'Desbloquear teclado',
+  viewToolsGroup: 'Herramientas de vista',
+  editToolsGroup: 'Herramientas de edición',
   moreSectionDocument: 'Documento',
   moreSectionFile: 'Archivo',
   viewModeLabel: 'Vista',

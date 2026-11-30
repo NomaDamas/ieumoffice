@@ -177,6 +177,8 @@ export const th = {
   insertPanel: 'แทรก',
   keyboardLock: 'ล็อกแป้นพิมพ์',
   keyboardUnlock: 'ปลดล็อกแป้นพิมพ์',
+  viewToolsGroup: 'เครื่องมือมุมมอง',
+  editToolsGroup: 'เครื่องมือแก้ไข',
   moreSectionDocument: 'เครื่องมือเอกสาร',
   moreSectionFile: 'ไฟล์',
   viewModeLabel: 'มุมมอง',

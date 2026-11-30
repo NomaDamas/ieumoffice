@@ -176,6 +176,8 @@ export const zhTW = {
   insertPanel: '插入',
   keyboardLock: '鎖定鍵盤',
   keyboardUnlock: '解鎖鍵盤',
+  viewToolsGroup: '檢視工具',
+  editToolsGroup: '編輯工具',
   moreSectionDocument: '文件工具',
   moreSectionFile: '檔案',
   viewModeLabel: '檢視方式',

@@ -182,6 +182,8 @@ export const en = {
   insertPanel: 'Insert',
   keyboardLock: 'Lock keyboard',
   keyboardUnlock: 'Unlock keyboard',
+  viewToolsGroup: 'View tools',
+  editToolsGroup: 'Editing tools',
   moreSectionDocument: 'Document',
   moreSectionFile: 'File',
   viewModeLabel: 'View',

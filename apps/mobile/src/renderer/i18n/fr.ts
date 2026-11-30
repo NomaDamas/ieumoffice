@@ -186,6 +186,8 @@ export const fr = {
   insertPanel: 'Insérer',
   keyboardLock: 'Verrouiller le clavier',
   keyboardUnlock: 'Déverrouiller le clavier',
+  viewToolsGroup: 'Outils d’affichage',
+  editToolsGroup: 'Outils de modification',
   moreSectionDocument: 'Document',
   moreSectionFile: 'Fichier',
   viewModeLabel: 'Affichage',
