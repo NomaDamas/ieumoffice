@@ -56,6 +56,8 @@ function topToBottom(scroller: Element): FloatingProgress {
   }
 }
 
+const touchesOf = (event: Event): ArrayLike<Touch> => (event as TouchEvent).touches ?? []
+
 /**
  * `target` is the scrolling element, or the document of an own-origin frame. Returns what the
  * owner needs to mark its own scrolling and to let go.
@@ -98,22 +100,20 @@ export function attachFloatingSurface(
     programUntil = Date.now() + T.programMs
   }
   const onTouchStart = (event: Event) => {
-    const { touches } = event as TouchEvent
+    const touches = touchesOf(event)
     const first = touches[0]
     readerUntil = 0
     if (!first) return
-    if (touches.length === 1)
-      finger = { x: first.clientX, y: first.clientY, moved: false, multi: false }
-    else finger = { x: first.clientX, y: first.clientY, moved: false, multi: true }
+    finger = { x: first.clientX, y: first.clientY, moved: false, multi: touches.length > 1 }
   }
   const onTouchMove = (event: Event) => {
-    const point = (event as TouchEvent).touches[0]
+    const point = touchesOf(event)[0]
     if (!finger || !point) return
     if (Math.hypot(point.clientX - finger.x, point.clientY - finger.y) >= T.tapSlopPx / 2)
       finger.moved = true
   }
   const onTouchEnd = (event: Event) => {
-    if ((event as TouchEvent).touches.length > 0) return
+    if (touchesOf(event).length > 0) return
     if (finger?.moved && !finger.multi) readerUntil = Date.now() + T.momentumGapMs
     finger = null
   }
