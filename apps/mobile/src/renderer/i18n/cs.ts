@@ -103,6 +103,8 @@ export const cs = {
   fitToWidth: 'Přizpůsobit šířce',
   flowView: 'Zobrazení pro čtení',
   pageView: 'Zobrazení stránky',
+  flowViewShort: 'Čtení',
+  pageViewShort: 'Stránka',
   unsavedTitle: 'Neuložené změny',
   unsavedPrompt: 'Uložit změny před přepnutím dokumentu?',
   unsavedSave: 'Uložit',

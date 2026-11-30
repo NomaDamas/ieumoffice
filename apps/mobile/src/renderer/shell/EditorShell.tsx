@@ -82,6 +82,12 @@ export interface EditorQuickActionItem {
   readonly icon?: ReactNode
   /** Renders the view tool as a labeled pill so key mode switches stay easy to spot. */
   readonly showLabel?: boolean
+  /** Text of the floating pill when it is shorter than `label`, which stays the spoken name. */
+  readonly shortLabel?: string
+  /** false: a floating view tool that is away for now but keeps its place in the row's sizes. */
+  readonly visible?: boolean
+  /** A view tool or [⋯] row for windows from 840px ('wide') or below ('narrow') only. */
+  readonly only?: 'wide' | 'narrow'
   /** Section placement inside the [⋯] More sheet (defaults to 'document'). */
   readonly section?: 'file' | 'document'
 }
@@ -420,9 +426,13 @@ export function EditorShell({
     })
   }
 
+  const otherWidth = isTablet ? 'narrow' : 'wide'
+  const shownViewTools = viewTools.filter((item) => item.only !== otherWidth)
+
   // Split [⋯] More sheet into Document tools and File actions.
-  const docMoreItems = moreItems.filter((item) => item.section !== 'file')
-  const fileMoreItems = moreItems.filter((item) => item.section === 'file')
+  const shownMoreItems = moreItems.filter((item) => item.only !== otherWidth)
+  const docMoreItems = shownMoreItems.filter((item) => item.section !== 'file')
+  const fileMoreItems = shownMoreItems.filter((item) => item.section === 'file')
   const docMorePairs = morePairs.filter((pair) => pair.section !== 'file')
   const fileMorePairs = morePairs.filter((pair) => pair.section === 'file')
   const hasDocSection = docMorePairs.length > 0 || docMoreItems.length > 0 || isHwpFamily
@@ -540,9 +550,10 @@ export function EditorShell({
 
   // Floating view tools, AI last. The row is judged by this whole set, so a tool that is
   // left out of `items` for a while does not move the page pill.
-  const floatingTools: FloatingToolItem[] = viewTools.map((item) => ({
+  const floatingTools: FloatingToolItem[] = shownViewTools.map((item) => ({
     id: item.id,
     label: item.label,
+    shortLabel: item.shortLabel,
     icon: item.icon ?? actionIcon(item.id, 'l'),
     showLabel: item.showLabel,
     onPress: item.onPress,
@@ -554,10 +565,13 @@ export function EditorShell({
       label: t('aiTitle'),
       icon: <AiMark size={iconPx('l')} />,
       tone: 'ai',
+      busy: aiBusy,
+      busyLabel: t('aiStopOffTitle'),
       onPress: () => setAiOpen(true),
       testId: 'phone-view-ai-btn',
     })
   }
+  const away = new Set(shownViewTools.filter((item) => item.visible === false).map(({ id }) => id))
 
   return (
     <div
@@ -606,7 +620,7 @@ export function EditorShell({
             ))}
           {isTablet &&
             !isEdit &&
-            viewTools.map((item) =>
+            shownViewTools.map((item) =>
               item.showLabel ? (
                 <button
                   key={item.id}
@@ -720,7 +734,7 @@ export function EditorShell({
                 {!isTablet && !isEdit && (
                   <FloatingTools
                     label={t('viewToolsGroup')}
-                    items={floatingTools}
+                    items={floatingTools.filter((item) => !away.has(item.id))}
                     sizingItems={floatingTools}
                   />
                 )}

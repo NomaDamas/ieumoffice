@@ -103,6 +103,8 @@ export const ko = {
   fitToWidth: '너비 맞춤',
   flowView: '읽기 화면',
   pageView: '쪽 화면',
+  flowViewShort: '읽기',
+  pageViewShort: '쪽',
   unsavedTitle: '저장하지 않은 변경이 있습니다',
   unsavedPrompt: '문서를 전환하기 전에 현재 변경 내용을 저장할까요?',
   unsavedSave: '저장',

@@ -605,6 +605,10 @@ html[dir='rtl'] .ds-page-indicator-physical {
   pointer-events: none;
 }
 
+.ds-floating-row[data-visibility='hidden'] .ds-floating-tools-scroll {
+  pointer-events: none;
+}
+
 /* ── Edit bar ── */
 .ds-edit-bar {
   display: flex;

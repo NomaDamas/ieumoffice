@@ -104,6 +104,8 @@ export const id = {
   fitToWidth: 'Sesuaikan lebar',
   flowView: 'Tampilan baca',
   pageView: 'Tampilan halaman',
+  flowViewShort: 'Baca',
+  pageViewShort: 'Halaman',
   unsavedTitle: 'Perubahan belum disimpan',
   unsavedPrompt: 'Simpan perubahan sebelum beralih dokumen?',
   unsavedSave: 'Simpan',

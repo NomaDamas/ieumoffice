@@ -103,6 +103,8 @@ export const he = {
   fitToWidth: 'התאם לרוחב',
   flowView: 'תצוגת קריאה',
   pageView: 'תצוגת עמוד',
+  flowViewShort: 'קריאה',
+  pageViewShort: 'עמוד',
   unsavedTitle: 'שינויים שלא נשמרו',
   unsavedPrompt: 'לשמור שינויים לפני מעבר למסמך אחר?',
   unsavedSave: 'שמור',

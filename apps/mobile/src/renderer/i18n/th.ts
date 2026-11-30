@@ -103,6 +103,8 @@ export const th = {
   fitToWidth: 'พอดีความกว้าง',
   flowView: 'มุมมองการอ่าน',
   pageView: 'มุมมองหน้า',
+  flowViewShort: 'อ่าน',
+  pageViewShort: 'หน้า',
   unsavedTitle: 'มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก',
   unsavedPrompt: 'ต้องการบันทึกการเปลี่ยนแปลงก่อนเปลี่ยนเอกสารหรือไม่?',
   unsavedSave: 'บันทึก',

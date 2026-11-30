@@ -107,6 +107,8 @@ export const nl = {
   fitToWidth: 'Passend op breedte',
   flowView: 'Leesweergave',
   pageView: 'Paginaweergave',
+  flowViewShort: 'Lezen',
+  pageViewShort: 'Pagina',
   unsavedTitle: 'Niet-opgeslagen wijzigingen',
   unsavedPrompt: 'Wijzigingen opslaan voordat u van document wisselt?',
   unsavedSave: 'Opslaan',

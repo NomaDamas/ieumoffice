@@ -101,6 +101,8 @@ export const zh = {
   fitToWidth: '适应宽度',
   flowView: '阅读视图',
   pageView: '页面视图',
+  flowViewShort: '阅读',
+  pageViewShort: '页面',
   unsavedTitle: '有未保存的更改',
   unsavedPrompt: '切换文档前是否保存当前更改？',
   unsavedSave: '保存',

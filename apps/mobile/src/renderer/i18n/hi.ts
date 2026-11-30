@@ -105,6 +105,8 @@ export const hi = {
   fitToWidth: 'चौड़ाई में फ़िट करें',
   flowView: 'पठन दृश्य',
   pageView: 'पृष्ठ दृश्य',
+  flowViewShort: 'पठन',
+  pageViewShort: 'पृष्ठ',
   unsavedTitle: 'असहेजे गए परिवर्तन',
   unsavedPrompt: 'दस्तावेज़ बदलने से पहले परिवर्तन सहेजें?',
   unsavedSave: 'सहेजें',

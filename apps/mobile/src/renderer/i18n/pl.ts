@@ -105,6 +105,8 @@ export const pl = {
   fitToWidth: 'Dopasuj do szerokości',
   flowView: 'Widok do czytania',
   pageView: 'Widok strony',
+  flowViewShort: 'Czytanie',
+  pageViewShort: 'Strona',
   unsavedTitle: 'Niezapisane zmiany',
   unsavedPrompt: 'Zapisać zmiany przed zmianą dokumentu?',
   unsavedSave: 'Zapisz',

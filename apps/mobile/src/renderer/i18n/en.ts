@@ -104,6 +104,8 @@ export const en = {
   fitToWidth: 'Fit to width',
   flowView: 'Reading view',
   pageView: 'Page view',
+  flowViewShort: 'Reading',
+  pageViewShort: 'Page',
   unsavedTitle: 'Unsaved changes',
   unsavedPrompt: 'Save your changes before switching documents?',
   unsavedSave: 'Save',
