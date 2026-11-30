@@ -180,6 +180,7 @@ pub fn run() {
             commands::ai::tools::mobile_ai_results_clear,
             commands::ai::tools::mobile_ai_results_put_image,
             commands::ai::tools::mobile_ai_results_read_image,
+            commands::ai::report::mobile_ai_report_send,
         ])
         .run(tauri::generate_context!())
         .expect("error while running IeumOffice mobile application");

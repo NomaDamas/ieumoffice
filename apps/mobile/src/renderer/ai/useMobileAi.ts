@@ -35,6 +35,7 @@ import { AiSheetPanel, type AiPanelChangeCard } from '../components/AiSheetPanel
 import type { EditorAiRun, EditorDocument } from '../editors/editorKind'
 import type { SettingsScreenProps } from '../settings/SettingsScreen'
 import type { MobileAiSettingsSlot } from './settingsSlot'
+import { AiReportHost, type AiReportTarget } from './AiReportHost'
 import { isMobileAiBlocked } from './blocked'
 import {
   mobileCurrentModel,
@@ -197,6 +198,8 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
   const [restoreDraft, setRestoreDraft] = useState<{ text: string; nonce: number } | null>(null)
   const restoreSeqRef = useRef(0)
   const [modelSheetOpen, setModelSheetOpen] = useState(false)
+  // the answer being reported, with the model in use when [Report] was pressed
+  const [reportTarget, setReportTarget] = useState<AiReportTarget | null>(null)
   // the shared A2UI question card (ask_questions, decision 0164)
   const inlineQuestions = useAiInlineQuestions()
   const inlineQuestionsRef = useRef(inlineQuestions)
@@ -760,6 +763,7 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     onRemovePhoto: (id: string) => setPending(pendingPhotosRef.current.filter((p) => p.id !== id)),
     photoError,
     restoreDraft,
+    onReportAnswer: (answer: string) => setReportTarget({ answer, model: currentModel }),
   })
   // the address question sits with the panel: while the panel is off screen nothing is asked
   const panel = createElement(
@@ -767,6 +771,11 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     null,
     sheetPanel,
     createElement(OutboundConfirmHost, { bridge: outbound }),
+    createElement(AiReportHost, {
+      client,
+      target: effectiveAiEnabled ? reportTarget : null,
+      onClose: () => setReportTarget(null),
+    }),
   )
 
   return {

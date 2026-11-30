@@ -77,7 +77,7 @@ describe('the change cards', () => {
     // no [clear marks] on mobile
     expect(document.querySelector('[data-action="ai-changes-unmark"]')).toBeNull()
 
-    // each card sits right under its run's reply
+    // each card sits right under its run's reply and its report button
     const list = byTestId('ai-message-list')!
     const order = [...list.children].map((el) =>
       el.matches('[data-testid="ai-changes-card"]')
@@ -87,9 +87,11 @@ describe('the change cards', () => {
     expect(order).toEqual([
       'first',
       'reply one',
+      '신고',
       'card:AI가 1곳을 고쳤습니다.',
       'second',
       'reply two',
+      '신고',
       'card:AI가 2곳을 고쳤습니다.',
     ])
   })

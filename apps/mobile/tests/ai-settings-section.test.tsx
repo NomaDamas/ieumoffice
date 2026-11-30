@@ -35,6 +35,9 @@ import {
   unmountAll,
 } from './ai-settings-fake'
 
+// Picture making is left out of 1.0 (tools/release.ts); these tests keep its code working.
+vi.mock('../src/renderer/ai/tools/release', () => ({ MOBILE_IMAGE_GENERATION_RELEASED: true }))
+
 const bareRoots: Root[] = []
 
 afterEach(() => {

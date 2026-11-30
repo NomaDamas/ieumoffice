@@ -7,6 +7,7 @@ import type {
 import { useMobileLocale, type MobileStringKey } from '../i18n'
 import { toolSettingsReason } from './settingsText'
 import { mobileImageModelChoice } from './tools/imageModel'
+import { MOBILE_IMAGE_GENERATION_RELEASED } from './tools/release'
 import {
   MOBILE_IMAGE_PROVIDERS,
   mobileAiToolSettings,
@@ -161,68 +162,72 @@ export function AiToolsCard({ keysVersion }: AiToolsCardProps) {
         />
       </label>
 
-      <label className="ai-set-switch-row">
-        <span className="ai-set-switch-text">
-          <span className="mobile-set-label">{t('aiToolsImage')}</span>
-          <span className="ai-set-hint">{t('aiToolsImageHint')}</span>
-        </span>
-        <input
-          type="checkbox"
-          className="mobile-switch"
-          checked={imageOn}
-          disabled={busy || settings === null || (!imageOn && provider === null)}
-          onChange={(e) => void toggleImage(e.target.checked)}
-          data-testid="ai-tools-image-toggle"
-        />
-      </label>
-      {unavailable && (
-        <p className="ai-set-hint" data-testid="ai-tools-image-unavailable">
-          {t('aiToolsImageNoProvider')}
-        </p>
-      )}
+      {MOBILE_IMAGE_GENERATION_RELEASED && (
+        <>
+          <label className="ai-set-switch-row">
+            <span className="ai-set-switch-text">
+              <span className="mobile-set-label">{t('aiToolsImage')}</span>
+              <span className="ai-set-hint">{t('aiToolsImageHint')}</span>
+            </span>
+            <input
+              type="checkbox"
+              className="mobile-switch"
+              checked={imageOn}
+              disabled={busy || settings === null || (!imageOn && provider === null)}
+              onChange={(e) => void toggleImage(e.target.checked)}
+              data-testid="ai-tools-image-toggle"
+            />
+          </label>
+          {unavailable && (
+            <p className="ai-set-hint" data-testid="ai-tools-image-unavailable">
+              {t('aiToolsImageNoProvider')}
+            </p>
+          )}
 
-      {provider && (
-        <div className="ai-set-form">
-          <label className="ai-set-field">
-            <span className="ai-set-field-label">{t('aiToolsImageProvider')}</span>
-            <select
-              className="mobile-input"
-              value={provider}
-              disabled={busy}
-              onChange={(e) => {
-                const next = e.target.value as MobileAiImageProvider
-                if (!ready.includes(next)) return
-                void pickRoute({
-                  provider: next,
-                  model: savedModelFor(next) || defaultImageModel(next),
-                })
-              }}
-              data-testid="ai-tools-image-provider"
-            >
-              {ready.map((p) => (
-                <option key={p} value={p}>
-                  {providerLabel(p)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="ai-set-field">
-            <span className="ai-set-field-label">{t('aiToolsImageModel')}</span>
-            <select
-              className="mobile-input"
-              value={model}
-              disabled={busy}
-              onChange={(e) => void pickRoute({ provider, model: e.target.value })}
-              data-testid="ai-tools-image-model"
-            >
-              {imageModelOptions(provider, savedModelFor(provider)).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+          {provider && (
+            <div className="ai-set-form">
+              <label className="ai-set-field">
+                <span className="ai-set-field-label">{t('aiToolsImageProvider')}</span>
+                <select
+                  className="mobile-input"
+                  value={provider}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const next = e.target.value as MobileAiImageProvider
+                    if (!ready.includes(next)) return
+                    void pickRoute({
+                      provider: next,
+                      model: savedModelFor(next) || defaultImageModel(next),
+                    })
+                  }}
+                  data-testid="ai-tools-image-provider"
+                >
+                  {ready.map((p) => (
+                    <option key={p} value={p}>
+                      {providerLabel(p)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="ai-set-field">
+                <span className="ai-set-field-label">{t('aiToolsImageModel')}</span>
+                <select
+                  className="mobile-input"
+                  value={model}
+                  disabled={busy}
+                  onChange={(e) => void pickRoute({ provider, model: e.target.value })}
+                  data-testid="ai-tools-image-model"
+                >
+                  {imageModelOptions(provider, savedModelFor(provider)).map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </>
       )}
 
       {reason && (
