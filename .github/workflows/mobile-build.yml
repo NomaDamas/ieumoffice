@@ -324,4 +324,5 @@ jobs:
 
       - name: Verify iOS Rust compilation (release features, no dev loopback)
         run: |
-          cargo build --release --target aarch64-apple-ios --manifest-path apps/mobile/src-tauri/Cargo.toml
+          deployment_target="$(node -p 'require("./apps/mobile/src-tauri/tauri.conf.json").bundle.iOS.minimumSystemVersion')"
+          IPHONEOS_DEPLOYMENT_TARGET="$deployment_target" cargo build --release --target aarch64-apple-ios --manifest-path apps/mobile/src-tauri/Cargo.toml
