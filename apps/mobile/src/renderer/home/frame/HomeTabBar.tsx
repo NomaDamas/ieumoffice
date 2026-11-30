@@ -35,7 +35,7 @@ export interface HomeTabBarProps {
 
 /**
  * The home's four destinations (spec 3.1, design system 5.10). A navigation landmark whose current
- * item carries aria-current; [Settings] leaves the home, so it never shows as current.
+ * item carries aria-current.
  */
 export function HomeTabBar({ tabs, current, variant, onSelect }: HomeTabBarProps) {
   const { t } = useMobileLocale()

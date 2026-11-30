@@ -2,6 +2,14 @@
  * Moved verbatim from mobile-tokens.css (design system split); the import order there
  * keeps the original cascade. Colors only reference @genoffice/ui/tokens.css variables. */
 
+/* ── Settings groups, one column (the home's tab and the Back screen) ── */
+
+.mobile-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-6);
+}
+
 /* ── Settings Controls (IeumOffice settings.css label-left / control-right) ─ */
 
 .mobile-set-card {

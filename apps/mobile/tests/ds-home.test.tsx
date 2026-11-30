@@ -1,0 +1,394 @@
+// BASE2-11: the [Settings] tab inside the home, one naming for new documents, and the width and
+// part rules of the home and settings screens.
+import { act, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createMobileClient,
+  type MobileAiSettingsSnapshot,
+  type MobileAppPrefs,
+  type MobileDocSession,
+  type MobileTransport,
+} from '@genoffice/mobile-bridge/transport'
+import { MobileApp } from '../src/renderer/App'
+import { resetHomeFrameForTest } from '../src/renderer/home/frame/frameModel'
+import { resetHomeRuntimeForTest } from '../src/renderer/home/homeRuntime'
+import { resetIncomingForTest } from '../src/renderer/home/incoming'
+import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
+import { translateMobile } from '../src/renderer/i18n'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+type Call = { command: string; args?: Record<string, unknown> }
+
+const RESTORED: MobileDocSession = {
+  sessionId: 'restored-1',
+  docKey: 'restored-key',
+  name: 'restored.md',
+  ext: 'md',
+  format: 'md',
+  writable: true,
+  ephemeral: false,
+  uriHint: 'content://restored.md',
+}
+
+const RECEIVED: MobileDocSession = {
+  ...RESTORED,
+  sessionId: 'received-1',
+  docKey: 'received-key',
+  name: 'received.md',
+}
+
+interface AppOptions {
+  readonly prefs?: Partial<MobileAppPrefs>
+  readonly pending?: MobileDocSession
+  readonly failRead?: boolean
+}
+
+function fakeTransport(options: AppOptions) {
+  const calls: Call[] = []
+  let prefs = {
+    lang: 'ko',
+    theme: 'system',
+    hwpDefaultFormat: 'hwp',
+    aiEnabled: true,
+    ...options.prefs,
+  } as MobileAppPrefs
+  let pending = options.pending ?? null
+  const aiSettings: MobileAiSettingsSnapshot = {
+    selectedProvider: 'auto',
+    modelByProvider: {},
+    configuredProviders: {},
+    chatgptVisible: false,
+    subscriptionNoticeVersion: 0,
+  }
+  const transport: MobileTransport = {
+    async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+      calls.push({ command, args })
+      switch (command) {
+        case 'mobile_get_app_prefs':
+          return prefs as T
+        case 'mobile_set_app_prefs':
+          prefs = { ...prefs, ...(args as Partial<MobileAppPrefs>) }
+          return prefs as T
+        case 'mobile_get_ai_settings':
+        case 'mobile_set_ai_settings':
+          return aiSettings as T
+        case 'mobile_chatgpt_status':
+          return { state: 'hidden' } as T
+        case 'mobile_list_recent_docs':
+        case 'mobile_recovery_list':
+          return [] as T
+        case 'mobile_hwp_backup_list':
+          return [
+            {
+              backupId: 'bk-1',
+              docKey: 'k',
+              originalName: 'official.hwp',
+              format: 'hwp',
+              createdAt: 1700000000000,
+              sizeBytes: 4096,
+            },
+          ] as T
+        case 'mobile_hwp_backup_restore':
+          return { ok: true, session: RESTORED } as T
+        case 'mobile_consume_pending_open_intent': {
+          const next = pending
+          pending = null
+          return next as T
+        }
+        case 'mobile_home_take_incoming':
+          return null as T
+        case 'mobile_home_app_info':
+          return { version: '0.1.0', platform: 'android', osVersion: '15' } as T
+        case 'mobile_create_untitled_session':
+          return {
+            sessionId: 'untitled-1',
+            docKey: 'untitled-key',
+            name: 'Untitled.md',
+            ext: 'md',
+            format: 'md',
+            writable: false,
+            ephemeral: false,
+          } as T
+        case 'mobile_read_file_bytes':
+          if (options.failRead) throw { code: 'USER_CANCELLED', messageKey: 'cancelled' }
+          return { bytesBase64: Buffer.from('# Body', 'utf8').toString('base64') } as T
+        default:
+          return { ok: true } as T
+      }
+    },
+    async listen() {
+      return () => {}
+    },
+  }
+  return { transport, calls }
+}
+
+const roots: Root[] = []
+const containers: HTMLElement[] = []
+
+async function wait(ms = 60): Promise<void> {
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, ms))
+  })
+}
+
+async function mount(node: ReactNode): Promise<HTMLElement> {
+  const div = document.createElement('div')
+  document.body.appendChild(div)
+  containers.push(div)
+  const root = createRoot(div)
+  roots.push(root)
+  await act(async () => {
+    root.render(node)
+  })
+  await wait()
+  return div
+}
+
+async function unmountAll(): Promise<void> {
+  await act(async () => {
+    for (const root of roots.splice(0)) root.unmount()
+  })
+  for (const container of containers.splice(0)) container.remove()
+}
+
+async function renderApp(options: AppOptions = {}) {
+  const { transport, calls } = fakeTransport(options)
+  const div = await mount(<MobileApp client={createMobileClient(transport)} />)
+  await wait(120)
+  return { div, calls }
+}
+
+function byTestId(id: string): HTMLElement | null {
+  return document.body.querySelector(`[data-testid="${id}"]`)
+}
+
+async function click(el: Element | null | undefined): Promise<void> {
+  expect(el).toBeTruthy()
+  await act(async () => {
+    ;(el as HTMLElement).click()
+  })
+  await wait()
+}
+
+async function back(): Promise<void> {
+  await act(async () => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await wait()
+}
+
+const tr = (key: Parameters<typeof translateMobile>[1]) => translateMobile('ko', key)
+
+function buttonNamed(name: string): HTMLButtonElement | undefined {
+  return [...document.body.querySelectorAll('button')].find(
+    (el) => el.getAttribute('aria-label') === name || el.textContent?.trim() === name,
+  )
+}
+
+const currentTab = () =>
+  document.body.querySelector('nav [aria-current="page"]')?.getAttribute('data-testid')
+
+async function restoreBackup(): Promise<void> {
+  await click(buttonNamed(tr('backupRestoreSaveAs')))
+  await wait(120)
+}
+
+function setWidth(width: number): void {
+  Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
+  window.dispatchEvent(new Event('resize'))
+}
+
+/** AI panel -> "open settings" while a document is open. */
+async function openSettingsFromEditor(): Promise<void> {
+  if (!byTestId('ai-connect-prompt')) {
+    await click(byTestId('phone-view-ai-btn') ?? byTestId('phone-ai-open-btn'))
+  }
+  await click(byTestId('ai-connect-prompt')?.querySelector('button'))
+}
+
+const originalWidth = window.innerWidth
+
+beforeEach(() => {
+  // A browser answers history.back() with a popstate; jsdom does it later, so answer at once here.
+  vi.spyOn(window.history, 'back').mockImplementation(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  resetHomePrefsForTest()
+  resetHomeRuntimeForTest()
+  resetHomeFrameForTest()
+  resetIncomingForTest()
+  setWidth(390)
+})
+
+afterEach(async () => {
+  await unmountAll()
+  vi.restoreAllMocks()
+  setWidth(originalWidth)
+})
+
+describe('the settings tab', () => {
+  it('draws the settings inside the home: the tabs stay and there is no [‹]', async () => {
+    const { calls } = await renderApp()
+    await click(byTestId('home-tab-folders'))
+    calls.length = 0
+    await click(byTestId('home-tab-settings'))
+
+    expect(byTestId('mobile-home-screen')).not.toBeNull()
+    expect(byTestId('mobile-settings-screen')).not.toBeNull()
+    expect(byTestId('home-tab-bar')).not.toBeNull()
+    expect(currentTab()).toBe('home-tab-settings')
+    expect(buttonNamed(tr('back'))).toBeUndefined()
+    expect(byTestId('home-fab')).toBeNull()
+    expect(document.body.querySelectorAll('main')).toHaveLength(1)
+    // read again on entering, as before
+    const commands = calls.map((call) => call.command)
+    expect(commands).toContain('mobile_get_ai_settings')
+    expect(commands).toContain('mobile_hwp_backup_list')
+  })
+
+  it('keeps the rail on wide windows', async () => {
+    setWidth(1280)
+    await renderApp()
+    await click(byTestId('home-tab-settings'))
+    expect(byTestId('home-tab-rail')).not.toBeNull()
+    expect(byTestId('mobile-settings-screen')).not.toBeNull()
+  })
+
+  it('Back goes to the tab before, and a sheet over the settings closes first', async () => {
+    await renderApp()
+    await click(byTestId('home-tab-folders'))
+    await click(byTestId('home-tab-settings'))
+    await click(byTestId('home-help-whats-new'))
+    expect(byTestId('home-help-whats-new-sheet')).not.toBeNull()
+
+    await back()
+    expect(byTestId('home-help-whats-new-sheet')).toBeNull()
+    expect(currentTab()).toBe('home-tab-settings')
+
+    await back()
+    expect(byTestId('mobile-settings-screen')).toBeNull()
+    expect(currentTab()).toBe('home-tab-folders')
+  })
+
+  it('leaves for another tab by pressing it, and Back there does not return to settings', async () => {
+    await renderApp()
+    await click(byTestId('home-tab-settings'))
+    await click(byTestId('home-tab-tools'))
+    expect(currentTab()).toBe('home-tab-tools')
+    await back()
+    expect(currentTab()).toBe('home-tab-tools')
+  })
+
+  it('is not remembered as the last tab', async () => {
+    await renderApp()
+    await click(byTestId('home-tab-folders'))
+    await click(byTestId('home-tab-settings'))
+    await unmountAll()
+    await renderApp()
+    expect(currentTab()).toBe('home-tab-folders')
+  })
+
+  it('comes back to settings once after closing a document restored there', async () => {
+    const { calls } = await renderApp()
+    await click(byTestId('home-tab-folders'))
+    await click(byTestId('home-tab-settings'))
+    await restoreBackup()
+    expect(byTestId('editor-header')?.textContent).toContain('restored')
+
+    calls.length = 0
+    await click(byTestId('editor-back-btn'))
+    expect(currentTab()).toBe('home-tab-settings')
+    expect(byTestId('mobile-settings-screen')).not.toBeNull()
+    expect(calls.map((call) => call.command)).toContain('mobile_get_ai_settings')
+    await back()
+    expect(currentTab()).toBe('home-tab-folders')
+
+    // used once: the next document goes back to its own tab
+    await click(byTestId('home-tab-recent'))
+    await click(byTestId('home-new-md-btn'))
+    await click(byTestId('editor-back-btn'))
+    expect(currentTab()).toBe('home-tab-recent')
+  })
+
+  it('forgets the place when another document replaces the restored one', async () => {
+    const { div } = await renderApp()
+    await click(byTestId('home-tab-settings'))
+    await restoreBackup()
+    expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
+    // settings over a document is the Back screen; restoring there is an ordinary open
+    await openSettingsFromEditor()
+    await restoreBackup()
+    await click(byTestId('editor-back-btn'))
+    expect(currentTab()).toBe('home-tab-recent')
+  })
+
+  it('stays on settings when the restored document does not open', async () => {
+    await renderApp({ failRead: true })
+    await click(byTestId('home-tab-settings'))
+    await restoreBackup()
+    expect(byTestId('editor-header')).toBeNull()
+    expect(currentTab()).toBe('home-tab-settings')
+    expect(byTestId('mobile-settings-screen')).not.toBeNull()
+  })
+
+  it('"show the welcome guide again" goes to [Recent] and shows the guide there', async () => {
+    const { calls } = await renderApp({ prefs: { firstRunDone: true } })
+    await click(byTestId('home-tab-folders'))
+    await click(byTestId('home-tab-settings'))
+    await click(byTestId('home-help-replay'))
+    expect(currentTab()).toBe('home-tab-recent')
+    expect(byTestId('mobile-settings-screen')).toBeNull()
+    expect(byTestId('home-run-first')).not.toBeNull()
+    expect(
+      calls.some((c) => c.command === 'mobile_set_app_prefs' && c.args?.firstRunDone === false),
+    ).toBe(true)
+  })
+
+  it('shows the guide again even when the app started with a document that did not open', async () => {
+    await renderApp({ prefs: { firstRunDone: true }, pending: RECEIVED, failRead: true })
+    expect(byTestId('mobile-home-screen')).not.toBeNull()
+    await click(byTestId('home-tab-settings'))
+    await click(byTestId('home-help-replay'))
+    expect(byTestId('home-run-first')).not.toBeNull()
+  })
+})
+
+describe('settings opened while a document is open', () => {
+  it('is a Back screen that returns to the document', async () => {
+    const { div } = await renderApp()
+    await click(byTestId('home-new-md-btn'))
+    await openSettingsFromEditor()
+    expect(byTestId('mobile-settings-screen')).not.toBeNull()
+    expect(byTestId('mobile-home-screen')).toBeNull()
+    expect(byTestId('home-tab-bar')).toBeNull()
+    expect(buttonNamed(tr('back'))).toBeDefined()
+    await back()
+    expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
+  })
+
+  it('a document restored there closes to the last home tab', async () => {
+    await renderApp()
+    await click(byTestId('home-tab-folders'))
+    await click(byTestId('home-fab'))
+    await click(byTestId('home-create-md'))
+    await openSettingsFromEditor()
+    await restoreBackup()
+    expect(byTestId('editor-header')?.textContent).toContain('restored')
+    await click(byTestId('editor-back-btn'))
+    expect(currentTab()).toBe('home-tab-folders')
+  })
+
+  it('"show the welcome guide again" returns to the document and leaves it open', async () => {
+    const { div } = await renderApp({ prefs: { firstRunDone: true } })
+    await click(byTestId('home-new-md-btn'))
+    await openSettingsFromEditor()
+    await click(byTestId('home-help-replay'))
+    expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
+    expect(byTestId('home-run-first')).toBeNull()
+    await click(byTestId('editor-back-btn'))
+    expect(byTestId('home-run-first')).not.toBeNull()
+  })
+})

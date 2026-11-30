@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type UIEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type UIEvent } from 'react'
 import { linkFolder, openFavorite, type FavoriteEntry } from '@genoffice/mobile-bridge/home'
 import {
   isMobileCommandError,
@@ -47,10 +47,20 @@ import { HOME_TABS, visibleHomeTabs, type HomeTabId } from '../home/homeTabs'
 import { usePdfToolsLink, type PdfToolStart } from '../home/pdfToolsLink'
 import { ensureLoaded, PDF_TOOLS_ID, useHomePrefs } from '../home/prefsStore'
 import { useMobileLocale } from '../i18n'
+import { useBackLayer } from '../shell/backStack'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { DocTypeIcon, IconSettings, IeumAppIcon } from './MobileIcons'
 
 const NO_ITEMS: readonly HomeFileItem[] = []
+
+/** The settings drawn inside the home. App owns `open`, so a document can come back to them. */
+export interface HomeSettingsTab {
+  readonly open: boolean
+  readonly onOpen: () => void
+  readonly onClose: () => void
+  /** `goToRecent` shows the recent tab (the welcome guide appears over it). */
+  readonly render: (goToRecent: () => void) => ReactNode
+}
 
 export interface HomeScreenProps {
   readonly recentDocs: readonly RecentDocEntry[]
@@ -64,7 +74,10 @@ export interface HomeScreenProps {
   readonly onRemoveRecent: (id: string) => void
   readonly onRestoreRecovery: (entry: RecoveryEntry) => void
   readonly onDiscardRecovery: (docKey: string) => void
+  /** Opens the settings as a Back screen: the home without tabs has a settings button. */
   readonly onOpenSettings: () => void
+  /** Without it the [Settings] tab opens the Back screen through `host`. */
+  readonly settingsTab?: HomeSettingsTab
   /**
    * What the tabs, lists and sheets ask of the app. Without it the home draws only the recent tab
    * (cards, recent list, create sheet) and leaves out what needs the bridge.
@@ -88,6 +101,7 @@ export function HomeScreen({
   onRestoreRecovery,
   onDiscardRecovery,
   onOpenSettings,
+  settingsTab,
   host,
 }: HomeScreenProps) {
   const { t } = useMobileLocale()
@@ -108,7 +122,9 @@ export function HomeScreen({
   const [tabState, setTabState] = useState<HomeContentTabId>(() =>
     host ? getLastHomeTab() : 'recent',
   )
-  const tab: HomeContentTabId = tabs.some((def) => def.id === tabState) ? tabState : 'recent'
+  const settingsOpen = tabs.length > 0 && settingsTab?.open === true
+  const contentTab = tabs.some((def) => def.id === tabState) ? tabState : 'recent'
+  const tab: HomeTabId = settingsOpen ? 'settings' : contentTab
   const rail = tabs.length > 0 && windowClass !== 'compact'
 
   // ── Cards, sheet, tools ──
@@ -239,14 +255,19 @@ export function HomeScreen({
 
   const selectTab = (id: HomeTabId) => {
     if (id === 'settings') {
-      if (host) host.openSettings()
-      else onOpenSettings()
+      selection.clear()
+      if (!settingsTab) host?.openSettings()
+      else if (!settingsOpen) settingsTab.onOpen()
       return
     }
     selection.clear()
     rememberHomeTab(id)
     setTabState(id)
+    settingsTab?.onClose()
   }
+
+  // Back from [Settings] shows the tab that was there before it; sheets over it close first.
+  useBackLayer(settingsOpen, () => settingsTab?.onClose())
 
   const selectChip = (id: string) => {
     selection.clear()
@@ -268,7 +289,7 @@ export function HomeScreen({
   const listCount = showFavorites ? shownFavorites.length : recent.length
 
   const recentBody = (
-    <main className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
+    <main key="recent" className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
       {recoveryEntries.length > 0 && (
         <section
           className="mobile-card mobile-recovery-banner"
@@ -436,8 +457,19 @@ export function HomeScreen({
           </header>
         )}
 
-        {TabContent && host ? (
+        {settingsOpen && settingsTab ? (
           <main
+            key="settings"
+            className="home-frame-panel"
+            data-testid="home-panel-settings"
+            aria-label={t('settingsTitle')}
+            onScroll={handleBodyScroll}
+          >
+            {settingsTab.render(() => selectTab('recent'))}
+          </main>
+        ) : TabContent && host ? (
+          <main
+            key={tab}
             className="home-frame-panel"
             data-testid={`home-panel-${tab}`}
             onScroll={handleBodyScroll}
