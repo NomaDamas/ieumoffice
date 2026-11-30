@@ -49,6 +49,10 @@ export const cs = {
   aiPhotoUnreadable: 'Fotku se nepodařilo načíst. Vyberte jinou.',
   aiEnabledHint:
     'Po zapnutí se objeví tlačítka AI, která pomáhají upravovat a shrnovat dokumenty. K jejich použití je potřeba připojení k AI.',
+  aiConsentTitle: 'Zapnout AI?',
+  aiConsentBody:
+    'Když AI o něco požádáte, zadaný text, konverzace, obsah dokumentu a přiložené fotografie se odešlou poskytovateli AI připojenému v nastavení (například OpenAI, Anthropic, Google nebo OpenRouter) nebo na server, který jste zadali. Dokud jsou internetové nástroje AI zapnuté, vyhledávací dotazy se odesílají službám Parallel a DuckDuckGo. Poskytovatelé bezplatných připojení mohou přijatý obsah použít ke zlepšování své AI. Kdykoli to můžete vypnout.',
+  aiConsentConfirm: 'Souhlasím a zapnout',
   aiStopOffTitle: 'AI ještě pracuje',
   aiStopOffBody:
     'Zastavit a vypnout AI? Rozpracovaná odpověď se zastaví a čekající požadavky se vyprázdní.',

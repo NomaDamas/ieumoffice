@@ -49,6 +49,10 @@ export const it = {
   aiPhotoUnreadable: 'Impossibile leggere la foto. Scegline un’altra.',
   aiEnabledHint:
     'Attivandolo compaiono pulsanti IA che aiutano a modificare e riassumere i documenti. Per usarli serve una connessione a un’IA.',
+  aiConsentTitle: 'Attivare l’IA?',
+  aiConsentBody:
+    'Quando chiedi qualcosa all’IA, ciò che scrivi, la conversazione, il contenuto del documento e le foto allegate vengono inviati al fornitore di IA collegato nelle impostazioni (ad esempio OpenAI, Anthropic, Google o OpenRouter) o al server che hai indicato. Finché gli strumenti internet dell’IA sono attivi, le ricerche vengono inviate a Parallel e DuckDuckGo. I fornitori delle connessioni gratuite possono usare ciò che ricevono per migliorare la loro IA. Puoi disattivarla in qualsiasi momento.',
+  aiConsentConfirm: 'Accetta e attiva',
   aiStopOffTitle: 'L’IA sta ancora lavorando',
   aiStopOffBody:
     'Fermarla e disattivare l’IA? La risposta in corso si ferma e le richieste in attesa vengono svuotate.',

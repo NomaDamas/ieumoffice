@@ -51,6 +51,10 @@ export const ja = {
   aiPhotoUnreadable: '写真を読み込めませんでした。別の写真を選んでください。',
   aiEnabledHint:
     'オンにすると、文書の修正や要約を手伝う AI ボタンが表示されます。使うには AI の接続が必要です。',
+  aiConsentTitle: 'AI をオンにしますか？',
+  aiConsentBody:
+    'AI に依頼すると、入力した文章、会話、文書の内容、添付した写真が、設定で接続した AI 提供元（OpenAI、Anthropic、Google、OpenRouter など）または自分で入力したサーバーに送信されます。AI のインターネットツールがオンの間は、検索語が Parallel と DuckDuckGo に送信されます。無料接続の提供元は、受け取った内容を AI の改善に使うことがあります。いつでもオフにできます。',
+  aiConsentConfirm: '同意してオン',
   aiStopOffTitle: 'AI が作業中です',
   aiStopOffBody: '停止してオフにしますか？今の回答を止め、待機中の依頼を空にします。',
   aiStopOffConfirm: '停止してオフ',

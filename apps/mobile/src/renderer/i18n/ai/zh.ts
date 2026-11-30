@@ -45,6 +45,10 @@ export const zh = {
   aiPhotoNoVision: '所选模型无法查看照片。',
   aiPhotoUnreadable: '无法读取照片。请选择其他照片。',
   aiEnabledHint: '开启后会出现帮你修改和总结文档的 AI 按钮。使用前需要先连接 AI。',
+  aiConsentTitle: '要开启 AI 吗？',
+  aiConsentBody:
+    '向 AI 提出请求时，您输入的文字、对话、文档内容和附加的照片会发送到您在设置中连接的 AI 提供商（如 OpenAI、Anthropic、Google、OpenRouter）或您填写的服务器。AI 互联网工具开启时，搜索词会发送到 Parallel 和 DuckDuckGo。免费连接的提供商可能会用收到的内容改进其 AI。您可以随时关闭。',
+  aiConsentConfirm: '同意并开启',
   aiStopOffTitle: 'AI 仍在工作',
   aiStopOffBody: '要停止并关闭吗？当前的回答会停止，等待中的请求会被清空。',
   aiStopOffConfirm: '停止并关闭',

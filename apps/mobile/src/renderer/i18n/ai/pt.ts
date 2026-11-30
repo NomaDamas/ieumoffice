@@ -50,6 +50,10 @@ export const pt = {
   aiPhotoUnreadable: 'Não foi possível ler a foto. Escolha outra.',
   aiEnabledHint:
     'Ao ativar, aparecem botões de IA que ajudam a editar e resumir documentos. Para usá-los é preciso uma conexão de IA.',
+  aiConsentTitle: 'Ativar a IA?',
+  aiConsentBody:
+    'Quando você pede algo à IA, o que digita, a conversa, o conteúdo do documento e as fotos anexadas são enviados ao provedor de IA conectado nas configurações (como OpenAI, Anthropic, Google ou OpenRouter) ou ao servidor que você informou. Enquanto as ferramentas de internet da IA estiverem ativadas, as buscas são enviadas ao Parallel e ao DuckDuckGo. Provedores de conexões gratuitas podem usar o que recebem para melhorar a IA deles. Você pode desativar a qualquer momento.',
+  aiConsentConfirm: 'Concordar e ativar',
   aiStopOffTitle: 'A IA ainda está trabalhando',
   aiStopOffBody:
     'Parar e desativar a IA? A resposta em andamento para e as solicitações em espera são esvaziadas.',

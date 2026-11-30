@@ -44,7 +44,9 @@ export interface AiEnabledRowProps {
 
 /**
  * The AI on/off switch: one row inside the general settings card, with the
- * one-line hint of design system 6.1 under its label. Turning AI off while a
+ * one-line hint of design system 6.1 under its label. Turning AI on first asks
+ * for consent: what is sent and to whom (App Review Guideline 5.1.2(i)); until
+ * the user agrees nothing changes. Turning AI off while a
  * run is going or messages wait in the queue asks "stop and turn off?" first;
  * cancelling (or Back) leaves AI on and the work running.
  */
@@ -52,10 +54,11 @@ export function AiEnabledRow({ prefs, onUpdatePrefs }: AiEnabledRowProps) {
   const { t } = useMobileLocale()
   const run = useSyncExternalStore(subscribeMobileAiRunState, mobileAiRunState, mobileAiRunState)
   const [askOff, setAskOff] = useState(false)
+  const [askOn, setAskOn] = useState(false)
 
   const onSwitch = (on: boolean) => {
     if (on) {
-      onUpdatePrefs({ aiEnabled: true })
+      setAskOn(true)
       return
     }
     const busy = run.running || run.queued > 0 || isMobileAiRunning() || mobileAiQueuedCount() > 0
@@ -73,7 +76,13 @@ export function AiEnabledRow({ prefs, onUpdatePrefs }: AiEnabledRowProps) {
     onUpdatePrefs({ aiEnabled: false })
   }
 
+  const agreeAndTurnOn = () => {
+    setAskOn(false)
+    onUpdatePrefs({ aiEnabled: true })
+  }
+
   const keepOn = useCallback(() => setAskOff(false), [])
+  const keepOff = useCallback(() => setAskOn(false), [])
 
   return (
     <>
@@ -92,6 +101,16 @@ export function AiEnabledRow({ prefs, onUpdatePrefs }: AiEnabledRowProps) {
           data-testid="settings-ai-enabled-toggle"
         />
       </label>
+      <AiConfirmSheet
+        open={askOn}
+        title={t('aiConsentTitle')}
+        body={t('aiConsentBody')}
+        confirmLabel={t('aiConsentConfirm')}
+        cancelLabel={t('cancel')}
+        onConfirm={agreeAndTurnOn}
+        onCancel={keepOff}
+        testId="ai-consent-sheet"
+      />
       <AiConfirmSheet
         open={askOff}
         title={t('aiStopOffTitle')}
