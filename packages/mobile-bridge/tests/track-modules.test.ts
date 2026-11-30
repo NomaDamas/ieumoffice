@@ -23,6 +23,7 @@ const TRACK_SUBPATHS = [
   'home',
   'mindmap',
   'scan',
+  'input-access',
 ] as const
 
 describe('invokeMobileCommand', () => {
@@ -84,6 +85,7 @@ describe('track subpath modules', () => {
       import('@genoffice/mobile-bridge/home'),
       import('@genoffice/mobile-bridge/mindmap'),
       import('@genoffice/mobile-bridge/scan'),
+      import('@genoffice/mobile-bridge/input-access'),
     ])
     expect(loaded).toHaveLength(TRACK_SUBPATHS.length)
     for (const mod of loaded) expect(typeof mod).toBe('object')
