@@ -309,6 +309,8 @@ jobs:
         run: npm ci
 
       - name: Build frontend and rhwp studio bundle
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: |
           npm run studio -w @genoffice/hwp
           npm run build -w @genoffice/mobile
