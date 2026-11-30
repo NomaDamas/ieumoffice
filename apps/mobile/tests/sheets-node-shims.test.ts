@@ -178,8 +178,9 @@ describe('the stand-in build plugin', () => {
   const legacy = 'E:\\repo\\apps\\sheets\\src\\main\\legacy-import.ts'
 
   it('is part of the T1 build settings', () => {
-    expect(sheetsBuild.plugins).toHaveLength(1)
-    expect(sheetsBuild.plugins?.[0]?.name).toBe('ieum-sheets-node-shims')
+    expect(
+      sheetsBuild.plugins?.filter((entry) => entry.name === 'ieum-sheets-node-shims'),
+    ).toHaveLength(1)
   })
 
   it('replaces Node modules for the save importers only', () => {

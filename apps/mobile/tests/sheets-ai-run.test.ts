@@ -106,8 +106,10 @@ function boot() {
   // a small workbook loads whole (the desktop's formula mode)
   ;(state as { formulaMode: boolean }).formulaMode = true
   state.loadedRanges.set('sheet-1', { startRow: 0, endRow: 19, startColumn: 0, endColumn: 7 })
-  // the sheet finished indexing (the desktop reads its protection from the engine first)
+  // The preloaded fixture has the metadata a complete engine read installs.
   state.sheetProtections.set('sheet-1', fileSheetProtection(null))
+  state.sheetPageBreaks.set('sheet-1', { rowBreaks: [], colBreaks: [] })
+  state.sheetProtectedRanges.set('sheet-1', [])
   const lazyWorkbookRef: { current: LazyWorkbookState | null } = { current: state }
   const recorded: number[] = []
   installEditJournal(runtime, lazyWorkbookRef, { onRecorded: (pending) => recorded.push(pending) })
@@ -246,6 +248,8 @@ describe('the phone spreadsheet AI run', () => {
     const ai = aiContext()
     const model = await runScript(documentContext(grid, host), ai.ctx, [READ, WRITE, 'Done.'])
 
+    const lastMessages = JSON.stringify(model.requests.at(-1)!.messages)
+    expect(lastMessages).toContain('Auto-applied 2 change(s)')
     expect(sheet.getRange('A1').getValue()).toBe(42)
     expect(sheet.getRange('B1').getFormula()).toBe('=A1*2')
     expect(recorded.length).toBeGreaterThan(0)
@@ -262,8 +266,6 @@ describe('the phone spreadsheet AI run', () => {
     const toolNames = model.requests[0]!.tools.map((tool) => tool.name)
     expect(toolNames).toContain('propose_operations')
     expect(toolNames).not.toContain('create_document')
-    const lastMessages = JSON.stringify(model.requests.at(-1)!.messages)
-    expect(lastMessages).toContain('Auto-applied 2 change(s)')
   }, 180_000)
 
   it('marks the changed cells on screen only, never in the save request', async () => {

@@ -500,14 +500,18 @@ describe('Store-prep layout fixes: create sheet height & tablet reading measure'
     )
     expect(css).toContain('grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));')
 
-    const tokensCss = fs.readFileSync(
-      path.resolve(__dirname, '../src/renderer/styles/mobile-tokens.css'),
-      'utf8',
+    const renderer = path.resolve(__dirname, '../src/renderer')
+    const entry = fs.readFileSync(path.join(renderer, 'styles/mobile-tokens.css'), 'utf8')
+    expect(entry).toContain("'./m-system.css'")
+    expect(entry).toContain("'./m-tokens.css'")
+    expect(entry).toContain("'../shell/editors.css'")
+    const sheetCss = fs.readFileSync(path.join(renderer, 'styles/m-system.css'), 'utf8')
+    expect(sheetCss).toContain(".mobile-sheet-surface[data-detent='auto']")
+    expect(sheetCss).toContain('height: auto;')
+    expect(fs.readFileSync(path.join(renderer, 'styles/m-tokens.css'), 'utf8')).toContain(
+      '--m-measure: 40rem;',
     )
-    expect(tokensCss).toContain(".mobile-sheet-surface[data-detent='auto']")
-    expect(tokensCss).toContain('height: auto;')
-    expect(tokensCss).toContain('--m-measure: 40rem;')
-    expect(tokensCss).toContain(
+    expect(fs.readFileSync(path.join(renderer, 'shell/editors.css'), 'utf8')).toContain(
       'max-width: min(100%, calc(var(--m-measure) + 2 * var(--m-space-5)));',
     )
   })

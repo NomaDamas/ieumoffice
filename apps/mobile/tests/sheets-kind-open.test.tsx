@@ -246,7 +246,7 @@ describe('opening a workbook', () => {
     p.device.originals.set(DOC, plain)
     const opened = await open(p, 'xlsx')
     expect(opened.noticeKey).toBeNull()
-    expect(opened.encrypted).toBeUndefined()
+    expect(opened.encrypted).toBe(false)
     expect(p.device.log).toEqual(
       expect.arrayContaining([
         'mobile_sheets_copy_session_to_temp',
@@ -341,7 +341,7 @@ describe('opening a password-protected workbook', () => {
     const opened = await opening
 
     // Not marked protected: an unlocked workbook stays editable (spec 5.1).
-    expect(opened.encrypted).toBeUndefined()
+    expect(opened.encrypted).toBe(false)
     const doc = opened.start(host())
     expect(doc.editable).not.toBe(false)
     expect(doc.aiAvailable).not.toBe(false)

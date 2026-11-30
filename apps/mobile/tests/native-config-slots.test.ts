@@ -32,6 +32,7 @@ const BASE_ITEM_CONTENT_TYPES = [
   'public.plain-text',
 ]
 const BASE_UT_TYPE_IDS = ['com.hancom.hwp', 'com.hancom.hwpx']
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
 const NATIVE_CONFIG = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'native-config')
 const ANDROID_FRAGMENT = readFileSync(
@@ -88,8 +89,9 @@ function expectAndroidSlots(xml: string): void {
     expect(count(xml, marker)).toBe(2)
   }
   const perFilter = mimeTypesPerFilter(xml)
-  expect(perFilter).toHaveLength(2)
-  for (const types of perFilter) {
+  expect(perFilter).toHaveLength(3)
+  expect(perFilter.filter((types) => types.length === 1)).toEqual([[DOCX_MIME]])
+  for (const types of perFilter.filter((types) => types.length > 1)) {
     expect(types.slice(0, BASE_MIME_TYPES.length)).toEqual(BASE_MIME_TYPES)
   }
   for (const type of BASE_MIME_TYPES) {
@@ -98,8 +100,9 @@ function expectAndroidSlots(xml: string): void {
   // The markers sit inside each filter, after its base formats; anything beyond the base set
   // sits below the first marker (a track's slot), never among the base lines.
   const filters = xml.match(/<intent-filter[\s\S]*?<\/intent-filter>/g) ?? []
-  const withMime = filters.filter((f) => f.includes('android:mimeType'))
-  for (const filter of withMime) {
+  const trackFilters = filters.filter((f) => f.includes(ANDROID_MARKERS[0]))
+  expect(trackFilters).toHaveLength(2)
+  for (const filter of trackFilters) {
     const lastBase = filter.indexOf(
       `<data android:mimeType="${BASE_MIME_TYPES[BASE_MIME_TYPES.length - 1]}" />`,
     )
