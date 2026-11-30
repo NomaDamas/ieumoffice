@@ -185,3 +185,4 @@
 | [0187](0187-mobile-v1-epub-and-pptx-readers.md)               | 모바일 1판 EPUB·PPT 읽기: EPUB 쪽 넘기기·`blob:` 격리, PPT Konva 재사용·추정 치수·Rust 읽던 자리, 1판 AI 없음     | 2026-11-26 |
 | [0188](0188-mobile-v1-home-files-and-settings.md)             | 모바일 1판 홈·파일·설정: 꺼진 편집기 열기 확인, 사본으로 편집, 폴더·최근 삭제 구분과 파일 경로 기반 안전 쓰기     | 2026-11-26 |
 | [0189](0189-mobile-v1-ai-relay-and-tools.md)                  | 모바일 1판 AI: PC 프로토콜과 Rust 봉인 중계, 키 없는 검색·모바일 공개 주소 판정, 즉시 적용 카드와 가리기 경계     | 2026-11-26 |
+| [0190](0190-skip-address-check-setting.md)                    | 처음 보는 주소를 묻지 않고 가져오는 설정을 둔다(기본은 묻기)                                                      | 2026-11-30 |

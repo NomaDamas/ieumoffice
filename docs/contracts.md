@@ -426,6 +426,7 @@ metadata:
 | `media`, `search`                    | 이미지·분석·검색 제공자 선택과 그 키                                              | 이미지 분석은 `chat`, 영상 분석은 `none`, 검색은 무료 경로 |
 | `readUrl`                            | `{ githubToken }`                                                                 | 없음                                                       |
 | `internetTools`                      | `false`면 편집기 AI 창의 인터넷 도구를 끈다                                       | 켬(값 없음)                                                |
+| `skipAddressCheck`                   | `true`면 AI가 대화에 없던 주소를 묻지 않고 가져온다                               | 묻는다(값 없음)                                            |
 
 - 로컬 서버 항목(`kind: 'local'`)은 `modelProfiles`와 `timeoutMs`를 더 든다. `modelProfiles`는 모델 id별 `{ contextLength, maxContextLength, tools, vision, contextSource, toolsSource, visionSource, checkedAt, notes, efforts, defaultEffort }`이고, source는 `server`·`user`·`test`뿐이다. `timeoutMs`는 60,000~600,000의 정수이고, 없으면 300,000으로 읽는다.
 - `customEndpoint: ''`는 "쓸 사용자 서버 없음"이다. 이때 `providers.custom`은 `{ apiKey: '', model: '', baseUrl: '' }`로 비고, `customEndpoint` 값이 아예 없는 예전 파일만 첫 서버를 고른다.
