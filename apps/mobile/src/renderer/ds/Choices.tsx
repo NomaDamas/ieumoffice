@@ -7,6 +7,7 @@ export interface ChoiceOption<T extends string> {
   readonly ariaLabel?: string
   readonly icon?: ReactNode
   readonly disabled?: boolean
+  readonly testId?: string
 }
 
 export interface ChoiceGroupProps<T extends string> {
@@ -15,14 +16,17 @@ export interface ChoiceGroupProps<T extends string> {
   readonly options: ReadonlyArray<ChoiceOption<T>>
   readonly value: T | null
   readonly onChange: (value: T) => void
-  /** Tiles in a grid (default) or one row of segments. */
-  readonly layout?: 'grid' | 'row'
+  /**
+   * Tiles in a grid (default), one row of segments, or a pair of cells in a menu row. A pair
+   * acts at once when pressed, so it is a group of toggle buttons instead of radios.
+   */
+  readonly layout?: 'grid' | 'row' | 'pair'
   readonly testId?: string
 }
 
 /**
  * One choice out of several (line spacing, pen shape, page number place). The chosen tile
- * gets the ring of rule 4.1; arrow keys move the choice like a radio group.
+ * gets the ring of rule 4.1; arrow keys move the choice like a radio group (not in a pair).
  */
 export function ChoiceGroup<T extends string>({
   label,
@@ -32,6 +36,7 @@ export function ChoiceGroup<T extends string>({
   layout = 'grid',
   testId,
 }: ChoiceGroupProps<T>) {
+  const radio = layout !== 'pair'
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0)
   const current = options.findIndex((o) => o.value === value)
@@ -59,7 +64,7 @@ export function ChoiceGroup<T extends string>({
   return (
     <div
       className={`ds-choice-group ds-choice-group-${layout}`}
-      role="radiogroup"
+      role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
       data-testid={testId}
     >
@@ -70,14 +75,16 @@ export function ChoiceGroup<T extends string>({
             refs.current[index] = el
           }}
           type="button"
-          role="radio"
+          role={radio ? 'radio' : undefined}
           className="mobile-choice-btn ds-choice"
-          aria-checked={option.value === value}
+          aria-checked={radio ? option.value === value : undefined}
+          aria-pressed={radio ? undefined : option.value === value}
           aria-label={option.ariaLabel}
           disabled={option.disabled}
-          tabIndex={index === focusIndex ? 0 : -1}
+          tabIndex={!radio || index === focusIndex ? 0 : -1}
           onClick={() => onChange(option.value)}
-          onKeyDown={(event) => onKeyDown(event, index)}
+          onKeyDown={radio ? (event) => onKeyDown(event, index) : undefined}
+          data-testid={option.testId}
         >
           {option.icon}
           {option.label}
