@@ -65,6 +65,6 @@
       "0063-move-style.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "c4250c74a5339ef9ba04f0c862fc0f5b080c6193582b724030b6d00301009a6a"
+    "wasmSha256": "c019ae1f88350a7c190c9da2fae4f3347fe619c64c92f85be58e479d677db6a8"
   }
 }
