@@ -9,7 +9,9 @@ import {
 } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { PaginationPreview } from '../../../../../../docs/src/renderer/components/PaginationPreview'
+import { HomePageGridIcon } from '../../../components/icons/home'
 import { Sheet } from '../../../components/Sheet'
+import { fitsWidth, iconPx, PageIndicator } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { DocxParsed } from '../contract'
 import { parseDocxOffThread } from '../read/parseOffThread'
@@ -26,6 +28,8 @@ type Props = {
   parsed: DocxParsed
   savedBytes: Uint8Array | null
   lang: Lang
+  /** Whether the zoom is (nearly) the one that fits the width. */
+  onFitChange?: (fits: boolean) => void
 }
 
 type Preview = Awaited<ReturnType<typeof openPreviewSource>['ready']>
@@ -65,7 +69,7 @@ function Thumbnail({ source }: { source: HTMLElement }) {
 }
 
 export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
-  { parsed, savedBytes, lang },
+  { parsed, savedBytes, lang, onFitChange },
   ref,
 ) {
   const { t } = useMobileLocale()
@@ -76,6 +80,8 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
   const [active, setActive] = useState(0)
   const [thumbs, setThumbs] = useState(false)
   const fit = useRef<() => void>(noop)
+  const reportFit = useRef(onFitChange)
+  reportFit.current = onFitChange
   const closeThumbs = useCallback(() => setThumbs(false), [])
   useImperativeHandle(
     ref,
@@ -155,6 +161,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
       scale = next
       host.style.setProperty('--docx-paper-zoom', String(next))
       scroll.dataset.zoom = String(next)
+      reportFit.current?.(fitsWidth(next, fitScale))
       pageTops()
     }
     const resize = () => {
@@ -246,15 +253,13 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
           )}
         </div>
         {sheets.length ? (
-          <button
-            type="button"
-            className="mobile-fab-pill m-docx-page-number"
-            data-testid="docx-page-number"
-            onClick={() => setThumbs(true)}
-            aria-label={t('pdfViewPageIndicator', { page: active + 1, count: sheets.length })}
-          >
-            {active + 1} / {sheets.length}
-          </button>
+          <PageIndicator
+            icon={<HomePageGridIcon size={iconPx('s')} />}
+            text={`${active + 1} / ${sheets.length}`}
+            label={t('pdfViewPageIndicator', { page: active + 1, count: sheets.length })}
+            onPress={() => setThumbs(true)}
+            testId="docx-page-number"
+          />
         ) : (
           <p className="m-docx-message" role={failure ? 'alert' : 'status'}>
             {t(failure ? 'docxReadPageUnavailable' : 'checkRunning')}

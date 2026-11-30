@@ -198,40 +198,6 @@ html[dir='rtl'] .mobile-header-title {
   padding: 0 var(--m-space-2);
 }
 
-/* Page places the editors still draw themselves (until they use PageIndicator): on the
- * tools' line at the start side, one line up where the tools leave no room for them. */
-.mobile-shell-phone .ds-floating-row .m-pdf-page-chip {
-  left: auto;
-  inset-inline-start: calc(var(--m-floating-inset) + var(--ds-safe-start));
-  bottom: var(--m-floating-bottom);
-}
-
-@media (max-width: 479px) {
-  .mobile-shell-phone .ds-floating-row:has(.ds-floating-tool-ai) .m-pdf-page-chip {
-    bottom: calc(var(--m-floating-bottom) + var(--m-floating-h) + var(--m-space-2));
-  }
-}
-
-/* the Word page number */
-.mobile-fab-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--m-space-1);
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-4);
-  border-radius: var(--m-radius-full);
-  border: 1px solid var(--border);
-  background: var(--m-surface-raised);
-  color: var(--text-primary);
-  font-size: var(--m-text-body-s);
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: var(--m-elev-1);
-  cursor: pointer;
-}
-
-.mobile-fab-pill:active,
 .mobile-header-view-pill:active {
   background: var(--pressed);
 }

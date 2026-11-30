@@ -10,6 +10,7 @@ import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/tr
 import type { SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { translateMobile, type MobileStringKey } from '../../../i18n/strings'
 import { useKeepScreenOn } from '../../../home/keepScreenOn'
+import { PageIndicator } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { EditorDocument, EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -185,6 +186,7 @@ export function startPdfDocument(
     }, [])
     const [hits, setHits] = useState<Map<number, PdfPageHits> | null>(null)
     const [currentPage, setCurrentPage] = useState(0)
+    const [fitted, setFitted] = useState(true)
     // the view the document had when its viewer last unmounted (read per mount and per
     // model: the viewer of a reloaded document starts where the previous one was)
     const [startView, setStartView] = useState(kept.get)
@@ -258,9 +260,15 @@ export function startPdfDocument(
     const fitToWidth = useCallback(() => viewerRef.current?.fitToWidth(), [])
     const viewTools = useMemo(
       (): EditorQuickActionItem[] => [
-        { id: 'fitWidth', label: t('fitToWidth'), showLabel: true, onPress: fitToWidth },
+        {
+          id: 'fitWidth',
+          label: t('fitToWidth'),
+          showLabel: true,
+          visible: !fitted,
+          onPress: fitToWidth,
+        },
       ],
-      [t, fitToWidth],
+      [t, fitToWidth, fitted],
     )
 
     const pageCount = model.pages.length
@@ -297,6 +305,7 @@ export function startPdfDocument(
             initialView={startView}
             onViewChange={onViewChange}
             onCurrentPageChange={setCurrentPage}
+            onFitChange={setFitted}
             onGoToDest={(dest) => void goToDest(dest)}
             onOpenExternalUrl={handleOpenExternalUrl}
             hits={hits ?? undefined}
@@ -307,15 +316,12 @@ export function startPdfDocument(
             labels={labels}
           />
           {pageCount > 0 && (
-            <button
-              type="button"
-              className="m-pdf-page-chip"
-              onClick={() => setGoToOpen(true)}
-              aria-label={t('pdfViewPageIndicator', { page: currentPage + 1, count: pageCount })}
-              data-testid="pdf-page-chip"
-            >
-              {currentPage + 1} / {pageCount}
-            </button>
+            <PageIndicator
+              text={`${currentPage + 1} / ${pageCount}`}
+              label={t('pdfViewPageIndicator', { page: currentPage + 1, count: pageCount })}
+              onPress={() => setGoToOpen(true)}
+              testId="pdf-page-chip"
+            />
           )}
           {chrome.stageExtras}
         </div>

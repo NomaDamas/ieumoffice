@@ -15,6 +15,7 @@ import {
 } from 'react'
 import { pdfRectToCss, type PageGeom } from '../../../../../../pdf/src/renderer/annotations'
 import { clampScale } from '../../../../../../pdf/src/renderer/view-config'
+import { fitsWidth } from '../../../ds'
 import {
   computePageLayout,
   currentPageAt,
@@ -85,6 +86,8 @@ export interface PdfViewerProps {
   readonly initialView: PdfViewState
   readonly onViewChange: (view: PdfViewState) => void
   readonly onCurrentPageChange?: (pageIndex: number) => void
+  /** Whether the zoom is (nearly) the one that fits the width. */
+  readonly onFitChange?: (fits: boolean) => void
   readonly onGoToDest: (dest: unknown) => void
   readonly onOpenExternalUrl?: (url: string) => void
   readonly hits?: ReadonlyMap<number, PdfPageHits>
@@ -143,6 +146,7 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
     initialView,
     onViewChange,
     onCurrentPageChange,
+    onFitChange,
     onGoToDest,
     onOpenExternalUrl,
     hits,
@@ -242,6 +246,11 @@ export const PdfViewer = forwardRef<PdfViewerHandle, PdfViewerProps>(function Pd
   useEffect(() => {
     onCurrentPageChange?.(currentPage)
   }, [currentPage, onCurrentPageChange])
+
+  const fits = viewport.width === 0 || fitsWidth(scale, fitWidthScale(sizes, viewport.width))
+  useEffect(() => {
+    onFitChange?.(fits)
+  }, [fits, onFitChange])
 
   const onScroll = useCallback(() => {
     const el = scrollRef.current

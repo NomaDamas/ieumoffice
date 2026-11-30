@@ -56,13 +56,6 @@
   visibility: hidden;
 }
 
-.m-docx-page-number {
-  position: absolute;
-  z-index: var(--m-z-toolbar);
-  inset-inline-start: var(--m-space-4);
-  bottom: calc(var(--m-safe-bottom) + var(--m-space-4) + var(--m-hit) + var(--m-space-2));
-}
-
 .m-docx-thumbs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
