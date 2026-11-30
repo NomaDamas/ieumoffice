@@ -33,10 +33,10 @@ Butiran yang perlu diketahui:
 
 ## Alat lukis (Anotasi)
 
-Enam alat disediakan: **dakwat, segi empat, elips, anak panah, dan nota**, serta **kotak redact** pada tab Anotasi.
+Alat lukis yang disediakan: **dakwat, segi empat, elips, garis lurus, anak panah, dan nota**, serta **kotak redact** pada tab Anotasi.
 
 - Setiap alat berfungsi sebagai suis. Klik untuk mengaktifkannya, dan ia akan **mematikan dirinya sendiri sebaik sahaja satu bentuk diletakkan**. Klik semula pada alat itu untuk meneruskan secara berturutan, dan klik pada alat yang sedang aktif akan mematikannya.
-- Dakwat mengikut lebar garisan, segi empat, elips dan anak panah dilukis dengan menyeret, dan warna diambil daripada palet lukis.
+- Dakwat mengikut lebar garisan, segi empat, elips, garis lurus dan anak panah dilukis dengan menyeret, dan warna diambil daripada palet lukis.
 - Bentuk yang diletakkan boleh dipilih, dipadam, diseret, dan dalam kes segi empat atau elips, diubah saiznya.
 - **Redact, aliran kerja penuh** untuk menyembunyikan satu baris teks:
 
