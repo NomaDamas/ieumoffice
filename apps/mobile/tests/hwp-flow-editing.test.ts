@@ -828,7 +828,7 @@ describe('editing captions, text boxes and bulleted paragraphs (real rhwp engine
     expect(el.textContent).toBe(`${before}!`)
   })
 
-  it('shows automatic numbers and shifts them after Enter (engine patch 0063)', () => {
+  it('shows automatic numbers and shifts them after Enter (engine patch 0064)', () => {
     const d = HwpDocument.createEmpty()
     d.createBlankDocument()
     d.insertText(0, 0, 0, '첫째')
