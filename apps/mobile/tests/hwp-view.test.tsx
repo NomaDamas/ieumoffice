@@ -1,0 +1,448 @@
+// HWP on the hiding floating row (design system 5.3 and 5.8): the page pill, fit to width, the
+// reports of both views, the room at the end, and what view mode keeps away from the document.
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
+
+const studio = vi.hoisted(() => ({
+  frame: null as HTMLIFrameElement | null,
+  execute: vi.fn(async (_command: string) => {}),
+  invoke: vi.fn(async (_plugin: string, method: string, _args: unknown[]): Promise<unknown> => {
+    if (method === 'pageCount') return 3
+    if (method === 'printPageSizes')
+      return { pageCount: 3, from: 0, sizes: [1000, 1000, 1000].map((height) => ({ height })) }
+    return null
+  }),
+}))
+vi.mock('@rhwp/editor', () => ({
+  createStudio: vi.fn(async (container: HTMLElement) => {
+    const iframe = document.createElement('iframe')
+    container.appendChild(iframe)
+    iframe.contentDocument!.body.innerHTML =
+      '<div id="scroll-container"><div id="scroll-content"><canvas></canvas></div></div>' +
+      '<button id="sb-page">2 / 3 쪽</button>' +
+      '<input id="sb-zoom-range" type="range" min="0" max="1000" aria-valuetext="50%">'
+    studio.frame = iframe
+    return {
+      element: iframe,
+      chrome: { set: async () => {} },
+      commands: { execute: studio.execute, context: async () => ({}) },
+      plugins: { load: async () => {}, invoke: studio.invoke },
+      loadFile: async () => {},
+      destroy: () => iframe.remove(),
+    }
+  }),
+}))
+vi.mock('../src/renderer/assets/fonts', () => ({ registerMobileKoreanFonts: async () => {} }))
+vi.mock('../src/renderer/editors/rhwpEngine', () => ({
+  openFlowDocument: async () => ({ free: () => {} }),
+  releaseRhwpEngine: () => {},
+}))
+vi.mock('../src/renderer/editors/hwpFlow', async (original) => ({
+  ...(await original<typeof import('../src/renderer/editors/hwpFlow')>()),
+  buildFlowHtml: () => '<div class="flow-p">text</div>',
+}))
+vi.mock('../src/renderer/editors/flowEditing', () => ({
+  createFlowEditor: () => ({ setEditable: () => {}, dispose: () => {} }),
+}))
+
+import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
+import {
+  readStudioPlace,
+  studioFitZoom,
+  studioPageAt,
+  studioPageTops,
+} from '../src/renderer/editors/hwpStudioView'
+import { MobileLocaleProvider } from '../src/renderer/i18n'
+import { rememberLayout } from '../src/renderer/shell/layoutMemory'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+describe('looks at the page editor', () => {
+  const statusDoc = (text: string) => {
+    const doc = document.implementation.createHTMLDocument()
+    doc.body.innerHTML = '<button id="sb-page"></button>'
+    doc.getElementById('sb-page')!.textContent = text
+    return doc
+  }
+
+  it('reads only the two numbers of the status line', () => {
+    expect(readStudioPlace(statusDoc('7 / 40 쪽'))).toEqual({ page: 7, count: 40 })
+    expect(readStudioPlace(statusDoc('Page 101 / 5'))).toEqual({ page: 101, count: 5 })
+    expect(readStudioPlace(statusDoc(''))).toBeNull()
+    expect(readStudioPlace(statusDoc('1'))).toBeNull()
+    expect(readStudioPlace(statusDoc('0 / 0'))).toBeNull()
+    expect(readStudioPlace(document.implementation.createHTMLDocument())).toBeNull()
+  })
+
+  it('takes the fitted zoom over to another width', () => {
+    expect(studioFitZoom({ zoom: 0.5, width: 440 }, 440)).toBe(0.5)
+    expect(studioFitZoom({ zoom: 0.5, width: 440 }, 840)).toBe(1)
+    expect(studioFitZoom(null, 440)).toBe(0)
+    expect(studioFitZoom({ zoom: 0.5, width: 0 }, 440)).toBe(0)
+  })
+
+  it('finds the page at a place', () => {
+    // zoom 0.5: gaps of 6, pages of 500
+    const tops = studioPageTops([1000, 1000, 1000], 1524, 0.5)!
+    expect(tops).toEqual([6, 512, 1018])
+    expect(studioPageAt(tops, 0)).toBe(0)
+    expect(studioPageAt(tops, 511)).toBe(0)
+    expect(studioPageAt(tops, 512)).toBe(1)
+    expect(studioPageAt(tops, 9000)).toBe(2)
+    // zoom 1: gaps of 10
+    expect(studioPageTops([1000, 500], 1530, 1)).toEqual([10, 1020])
+    // the page editor says whole percents
+    expect(studioPageTops([1000, 1000, 1000], 1524, 0.505)).not.toBeNull()
+  })
+
+  it('does not guess when the heights do not add up', () => {
+    expect(studioPageTops([1000, 1000, 1000], 900, 0.5)).toBeNull()
+    expect(studioPageTops([], 900, 0.5)).toBeNull()
+    expect(studioPageTops([1000], 0, 0.5)).toBeNull()
+  })
+})
+
+let host: HTMLDivElement
+let root: Root
+let now = 1_000_000
+const tops = new WeakMap<Element, number>()
+const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+const visibility = () => host.querySelector('.ds-floating-row')!.getAttribute('data-visibility')
+const studioDoc = () => studio.frame!.contentDocument!
+const surface = () => studioDoc().getElementById('scroll-container')!
+const canvas = () => studioDoc().querySelector('canvas')!
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0))
+  })
+
+/** Sizes of one element; jsdom has no layout. */
+function layout(el: Element, sizes: Record<string, number>) {
+  for (const [name, value] of Object.entries(sizes))
+    Object.defineProperty(el, name, { value, configurable: true })
+  Object.defineProperty(el, 'scrollTop', {
+    get: () => tops.get(el) ?? 0,
+    set: (top: number) => tops.set(el, top),
+    configurable: true,
+  })
+}
+
+async function draw(
+  options: { mode?: 'view' | 'edit'; width?: number; flow?: boolean; key?: string } = {},
+) {
+  const { mode = 'view', width = 390, flow = false, key = 'k' } = options
+  Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
+  if (flow) rememberLayout(window.localStorage, key, 'flow')
+  const session: MobileDocSession = {
+    sessionId: 's',
+    docKey: key,
+    name: 'sample.hwpx',
+    ext: 'hwpx',
+    format: 'hwpx',
+    writable: true,
+    ephemeral: false,
+  }
+  const client = {
+    readFileBytes: async () => ({ bytesBase64: btoa('PK\x03\x04') }),
+  } as unknown as MobileClient
+  const opened = await hwpEditorKind.open({ session, client, isUntitled: false })
+  const noop = () => {}
+  const doc = opened.start({
+    client,
+    markDirty: noop,
+    updateSession: noop,
+    setNotice: noop,
+    showToast: noop,
+    contentChanged: noop,
+    refreshHome: async () => {},
+    openSession: async () => {},
+    translate: (name) => name,
+    windowClass: () => 'compact',
+  })
+  const Workspace = doc.Workspace
+  const render = (at: 'view' | 'edit') =>
+    act(() =>
+      root.render(
+        <MobileLocaleProvider lang="en">
+          <Workspace
+            frame={{
+              docTitle: 'sample.hwpx',
+              docFormat: 'hwpx',
+              saveState: 'saved',
+              mode: at,
+              canEdit: true,
+              aiEnabled: false,
+              aiPanelContent: null,
+              onBack: noop,
+              onEnterEdit: noop,
+              onDone: noop,
+              onExitEdit: noop,
+              onSave: noop,
+              onShare: noop,
+              onOpenBackups: noop,
+            }}
+            mode={at}
+            canEdit
+            lang="en"
+            theme="light"
+          />
+        </MobileLocaleProvider>,
+      ),
+    )
+  render(mode)
+  await settle()
+  if (!flow) {
+    layout(surface(), { clientWidth: 440, clientHeight: 400, scrollHeight: 1524 })
+    layout(studioDoc().getElementById('scroll-content')!, { offsetHeight: 1524 })
+    // the sizes came after the attachment: fit and look again
+    act(() => void window.dispatchEvent(new Event('orientationchange')))
+    await settle()
+  }
+  return { render }
+}
+
+function touch(el: Element, type: string, points: ReadonlyArray<readonly [number, number]>) {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'touches', {
+    value: points.map(([clientX, clientY]) => ({ clientX, clientY })),
+  })
+  act(() => void el.dispatchEvent(event))
+}
+function scrollTo(el: Element, top: number, from: EventTarget = el) {
+  act(() => {
+    el.scrollTop = top
+    from.dispatchEvent(new Event('scroll'))
+  })
+}
+function drag(el: Element, top: number, from: EventTarget = el) {
+  now += 1000
+  touch(el, 'touchstart', [[100, 400]])
+  touch(el, 'touchmove', [[100, 300]])
+  scrollTo(el, top, from)
+  touch(el, 'touchend', [])
+}
+function tap(el: Element, at: readonly [number, number] = [100, 100]) {
+  const init = { bubbles: true, cancelable: true, clientX: at[0], clientY: at[1] }
+  act(() => {
+    for (const type of ['pointerdown', 'pointerup', 'click'])
+      el.dispatchEvent(new MouseEvent(type, init))
+  })
+}
+function pinch(el: Element, during: () => void) {
+  touch(el, 'touchstart', [
+    [100, 400],
+    [200, 400],
+  ])
+  during()
+  touch(el, 'touchend', [])
+}
+async function setZoom(percent: number) {
+  act(
+    () =>
+      void studioDoc()
+        .getElementById('sb-zoom-range')!
+        .setAttribute('aria-valuetext', `${percent}%`),
+  )
+  await settle()
+}
+
+beforeEach(() => {
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  studio.execute.mockClear()
+  studio.invoke.mockClear()
+  window.localStorage.clear()
+  vi.restoreAllMocks()
+})
+
+describe('HWP page view', () => {
+  it('shows the page of the status line on the pill, which opens the previews', async () => {
+    await draw()
+    const pill = byId('hwp-page-number')!
+    expect(pill.textContent).toBe('2 / 3')
+    expect(pill.getAttribute('aria-label')).toBe('Page 2 of 3')
+    studioDoc().getElementById('sb-page')!.textContent = 'Page 3 / 3'
+    await settle()
+    expect(byId('hwp-page-number')!.textContent).toBe('3 / 3')
+
+    // the marked preview is the page in the middle of the view, not the page number
+    surface().scrollTop = 0
+    act(() => byId('hwp-page-number')!.click())
+    await settle()
+    expect(byId('hwp-page-thumb-0')!.getAttribute('aria-current')).toBe('page')
+    expect(byId('hwp-page-thumb-2')!.getAttribute('aria-current')).toBeNull()
+  })
+
+  it('marks no preview when the page on screen cannot be told', async () => {
+    await draw()
+    layout(studioDoc().getElementById('scroll-content')!, { offsetHeight: 700 })
+    act(() => byId('hwp-page-number')!.click())
+    await settle()
+    expect(byId('hwp-page-thumb-0')).not.toBeNull()
+    expect(document.querySelector('.ds-thumb-cell[aria-current]')).toBeNull()
+  })
+
+  it('goes to the place of the picked page, or to its first paragraph', async () => {
+    await draw()
+    const pick = async () => {
+      act(() => byId('hwp-page-number')!.click())
+      await settle()
+      act(() => byId('hwp-page-thumb-2')!.click())
+      await act(() => new Promise((r) => setTimeout(r, 60)))
+    }
+    await pick()
+    expect(surface().scrollTop).toBe(1012)
+    expect(visibility()).toBe('shown')
+    layout(studioDoc().getElementById('scroll-content')!, { offsetHeight: 700 })
+    const plain = studio.invoke.getMockImplementation()!
+    studio.invoke.mockImplementation(async (plugin, method, args) =>
+      method === 'pageTarget'
+        ? { ok: true, page: 2, target: { section: 1, paragraph: 4 } }
+        : plain(plugin, method, args),
+    )
+    await pick()
+    studio.invoke.mockImplementation(plain)
+    expect(studio.invoke).toHaveBeenCalledWith('ieum-agent', 'reveal', [
+      { sec: 1, para: 4, offset: 0, length: 0 },
+    ])
+  })
+
+  it('keeps the previews button in the header from 840px and off the floating row below', async () => {
+    await draw()
+    expect(byId('view-tool-pageThumbs')).toBeNull()
+    act(() => byId('editor-more-btn')!.click())
+    expect(byId('editor-more-pageThumbs')).not.toBeNull()
+    expect(byId('editor-more-docCheck')!.querySelector('svg')).not.toBeNull()
+    act(() => root.unmount())
+    root = createRoot(host)
+    await draw({ width: 1024, key: 'wide' })
+    expect(byId('view-tool-pageThumbs')).not.toBeNull()
+    expect(byId('view-tool-fitWidth')).not.toBeNull()
+    expect(byId('hwp-page-number')).not.toBeNull()
+  })
+
+  it('has no pill while editing', async () => {
+    await draw({ mode: 'edit' })
+    expect(byId('hwp-page-number')).toBeNull()
+  })
+
+  it('writes the short name and speaks the whole one', async () => {
+    await draw()
+    const button = byId('view-tool-flowView')!
+    expect(button.textContent).toBe('Reading')
+    expect(button.getAttribute('aria-label')).toBe('Reading view')
+  })
+
+  it('offers fit to width only while the zoom differs', async () => {
+    await draw()
+    expect(byId('view-tool-fitWidth')).toBeNull()
+    await setZoom(80)
+    expect(byId('view-tool-fitWidth')!.textContent).toContain('Fit to width')
+    await setZoom(50)
+    expect(byId('view-tool-fitWidth')).toBeNull()
+  })
+
+  it('fits the width on two taps, in view mode, when the zoom differs', async () => {
+    const { render } = await draw()
+    const fits = () => studio.execute.mock.calls.filter(([id]) => id === 'view:zoom-fit-width')
+    studio.execute.mockClear()
+    tap(canvas())
+    tap(canvas())
+    expect(fits()).toHaveLength(0)
+    await setZoom(80)
+    tap(canvas(), [300, 100])
+    expect(fits()).toHaveLength(0)
+    tap(canvas(), [300, 100])
+    expect(fits()).toHaveLength(1)
+    await settle()
+    await setZoom(120)
+    // a link has its own action
+    surface().style.cursor = 'pointer'
+    tap(canvas(), [200, 100])
+    tap(canvas(), [200, 100])
+    surface().style.cursor = ''
+    expect(fits()).toHaveLength(1)
+    render('edit')
+    tap(canvas(), [100, 100])
+    tap(canvas(), [100, 100])
+    expect(fits()).toHaveLength(1)
+  })
+
+  it('hides and shows with the scrolling, taps and zooming of the pages', async () => {
+    await draw()
+    expect(visibility()).toBe('shown')
+    scrollTo(surface(), 300) // code
+    expect(visibility()).toBe('shown')
+    drag(surface(), 500)
+    expect(visibility()).toBe('hidden')
+    drag(surface(), 450)
+    expect(visibility()).toBe('shown')
+    drag(surface(), 600)
+    expect(visibility()).toBe('hidden')
+    surface().style.cursor = 'pointer'
+    tap(canvas())
+    expect(visibility()).toBe('hidden')
+    surface().style.cursor = ''
+    tap(canvas())
+    expect(visibility()).toBe('shown')
+    drag(surface(), 1124) // the end
+    expect(visibility()).toBe('shown')
+    pinch(canvas(), () => expect(visibility()).toBe('hidden'))
+    expect(visibility()).toBe('shown')
+  })
+
+  it('does not hide from 840px', async () => {
+    await draw({ width: 1024 })
+    drag(surface(), 500)
+    expect(visibility()).toBe('shown')
+  })
+
+  it('keeps the room at the end out of the document: a style of the frame only', async () => {
+    await draw()
+    const css = studioDoc().getElementById('ieum-mobile-studio-style')!.textContent!
+    expect(css).toContain('padding-bottom: var(--ieum-floating-reserved, 0px)')
+    expect(studioDoc().documentElement.style.getPropertyValue('--ieum-floating-reserved')).toMatch(
+      /^\d+px$/,
+    )
+    // the height the page editor set itself stays
+    expect(studioDoc().getElementById('scroll-content')!.getAttribute('style')).toBeNull()
+    expect(studio.invoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('HWP reading view', () => {
+  const frame = () => host.querySelector<HTMLIFrameElement>('.mobile-hwp-flow-frame')!
+
+  it('reports scrolling and zooming, and has no pill', async () => {
+    await draw({ flow: true })
+    act(() => void frame().dispatchEvent(new Event('load')))
+    const doc = frame().contentDocument!
+    layout(doc.documentElement, { clientHeight: 400, scrollHeight: 4000 })
+    expect(byId('hwp-page-number')).toBeNull()
+    expect(byId('view-tool-pageView')!.textContent).toBe('Page')
+    expect(visibility()).toBe('shown')
+    drag(doc.documentElement, 500, doc)
+    drag(doc.documentElement, 900, doc)
+    expect(visibility()).toBe('hidden')
+    drag(doc.documentElement, 600, doc)
+    expect(visibility()).toBe('shown')
+    pinch(doc.body, () => expect(visibility()).toBe('hidden'))
+    expect(visibility()).toBe('shown')
+  })
+
+  it('keeps room at the end in the frame only', async () => {
+    await draw({ flow: true })
+    act(() => void frame().dispatchEvent(new Event('load')))
+    const pad = frame().contentDocument!.documentElement.style.getPropertyValue('--flow-bottom-pad')
+    expect(pad).toMatch(/^\d+px$/)
+  })
+})

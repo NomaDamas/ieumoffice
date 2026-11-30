@@ -17,12 +17,22 @@ import {
   seedMobileHwpStudioSettings,
   type MobileHwpEditorPort,
 } from '@genoffice/mobile-bridge/hwp'
+import { DocSkeleton, fitsWidth, useFloatingReporter, useFloatingRow } from '../ds'
+import { translateMobile } from '../i18n'
 import blankHwpUrl from '../../../../hwp/src/renderer/assets/blank.hwp?url'
 import { registerMobileKoreanFonts } from '../assets/fonts'
 import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { attachPinchZoom } from './pinchZoom'
 import { HwpPageSelection } from './HwpPageSelection'
 import type { PageSelectionRequest } from './hwpPageSelectionModel'
+import {
+  readStudioPlace,
+  studioFitZoom,
+  studioPageAt,
+  studioPageTops,
+  type StudioFit,
+  type StudioPlace,
+} from './hwpStudioView'
 
 export type HwpQuickAction =
   | 'undo'
@@ -70,6 +80,10 @@ export interface HwpMobileEditorHandle {
   readonly getSavePort: () => MobileHwpEditorPort
   readonly runAction: (action: HwpQuickAction) => void
   readonly fitToWidth: () => void
+  /** The page on screen as it lies in the document (0-based); null when it cannot be told. */
+  readonly pageOnScreen: () => Promise<number | null>
+  /** Scrolls to the top of a page (0-based); false when its place cannot be told. */
+  readonly scrollToPage: (pageIndex: number) => Promise<boolean>
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -90,6 +104,10 @@ export interface HwpMobileEditorProps {
   readonly onDirty: () => void
   readonly onReady?: () => void
   readonly onError?: (message: string) => void
+  /** The page number and count the page editor shows; null while there are none. */
+  readonly onPlaceChange?: (place: StudioPlace | null) => void
+  /** Whether the zoom is (nearly) the one that fits the width. */
+  readonly onFitChange?: (fits: boolean) => void
 }
 
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
@@ -198,6 +216,9 @@ function applyMobileStudioCanvasStyle(editor: RhwpEditor): void {
         -webkit-touch-callout: none;
         -webkit-user-select: none;
         user-select: none;
+        /* room after the last page for the floating row; display only */
+        box-sizing: border-box;
+        padding-bottom: var(--ieum-floating-reserved, 0px);
       }
       /* Hide rhwp-studio's text caret and IME composition caret in view and read-only modes. */
       :root[data-ieum-readonly="true"] .caret,
@@ -229,7 +250,10 @@ function applyMobileStudioCanvasStyle(editor: RhwpEditor): void {
 }
 
 /** Attaches document-only two-finger pinch-zoom to the same-origin rhwp-studio iframe. */
-function attachStudioPinchZoom(editor: RhwpEditor): (() => void) | null {
+function attachStudioPinchZoom(
+  editor: RhwpEditor,
+  onGesture: (zooming: boolean) => void,
+): (() => void) | null {
   try {
     const doc = editor.element?.contentDocument
     if (!doc) return null
@@ -255,6 +279,8 @@ function attachStudioPinchZoom(editor: RhwpEditor): (() => void) | null {
         }
         applyStudioZoom(doc, editor, nextScale)
       },
+      onGestureStart: () => onGesture(true),
+      onGestureEnd: () => onGesture(false),
     })
   } catch {
     return null
@@ -408,6 +434,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onDirty,
       onReady,
       onError,
+      onPlaceChange,
+      onFitChange,
     },
     ref,
   ) {
@@ -417,19 +445,44 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const [loading, setLoading] = useState(true)
     const [selectionFrame, setSelectionFrame] = useState<HTMLIFrameElement | null>(null)
 
-    const callPlugin = useCallback(async (method: string, ...args: unknown[]) => {
-      const ed = editorRef.current
-      if (!ed) throw new Error('HWP editor is not ready.')
-      if (pluginLoadedRef.current?.editor !== ed) {
-        const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
-        pluginLoadedRef.current = entry
-        entry.ready.catch(() => {
-          if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
-        })
-      }
-      await pluginLoadedRef.current.ready
-      return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+    const floating = useFloatingReporter()
+    const { reservedPx } = useFloatingRow()
+    const fitRef = useRef<StudioFit | null>(null)
+    const publishFitRef = useRef<() => void>(() => {})
+
+    /** Remembers the zoom right after a fit to the width. */
+    const noteFit = useCallback(() => {
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      fitRef.current =
+        doc && surface ? { zoom: readStudioZoom(doc), width: surface.clientWidth } : null
+      publishFitRef.current()
     }, [])
+    const fitToWidth = useCallback(() => {
+      floating.programScroll()
+      void editorRef.current?.commands
+        .execute('view:zoom-fit-width')
+        .then(noteFit)
+        .catch(() => {})
+    }, [floating, noteFit])
+
+    const callPlugin = useCallback(
+      async (method: string, ...args: unknown[]) => {
+        const ed = editorRef.current
+        if (!ed) throw new Error('HWP editor is not ready.')
+        if (method === 'reveal') floating.programScroll()
+        if (pluginLoadedRef.current?.editor !== ed) {
+          const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+          pluginLoadedRef.current = entry
+          entry.ready.catch(() => {
+            if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+          })
+        }
+        await pluginLoadedRef.current.ready
+        return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+      },
+      [floating],
+    )
     const selectionCommand = useCallback(
       (request: PageSelectionRequest) => callPlugin('mobileTextSelection', request),
       [callPlugin],
@@ -442,6 +495,12 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onReadyRef.current = onReady
     const onErrorRef = useRef(onError)
     onErrorRef.current = onError
+    const onPlaceChangeRef = useRef(onPlaceChange)
+    onPlaceChangeRef.current = onPlaceChange
+    const onFitChangeRef = useRef(onFitChange)
+    onFitChangeRef.current = onFitChange
+    const modeRef = useRef(mode)
+    modeRef.current = mode
     const fileNameRef = useRef(fileName)
     fileNameRef.current = fileName
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
@@ -484,6 +543,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       if (!container) return
       setLoading(true)
       setSelectionFrame(null)
+      fitRef.current = null
 
       const onFrameDirty = (event: Event) => {
         if (!interactiveEditRef.current) return
@@ -522,7 +582,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Hide desktop menu/toolbar/statusbar chrome and phone centimeter rulers.
           await editor.chrome.set(MOBILE_HIDDEN_CHROME).catch(() => {})
           applyMobileStudioCanvasStyle(editor)
-          disposePinch = attachStudioPinchZoom(editor)
+          disposePinch = attachStudioPinchZoom(editor, floating.zooming)
           disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
           if (cancelled) return
 
@@ -541,6 +601,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Fit the page cleanly to the narrow mobile viewport width after rulers hide.
           await editor.commands.execute('view:zoom-fit-width').catch(() => {})
           if (cancelled) return
+          noteFit()
 
           if (!interactiveEditRef.current) {
             syncStudioEditLock(editor, false)
@@ -596,7 +657,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang])
+    }, [documentBytes, lang, floating, noteFit])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -609,12 +670,76 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     // Refit page width when rotating between portrait and landscape.
     useEffect(() => {
       if (typeof window === 'undefined') return
-      const onOrientation = () => {
-        void editorRef.current?.commands.execute('view:zoom-fit-width').catch(() => {})
+      window.addEventListener('orientationchange', fitToWidth)
+      return () => window.removeEventListener('orientationchange', fitToWidth)
+    }, [fitToWidth])
+
+    // What the floating row and the page pill follow in the page editor's frame.
+    useEffect(() => {
+      const doc = selectionFrame?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      if (!doc || !surface || hidden) return
+      const fits = () =>
+        fitsWidth(readStudioZoom(doc), studioFitZoom(fitRef.current, surface.clientWidth))
+      const publishPlace = () => onPlaceChangeRef.current?.(readStudioPlace(doc))
+      const publishFit = () => onFitChangeRef.current?.(fits())
+      publishFitRef.current = publishFit
+      const unwatch = floating.attach(surface, {
+        selection: 'reported',
+        // the page editor points at what has its own action (a link, a picture)
+        isBlank: () => surface.style.cursor !== 'pointer',
+        onDoubleTap: () => {
+          if (modeRef.current === 'view' && !fits()) fitToWidth()
+        },
+      })
+      const places = new MutationObserver(publishPlace)
+      const status = doc.getElementById('sb-page')
+      if (status) places.observe(status, { childList: true, characterData: true, subtree: true })
+      const zooms = new MutationObserver(publishFit)
+      const slider = doc.getElementById('sb-zoom-range')
+      if (slider) zooms.observe(slider, { attributes: true, attributeFilter: ['aria-valuetext'] })
+      const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishFit)
+      sizes?.observe(surface)
+      publishPlace()
+      publishFit()
+      return () => {
+        unwatch()
+        places.disconnect()
+        zooms.disconnect()
+        sizes?.disconnect()
+        publishFitRef.current = () => {}
+        onPlaceChangeRef.current?.(null)
+        onFitChangeRef.current?.(true)
       }
-      window.addEventListener('orientationchange', onOrientation)
-      return () => window.removeEventListener('orientationchange', onOrientation)
-    }, [])
+    }, [selectionFrame, hidden, floating, fitToWidth])
+
+    useEffect(() => {
+      selectionFrame?.contentDocument?.documentElement.style.setProperty(
+        '--ieum-floating-reserved',
+        `${reservedPx}px`,
+      )
+    }, [selectionFrame, reservedPx])
+
+    /** The pages' places in the scrolled content; null when they cannot be told. */
+    const measurePages = useCallback(async () => {
+      const heights: number[] = []
+      for (;;) {
+        const batch = (await callPlugin('printPageSizes', heights.length)) as {
+          pageCount?: number
+          sizes?: ReadonlyArray<{ height: number }>
+        } | null
+        const sizes = batch?.sizes ?? []
+        heights.push(...sizes.map((size) => size.height))
+        if (sizes.length === 0 || heights.length >= (batch?.pageCount ?? 0)) break
+      }
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      const content = doc?.getElementById('scroll-content')
+      if (!doc || !surface || !content) return null
+      if (readStudioPlace(doc)?.count !== heights.length) return null
+      const tops = studioPageTops(heights, content.offsetHeight, readStudioZoom(doc))
+      return tops && { surface, tops }
+    }, [callPlugin])
 
     useImperativeHandle(
       ref,
@@ -672,8 +797,20 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             .then(() => onDirtyRef.current())
             .catch(() => {})
         },
-        fitToWidth() {
-          void editorRef.current?.commands.execute('view:zoom-fit-width').catch(() => {})
+        fitToWidth,
+        async pageOnScreen() {
+          const pages = await measurePages()
+          if (!pages) return null
+          const { surface, tops } = pages
+          return studioPageAt(tops, surface.scrollTop + surface.clientHeight / 2)
+        },
+        async scrollToPage(pageIndex) {
+          const pages = await measurePages()
+          const top = pages?.tops[pageIndex]
+          if (!pages || top === undefined) return false
+          floating.programScroll()
+          pages.surface.scrollTop = top - pages.tops[0]
+          return true
         },
         callPlugin,
         async loadBytes(bytes) {
@@ -683,9 +820,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             skipUnsavedGuard: true,
           })
           await ed.commands.execute('view:zoom-fit-width').catch(() => {})
+          noteFit()
         },
       }),
-      [callPlugin],
+      [callPlugin, fitToWidth, floating, measurePages, noteFit],
     )
 
     return (
@@ -697,7 +835,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       >
         {loading && (
           <div className="mobile-hwp-loading" aria-live="polite">
-            <div className="mobile-spinner" aria-hidden="true" />
+            <DocSkeleton active label={translateMobile(lang, 'checkRunning')} />
           </div>
         )}
         <div
