@@ -32,10 +32,10 @@ Oczekiwane działanie:
 
 ## Narzędzia rysowania (Adnotacje)
 
-Sześć narzędzi: **tusz, prostokąt, elipsa, strzałka, notatka**, a ponadto **ramka zaciemniania** w karcie Adnotacje.
+Narzędzia do rysowania: **tusz, prostokąt, elipsa, linia, strzałka, notatka**, a ponadto **ramka zaciemniania** w karcie Adnotacje.
 
 - Każde narzędzie jest przełącznikiem: kliknij, aby je włączyć; **wyłącza się samo, gdy tylko zostanie umieszczona figura** (aby kontynuować, kliknij narzędzie ponownie); kliknięcie już włączonego narzędzia również je wyłącza.
-- Tusz podąża za grubością pociągnięcia; prostokąt, elipsę i strzałkę rysuje się przez przeciągnięcie; kolory pochodzą z palety rysowania.
+- Tusz podąża za grubością pociągnięcia; prostokąt, elipsę, linię i strzałkę rysuje się przez przeciągnięcie; kolory pochodzą z palety rysowania.
 - Umieszczone figury można zaznaczyć, usunąć, przeciągnąć oraz (prostokąt i elipsę) przeskalować.
 - **Zaciemnianie, cały przepływ** (na przykład ukrycie wiersza tekstu):
 

@@ -89,6 +89,11 @@ export const IconEllipse = () => (
     <ellipse cx="12" cy="12" rx="7.5" ry="5.57" />
   </Icon>
 )
+export const IconLine = () => (
+  <Icon>
+    <path d="M4.5 19.2 L19.5 4.8" />
+  </Icon>
+)
 export const IconArrow = () => (
   <Icon>
     <path d="M4.5 19.2 L19.5 4.8" />

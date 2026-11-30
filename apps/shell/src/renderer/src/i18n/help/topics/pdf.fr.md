@@ -32,10 +32,10 @@ Référence :
 
 ## Outils de dessin (Annoter)
 
-Six outils : **Dessin, Rectangle, Ellipse, Flèche, Note**, plus le **Caviarder une zone** sur l’onglet Annoter.
+Outils de dessin : **Dessin, Rectangle, Ellipse, Ligne, Flèche, Note**, plus le **Caviarder une zone** sur l’onglet Annoter.
 
 - Chaque outil est un interrupteur : cliquez pour l’armer ; **il se désarme dès qu’une forme est placée** (cliquez de nouveau sur l’outil pour continuer) ; cliquer sur l’outil armé le désarme aussi.
-- Le dessin suit l’épaisseur du trait ; rectangle/ellipse/flèche se tracent au glissement ; les couleurs viennent de la palette de dessin.
+- Le dessin suit l’épaisseur du trait ; rectangle/ellipse/ligne/flèche se tracent au glissement ; les couleurs viennent de la palette de dessin.
 - Les formes placées peuvent être sélectionnées, supprimées, déplacées et (rectangle/ellipse) redimensionnées.
 - **Le caviardage, procédure complète** (pour masquer une ligne de texte) :
 

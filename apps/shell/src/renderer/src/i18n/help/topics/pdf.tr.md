@@ -32,10 +32,10 @@ Başvuru:
 
 ## Çizim araçları (Açıklama)
 
-Altı araç: **mürekkep, dikdörtgen, elips, ok, not**, ayrıca Açıklama sekmesindeki **karartma kutusu**.
+Çizim araçları: **mürekkep, dikdörtgen, elips, çizgi, ok, not**, ayrıca Açıklama sekmesindeki **karartma kutusu**.
 
 - Her araç bir aç-kapadır: hazırlamak için tıklayın; **bir şekil yerleşince kendini bırakır** (sürdürmek için araca tekrar tıklayın); hazır durumdaki araca tıklamak da onu bırakır.
-- Mürekkep çizgi kalınlığını izler; dikdörtgen/elips/ok sürüklenerek çizilir; renkler çizim paletinden gelir.
+- Mürekkep çizgi kalınlığını izler; dikdörtgen/elips/çizgi/ok sürüklenerek çizilir; renkler çizim paletinden gelir.
 - Yerleştirilmiş şekiller seçilebilir, silinebilir, sürüklenebilir ve (dikdörtgen/elips) yeniden boyutlandırılabilir.
 - **Karartma, iş akışının tamamı** (bir metin satırını gizlemek):
 
