@@ -15,6 +15,7 @@ import {
   MAX_MOBILE_INLINE_IMAGE_BYTES,
   revealHiddenSpans,
 } from '@genoffice/mobile-bridge/markdown'
+import { useFloatingReporter, useFloatingSurface } from '../ds'
 import { attachPinchZoom } from './pinchZoom'
 
 export type MarkdownQuickAction =
@@ -151,6 +152,9 @@ export const MarkdownMobileEditor = forwardRef<
   const onZoomChangeRef = useRef(onZoomChange)
   onZoomChangeRef.current = onZoomChange
 
+  const floating = useFloatingReporter()
+  useFloatingSurface(viewportRef, {}, mode === 'view')
+
   useEffect(() => {
     const el = viewportRef.current
     if (!el) return
@@ -166,8 +170,10 @@ export const MarkdownMobileEditor = forwardRef<
         zoomScaleRef.current = next
         onZoomChangeRef.current?.(next)
       },
+      onGestureStart: () => floating.zooming(true),
+      onGestureEnd: () => floating.zooming(false),
     })
-  }, [])
+  }, [floating])
 
   // Reports the textarea's selection: whether the hide-from-AI entry offers hide or unhide depends on it.
   const onSelectionChangeRef = useRef(onSelectionChange)

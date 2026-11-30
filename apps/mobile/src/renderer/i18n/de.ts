@@ -106,6 +106,8 @@ export const de = {
   fitToWidth: 'An Breite anpassen',
   flowView: 'Leseansicht',
   pageView: 'Seitenansicht',
+  flowViewShort: 'Lesen',
+  pageViewShort: 'Seite',
   unsavedTitle: 'Ungesicherte Änderungen',
   unsavedPrompt: 'Änderungen vor dem Dokumentwechsel speichern?',
   unsavedSave: 'Speichern',

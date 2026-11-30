@@ -9,9 +9,10 @@ import {
   type CSSProperties,
 } from 'react'
 import { Sheet } from '../../../components/Sheet'
+import { FloatingSurface, iconPx } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
-import { EditorShell } from '../../../shell/EditorShell'
+import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { EditorWorkspaceProps } from '../../editorKind'
 import { clearFindHighlights, findInRenderedText, paintFindHighlights } from '../../markdownFind'
 import type {
@@ -77,6 +78,7 @@ export default function Workspace({
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
+  const [fitted, setFitted] = useState(true)
   const [layout, setLayout] = useState(() => docxViewLayout(window.localStorage, docKey))
   const layoutKey = useRef(docKey)
   const pageView = useRef<DocxPageHandle>(null)
@@ -101,6 +103,21 @@ export default function Workspace({
     setFind(false)
     setLayout(next)
     rememberDocxViewLayout(window.localStorage, docKey, next)
+  }
+
+  const pageThumbs = (only: 'wide' | 'narrow'): EditorQuickActionItem => ({
+    id: 'pageThumbs',
+    label: t('homePageThumbnails'),
+    icon: <HomePageGridIcon size={iconPx('m')} />,
+    only,
+    onPress: () => pageView.current?.showThumbnails(),
+  })
+  const toPages: EditorQuickActionItem = {
+    id: 'pageView',
+    label: t('pageView'),
+    shortLabel: t('pageViewShort'),
+    showLabel: true,
+    onPress: switchLayout,
   }
 
   useEffect(() => {
@@ -217,22 +234,24 @@ export default function Workspace({
           ? []
           : showingPages
             ? [
-                {
-                  id: 'pageThumbs',
-                  label: t('homePageThumbnails'),
-                  icon: <HomePageGridIcon size={19} />,
-                  onPress: () => pageView.current?.showThumbnails(),
-                },
+                pageThumbs('wide'),
                 {
                   id: 'fitWidth',
                   label: t('fitToWidth'),
                   showLabel: true,
+                  visible: !fitted,
                   onPress: () => pageView.current?.fitToWidth(),
                 },
-                { id: 'flowView', label: t('flowView'), showLabel: true, onPress: switchLayout },
+                {
+                  id: 'flowView',
+                  label: t('flowView'),
+                  shortLabel: t('flowViewShort'),
+                  showLabel: true,
+                  onPress: switchLayout,
+                },
               ]
             : editor
-              ? [{ id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout }]
+              ? [toPages]
               : [
                   {
                     id: 'fontSmaller',
@@ -244,13 +263,15 @@ export default function Workspace({
                     label: t('fontBigger'),
                     onPress: () => setZoom((v) => Math.min(2.4, v + 0.15)),
                   },
-                  { id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout },
+                  toPages,
                 ]
       }
       moreItems={
-        flowReady && !editor && !showingPages
-          ? [{ id: 'docx-find', label: t('webFindQuery'), onPress: () => setFind(true) }]
-          : []
+        showingPages && parsed
+          ? [pageThumbs('narrow')]
+          : flowReady && !editor && !showingPages
+            ? [{ id: 'docx-find', label: t('webFindQuery'), onPress: () => setFind(true) }]
+            : []
       }
       onFitToWidth={() => (showingPages ? pageView.current?.fitToWidth() : setZoom(1.2))}
     >
@@ -268,7 +289,13 @@ export default function Workspace({
               </p>
             }
           >
-            <PageView ref={pageView} parsed={parsed} savedBytes={savedPageBytes} lang={lang} />
+            <PageView
+              ref={pageView}
+              parsed={parsed}
+              savedBytes={savedPageBytes}
+              lang={lang}
+              onFitChange={setFitted}
+            />
           </Suspense>
         )}
         {editor ? (
@@ -282,6 +309,11 @@ export default function Workspace({
             style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
           />
         )}
+        <FloatingSurface
+          key={editor ? 'editor' : 'flow'}
+          target={editor ? editorHost : flow}
+          active={!showingPages}
+        />
         {Toolbar && editor && editing && <Toolbar handle={editor} pickImage={pickImage} />}
       </div>
       <Sheet

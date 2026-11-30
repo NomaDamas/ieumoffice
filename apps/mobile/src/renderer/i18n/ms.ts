@@ -104,6 +104,8 @@ export const ms = {
   fitToWidth: 'Padankan lebar',
   flowView: 'Paparan bacaan',
   pageView: 'Paparan halaman',
+  flowViewShort: 'Bacaan',
+  pageViewShort: 'Halaman',
   unsavedTitle: 'Perubahan belum disimpan',
   unsavedPrompt: 'Simpan perubahan sebelum menukar dokumen?',
   unsavedSave: 'Simpan',

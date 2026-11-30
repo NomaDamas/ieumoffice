@@ -548,10 +548,7 @@ describe('shell styles', () => {
     expect(shellSource('shell.css')).not.toMatch(/mobile-view-fab-bar|mobile-fab-mini/)
   })
 
-  it('keep the PDF page chip, still drawn by the editor, clear of the tools', () => {
-    const css = shellSource('shell.css')
-    const chip = rule(css, '.mobile-shell-phone .ds-floating-row .m-pdf-page-chip')
-    expect(chip).toContain('inset-inline-start:')
-    expect(chip).toContain('bottom:')
+  it('leave the place of the page pill to the parts', () => {
+    expect(shellSource('shell.css')).not.toMatch(/page-chip|page-number|mobile-fab-pill/)
   })
 })

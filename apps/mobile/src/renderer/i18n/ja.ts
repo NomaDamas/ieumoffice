@@ -103,6 +103,8 @@ export const ja = {
   fitToWidth: '幅に合わせる',
   flowView: 'リーディングビュー',
   pageView: 'ページビュー',
+  flowViewShort: 'リーディング',
+  pageViewShort: 'ページ',
   unsavedTitle: '未保存の変更があります',
   unsavedPrompt: 'ドキュメントを切り替える前に変更を保存しますか？',
   unsavedSave: '保存',

@@ -37,6 +37,8 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  /* room under the last page for the floating row; pages are placed from the top */
+  padding-bottom: var(--ds-floating-reserved, 0px);
   overflow: auto;
   overscroll-behavior: contain;
   /* one finger scrolls natively; two-finger zoom is handled by the viewer */
@@ -241,26 +243,6 @@
   font-size: var(--m-text-caption);
   color: var(--text-tertiary);
   white-space: nowrap;
-}
-
-/* ── page indicator ── */
-.m-pdf-page-chip {
-  position: absolute;
-  left: calc(var(--m-space-4) + var(--m-safe-left));
-  bottom: calc(var(--m-space-5) + var(--m-safe-bottom));
-  z-index: var(--m-z-toolbar);
-  min-width: var(--m-hit);
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-full);
-  font: inherit;
-  font-size: var(--m-text-body-s);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
 }
 
 /* ── sheets ── */

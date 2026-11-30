@@ -69,7 +69,6 @@ export default {
     'editors/pdf/view/pdfView.css: .m-pdf-link-layer z-index: 3',
     'editors/pdf/view/pdfView.css: .m-pdf-page .textLayer > :not(.markedContent), .m-pdf-page .textLayer .markedContent span:not(.markedContent) z-index: 1',
     'editors/pdf/view/pdfView.css: .m-pdf-page box-shadow: var(--shadow-sm)',
-    'editors/pdf/view/pdfView.css: .m-pdf-page-chip box-shadow: var(--shadow-sm)',
     'editors/pdf/view/pdfView.css: .m-pdf-viewport .m-pdf-selection z-index: 4',
   ],
   selected: [

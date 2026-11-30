@@ -104,6 +104,8 @@ export const tr = {
   fitToWidth: 'Genişliğe sığdır',
   flowView: 'Okuma görünümü',
   pageView: 'Sayfa görünümü',
+  flowViewShort: 'Okuma',
+  pageViewShort: 'Sayfa',
   unsavedTitle: 'Kaydedilmemiş değişiklikler',
   unsavedPrompt: 'Belge değiştirmeden önce değişiklikler kaydedilsin mi?',
   unsavedSave: 'Kaydet',

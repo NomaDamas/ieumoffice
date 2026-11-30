@@ -105,6 +105,8 @@ export const pt = {
   fitToWidth: 'Ajustar à largura',
   flowView: 'Modo de leitura',
   pageView: 'Visualização de página',
+  flowViewShort: 'Leitura',
+  pageViewShort: 'Página',
   unsavedTitle: 'Alterações não salvas',
   unsavedPrompt: 'Salvar as alterações antes de trocar de documento?',
   unsavedSave: 'Salvar',

@@ -34,7 +34,8 @@
 }
 
 .m-docx-page-stack .pv-scroll {
-  padding: var(--m-space-2) var(--m-space-2) calc(var(--m-safe-bottom) + var(--m-space-8)) !important;
+  padding: var(--m-space-2) var(--m-space-2)
+    max(var(--m-space-2) + var(--m-safe-bottom), var(--ds-floating-reserved, 0px)) !important;
   overflow: auto !important;
   overscroll-behavior: contain;
   touch-action: pan-x pan-y;
@@ -54,13 +55,6 @@
 
 .m-docx-page-scope :is(.doc-move-handle, .doc-sectbreak-label) {
   visibility: hidden;
-}
-
-.m-docx-page-number {
-  position: absolute;
-  z-index: var(--m-z-toolbar);
-  inset-inline-start: var(--m-space-4);
-  bottom: calc(var(--m-safe-bottom) + var(--m-space-4) + var(--m-hit) + var(--m-space-2));
 }
 
 .m-docx-thumbs {

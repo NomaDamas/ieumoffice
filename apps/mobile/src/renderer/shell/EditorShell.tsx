@@ -2,13 +2,18 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type PointerEvent,
   type ReactNode,
 } from 'react'
 import { AiMark } from '@genoffice/ui'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
-import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import {
+  createTauriMobileTransport,
+  type MobileDocFormat,
+} from '@genoffice/mobile-bridge/transport'
+import { mobileAiRunState, subscribeMobileAiRunState } from '../ai/runState'
 import { useMobileLocale } from '../i18n'
 import { Sheet } from '../components/Sheet'
 import { HomePrintIcon, HomeSharePdfIcon } from '../components/icons/home'
@@ -18,6 +23,7 @@ import {
   EditBarButton,
   FloatingRow,
   FloatingTools,
+  FloatingVisibilityProvider,
   Icon,
   IconButton,
   iconPx,
@@ -62,7 +68,11 @@ import {
 } from '../components/MobileIcons'
 import { useBackLayer } from './backStack'
 import { HeaderTitle } from './HeaderTitle'
+import { useInputAccess } from './useInputAccess'
 import { useViewportLayout } from './useViewportLayout'
+
+/** One client for every editor: useInputAccess reads again whenever it changes. */
+const inputAccessClient = { transport: createTauriMobileTransport() }
 
 export interface EditorQuickActionItem {
   readonly id: string
@@ -72,6 +82,12 @@ export interface EditorQuickActionItem {
   readonly icon?: ReactNode
   /** Renders the view tool as a labeled pill so key mode switches stay easy to spot. */
   readonly showLabel?: boolean
+  /** Text of the floating pill when it is shorter than `label`, which stays the spoken name. */
+  readonly shortLabel?: string
+  /** false: a floating view tool that is away for now but keeps its place in the row's sizes. */
+  readonly visible?: boolean
+  /** A view tool or [⋯] row for windows from 840px ('wide') or below ('narrow') only. */
+  readonly only?: 'wide' | 'narrow'
   /** Section placement inside the [⋯] More sheet (defaults to 'document'). */
   readonly section?: 'file' | 'document'
 }
@@ -301,6 +317,9 @@ export function EditorShell({
 }: EditorShellProps) {
   const { t } = useMobileLocale()
   const { isTablet, keyboardInsetPx } = useViewportLayout()
+  const inputAccess = useInputAccess(inputAccessClient)
+  const aiRun = useSyncExternalStore(subscribeMobileAiRunState, mobileAiRunState, mobileAiRunState)
+  const aiBusy = aiEnabled && aiRun.running
   const stageRef = useRef<HTMLElement | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -407,9 +426,13 @@ export function EditorShell({
     })
   }
 
+  const otherWidth = isTablet ? 'narrow' : 'wide'
+  const shownViewTools = viewTools.filter((item) => item.only !== otherWidth)
+
   // Split [⋯] More sheet into Document tools and File actions.
-  const docMoreItems = moreItems.filter((item) => item.section !== 'file')
-  const fileMoreItems = moreItems.filter((item) => item.section === 'file')
+  const shownMoreItems = moreItems.filter((item) => item.only !== otherWidth)
+  const docMoreItems = shownMoreItems.filter((item) => item.section !== 'file')
+  const fileMoreItems = shownMoreItems.filter((item) => item.section === 'file')
   const docMorePairs = morePairs.filter((pair) => pair.section !== 'file')
   const fileMorePairs = morePairs.filter((pair) => pair.section === 'file')
   const hasDocSection = docMorePairs.length > 0 || docMoreItems.length > 0 || isHwpFamily
@@ -527,9 +550,10 @@ export function EditorShell({
 
   // Floating view tools, AI last. The row is judged by this whole set, so a tool that is
   // left out of `items` for a while does not move the page pill.
-  const floatingTools: FloatingToolItem[] = viewTools.map((item) => ({
+  const floatingTools: FloatingToolItem[] = shownViewTools.map((item) => ({
     id: item.id,
     label: item.label,
+    shortLabel: item.shortLabel,
     icon: item.icon ?? actionIcon(item.id, 'l'),
     showLabel: item.showLabel,
     onPress: item.onPress,
@@ -541,10 +565,13 @@ export function EditorShell({
       label: t('aiTitle'),
       icon: <AiMark size={iconPx('l')} />,
       tone: 'ai',
+      busy: aiBusy,
+      busyLabel: t('aiStopOffTitle'),
       onPress: () => setAiOpen(true),
       testId: 'phone-view-ai-btn',
     })
   }
+  const away = new Set(shownViewTools.filter((item) => item.visible === false).map(({ id }) => id))
 
   return (
     <div
@@ -593,7 +620,7 @@ export function EditorShell({
             ))}
           {isTablet &&
             !isEdit &&
-            viewTools.map((item) =>
+            shownViewTools.map((item) =>
               item.showLabel ? (
                 <button
                   key={item.id}
@@ -694,16 +721,26 @@ export function EditorShell({
           className="mobile-editor-stage"
           data-keyboard-locked={isEdit && keyboardLocked ? 'true' : undefined}
         >
-          <FloatingRow wide={isTablet}>
-            {children}
-            {!isTablet && !isEdit && (
-              <FloatingTools
-                label={t('viewToolsGroup')}
-                items={floatingTools}
-                sizingItems={floatingTools}
-              />
+          <FloatingVisibilityProvider
+            wide={isTablet}
+            editing={isEdit}
+            screenReader={inputAccess.screenReader}
+            hardwareKeyboard={inputAccess.hardwareKeyboard}
+            aiBusy={aiBusy}
+          >
+            {(visibility) => (
+              <FloatingRow wide={isTablet} visibility={visibility}>
+                {children}
+                {!isTablet && !isEdit && (
+                  <FloatingTools
+                    label={t('viewToolsGroup')}
+                    items={floatingTools.filter((item) => !away.has(item.id))}
+                    sizingItems={floatingTools}
+                  />
+                )}
+              </FloatingRow>
             )}
-          </FloatingRow>
+          </FloatingVisibilityProvider>
         </section>
 
         {isTablet && aiEnabled && aiOpen && (

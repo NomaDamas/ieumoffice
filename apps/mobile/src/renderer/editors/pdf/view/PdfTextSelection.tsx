@@ -16,6 +16,7 @@ import {
   pdfRectToCss,
   quadToRect,
 } from '../../../../../../pdf/src/renderer/annotations'
+import { useFloatingReporter } from '../../../ds'
 import { hwpSelectionLabels } from '../../../i18n/hwpSelection'
 import { useBackLayer } from '../../../shell/backStack'
 import {
@@ -126,6 +127,13 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
     publish(null)
   }, [publish])
   useBackLayer(enabled && selection !== null, clear)
+  const floating = useFloatingReporter()
+  const selecting = enabled && selection !== null
+  useEffect(() => {
+    if (!selecting) return
+    floating.selecting(true)
+    return () => floating.selecting(false)
+  }, [floating, selecting])
 
   const readRuns = useCallback(
     async (pageIndex: number): Promise<readonly TextRun[]> => {

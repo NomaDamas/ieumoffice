@@ -55,6 +55,14 @@ const icon = (
   </Icon>
 )
 
+describe('a hidden row that scrolls sideways', () => {
+  it('lets touches through while hidden and while only AI is left', () => {
+    const rule = /([^{}]*\.ds-floating-tools-scroll)\s*\{\s*pointer-events: none;\s*\}/.exec(dsCss)
+    expect(rule?.[1]).toContain("[data-visibility='hidden']")
+    expect(rule?.[1]).toContain("[data-visibility='busy-only']")
+  })
+})
+
 describe('floatingRowLayout', () => {
   const base = {
     row: 'shared' as const,

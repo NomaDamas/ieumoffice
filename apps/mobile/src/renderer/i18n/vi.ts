@@ -104,6 +104,8 @@ export const vi = {
   fitToWidth: 'Vừa chiều rộng',
   flowView: 'Chế độ đọc',
   pageView: 'Xem theo trang',
+  flowViewShort: 'Đọc',
+  pageViewShort: 'Trang',
   unsavedTitle: 'Thay đổi chưa lưu',
   unsavedPrompt: 'Lưu thay đổi trước khi chuyển tài liệu?',
   unsavedSave: 'Lưu',

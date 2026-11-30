@@ -105,6 +105,8 @@ export const es = {
   fitToWidth: 'Ajustar al ancho',
   flowView: 'Vista de lectura',
   pageView: 'Vista de página',
+  flowViewShort: 'Lectura',
+  pageViewShort: 'Página',
   unsavedTitle: 'Cambios sin guardar',
   unsavedPrompt: '¿Guardar los cambios antes de cambiar de documento?',
   unsavedSave: 'Guardar',

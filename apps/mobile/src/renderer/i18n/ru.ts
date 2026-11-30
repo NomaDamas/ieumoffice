@@ -103,6 +103,8 @@ export const ru = {
   fitToWidth: 'По ширине',
   flowView: 'Режим чтения',
   pageView: 'Постраничный вид',
+  flowViewShort: 'Чтение',
+  pageViewShort: 'Страница',
   unsavedTitle: 'Несохранённые изменения',
   unsavedPrompt: 'Сохранить изменения перед переключением документа?',
   unsavedSave: 'Сохранить',

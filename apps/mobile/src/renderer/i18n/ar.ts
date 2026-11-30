@@ -103,6 +103,8 @@ export const ar = {
   fitToWidth: 'ملاءمة للعرض',
   flowView: 'عرض القراءة',
   pageView: 'عرض الصفحة',
+  flowViewShort: 'قراءة',
+  pageViewShort: 'صفحة',
   unsavedTitle: 'تغييرات غير محفوظة',
   unsavedPrompt: 'هل تريد حفظ التغييرات قبل التبديل إلى مستند آخر؟',
   unsavedSave: 'حفظ',
