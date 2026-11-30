@@ -185,6 +185,7 @@ pub fn run() {
             commands::ai::tools::mobile_ai_results_clear,
             commands::ai::tools::mobile_ai_results_put_image,
             commands::ai::tools::mobile_ai_results_read_image,
+            commands::ai::report::mobile_ai_report_send,
 
             // V1 mindmap
 

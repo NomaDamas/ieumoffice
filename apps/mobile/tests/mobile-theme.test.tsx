@@ -305,6 +305,9 @@ describe('native mobile theme plugins', () => {
     // the height as --m-safe-top, so each header's own colour reaches the top edge.
     expect(kt).toContain('view.setPadding(insets.left, 0, insets.right, insets.bottom)')
     expect(kt).toContain("style.setProperty('--m-safe-top'")
+    // a page that loads after the timed pushes still gets it: reading the settings calls setAppTheme
+    const setTheme = kt.slice(kt.indexOf('fun setAppTheme('))
+    expect(setTheme.slice(0, setTheme.indexOf('@Command'))).toContain('pushSafeTop(it)')
     expect(kt).toContain('WindowInsetsCompat.CONSUMED')
 
     const swiftPath = resolve(PLUGIN_ROOT, 'ios/Sources/IeumFilePlugin.swift')

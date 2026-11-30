@@ -53,6 +53,19 @@ export const id = {
   aiConsentBody:
     'Saat Anda meminta sesuatu kepada AI, teks yang Anda ketik, percakapan, isi dokumen, dan foto yang dilampirkan dikirim ke penyedia AI yang Anda hubungkan di Pengaturan (seperti OpenAI, Anthropic, Google, atau OpenRouter) atau ke server yang Anda masukkan. Selama alat internet AI aktif, kata pencarian dikirim ke Parallel dan DuckDuckGo. Penyedia koneksi gratis dapat memakai yang mereka terima untuk meningkatkan AI mereka. Anda dapat mematikannya kapan saja.',
   aiConsentConfirm: 'Setuju dan aktifkan',
+  aiReportOpen: 'Laporkan',
+  aiReportTitle: 'Laporkan jawaban AI',
+  aiReportIntro:
+    'Beri tahu pengembang tentang masalah pada jawaban AI. Tidak ada yang dikirim sebelum Anda mengetuk Kirim.',
+  aiReportOffensive: 'Menyinggung atau penuh kebencian',
+  aiReportHarmful: 'Berbahaya atau merugikan',
+  aiReportSexual: 'Konten seksual',
+  aiReportOther: 'Masalah lain',
+  aiReportAttach: 'Kirim juga jawaban AI ini',
+  aiReportSends: 'Yang dikirim',
+  aiReportSend: 'Kirim',
+  aiReportSent: 'Laporan terkirim. Terima kasih.',
+  aiReportFailed: 'Tidak dapat mengirim. Periksa koneksi internet lalu coba lagi.',
   aiStopOffTitle: 'AI masih bekerja',
   aiStopOffBody:
     'Hentikan dan matikan AI? Jawaban yang sedang berjalan berhenti dan permintaan yang menunggu dikosongkan.',

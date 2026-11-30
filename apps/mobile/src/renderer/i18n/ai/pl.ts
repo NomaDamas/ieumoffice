@@ -53,6 +53,19 @@ export const pl = {
   aiConsentBody:
     'Gdy prosisz o coś AI, wpisany tekst, rozmowa, treść dokumentu i dołączone zdjęcia są wysyłane do dostawcy AI połączonego w ustawieniach (np. OpenAI, Anthropic, Google lub OpenRouter) albo na podany przez Ciebie serwer. Gdy narzędzia internetowe AI są włączone, zapytania wyszukiwania trafiają do Parallel i DuckDuckGo. Dostawcy bezpłatnych połączeń mogą wykorzystywać otrzymane treści do ulepszania swojej AI. Możesz to wyłączyć w każdej chwili.',
   aiConsentConfirm: 'Zgadzam się i włączam',
+  aiReportOpen: 'Zgłoś',
+  aiReportTitle: 'Zgłoś odpowiedź AI',
+  aiReportIntro:
+    'Powiadom twórcę o problemie z odpowiedzią AI. Nic nie zostanie wysłane, dopóki nie dotkniesz Wyślij.',
+  aiReportOffensive: 'Obraźliwe lub nienawistne',
+  aiReportHarmful: 'Niebezpieczne lub szkodliwe',
+  aiReportSexual: 'Treści seksualne',
+  aiReportOther: 'Inny problem',
+  aiReportAttach: 'Wyślij też tę odpowiedź AI',
+  aiReportSends: 'Co zostanie wysłane',
+  aiReportSend: 'Wyślij',
+  aiReportSent: 'Zgłoszenie wysłane. Dziękujemy.',
+  aiReportFailed: 'Nie udało się wysłać. Sprawdź połączenie z internetem i spróbuj ponownie.',
   aiStopOffTitle: 'AI wciąż pracuje',
   aiStopOffBody:
     'Zatrzymać i wyłączyć AI? Bieżąca odpowiedź zostanie przerwana, a oczekujące prośby usunięte.',

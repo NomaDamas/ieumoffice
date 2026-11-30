@@ -2,6 +2,7 @@ pub(crate) mod cancel;
 pub mod chatgpt;
 pub mod http;
 pub mod relay;
+pub mod report;
 pub mod results;
 #[cfg(test)]
 mod relay_tests;
