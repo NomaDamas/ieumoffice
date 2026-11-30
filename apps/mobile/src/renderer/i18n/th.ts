@@ -171,6 +171,8 @@ export const th = {
   backupRestoreSaveAs: 'บันทึกเป็นสำเนา',
   backupDelete: 'ลบ',
   formatNotOpenable: 'ไม่สามารถเปิดไฟล์ประเภทนี้ได้',
+  incomingOpening: 'กำลังเปิด “{name}”…',
+  incomingOpenFailed: 'เปิดไฟล์ไม่ได้ โปรดลองอีกครั้ง',
   incomingUnreadable: 'แอปที่ส่งไฟล์นี้ไม่อนุญาตให้อ่าน เปิดจากแอปไฟล์ หรือส่งอีกครั้ง',
   insertPanel: 'แทรก',
   keyboardLock: 'ล็อกแป้นพิมพ์',

@@ -179,6 +179,8 @@ export const nl = {
   backupRestoreSaveAs: 'Opslaan als kopie',
   backupDelete: 'Verwijderen',
   formatNotOpenable: 'Dit bestandstype kan niet worden geopend.',
+  incomingOpening: '‘{name}’ wordt geopend…',
+  incomingOpenFailed: 'Het bestand kon niet worden geopend. Probeer het opnieuw.',
   incomingUnreadable:
     'De app die dit bestand stuurde, staat lezen niet toe. Open het via Bestanden of stuur het opnieuw.',
   insertPanel: 'Invoegen',

@@ -31,7 +31,7 @@ import { findEditorKind, openableExtensions } from './editors/registry'
 import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
-import { takeIncomingDocument } from './home/incoming'
+import { receiveIncomingDocument } from './home/incoming'
 import { MobileLocaleProvider, translateMobile } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsScreen } from './settings/SettingsScreen'
@@ -150,12 +150,16 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     applyDocumentTheme(document, prefs.theme, nativeSystemDark)
   }, [prefs.theme, nativeSystemDark])
 
+  const homeDataSeqRef = useRef(0)
   const refreshHomeData = useCallback(async () => {
+    const seq = ++homeDataSeqRef.current
     const [recent, recovery, bk] = await Promise.all([
       client.listRecentDocs().catch(() => []),
       client.recoveryList().catch(() => []),
       client.hwpBackupList().catch(() => []),
     ])
+    // a later refresh (e.g. after opening a document) already read newer lists
+    if (seq !== homeDataSeqRef.current) return
     setRecentDocs(recent)
     setRecoveryEntries(recovery)
     setBackups(bk)
@@ -338,10 +342,11 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   useEffect(() => {
     let mounted = true
     void (async () => {
+      // The home's lists and the AI state load beside: a received document does not wait for them.
+      void refreshHomeData()
+      void refreshAiState()
       const [loadedPrefs] = await Promise.all([
         client.getAppPrefs().catch(() => DEFAULT_PREFS),
-        refreshHomeData(),
-        refreshAiState(),
         // the open gate: only the registered editors' formats open
         client.setOpenableExtensions(openableExtensions()).catch(() => {}),
       ])
@@ -350,20 +355,16 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       langRef.current = resolvedLang
       setPrefs({ ...loadedPrefs, lang: resolvedLang })
 
-      const pending = await takeIncomingDocument(client).catch((err) => {
-        if (documentOpenErrorKey(err)) notifyNotOpenable(err)
-        return null
-      })
-      if (pending && mounted) {
-        await openLoadedSession(pending, { isUntitled: false }).catch((err: unknown) => {
-          if (documentOpenErrorKey(err)) notifyNotOpenable(err)
-        })
-      }
+      await receiveIncomingDocument(
+        client,
+        (session) => openLoadedSession(session, { isUntitled: false }),
+        (key) => showToast({ message: translateMobile(langRef.current, key), tone: 'error' }),
+      )
     })()
     return () => {
       mounted = false
     }
-  }, [client, notifyNotOpenable, openLoadedSession, refreshAiState, refreshHomeData])
+  }, [client, openLoadedSession, refreshAiState, refreshHomeData, showToast])
 
   // Write recovery copy on idle, periodic tick, and backgrounding; cancel active AI stream on hide.
   const writeRecoveryNow = useCallback(async () => {
