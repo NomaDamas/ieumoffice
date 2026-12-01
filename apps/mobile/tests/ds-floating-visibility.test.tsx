@@ -554,6 +554,25 @@ describe('a document surface', () => {
     expect(onDoubleTap).toHaveBeenCalledTimes(1)
   })
 
+  it('two taps fit the width below 840 px only, also after the window changed', () => {
+    const onDoubleTap = vi.fn()
+    const twice = () => {
+      now += 1000
+      tap(byId('text'))
+      now += 100
+      tap(byId('text'))
+    }
+    draw({ onDoubleTap }, { wide: true })
+    twice()
+    expect(onDoubleTap).not.toHaveBeenCalled()
+    draw({ onDoubleTap }, { wide: false })
+    twice()
+    expect(onDoubleTap).toHaveBeenCalledTimes(1)
+    draw({ onDoubleTap }, { wide: true })
+    twice()
+    expect(onDoubleTap).toHaveBeenCalledTimes(1)
+  })
+
   it('a native selection inside hides, outside or empty does not', () => {
     draw()
     const select = (node: Node | null) =>

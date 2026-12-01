@@ -53,6 +53,8 @@ export interface FloatingReporter {
 
 interface Host extends FloatingReporter {
   freeze(on: boolean): void
+  /** 840 px and up: two taps do not fit the width. */
+  wide(on: boolean): void
 }
 
 const noop = () => {}
@@ -68,6 +70,7 @@ const OUTSIDE: Host = {
   hide: noop,
   reset: noop,
   freeze: noop,
+  wide: noop,
 }
 
 const HostContext = createContext<Host>(OUTSIDE)
@@ -90,6 +93,7 @@ function sameOnScreen(a: FloatingHideState, b: FloatingHideState): boolean {
 function createHost(onChange: (state: FloatingHideState) => void) {
   let state = INITIAL_FLOATING_HIDE
   let openBars = 0
+  let wide = false
   let layer: Element | null = null
   let layers: MutationObserver | null = null
   const bindings = new Set<FloatingSurfaceBinding>()
@@ -123,7 +127,12 @@ function createHost(onChange: (state: FloatingHideState) => void) {
   const host: Host = {
     attach(target, options) {
       dispatch({ type: 'reset' })
-      const binding = attachFloatingSurface(target, dispatch, options)
+      const binding = attachFloatingSurface(target, dispatch, {
+        ...options,
+        onDoubleTap: () => {
+          if (!wide) options?.onDoubleTap?.()
+        },
+      })
       bindings.add(binding)
       return () => {
         bindings.delete(binding)
@@ -143,6 +152,9 @@ function createHost(onChange: (state: FloatingHideState) => void) {
     freeze(on) {
       openBars = Math.max(0, openBars + (on ? 1 : -1))
       syncFreeze()
+    },
+    wide(on) {
+      wide = on
     },
   }
   return { host, stopWatching }
@@ -165,6 +177,7 @@ export function FloatingVisibilityProvider({ children, ...env }: FloatingVisibil
   const { editing, wide } = env
   const assisted = env.screenReader === true || env.hardwareKeyboard === true
   const rules = `${editing} ${wide} ${assisted}`
+  useLayoutEffect(() => host.wide(wide), [host, wide])
   const oldRules = useRef(rules)
   useLayoutEffect(() => {
     if (oldRules.current === rules) return
