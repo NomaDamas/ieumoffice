@@ -49,6 +49,23 @@ export const vi = {
   aiPhotoUnreadable: 'Không đọc được ảnh. Hãy chọn ảnh khác.',
   aiEnabledHint:
     'Khi bật, các nút AI giúp sửa và tóm tắt tài liệu sẽ xuất hiện. Muốn dùng cần có kết nối AI.',
+  aiConsentTitle: 'Bật AI?',
+  aiConsentBody:
+    'Khi bạn yêu cầu AI, nội dung bạn nhập, cuộc trò chuyện, nội dung tài liệu và ảnh đính kèm sẽ được gửi đến nhà cung cấp AI bạn kết nối trong Cài đặt (như OpenAI, Anthropic, Google hoặc OpenRouter) hoặc đến máy chủ bạn đã nhập. Khi công cụ internet của AI đang bật, từ khóa tìm kiếm được gửi đến Parallel và DuckDuckGo. Nhà cung cấp kết nối miễn phí có thể dùng nội dung nhận được để cải thiện AI của họ. Bạn có thể tắt bất cứ lúc nào.',
+  aiConsentConfirm: 'Đồng ý và bật',
+  aiReportOpen: 'Báo cáo',
+  aiReportTitle: 'Báo cáo câu trả lời của AI',
+  aiReportIntro:
+    'Báo cho nhà phát triển về vấn đề trong câu trả lời của AI. Không có gì được gửi cho đến khi bạn nhấn Gửi.',
+  aiReportOffensive: 'Xúc phạm hoặc thù ghét',
+  aiReportHarmful: 'Nguy hiểm hoặc gây hại',
+  aiReportSexual: 'Nội dung khiêu dâm',
+  aiReportOther: 'Vấn đề khác',
+  aiReportAttach: 'Gửi kèm câu trả lời này',
+  aiReportSends: 'Nội dung được gửi',
+  aiReportSend: 'Gửi',
+  aiReportSent: 'Đã gửi báo cáo. Cảm ơn bạn.',
+  aiReportFailed: 'Không gửi được. Hãy kiểm tra kết nối internet rồi thử lại.',
   aiStopOffTitle: 'AI vẫn đang làm việc',
   aiStopOffBody: 'Dừng và tắt AI? Câu trả lời đang chạy sẽ dừng và các yêu cầu đang chờ sẽ bị xóa.',
   aiStopOffConfirm: 'Dừng và tắt',

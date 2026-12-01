@@ -141,6 +141,7 @@ describe('SettingsScreen split into per-track sections', () => {
     expect(aiSectionHeading(el)).toBeNull()
 
     click(toggle)
+    click(document.querySelector('[data-testid="ai-consent-confirm"]'))
     expect(aiSectionHeading(el)).not.toBeNull()
     const input = el.querySelector<HTMLInputElement>('.mobile-key-form input')
     expect(input?.value).toBe('draft-key')

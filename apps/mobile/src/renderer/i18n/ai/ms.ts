@@ -50,6 +50,23 @@ export const ms = {
   aiPhotoUnreadable: 'Foto tidak dapat dibaca. Pilih foto lain.',
   aiEnabledHint:
     'Apabila dihidupkan, butang AI yang membantu menyunting dan meringkaskan dokumen akan muncul. Untuk menggunakannya, sambungan AI diperlukan.',
+  aiConsentTitle: 'Hidupkan AI?',
+  aiConsentBody:
+    'Apabila anda meminta sesuatu daripada AI, teks yang anda taip, perbualan, kandungan dokumen dan foto yang dilampirkan dihantar kepada penyedia AI yang anda sambungkan dalam Tetapan (seperti OpenAI, Anthropic, Google atau OpenRouter) atau ke pelayan yang anda masukkan. Selagi alat internet AI dihidupkan, kata carian dihantar kepada Parallel dan DuckDuckGo. Penyedia sambungan percuma mungkin menggunakan kandungan yang diterima untuk menambah baik AI mereka. Anda boleh mematikannya pada bila-bila masa.',
+  aiConsentConfirm: 'Setuju dan hidupkan',
+  aiReportOpen: 'Lapor',
+  aiReportTitle: 'Laporkan jawapan AI',
+  aiReportIntro:
+    'Maklumkan pembangun tentang masalah pada jawapan AI. Tiada apa-apa dihantar sehingga anda mengetik Hantar.',
+  aiReportOffensive: 'Menyinggung atau berunsur kebencian',
+  aiReportHarmful: 'Berbahaya atau memudaratkan',
+  aiReportSexual: 'Kandungan seksual',
+  aiReportOther: 'Masalah lain',
+  aiReportAttach: 'Hantar juga jawapan AI ini',
+  aiReportSends: 'Yang dihantar',
+  aiReportSend: 'Hantar',
+  aiReportSent: 'Laporan dihantar. Terima kasih.',
+  aiReportFailed: 'Tidak dapat dihantar. Semak sambungan internet dan cuba lagi.',
   aiStopOffTitle: 'AI masih bekerja',
   aiStopOffBody:
     'Hentikan dan matikan AI? Jawapan yang sedang berjalan akan berhenti dan permintaan yang menunggu dikosongkan.',

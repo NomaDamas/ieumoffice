@@ -11220,6 +11220,7 @@ app.whenReady().then(async () => {
   startSheetsCaptureServer()
   registerOutboundIpc({
     internetToolsOn: () => readStoredAiSettings().internetTools !== false,
+    skipAddressCheck: () => readStoredAiSettings().skipAddressCheck === true,
     lang: () => currentLang(),
     window: () => shellWindow,
   })

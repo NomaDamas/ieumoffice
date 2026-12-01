@@ -35,6 +35,9 @@ import {
   unmountAll,
 } from './ai-settings-fake'
 
+// Picture making is left out of 1.0 (tools/release.ts); these tests keep its code working.
+vi.mock('../src/renderer/ai/tools/release', () => ({ MOBILE_IMAGE_GENERATION_RELEASED: true }))
+
 const bareRoots: Root[] = []
 
 afterEach(() => {
@@ -46,7 +49,7 @@ afterEach(() => {
 const toggle = () => byTestId<HTMLInputElement>('settings-ai-enabled-toggle')!
 
 /** The settings screen alone (no useMobileAi): the run state comes from the module store. */
-async function mountBare(): Promise<{
+async function mountBare(aiEnabled = true): Promise<{
   prefs: () => MobileAppPrefs
   updates: MobileAppPrefsPatch[]
 }> {
@@ -57,7 +60,7 @@ async function mountBare(): Promise<{
       lang: 'ko',
       theme: 'system',
       hwpDefaultFormat: 'hwp',
-      aiEnabled: true,
+      aiEnabled,
     })
     holder.prefs = prefs
     return (
@@ -103,6 +106,34 @@ describe('the AI switch', () => {
     const hint = byTestId('ai-enabled-hint')
     expect(hint?.textContent).toBe(aiKo.aiEnabledHint)
     expect(toggle().closest('.mobile-set-row')?.contains(hint)).toBe(true)
+  })
+
+  it('asks for consent before turning on; agreeing turns AI on', async () => {
+    const view = await mountBare(false)
+    await click(toggle())
+    const sheet = byTestId('ai-consent-sheet')
+    expect(sheet?.textContent).toContain(aiKo.aiConsentTitle)
+    expect(sheet?.textContent).toContain(aiKo.aiConsentBody)
+    expect(view.updates).toEqual([])
+    expect(toggle().checked).toBe(false)
+
+    await click(byTestId('ai-consent-confirm'))
+    expect(view.updates).toEqual([{ aiEnabled: true }])
+    expect(toggle().checked).toBe(true)
+    expect(byTestId('ai-consent-sheet')).toBeNull()
+  })
+
+  it('stays off when consent is declined, and asks again the next time', async () => {
+    const view = await mountBare(false)
+    await click(toggle())
+    await click(byTestId('ai-consent-cancel'))
+    expect(view.updates).toEqual([])
+    expect(view.prefs().aiEnabled).toBe(false)
+    expect(toggle().checked).toBe(false)
+    expect(byTestId('ai-consent-sheet')).toBeNull()
+
+    await click(toggle())
+    expect(byTestId('ai-consent-sheet')).not.toBeNull()
   })
 
   it('turns off at once when no AI work is going', async () => {
@@ -168,10 +199,12 @@ describe('the AI switch', () => {
     }
   })
 
-  it('turning on is unchanged', async () => {
+  it('turning back on asks for consent again', async () => {
     const view = await mountBare()
     await click(toggle())
     await click(toggle())
+    expect(view.prefs().aiEnabled).toBe(false)
+    await click(byTestId('ai-consent-confirm'))
     expect(view.prefs().aiEnabled).toBe(true)
   })
 })

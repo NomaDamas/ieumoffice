@@ -1139,6 +1139,8 @@ function AiMediaPane({
   const search: AiSearchSettings = settings.search
   /** decision 0062: only an explicit false turns the editors' outbound tools off */
   const internetToolsOn = settings.internetTools !== false
+  /** decision 0190: only an explicit true skips the address question */
+  const skipAddressCheck = settings.skipAddressCheck === true
 
   const touch = () => {
     setDirty(true)
@@ -1561,6 +1563,25 @@ function AiMediaPane({
             aria-label={t('setAiInternetTools')}
             onClick={() => {
               setSettings({ ...settings, internetTools: !internetToolsOn })
+              touch()
+            }}
+          />
+        </div>
+        <div className="set-field">
+          <div className="set-field-text">
+            <div className="set-field-stack">
+              <div className="set-field-label">{t('setAiSkipAddressCheck')}</div>
+              <div className="set-field-desc">{t('setAiSkipAddressCheckDesc')}</div>
+            </div>
+          </div>
+          <button
+            className="set-switch"
+            role="switch"
+            aria-checked={internetToolsOn && skipAddressCheck}
+            aria-label={t('setAiSkipAddressCheck')}
+            disabled={!internetToolsOn}
+            onClick={() => {
+              setSettings({ ...settings, skipAddressCheck: !skipAddressCheck })
               touch()
             }}
           />
