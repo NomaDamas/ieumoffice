@@ -17,10 +17,23 @@ export function readStudioPlace(doc: Document): StudioPlace | null {
   return count > 0 ? { page, count } : null
 }
 
-/** The page editor shows a link under the pointer: its address and the hand. */
+/** Whether the page editor last said that a link is under the pointer: its address and the hand. */
 export function overStudioLink(doc: Document): boolean {
   const surface = doc.getElementById('scroll-container')
   return surface !== null && surface.title !== '' && surface.style.cursor === 'pointer'
+}
+
+/**
+ * Asks the page editor anew, by a pointer that moves to the place, whether a link is there. What
+ * it said before may be from before a scroll; a state in which it does not look finds none.
+ */
+export function studioLinkAt(doc: Document, target: EventTarget, x: number, y: number): boolean {
+  const surface = doc.getElementById('scroll-container')
+  if (!surface?.contains(target as Node)) return false
+  surface.removeAttribute('title')
+  surface.style.cursor = ''
+  target.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }))
+  return overStudioLink(doc)
 }
 
 /** The frame padding the page editor keeps beside a page fitted to the width. */

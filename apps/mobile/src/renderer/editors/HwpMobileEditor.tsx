@@ -29,6 +29,7 @@ import type { PageSelectionRequest } from './hwpPageSelectionModel'
 import {
   overStudioLink,
   readStudioPlace,
+  studioLinkAt,
   studioFitZoom,
   studioPageAt,
   studioPageTops,
@@ -395,21 +396,21 @@ function attachStudioReadOnlyGuard(
       linkPress = null
       if (isInteractive()) return
       event.stopImmediatePropagation()
-      if (event.button === 0 && overStudioLink(doc))
-        linkPress = { x: event.clientX, y: event.clientY }
+      const { target, clientX: x, clientY: y } = event
+      if (event.button === 0 && target && studioLinkAt(doc, target, x, y)) linkPress = { x, y }
     }
     // The studio follows a link on the release of a press it saw, so it sees the press of a
     // link only now, with nothing left to drag.
     const replayLinkPress = (event: MouseEvent) => {
       const press = linkPress
       linkPress = null
-      if (!press || isInteractive() || !event.target) return
-      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > LINK_PRESS_PX) return
-      if (!overStudioLink(doc)) return
-      const { clientX, clientY } = event
+      const { target, clientX, clientY } = event
+      if (!press || isInteractive() || !target) return
+      if (Math.hypot(clientX - press.x, clientY - press.y) > LINK_PRESS_PX) return
+      if (!studioLinkAt(doc, target, clientX, clientY)) return
       replaying = true
       try {
-        event.target.dispatchEvent(
+        target.dispatchEvent(
           new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX, clientY }),
         )
       } finally {
