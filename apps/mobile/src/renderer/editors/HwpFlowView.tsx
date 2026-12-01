@@ -1,4 +1,12 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   createFlowEditor,
   type FlowEditDocument,
@@ -9,6 +17,7 @@ import {
   type FlowPicture,
 } from './flowEditing'
 import { buildFlowDocument, buildFlowHtml } from './hwpFlow'
+import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import type { FlowEngineDocument } from './rhwpEngine'
 
@@ -25,6 +34,8 @@ export interface HwpFlowViewHandle {
   reveal(at: BlockAddress): void
   undo(): void
   redo(): void
+  /** Refuses input from now on, until it is released; null when a composition does not end. */
+  closeInput(): Promise<ClosedInput | null>
   /** True when the flow holds edits the page editor has not received yet. */
   hasPendingEdits(): boolean
   /** Exports the flow's document and marks it as handed over. */
@@ -106,6 +117,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   const docRef = useRef<EngineDocument | null>(null)
   const editorRef = useRef<FlowEditor | null>(null)
   const pinchDisposeRef = useRef<(() => void) | null>(null)
+  const [inputGate] = useState(createInputGate)
+  const detachGateRef = useRef<(() => void) | null>(null)
   const pendingRef = useRef(false)
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
@@ -151,6 +164,9 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       cancelled = true
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
+      detachGateRef.current?.()
+      detachGateRef.current = null
+      inputGate.open()
       editorRef.current?.dispose()
       editorRef.current = null
       if (opened && docRef.current === opened) docRef.current = null
@@ -158,7 +174,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     }
     // onUnavailable is a notification only; rebuilding on its identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bytes, openDocument])
+  }, [bytes, inputGate, openDocument])
 
   // The frame is rebuilt only when the document changes; zoom, bottom clearance, language,
   // and editing are applied in place so the edits, the reading position and the caret stay put.
@@ -206,6 +222,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     })
     editorRef.current?.dispose()
     editorRef.current = null
+    detachGateRef.current?.()
+    detachGateRef.current = frameDoc.defaultView ? inputGate.attach(frameDoc.defaultView) : null
     const doc = docRef.current
     if (!doc) return
     editorRef.current = createFlowEditor({
@@ -265,21 +283,27 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     }
   }, [])
 
+  /** The editor, unless its input is closed. */
+  const changeable = useCallback(
+    () => (inputGate.isClosed() ? null : editorRef.current),
+    [inputGate],
+  )
   useImperativeHandle(
     ref,
     () => ({
-      runFormat: (action) => editorRef.current?.runFormat(action),
-      insertPicture: (picture) => editorRef.current?.insertPicture(picture) ?? false,
+      runFormat: (action) => changeable()?.runFormat(action),
+      insertPicture: (picture) => changeable()?.insertPicture(picture) ?? false,
       memos: () => editorRef.current?.memos() ?? [],
-      addMemo: (text, author) => editorRef.current?.addMemo(text, author) ?? false,
+      addMemo: (text, author) => changeable()?.addMemo(text, author) ?? false,
       replyMemo: (parentId, text, author) =>
-        editorRef.current?.replyMemo(parentId, text, author) ?? false,
-      editMemo: (id, text) => editorRef.current?.editMemo(id, text) ?? false,
-      removeMemo: (id) => editorRef.current?.removeMemo(id) ?? false,
+        changeable()?.replyMemo(parentId, text, author) ?? false,
+      editMemo: (id, text) => changeable()?.editMemo(id, text) ?? false,
+      removeMemo: (id) => changeable()?.removeMemo(id) ?? false,
       revealMemo: (id) => editorRef.current?.revealMemo(id),
       reveal: (at) => editorRef.current?.reveal(at),
-      undo: () => editorRef.current?.undo(),
-      redo: () => editorRef.current?.redo(),
+      undo: () => changeable()?.undo(),
+      redo: () => changeable()?.redo(),
+      closeInput: () => inputGate.close(),
       hasPendingEdits: () => pendingRef.current,
       takeBytes(format) {
         const doc = docRef.current
@@ -289,7 +313,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         return out
       },
     }),
-    [],
+    [changeable, inputGate],
   )
 
   return (
