@@ -166,9 +166,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       cancelled = true
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
-      detachGateRef.current?.()
-      detachGateRef.current = null
-      inputGate.open()
+      // input closed for this stays so until the next frame is there
       editorRef.current?.dispose()
       editorRef.current = null
       if (opened && docRef.current === opened) docRef.current = null
@@ -242,6 +240,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
 
   useEffect(
     () => () => {
+      detachGateRef.current?.()
+      detachGateRef.current = null
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
       const iframe = frameRef.current
