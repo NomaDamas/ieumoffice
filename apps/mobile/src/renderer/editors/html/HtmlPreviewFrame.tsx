@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFloatingReporter, useFloatingRow } from '../../ds'
 import { attachPinchZoom } from '../pinchZoom'
 import { PREVIEW_SANDBOX, SID_ATTR } from './htmlPreview'
 
@@ -132,6 +133,38 @@ export function HtmlPreviewFrame({
   selectedSid = null,
   hiddenSids = NO_SIDS,
 }: HtmlPreviewFrameProps) {
+  const reporter = useFloatingReporter()
+  const { reservedPx } = useFloatingRow()
+  const [frameDoc, setFrameDoc] = useState<Document | null>(null)
+  useEffect(() => {
+    if (!frameDoc || onElementPress) return
+    return reporter.attach(frameDoc, {
+      nested: true,
+      isBlank: (el) => !hasNavigationTarget(el),
+      progress: (scroller) => {
+        const root = frameDoc.scrollingElement ?? frameDoc.documentElement
+        const max = scroller.scrollHeight - scroller.clientHeight
+        // Extra room alone does not turn a short page into a scrolling document.
+        return { offset: scroller.scrollTop, max: scroller === root && max <= reservedPx ? 0 : max }
+      },
+    })
+  }, [frameDoc, onElementPress, reporter, reservedPx])
+
+  useEffect(() => {
+    if (!frameDoc || !reservedPx || onElementPress) return
+    const root = frameDoc.documentElement
+    const padding = frameDoc.defaultView?.getComputedStyle(root).paddingBottom || '0px'
+    const style = frameDoc.createElement('style')
+    style.media = 'screen'
+    style.textContent = `html:root { padding-bottom: calc(${padding} + ${reservedPx}px) !important; }`
+    frameDoc.head?.appendChild(style)
+    reporter.refresh()
+    return () => {
+      style.remove()
+      reporter.refresh()
+    }
+  }, [frameDoc, reservedPx, onElementPress, reporter])
+
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const layerRef = useRef<HTMLDivElement | null>(null)
   const detachRef = useRef<(() => void) | null>(null)
@@ -167,6 +200,9 @@ export function HtmlPreviewFrame({
     const frame = frameRef.current
     const frameDocument = frame?.contentDocument
     if (!frameDocument) {
+      detachRef.current?.()
+      detachRef.current = null
+      setFrameDoc(null)
       measure()
       return
     }
@@ -177,6 +213,7 @@ export function HtmlPreviewFrame({
     detachRef.current?.()
     detachRef.current = null
     attachedDocRef.current = frameDocument
+    setFrameDoc(frameDocument)
     frameDocument.documentElement.style.touchAction = 'pan-x pan-y'
     const applyHtmlZoom = (scale: number) => {
       htmlZoomRef.current = scale
@@ -193,6 +230,8 @@ export function HtmlPreviewFrame({
       max: 3,
       onPreview: applyHtmlZoom,
       onCommit: applyHtmlZoom,
+      onGestureStart: () => reporter.zooming(true),
+      onGestureEnd: () => reporter.zooming(false),
     })
     // scrolling of the page or of any box in it, and the frame's own size, move the element
     const frameWindow = frameDocument.defaultView
@@ -206,7 +245,7 @@ export function HtmlPreviewFrame({
       if (attachedDocRef.current === frameDocument) attachedDocRef.current = null
     }
     measure()
-  }, [measure])
+  }, [measure, reporter])
 
   const onLoad = useCallback(() => {
     attachCurrentDocument()
