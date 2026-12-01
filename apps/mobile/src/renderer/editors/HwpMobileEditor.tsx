@@ -93,7 +93,10 @@ export interface HwpMobileEditorHandle {
   readonly scrollToPage: (pageIndex: number) => Promise<boolean>
   /** The bytes of a save are about to be made: what changes from here on is not in them. */
   readonly beginSave: () => Promise<void>
-  /** Reports a change the page editor has not been asked about yet. Never rejects. */
+  /**
+   * Reports a change the page editor has not been asked about yet, also when it does not tell.
+   * Never rejects.
+   */
   readonly checkDirty: () => Promise<void>
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
@@ -822,28 +825,38 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const reportedRef = useRef(false)
     /** Counts the times the page editor was told to start afresh: older answers are void. */
     const cleanRef = useRef(0)
+    /** The document is in the page editor: there can be changes. */
+    const loadedRef = useRef(false)
     const reportDirty = useCallback(() => {
       if (reportedRef.current) return
       reportedRef.current = true
       onDirtyRef.current()
     }, [])
-    const askDirty = useCallback(async () => {
+    /** Reports a change; false when the answer does not count any more (a save began meanwhile). */
+    const askDirty = useCallback(async (): Promise<boolean> => {
       const ed = editorRef.current
       const load = loadRef.current
-      if (!ed || !load || load.lost) return
+      if (!ed || !loadedRef.current || !load || load.lost) return true
       const clean = cleanRef.current
       const ctx = (await ed.commands.context()) as Record<string, unknown>
-      if (loadRef.current !== load || load.lost || cleanRef.current !== clean) return
+      if (loadRef.current !== load || load.lost) return true
+      if (cleanRef.current !== clean) return false
       if (ctx.isDirty === true || ctx.modified === true) reportDirty()
+      return true
     }, [reportDirty])
-    const checkDirty = useCallback(
-      () =>
-        Promise.race([
-          askDirty().catch(() => {}),
-          new Promise<void>((resolve) => setTimeout(resolve, DIRTY_ANSWER_MS)),
-        ]),
-      [askDirty],
-    )
+    const checkDirty = useCallback(async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const asked = (async () => (await askDirty()) || (await askDirty()))()
+      const known = await Promise.race([
+        asked.catch(() => false),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), DIRTY_ANSWER_MS)
+        }),
+      ])
+      clearTimeout(timer)
+      // not known is taken for changed: a save too many loses nothing
+      if (!known && editorRef.current) reportDirty()
+    }, [askDirty, reportDirty])
     /** The page editor keeps no change as unsaved from now on; whether it did until now. */
     const startClean = useCallback(
       async (savedName?: string): Promise<boolean> => {
@@ -897,6 +910,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let boundDoc: Document | null = null
       let loadedFrame: HTMLIFrameElement | null = null
       reportedRef.current = false
+      loadedRef.current = false
       cleanRef.current += 1
       const container = containerRef.current
       if (!container) return
@@ -1008,6 +1022,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             void askDirty().catch(() => {})
           }, DIRTY_POLL_MS)
 
+          loadedRef.current = true
           setLoading(false)
           setSelectionFrame(editor.element ?? null)
           load.resolve(editor)
@@ -1260,7 +1275,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           return true
         },
         async beginSave() {
-          await startClean()
+          // a change nobody had been told of: it stays unsaved when this save does not succeed
+          if (await startClean()) onDirtyRef.current()
         },
         checkDirty,
         callPlugin,
