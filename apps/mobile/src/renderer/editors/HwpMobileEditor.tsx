@@ -81,6 +81,8 @@ export interface HwpMobileEditorHandle {
   readonly settleDirty: () => Promise<void> | null
   /** Refuses input from now on, until it is released; null when a composition does not end. */
   readonly closeInput: () => Promise<ClosedInput | null>
+  /** Opens input, whoever closed it. */
+  readonly openInput: () => void
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -842,6 +844,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         },
         settleDirty,
         closeInput: () => inputGate.close(),
+        openInput: () => inputGate.open(),
         callPlugin,
         async loadBytes(bytes) {
           const ed = editorRef.current
