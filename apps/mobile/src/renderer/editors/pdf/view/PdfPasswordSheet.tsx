@@ -1,6 +1,7 @@
 // Password sheet for an encrypted PDF. It is asked while the file opens — before
 // the app switches documents — so it mounts on its own and answers through a promise:
 // a cancel means the file does not open at all.
+import { Button, iconPx } from '../../../ds'
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Lang, Params } from '@genoffice/i18n'
@@ -66,7 +67,7 @@ export function PdfPasswordSheet({
               aria-label={show ? t('pdfViewPasswordHide') : t('pdfViewPasswordShow')}
               aria-pressed={show}
             >
-              {show ? <IconPdfEyeOff size={20} /> : <IconPdfEye size={20} />}
+              {show ? <IconPdfEyeOff size={iconPx('m')} /> : <IconPdfEye size={iconPx('m')} />}
             </button>
           </span>
         </label>
@@ -76,22 +77,22 @@ export function PdfPasswordSheet({
           </p>
         )}
         <div className="mobile-row-actions">
-          <button
+          <Button
             type="button"
-            className="mobile-touch-btn mobile-btn-ghost"
+            variant="ghost"
             onClick={onCancel}
             data-testid="pdf-password-cancel"
           >
             {t('cancel')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            className="mobile-touch-btn mobile-btn-primary"
+            variant="primary"
             disabled={!value}
             data-testid="pdf-password-submit"
           >
             {t('pdfViewPasswordOpen')}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

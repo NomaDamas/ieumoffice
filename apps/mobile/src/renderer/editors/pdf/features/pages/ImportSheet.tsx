@@ -1,6 +1,7 @@
 // Taking pages from another PDF (spec 3.9): where they go, then the confirmation that
 // the edits so far are saved first and the pages land in the file at once (PC
 // Import pages). Cancel changes nothing.
+import { Button } from '../../../../ds'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../../components/Sheet'
 import type { MobileStringKey } from '../../../../i18n/strings'
@@ -80,22 +81,22 @@ export function ImportSheet({
             {t('pdfPagesImportConfirmHint')}
           </p>
           <div className="mobile-row-actions">
-            <button
+            <Button
               type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
+              variant="secondary"
               onClick={onCancel}
               data-testid="pdf-pages-import-cancel"
             >
               {t('cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="mobile-touch-btn mobile-btn-primary"
+              variant="primary"
               onClick={onConfirm}
               data-testid="pdf-pages-import-confirm"
             >
               {t('pdfPagesImportConfirm')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

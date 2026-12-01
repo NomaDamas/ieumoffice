@@ -1,5 +1,6 @@
 // Save As: what the copy does with annotations (spec 3.11, the PC "Save a copy"
 // dialog): keep them editable (default), bake them into the pages, or leave them out.
+import { Button } from '../../../ds'
 import { useEffect, useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../components/Sheet'
@@ -54,14 +55,14 @@ export function PdfSaveAsSheet({
           ))}
         </div>
         <div className="mobile-row-actions">
-          <button
+          <Button
             type="button"
-            className="mobile-touch-btn mobile-btn-primary"
+            variant="primary"
             onClick={() => onChoose(choice)}
             data-testid="pdf-save-as-confirm"
           >
             {t('save')}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>

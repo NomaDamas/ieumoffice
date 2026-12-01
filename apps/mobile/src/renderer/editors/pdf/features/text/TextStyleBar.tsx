@@ -4,6 +4,7 @@
 // keyboard stays up; color and font swap the row in place instead of opening a sheet.
 // The main row fits a 390px phone without scrolling: seven hit-sized controls, the
 // font shown as a sample in its face; delete and confirm never scroll away.
+import { ChoiceGroup, IconButton, Swatch, iconPx } from '../../../../ds'
 import { useState, type ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { COLOR_PRESETS } from '../../../../../../../pdf/src/renderer/color-presets'
@@ -68,19 +69,16 @@ function BarButton({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <IconButton
       className={`m-pdf-text-btn${className ? ` ${className}` : ''}`}
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
+      label={label}
+      pressed={pressed}
       disabled={disabled}
       data-testid={testId}
       onPointerDown={keepFocus}
       onClick={onPress}
-    >
-      {children}
-    </button>
+      icon={children}
+    />
   )
 }
 
@@ -89,7 +87,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
   const fontLabel = TEXT_FONTS.find((f) => f.id === state.font)?.label ?? t('pdfTextFontDocument')
   const back = (
     <BarButton label={t('pdfTextBack')} onPress={() => setPanel('main')} testId="pdf-text-back">
-      <IconTextBack size={20} />
+      <IconTextBack size={iconPx('m')} />
     </BarButton>
   )
   return (
@@ -108,7 +106,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
               onPress={on.onBold}
               testId="pdf-text-bold"
             >
-              <IconTextBold size={20} />
+              <IconTextBold size={iconPx('m')} />
             </BarButton>
             <div className="m-pdf-text-size" role="group" aria-label={t('pdfTextSize')}>
               <BarButton
@@ -116,7 +114,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
                 onPress={() => on.onSize(-1)}
                 testId="pdf-text-size-down"
               >
-                <IconTextMinus size={18} />
+                <IconTextMinus size={iconPx('m')} />
               </BarButton>
               <span className="m-pdf-text-size-value" data-testid="pdf-text-size">
                 {Math.round(state.size * 10) / 10}
@@ -126,7 +124,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
                 onPress={() => on.onSize(1)}
                 testId="pdf-text-size-up"
               >
-                <IconTextPlus size={18} />
+                <IconTextPlus size={iconPx('m')} />
               </BarButton>
             </div>
             <BarButton
@@ -163,7 +161,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
             testId="pdf-text-delete"
             className="m-pdf-text-btn-danger"
           >
-            <IconTextDelete size={20} />
+            <IconTextDelete size={iconPx('m')} />
           </BarButton>
           <BarButton
             label={t('pdfTextDone')}
@@ -172,19 +170,23 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
             testId="pdf-text-confirm"
             className="m-pdf-text-btn-primary"
           >
-            <IconTextConfirm size={20} />
+            <IconTextConfirm size={iconPx('m')} />
           </BarButton>
         </>
       )}
       {panel === 'color' && (
         <>
           {back}
-          <div className="m-pdf-text-bar-scroll" role="radiogroup" aria-label={t('pdfTextColor')}>
+          <div
+            className="m-pdf-text-bar-scroll"
+            role="group"
+            onPointerDown={keepFocus}
+            aria-label={t('pdfTextColor')}
+          >
             {state.documentStyle && (
               <button
                 type="button"
-                role="radio"
-                aria-checked={state.color === undefined}
+                aria-pressed={state.color === undefined}
                 className="m-pdf-text-btn"
                 aria-label={t('pdfTextColorDocument')}
                 title={t('pdfTextColorDocument')}
@@ -202,22 +204,16 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
               </button>
             )}
             {COLOR_PRESETS.map((hex) => (
-              <button
+              <Swatch
                 key={hex}
-                type="button"
-                role="radio"
-                aria-checked={state.color?.toLowerCase() === hex.toLowerCase()}
-                className="m-pdf-text-btn"
-                aria-label={`${t('pdfTextColor')} ${hex}`}
-                data-testid={`pdf-text-color-${hex.slice(1).toLowerCase()}`}
-                onPointerDown={keepFocus}
-                onClick={() => {
+                color={hex}
+                label={`${t('pdfTextColor')} ${hex}`}
+                selected={state.color?.toLowerCase() === hex.toLowerCase()}
+                onSelect={() => {
                   on.onColor(hex.toLowerCase())
                   setPanel('main')
                 }}
-              >
-                <span className="m-pdf-text-swatch" style={{ background: hex }} />
-              </button>
+              />
             ))}
           </div>
         </>
@@ -225,40 +221,26 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
       {panel === 'font' && (
         <>
           {back}
-          <div className="m-pdf-text-bar-scroll" role="radiogroup" aria-label={t('pdfTextFont')}>
-            {state.documentStyle && (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={state.font === undefined}
-                className="m-pdf-text-font-chip"
-                onPointerDown={keepFocus}
-                onClick={() => {
-                  on.onFont(undefined)
-                  setPanel('main')
-                }}
-              >
-                {t('pdfTextFontDocument')}
-              </button>
-            )}
-            {TEXT_FONTS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={state.font === f.id}
-                className="m-pdf-text-font-chip"
-                style={{ fontFamily: f.css }}
-                data-testid={`pdf-text-font-${f.id}`}
-                onPointerDown={keepFocus}
-                onClick={() => {
-                  on.onFont(f.id)
-                  setPanel('main')
-                }}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="m-pdf-text-bar-scroll" onPointerDown={keepFocus}>
+            <ChoiceGroup<TextFontId | 'document'>
+              label={t('pdfTextFont')}
+              layout="row"
+              value={state.font ?? (state.documentStyle ? 'document' : null)}
+              options={[
+                ...(state.documentStyle
+                  ? [{ value: 'document' as const, label: t('pdfTextFontDocument') }]
+                  : []),
+                ...TEXT_FONTS.map((f) => ({
+                  value: f.id,
+                  label: <span style={{ fontFamily: f.css }}>{f.label}</span>,
+                  testId: `pdf-text-font-${f.id}`,
+                })),
+              ]}
+              onChange={(font) => {
+                on.onFont(font === 'document' ? undefined : font)
+                setPanel('main')
+              }}
+            />
           </div>
         </>
       )}

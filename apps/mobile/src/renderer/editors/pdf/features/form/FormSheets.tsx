@@ -2,6 +2,7 @@
 // with the keyboard up (the field itself is often smaller than a finger and below the
 // webview's no-zoom font size), a choice field is picked from a list, and the floating
 // bars of mark placement and of a selected mark.
+import { Button } from '../../../../ds'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import {
@@ -121,14 +122,9 @@ export function FormTextSheet({
           </label>
         )}
         <div className="mobile-row-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            onClick={close}
-            data-testid="pdf-form-text-done"
-          >
+          <Button type="button" variant="primary" onClick={close} data-testid="pdf-form-text-done">
             {t('pdfFormDone')}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>
@@ -193,14 +189,14 @@ export function FormPlaceBar({
       <span className="m-pdf-form-bar-text">
         {t(kind === 'check' ? 'pdfFormPlaceCheck' : 'pdfFormPlaceCross')}
       </span>
-      <button
+      <Button
         type="button"
-        className="mobile-touch-btn"
+        variant="secondary"
         onClick={onCancel}
         data-testid="pdf-form-place-cancel"
       >
         {t('cancel')}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -217,22 +213,17 @@ export function FormMarkBar({
 }) {
   return (
     <div className="m-pdf-form-bar" role="toolbar" data-testid="pdf-form-mark-bar">
-      <button
+      <Button
         type="button"
-        className="mobile-touch-btn"
+        variant="secondary"
         onClick={onDelete}
         data-testid="pdf-form-mark-delete"
       >
         {t('pdfFormDeleteMark')}
-      </button>
-      <button
-        type="button"
-        className="mobile-touch-btn mobile-btn-primary"
-        onClick={onDone}
-        data-testid="pdf-form-mark-done"
-      >
+      </Button>
+      <Button type="button" variant="primary" onClick={onDone} data-testid="pdf-form-mark-done">
         {t('pdfFormDone')}
-      </button>
+      </Button>
     </div>
   )
 }

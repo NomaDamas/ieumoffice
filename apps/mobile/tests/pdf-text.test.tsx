@@ -562,7 +562,11 @@ describe('Text box tool', () => {
     click(host, 'pdf-text-font')
     click(host, 'pdf-text-font-times')
     click(host, 'pdf-text-color')
-    click(host, 'pdf-text-color-2b66ff')
+    act(() =>
+      host
+        .querySelector<HTMLButtonElement>('[role="group"] button[aria-label$=" #2b66ff" i]')!
+        .click(),
+    )
     click(host, 'pdf-text-confirm')
     const inserts = await waitFor(
       () =>

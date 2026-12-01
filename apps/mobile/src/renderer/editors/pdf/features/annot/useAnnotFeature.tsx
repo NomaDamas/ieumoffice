@@ -3,6 +3,7 @@
 // the color row, the sheet of an existing markup (recolor / delete), sticky notes with
 // replies, edits and deletes, and the author name. Every change goes through the PC op
 // registry (`services.dispatch`) and only while editing.
+import { Swatch, ChoiceGroup, iconPx } from '../../../../ds'
 import './annot.css'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { MARKUP_PALETTE, quadToRect } from '../../../../../../../pdf/src/renderer/annotations'
@@ -88,22 +89,17 @@ function Swatches(props: {
   readonly current: Rgb | null
   readonly label: (n: number) => string
   readonly onPick: (color: Rgb) => void
-  readonly testId: string
 }) {
   return (
     <>
       {MARKUP_PALETTE.map((p, i) => (
-        <button
+        <Swatch
           key={p.hex}
-          type="button"
-          className="m-pdf-annot-swatch"
-          aria-label={props.label(i + 1)}
-          aria-pressed={props.current ? sameColor(props.current, p.color) : false}
-          data-testid={`${props.testId}-${i}`}
-          onClick={() => props.onPick([...p.color])}
-        >
-          <span className="m-pdf-annot-swatch-face" style={{ background: p.hex }} />
-        </button>
+          color={p.hex}
+          label={props.label(i + 1)}
+          selected={props.current ? sameColor(props.current, p.color) : false}
+          onSelect={() => props.onPick([...p.color])}
+        />
       ))}
     </>
   )
@@ -406,7 +402,7 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
                 data-testid={`pdf-annot-${type}`}
                 onClick={() => void applyLine(type)}
               >
-                <Icon size={20} />
+                <Icon size={iconPx('m')} />
               </button>
             ))}
             <button
@@ -416,7 +412,7 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
               data-testid="pdf-annot-note"
               onClick={noteFromSelection}
             >
-              <IconAnnotNote size={20} />
+              <IconAnnotNote size={iconPx('m')} />
             </button>
             <button
               type="button"
@@ -428,7 +424,7 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
                 setColorRow(null)
               }}
             >
-              <IconAnnotClose size={20} />
+              <IconAnnotClose size={iconPx('m')} />
             </button>
           </div>
           {colorRow && (
@@ -442,40 +438,35 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
                 current={rowColor}
                 label={(n) => t('pdfAnnotColor', { n })}
                 onPick={(color) => void pickRowColor(color)}
-                testId="pdf-annot-row-color"
               />
             </div>
           )}
         </>
       ) : (
         <>
-          <div className="m-pdf-annot-row" role="radiogroup">
-            <button
-              type="button"
-              role="radio"
-              className="m-pdf-annot-mode"
-              aria-checked={surfaceMode === 'select'}
-              data-testid="pdf-annot-mode-select"
-              onClick={() => setSurfaceMode('select')}
-            >
-              <IconAnnotSelectText size={18} />
-              <span>{t('pdfAnnotModeSelect')}</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              className="m-pdf-annot-mode"
-              aria-checked={surfaceMode === 'note'}
-              data-testid="pdf-annot-mode-note"
-              onClick={() => {
-                setSurfaceMode('note')
-                setSelection(null)
-              }}
-            >
-              <IconAnnotNote size={18} />
-              <span>{t('pdfAnnotModeNote')}</span>
-            </button>
-          </div>
+          <ChoiceGroup
+            layout="row"
+            label={t('pdfAnnotMarkupTitle')}
+            value={surfaceMode}
+            onChange={(mode) => {
+              setSurfaceMode(mode)
+              if (mode === 'note') setSelection(null)
+            }}
+            options={[
+              {
+                value: 'select',
+                label: t('pdfAnnotModeSelect'),
+                icon: <IconAnnotSelectText size={iconPx('m')} />,
+                testId: 'pdf-annot-mode-select',
+              },
+              {
+                value: 'note',
+                label: t('pdfAnnotModeNote'),
+                icon: <IconAnnotNote size={iconPx('m')} />,
+                testId: 'pdf-annot-mode-note',
+              },
+            ]}
+          />
           <p className="m-pdf-annot-hint">
             {surfaceMode === 'select' ? t('pdfAnnotHintSelect') : t('pdfAnnotHintNote')}
           </p>
@@ -498,7 +489,6 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           <Swatches
             current={markupColor}
             label={(n) => t('pdfAnnotColor', { n })}
-            testId="pdf-annot-sheet-color"
             onPick={(color) => {
               const target = markupSheet
               setMarkupSheet(null)

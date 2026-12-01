@@ -10,7 +10,7 @@ import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/tr
 import type { SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { translateMobile, type MobileStringKey } from '../../../i18n/strings'
 import { useKeepScreenOn } from '../../../home/keepScreenOn'
-import { FloatingFreeze, PageIndicator } from '../../../ds'
+import { FloatingFreeze, PageIndicator, iconPx } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { EditorDocument, EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -238,19 +238,19 @@ export function startPdfDocument(
           // the on-screen keyboard come up
           id: 'pdfSearch',
           label: t('pdfViewSearch'),
-          icon: <IconPdfSearch size={19} />,
+          icon: <IconPdfSearch size={iconPx('m')} />,
           onPress: () => setSearchOpen(true),
         },
         {
           id: 'pdfOutline',
           label: t('pdfViewOutline'),
-          icon: <IconPdfOutline size={19} />,
+          icon: <IconPdfOutline size={iconPx('m')} />,
           onPress: () => setOutlineOpen(true),
         },
         {
           id: 'pdfGoToPage',
           label: t('pdfViewGoToPage'),
-          icon: <IconPdfGoToPage size={19} />,
+          icon: <IconPdfGoToPage size={iconPx('m')} />,
           onPress: () => setGoToOpen(true),
         },
         ...(chrome.moreItems ?? []),
@@ -284,7 +284,7 @@ export function startPdfDocument(
         <div className="m-pdf-stage" data-testid="pdf-stage">
           {model.readOnlyReason !== null && (
             <div className="m-pdf-readonly" role="status" data-testid="pdf-readonly-reason">
-              <IconPdfLock size={16} />
+              <IconPdfLock size={iconPx('s')} />
               <span>{t(READ_ONLY_KEYS[model.readOnlyReason])}</span>
             </div>
           )}

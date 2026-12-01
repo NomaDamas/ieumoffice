@@ -1,6 +1,7 @@
 // The [Pen] sheet (spec 3.3, 3.5): tool (pen, rectangle, ellipse, line, arrow,
 // eraser), color, width, and the "draw with finger too" switch. Non-modal, so the
 // page stays in view while choosing.
+import { ChoiceGroup, Swatch, iconPx } from '../../../../ds'
 import type { ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../../components/Sheet'
@@ -79,70 +80,51 @@ export function DrawSheet({
       testId="pdf-draw-sheet"
     >
       <div className="mobile-choice-sheet m-pdf-draw-sheet">
-        <div className="m-pdf-draw-group" role="radiogroup" aria-label={t('pdfDrawTool')}>
-          {DRAW_TOOL_CHOICES.map((choice) => {
+        <ChoiceGroup
+          label={t('pdfDrawTool')}
+          value={tool}
+          onChange={onTool}
+          options={DRAW_TOOL_CHOICES.map((choice) => {
             const { label, Icon } = DRAW_TOOL_ENTRIES[choice]
-            return (
-              <button
-                key={choice}
-                type="button"
-                role="radio"
-                aria-checked={tool === choice}
-                className="mobile-choice-btn m-pdf-draw-tool"
-                onClick={() => onTool(choice)}
-                data-testid={`pdf-draw-tool-${choice}`}
-              >
-                <Icon size={20} />
-                <span>{t(label)}</span>
-              </button>
-            )
+            return {
+              value: choice,
+              label: t(label),
+              icon: <Icon size={iconPx('m')} />,
+              testId: `pdf-draw-tool-${choice}`,
+            }
           })}
-        </div>
+        />
         {erasing ? (
           <p className="m-pdf-edit-hint" data-testid="pdf-draw-eraser-hint">
             {t('pdfDrawEraserHint')}
           </p>
         ) : (
           <>
-            <div className="m-pdf-draw-row" role="radiogroup" aria-label={t('pdfDrawColor')}>
+            <div className="m-pdf-draw-row" role="group" aria-label={t('pdfDrawColor')}>
               {DRAW_COLORS.map((item) => (
-                <button
+                <Swatch
                   key={item.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={sameRgb(item.rgb, color)}
-                  aria-label={t(COLOR_LABELS[item.name]!)}
-                  className="m-pdf-draw-swatch"
-                  onClick={() => onColor(item.rgb)}
-                  data-testid={`pdf-draw-color-${item.name}`}
-                >
-                  {/* document color, shown as it will be drawn */}
-                  <span
-                    className="m-pdf-draw-swatch-dot"
-                    style={{ background: cssRgb(item.rgb) }}
-                  />
-                </button>
+                  color={cssRgb(item.rgb)}
+                  label={t(COLOR_LABELS[item.name]!)}
+                  selected={sameRgb(item.rgb, color)}
+                  onSelect={() => onColor(item.rgb)}
+                />
               ))}
             </div>
-            <div className="m-pdf-draw-row" role="radiogroup" aria-label={t('pdfDrawWidth')}>
-              {DRAW_WIDTHS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={width === value}
-                  aria-label={t('pdfDrawWidthValue', { width: value })}
-                  className="m-pdf-draw-swatch"
-                  onClick={() => onWidth(value)}
-                  data-testid={`pdf-draw-width-${value}`}
-                >
-                  <span
-                    className="m-pdf-draw-width-bar"
-                    style={{ height: Math.max(1, value * 1.5) }}
-                  />
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label={t('pdfDrawWidth')}
+              layout="row"
+              value={String(width)}
+              onChange={(v) => onWidth(Number(v))}
+              options={DRAW_WIDTHS.map((v) => ({
+                value: String(v),
+                ariaLabel: t('pdfDrawWidthValue', { width: v }),
+                testId: `pdf-draw-width-${v}`,
+                label: (
+                  <span className="m-pdf-draw-width-bar" style={{ height: Math.max(1, v * 1.5) }} />
+                ),
+              }))}
+            />
           </>
         )}
         <label className="mobile-set-row">

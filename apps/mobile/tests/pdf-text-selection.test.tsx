@@ -86,7 +86,14 @@ function mount(model: PdfOpenedDocument, run?: () => void, enabled = true) {
   return pages[0]!
 }
 
-function finger(target: Element, type: string, x: number, y: number, primary = true, timeStamp = performance.now()) {
+function finger(
+  target: Element,
+  type: string,
+  x: number,
+  y: number,
+  primary = true,
+  timeStamp = performance.now(),
+) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
   Object.defineProperties(event, {
     timeStamp: { value: timeStamp },

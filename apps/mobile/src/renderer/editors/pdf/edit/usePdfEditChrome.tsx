@@ -2,6 +2,7 @@
 // bar [Pen][Highlighter][Text box][Sign] (the shell adds the round [AI] at its right
 // end only when AI is on), undo/redo in the app bar, the frame's More-sheet entries,
 // the Save As sheet, and the seven feature slots joined in.
+import { iconPx } from '../../../ds'
 import './pdfEdit.css'
 import {
   Fragment,
@@ -146,7 +147,7 @@ export function createPdfEditExtension(
               label: t(label),
               icon: (
                 <span className="m-pdf-tool-icon" data-active={on} data-testid={`pdf-tool-${tool}`}>
-                  <Icon size={20} />
+                  <Icon size={iconPx('m')} />
                 </span>
               ),
               onPress: () => {
@@ -167,7 +168,7 @@ export function createPdfEditExtension(
             return {
               id: `pdfEdit-${id}`,
               label: t(label),
-              icon: <Icon size={19} />,
+              icon: <Icon size={iconPx('m')} />,
               onPress: () => chromes[id].onMorePress?.(),
             }
           })
