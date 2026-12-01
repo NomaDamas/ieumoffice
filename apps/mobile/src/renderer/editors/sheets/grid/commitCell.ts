@@ -7,11 +7,14 @@
  * the editor open; only when it was taken, and is still what the editor holds, is the editor closed.
  */
 import {
+  DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY,
   DOCS_NORMAL_EDITOR_UNIT_ID_KEY,
   ICommandService,
   IUniverInstanceService,
+  Tools,
 } from '@univerjs/core'
-import type { DocumentDataModel } from '@univerjs/core'
+import type { DocumentDataModel, IDocumentBody } from '@univerjs/core'
+import { ReplaceSnapshotCommand } from '@univerjs/docs-ui'
 import { IRenderManagerService } from '@univerjs/engine-render'
 import {
   SetRangeValuesCommand,
@@ -137,6 +140,29 @@ export function univerCellEditing(runtime: UniverRuntime): CellEditing {
     const { unitId, sheetId, row, column } = cell
     return JSON.stringify([unitId, sheetId, row, column, body, drawingsOrder])
   }
+  /**
+   * A refused value is taken back out of the sheet, and Univer puts the cell as it is then into the
+   * editor: the typed text is gone, and the next save would go on without it. It is put back, to be corrected.
+   */
+  const putBack = (body: IDocumentBody | undefined, cell: CellPlace) => {
+    const now = state()
+    if (!body || !isOpen() || !now) return
+    if (now.sheetId !== cell.sheetId || now.row !== cell.row || now.column !== cell.column) return
+    const injector = runtime.univer.__getInjector()
+    const end = Math.max(0, body.dataStream.length - 2)
+    for (const unitId of [DOCS_NORMAL_EDITOR_UNIT_ID_KEY, DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY]) {
+      const snapshot = injector
+        .get(IUniverInstanceService)
+        .getUnit<DocumentDataModel>(unitId)
+        ?.getSnapshot()
+      if (!snapshot || JSON.stringify(snapshot.body) === JSON.stringify(body)) continue
+      injector.get(ICommandService).syncExecuteCommand(ReplaceSnapshotCommand.id, {
+        unitId,
+        snapshot: { ...snapshot, body },
+        textRanges: [{ startOffset: end, endOffset: end, collapsed: true }],
+      })
+    }
+  }
   return {
     open: isOpen,
     editing,
@@ -165,6 +191,7 @@ export function univerCellEditing(runtime: UniverRuntime): CellEditing {
       const picture = cell.documentLayoutObject.documentModel?.getSnapshot().drawingsOrder
       const empty = text.getSnapshot().body?.dataStream.length === 2
       if (empty && picture && picture.length > 0) return editing()
+      const typedBody = Tools.deepClone(text.getSnapshot().body)
       let held = ''
       const taken = await writeTaken(runtime, { unitId, sheetId, row, column }, () => {
         const writing = controller.submitCellData(text)
@@ -172,7 +199,9 @@ export function univerCellEditing(runtime: UniverRuntime): CellEditing {
         held = editing()
         return writing
       })
-      return taken ? held : null
+      if (taken) return held
+      putBack(typedBody, { unitId, sheetId, row, column })
+      return null
     },
     close: async () => workbook()?.endEditingAsync(false),
   }
