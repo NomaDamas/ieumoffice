@@ -3,12 +3,10 @@
  * keeps the original cascade. Colors only reference @genoffice/ui/tokens.css variables. */
 
 /* Touch target: small-looking controls still take a --m-hit square press. */
-.mobile-pill-btn,
 .mobile-ai-send-btn,
 .mobile-toast-action {
   position: relative;
 }
-.mobile-pill-btn::before,
 .mobile-ai-send-btn::before,
 .mobile-toast-action::before {
   content: '';

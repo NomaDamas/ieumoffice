@@ -117,6 +117,18 @@ async function start() {
             { id: 'r2', docKey: 'key2', name: 'other.hwpx', format: 'hwpx', openedAt: 2 },
           ])
         case 'mobile_hwp_backup_list':
+          return answer([
+            {
+              backupId: 'backup',
+              docKey: 'key',
+              originalName: 'sample.hwpx',
+              format: 'hwpx',
+              createdAt: 1,
+              sizeBytes: 4,
+            },
+          ])
+        case 'mobile_hwp_backup_restore':
+          return answer({ ok: true, session: stage(session) })
         case 'mobile_hwp_new_tabs':
           return answer([])
         case 'mobile_home_take_incoming':
@@ -388,6 +400,27 @@ describe('a lost document, opened again', () => {
     await go()
     expect(byId('home-recovery-banner')).not.toBeNull()
     expect(device.copies.get('key')).toBe('EDITED')
+  })
+
+  it('restored in the settings tab still goes back there when it is closed, once', async () => {
+    await start()
+    await press('home-tab-settings')
+    const restore = byId('settings-backup-list')!.querySelectorAll('button')[1]
+    await act(async () => restore.click())
+    await settle()
+    expect(last().holds).toBe('DISK')
+    await lose()
+    await press('hwp-lost-reopen')
+    expect(byId('hwp-lost-reopen')).toBeNull()
+    expect(studios.all).toHaveLength(2)
+    await press('editor-back-btn')
+    expect(byId('mobile-settings-screen')).not.toBeNull()
+
+    await press('home-tab-recent')
+    await openFile()
+    await press('editor-back-btn')
+    expect(byId('mobile-settings-screen')).toBeNull()
+    expect(byId('home-file-row-open-recent:r')).not.toBeNull()
   })
 
   it('that cannot be read keeps its session and can be tried again', async () => {
