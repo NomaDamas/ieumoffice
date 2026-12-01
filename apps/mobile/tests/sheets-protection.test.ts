@@ -4,8 +4,10 @@ import type { IRange } from '@univerjs/core'
 import { SetRangeValuesCommand } from '@univerjs/sheets'
 import { CutCommand } from '@univerjs/ui'
 import { afterEach, describe, expect, it } from 'vitest'
+import { workbookOperationSchema } from '@genoffice/xlsx-gateway/domain/workbook-dsl'
+import { recordTableAdd } from '../../sheets/src/renderer/edit-journal'
 import { t } from '../../sheets/src/renderer/i18n/locale'
-import { commandGuardKind } from '../../sheets/src/renderer/sheet-protection'
+import { commandGuardKind, fileSheetProtection } from '../../sheets/src/renderer/sheet-protection'
 import { closeGrids, openGrid } from './helpers/sheetsPhoneGrid'
 
 const TIMEOUT = 120_000
@@ -193,10 +195,80 @@ describe('a protected sheet', () => {
     TIMEOUT,
   )
 
+  it.each([
+    ['add_table_row', { tableName: 'T', count: 2 }],
+    ['delete_table_row', { tableName: 'T', row: 1, count: 1 }],
+    ['add_table_column', { tableName: 'T', columnName: 'C' }],
+    ['delete_table_column', { tableName: 'T', column: 1, count: 1 }],
+  ])(
+    'keeps the cells and the range of a table from the AI (%s)',
+    async (op, params) => {
+      const app = await openGrid({ protect: false })
+      for (const [a1, text] of [
+        ['A1', 'a'],
+        ['B1', 'b'],
+        ['A2', 'x'],
+        ['A3', 'y'],
+      ]) {
+        app.sheet.getRange(a1!).setValue(text!)
+      }
+      recordTableAdd(app.state.editJournal, {
+        sheetId: 'sheet-1',
+        area: { startRow: 0, startColumn: 0, endRow: 2, endColumn: 1 },
+        name: 'T',
+        columnNames: ['a', 'b'],
+        bandedRows: true,
+      })
+      app.state.sheetProtections.set(
+        'sheet-1',
+        fileSheetProtection({ protected: true, hasPassword: false }),
+      )
+      const before = [structuredClone(app.state.editJournal.tableAdds), app.edits()]
+      const operation = { op, sheetId: 'sheet-1', ...params }
+      const answer = await app.ask(operation)
+      expect(answer.output).toContain(t('appProtectedSheetCommandBlocked'))
+      expect(answer.isError).toBe(true)
+      expect([app.state.editJournal.tableAdds, app.edits()]).toEqual(before)
+      expect(app.state.editJournal.structuralOps.size).toBe(0)
+      // and it is made where the sheet allows it and the cells are not locked
+      const protection = app.state.sheetProtections.get('sheet-1')!
+      const allow = { ...protection.allow }
+      for (const key of ['insertRows', 'insertColumns', 'deleteRows', 'deleteColumns'] as const) {
+        allow[key] = true
+      }
+      app.state.sheetProtections.set('sheet-1', { ...protection, allow })
+      const allowed = await app.ask(operation)
+      if (op === 'add_table_column') {
+        // the header of the new column is locked
+        expect(allowed.output).toContain(t('appProtectedCellBlocked'))
+        expect(app.state.editJournal.tableAdds).toEqual(before[0])
+      } else {
+        expect(allowed.mutated).toBe(true)
+        expect(app.state.editJournal.tableAdds).not.toEqual(before[0])
+      }
+    },
+    TIMEOUT,
+  )
+
+  it('judges every operation there is, or says why not', async () => {
+    const { OP_COMMANDS, LISTED_OPS, UNJUDGED_OPS } =
+      await import('../src/renderer/editors/sheets/ai/protectedPlan')
+    const { PHONE_UNAVAILABLE_OPS } = await import('../src/renderer/editors/sheets/ai/phoneLimits')
+    const lists = [
+      Object.keys(OP_COMMANDS),
+      [...LISTED_OPS],
+      [...UNJUDGED_OPS],
+      [...PHONE_UNAVAILABLE_OPS],
+    ].flat()
+    const all = workbookOperationSchema.options.map((option) => option.shape.op.value as string)
+    expect(all.length).toBeGreaterThan(50)
+    expect([...lists].sort()).toEqual([...all].sort())
+  })
+
   it('knows every command it stands for', async () => {
     const { OP_COMMANDS } = await import('../src/renderer/editors/sheets/ai/protectedPlan')
     const { COMMAND_ALIASES } = await import('../src/renderer/editors/sheets/grid/protectionGuard')
-    for (const id of [...Object.values(OP_COMMANDS), ...COMMAND_ALIASES.values()]) {
+    for (const id of [...Object.values(OP_COMMANDS).flat(), ...COMMAND_ALIASES.values()]) {
       expect(commandGuardKind(id), id).toBeDefined()
     }
     // an alias is for a command the guard does not know by its own id

@@ -294,7 +294,9 @@ export function createMobileSheetsAgent(
             stillMatches = false
           }
           if (stillMatches) {
-            const refused = grid.protection && protectedPlanRefusal(stored.plan, grid.protection)
+            const refused =
+              grid.protection &&
+              protectedPlanRefusal(stored.plan, grid.protection, state.editJournal.tableAdds)
             if (typeof refused === 'string') return { ok: false, reason: refused }
             onVerified()
             return null
