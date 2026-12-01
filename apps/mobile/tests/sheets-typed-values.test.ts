@@ -115,7 +115,7 @@ const SCENARIOS: readonly Scenario[] = [
       await grid.type(row, 0, '12%')
       await undo(grid)
     },
-    [{ value: null }],
+    [null],
   ],
   [
     'a percentage undone and redone',

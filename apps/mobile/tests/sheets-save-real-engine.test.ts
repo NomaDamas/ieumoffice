@@ -401,10 +401,107 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
       [1, 1, '7'],
     ])
     expect(stopped.notices).toEqual(['1 to 10'])
-    expect(stopped.sent.filter(([, , value]) => value !== null)).toEqual([[1, 1, 7]])
+    expect(stopped.sent).toEqual([[1, 1, 7]])
     const warned = await refusedBy(rule('errorStyle="warning"'), [[0, 1, '999']])
     expect(warned).toEqual({ notices: [], sent: [[0, 1, 999]] })
   }, 180_000)
+
+  it('leaves a cell as the file has it after a refused or an undone edit', async () => {
+    const { installProtectionGuard } =
+      await import('../src/renderer/editors/sheets/grid/protectionGuard')
+    const { installValidationStop } =
+      await import('../src/renderer/editors/sheets/grid/validationStop')
+    const part = 'xl/worksheets/sheet1.xml'
+    // s="1" is bold: column B, row 5, the empty cell D1; A1 is a plain number
+    const sheetXml = (rules: string) =>
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="2" max="2" width="12" style="1"/></cols><sheetData><row r="1"><c r="A1"><v>5</v></c><c r="D1" s="1"/></row><row r="5" s="1" customFormat="1"><c r="A5"><v>5</v></c></row></sheetData>${rules}</worksheet>`
+    const STOP =
+      '<dataValidations count="1"><dataValidation type="whole" operator="between" errorStyle="stop" allowBlank="1" showErrorMessage="1" error="1 to 10" sqref="A1:D9"><formula1>1</formula1><formula2>10</formula2></dataValidation></dataValidations>'
+    const PROTECTED = '<sheetProtection sheet="1" objects="1" scenarios="1"/>'
+    const places = [
+      ['a styled column', 2, 1],
+      ['a styled row', 4, 2],
+      ['a styled cell', 0, 3],
+      ['a plain cell', 2, 2],
+      ['a number', 0, 0],
+      ['a number in a styled row', 4, 0],
+    ] as const
+    for (const [rules, undo] of [
+      [STOP, false],
+      [PROTECTED, false],
+      ['', true],
+    ] as const) {
+      const zip = await JSZip.loadAsync(await buildEditFixture())
+      zip.file(part, sheetXml(rules))
+      originals.set('doc-1', await zip.generateAsync({ type: 'uint8array' }))
+      const sessions = new MobileWorkbookSessions()
+      installMobileDesktopApi(createMobileDesktopApi(client, sessions))
+      const open = () =>
+        openMobileWorkbook(client, sessions, { session: document('xlsx'), locale: 'en' })
+      const file = await open()
+      const grid = await bootGrid('phone', file, { stream: true })
+      const notices: string[] = []
+      const notify = (message: string) => notices.push(message)
+      const protection = installProtectionGuard(grid.runtime, {
+        getState: () => grid.state,
+        isViewMode: () => false,
+        notify,
+      })
+      const validation = installValidationStop(grid.runtime, notify)
+      const shown = () =>
+        places.map(([, row, column]) => [
+          grid.sheet.getRange(row, column).getDisplayValue(),
+          grid.sheet.getSheet().getComposedCellStyle(row, column).bl,
+          grid.sheet.getRange(row, column).getNumberFormat(),
+        ])
+      const before = shown()
+      const settled = () => new Promise((resolve) => setTimeout(resolve, 30))
+      try {
+        for (const [, row, column] of places) {
+          // a percentage brings its number format along
+          for (const text of ['999', '999%']) {
+            await grid.type(row, column, text)
+            if (undo) await grid.runtime.univerAPI.undo()
+            await settled()
+          }
+        }
+        expect(notices).toHaveLength(undo ? 0 : places.length * 2)
+        expect(shown()).toEqual(before)
+        // one edit, so that the engine writes the sheet
+        if (rules === PROTECTED) protection.dispose()
+        await grid.type(8, 5, '1')
+        const request = await saveRequest(grid.runtime, grid.lazyWorkbookRef)
+        expect(request.edits.map(({ row, column }) => [row, column])).toEqual([[8, 5]])
+        const outcome = await saveMobileWorkbook({ client, sessions, locale: 'en' }, request)
+        await callSheetsEngine(client, 'close', { sessionId: outcome.file.sessionId })
+      } finally {
+        protection.dispose()
+        validation.dispose()
+        grid.dispose()
+      }
+      const saved = await JSZip.loadAsync(originals.get('doc-1')!)
+      const rows = (xml: string) => xml.match(/<row .*<\/row>/s)![0]
+      const xml = await saved.file(part)!.async('text')
+      expect(rows(xml).replace(/<row r="9".*<\/row>/s, '')).toBe(rows(sheetXml(rules)))
+      expect(xml).toContain('<col min="2" max="2" width="12" style="1"/>')
+      // and it looks so when it is opened again
+      const reopened = await open()
+      const again = await bootGrid('phone', reopened, { stream: true })
+      try {
+        expect(
+          places.map(([, row, column]) => [
+            again.sheet.getRange(row, column).getDisplayValue(),
+            again.sheet.getSheet().getComposedCellStyle(row, column).bl,
+            again.sheet.getRange(row, column).getNumberFormat(),
+          ]),
+        ).toEqual(before)
+      } finally {
+        await callSheetsEngine(client, 'close', { sessionId: reopened.sessionId })
+        again.dispose()
+      }
+      Reflect.deleteProperty(window, 'desktopApi')
+    }
+  }, 300_000)
 
   it('why the unchanged save skips the engine: an empty plan through save_archive rewrites the zip directory', async () => {
     const source = `${root}/empty-source.xlsx`

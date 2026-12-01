@@ -11,11 +11,14 @@ import {
   SheetDataValidationModel,
   SheetsDataValidationValidatorService,
 } from '@univerjs/sheets-data-validation'
+import { editTakenBack } from '../journal/undoRestore'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
 
 export function installValidationStop(
   runtime: UniverRuntime,
   notify: (message: string) => void,
+  /** In place of Univer's sentence for a rule without its own, which it has no words for in `lang`. */
+  fallback: () => string | null = () => null,
 ): { dispose(): void } {
   const injector = runtime.univer.__getInjector()
   const model = injector.get(SheetDataValidationModel)
@@ -32,7 +35,10 @@ export function installValidationStop(
     if (!rule || !validator || rule.errorStyle !== DataValidationErrorStyle.STOP) return true
     const status = await cells.validatorCell(unitId, subUnitId, row, col)
     if (status === DataValidationStatus.VALID) return true
-    notify(validator.getRuleFinalError(rule, { row, col, unitId, subUnitId }))
+    editTakenBack(runtime)
+    const own = rule.showErrorMessage && rule.error
+    const message = own ? null : fallback()
+    notify(message ?? validator.getRuleFinalError(rule, { row, col, unitId, subUnitId }))
     return false
   }
   return toDisposable(

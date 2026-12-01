@@ -85,6 +85,7 @@
 - **친 값의 형**: 친 글을 숫자·날짜·시간과 표시 형식으로 바꾸는 것은 Univer의 PC용 `UniverSheetsNumfmtUIPlugin`(`AFTER_CELL_EDIT`)이다. 이것이 없으면 화면은 숫자로 보이지만 편집 기록에는 친 글이 그대로 남아 파일에 글자로 저장된다. `grid/createMobileUniver.ts`에서 빼지 않는다. `tests/sheets-typed-values.test.ts`가 PC 플러그인과 나란히 견준다.
 - **시트 보호**(`grid/protectionGuard.ts`): PC의 `installSheetProtectionGuard`를 그대로 걸고 거절 문구는 알림(`onNotice`)으로 보인다. Univer의 실제 명령 이름이 PC 목록과 다른 잘라내기·표시 형식은 별칭으로 잇고, 붙여넣기는 실제로 닿는 칸(`onBeforePaste`)으로 판정한다. AI 계획은 적용 전에 `ai/protectedPlan.ts`가 같은 판정으로 거절해 AI가 성공으로 알지 않게 한다. 보기 모드에서는 보기 가드만 거절한다.
 - **유효성 검사의 중지**(`grid/validationStop.ts`): 모바일 유효성 UI 플러그인은 거절(`VALIDATE_CELL`)을 등록하지 않아 PC 판정을 그대로 다시 적었다. 거절되면 값이 되돌아가고 규칙의 문구가 알림으로 뜬다. 막는 조건은 PC와 같다(파일에 `errorStyle="stop"`과 연산자가 적힌 규칙, 친 값만).
+- **되돌린 편집과 거절된 값은 편집 기록도 되돌린다**(`journal/undoRestore.ts`). PC처럼 Univer의 되돌리기를 그대로 적으면 빈 칸이 기본 모양(`s="0"`)으로, `12%`를 되돌린 숫자가 퍼센트 모양으로 저장된다. 편집 전의 기록을 되돌리기 항목에 매어 두었다가, 그 뒤로 다른 편집이 닿지 않은 칸만 되살린다. 저장할 때 거절된 글은 `grid/commitCell.ts`가 편집 칸에 다시 넣는다(Univer가 옛 값으로 바꿔 두면 다음 저장이 그 글 없이 끝난다). AI 연산이 늘면 `ai/protectedPlan.ts`의 세 목록 가운데 하나에 넣는다(시험이 빠진 것을 잡는다).
 
 ### T2 PDF (1판)
 
