@@ -78,6 +78,18 @@ async function start() {
     saves: [] as string[],
     /** Holds back writing a file. */
     hold: null as Promise<void> | null,
+    /** Holds back the next write. */
+    holdWriting: () => {
+      let go = () => {}
+      device.hold = new Promise((resolve) => {
+        go = resolve
+      })
+      return async () => {
+        device.hold = null
+        await act(async () => go())
+        await settle()
+      }
+    },
     incoming: null as unknown,
   }
   const session = (id: string) => ({
@@ -105,6 +117,7 @@ async function start() {
         case 'mobile_list_recent_docs':
           return answer([
             { id: 'r', docKey: 'key-session', name: 'session.hwpx', format: 'hwpx', openedAt: 1 },
+            { id: 'r2', docKey: 'key-other', name: 'other.hwpx', format: 'hwpx', openedAt: 2 },
           ])
         case 'mobile_recovery_list':
         case 'mobile_hwp_backup_list':
@@ -118,10 +131,17 @@ async function start() {
           return answer(incoming)
         }
         case 'mobile_open_recent_doc':
-          return answer(session('session'))
+          return answer(session(args.id === 'r2' ? 'other' : 'session'))
         case 'mobile_read_file_bytes':
           return answer({ bytesBase64: btoa(device.files[id]) })
+        case 'mobile_save_as_file_bytes':
+          await device.hold
+          return answer(session('copy'))
         case 'mobile_save_file_bytes':
+          if (id === 'other') {
+            device.files[id] = atob(args.bytesBase64 as string)
+            return answer({})
+          }
           device.saves.push(atob(args.bytesBase64 as string))
           await device.hold
           device.files[id] = atob(args.bytesBase64 as string)
@@ -248,6 +268,95 @@ describe('a document that arrives right after typing', () => {
     await app.receive()
     expect(asking()).toBeNull()
     expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+  })
+})
+
+/** One of the answers to what is to become of unsaved changes. */
+const answerWith = async (which: 'save' | 'discard') => {
+  const buttons = asking()!.querySelectorAll<HTMLElement>('button')
+  await act(async () => buttons[which === 'save' ? 0 : 1].click())
+  await settle()
+}
+
+describe('saving on the way out', () => {
+  it.each(['back', 'another document'])(
+    'does not leave what was typed while it was written (%s)',
+    async (how) => {
+      const app = await start()
+      type('TYPED')
+      if (how === 'back') await press('editor-back-btn')
+      else await app.receive()
+      const go = app.device.holdWriting()
+      await answerWith('save')
+      type('TYPED MORE')
+      await go()
+      expect(app.device.files.session).toBe('TYPED')
+      expect(byId('editor-header')!.textContent).toContain('session.hwpx')
+      expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('dirty')
+      await press('editor-back-btn')
+      await answerWith('save')
+      expect(app.device.files.session).toBe('TYPED MORE')
+      expect(byId('editor-header')).toBeNull()
+    },
+  )
+
+  it('leaves when nothing was typed meanwhile', async () => {
+    const { device } = await start()
+    type('TYPED')
+    await press('editor-back-btn')
+    await answerWith('save')
+    expect(device.files.session).toBe('TYPED')
+    expect(byId('editor-header')).toBeNull()
+  })
+})
+
+describe('a save that ends after another document was opened', () => {
+  /** The page editor tells of a change by itself. */
+  const tell = async () => {
+    act(() => {
+      div
+        .querySelector<HTMLIFrameElement>('.mobile-hwp-frame-host iframe')!
+        .contentWindow!.dispatchEvent(new CustomEvent('ieum:dirty-changed', { detail: true }))
+    })
+    await settle()
+  }
+  const editOther = async () => {
+    await press('home-file-row-open-recent:r2')
+    expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+    await press('editor-mode-toggle')
+    type('EDITED OTHER')
+    await tell()
+    expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('dirty')
+  }
+  const expectOther = async (device: Awaited<ReturnType<typeof start>>['device']) => {
+    expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+    expect(mode()).toBe('edit')
+    expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('dirty')
+    await press('editor-save-btn')
+    expect(device.files.other).toBe('EDITED OTHER')
+  }
+
+  it.each(['Save', 'Save As', 'Done'])('leaves that one as it is (%s)', async (how) => {
+    const { device } = await start()
+    type('TYPED')
+    await tell()
+    const go = device.holdWriting()
+    if (how === 'Done') await press('editor-mode-toggle')
+    else if (how === 'Save') await press('editor-save-btn')
+    else {
+      await press('editor-more-btn')
+      const item = [...document.querySelectorAll<HTMLElement>('button')].find((el) =>
+        /^save as/i.test(el.textContent?.trim() ?? ''),
+      )
+      await act(async () => item!.click())
+      await settle()
+    }
+    expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('saving')
+    await press('editor-back-btn')
+    await answerWith('discard')
+    await editOther()
+    await go()
+    await expectOther(device)
   })
 })
 
