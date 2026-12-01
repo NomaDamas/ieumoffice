@@ -64,6 +64,8 @@ async function start() {
     /** Holds back a command. */
     hold: {} as Record<string, Promise<void> | undefined>,
     failing: new Set<string>(),
+    /** Another app sends the other document. */
+    incoming: false,
   }
   let untitled = 0
   const session = {
@@ -106,8 +108,13 @@ async function start() {
         case 'mobile_hwp_backup_list':
         case 'mobile_hwp_new_tabs':
           return answer([])
-        case 'mobile_consume_pending_open_intent':
+        case 'mobile_home_take_incoming':
           return answer(null)
+        case 'mobile_consume_pending_open_intent': {
+          const arrived = device.incoming
+          device.incoming = false
+          return answer(arrived ? other : null)
+        }
         case 'mobile_open_recent_doc':
           return answer(args.id === 'r2' ? other : session)
         case 'mobile_create_untitled_session':
@@ -519,6 +526,25 @@ describe('opening a lost document again', () => {
     await go()
     expect(asking()).toBeNull()
     await expectOther(device)
+  })
+
+  it('leaves alone the document that arrived while it was asked about the lost one', async () => {
+    const device = await start()
+    await openFile()
+    await type('EDITED')
+    await copyNow()
+    await press('editor-back-btn')
+    expect(asking()).not.toBeNull()
+    await lose()
+    device.incoming = true
+    act(() => void window.dispatchEvent(new Event('ieum:incoming-document')))
+    await settle()
+    expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+    await discardChanges()
+    expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+    await type('EDITED OTHER')
+    await expectOther(device)
+    expect(device.copies.get('key')).toBe('EDITED')
   })
 
   it('is dropped when the app went home meanwhile', async () => {

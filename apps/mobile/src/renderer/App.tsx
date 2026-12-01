@@ -592,13 +592,15 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     [client, refreshHomeData],
   )
 
-  /** `opening`: only while that one is still the open document. */
   const handleBackFromEditor = useCallback(
-    async (opening?: number) => {
+    async (opening = openedDocRef.current?.seq) => {
+      // what is asked and waited for on the way may end after another document was opened
+      const stillOpen = () =>
+        openedDocRef.current?.seq === opening && openSeqRef.current === opening
       await settleLost()
-      if (opening !== undefined && openSeqRef.current !== opening) return
+      if (!stillOpen()) return
       const closingSessionId = sessionControllerRef.current!.getActive()?.session.sessionId ?? null
-      const outcome = await sessionControllerRef.current!.closeActive()
+      const outcome = await sessionControllerRef.current!.closeActive(stillOpen)
       if (outcome.switched) {
         if (closingSessionId) {
           void discardMobileSession(client, closingSessionId).catch(() => {})

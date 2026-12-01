@@ -1224,11 +1224,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         callPlugin,
         async loadBytes(bytes) {
           const name = fileNameRef.current || 'document.hwp'
-          const ed = await askEditor(async (editor) => {
+          await askEditor(async (editor) => {
             await editor.loadFile(bytes, name, { skipUnsavedGuard: true })
-            return editor
+            await editor.commands.execute('view:zoom-fit-width').catch(() => {})
           })
-          await ed.commands.execute('view:zoom-fit-width').catch(() => {})
           noteFit()
         },
       }),

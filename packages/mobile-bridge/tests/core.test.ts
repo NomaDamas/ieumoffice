@@ -103,6 +103,32 @@ describe('MobileSessionController unsaved switch guard', () => {
     expect(memory.getDocKey()).toBeNull()
   })
 
+  it('does not let go of the document that became active while closing another one', async () => {
+    const answers: Array<(choice: 'discard') => void> = []
+    const discarded: string[] = []
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: () => new Promise((resolve) => answers.push(resolve)),
+      saveCurrentDocument: async () => true,
+      discardRecovery: async (docKey) => void discarded.push(docKey),
+    })
+    const first = makeSession({ sessionId: 's1', docKey: 'doc-a' })
+    const second = makeSession({ sessionId: 's2', docKey: 'doc-b' })
+    await controller.switchTo(async () => ({ session: first }))
+    controller.markDirty(true)
+    const closing = controller.closeActive()
+    const switching = controller.switchTo(async () => ({ session: second }))
+    answers[1]('discard')
+    await switching
+    answers[0]('discard')
+    expect((await closing).switched).toBe(false)
+    expect(controller.getActive()?.session.sessionId).toBe('s2')
+    // nor does the answer throw away the recovery copy of that one
+    expect(discarded).toEqual(['doc-a'])
+    // and the last word right before it is let go is the caller's
+    expect((await controller.closeActive(() => false)).switched).toBe(false)
+    expect(controller.getActive()?.session.sessionId).toBe('s2')
+  })
+
   it('aborts switch if save fails during dirty transition', async () => {
     const controller = createMobileSessionController({
       confirmUnsavedSwitch: async () => 'save',

@@ -15,6 +15,8 @@ const studios = vi.hoisted(() => ({
   all: [] as Array<{ frame: HTMLIFrameElement; holds: string | null }>,
   /** Runs while the studio exports. */
   duringExport: null as (() => void) | null,
+  /** What the studio does when it is given a command. */
+  command: null as (() => Promise<void>) | null,
   /** The studio does not answer an export. */
   silent: false,
   /** What the studio answers when asked whether the document is protected. */
@@ -40,7 +42,7 @@ vi.mock('@rhwp/editor', () => ({
       element: frame,
       chrome: { set: async () => {} },
       commands: {
-        execute: async () => {},
+        execute: async () => studios.command?.(),
         context: async () => studios.context?.() ?? { passwordProtected: false },
       },
       plugins: { load: async () => {}, invoke: async () => null },
@@ -63,6 +65,10 @@ vi.mock('../src/renderer/editors/rhwpEngine', () => ({
 }))
 
 import type { EditorDocument } from '../src/renderer/editors/editorKind'
+import {
+  HwpMobileEditor,
+  type HwpMobileEditorHandle,
+} from '../src/renderer/editors/HwpMobileEditor'
 import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 
@@ -236,6 +242,7 @@ afterEach(() => {
   host.remove()
   studios.all.length = 0
   studios.duringExport = null
+  studios.command = null
   studios.silent = false
   studios.context = null
   studios.beforeLoad = null
@@ -378,6 +385,39 @@ describe('a page editor whose frame loaded anew', () => {
     reload()
     await settle()
     expect(it.doc.lost!()).toBe(false)
+  })
+})
+
+describe('loading bytes into a page editor', () => {
+  it('does not wait for a fit to the width that is never answered', async () => {
+    const handle: { current: HwpMobileEditorHandle | null } = { current: null }
+    act(() =>
+      root.render(
+        <MobileLocaleProvider lang="en">
+          <HwpMobileEditor
+            ref={handle}
+            fileName="sample.hwpx"
+            documentBytes={new TextEncoder().encode('DISK')}
+            mode="edit"
+            lang="en"
+            theme="light"
+            onDirty={() => {}}
+          />
+        </MobileLocaleProvider>,
+      ),
+    )
+    await settle()
+    studios.command = () => new Promise(() => {})
+    const loading = handle.current!.loadBytes(new TextEncoder().encode('FLOW')).then(
+      () => 'loaded',
+      () => 'lost',
+    )
+    await settle()
+    expect(last().holds).toBe('FLOW')
+    reload()
+    await settle()
+    const waited = new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 200))
+    expect(await Promise.race([loading, waited])).toBe('lost')
   })
 })
 
