@@ -7,7 +7,7 @@
  * text: after a smaller line spacing or paragraph gap the rows stayed tall and empty, the file
  * was saved at that height, and opening it again stretched the rows to it. A floating table whose
  * rows are drawn taller than its cells ask for (a stale table height) could not be made shorter
- * either: setting every cell to 1 mm changed nothing on the screen, and touching a width or a
+ * either, and opened with the empty space Hangul does not draw: setting every cell to 1 mm changed nothing on the screen, and touching a width or a
  * margin along with it wrote the stale height back (a report form, 2026-11-30).
  */
 import { readFileSync } from 'node:fs'
@@ -135,9 +135,9 @@ describe.each([
 describe('a floating table stored taller than its rows', () => {
   /**
    * A 3×1 table Hangul saved, its cells stored lower than their line of text, made to store
-   * 3600 HWPUNIT more than its rows need: opened again, the rows are stretched to it.
+   * `extra` HWPUNIT more than its rows need (5046).
    */
-  function stale(): { doc: HwpDocument; at: At; needed: number } {
+  function stale(extra: number): { doc: HwpDocument; at: At; needed: number } {
     const doc = new HwpDocument(
       readFileSync(join(__dirname, 'fixtures', 'generated-form-tables-hancom.hwpx')),
     )
@@ -145,14 +145,21 @@ describe('a floating table stored taller than its rows', () => {
     const needed = total(doc, at)
     doc.resizeTableCells(
       ...at,
-      JSON.stringify([0, 1, 2].map((cellIdx) => ({ cellIdx, heightDelta: 1200 }))),
+      JSON.stringify([0, 1, 2].map((cellIdx) => ({ cellIdx, heightDelta: extra / 3 }))),
     )
     return { doc: reopen(doc), at, needed }
   }
 
+  it('opens at its text when the stored height is far more than that, as Hangul draws it', () => {
+    const { doc, at, needed } = stale(3600)
+    expect(stored(doc, at)).toBeGreaterThan(needed + 3000)
+    near(total(doc, at), needed)
+    savesAsDrawn(doc, at)
+  })
+
   it('comes down to its text when every cell is made 1 mm, on the screen and in the file', () => {
-    const { doc, at, needed } = stale()
-    expect(total(doc, at)).toBeGreaterThan(needed + 3000)
+    const { doc, at, needed } = stale(300)
+    expect(total(doc, at)).toBeGreaterThan(needed + 200)
     for (let cell = 0; cell < 3; cell += 1) {
       doc.setCellProperties(...at, cell, JSON.stringify({ height: 283 }))
     }
@@ -161,7 +168,7 @@ describe('a floating table stored taller than its rows', () => {
   })
 
   it('also when a width changes along with the height', () => {
-    const { doc, at, needed } = stale()
+    const { doc, at, needed } = stale(300)
     for (let cell = 0; cell < 3; cell += 1) {
       const { width } = JSON.parse(doc.getCellProperties(...at, cell))
       doc.setCellProperties(...at, cell, JSON.stringify({ height: 283, width: width + 2 }))
@@ -171,7 +178,7 @@ describe('a floating table stored taller than its rows', () => {
   })
 
   it('keeps its height when a character is typed and deleted', () => {
-    const { doc, at } = stale()
+    const { doc, at } = stale(300)
     const opened = rows(doc, at)
     doc.insertTextInCell(...at, 1, 0, 0, 'x')
     doc.deleteTextInCell(...at, 1, 0, 0, 1)
