@@ -187,3 +187,5 @@
 | [0189](0189-mobile-v1-ai-relay-and-tools.md)                  | 모바일 1판 AI: PC 프로토콜과 Rust 봉인 중계, 키 없는 검색·모바일 공개 주소 판정, 즉시 적용 카드와 가리기 경계     | 2026-11-26 |
 | [0190](0190-skip-address-check-setting.md)                    | 처음 보는 주소를 묻지 않고 가져오는 설정을 둔다(기본은 묻기)                                                      | 2026-11-30 |
 | [0191](0191-hwp-save-check-compares-two-copies.md)            | `.hwp` 저장 검사의 쪽 수가 화면과 다르면 HWP·HWPX 두 사본을 견줘 저장한다                                         |
+| [0192](0192-mobile-v2-base-floating-row-and-test-app.md)      | 모바일 2판 바탕: 떠 있는 줄·숨김 규칙, 넓은 창 폭, 지금 화면 우선, 2판 가지와 시험 앱(0182의 2·3번을 고침)        | 2026-12-01 |
+| [0193](0193-mobile-v2-track-owner-decisions.md)               | 모바일 2판 갈래: 스캔 ML Kit, PPT 노트의 좁은 엔진 수정, 엑셀 차트 보기 2단계, ChatGPT 바로 연결 제외             | 2026-12-01 |
