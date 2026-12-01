@@ -7,6 +7,8 @@
  *   scroll command and nothing else does in view mode, so that command is the
  *   reader's scrolling. Find, sheet switches and resizes move the view by
  *   other ways and only report where it is.
+ * - Another sheet starts shown. While find or another layer is open nothing on
+ *   screen changes, so a sheet it goes to starts shown once it has closed.
  * - Cells and headers have their own action, so no tap counts as blank.
  */
 import { IUniverInstanceService, UniverInstanceType } from '@univerjs/core'
@@ -16,6 +18,9 @@ import type { FloatingReporter } from '../../../ds'
 
 /** Univer's `SetScrollRelativeCommand`. */
 export const READER_SCROLL_COMMAND = 'sheet.command.set-scroll-relative'
+
+/** The layers that freeze the floating row. */
+const OPEN_LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"]'
 
 /** Where the scrolling part of the sheet is, in screen pixels. */
 export interface GridPlace {
@@ -75,6 +80,22 @@ export function installFloatingReports(
     reportPlace()
   }
 
+  let waiting: MutationObserver | null = null
+  const stopWaiting = () => {
+    waiting?.disconnect()
+    waiting = null
+  }
+  const restartOnceClear = () => {
+    if (document.querySelector(OPEN_LAYER)) {
+      if (waiting) return
+      waiting = new MutationObserver(restartOnceClear)
+      waiting.observe(document.body, { childList: true, subtree: true })
+      return
+    }
+    stopWaiting()
+    restart()
+  }
+
   let before: GridPlace | null = null
   const disposables = [
     api.addEvent(api.Event.BeforeCommandExecute, ({ id }) => {
@@ -88,8 +109,8 @@ export function installFloatingReports(
       if (from && now) reporter.scrolled({ delta: now.fromStart - from.fromStart, ...now })
     }),
     api.addEvent(api.Event.Scroll, reportPlace),
-    api.addEvent(api.Event.ActiveSheetChanged, restart),
-    api.addEvent(api.Event.WorkbookCreated, restart),
+    api.addEvent(api.Event.ActiveSheetChanged, restartOnceClear),
+    api.addEvent(api.Event.WorkbookCreated, restartOnceClear),
   ]
 
   const onTouchStart = (event: TouchEvent) => {
@@ -107,6 +128,7 @@ export function installFloatingReports(
 
   restart()
   return () => {
+    stopWaiting()
     for (const disposable of disposables) disposable.dispose()
     element.removeEventListener('touchstart', onTouchStart, passive)
     element.removeEventListener('touchend', onTouchEnd, passive)

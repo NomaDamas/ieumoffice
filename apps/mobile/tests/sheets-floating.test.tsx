@@ -214,6 +214,61 @@ describe('moves that are not the reader pushing', () => {
   })
 })
 
+describe('a find that goes to another sheet', () => {
+  const openFind = () => {
+    const find = document.createElement('div')
+    find.setAttribute('role', 'dialog')
+    document.body.appendChild(find)
+    return find
+  }
+  const close = async (find: Element) => {
+    await act(async () => find.remove())
+  }
+
+  it('leaves what is hidden alone, and starts the sheet shown once find has closed', async () => {
+    const grid = fakeGrid()
+    draw(grid)
+    on(() => grid.push(400))
+    const find = openFind()
+    on(() => {
+      grid.emit(grid.Event.ActiveSheetChanged)
+      grid.jump(5000)
+    })
+    expect(row()).toBe('hidden')
+    on(() => grid.emit(grid.Event.ActiveSheetChanged))
+    expect(row()).toBe('hidden')
+    await close(find)
+    expect(row()).toBe('shown')
+    on(() => grid.push(400))
+    expect(row()).toBe('hidden')
+  })
+
+  it('leaves what is shown alone', async () => {
+    const grid = fakeGrid()
+    draw(grid)
+    const find = openFind()
+    on(() => {
+      grid.emit(grid.Event.ActiveSheetChanged)
+      grid.jump(5000)
+    })
+    expect(row()).toBe('shown')
+    await close(find)
+    expect(row()).toBe('shown')
+  })
+
+  it('waits for nothing after the grid has left', async () => {
+    const grid = fakeGrid()
+    const reporter = { scrolled: vi.fn(), zooming: vi.fn(), reset: vi.fn() }
+    const stop = installFloatingReports(grid, reporter as never, grid.place)
+    const find = openFind()
+    grid.emit(grid.Event.ActiveSheetChanged)
+    stop()
+    reporter.reset.mockClear()
+    await close(find)
+    expect(reporter.reset).not.toHaveBeenCalled()
+  })
+})
+
 describe('two fingers', () => {
   it('hide it while they zoom, without taking the touch from the grid', () => {
     const grid = fakeGrid()
