@@ -8,7 +8,11 @@
  * first.
  */
 
-/** If the IME never reports the end, the command still runs after this (ms). */
+/**
+ * If the IME never reports the end, the command still runs after this (ms). The composition goes on:
+ * its text is not in the editor. It is over without a report only this long after its input lost
+ * the focus by itself (which ends it in every engine), or when its input is gone.
+ */
 export const COMPOSITION_END_WAIT_MS = 400
 
 export interface CompositionTracker {
@@ -24,7 +28,10 @@ export interface CompositionTracker {
 }
 
 export function createCompositionTracker(doc: Document = document): CompositionTracker {
-  let composing = false
+  /** What is being composed in. */
+  let composing: Node | null = null
+  let refocusing = false
+  let lost: ReturnType<typeof setTimeout> | null = null
   let pending: ((ended: boolean) => void)[] = []
   let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -35,44 +42,58 @@ export function createCompositionTracker(doc: Document = document): CompositionT
     pending = []
     for (const action of actions) action(ended)
   }
-  const onStart = () => {
-    composing = true
+  const setComposing = (target: Node | null) => {
+    if (lost) clearTimeout(lost)
+    lost = null
+    composing = target
+  }
+  const isComposing = () => {
+    if (composing && !composing.isConnected) setComposing(null)
+    return composing !== null
+  }
+  const onStart = (event: Event) => setComposing(event.target as Node)
+  const onBlur = (event: Event) => {
+    if (refocusing || lost || event.target !== composing) return
+    // the report may come after the blur
+    lost = setTimeout(() => setComposing(null), COMPOSITION_END_WAIT_MS)
   }
   const onEnd = () => {
-    composing = false
+    setComposing(null)
     // Let the editor take the committed text first (its own compositionend).
     if (pending.length > 0) queueMicrotask(() => flush(true))
   }
   doc.addEventListener('compositionstart', onStart, true)
   doc.addEventListener('compositionend', onEnd, true)
+  doc.addEventListener('blur', onBlur, true)
 
   return {
     get composing() {
-      return composing
+      return isComposing()
     },
     afterComposition(action) {
-      if (!composing) {
+      if (!isComposing()) {
         action(true)
         return
       }
       pending.push(action)
       if (timer) return
-      timer = setTimeout(() => {
-        composing = false
-        flush(false)
-      }, COMPOSITION_END_WAIT_MS)
+      timer = setTimeout(() => flush(false), COMPOSITION_END_WAIT_MS)
       const input = doc.activeElement
       if (input instanceof HTMLElement) {
+        refocusing = true
         input.blur()
         input.focus({ preventScroll: true })
+        refocusing = false
       }
     },
     dispose() {
       if (timer) clearTimeout(timer)
       timer = null
       pending = []
+      setComposing(null)
       doc.removeEventListener('compositionstart', onStart, true)
       doc.removeEventListener('compositionend', onEnd, true)
+      doc.removeEventListener('blur', onBlur, true)
     },
   }
 }
