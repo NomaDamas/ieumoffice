@@ -20,6 +20,7 @@ import { pcUniverSync } from './pcGridModules'
 import { installEditJournal } from '../journal/editJournal'
 import { installEditReveal } from './editReveal'
 import { installGestureLayer } from './gestureLayer'
+import { installProtectionGuard, type ProtectionGuard } from './protectionGuard'
 import { installViewModeGuard } from './viewModeGuard'
 import { holdKeyboardDuringLoad, installKeyboardOnlyWhileEditing } from './keyboardHold'
 import type { HeaderAxis } from './headerMenu'
@@ -84,6 +85,8 @@ export interface MobileGrid {
   readonly lazyWorkbookRef: { current: LazyWorkbookState | null }
   /** Holds the edits while a save runs. */
   readonly edits: EditHold
+  /** What a protected sheet refuses. */
+  readonly protection: Pick<ProtectionGuard, 'refusal'>
   load(file: WorkbookFile): Promise<void>
   setViewMode(view: boolean): void
   /** Re-measure after the element moved or the viewport changed size. */
@@ -143,6 +146,12 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       options.onHeaderLongPress?.(axis, index, wasSelected),
   })
   const disposeReveal = installEditReveal(runtime, element)
+  const notice = (message: string) => options.onNotice?.(message)
+  const protection = installProtectionGuard(runtime, {
+    getState: () => lazyWorkbookRef.current,
+    isViewMode: () => viewMode,
+    notify: notice,
+  })
   const beforeEdit = api.addEvent(api.Event.BeforeSheetEditStart, (params) => {
     // Univer reads two quick presses as a double click even when the first
     // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
@@ -178,6 +187,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     runtime,
     lazyWorkbookRef,
     edits,
+    protection,
     async load(file) {
       quietFocus?.end()
       const quiet = holdKeyboardDuringLoad(element, () => cellEditing)
@@ -207,6 +217,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       composition.dispose()
       keyboard.dispose()
       beforeEdit.dispose()
+      protection.dispose()
       viewGuard.dispose()
       gestures.dispose()
       disposeReveal()

@@ -64,6 +64,7 @@ import {
   type LazyWorkbookState,
   type UniverRuntime,
 } from '../../../../../../sheets/src/renderer/univer-state'
+import type { ProtectionGuard } from '../grid/protectionGuard'
 import { withAiUndoPass } from '../grid/viewModeGuard'
 import {
   pcAggregateRange,
@@ -83,11 +84,13 @@ import {
   SHEETS_EDIT_TOOLS,
   phoneUnavailableOpsError,
 } from './phoneLimits'
+import { protectedPlanRefusal } from './protectedPlan'
 
 /** The grid the agent works on (`MobileGrid` carries more; this is what the AI reads). */
 export interface SheetsAgentGrid {
   readonly runtime: UniverRuntime
   readonly lazyWorkbookRef: { current: LazyWorkbookState | null }
+  readonly protection?: Pick<ProtectionGuard, 'refusal'>
 }
 
 export interface MobileSheetsAgentOptions {
@@ -291,6 +294,8 @@ export function createMobileSheetsAgent(
             stillMatches = false
           }
           if (stillMatches) {
+            const refused = grid.protection && protectedPlanRefusal(stored.plan, grid.protection)
+            if (typeof refused === 'string') return { ok: false, reason: refused }
             onVerified()
             return null
           }
