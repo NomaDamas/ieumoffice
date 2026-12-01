@@ -305,6 +305,24 @@ describe('settings over the page editor', () => {
     expect(device.files.session).toBe('TYPED')
   })
 
+  it('keeps it when the device is turned meanwhile', async () => {
+    const { device } = await start()
+    type('TYPED')
+    await openBackups()
+    for (const width of [1024, 390]) {
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true })
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+        window.dispatchEvent(new Event('orientationchange'))
+      })
+      await settle()
+    }
+    await leaveSettings()
+    expect(studio.started).toBe(1)
+    await press('editor-mode-toggle')
+    expect(device.files.session).toBe('TYPED')
+  })
+
   it('keeps it when the settings are opened from the AI panel', async () => {
     const { device } = await start({ ai: true })
     type('TYPED')

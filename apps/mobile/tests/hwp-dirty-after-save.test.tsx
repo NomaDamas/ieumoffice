@@ -1075,6 +1075,34 @@ describe('going to the reading view', () => {
     expect(inReadingView()).toBe(true)
   })
 
+  it('shows nothing of a page editor whose frame loads anew meanwhile', async () => {
+    const app = await open()
+    type('ONE')
+    await poll()
+    const { held, go } = hold()
+    studio.exporting = held
+    await app.toReadingView()
+    const frame = studio.frame!
+    const spare = document.createElement('iframe')
+    document.body.appendChild(spare)
+    Object.defineProperty(frame, 'contentDocument', {
+      value: spare.contentDocument,
+      configurable: true,
+    })
+    Object.defineProperty(frame, 'contentWindow', {
+      value: spare.contentWindow,
+      configurable: true,
+    })
+    act(() => void frame.dispatchEvent(new Event('load')))
+    expect(app.doc.lost!()).toBe(true)
+    await go()
+    expect(inReadingView()).toBe(false)
+    await app.save()
+    expect(app.saves).toEqual([false])
+    expect(app.files).toEqual([])
+    spare.remove()
+  })
+
   it('lets go when the document is closed', async () => {
     const app = await open()
     type('ONE')
