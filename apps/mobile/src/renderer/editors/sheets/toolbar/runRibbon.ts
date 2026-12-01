@@ -49,6 +49,9 @@ export interface ToolbarCommandDeps {
   readonly setPendingEdits: (count: number) => void
   /** Sort or filter needs the whole workbook first (the desktop's dialog). */
   readonly onFullLoadPrompt: (prompt: FullLoadPrompt) => void
+  /** A save runs: nothing is edited (grid/editHold.ts). Some commands do not go through the grid. */
+  readonly held?: () => boolean
+  readonly onHeld?: () => void
 }
 
 export interface ToolbarCommands {
@@ -192,6 +195,10 @@ export function createToolbarCommands(deps: ToolbarCommandDeps): ToolbarCommands
 
   return {
     run(command) {
+      if (deps.held?.()) {
+        deps.onHeld?.()
+        return
+      }
       // App.tsx handleRibbonCommand: the calculation commands it runs itself.
       if (command === 'calculate-now' || command === 'calculate-sheet') {
         if (command === 'calculate-now') calculateNow(runtime)

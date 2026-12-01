@@ -8,6 +8,7 @@
  * A workbook opened with a password runs AI like any other document
  * (owner's decision): nothing here looks at `opened.unlocked`.
  */
+import type { AgentSkill } from '@genoffice/agent-core'
 import { wrapSkillWithViewEditGate } from '@genoffice/mobile-bridge/view-edit-gate'
 import { translateMobile } from '../../../i18n'
 import type { EditorAiContext, EditorAiRun } from '../../editorKind'
@@ -32,7 +33,18 @@ export const createSheetsAiRun: SheetsAiRunFactory | undefined = async (context,
     },
   })
   await agent.begin()
-  const skill = wrapSkillWithViewEditGate(agent.skill, {
+  // a save and the edits of a tool do not cut into each other
+  const inTurn: AgentSkill = {
+    ...agent.skill,
+    get systemPrompt() {
+      return agent.skill.systemPrompt
+    },
+    executeTool: (call, signal) =>
+      agent.editTools.has(call.name)
+        ? live.edits.run(async () => agent.skill.executeTool(call, signal))
+        : agent.skill.executeTool(call, signal),
+  }
+  const skill = wrapSkillWithViewEditGate(inTurn, {
     isMutatingTool: (name) => agent.editTools.has(name),
     getMode: () => ai.getMode(),
     getCapabilities: () => ai.getCapabilities(),
@@ -48,27 +60,29 @@ export const createSheetsAiRun: SheetsAiRunFactory | undefined = async (context,
           summary: translateMobile(lang, 'aiChangedPlaces', { count: changed.places }),
           undo: () => {
             ai.setUndo(null)
-            void changed.undo().then(
-              (outcome) => {
-                if (outcome === 'reverted') return
-                host.showToast({
-                  message: translateMobile(
-                    lang,
-                    outcome === 'refused'
-                      ? 'sheetsAiUndoRefused'
-                      : outcome === 'partial'
-                        ? 'sheetsAiUndoPartial'
-                        : 'sheetsAiUndoExpired',
-                  ),
-                  tone: 'error',
-                })
-              },
-              () =>
-                host.showToast({
-                  message: translateMobile(lang, 'sheetsAiUndoPartial'),
-                  tone: 'error',
-                }),
-            )
+            void live.edits
+              .run(() => changed.undo())
+              .then(
+                (outcome) => {
+                  if (outcome === 'reverted') return
+                  host.showToast({
+                    message: translateMobile(
+                      lang,
+                      outcome === 'refused'
+                        ? 'sheetsAiUndoRefused'
+                        : outcome === 'partial'
+                          ? 'sheetsAiUndoPartial'
+                          : 'sheetsAiUndoExpired',
+                    ),
+                    tone: 'error',
+                  })
+                },
+                () =>
+                  host.showToast({
+                    message: translateMobile(lang, 'sheetsAiUndoPartial'),
+                    tone: 'error',
+                  }),
+              )
           },
         })
       })
