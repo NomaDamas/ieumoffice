@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { Spinner } from './Progress'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -20,6 +20,9 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   readonly busyLabel?: string
   /** Fill the row (for StickyActions and sheet action rows). */
   readonly wide?: boolean
+  /** Toggle button: true or false sets aria-pressed; leave out for a plain action. */
+  readonly pressed?: boolean
+  readonly ref?: Ref<HTMLButtonElement>
   readonly children: ReactNode
 }
 
@@ -30,6 +33,7 @@ export function Button({
   busy = false,
   busyLabel,
   wide = false,
+  pressed,
   disabled,
   className,
   children,
@@ -49,6 +53,7 @@ export function Button({
       disabled={disabled}
       aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
+      aria-pressed={pressed}
       onClick={busy ? undefined : onClick}
       {...rest}
     >

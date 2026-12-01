@@ -111,6 +111,18 @@ describe('the state machine', () => {
       expect(seen(run([short, zooming]))).toBe('shown')
     })
 
+    it('room that is only kept free for the row is nothing to scroll to', () => {
+      const ends = (fromEnd: number): FloatingHideEvent => ({
+        type: 'metrics',
+        fromStart: 0,
+        fromEnd,
+        endRoom: 72,
+      })
+      expect(seen(run([ends(72), selecting]))).toBe('shown')
+      expect(seen(run([ends(72), zooming]))).toBe('shown')
+      expect(seen(run([ends(74), selecting]))).toBe('hidden')
+    })
+
     it('but a view that reports no scrolling at all still hides for a gesture', () => {
       expect(seen(run([zooming]))).toBe('hidden')
     })
@@ -569,6 +581,27 @@ describe('a document surface', () => {
     size(scroller(), 600, 600)
     act(() => reporter.refresh())
     expect(visibility).toBe('shown')
+  })
+
+  it('a document that only scrolls into the room for the row is short, unless it measures itself', () => {
+    const inRow = (options: FloatingSurfaceOptions, key: string) => {
+      draw(options, {}, <span className="ds-floating-row-track" />, key)
+      host.classList.add('ds-floating-row')
+      vi.spyOn(
+        host.querySelector('.ds-floating-row-track')!,
+        'getBoundingClientRect',
+      ).mockReturnValue({ height: 72 } as DOMRect)
+      size(scroller(), 600, 670)
+      act(() => reporter.refresh())
+      act(() => reporter.selecting(true))
+    }
+    inRow({ selection: 'reported' }, 'own-room')
+    expect(visibility).toBe('shown')
+    size(scroller(), 600, 700)
+    act(() => reporter.refresh())
+    expect(visibility).toBe('hidden')
+    inRow({ selection: 'reported', progress: () => ({ offset: 0, max: 70 }) }, 'measured')
+    expect(visibility).toBe('hidden')
   })
 
   it('an inner box counts only when asked', () => {

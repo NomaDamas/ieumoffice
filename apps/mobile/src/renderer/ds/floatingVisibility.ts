@@ -32,6 +32,8 @@ interface Edges {
   /** Pixels already scrolled, and pixels left to scroll. */
   readonly fromStart: number
   readonly fromEnd: number
+  /** How much of that is only the room kept free for the floating row. */
+  readonly endRoom?: number
 }
 
 export type FloatingHideEvent =
@@ -88,7 +90,7 @@ const shown = (state: FloatingHideState): FloatingHideState =>
   state.scrolledAway || state.travel !== 0 ? { ...state, scrolledAway: false, travel: 0 } : state
 
 function atEdge(state: FloatingHideState, edges: Edges): FloatingHideState {
-  const scrollable = edges.fromStart + edges.fromEnd > 1
+  const scrollable = edges.fromStart + edges.fromEnd > (edges.endRoom ?? 0) + 1
   const next = state.scrollable === scrollable ? state : { ...state, scrollable }
   const edge = FLOATING_TUNING.edgePx
   return edges.fromStart <= edge || edges.fromEnd <= edge ? shown(next) : next

@@ -92,21 +92,61 @@ export interface EditBarProps {
   readonly leading?: ReactNode
   /** Sit above the on-screen keyboard (`--m-kb`). */
   readonly aboveKeyboard?: boolean
+  /** 'top': under the header, with its line below (wide windows). */
+  readonly edge?: 'bottom' | 'top'
   readonly testId?: string
 }
 
-/** Editing bar at the bottom of the screen (or above the keyboard). */
+export interface ActionTile {
+  readonly id: string
+  readonly label: string
+  readonly icon?: ReactNode
+  readonly onPress: () => void
+  readonly pressed?: boolean
+  readonly expanded?: boolean
+  readonly disabled?: boolean
+  readonly testId?: string
+}
+
+/** Icon-over-name tiles of the format and insert sheets; a press keeps the text focus. */
+export function ActionTiles({ items }: { readonly items: readonly ActionTile[] }) {
+  return (
+    <div className="ds-action-tiles" onPointerDown={keepTextFocus}>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className="ds-action-tile"
+          aria-pressed={item.pressed}
+          aria-expanded={item.expanded}
+          disabled={item.disabled}
+          onClick={item.onPress}
+          data-testid={item.testId}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Editing bar at the bottom of the screen (or above the keyboard), or under the header. */
 export function EditBar({
   label,
   items,
   trailing,
   leading,
   aboveKeyboard = false,
+  edge = 'bottom',
   testId,
 }: EditBarProps) {
+  const classes = ['ds-edit-bar']
+  if (aboveKeyboard) classes.push('ds-edit-bar-above-keyboard')
+  if (edge === 'top') classes.push('ds-edit-bar-top')
   return (
     <div
-      className={aboveKeyboard ? 'ds-edit-bar ds-edit-bar-above-keyboard' : 'ds-edit-bar'}
+      className={classes.join(' ')}
       role="toolbar"
       aria-label={label}
       onPointerDownCapture={keepTextFocus}
