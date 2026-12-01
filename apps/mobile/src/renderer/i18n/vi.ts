@@ -119,6 +119,9 @@ export const vi = {
   hwpProtectedShareError: 'Tài liệu HWP được bảo vệ chỉ có thể chia sẻ bản gốc.',
   hwpVerifyFailedPrompt: 'Xác minh lưu HWP thất bại. Hãy lưu dưới dạng HWPX.',
   hwpBackupFailedError: 'Sao lưu trước khi ghi đè thất bại; đã hủy lưu để bảo vệ tệp gốc.',
+  hwpLostNotice:
+    'Trình chỉnh sửa đã khởi động lại nên không thể sửa hoặc lưu tài liệu này ở đây nữa. Vui lòng mở lại. Nếu có bản khôi phục cho các thay đổi chưa lưu, bạn có thể khôi phục ở màn hình chính.',
+  hwpLostReopen: 'Mở lại',
   imageTooLargeError: 'Kích thước ảnh vượt quá giới hạn 5 MiB.',
   imageUnsupportedTypeError: 'Chỉ hỗ trợ ảnh PNG, JPG, GIF và WebP.',
   aiTitle: 'Trợ lý AI',

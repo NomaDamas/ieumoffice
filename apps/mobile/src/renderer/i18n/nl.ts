@@ -126,6 +126,9 @@ export const nl = {
     'Beveiligde HWP-documenten kunnen alleen als ongewijzigd origineel worden gedeeld.',
   hwpVerifyFailedPrompt: 'HWP-verificatie mislukt. Sla op als HWPX.',
   hwpBackupFailedError: 'Back-up vóór overschrijven mislukt; opslaan afgebroken.',
+  hwpLostNotice:
+    'De editor is opnieuw gestart; dit document kan hier niet meer worden bewerkt of opgeslagen. Open het opnieuw. Is er een herstelkopie van niet-opgeslagen wijzigingen, dan kunt u die op het startscherm herstellen.',
+  hwpLostReopen: 'Opnieuw openen',
   imageTooLargeError: 'Afbeelding overschrijdt de limiet van 5 MiB.',
   imageUnsupportedTypeError: 'Alleen PNG-, JPG-, GIF- en WebP-afbeeldingen worden ondersteund.',
   aiTitle: 'AI-assistent',

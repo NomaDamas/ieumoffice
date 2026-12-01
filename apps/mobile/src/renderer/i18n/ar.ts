@@ -118,6 +118,9 @@ export const ar = {
   hwpProtectedShareError: 'لا يمكن مشاركة مستندات HWP المحمية إلا بنسختها الأصلية.',
   hwpVerifyFailedPrompt: 'فشل التحقق من حفظ HWP. احفظ الملف بصيغة HWPX.',
   hwpBackupFailedError: 'فشل النسخ الاحتياطي قبل الاستبدال؛ تم إيقاف الحفظ لحماية الملف الأصلي.',
+  hwpLostNotice:
+    'أُعيد تشغيل المحرر، ولم يعد بالإمكان تعديل هذا المستند أو حفظه هنا. يُرجى فتحه من جديد. إذا وُجدت نسخة استرداد للتغييرات غير المحفوظة فيمكنك استعادتها من الشاشة الرئيسية.',
+  hwpLostReopen: 'فتح من جديد',
   imageTooLargeError: 'يتجاوز حجم الصورة الحد المسموح به (5 MiB).',
   imageUnsupportedTypeError: 'يُدعم فقط صور PNG وJPG وGIF وWebP.',
   aiTitle: 'مساعد الذكاء الاصطناعي',

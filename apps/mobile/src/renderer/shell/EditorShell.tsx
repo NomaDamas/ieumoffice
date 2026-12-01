@@ -164,6 +164,8 @@ export interface EditorShellProps {
   readonly canEdit: boolean
   readonly aiEnabled: boolean
   readonly noticeBanner?: string | null
+  /** In place of the button that dismisses the notice. */
+  readonly noticeAction?: ReactNode
   readonly onDismissNotice?: () => void
   readonly quickActions: readonly EditorQuickActionItem[]
   /** An editor with its own toolbar can opt out of the shell's edit toolbars. */
@@ -301,6 +303,7 @@ export function EditorShell({
   canEdit,
   aiEnabled,
   noticeBanner,
+  noticeAction,
   onDismissNotice,
   quickActions,
   showDefaultEditToolbar = true,
@@ -771,13 +774,14 @@ export function EditorShell({
         <InlineNotice
           message={noticeBanner}
           action={
-            onDismissNotice && (
+            noticeAction ??
+            (onDismissNotice && (
               <IconButton
                 label={t('cancel')}
                 icon={<IconClose size={iconPx('m')} />}
                 onClick={onDismissNotice}
               />
-            )
+            ))
           }
           testId="editor-notice-banner"
         />

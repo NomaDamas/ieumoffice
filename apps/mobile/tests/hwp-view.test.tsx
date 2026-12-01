@@ -64,6 +64,8 @@ vi.mock('../src/renderer/editors/flowEditing', () => ({
   createFlowEditor: () => ({ setEditable: () => {}, dispose: () => {} }),
 }))
 
+import { FloatingVisibilityProvider } from '../src/renderer/ds'
+import { HwpMobileEditor } from '../src/renderer/editors/HwpMobileEditor'
 import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
 import {
   readStudioPlace,
@@ -121,6 +123,7 @@ describe('looks at the page editor', () => {
   })
 })
 
+const BYTES = new Uint8Array([1])
 let host: HTMLDivElement
 let root: Root
 let now = 1_000_000
@@ -145,6 +148,8 @@ function layout(el: Element, sizes: Record<string, number>) {
     configurable: true,
   })
 }
+
+const onDone = vi.fn()
 
 async function draw(
   options: { mode?: 'view' | 'edit'; width?: number; flow?: boolean; key?: string } = {},
@@ -194,8 +199,8 @@ async function draw(
               aiPanelContent: null,
               onBack: noop,
               onEnterEdit: noop,
-              onDone: noop,
-              onExitEdit: noop,
+              onDone: () => onDone(),
+              onExitEdit: () => onDone(),
               onSave: noop,
               onShare: noop,
               onOpenBackups: noop,
@@ -641,7 +646,30 @@ describe('HWP view mode', () => {
   })
 
   it('takes hold of the page editor again when its document loads anew, once', async () => {
-    await draw()
+    // an owner that mounts another page editor does so after this (hwp-frame-lost.test.tsx)
+    act(() =>
+      root.render(
+        <FloatingVisibilityProvider
+          wide={false}
+          editing={false}
+          screenReader={false}
+          hardwareKeyboard={false}
+          aiBusy={false}
+        >
+          {() => (
+            <HwpMobileEditor
+              fileName="sample.hwpx"
+              documentBytes={BYTES}
+              mode="view"
+              lang="en"
+              theme="light"
+              onDirty={() => {}}
+            />
+          )}
+        </FloatingVisibilityProvider>,
+      ),
+    )
+    await settle()
     const iframe = studio.frame!
     const load = () => act(() => void iframe.dispatchEvent(new Event('load')))
     const other = () => {
@@ -702,6 +730,300 @@ describe('HWP view mode', () => {
     root = createRoot(host)
     second.spare.remove()
     third.spare.remove()
+  })
+})
+
+describe('where editing starts', () => {
+  const word = {
+    version: 1,
+    adjustable: true,
+    canEditRange: true,
+    start: { x: 100, top: 100, bottom: 112 },
+    end: { x: 160, top: 100, bottom: 112 },
+  }
+  const asked = () =>
+    studio.invoke.mock.calls
+      .filter(([, method]) => method !== 'pageCount' && method !== 'printPageSizes')
+      .map(([, method, args]) => {
+        const request = args[0] as { action?: string } | undefined
+        return request?.action ? { ...request } : { method, ...request }
+      })
+  const answer = (moved = word as typeof word | null, first = word as typeof word | null) =>
+    studio.invoke.mockImplementation(async (_plugin, method, args) => {
+      const action = (args[0] as { action?: string } | undefined)?.action
+      if (method === 'selection')
+        return { ok: true, segments: [{ sec: 1, para: 2, offset: 7, length: 4, text: 'word' }] }
+      return action === 'begin' ? first : action === 'move' ? moved : null
+    })
+  const press = async (x: number, y: number) => {
+    const init = { bubbles: true, cancelable: true, clientX: x, clientY: y }
+    act(() => {
+      for (const type of ['pointerdown', 'pointerup', 'mousemove', 'mousedown', 'mouseup', 'click'])
+        canvas().dispatchEvent(new MouseEvent(type, init))
+    })
+    await act(() => new Promise((r) => setTimeout(r, 80)))
+  }
+  const edit = async (render: (at: 'view' | 'edit') => void) => {
+    studio.invoke.mockClear()
+    act(() => byId('editor-mode-toggle')!.click())
+    render('edit')
+    await act(() => new Promise((r) => setTimeout(r, 120)))
+  }
+  const plain = studio.invoke.getMockImplementation()!
+  afterEach(() => void studio.invoke.mockImplementation(plain))
+
+  it('is the character that was tapped last while reading', async () => {
+    const { render } = await draw()
+    answer({ ...word, version: 2, end: { ...word.end, x: 131 } })
+    await press(130, 105)
+    expect(asked()).toEqual([])
+    await edit(render)
+    expect(asked()).toEqual([
+      { action: 'begin', x: 130, y: 105 },
+      { action: 'move', edge: 'end', x: 130, y: 105 },
+      { action: 'clear' },
+    ])
+    // once
+    render('view')
+    await edit(render)
+    expect(asked()).toEqual([])
+  })
+
+  it('is before a word tapped at its first character', async () => {
+    const { render } = await draw()
+    answer(word)
+    await press(102, 105)
+    await edit(render)
+    expect(asked().slice(2)).toEqual([
+      { method: 'selection' },
+      { action: 'clear' },
+      { method: 'reveal', sec: 1, para: 2, offset: 7, length: 0 },
+    ])
+  })
+
+  it('is after a word tapped at its last character', async () => {
+    const { render } = await draw()
+    answer(word)
+    await press(159, 105)
+    await edit(render)
+    expect(asked().slice(2)).toEqual([{ action: 'clear' }])
+  })
+
+  it.each([
+    ['not on a word (a field, a header, an empty place)', null],
+    ['on a place the page editor moved', { ...word, start: { x: 100, top: 300, bottom: 312 } }],
+  ])('is left alone %s', async (_name, first) => {
+    const { render } = await draw()
+    answer(word, first as typeof word | null)
+    await press(130, 105)
+    await edit(render)
+    expect(asked().filter((r) => 'action' in r && r.action === 'move')).toEqual([])
+    expect(asked().some((r) => 'method' in r && r.method === 'reveal')).toBe(false)
+  })
+
+  it('is left alone on a link, an object and a table border', async () => {
+    const { render } = await draw()
+    answer()
+    overLink(true)
+    await press(130, 105)
+    overLink(false)
+    await edit(render)
+    expect(asked()).toEqual([])
+    for (const cursor of ['pointer', 'col-resize', 'row-resize']) {
+      render('view')
+      // the page editor answers in a later frame
+      const late = () => requestAnimationFrame(() => (surface().style.cursor = cursor))
+      surface().addEventListener('mousemove', late)
+      await press(130, 105)
+      surface().removeEventListener('mousemove', late)
+      surface().style.cursor = ''
+      await edit(render)
+      expect(asked()).toEqual([])
+    }
+  })
+
+  it('is left alone after a scroll, a zoom, a selection, a drag or another window', async () => {
+    const { render } = await draw()
+    answer()
+    const after = async (change: () => void | Promise<void>) => {
+      render('view')
+      surface().scrollTop = 0
+      await setZoom(50)
+      await press(130, 105)
+      await change()
+      await edit(render)
+      // (a selection of its own is let go)
+      expect(asked().filter((r) => 'action' in r && r.action !== 'clear')).toEqual([])
+    }
+    await after(() => void (surface().scrollTop = 200))
+    await after(() => setZoom(80))
+    await after(async () => {
+      // a long press selects
+      const init = { bubbles: true, clientX: 130, clientY: 105, pointerType: 'touch' }
+      const down = new MouseEvent('pointerdown', init)
+      Object.defineProperty(down, 'pointerType', { value: 'touch' })
+      act(() => void canvas().dispatchEvent(down))
+      await act(() => new Promise((r) => setTimeout(r, 520)))
+    })
+    await after(() => {
+      const at = (type: string, x: number) =>
+        new MouseEvent(type, { bubbles: true, clientX: x, clientY: 105 })
+      canvas().dispatchEvent(at('mousedown', 130))
+      canvas().dispatchEvent(at('mouseup', 190))
+    })
+    await after(() => layout(surface(), { clientWidth: 500 }))
+    layout(surface(), { clientWidth: 440 })
+  })
+
+  it.each(
+    (['begin', 'move', 'selection', 'clear'] as const).flatMap((step) =>
+      (
+        [
+          ['pointerdown', 'page'],
+          ['keydown', 'page'],
+          ['beforeinput', 'page'],
+          ['compositionstart', 'page'],
+          ['pointerdown', 'app'],
+          ['keydown', 'app'],
+        ] as const
+      ).map(([type, where]) => [step, type, where] as const),
+    ),
+  )('is let go when, during %s, there is a %s in the %s', async (step, type, where) => {
+    const { render } = await draw()
+    answer(word)
+    const usual = studio.invoke.getMockImplementation()!
+    let go = () => {}
+    const held = new Promise<void>((resolve) => {
+      go = resolve
+    })
+    studio.invoke.mockImplementation(async (plugin, method, args) => {
+      const action = (args[0] as { action?: string } | undefined)?.action
+      if ((action ?? method) === step) await held
+      return usual(plugin, method, args)
+    })
+    await press(102, 105)
+    await edit(render)
+    const name = (r: ReturnType<typeof asked>[number]) =>
+      'action' in r ? r.action : (r as { method: unknown }).method
+    expect(asked().map(name).at(-1)).toBe(step)
+    const before = asked().length
+    act(() => {
+      const target = where === 'page' ? canvas() : document.body
+      target.dispatchEvent(new Event(type, { bubbles: true }))
+    })
+    await act(async () => {})
+    // its own selection, in front of what the press or key asks for
+    expect(asked().slice(before).map(name)).toEqual(['clear'])
+    await act(async () => {
+      go()
+      await new Promise((r) => setTimeout(r, 60))
+    })
+    expect(asked().slice(before).map(name)).toEqual(['clear'])
+    // and it does not go on listening
+    act(() => void canvas().dispatchEvent(new Event(type, { bubbles: true })))
+    await act(async () => {})
+    expect(asked()).toHaveLength(before + 1)
+  })
+
+  it('is left alone when the reader taps in the page first, or the AI starts editing', async () => {
+    const { render } = await draw()
+    answer()
+    await press(130, 105)
+    act(() => byId('editor-mode-toggle')!.click())
+    studio.invoke.mockClear()
+    render('edit')
+    act(() => void canvas().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    await act(() => new Promise((r) => setTimeout(r, 120)))
+    expect(asked()).toEqual([])
+    render('view')
+    await press(130, 105)
+    studio.invoke.mockClear()
+    render('edit') // not by the button
+    await act(() => new Promise((r) => setTimeout(r, 120)))
+    expect(asked()).toEqual([])
+  })
+})
+
+describe('studio dialogs when editing ends', () => {
+  const add = (html: string) => {
+    const holder = studioDoc().createElement('div')
+    holder.innerHTML = html
+    const el = holder.firstElementChild as HTMLElement
+    studioDoc().body.appendChild(el)
+    return el
+  }
+  /** A studio dialog: closing it is cancelling it. */
+  const dialog = (name: string, log: string[], inner = '') => {
+    const el = add(
+      `<div class="${name}"><div class="dialog-wrap"><button class="dialog-close"></button>${inner}` +
+        '<button class="dialog-btn dialog-btn-primary"></button></div></div>',
+    )
+    el.querySelector('.dialog-close')!.addEventListener('click', () => {
+      log.push(`cancel ${name} ${studioDoc().querySelectorAll('.modal-overlay').length}`)
+      el.remove()
+    })
+    el.querySelector('.dialog-btn-primary')!.addEventListener('click', () => log.push('confirm'))
+    return el
+  }
+
+  /** Done asks the page editor for unreported changes first, and then leaves. */
+  const pressDone = async () => {
+    act(() => byId('editor-mode-toggle')!.click())
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+  }
+
+  it('are cancelled, the topmost first, before anything is saved', async () => {
+    const log: string[] = []
+    onDone.mockImplementation(() => log.push('done'))
+    await draw({ mode: 'edit' })
+    dialog('modal-overlay', log)
+    dialog('modal-overlay', log)
+    dialog('find-dialog', log)
+    dialog('compare-dialog', log)
+    await pressDone()
+    expect(log).toEqual([
+      'cancel modal-overlay 2',
+      'cancel modal-overlay 1',
+      'cancel compare-dialog 0',
+      'cancel find-dialog 0',
+      'done',
+    ])
+    onDone.mockReset()
+  })
+
+  it('that only know the Escape key get it', async () => {
+    const log: string[] = []
+    onDone.mockImplementation(() => log.push('done'))
+    await draw({ mode: 'edit' })
+    const menu = add('<div class="context-menu"></div>')
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      log.push('escape')
+      menu.remove()
+    }
+    studioDoc().addEventListener('keydown', onKey, true)
+    await pressDone()
+    expect(log).toEqual(['escape', 'done'])
+    onDone.mockReset()
+  })
+
+  it('that do not go away do not keep the app waiting', async () => {
+    const log: string[] = []
+    onDone.mockImplementation(() => log.push('done'))
+    await draw({ mode: 'edit' })
+    add('<div class="modal-overlay"></div>')
+    await pressDone()
+    expect(log).toEqual(['done'])
+    onDone.mockReset()
+  })
+
+  it('are closed as well when edit mode ends without the button', async () => {
+    const log: string[] = []
+    const { render } = await draw({ mode: 'edit' })
+    dialog('modal-overlay', log)
+    render('view')
+    expect(log).toEqual(['cancel modal-overlay 1'])
   })
 })
 

@@ -120,6 +120,9 @@ export const ja = {
   hwpProtectedShareError: '保護された HWP 文書は元のファイルのままのみ共有できます。',
   hwpVerifyFailedPrompt: 'HWP の保存検証に失敗しました。HWPX で保存してください。',
   hwpBackupFailedError: '上書き前バックアップに失敗したため保存を中止しました。',
+  hwpLostNotice:
+    '編集画面が再起動したため、この文書はこれ以上編集・保存できません。開き直してください。保存していない変更は、復元用コピーがあればホーム画面で復元できます。',
+  hwpLostReopen: '開き直す',
   imageTooLargeError: '画像サイズが 5 MiB の上限を超えています。',
   imageUnsupportedTypeError: 'PNG・JPG・GIF・WebP 画像のみ対応しています。',
   aiTitle: 'AI アシスタント',

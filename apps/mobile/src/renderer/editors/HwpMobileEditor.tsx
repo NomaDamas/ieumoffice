@@ -25,7 +25,7 @@ import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
-import type { PageSelectionRequest } from './hwpPageSelectionModel'
+import type { PageSelectionLayout, PageSelectionRequest } from './hwpPageSelectionModel'
 import {
   overStudioLink,
   readStudioPlace,
@@ -83,10 +83,22 @@ export interface HwpMobileEditorHandle {
   readonly getSavePort: () => MobileHwpEditorPort
   readonly runAction: (action: HwpQuickAction) => void
   readonly fitToWidth: () => void
+  /** The edit button was pressed: editing starts where the page was tapped last. */
+  readonly startEditAtTap: () => void
+  /** Cancels what the page editor has open over the document (dialogs, menus). */
+  readonly closeDialogs: () => void
   /** The page on screen as it lies in the document (0-based); null when it cannot be told. */
   readonly pageOnScreen: () => Promise<number | null>
   /** Scrolls to the top of a page (0-based); false when its place cannot be told. */
   readonly scrollToPage: (pageIndex: number) => Promise<boolean>
+  /** The bytes of a save are about to be made: what changes from here on is not in them. */
+  readonly beginSave: () => Promise<void>
+  /**
+   * Reports a change the page editor has not been asked about yet, also when it does not tell.
+   * In view mode it waits for the question asked when editing ended; null when there is none.
+   * Never rejects.
+   */
+  readonly settleDirty: () => Promise<void> | null
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -107,6 +119,11 @@ export interface HwpMobileEditorProps {
   readonly onDirty: () => void
   readonly onReady?: () => void
   readonly onError?: (message: string) => void
+  /**
+   * The frame loaded another document, so the page editor is empty: what it holds is not the
+   * open document any more and nothing of it is handed out. The owner mounts a new one.
+   */
+  readonly onFrameLost?: () => void
   /** The page number and count the page editor shows; null while there are none. */
   readonly onPlaceChange?: (place: StudioPlace | null) => void
   /** Whether the zoom is (nearly) the one that fits the width. */
@@ -116,6 +133,9 @@ export interface HwpMobileEditorProps {
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
 const PASSWORD_FLAG = 'passwordProtected'
 const STUDIO_DIRTY_EVENT = 'ieum:dirty'
+/** What the app's studio plugin sends (DIRTY_EVENT in apps/hwp/studio-plugin/agent-plugin.mjs). */
+const PLUGIN_DIRTY_EVENT = 'ieum:dirty-changed'
+const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
 const DIRTY_POLL_MS = 2000
@@ -364,6 +384,20 @@ function scrollByKey(doc: Document, event: KeyboardEvent): boolean {
   return true
 }
 
+interface StudioView {
+  readonly top: number
+  readonly left: number
+  readonly width: number
+  readonly zoom: number
+}
+type StudioTap = StudioView & { readonly x: number; readonly y: number }
+
+/** How the pages lie in the view now. */
+function studioView(doc: Document, surface: HTMLElement): StudioView {
+  const { scrollTop: top, scrollLeft: left, clientWidth: width } = surface
+  return { top, left, width, zoom: readStudioZoom(doc) }
+}
+
 /** A press that moved farther than this follows no link (the studio's own distance). */
 const LINK_PRESS_PX = 3
 
@@ -377,6 +411,8 @@ const LINK_PRESS_PX = 3
 function attachStudioReadOnlyGuard(
   editor: RhwpEditor,
   isInteractive: () => boolean,
+  /** The page was tapped while it is only viewed; null: pressed in another way. */
+  onTap: (at: { x: number; y: number } | null) => void,
 ): (() => void) | null {
   try {
     const doc = editor.element?.contentDocument
@@ -420,25 +456,32 @@ function attachStudioReadOnlyGuard(
       'drop',
     ] as const
 
-    let linkPress: { x: number; y: number } | null = null
+    let press: { x: number; y: number; link: boolean } | null = null
     let replaying = false
     // No preventDefault: the press still works the scroll bar.
     const blockPress = (event: MouseEvent) => {
       if (replaying) return
-      linkPress = null
+      press = null
       if (isInteractive()) return
       event.stopImmediatePropagation()
       const { target, clientX: x, clientY: y } = event
-      if (event.button === 0 && target && studioLinkAt(doc, target, x, y)) linkPress = { x, y }
+      if (event.button === 0 && target) press = { x, y, link: studioLinkAt(doc, target, x, y) }
     }
     // The studio follows a link on the release of a press it saw, so it sees the press of a
     // link only now, with nothing left to drag.
-    const replayLinkPress = (event: MouseEvent) => {
-      const press = linkPress
-      linkPress = null
+    const onRelease = (event: MouseEvent) => {
+      const began = press
+      press = null
       const { target, clientX, clientY } = event
-      if (!press || isInteractive() || !target) return
-      if (Math.hypot(clientX - press.x, clientY - press.y) > LINK_PRESS_PX) return
+      if (isInteractive()) return
+      onTap(null)
+      if (!began || !target) return
+      if (Math.hypot(clientX - began.x, clientY - began.y) > LINK_PRESS_PX) return
+      if (!began.link) {
+        const page = (target as Element).closest?.('#scroll-content')
+        if (page) onTap({ x: clientX, y: clientY })
+        return
+      }
       if (!studioLinkAt(doc, target, clientX, clientY)) return
       replaying = true
       try {
@@ -462,7 +505,7 @@ function attachStudioReadOnlyGuard(
     for (const name of inputEvents) view.addEventListener(name, blockInput, true)
     view.addEventListener('keydown', blockKey, true)
     view.addEventListener('mousedown', blockPress, true)
-    view.addEventListener('mouseup', replayLinkPress, true)
+    view.addEventListener('mouseup', onRelease, true)
     view.addEventListener('pointerdown', blockPointer, true)
 
     let observer: MutationObserver | null = null
@@ -481,11 +524,91 @@ function attachStudioReadOnlyGuard(
       for (const name of inputEvents) view.removeEventListener(name, blockInput, true)
       view.removeEventListener('keydown', blockKey, true)
       view.removeEventListener('mousedown', blockPress, true)
-      view.removeEventListener('mouseup', replayLinkPress, true)
+      view.removeEventListener('mouseup', onRelease, true)
       view.removeEventListener('pointerdown', blockPointer, true)
     }
   } catch {
     return null
+  }
+}
+
+const NOT_READY = 'HWP editor is not ready.'
+
+/** One document on its way into a page editor. */
+interface DocumentLoad {
+  /** Settles when the document is in the page editor. */
+  readonly ready: Promise<RhwpEditor>
+  readonly resolve: (editor: RhwpEditor) => void
+  readonly reject: (error: Error) => void
+  /** The frame's document the page editor runs in. */
+  frame: Document | null
+  /** The frame loaded another document. */
+  lost: boolean
+  /** Rejects when no answer about this document can come any more. */
+  readonly gone: Promise<never>
+}
+
+function createDocumentLoad(): DocumentLoad {
+  let resolve: DocumentLoad['resolve'] = () => {}
+  let reject: DocumentLoad['reject'] = () => {}
+  const ready = new Promise<RhwpEditor>((done, fail) => {
+    resolve = done
+    reject = fail
+  })
+  let leave: DocumentLoad['reject'] = () => {}
+  const gone = new Promise<never>((_done, fail) => {
+    leave = fail
+  })
+  ready.catch(() => {})
+  gone.catch(() => {})
+  return {
+    ready,
+    resolve,
+    reject: (error) => {
+      reject(error)
+      leave(error)
+    },
+    frame: null,
+    lost: false,
+    gone,
+  }
+}
+
+/** What makes a caret that is still on its way to the last tap out of date. */
+const CARET_STOPS = ['pointerdown', 'mousedown', 'keydown', 'beforeinput', 'compositionstart']
+
+/** Dialogs, then what floats: the studio's own names. The button of a dialog cancels it. */
+const STUDIO_LAYERS = [
+  '.modal-overlay',
+  '.compare-inspector-window',
+  '.compare-dialog',
+  '.find-dialog',
+  '.cp-overlay',
+  '.context-menu',
+]
+
+/** Cancels every dialog and menu of the studio, the topmost first. Never confirms one. */
+function closeStudioDialogs(editor: RhwpEditor | null): void {
+  try {
+    const doc = editor?.element?.contentDocument
+    if (!doc) return
+    for (const layer of STUDIO_LAYERS) {
+      for (;;) {
+        const open = doc.querySelectorAll(layer)
+        const top = open[open.length - 1]
+        if (!top) break
+        const close = top.querySelector<HTMLElement>('.dialog-close')
+        if (close) close.click()
+        else {
+          const escape = { key: 'Escape', bubbles: true, cancelable: true }
+          top.dispatchEvent(new KeyboardEvent('keydown', escape))
+        }
+        // it stays: leave it, the view mode guard keeps its presses away
+        if (doc.querySelectorAll(layer).length >= open.length) break
+      }
+    }
+  } catch {
+    // Ignore cross-origin restrictions in non-same-origin test harnesses.
   }
 }
 
@@ -527,6 +650,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onDirty,
       onReady,
       onError,
+      onFrameLost,
       onPlaceChange,
       onFitChange,
     },
@@ -561,25 +685,122 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         .catch(() => {})
     }, [floating, noteFit])
 
-    const callPlugin = useCallback(
-      async (method: string, ...args: unknown[]) => {
-        const ed = editorRef.current
-        if (!ed) throw new Error('HWP editor is not ready.')
-        if (method === 'reveal') floating.programScroll()
-        if (pluginLoadedRef.current?.editor !== ed) {
-          const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
-          pluginLoadedRef.current = entry
-          entry.ready.catch(() => {
-            if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
-          })
+    const loadRef = useRef<DocumentLoad | null>(null)
+    const onFrameLostRef = useRef(onFrameLost)
+    onFrameLostRef.current = onFrameLost
+    const loseFrame = useCallback((load: DocumentLoad) => {
+      if (load.lost) return
+      load.lost = true
+      load.reject(new Error(NOT_READY))
+      if (loadRef.current === load) onFrameLostRef.current?.()
+    }, [])
+    /**
+     * Asks the page editor once the document is in it, and hands out only an answer about that
+     * document: before, and after its frame loaded anew, the page editor holds an empty one.
+     */
+    const askEditor = useCallback(
+      async <T,>(ask: (ed: RhwpEditor) => Promise<T>): Promise<T> => {
+        const load = loadRef.current
+        if (!load) throw new Error(NOT_READY)
+        const ed = await load.ready
+        const check = () => {
+          if (loadRef.current !== load) throw new Error(NOT_READY)
+          if (ed.element?.contentDocument !== load.frame) loseFrame(load)
+          if (load.lost) throw new Error(NOT_READY)
         }
-        await pluginLoadedRef.current.ready
-        return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+        check()
+        // a frame that is gone never answers
+        const answer = await Promise.race([ask(ed), load.gone])
+        check()
+        return answer
       },
-      [floating],
+      [loseFrame],
     )
+
+    const callPlugin = useCallback(
+      (method: string, ...args: unknown[]) =>
+        askEditor(async (ed) => {
+          if (method === 'reveal') floating.programScroll()
+          if (pluginLoadedRef.current?.editor !== ed) {
+            const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+            pluginLoadedRef.current = entry
+            entry.ready.catch(() => {
+              if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+            })
+          }
+          await pluginLoadedRef.current.ready
+          return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+        }),
+      [askEditor, floating],
+    )
+    /** Where the page was tapped last in view mode, as the page was then. */
+    const tapRef = useRef<StudioTap | null>(null)
+    const startAtTapRef = useRef(false)
     const selectionCommand = useCallback(
-      (request: PageSelectionRequest) => callPlugin('mobileTextSelection', request),
+      (request: PageSelectionRequest) => {
+        if (request.action === 'begin') tapRef.current = null
+        return callPlugin('mobileTextSelection', request)
+      },
+      [callPlugin],
+    )
+    const noteTap = useCallback((at: { x: number; y: number } | null) => {
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      const tap = at && doc && surface ? { ...at, ...studioView(doc, surface) } : null
+      tapRef.current = tap
+      if (!tap || !surface) return
+      // Over an object or a table border the page editor shows so a frame later.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (surface.style.cursor !== '' && tapRef.current === tap) tapRef.current = null
+        }),
+      )
+    }, [])
+    /**
+     * Puts the caret where the page was tapped, without a press (which may set a field or pick
+     * an object): the word there is selected as by a long press, and let go at the character.
+     */
+    const caretToTap = useCallback(
+      async (tap: StudioTap, stopped: () => boolean) => {
+        const doc = editorRef.current?.element?.contentDocument
+        const surface = doc?.getElementById('scroll-container')
+        if (!doc || !surface) return
+        const now = studioView(doc, surface)
+        const { x } = tap
+        const y = tap.y + tap.top - now.top
+        if (now.zoom !== tap.zoom || now.left !== tap.left) return
+        if (y < 0 || y > surface.getBoundingClientRect().top + surface.clientHeight) return
+        const ask = (request: PageSelectionRequest) =>
+          callPlugin('mobileTextSelection', request) as Promise<PageSelectionLayout | null>
+        if (stopped()) return
+        const word = await ask({ action: 'begin', x, y })
+        if (!word || stopped()) return
+        const onLine = y >= word.start.top - 2 && y <= word.end.bottom + 2
+        const moved = onLine && !stopped() && (await ask({ action: 'move', edge: 'end', x, y }))
+        // Nothing moves when the character is the first or past the last one.
+        const first =
+          moved &&
+          !stopped() &&
+          moved.end.x === word.end.x &&
+          Math.abs(x - word.start.x) < Math.abs(x - word.end.x)
+        const picked = first
+          ? ((await callPlugin('selection')) as {
+              segments?: ReadonlyArray<{
+                sec: number
+                para: number
+                path?: unknown
+                offset: number
+              }>
+            } | null)
+          : null
+        // whatever was done meanwhile has a selection of its own
+        if (stopped()) return
+        await ask({ action: 'clear' })
+        const at = picked?.segments?.[0]
+        if (!at || stopped()) return
+        const { sec, para, path, offset } = at
+        await callPlugin('reveal', { sec, para, ...(path ? { path } : {}), offset, length: 0 })
+      },
       [callPlugin],
     )
 
@@ -601,9 +822,78 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     wideRef.current = isTablet
     const fileNameRef = useRef(fileName)
     fileNameRef.current = fileName
+    /** A change was reported that no save has taken since. */
+    const reportedRef = useRef(false)
+    /** Counts the times the page editor was told to start afresh: older answers are void. */
+    const cleanRef = useRef(0)
+    /** The document is in the page editor: there can be changes. */
+    const loadedRef = useRef(false)
+    const reportDirty = useCallback(() => {
+      if (reportedRef.current) return
+      reportedRef.current = true
+      onDirtyRef.current()
+    }, [])
+    /** Reports a change; false when the answer does not count any more (a save began meanwhile). */
+    const askDirty = useCallback(async (): Promise<boolean> => {
+      const ed = editorRef.current
+      const load = loadRef.current
+      if (!ed || !loadedRef.current || !load || load.lost) return true
+      const clean = cleanRef.current
+      const ctx = (await ed.commands.context()) as Record<string, unknown>
+      if (loadRef.current !== load || load.lost) return true
+      if (cleanRef.current !== clean) return false
+      if (ctx.isDirty === true || ctx.modified === true) reportDirty()
+      return true
+    }, [reportDirty])
+    const checkDirty = useCallback(async () => {
+      const ed = editorRef.current
+      if (!ed || reportedRef.current) return
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const asked = (async () => (await askDirty()) || (await askDirty()))()
+      const known = await Promise.race([
+        asked.catch(() => false),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), DIRTY_ANSWER_MS)
+        }),
+      ])
+      clearTimeout(timer)
+      // not known is taken for changed: a save too many loses nothing
+      if (!known && editorRef.current === ed) reportDirty()
+    }, [askDirty, reportDirty])
+    /** The page editor keeps no change as unsaved from now on; whether it did until now. */
+    const startClean = useCallback(
+      async (savedName?: string): Promise<boolean> => {
+        const answer = (await askEditor((ed) => ed.notifySaved(savedName))) as
+          { wasDirty?: boolean } | undefined
+        cleanRef.current += 1
+        reportedRef.current = false
+        return answer?.wasDirty === true
+      },
+      [askEditor],
+    )
+
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
     const interactiveEditRef = useRef(interactiveEdit)
     interactiveEditRef.current = interactiveEdit
+
+    /** The question asked when editing ended, until it is answered. */
+    const leftDirtyRef = useRef<Promise<void> | null>(null)
+    // At once, not after the paint: the next Back is not to come first.
+    useLayoutEffect(() => {
+      if (!interactiveEdit) return
+      return () => {
+        // it is not asked any more: what was typed last may not be known
+        const asked = checkDirty()
+        leftDirtyRef.current = asked
+        void asked.then(() => {
+          if (leftDirtyRef.current === asked) leftDirtyRef.current = null
+        })
+      }
+    }, [interactiveEdit, checkDirty])
+    const settleDirty = useCallback(
+      () => (interactiveEditRef.current ? checkDirty() : leftDirtyRef.current),
+      [checkDirty],
+    )
 
     const nativeSystemDark = useNativeSystemDark()
     const effectiveTheme = resolveMobileTheme(theme, nativeSystemDark)
@@ -626,6 +916,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
     useEffect(() => {
       if (editorRef.current) {
+        if (!interactiveEdit) closeStudioDialogs(editorRef.current)
         syncStudioEditLock(editorRef.current, interactiveEdit)
       }
     }, [interactiveEdit])
@@ -638,20 +929,20 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let disposeReadOnlyGuard: (() => void) | null = null
       let boundDoc: Document | null = null
       let loadedFrame: HTMLIFrameElement | null = null
-      let lastReportedDirty = false
+      reportedRef.current = false
+      loadedRef.current = false
+      cleanRef.current += 1
       const container = containerRef.current
       if (!container) return
       setLoading(true)
       setSelectionFrame(null)
       fitRef.current = null
+      const load = createDocumentLoad()
+      loadRef.current = load
 
       const onFrameDirty = (event: Event) => {
-        if (!interactiveEditRef.current) return
-        const isDirty = (event as CustomEvent<unknown>).detail === true
-        if (isDirty && !lastReportedDirty) {
-          lastReportedDirty = true
-          onDirtyRef.current()
-        }
+        if (!interactiveEditRef.current || load.lost) return
+        if ((event as CustomEvent<unknown>).detail === true) reportDirty()
       }
 
       /** What the app puts into the frame's document, in place of what it put into an older one. */
@@ -659,19 +950,29 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         disposeReadOnlyGuard?.()
         disposePinch?.()
         boundDoc = editor.element?.contentDocument ?? null
+        load.frame ??= boundDoc
         applyMobileStudioCanvasStyle(editor)
         disposePinch = attachStudioPinchZoom(editor, floating.zooming)
-        disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
+        disposeReadOnlyGuard = attachStudioReadOnlyGuard(
+          editor,
+          () => interactiveEditRef.current,
+          noteTap,
+        )
+        tapRef.current = null
       }
       const listenDirty = (editor: RhwpEditor) => {
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
         frameWindow = editor.element?.contentWindow ?? null
         frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.addEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
       }
       const onFrameLoad = () => {
         const editor = editorRef.current
         const doc = editor?.element?.contentDocument
-        if (!editor || !doc || doc === boundDoc) return
+        if (!editor || doc === boundDoc) return
+        loseFrame(load)
+        if (!doc) return
         const listening = frameWindow !== null
         bindFrame(editor)
         if (listening) listenDirty(editor)
@@ -721,11 +1022,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
               skipUnsavedGuard: true,
             })
           }
-          if (cancelled) return
+          if (cancelled || load.lost) return
 
           // Fit the page cleanly to the narrow mobile viewport width after rulers hide.
           await editor.commands.execute('view:zoom-fit-width').catch(() => {})
-          if (cancelled) return
+          if (cancelled || load.lost) return
           noteFit()
 
           if (!interactiveEditRef.current) {
@@ -738,24 +1039,17 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           listenDirty(editor)
           dirtyPoll = setInterval(() => {
             if (!interactiveEditRef.current) return
-            void editor.commands
-              .context()
-              .then((ctx) => {
-                if (!interactiveEditRef.current) return
-                const record = ctx as Record<string, unknown>
-                if ((record.isDirty === true || record.modified === true) && !lastReportedDirty) {
-                  lastReportedDirty = true
-                  onDirtyRef.current()
-                }
-              })
-              .catch(() => {})
+            void askDirty().catch(() => {})
           }, DIRTY_POLL_MS)
 
+          loadedRef.current = true
           setLoading(false)
           setSelectionFrame(editor.element ?? null)
+          load.resolve(editor)
           onReadyRef.current?.()
         } catch (err) {
-          if (!cancelled) {
+          load.reject(new Error(NOT_READY))
+          if (!cancelled && !load.lost) {
             setLoading(false)
             onErrorRef.current?.(err instanceof Error ? err.message : String(err))
           }
@@ -764,6 +1058,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
       return () => {
         cancelled = true
+        load.reject(new Error(NOT_READY))
+        if (loadRef.current === load) loadRef.current = null
         loadedFrame?.removeEventListener('load', onFrameLoad)
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
@@ -771,6 +1067,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         disposePinch = null
         if (dirtyPoll) clearInterval(dirtyPoll)
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
         frameWindow = null
         pluginLoadedRef.current = null
         const current = editorRef.current
@@ -782,7 +1079,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang, floating, noteFit])
+    }, [documentBytes, lang, floating, loseFrame, noteFit, noteTap, askDirty, reportDirty])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -798,6 +1095,54 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       window.addEventListener('orientationchange', fitToWidth)
       return () => window.removeEventListener('orientationchange', fitToWidth)
     }, [fitToWidth])
+
+    useEffect(() => {
+      const tap = tapRef.current
+      tapRef.current = null
+      const wanted = startAtTapRef.current
+      startAtTapRef.current = false
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      if (!interactiveEdit || !wanted || !tap || !doc || !surface) return
+      // A place that was scrolled, zoomed or resized away is not the one that was tapped.
+      const now = studioView(doc, surface)
+      if (now.top !== tap.top || now.left !== tap.left || now.zoom !== tap.zoom) return
+      if (now.width !== tap.width) return
+      let stopped = false
+      let asked = false
+      const stop = () => {
+        if (stopped) return
+        stopped = true
+        // The word may still be selected. This comes before what the press or key asks for, and
+        // the page editor lets go only of the selection it made for the caret itself.
+        if (asked) void callPlugin('mobileTextSelection', { action: 'clear' }).catch(() => {})
+      }
+      const targets = [doc.defaultView, window]
+      for (const target of targets)
+        for (const name of CARET_STOPS) target?.addEventListener(name, stop, true)
+      const release = () => {
+        for (const target of targets)
+          for (const name of CARET_STOPS) target?.removeEventListener(name, stop, true)
+      }
+      // the edit bar has taken its place by then
+      const frame = requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (stopped) return
+          asked = true
+          void caretToTap(tap, () => stopped)
+            .catch(() => {})
+            .finally(() => {
+              asked = false
+              release()
+            })
+        }),
+      )
+      return () => {
+        stop()
+        cancelAnimationFrame(frame)
+        release()
+      }
+    }, [interactiveEdit, caretToTap, callPlugin])
 
     // What the floating row and the page pill follow in the page editor's frame.
     useEffect(() => {
@@ -884,38 +1229,32 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       ref,
       () => ({
         getSavePort(): MobileHwpEditorPort {
-          const requireEditor = (): RhwpEditor => {
-            const ed = editorRef.current
-            if (!ed) throw new Error('HWP editor is not ready.')
-            return ed
-          }
           return {
             async isPasswordProtected() {
-              const ed = requireEditor()
-              const ctx = (await ed.commands.context()) as Record<string, unknown>
+              const ctx = (await askEditor((ed) => ed.commands.context())) as Record<
+                string,
+                unknown
+              >
               const flag = ctx[PASSWORD_FLAG]
               return typeof flag === 'boolean' ? flag : true
             },
-            exportHwp: async () => requireEditor().exportHwp(),
-            exportHwpx: async () => requireEditor().exportHwpx(),
-            exportHwpVerify: async () => requireEditor().exportHwpVerify(),
+            exportHwp: () => askEditor((ed) => ed.exportHwp()),
+            exportHwpx: () => askEditor((ed) => ed.exportHwpx()),
+            exportHwpVerify: () => askEditor((ed) => ed.exportHwpVerify()),
             async measureTabs() {
               return []
             },
             async getPlainText() {
-              const ed = requireEditor()
-              const raw = ed as unknown as {
-                getText?: () => Promise<string>
-              }
-              if (typeof raw.getText === 'function') {
-                return raw.getText()
-              }
-              return ''
+              return askEditor(async (ed) => {
+                const raw = ed as unknown as {
+                  getText?: () => Promise<string>
+                }
+                return typeof raw.getText === 'function' ? raw.getText() : ''
+              })
             },
             async replaceText(find, replace) {
-              const ed = requireEditor()
               try {
-                await ed.commands.execute('edit:find-replace', { find, replace })
+                await askEditor((ed) => ed.commands.execute('edit:find-replace', { find, replace }))
                 onDirtyRef.current()
                 return true
               } catch {
@@ -923,20 +1262,24 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
               }
             },
             async notifySaved(savedName) {
-              const ed = requireEditor()
-              await ed.notifySaved(savedName)
+              // changed since the bytes of the save were made
+              if (await startClean(savedName)) reportDirty()
             },
           }
         },
         runAction(action) {
           const ed = editorRef.current
-          if (!ed) return
+          if (!ed || loadRef.current?.lost) return
           void ed.commands
             .execute(HWP_ACTION_COMMANDS[action])
             .then(() => onDirtyRef.current())
             .catch(() => {})
         },
         fitToWidth,
+        startEditAtTap: () => {
+          startAtTapRef.current = true
+        },
+        closeDialogs: () => closeStudioDialogs(editorRef.current),
         async pageOnScreen() {
           const pages = await measurePages()
           if (!pages) return null
@@ -951,18 +1294,32 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           pages.surface.scrollTop = top - pages.tops[0]
           return true
         },
+        async beginSave() {
+          // a change nobody had been told of: it stays unsaved when this save does not succeed
+          if (await startClean()) onDirtyRef.current()
+        },
+        settleDirty,
         callPlugin,
         async loadBytes(bytes) {
-          const ed = editorRef.current
-          if (!ed) throw new Error('HWP editor is not ready.')
-          await ed.loadFile(bytes, fileNameRef.current || 'document.hwp', {
-            skipUnsavedGuard: true,
+          const name = fileNameRef.current || 'document.hwp'
+          await askEditor(async (editor) => {
+            await editor.loadFile(bytes, name, { skipUnsavedGuard: true })
+            await editor.commands.execute('view:zoom-fit-width').catch(() => {})
           })
-          await ed.commands.execute('view:zoom-fit-width').catch(() => {})
           noteFit()
         },
       }),
-      [callPlugin, fitToWidth, floating, measurePages, noteFit],
+      [
+        askEditor,
+        callPlugin,
+        fitToWidth,
+        floating,
+        measurePages,
+        noteFit,
+        reportDirty,
+        settleDirty,
+        startClean,
+      ],
     )
 
     return (

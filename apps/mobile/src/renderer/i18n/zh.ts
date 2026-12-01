@@ -116,6 +116,9 @@ export const zh = {
   hwpProtectedShareError: '受密码保护或分发版 HWP 文档仅支持按原文件分享。',
   hwpVerifyFailedPrompt: 'HWP 保存校验失败，建议另存为 HWPX。',
   hwpBackupFailedError: '覆盖前备份失败，已中止保存以保护原文件。',
+  hwpLostNotice:
+    '编辑器已重新启动，此文档无法在这里继续编辑或保存。请重新打开。未保存的更改如有恢复副本，可在主屏幕恢复。',
+  hwpLostReopen: '重新打开',
   imageTooLargeError: '图片大小超过 5 MiB 限制。',
   imageUnsupportedTypeError: '仅支持 PNG、JPG、GIF 和 WebP 图片。',
   aiTitle: 'AI 助手',
