@@ -391,6 +391,8 @@ function startHwpDocument(
     let built = false
     try {
       const bytes = doc.session.format === 'hwpx' ? await port.exportHwpx() : await port.exportHwp()
+      // another holder has the view closed and will fill it
+      if (changingWhole || asked.changes !== changes) return false
       if (!input && flowRef.current) {
         // what is being composed there is taken for a change
         input = await flowRef.current.closeInput()
@@ -410,12 +412,13 @@ function startHwpDocument(
         return false
       }
       studioEditedRef.current = false
+      // the flow view is built anew and opens when it is there
+      input?.releaseOnLoad()
       kept.set({ flowBytes: bytes })
       built = true
     } catch {
       // Keep the last flow; the page view still shows the edits.
     } finally {
-      // the flow view that is built anew opens by itself
       if (!built) input?.release()
     }
     return built
@@ -675,20 +678,16 @@ function startHwpDocument(
     leavingInput = null
     const run = changeWithInputClosed(change).finally(() => {
       changingWhole = null
-      closedForChange = []
     })
     changingWhole = run
     return run
   }
-
-  let closedForChange: ClosedInput[] = []
 
   const changeWithInputClosed = async (change: (doc: WholeDocument) => void) => {
     const active = activeDocRef.current
     if (!active) throw new Error('no HWP document is open')
     const hwpx = active.session.format === 'hwpx'
     const closed: ClosedInput[] = []
-    closedForChange = closed
     let loaded = false
     try {
       // the page editor also under the flow view: the AI works in it
@@ -742,9 +741,10 @@ function startHwpDocument(
       studioEditedRef.current = false
       noteChange()
     } finally {
-      // the flow view is built anew from it and opens by itself
-      const stays = loaded && flowRef.current ? closed.slice(1) : closed
-      for (const input of stays) input.release()
+      // the flow view is built anew from it and opens when it is there
+      const building = loaded && flowRef.current ? closed.shift() : undefined
+      building?.releaseOnLoad()
+      for (const input of closed) input.release()
     }
   }
 
@@ -1549,8 +1549,8 @@ function startHwpDocument(
 
     dispose() {
       disposed = true
-      for (const input of closedForChange) input.release()
-      leavingInput?.release()
+      hwpEditorRef.current?.openInput()
+      flowRef.current?.openInput()
       leavingInput = null
       if (flowRefreshTimerRef.current) {
         clearTimeout(flowRefreshTimerRef.current)

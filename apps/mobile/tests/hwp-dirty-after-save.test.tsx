@@ -1461,6 +1461,45 @@ describe('a change to the whole document', () => {
     await go()
     await expect(ai.call!('replaceText')).resolves.toBeNull()
   })
+
+  it('keeps input closed when the reading view was to be built anew before', async () => {
+    const app = await beside()
+    const run = await app.startAi()
+    const { held, go: arrive } = hold()
+    studio.exporting = held
+    act(() => run.finish!())
+    await settle()
+    studio.exporting = null
+    const { go } = await applyPageNumbers()
+    expect(inFlow('LOST')).toBe(false)
+    const { opened } = flow
+    await arrive()
+    expect(inFlow('LOST')).toBe(false)
+    expect(flow.opened).toBe(opened)
+    const loading = hold()
+    studio.loading = loading.held
+    await go()
+    expect(inFlow('LOST')).toBe(false)
+    await loading.go()
+    await loaded()
+    expect(flow.text).toBe('DISK #')
+    expect(inFlow('TWO')).toBe(true)
+  })
+
+  it('keeps input closed when the reading view is ready again meanwhile', async () => {
+    const app = await beside()
+    const run = await app.startAi()
+    act(() => run.finish!())
+    await settle()
+    // built anew, its frame not yet loaded
+    const { go } = await applyPageNumbers()
+    await loaded()
+    expect(inFlow('LOST')).toBe(false)
+    await go()
+    await loaded()
+    expect(flow.text).toBe('DISK #')
+    expect(inFlow('TWO')).toBe(true)
+  })
 })
 
 describe('the reading view built anew from the page editor', () => {

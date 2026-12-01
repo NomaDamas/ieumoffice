@@ -39,6 +39,8 @@ export interface HwpFlowViewHandle {
   redo(): void
   /** Refuses input from now on, until it is released; null when a composition does not end. */
   closeInput(): Promise<ClosedInput | null>
+  /** Opens input, whoever closed it. */
+  openInput(): void
   /** True when the flow holds edits the page editor has not received yet. */
   hasPendingEdits(): boolean
   /** Exports the flow's document and marks it as handed over. */
@@ -122,6 +124,10 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   reservedRef.current = reservedPx
   const [inputGate] = useState(createInputGate)
   const detachGateRef = useRef<(() => void) | null>(null)
+  const bytesRef = useRef(bytes)
+  bytesRef.current = bytes
+  /** The bytes the frame is built from. */
+  const builtFromRef = useRef<Uint8Array | null>(null)
   const pendingRef = useRef(false)
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
@@ -159,6 +165,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         docRef.current = doc
         pendingRef.current = false
         setBody(buildFlowHtml(doc))
+        builtFromRef.current = bytes
       } catch (err) {
         if (!cancelled) onUnavailable?.(err instanceof Error ? err.message : String(err))
       }
@@ -177,7 +184,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     }
     // onUnavailable is a notification only; rebuilding on its identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bytes, inputGate, openDocument])
+  }, [bytes, openDocument])
 
   // The frame is rebuilt only when the document changes; zoom, bottom clearance, language,
   // and editing are applied in place so the edits, the reading position and the caret stay put.
@@ -231,6 +238,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     editorRef.current = null
     detachGateRef.current?.()
     detachGateRef.current = frameDoc.defaultView ? inputGate.attach(frameDoc.defaultView) : null
+    if (builtFromRef.current === bytesRef.current) inputGate.loaded()
     const doc = docRef.current
     if (!doc) return
     editorRef.current = createFlowEditor({
@@ -322,6 +330,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       undo: () => changeable()?.undo(),
       redo: () => changeable()?.redo(),
       closeInput: () => inputGate.close(),
+      openInput: () => inputGate.open(),
       hasPendingEdits: () => pendingRef.current,
       takeBytes(format) {
         const doc = docRef.current
