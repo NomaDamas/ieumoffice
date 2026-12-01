@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { PRODUCT_NAME } from '@genoffice/i18n'
 import {
   createMobileHwpApi,
@@ -340,6 +348,9 @@ function startHwpDocument(
 
   /** Counts the changes of the document, wherever they were made. */
   let changes = 0
+  let disposed = false
+  /** [Back] or [Done] waits for the page editor's answer. */
+  let leaving = false
   const noteChange = () => {
     changes += 1
     host.markDirty(true)
@@ -371,11 +382,18 @@ function startHwpDocument(
       targetFormat === 'hwpx' && session.name.toLowerCase().endsWith('.hwp')
         ? `${session.name.slice(0, -4)}.hwpx`
         : session.name
-    // a change after the bytes were made is not in the file, however late the save ends
-    let saved = changes
+    // A change after this is taken for one that is not in the file, however late the save ends.
+    // The bytes are made later, so what came in between is in the file and still called unsaved;
+    // never the other way round.
+    let saved: number | null = changes
     const beginSave = async () => {
-      if (port === hwpPort) await hwpEditorRef.current?.beginSave()
-      saved = changes
+      try {
+        if (port === hwpPort) await hwpEditorRef.current?.beginSave()
+        saved = changes
+      } catch {
+        // It keeps counting from before: the file is written, but not taken for all there is.
+        saved = null
+      }
     }
     const savePort: MobileHwpEditorPort = {
       ...port,
@@ -574,14 +592,31 @@ function startHwpDocument(
     }, [mode])
 
     /** Leaves the editor once the app knows of what was typed last. */
-    const afterDirtyCheck = (leave: () => void) => {
+    const nowRef = useRef<{ frame: EditorWorkspaceProps['frame']; mode: typeof mode } | null>(null)
+    useLayoutEffect(() => {
+      nowRef.current = { frame, mode }
+      return () => {
+        nowRef.current = null
+      }
+    }, [frame, mode])
+    const afterDirtyCheck = (leave: 'onBack' | 'onDone') => {
       const studio = mode === 'edit' ? hwpEditorRef.current : null
       if (!studio) {
-        leave()
+        frame[leave]()
         return
       }
-      // the app has taken the report over by the next task
-      void studio.checkDirty().then(() => setTimeout(leave, 0))
+      if (leaving) return
+      leaving = true
+      const { sessionId } = currentSession
+      void studio.checkDirty().then(() =>
+        // the app has taken the report over by the next task
+        setTimeout(() => {
+          leaving = false
+          const now = nowRef.current
+          if (disposed || now?.mode !== 'edit' || currentSession.sessionId !== sessionId) return
+          now.frame[leave]()
+        }, 0),
+      )
     }
 
     const [docCheckOpen, setDocCheckOpen] = useState(false)
@@ -863,8 +898,8 @@ function startHwpDocument(
       <>
         <EditorShell
           {...frame}
-          onBack={() => afterDirtyCheck(frame.onBack)}
-          onDone={() => afterDirtyCheck(frame.onDone)}
+          onBack={() => afterDirtyCheck('onBack')}
+          onDone={() => afterDirtyCheck('onDone')}
           quickActions={quickActions}
           formatGroups={formatGroups}
           moreItems={[
@@ -1123,6 +1158,7 @@ function startHwpDocument(
     Workspace: HwpWorkspace,
 
     dispose() {
+      disposed = true
       if (flowRefreshTimerRef.current) {
         clearTimeout(flowRefreshTimerRef.current)
         flowRefreshTimerRef.current = null

@@ -3,7 +3,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import {
+  MobileCommandError,
+  type MobileClient,
+  type MobileDocSession,
+} from '@genoffice/mobile-bridge/transport'
 
 /** The page editor: its text and the flag it keeps of unsaved changes, as the studio does. */
 const studio = vi.hoisted(() => ({
@@ -14,6 +18,13 @@ const studio = vi.hoisted(() => ({
   afterExport: null as (() => void) | null,
   verified: true,
   notified: [] as Array<string | undefined>,
+  /** Runs right after the studio was told of a save. */
+  afterNotified: null as (() => void) | null,
+  deaf: false,
+  /** Answers the question for the state instead of the studio. */
+  context: null as (() => Promise<unknown>) | null,
+  /** Holds back loading a document. */
+  loading: null as Promise<void> | null,
 }))
 const flow = vi.hoisted(() => ({ text: '', change: () => {} }))
 
@@ -34,10 +45,12 @@ vi.mock('@rhwp/editor', () => ({
       chrome: { set: async () => {} },
       commands: {
         execute: async () => {},
-        context: async () => ({ passwordProtected: false, isDirty: studio.dirty }),
+        context: async () =>
+          studio.context?.() ?? { passwordProtected: false, isDirty: studio.dirty },
       },
       plugins: { load: async () => {}, invoke: async () => null },
       loadFile: async (data: Uint8Array) => {
+        await studio.loading
         studio.text = new TextDecoder().decode(data)
         studio.dirty = false
       },
@@ -49,8 +62,12 @@ vi.mock('@rhwp/editor', () => ({
         recovered: studio.verified,
       }),
       notifySaved: async (name?: string) => {
+        if (studio.deaf) throw new Error('no answer')
         const wasDirty = studio.dirty
         studio.dirty = false
+        const run = studio.afterNotified
+        studio.afterNotified = null
+        run?.()
         studio.notified.push(name)
         return { ok: true, wasDirty }
       },
@@ -113,14 +130,15 @@ async function open(
     ephemeral: false,
   }
   const files: string[] = []
+  let nextSession: Partial<MobileDocSession> = {}
   /** Runs while the app writes, before the file has the bytes. */
   let whileWriting: (() => void) | null = null
-  let refuse = false
+  let refuse: boolean | Error = false
   const write = (bytes: string) => {
     const run = whileWriting
     whileWriting = null
     run?.()
-    if (refuse) throw new Error('no room')
+    if (refuse) throw refuse === true ? new Error('no room') : refuse
     files.push(atob(bytes))
   }
   const client = {
@@ -132,7 +150,7 @@ async function open(
     },
     saveAsFileBytes: async (params: { bytesBase64: string }) => {
       write(params.bytesBase64)
-      return { ...session, writable: true }
+      return { ...session, ...nextSession, writable: true }
     },
     shareFile: async () => ({ ok: true }),
     recoveryWrite: async () => ({ ok: true }),
@@ -239,7 +257,10 @@ async function open(
     whileWriting: (run: () => void) => {
       whileWriting = run
     },
-    refuseWriting: (on: boolean) => {
+    saveAsGives: (sessionId: string) => {
+      nextSession = { sessionId }
+    },
+    refuseWriting: (on: boolean | Error) => {
       refuse = on
     },
     press: async (id: string) => {
@@ -274,6 +295,10 @@ afterEach(() => {
   studio.verified = true
   studio.notified = []
   studio.dirty = false
+  studio.afterNotified = null
+  studio.deaf = false
+  studio.context = null
+  studio.loading = null
   window.localStorage.clear()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -369,6 +394,177 @@ describe('an HWP save that fails', () => {
     expect(app.files).toEqual(['ONE'])
     expect(app.isDirty()).toBe(false)
   })
+
+  it.each(['save that fails', 'Save As that is cancelled'])(
+    'leaves what the app had not asked about unsaved (%s)',
+    async (how) => {
+      const app = await open()
+      type('ONE')
+      const as = how !== 'save that fails'
+      app.refuseWriting(
+        as ? new MobileCommandError({ code: 'USER_CANCELLED', messageKey: 'test' }) : true,
+      )
+      await app.save(as)
+      expect(app.saves).toEqual([false])
+      expect(app.isDirty()).toBe(true)
+      // nothing changes after that
+      await poll()
+      expect(app.isDirty()).toBe(true)
+      app.refuseWriting(false)
+      await app.press('editor-mode-toggle')
+      expect(app.files).toEqual(['ONE'])
+      expect(app.isDirty()).toBe(false)
+    },
+  )
+
+  it('leaves them unsaved also when the bytes cannot be made', async () => {
+    const app = await open()
+    type('ONE')
+    studio.afterExport = () => {
+      throw new Error('no bytes')
+    }
+    await act(async () => {
+      await app.doc.save!(app.state(), false).catch(() => {})
+    })
+    expect(app.files).toEqual([])
+    expect(app.isDirty()).toBe(true)
+  })
+})
+
+describe('an HWP save of what the app had not asked about', () => {
+  it('is a save', async () => {
+    const app = await open()
+    type('ONE')
+    await app.save()
+    expect(app.files).toEqual(['ONE'])
+    expect(app.isDirty()).toBe(false)
+    await poll()
+    expect(app.isDirty()).toBe(false)
+    type('TWO')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+  })
+
+  it('takes what comes between the start and the bytes for unsaved, and has it in the file', async () => {
+    const app = await open()
+    type('ONE')
+    studio.afterNotified = () => type('ONE TWO')
+    await app.save()
+    expect(app.files).toEqual(['ONE TWO'])
+    expect(app.isDirty()).toBe(true)
+    await app.save()
+    expect(app.isDirty()).toBe(false)
+  })
+
+  it('is written when the page editor does not take the start, and stays unsaved', async () => {
+    const app = await open()
+    type('ONE')
+    studio.deaf = true
+    await app.save()
+    expect(app.files).toEqual(['ONE'])
+    expect(app.isDirty()).toBe(true)
+    studio.deaf = false
+    await app.save()
+    expect(app.isDirty()).toBe(false)
+  })
+})
+
+describe('a page editor that does not tell whether it was changed', () => {
+  const answers = {
+    'answers too late': () => new Promise<unknown>(() => {}),
+    refuses: () => Promise.reject(new Error('no answer')),
+  }
+  const late = () => act(() => new Promise((r) => setTimeout(r, 1100)))
+
+  it.each(Object.keys(answers) as Array<keyof typeof answers>)(
+    'is taken for changed when it %s',
+    async (how) => {
+      const app = await open()
+      type('ONE')
+      studio.context = answers[how]
+      await app.press('editor-back-btn')
+      await late()
+      expect(app.calls).toEqual(['back true'])
+      app.calls.length = 0
+      await app.press('editor-mode-toggle')
+      await late()
+      expect(app.calls).toEqual(['done true'])
+    },
+  )
+
+  it('is taken for changed when edit mode ends in another way', async () => {
+    const app = await open()
+    type('ONE')
+    studio.context = answers.refuses
+    app.setMode('view')
+    await settle()
+    expect(app.isDirty()).toBe(true)
+  })
+
+  it('is left at once in view mode, and before the document is in it', async () => {
+    const app = await open()
+    app.setMode('view')
+    await settle()
+    studio.context = answers.refuses
+    await app.press('editor-back-btn')
+    expect(app.calls).toEqual(['back false'])
+    act(() => root.unmount())
+    root = createRoot(host)
+    studio.loading = new Promise(() => {})
+    const next = await open()
+    studio.context = answers['answers too late']
+    await next.press('editor-back-btn')
+    expect(next.calls).toEqual(['back false'])
+  })
+})
+
+describe('leaving the editor while the page editor is asked', () => {
+  /** Holds back the answer. */
+  const hold = () => {
+    let go = () => {}
+    const answer = new Promise<unknown>((resolve) => {
+      go = () => resolve({ passwordProtected: false, isDirty: studio.dirty })
+    })
+    studio.context = () => answer
+    return async () => {
+      studio.context = null
+      go()
+      await settle()
+    }
+  }
+
+  it('happens once, as it was asked first', async () => {
+    const app = await open()
+    const answer = hold()
+    await app.press('editor-back-btn')
+    await app.press('editor-back-btn')
+    await app.press('editor-mode-toggle')
+    expect(app.calls).toEqual([])
+    await answer()
+    expect(app.calls).toEqual(['back false'])
+    // and again later
+    await app.press('editor-back-btn')
+    expect(app.calls).toEqual(['back false', 'back false'])
+  })
+
+  it.each(['mode', 'document', 'session', 'screen'])(
+    'does not happen after another %s',
+    async (what) => {
+      const app = await open()
+      const answer = hold()
+      await app.press('editor-mode-toggle')
+      if (what === 'mode') app.setMode('view')
+      else if (what === 'document') act(() => app.doc.dispose!())
+      else if (what === 'screen') act(() => root.render(null))
+      else {
+        app.saveAsGives('another')
+        studio.context = null
+        await app.save(true)
+      }
+      await answer()
+      expect(app.calls).toEqual([])
+    },
+  )
 })
 
 describe('leaving the editor right after typing', () => {
