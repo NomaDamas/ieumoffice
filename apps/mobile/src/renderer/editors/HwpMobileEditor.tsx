@@ -1236,7 +1236,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
                 unknown
               >
               const flag = ctx[PASSWORD_FLAG]
-              return typeof flag === 'boolean' ? flag : true
+              if (typeof flag !== 'boolean') {
+                throw new Error('the editor did not report password protection')
+              }
+              return flag
             },
             exportHwp: () => askEditor((ed) => ed.exportHwp()),
             exportHwpx: () => askEditor((ed) => ed.exportHwpx()),

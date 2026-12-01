@@ -185,7 +185,15 @@ describe('createMobileHwpApi save verification, backup gate, protected guard, an
     expect(calls).toContain('mobile_save_file_bytes')
   })
 
-  it('does not take a question without an answer for a protected document', async () => {
+  it.each([
+    [
+      'without an answer',
+      async () => {
+        throw new Error('no answer')
+      },
+    ],
+    ['whose answer does not say it', async () => undefined],
+  ])('does not take a question %s for a protected document', async (_name, isPasswordProtected) => {
     const calls: string[] = []
     const client = createMobileClient({
       async invoke<T>(command: string): Promise<T> {
@@ -199,9 +207,7 @@ describe('createMobileHwpApi save verification, backup gate, protected guard, an
     const api = createMobileHwpApi(client)
     const session = makeHwpSession()
     const editor = {
-      isPasswordProtected: async () => {
-        throw new Error('no answer')
-      },
+      isPasswordProtected,
       exportHwp: async () => new Uint8Array([1]),
       exportHwpx: async () => new Uint8Array([1]),
       exportHwpVerify: async () => ({ pageCountBefore: 1, pageCountAfter: 1, recovered: true }),
@@ -209,13 +215,13 @@ describe('createMobileHwpApi save verification, backup gate, protected guard, an
       getPlainText: async () => '',
       replaceText: async () => true,
       notifySaved: async () => {},
-    } as MobileHwpEditorPort
+    } as unknown as MobileHwpEditorPort
     const flags = { encrypted: false, distribution: false }
-    const unanswered = { kind: 'failed', reason: 'unanswered', detail: 'no answer' }
+    const unanswered = { kind: 'failed', reason: 'unanswered', detail: expect.any(String) }
     expect(await api.saveDocument(session, editor, flags)).toEqual(unanswered)
     expect(await api.saveAsDocument(session, 'a.hwp', 'hwp', editor, flags)).toEqual(unanswered)
-    await expect(api.shareDocument(session, editor, flags)).rejects.toThrow('no answer')
-    await expect(api.writeRecovery(session, editor, flags)).rejects.toThrow('no answer')
+    await expect(api.shareDocument(session, editor, flags)).rejects.toThrow()
+    await expect(api.writeRecovery(session, editor, flags)).rejects.toThrow()
     expect(calls).toEqual([])
     // what is known to be protected is not asked about
     const known = { encrypted: true, distribution: false }

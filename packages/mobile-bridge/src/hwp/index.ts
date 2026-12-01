@@ -223,7 +223,12 @@ async function isProtected(
   editor: MobileHwpEditorPort,
   flags: { readonly encrypted: boolean; readonly distribution: boolean },
 ): Promise<boolean> {
-  return flags.encrypted || flags.distribution || (await editor.isPasswordProtected())
+  if (flags.encrypted || flags.distribution) return true
+  const answer: unknown = await editor.isPasswordProtected()
+  if (typeof answer !== 'boolean') {
+    throw new Error('the page editor did not tell whether the document is protected')
+  }
+  return answer
 }
 
 function unanswered(err: unknown): MobileHwpSaveOutcome {
