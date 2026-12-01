@@ -1,3 +1,4 @@
+import { Button } from '../ds'
 import { createPortal } from 'react-dom'
 import { Sheet } from '../components/Sheet'
 
@@ -39,27 +40,21 @@ export function AiConfirmSheet({
       <div className="ai-set-confirm">
         <p className="ai-set-confirm-body">{body}</p>
         <div className="ai-set-confirm-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          <Button
+            variant="secondary"
             onClick={onCancel}
             data-testid={`${testId.replace(/-sheet$/, '')}-cancel`}
           >
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className={
-              danger
-                ? 'mobile-touch-btn mobile-btn-secondary mobile-btn-danger-text'
-                : 'mobile-touch-btn mobile-btn-primary'
-            }
+          </Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
             onClick={onConfirm}
             disabled={confirmDisabled}
             data-testid={`${testId.replace(/-sheet$/, '')}-confirm`}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>
