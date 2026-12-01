@@ -110,6 +110,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   const pendingRef = useRef(false)
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
+  const langRef = useRef(lang)
+  langRef.current = lang
   const minZoomRef = useRef(minZoom)
   minZoomRef.current = minZoom
   const maxZoomRef = useRef(maxZoom)
@@ -161,14 +163,19 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bytes, openDocument])
 
-  // The frame is rebuilt only when the document changes; zoom, bottom clearance,
-  // and editing are applied in place so the reading position and the caret stay put.
+  // The frame is rebuilt only when the document changes; zoom, bottom clearance, language,
+  // and editing are applied in place so the edits, the reading position and the caret stay put.
   const srcDoc = useMemo(
     () =>
       body === null
         ? ''
-        : buildFlowDocument(body, zoomRef.current, lang, flowBottomPadPx(reservedRef.current)),
-    [body, lang],
+        : buildFlowDocument(
+            body,
+            zoomRef.current,
+            langRef.current,
+            flowBottomPadPx(reservedRef.current),
+          ),
+    [body],
   )
 
   const syncBottomPad = () => {
@@ -184,6 +191,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     const frameDoc = frameRef.current?.contentDocument
     if (!frameDoc) return
     frameDoc.documentElement.style.setProperty('--flow-zoom', String(zoomRef.current))
+    frameDoc.documentElement.lang = langRef.current
     syncBottomPad()
     unwatchRef.current?.()
     unwatchRef.current = floating.attach(frameDoc)
@@ -244,6 +252,11 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       String(zoom),
     )
   }, [zoom])
+
+  useEffect(() => {
+    const frameDoc = frameRef.current?.contentDocument
+    if (frameDoc) frameDoc.documentElement.lang = lang
+  }, [lang])
 
   useEffect(() => {
     editorRef.current?.setEditable(editable)

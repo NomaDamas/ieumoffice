@@ -67,6 +67,7 @@ import {
   type IconProps,
 } from '../components/MobileIcons'
 import { useBackLayer } from './backStack'
+import { useEditorCovered } from './EditorLayer'
 import { HeaderTitle } from './HeaderTitle'
 import { useInputAccess } from './useInputAccess'
 import { useViewportLayout } from './useViewportLayout'
@@ -334,6 +335,7 @@ export function EditorShell({
   const aiRun = useSyncExternalStore(subscribeMobileAiRunState, mobileAiRunState, mobileAiRunState)
   const aiBusy = aiEnabled && aiRun.running
   const sheetId = useId()
+  const covered = useEditorCovered()
   const stageRef = useRef<HTMLElement | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -347,6 +349,15 @@ export function EditorShell({
     canEdit &&
     (keyboardLockable ??
       (isHwpFamily || docFormat === 'md' || docFormat === 'txt' || docFormat === 'html'))
+
+  // Nothing floats under the settings; the AI panel asks nothing there.
+  useEffect(() => {
+    if (!covered) return
+    setAiOpen(false)
+    setMoreOpen(false)
+    setFormatOpen(false)
+    setInsertOpen(false)
+  }, [covered])
 
   // Reset edit-only panels and keyboard lock when returning to view mode.
   useEffect(() => {

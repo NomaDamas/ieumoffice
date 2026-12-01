@@ -665,6 +665,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const [frameLoad, setFrameLoad] = useState(0)
 
     const floating = useFloatingReporter()
+    // not a reason to load the document anew
+    const floatingRef = useRef(floating)
+    floatingRef.current = floating
     const { reservedPx } = useFloatingRow()
     const fitRef = useRef<StudioFit | null>(null)
     const publishFitRef = useRef<() => void>(() => {})
@@ -820,6 +823,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const { isTablet } = useViewportLayout()
     const wideRef = useRef(isTablet)
     wideRef.current = isTablet
+    // Loading anew would drop what was typed: another language is taken with the next document.
+    const langRef = useRef(lang)
+    langRef.current = lang
     const fileNameRef = useRef(fileName)
     fileNameRef.current = fileName
     /** A change was reported that no save has taken since. */
@@ -952,7 +958,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         boundDoc = editor.element?.contentDocument ?? null
         load.frame ??= boundDoc
         applyMobileStudioCanvasStyle(editor)
-        disposePinch = attachStudioPinchZoom(editor, floating.zooming)
+        disposePinch = attachStudioPinchZoom(editor, (on) => floatingRef.current.zooming(on))
         disposeReadOnlyGuard = attachStudioReadOnlyGuard(
           editor,
           () => interactiveEditRef.current,
@@ -993,7 +999,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           await registerMobileKoreanFonts()
           if (cancelled) return
 
-          const studioUrl = mobileHwpStudioUrl(lang)
+          const studioUrl = mobileHwpStudioUrl(langRef.current)
           const editor = await createStudio(container, {
             studioUrl,
             renderer: 'canvas2d',
@@ -1079,7 +1085,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang, floating, loseFrame, noteFit, noteTap, askDirty, reportDirty])
+    }, [documentBytes, loseFrame, noteFit, noteTap, askDirty, reportDirty])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -1087,7 +1093,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       return () => {
         releaseStudioFrame(editorRef.current)
       }
-    }, [documentBytes, lang])
+    }, [documentBytes])
 
     // Refit page width when rotating between portrait and landscape.
     useEffect(() => {

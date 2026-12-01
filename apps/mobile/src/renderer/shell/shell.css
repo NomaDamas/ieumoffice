@@ -2,6 +2,19 @@
  * Moved verbatim from mobile-tokens.css (design system split); the import order there
  * keeps the original cascade. Colors only reference @genoffice/ui/tokens.css variables. */
 
+/* The open document's editor; kept as it is, out of sight, under the settings. */
+.mobile-editor-layer {
+  height: 100%;
+  width: 100%;
+}
+
+.mobile-editor-layer[data-covered='true'] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* ── Editor Shell ──────────────────────────────────────────────────────── */
 
 .mobile-shell {

@@ -30,6 +30,7 @@ import { PageNumberSheet } from '../components/PageNumberSheet'
 import { Button, Icon, iconPx, PageIndicator } from '../ds'
 import { translateMobile } from '../i18n'
 import type { MobileStringKey } from '../i18n/strings'
+import { useEditorCovered } from '../shell/EditorLayer'
 import { rememberedLayout, rememberLayout } from '../shell/layoutMemory'
 import {
   EditorShell,
@@ -76,7 +77,7 @@ function setHwpVerifyFailed(next: boolean): void {
   hwpVerifyFailed = next
 }
 
-/** Values of one open document that outlive its Workspace (unmounted on the settings screen). */
+/** Values of one open document that outlive its Workspace. */
 interface HwpKeptState {
   readonly hwpBytes: Uint8Array | null
   readonly flowBytes: Uint8Array | null
@@ -273,6 +274,12 @@ function startHwpDocument(
     return kept.get().hwpBytes ?? new Uint8Array()
   }
 
+  /** The page editor that holds the document is gone: the bytes kept here are older than it. */
+  const pageEditorLost = () =>
+    kept.get().studioMounted &&
+    !hwpEditorRef.current &&
+    (kept.get().hwpLayout === 'page' || studioEditedRef.current)
+
   /** Lightweight port backed by flow/kept bytes when rhwp-studio has not been mounted yet. */
   const flowOnlyPort = (flags: {
     readonly encrypted: boolean
@@ -419,6 +426,10 @@ function startHwpDocument(
   ) => {
     const { session } = doc
     if (refuseLost()) return false
+    if (pageEditorLost()) {
+      setNoticeBanner(tNow('saveStateFailed'))
+      return false
+    }
     const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
     const targetFormat: 'hwp' | 'hwpx' =
       forceSaveAs && hwpVerifyFailed ? 'hwpx' : session.format === 'hwpx' ? 'hwpx' : 'hwp'
@@ -637,6 +648,8 @@ function startHwpDocument(
       kept.get,
     )
     const canEditActive = canEdit
+    // under the settings: as under the flow view, no keyboard and no selection handles
+    const studioHidden = useEditorCovered() || hwpLayout === 'flow'
     const tNow = useCallback(
       (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),
       [lang],
@@ -1116,7 +1129,7 @@ function startHwpDocument(
                 documentBytes={hwpBytes}
                 mode={mode}
                 canEdit={canEditActive}
-                hidden={hwpLayout === 'flow'}
+                hidden={studioHidden}
                 lang={lang}
                 theme={theme}
                 onDirty={handleHwpDirty}
@@ -1278,7 +1291,7 @@ function startHwpDocument(
     },
 
     async writeRecovery(doc) {
-      if (lost) return
+      if (lost || pageEditorLost()) return
       const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
       const port = studioReady && hwpEditorRef.current ? hwpPort : flowOnlyPort(flags)
       const round = copyRound
