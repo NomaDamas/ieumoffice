@@ -936,6 +936,41 @@ describe('a document surface', () => {
       expect(visibility).toBe('hidden')
     })
 
+    it('a box that scrolls inside it has the room of the row around the frame', () => {
+      host.classList.add('ds-floating-row')
+      const track = host.appendChild(document.createElement('span'))
+      track.className = 'ds-floating-row-track'
+      vi.spyOn(track, 'getBoundingClientRect').mockReturnValue({ height: 72 } as DOMRect)
+      act(() => detach())
+      const box = doc.body.appendChild(doc.createElement('div'))
+      size(box, 600, 670)
+      act(() => {
+        detach = reporter.attach(box, { selection: 'reported' })
+      })
+      act(() => reporter.selecting(true))
+      expect(visibility).toBe('shown')
+      size(box, 600, 700)
+      act(() => reporter.refresh())
+      expect(visibility).toBe('hidden')
+    })
+
+    it('has no room to leave out where the frame around it may not be read', () => {
+      act(() => detach())
+      const box = doc.body.appendChild(doc.createElement('div'))
+      size(box, 600, 670)
+      Object.defineProperty(doc.defaultView!, 'frameElement', {
+        configurable: true,
+        get() {
+          throw new DOMException('cross-origin', 'SecurityError')
+        },
+      })
+      act(() => {
+        detach = reporter.attach(box, { selection: 'reported' })
+      })
+      act(() => reporter.selecting(true))
+      expect(visibility).toBe('hidden')
+    })
+
     it('a resize of its window is not the reader', () => {
       press(doc.body)
       touch('touchend', [], doc.body)
