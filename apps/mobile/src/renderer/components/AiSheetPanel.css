@@ -130,11 +130,25 @@
   gap: var(--m-space-2);
 }
 
-.mobile-ai-panel .ai-qcard :is(button, select, input[type='text'], .ai-qcard-check) {
+.mobile-ai-quick .ds-btn,
+.mobile-ai-panel .ai-qcard-actions button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.mobile-ai-panel .ai-qcard-actions {
+  flex-wrap: wrap;
+}
+
+.mobile-ai-panel
+  .ai-qcard
+  :is(button, select, input[type='text'], input[type='range'], .ai-qcard-check) {
   min-height: var(--m-hit);
 }
 
-.mobile-ai-panel .ai-qcard-opt-selected {
+.mobile-ai-panel .ai-qcard .ai-qcard-opt-selected,
+.mobile-ai-panel .ai-qcard .ai-qcard-opt-selected:hover {
   background: var(--m-selected-bg);
   color: var(--m-selected-fg);
   border-color: var(--m-selected-border);

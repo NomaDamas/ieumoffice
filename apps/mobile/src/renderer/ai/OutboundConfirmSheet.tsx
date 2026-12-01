@@ -1,5 +1,5 @@
 import { Button } from '../ds'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useId, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Sheet } from '../components/Sheet'
 import { useMobileLocale } from '../i18n'
@@ -28,6 +28,11 @@ export function OutboundConfirmHost({ bridge }: { readonly bridge: MobileOutboun
 
   useEffect(() => bridge.attachHost(), [bridge])
 
+  const blockId = useId()
+  useEffect(() => {
+    if (question) document.getElementById(blockId)?.focus()
+  }, [blockId, question])
+
   const block = () => bridge.answer(false)
   const sheet = (
     <Sheet
@@ -53,15 +58,14 @@ export function OutboundConfirmHost({ bridge }: { readonly bridge: MobileOutboun
           </ul>
           <p className="mobile-ai-outbound-hint">{t('aiOutboundHint')}</p>
           <div className="mobile-ai-outbound-actions">
-            <button
-              type="button"
-              className="mobile-pill-btn"
+            <Button
+              variant="secondary"
               data-testid="ai-outbound-allow"
               onClick={() => bridge.answer(true)}
             >
               {t('aiOutboundAllow')}
-            </button>
-            <Button variant="primary" data-testid="ai-outbound-block" autoFocus onClick={block}>
+            </Button>
+            <Button variant="primary" data-testid="ai-outbound-block" id={blockId} onClick={block}>
               {t('aiOutboundBlock')}
             </Button>
           </div>

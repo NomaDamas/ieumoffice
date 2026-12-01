@@ -1,4 +1,4 @@
-import { Chip, iconPx } from '../ds'
+import { iconPx } from '../ds'
 import { createPortal } from 'react-dom'
 import { Sheet } from '../components/Sheet'
 import { IconCheck } from '../components/MobileIcons'
@@ -54,20 +54,20 @@ export function ModelPickerSheet({
                   const selected = current?.provider === group.provider && current.model === model
                   return (
                     <li key={model}>
-                      <Chip
+                      <button
                         type="button"
                         className="mobile-ai-model-option"
                         data-testid="ai-model-option"
                         data-provider={group.provider}
                         data-model={model}
-                        selected={selected}
+                        aria-pressed={selected}
                         onClick={() => onChoose(group.provider, model)}
                       >
                         <span className="mobile-ai-model-name" dir="auto">
                           {model}
                         </span>
                         {selected && <IconCheck size={iconPx('m')} />}
-                      </Chip>
+                      </button>
                     </li>
                   )
                 })}

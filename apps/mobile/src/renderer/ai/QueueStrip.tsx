@@ -74,8 +74,12 @@ export function QueueStrip({
           {paused && <span className="mobile-ai-queue-paused">{t('aiQueuePaused')}</span>}
         </button>
         {paused && (
-          <Button variant="secondary" data-testid="ai-queue-resume" onClick={onResume}>
-            <IconAiResume size={iconPx('s')} />
+          <Button
+            variant="secondary"
+            data-testid="ai-queue-resume"
+            onClick={onResume}
+            icon={<IconAiResume size={iconPx('s')} />}
+          >
             {t('aiQueueResume')}
           </Button>
         )}

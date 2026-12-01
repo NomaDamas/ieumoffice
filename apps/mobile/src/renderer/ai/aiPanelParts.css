@@ -16,6 +16,8 @@
 }
 
 .mobile-ai-model-group-title {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: var(--m-space-2);
@@ -64,6 +66,12 @@
   cursor: pointer;
 }
 
+.mobile-ai-model-option[aria-pressed='true'] {
+  background: var(--m-selected-bg);
+  color: var(--m-selected-fg);
+  font-weight: 600;
+}
+
 .mobile-ai-model-name {
   flex: 1;
   min-width: 0;
@@ -81,6 +89,7 @@
 }
 
 .mobile-ai-queue-head {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--m-space-1);
@@ -88,7 +97,9 @@
 }
 
 .mobile-ai-queue-toggle {
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-height: var(--m-hit);
   display: inline-flex;
   align-items: center;
   gap: var(--m-space-2);
@@ -164,7 +175,7 @@
 .mobile-ai-queue-input {
   flex: 1;
   min-width: 0;
-  min-height: var(--m-icon-btn);
+  min-height: var(--m-hit);
   padding: 0 var(--m-space-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--m-radius-control);

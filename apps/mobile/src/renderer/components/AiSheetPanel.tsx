@@ -464,20 +464,6 @@ export function AiSheetPanel({
         </Notice>
       )}
 
-      {gate.kind === 'connect' && (
-        <EmptyState
-          plain
-          testId="ai-connect-prompt"
-          icon={<AiMark size={iconPx('xl')} />}
-          title={t('aiNotConnectedTitle')}
-          action={
-            <Button variant="primary" onClick={onOpenSettings}>
-              {t('aiOpenSettings')}
-            </Button>
-          }
-        />
-      )}
-
       {gate.kind === 'notice' && (
         <div className="mobile-card" data-testid="ai-subscription-notice">
           <p className="mobile-muted">{t('settingsChatgptConnectedPlan')}</p>
@@ -493,14 +479,29 @@ export function AiSheetPanel({
         ref={listRef}
         onScroll={onListScroll}
       >
+        {gate.kind === 'connect' && (
+          <EmptyState
+            plain
+            testId="ai-connect-prompt"
+            icon={<AiMark size={iconPx('xl')} />}
+            title={t('aiNotConnectedTitle')}
+            action={
+              <Button variant="primary" onClick={onOpenSettings}>
+                {t('aiOpenSettings')}
+              </Button>
+            }
+          />
+        )}
         {messages.length === 0 ? (
           <>
-            <div className="mobile-ai-empty">
-              <span className="mobile-ai-empty-mark">
-                <AiMark size={iconPx('m')} />
-              </span>
-              <p className="mobile-muted">{t('aiEmptyHint')}</p>
-            </div>
+            {gate.kind !== 'connect' && (
+              <div className="mobile-ai-empty">
+                <span className="mobile-ai-empty-mark">
+                  <AiMark size={iconPx('m')} />
+                </span>
+                <p className="mobile-muted">{t('aiEmptyHint')}</p>
+              </div>
+            )}
             {changeCards.map(renderCard)}
           </>
         ) : (
