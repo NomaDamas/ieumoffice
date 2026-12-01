@@ -194,9 +194,16 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const saveDocumentInternal = useCallback(
     async (doc: ActiveDocState, forceSaveAs = false): Promise<boolean> => {
       // a kind without saving does not save
-      return (await openedDocRef.current?.doc.save?.(doc, forceSaveAs)) ?? false
+      const opening = openSeqRef.current
+      const saved = (await openedDocRef.current?.doc.save?.(doc, forceSaveAs)) ?? false
+      const now = sessionControllerRef.current?.getActive()
+      // a copy begun while the save was ending would stay behind a document that has it all
+      if (saved && openSeqRef.current === opening && now && !now.dirty) {
+        void client.recoveryDiscard(doc.session.docKey).catch(() => {})
+      }
+      return saved
     },
-    [],
+    [client],
   )
 
   /** Saves the active document and keeps the app bar's save state in step. */
@@ -443,7 +450,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     // a kind without a recovery copy writes none
     if (!opened?.doc.writeRecovery) return
     await copyForRecovery(opened.seq, doc.session.docKey, async () => {
-      const now = activeDocRef.current
+      const now = sessionControllerRef.current?.getActive()
       // still the document, and still changed, when it is made once more
       if (openedDocRef.current !== opened || !now?.dirty) return
       await opened.doc.writeRecovery?.(now)
