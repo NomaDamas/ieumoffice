@@ -112,6 +112,9 @@ const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
 const DIRTY_POLL_MS = 2000
+/** The plugin's methods that only read (METHODS in apps/hwp/src/renderer/ai/agent-bridge.ts). */
+const PLUGIN_READS =
+  /^((read|list)[A-Z]\w*|document(Profile|Revision|Fonts|Shape)|foreignChanges|formatting|pageCount|pageSetup|pageLayout)$/
 
 const MOBILE_HIDDEN_CHROME = {
   menu: false,
@@ -515,7 +518,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         }
         await pluginLoadedRef.current.ready
         // also when its input was closed meanwhile: what it changed would not be in the bytes
-        if (inputGate.isClosed()) throw new Error('HWP editor is not ready.')
+        if (inputGate.isClosed() && !PLUGIN_READS.test(method))
+          throw new Error('HWP editor is not ready.')
         return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
       },
       [inputGate],

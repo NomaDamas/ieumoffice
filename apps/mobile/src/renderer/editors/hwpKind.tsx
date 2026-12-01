@@ -282,8 +282,29 @@ function startHwpDocument(
     })
   }
 
-  /** Hands edits made in the flow view to the page editor (the one save/share/AI read). */
+  /**
+   * The page editor loads other bytes of the document: what it has until then is not the latest.
+   * Waited for in a loop, right where it is needed: another call may have the next one under way.
+   */
+  let loadingStudio: Promise<void> | null = null
+
+  const loadIntoStudio = (studio: HwpMobileEditorHandle, bytes: Uint8Array): Promise<void> => {
+    suppressStudioDirtyRef.current = true
+    const load = studio.loadBytes(bytes).finally(() => {
+      if (loadingStudio !== load) return
+      loadingStudio = null
+      suppressStudioDirtyRef.current = false
+    })
+    loadingStudio = load
+    return load
+  }
+
+  /**
+   * Hands edits made in the flow view to the page editor (the one save/share/AI read). Done only
+   * when the page editor has them, also those another call is handing over.
+   */
   const flushFlowToStudio = async () => {
+    while (loadingStudio) await loadingStudio.catch(() => {})
     const flow = flowRef.current
     const studio = hwpEditorRef.current
     const doc = activeDocRef.current
@@ -292,15 +313,11 @@ function startHwpDocument(
     if (!bytes) return
     flowTaken = bytes
     kept.set({ flowBytes: bytes })
-    suppressStudioDirtyRef.current = true
     try {
-      await studio.loadBytes(bytes)
+      await loadIntoStudio(studio, bytes)
     } catch (err) {
-      // the flow view has handed these over: the page editor starts anew with them
-      kept.set({ hwpBytes: bytes })
+      flow.keepPending()
       throw err
-    } finally {
-      suppressStudioDirtyRef.current = false
     }
   }
 
@@ -325,6 +342,8 @@ function startHwpDocument(
             disposed ||
             asked.changes !== changes ||
             asked.editStarts !== editStarts ||
+            // typed in the flow view before they were asked for
+            flowRef.current?.hasPendingEdits() ||
             asked.layout !== hwpLayoutRef.current
           ) {
             return
@@ -570,7 +589,10 @@ function startHwpDocument(
       engine.free()
       if (hwpLayoutRef.current === 'page') releaseRhwpEngine()
     }
-    if (studio) await studio.loadBytes(changed)
+    if (studio) {
+      while (loadingStudio) await loadingStudio.catch(() => {})
+      await loadIntoStudio(studio, changed)
+    }
     kept.set({ hwpBytes: changed, flowBytes: changed })
     studioEditedRef.current = false
     noteChange()
@@ -727,6 +749,7 @@ function startHwpDocument(
     }, [])
 
     const getHwpPageCount = useCallback(async (): Promise<number> => {
+      while (loadingStudio) await loadingStudio.catch(() => {})
       const studio = hwpEditorRef.current
       if (!studio) return 0
       const count = await studio.callPlugin('pageCount')
@@ -735,6 +758,7 @@ function startHwpDocument(
 
     const loadHwpPreviewPage = useCallback(
       async (pageIndex: number): Promise<HwpPagePreviewData | null> => {
+        while (loadingStudio) await loadingStudio.catch(() => {})
         const studio = hwpEditorRef.current
         if (!studio) return null
         const res = (await studio.callPlugin('previewPage', pageIndex)) as HwpPagePreviewData | null
@@ -1214,9 +1238,10 @@ function startHwpDocument(
       await flushFlowToStudio()
       const { createMobileHwpAgent } = await import('../ai/hwpAgent')
       const agent = createMobileHwpAgent(
-        (method, ...args) => {
+        async (method, ...args) => {
+          while (loadingStudio) await loadingStudio.catch(() => {})
           const studio = hwpEditorRef.current
-          if (!studio) return Promise.reject(new Error('the page editor is not ready'))
+          if (!studio) throw new Error('the page editor is not ready')
           return studio.callPlugin(method, ...args)
         },
         () => ctx.getLang(),
