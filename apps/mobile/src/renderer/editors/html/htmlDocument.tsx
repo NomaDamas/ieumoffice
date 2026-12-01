@@ -364,6 +364,13 @@ export function startHtmlDocument(
     writeSource(next)
   }
 
+  /** The file holds `text`; what was changed since is unsaved, and gets a recovery copy again. */
+  const changedSince = (text: string): boolean => {
+    const changed = readSource() !== text
+    if (changed) host.contentChanged()
+    return changed
+  }
+
   // ---- the file side, the same flow as the Markdown editor ----
   const saveDocumentInternal: NonNullable<EditorDocument['save']> = async (
     doc,
@@ -376,7 +383,11 @@ export function startHtmlDocument(
       try {
         const nextSession = await htmlApi.saveAsDocument(session, session.name, source)
         currentSession = nextSession
-        host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
+        host.updateSession({
+          session: nextSession,
+          dirty: changedSince(source),
+          isUntitled: false,
+        })
         showToast(tNow('savedNotice'))
         await refreshHomeData()
         return true
@@ -388,7 +399,7 @@ export function startHtmlDocument(
     }
     try {
       await htmlApi.saveDocument(session, source)
-      host.markDirty(false)
+      host.markDirty(changedSince(source))
       showToast(tNow('savedNotice'))
       await refreshHomeData()
       return true
