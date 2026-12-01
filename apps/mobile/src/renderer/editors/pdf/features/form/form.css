@@ -88,7 +88,7 @@
   border-radius: 50%;
 }
 
-.m-pdf-form-radio[aria-checked='true'] > span {
+.m-pdf-form-radio > span {
   width: 50%;
   height: 50%;
   border-radius: 50%;
