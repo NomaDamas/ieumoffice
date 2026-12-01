@@ -410,6 +410,20 @@ describe('HWP page view', () => {
     expect(visibility()).toBe('shown')
   })
 
+  it.each([
+    [839, 1],
+    [840, 0],
+  ])('fits on two taps below 840px only: %i', async (width, times) => {
+    await draw({ width })
+    await setZoom(80)
+    studio.execute.mockClear()
+    tap(canvas())
+    tap(canvas())
+    expect(studio.execute.mock.calls.filter(([id]) => id === 'view:zoom-fit-width')).toHaveLength(
+      times,
+    )
+  })
+
   it('takes a table cell or a picture for a blank place: nothing happens there in view mode', async () => {
     await draw()
     drag(surface(), 500)

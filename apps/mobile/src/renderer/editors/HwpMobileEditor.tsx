@@ -23,6 +23,7 @@ import blankHwpUrl from '../../../../hwp/src/renderer/assets/blank.hwp?url'
 import { registerMobileKoreanFonts } from '../assets/fonts'
 import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { attachPinchZoom } from './pinchZoom'
+import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
 import type { PageSelectionRequest } from './hwpPageSelectionModel'
 import {
@@ -558,6 +559,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onFitChangeRef.current = onFitChange
     const modeRef = useRef(mode)
     modeRef.current = mode
+    const { isTablet } = useViewportLayout()
+    const wideRef = useRef(isTablet)
+    wideRef.current = isTablet
     const fileNameRef = useRef(fileName)
     fileNameRef.current = fileName
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
@@ -746,7 +750,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         // in view mode only links do something: cells, pictures and fields are the page
         isBlank: () => !overStudioLink(doc),
         onDoubleTap: () => {
-          if (modeRef.current === 'view' && !fits()) fitToWidth()
+          if (modeRef.current === 'view' && !wideRef.current && !fits()) fitToWidth()
         },
       })
       const places = new MutationObserver(publishPlace)
