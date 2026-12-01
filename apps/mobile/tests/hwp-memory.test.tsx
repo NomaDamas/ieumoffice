@@ -40,6 +40,7 @@ vi.mock('../src/renderer/editors/HwpMobileEditor', () => ({
       fitToWidth: () => {},
       callPlugin: async () => null,
       settleDirty: () => null,
+      beginSave: async () => {},
       getSavePort: () => ({
         isPasswordProtected: async () => false,
         exportHwp: async () => new Uint8Array([1, 2]),

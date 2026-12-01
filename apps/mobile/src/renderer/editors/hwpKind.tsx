@@ -77,6 +77,9 @@ function setHwpVerifyFailed(next: boolean): void {
   hwpVerifyFailed = next
 }
 
+/** How often changes made while a view is being left are taken along before it stays. */
+const LEAVE_VIEW_TRIES = 3
+
 /** Values of one open document that outlive its Workspace. */
 interface HwpKeptState {
   /** What the page editor was mounted with, or the next one will be: other bytes load it anew. */
@@ -231,7 +234,6 @@ function startHwpDocument(
     lost: false,
     flowZoom: lastFlowZoom,
   })
-  const setHwpLayout = (hwpLayout: 'page' | 'flow') => kept.set({ hwpLayout })
   const setFlowZoom = (next: (zoom: number) => number) => {
     lastFlowZoom = next(kept.get().flowZoom)
     kept.set({ flowZoom: lastFlowZoom })
@@ -346,6 +348,10 @@ function startHwpDocument(
     suppressStudioDirtyRef.current = true
     try {
       await studio.loadBytes(bytes)
+    } catch (err) {
+      // the flow view has handed these over: the page editor starts anew with them
+      kept.set({ hwpBytes: bytes })
+      throw err
     } finally {
       suppressStudioDirtyRef.current = false
     }
@@ -388,47 +394,74 @@ function startHwpDocument(
     }
   }
 
+  /** Counts the layouts asked for: a later one ends what an earlier one still waits for. */
+  let layoutAsked = 0
+
+  /**
+   * Takes the latest bytes out of the page editor and shows them in the flow view, with the page
+   * editor gone. False when they cannot be had or are older than the document each time (it is
+   * being typed in): the page view stays.
+   */
+  const leavePageEditor = async (doc: { readonly session: MobileDocSession }): Promise<boolean> => {
+    const asked = layoutAsked
+    const givenUp = () => disposed || lost || asked !== layoutAsked
+    for (let tries = 0; tries < LEAVE_VIEW_TRIES; tries += 1) {
+      const studio = hwpEditorRef.current
+      if (!studio) return false
+      // what was typed last is asked for before the page editor goes
+      await studio.settleDirty()
+      if (givenUp()) return false
+      let at = { changes, editStarts }
+      let bytes = kept.get().flowBytes
+      if (studioEditedRef.current || (bytes?.byteLength ?? 0) === 0) {
+        try {
+          const port = studio.getSavePort()
+          // from here on a change is reported anew: it is not in the bytes
+          await studio.beginSave()
+          at = { changes, editStarts }
+          bytes = doc.session.format === 'hwpx' ? await port.exportHwpx() : await port.exportHwp()
+          await studio.settleDirty()
+        } catch {
+          return false
+        }
+        if (givenUp()) return false
+      }
+      if (at.changes !== changes || at.editStarts !== editStarts) continue
+      studioEditedRef.current = false
+      // Release the page studio iframe so only one WASM stays alive.
+      studioReady = false
+      kept.set({ hwpBytes: bytes, flowBytes: bytes, hwpLayout: 'flow', studioMounted: false })
+      return true
+    }
+    return false
+  }
+
+  /** Hands all flow edits over, also those made meanwhile; false when they do not end. */
+  const leaveFlowView = async (doc: { readonly session: MobileDocSession }): Promise<boolean> => {
+    const asked = layoutAsked
+    for (let tries = 0; tries < LEAVE_VIEW_TRIES; tries += 1) {
+      if (!flowRef.current?.hasPendingEdits()) return true
+      try {
+        if (studioReady && hwpEditorRef.current) await flushFlowToStudio()
+        else snapshotCurrentBytes(doc.session.format === 'hwpx' ? 'hwpx' : 'hwp')
+      } catch {
+        return false
+      }
+      if (disposed || lost || asked !== layoutAsked) return false
+    }
+    return !flowRef.current?.hasPendingEdits()
+  }
+
   const switchHwpLayout = async (next: 'page' | 'flow') => {
     if (refuseLost()) return
     const doc = activeDocRef.current
+    layoutAsked += 1
+    if (!doc || next === hwpLayoutRef.current) return
     if (next === 'page') {
-      if (studioReady && hwpEditorRef.current) {
-        await flushFlowToStudio()
-      } else if (doc && flowRef.current?.hasPendingEdits()) {
-        snapshotCurrentBytes(doc.session.format === 'hwpx' ? 'hwpx' : 'hwp')
-      }
+      if (!(await leaveFlowView(doc))) return
       kept.set({ hwpLayout: 'page', studioMounted: true })
-    } else {
-      // the page editor goes: what was typed last is asked for before that
-      const asked = hwpEditorRef.current?.settleDirty()
-      if (asked) await asked
-      if (disposed || lost) return
-      const needsExport = studioEditedRef.current || (kept.get().flowBytes?.byteLength ?? 0) === 0
-      if (needsExport && doc) {
-        const port = hwpEditorRef.current?.getSavePort()
-        if (port && (doc.session.format === 'hwp' || doc.session.format === 'hwpx')) {
-          try {
-            const bytes =
-              doc.session.format === 'hwpx' ? await port.exportHwpx() : await port.exportHwp()
-            studioEditedRef.current = false
-            studioReady = false
-            kept.set({ hwpBytes: bytes, flowBytes: bytes, hwpLayout: 'flow', studioMounted: false })
-          } catch {
-            // Keep studio mounted as fallback when export fails on an edited or blank document.
-            setHwpLayout('flow')
-          }
-        } else {
-          studioReady = false
-          kept.set({ hwpLayout: 'flow', studioMounted: false })
-        }
-      } else {
-        // Release the page studio iframe when entering reading view so only one WASM stays alive.
-        studioReady = false
-        const { flowBytes } = kept.get()
-        kept.set({ hwpBytes: flowBytes, hwpLayout: 'flow', studioMounted: false })
-      }
-    }
-    if (doc) rememberLayout(window.localStorage, doc.session.docKey, next)
+    } else if (!(await leavePageEditor(doc))) return
+    rememberLayout(window.localStorage, doc.session.docKey, next)
   }
 
   /** Counts the changes of the document, wherever they were made. */
