@@ -36,6 +36,8 @@ export {
   isKeyProviderConfigured,
   isSubscriptionProvider,
   providerSelectionOf,
+  chatOnlyProviderSelected,
+  isChatOnlyProvider,
   selectAiProvider,
   subscriptionConnection,
   subscriptionOffIn,

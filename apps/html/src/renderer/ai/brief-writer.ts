@@ -34,9 +34,8 @@ export interface BriefPlanSpec {
 export type BriefPlanResult =
   { ok: true; raw: Record<string, unknown> } | { ok: false; error: string }
 
-const SYSTEM = [
-  'You are the brief writer of GenOffice HTML, a design-first editor for single-file HTML pages. From the conversation transcript you receive, draft the brief the user will confirm before the system writes the page.',
-  '',
+/** What a brief holds: also told to a model that drafts it itself (plan_page, HtmlDocAccess.modelWritesPage) */
+export const BRIEF_FORMAT = [
   '## The brief',
   '- core_hook: one sentence with tension, ideally a number or contrast.',
   '- style: the recommended direction; alternatives: 1–2 other directions that differ meaningfully in mood, palette and type pairing (e.g. editorial serif on paper vs. bold dark tech vs. soft pastel grid). Each direction: name (2–4 words), tone, palette {primary, accent, bg, surface, text} as hex, typography {heading, body font stacks, scale compact|regular|airy}, tokens {radius, spacing, shadow}, layout (e.g. centered 1100px sections / full-bleed hero + 12-col grid), density compact|regular|airy, docx_friendly (true only for Word-bound reports or when asked).',
@@ -45,12 +44,18 @@ const SYSTEM = [
   '- context: the reference material for the page writer, who sees only the brief and this field, never the conversation: every fact, figure, quote, product detail, search finding and source the page must use, in full. Never invent facts.',
   '- Questionnaire answers and anything the user asked for are binding. A redo note overrides the previous proposal.',
   '- restyle: keep the existing sections (read them from the page), propose only a new style. extract: describe the page as it is, one direction is enough.',
+].join('\n')
+
+const SYSTEM = [
+  'You are the brief writer of GenOffice HTML, a design-first editor for single-file HTML pages. From the conversation transcript you receive, draft the brief the user will confirm before the system writes the page.',
+  '',
+  BRIEF_FORMAT,
   '',
   '## Output',
   'Reply with one JSON object only, no markdown fences, no commentary: {"core_hook", "style", "alternatives", "sections", "meta", "context"}. Strings use straight double quotes with inner quotes escaped.',
 ].join('\n')
 
-const MODE_TASK: Record<PlanMode, string> = {
+export const BRIEF_TASKS: Record<PlanMode, string> = {
   new: 'A new page in an empty document: propose the full brief.',
   redesign: 'The user asked to rebuild the whole page: propose a full new brief.',
   restyle:
@@ -131,7 +136,7 @@ export function buildBriefWriterRequest(
       : ''
   return {
     system: brandText(SYSTEM, 'en') + langDirective,
-    user: `## Conversation\n${transcriptOf(messages, lang)}\n\n## Task\n${MODE_TASK[spec.mode]}${notes}${page}\n\nWrite the brief JSON now.`,
+    user: `## Conversation\n${transcriptOf(messages, lang)}\n\n## Task\n${BRIEF_TASKS[spec.mode]}${notes}${page}\n\nWrite the brief JSON now.`,
   }
 }
 

@@ -187,5 +187,6 @@ export const he = {
   guidePathAntigravityBody:
     'התחבר לתוכנת Antigravity של Google עם חשבון Google שלך כדי להשתמש בתוכנית Google AI שלך.',
   antigravityCardNote:
-    'פועל בחלונית ה-AI ובמצב הסוכן באמצעות פרוטוקול ACP הרשמי של Antigravity CLI. המודלים הזמינים, העדפות השימוש בנתונים והגדרות האשראי החורג נקבעים לפי הגדרות Antigravity שלך.',
+    'פועל בחלונית ה-AI ובמצב הסוכן באמצעות פרוטוקול ACP הרשמי של Antigravity CLI. לפי תנאי Google, עובדים וקבלנים של Google עשויים לצפות בתוכן שמועבר, והוא עשוי לשמש לשיפור מוצרי Google, לכן אין לשלוח חומר חסוי. השימוש לצורכי שיפור נקבע בהגדרות Antigravity. לבני 18 ומעלה בלבד. בהפעלה מהאפליקציה הזו לא מנוצלים קרדיטים של AI לאחר הגעה למגבלת התוכנית.',
+  errChatOnly: 'החיבור של {provider} פועל רק בצ׳אט ה-AI. למשימה הזו יש לבחור AI אחר בהגדרות → AI.',
 } satisfies Record<keyof typeof zh, string>

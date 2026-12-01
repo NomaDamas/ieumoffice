@@ -1,8 +1,8 @@
-# 0193. 모바일 2판 갈래의 범위: 스캔 ML Kit, PPT 노트, 엑셀 차트, 고정 파일, ChatGPT
+# 0194. 모바일 2판 갈래의 범위: 스캔 ML Kit, PPT 노트, 엑셀 차트, 고정 파일, ChatGPT
 
 - 날짜: 2026-12-01
 - 상태: 주인 결정(2026-11-30). 구현 전
-- 관련: [0180](0180-mobile-scope-and-design-system.md), [0192](0192-mobile-v2-base-floating-row-and-test-app.md), [2판 계획](../../plans/mobile-v2/README.md)
+- 관련: [0180](0180-mobile-scope-and-design-system.md), [0193](0193-mobile-v2-base-floating-row-and-test-app.md), [2판 계획](../../plans/mobile-v2/README.md)
 
 ## 맥락
 

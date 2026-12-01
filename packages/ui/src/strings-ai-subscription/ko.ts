@@ -189,5 +189,7 @@ export const ko = {
   guidePathAntigravityBody:
     'Google 계정으로 Antigravity 프로그램에 로그인해서 Google AI 요금제를 씁니다.',
   antigravityCardNote:
-    '기본 AI 창과 에이전트 모드에서 Antigravity CLI의 공식 ACP 프로토콜로 동작합니다. 사용 가능한 모델, 데이터 학습, 한도 초과 크레딧 설정은 Antigravity 설정을 따릅니다.',
+    '기본 AI 창과 에이전트 모드에서 Antigravity CLI의 공식 ACP 프로토콜로 동작합니다. Google 약관에 따라 Google 직원과 계약자가 주고받은 내용을 볼 수 있고 제품 개선에 쓰일 수 있으니, 비밀 자료는 보내지 마세요. 제품 개선에 쓸지는 Antigravity 설정에서 정합니다. 18세 이상만 쓸 수 있습니다. 이 앱에서 실행할 때는 요금제 한도를 넘어도 AI 크레딧을 쓰지 않습니다.',
+  errChatOnly:
+    '{provider} 연결은 AI 대화에서만 쓸 수 있습니다. 이 작업에는 설정 → AI에서 다른 AI를 고르세요.',
 } satisfies Record<keyof typeof zh, string>

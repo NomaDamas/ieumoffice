@@ -2,7 +2,7 @@
 
 상태: **바탕 구현됨(2026-12-01, 가지 `feat/mobile-v2-base`, main에 없음). 갈래의 기능은 시작하지 않았다.** 갈래마다 설계를 따로 하고, 화면이 새로 생기는 갈래는 구현 전에 시안을 먼저 주인에게 보인다.
 
-범위는 [mobile-scope.md](../mobile-scope.md), 화면 규칙은 [mobile-design-system.md](../mobile-design-system.md)와 [DSN](../mobile-v1/DSN.md), 결정은 [0192](../../tracking/decisions/0192-mobile-v2-base-floating-row-and-test-app.md)(바탕)와 [0193](../../tracking/decisions/0193-mobile-v2-track-owner-decisions.md)(갈래)이다.
+범위는 [mobile-scope.md](../mobile-scope.md), 화면 규칙은 [mobile-design-system.md](../mobile-design-system.md)와 [DSN](../mobile-v1/DSN.md), 결정은 [0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md)(바탕)와 [0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md)(갈래)이다.
 
 ## 가지와 받아 오기
 
@@ -36,7 +36,7 @@
 
 **순서(1단계):** V1·V3·V6 → V4·V5·V2 → V7·V8. 한 번에 셋까지 나란히 한다. 에뮬레이터는 한 번에 한 세션만 쓴다.
 
-**2단계:** 마인드맵 개요·AI·연결선, 워드 쪽 편집·`.odt`·AI, AI 도구 확장과 글 스킬, 읽기 도우미, 변환, 한글 그림 배치, 화이트보드, 책 스캔, PPT 편집, 엑셀 차트(보기부터)·피벗, EPUB 고치기·번역, `@` 문서와 주소형 MCP, 다이어그램, iOS 공유 확장·앱 바로가기·홈 위젯. ChatGPT 바로 연결은 뺐다(결정 0193).
+**2단계:** 마인드맵 개요·AI·연결선, 워드 쪽 편집·`.odt`·AI, AI 도구 확장과 글 스킬, 읽기 도우미, 변환, 한글 그림 배치, 화이트보드, 책 스캔, PPT 편집, 엑셀 차트(보기부터)·피벗, EPUB 고치기·번역, `@` 문서와 주소형 MCP, 다이어그램, iOS 공유 확장·앱 바로가기·홈 위젯. ChatGPT 바로 연결은 뺐다(결정 0194).
 
 **나란히 하지 않는 것(같은 파일을 고침):**
 

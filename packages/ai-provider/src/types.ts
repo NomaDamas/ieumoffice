@@ -511,6 +511,8 @@ export interface AiStreamRequest {
   messages: AgentMessage[]
   tools?: AgentToolDef[]
   maxTokens?: number
+  /** a turn of the person's conversation; absent on a one-off text request (agent-core's AgentStreamRequest) */
+  interactive?: true
 }
 
 /** Token usage a provider reported for one model turn. Both fields are best-effort:

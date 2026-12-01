@@ -193,5 +193,7 @@ export const en = {
   guidePathAntigravityBody:
     "Sign in to Google's Antigravity program with your Google account to use your Google AI plan.",
   antigravityCardNote:
-    'Runs in the AI panel and Agent mode through the official Antigravity CLI ACP protocol. Available models, data-use preferences, and overage credit settings follow your Antigravity settings.',
+    'Runs in the AI panel and Agent mode through the official Antigravity CLI ACP protocol. Under Google’s terms, Google employees and contractors may view what you exchange, and it may be used to improve Google products, so do not send confidential material. Whether it is used for improvement is set in Antigravity settings. For ages 18 and over. Runs from this app do not spend AI credits after your plan limit is reached.',
+  errChatOnly:
+    'The {provider} connection works only in the AI chat. For this task, choose another AI in Settings → AI.',
 } satisfies Record<keyof typeof zh, string>

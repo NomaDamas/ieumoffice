@@ -31,7 +31,7 @@
 
 ## 3. 2판 시험 앱과 Play 막기
 
-모바일 2판은 `feat/mobile-v2-base`에 모은다. 휴대폰에서는 1판과 나란히 설치되는 시험 앱으로 확인한다(결정 [0192](tracking/decisions/0192-mobile-v2-base-floating-row-and-test-app.md)).
+모바일 2판은 `feat/mobile-v2-base`에 모은다. 휴대폰에서는 1판과 나란히 설치되는 시험 앱으로 확인한다(결정 [0193](tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md)).
 
 ### 시험 앱 만들기 (Android만)
 

@@ -195,5 +195,7 @@ export const tr = {
   guidePathAntigravityBody:
     'Google AI planınızı kullanmak için Google hesabınızla Google’ın Antigravity programında oturum açın.',
   antigravityCardNote:
-    'AI panelinde ve Ajan modunda resmi Antigravity CLI ACP protokolü üzerinden çalışır. Kullanılabilir modeller, veri kullanımı tercihleri ve aşım kredisi ayarları Antigravity ayarlarınızı izler.',
+    'AI panelinde ve Ajan modunda resmi Antigravity CLI ACP protokolü üzerinden çalışır. Google’ın şartlarına göre Google çalışanları ve yüklenicileri paylaşılan içeriği görebilir ve içerik Google ürünlerini geliştirmek için kullanılabilir; bu yüzden gizli materyal göndermeyin. Geliştirme için kullanılıp kullanılmayacağı Antigravity ayarlarından belirlenir. Yalnızca 18 yaş ve üzeri içindir. Bu uygulamadan çalıştırıldığında plan sınırı aşılsa da AI kredisi harcanmaz.',
+  errChatOnly:
+    '{provider} bağlantısı yalnızca AI sohbetinde çalışır. Bu iş için Ayarlar → AI bölümünden başka bir AI seçin.',
 } satisfies Record<keyof typeof zh, string>

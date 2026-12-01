@@ -113,7 +113,8 @@ export async function runAiStream(run: AiStreamRun): Promise<void> {
       onDelta: (text) => send({ requestId, type: 'delta', text }),
       onReasoningDelta: (text) => send({ requestId, type: 'reasoning', text }),
       onToolCall: (toolCall) => send({ requestId, type: 'tool-call', toolCall }),
-      ...(run.onAcpToolCall
+      // only a turn of the person's conversation may run on an ACP agent (decision 0192)
+      ...(run.onAcpToolCall && request.interactive === true
         ? {
             onAcpToolCall: run.onAcpToolCall,
             onAcpNativeDone: () => {

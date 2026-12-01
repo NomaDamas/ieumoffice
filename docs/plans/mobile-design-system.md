@@ -1,6 +1,6 @@
 # 이음오피스 모바일 디자인 시스템
 
-상태: **확정. 1단계(토큰·창 크기·AI 기본 꺼짐)와 2단계(뒤로 가기 쌓기·하단 시트·알림·상단 바 저장 상태) 구현**(2026-11-24). 공용 부품과 쓰는 규칙은 [DSN](mobile-v1/DSN.md), 2판 바탕에서 지금 화면에 맞춰 고친 곳(4절 폭, 5.3, 5.6, 5.10, 5.14, 5.15)은 결정 [0192](../tracking/decisions/0192-mobile-v2-base-floating-row-and-test-app.md). 정한 것과 버린 대안은 결정 [0180](../tracking/decisions/0180-mobile-scope-and-design-system.md)에 있다. 기능 범위는 [mobile-scope.md](mobile-scope.md), 출시 절차는 [mobile.md](mobile.md).
+상태: **확정. 1단계(토큰·창 크기·AI 기본 꺼짐)와 2단계(뒤로 가기 쌓기·하단 시트·알림·상단 바 저장 상태) 구현**(2026-11-24). 공용 부품과 쓰는 규칙은 [DSN](mobile-v1/DSN.md), 2판 바탕에서 지금 화면에 맞춰 고친 곳(4절 폭, 5.3, 5.6, 5.10, 5.14, 5.15)은 결정 [0193](../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md). 정한 것과 버린 대안은 결정 [0180](../tracking/decisions/0180-mobile-scope-and-design-system.md)에 있다. 기능 범위는 [mobile-scope.md](mobile-scope.md), 출시 절차는 [mobile.md](mobile.md).
 
 근거: Android·iOS 플랫폼 지침, 국내외 모바일 문서 앱의 공개 자료(도움말·스토어·리뷰), 이 저장소의 1차 프로토타입 점검.
 
@@ -412,7 +412,7 @@ UI 글꼴은 데스크톱과 같은 방식으로 OS 시스템 글꼴 묶음을 �
 - 폴더 고르기를 취소: 홈 "폴더" 탭 빈 상태에 [폴더 연결] 단추. 다시 묻는 창은 띄우지 않는다.
 - 연결한 폴더의 허락이 사라짐(폴더 이동·삭제·OS 정리): 그 폴더 줄에 "다시 연결" 단추와 이유.
 
-### 5.15 떠 있는 줄 `FloatingRow` (2판 바탕, 결정 0192)
+### 5.15 떠 있는 줄 `FloatingRow` (2판 바탕, 결정 0193)
 
 **문제** 보기 화면의 아래 단추와 AI 단추가 문서를 가린다. 공통 틀과 편집기가 서로 다른 파일에서 그려 자리가 겹친다.
 **누르기**

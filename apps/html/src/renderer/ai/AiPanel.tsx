@@ -101,7 +101,7 @@ import type {
   AiSubscriptionProviderId,
   AiSubscriptionUsage,
 } from '@genoffice/ai-provider'
-import { localModelCapabilities } from '@genoffice/ai-provider/browser'
+import { chatOnlyProviderSelected, localModelCapabilities } from '@genoffice/ai-provider/browser'
 import { ATTACHMENT_IMAGE_EXTS } from '../../shared/ipc'
 import type { AttachmentAddResult, AttachmentMeta } from '../../shared/ipc'
 import {
@@ -680,6 +680,8 @@ export function AiPanel({
   })
   const sendGateRef = useRef(sendGate)
   sendGateRef.current = sendGate
+  const statusesRef = useRef(subscription.statuses)
+  statusesRef.current = subscription.statuses
   /** rate-limit windows the subscription program reported (latest per window) */
   const [subscriptionUsage, setSubscriptionUsage] = useState<AiSubscriptionUsage[]>([])
   // usage a picture request reported reaches every window (the chat stream only its own)
@@ -1338,6 +1340,8 @@ export function AiPanel({
               ),
             writePage: (spec, signal) => runPageWriterRef.current(spec, signal),
             planBrief: (spec, signal) => runBriefWriterRef.current(spec, signal),
+            modelWritesPage: () =>
+              chatOnlyProviderSelected(settingsRef.current, statusesRef.current),
             getInstruction: () => runInstructionRef.current,
             resolveAttachmentSrc: (ref) => resolveAttachmentSrc(ref),
             listAttachmentNames: () => availableAttachments().map((a) => a.name),
