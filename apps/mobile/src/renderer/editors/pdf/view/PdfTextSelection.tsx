@@ -174,6 +174,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
       y: number
       latestX: number
       latestY: number
+      startedAt: number
       held: boolean
       word: PdfTextRange | null
     }
@@ -218,6 +219,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
         y: event.clientY,
         latestX: event.clientX,
         latestY: event.clientY,
+        startedAt: event.timeStamp,
         held: false,
         word: null,
       }
@@ -245,7 +247,9 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
     const move = (event: PointerEvent) => {
       const p = press
       if (!p || event.pointerId !== p.id) return
-      if (!p.held && Math.hypot(event.clientX - p.x, event.clientY - p.y) > MOVE_SLOP) {
+      if (Math.hypot(event.clientX - p.x, event.clientY - p.y) > MOVE_SLOP &&
+        (!p.held || event.timeStamp - p.startedAt < HOLD_MS)) {
+        if (p.held) clear()
         cancel()
         return
       }
@@ -258,7 +262,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
       const p = press
       if (p && event.pointerId !== p.id) return
       cancel()
-      if (event.type === 'pointercancel') {
+      if (event.type === 'pointercancel' || (p && event.timeStamp - p.startedAt < HOLD_MS)) {
         if (p?.held) clear()
         return
       }

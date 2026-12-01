@@ -86,9 +86,10 @@ function mount(model: PdfOpenedDocument, run?: () => void, enabled = true) {
   return pages[0]!
 }
 
-function finger(target: Element, type: string, x: number, y: number, primary = true) {
+function finger(target: Element, type: string, x: number, y: number, primary = true, timeStamp = performance.now()) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
   Object.defineProperties(event, {
+    timeStamp: { value: timeStamp },
     pointerType: { value: 'touch' },
     pointerId: { value: primary ? 1 : 2 },
     isPrimary: { value: primary },
@@ -197,6 +198,15 @@ describe('direct PDF text selection', () => {
 
     const blocked = mount(fixture(), undefined, false)
     expect((await hold(blocked)).defaultPrevented).toBe(false)
+    expect(find('pdf-text-selection')).toBeNull()
+  })
+
+  it('lets an early swipe scroll when the move arrives after the hold timer', async () => {
+    const page = mount(fixture())
+    finger(page, 'pointerdown', 65, 95, true, 1000)
+    await act(async () => vi.advanceTimersByTimeAsync(500))
+    expect(finger(page, 'pointermove', 65, 140, true, 1050).defaultPrevented).toBe(false)
+    expect(finger(page, 'pointerup', 65, 140, true, 1100).defaultPrevented).toBe(false)
     expect(find('pdf-text-selection')).toBeNull()
   })
 
