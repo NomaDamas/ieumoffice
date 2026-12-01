@@ -34,6 +34,22 @@ const studio = vi.hoisted(() => ({
 const ai = vi.hoisted(() => ({
   call: null as ((method: string) => Promise<unknown>) | null,
 }))
+const check = vi.hoisted(() => ({
+  replaceFont: undefined as ((from: string, to: string) => Promise<void>) | undefined,
+}))
+vi.mock('../src/renderer/components/DocCheckSheet', () => ({
+  DocCheckSheet: (props: { onReplaceFont?: (from: string, to: string) => Promise<void> }) => {
+    check.replaceFont = props.onReplaceFont
+    return null
+  },
+}))
+vi.mock('../src/renderer/editors/pageNumbers', async (original) => ({
+  ...(await original<typeof import('../src/renderer/editors/pageNumbers')>()),
+  readPageNumber: () => null,
+  applyPageNumber: () => {
+    flow.text += ' #'
+  },
+}))
 vi.mock('../src/renderer/ai/hwpAgent', () => ({
   createMobileHwpAgent: (call: (method: string) => Promise<unknown>) => {
     ai.call = call
@@ -45,7 +61,13 @@ vi.mock('../src/renderer/ai/hwpAgent', () => ({
     }
   },
 }))
-const flow = vi.hoisted(() => ({ text: '', opened: 0, change: () => {} }))
+const flow = vi.hoisted(() => ({
+  text: '',
+  opened: 0,
+  change: () => {},
+  /** Holds back opening a document with the engine. */
+  opening: null as Promise<void> | null,
+}))
 
 vi.mock('@rhwp/editor', () => ({
   createStudio: vi.fn(async (container: HTMLElement) => {
@@ -73,6 +95,7 @@ vi.mock('@rhwp/editor', () => ({
         load: async () => {},
         invoke: async (_id: string, method: string) => {
           studio.invoked.push(method)
+          if (method === 'replaceFont') studio.text += ' font'
           return null
         },
       },
@@ -107,6 +130,7 @@ vi.mock('../src/renderer/assets/fonts', () => ({ registerMobileKoreanFonts: asyn
 vi.mock('../src/renderer/editors/rhwpEngine', () => ({
   openFlowDocument: async (data: Uint8Array) => {
     flow.opened += 1
+    await flow.opening
     flow.text = new TextDecoder().decode(data)
     const out = () => new TextEncoder().encode(flow.text)
     return { free: () => {}, exportHwp: out, exportHwpx: out }
@@ -345,6 +369,9 @@ const typeInFlow = (text: string) => {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  studio.exporting = null
+  studio.loading = null
+  flow.opening = null
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   // the blank document a new one starts from
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('BLANK'))
@@ -887,50 +914,61 @@ describe('the reading view beside a page editor', () => {
   })
 })
 
+const hold = () => {
+  let go = () => {}
+  let fail = () => {}
+  const held = new Promise<void>((resolve, reject) => {
+    go = resolve
+    fail = () => reject(new Error('no bytes'))
+  })
+  held.catch(() => {})
+  const end = (run: () => void) => async () => {
+    if (studio.exporting === held) studio.exporting = null
+    if (studio.loading === held) studio.loading = null
+    if (flow.opening === held) flow.opening = null
+    await act(async () => run())
+    await settle()
+  }
+  return { held, go: end(() => go()), fail: end(() => fail()) }
+}
+const inReadingView = () => byId('hwp-flow-view') !== null
+/** Types if the frame lets it. */
+const tryTyping = (frame: HTMLIFrameElement, run: () => void): boolean => {
+  const at = frame.contentDocument!.body
+  const events = ['keydown', 'beforeinput', 'input', 'paste', 'pointerdown'].map(
+    (name) => new Event(name, { bubbles: true, cancelable: true }),
+  )
+  let seen = 0
+  const see = () => {
+    seen += 1
+  }
+  for (const event of events) {
+    at.addEventListener(event.type, see)
+    at.dispatchEvent(event)
+    at.removeEventListener(event.type, see)
+  }
+  // all or nothing
+  expect([0, events.length]).toContain(seen)
+  expect(events.every((event) => event.defaultPrevented)).toBe(seen === 0)
+  if (seen > 0) run()
+  return seen > 0
+}
+const onPage = (text: string) => tryTyping(studio.frame!, () => type(text))
+const compose = (name: string, frame = studio.frame!) =>
+  act(() => void frame.contentDocument!.body.dispatchEvent(new Event(name, { bubbles: true })))
+
+const flowFrame = () => host.querySelector<HTMLIFrameElement>('.mobile-hwp-flow-frame')!
+const inFlow = (text: string) => tryTyping(flowFrame(), () => typeInFlow(text))
+/** The reading view with the page editor beside it. */
+const beside = async () => {
+  const app = await open({ flow: true })
+  await act(async () => {
+    await app.doc.exportPdf!(app.state(), 'print').catch(() => {})
+  })
+  return app
+}
+
 describe('going to the reading view', () => {
-  const hold = () => {
-    let go = () => {}
-    let fail = () => {}
-    const held = new Promise<void>((resolve, reject) => {
-      go = resolve
-      fail = () => reject(new Error('no bytes'))
-    })
-    held.catch(() => {})
-    const end = (run: () => void) => async () => {
-      if (studio.exporting === held) studio.exporting = null
-      if (studio.loading === held) studio.loading = null
-      await act(async () => run())
-      await settle()
-    }
-    return { held, go: end(() => go()), fail: end(() => fail()) }
-  }
-  const inReadingView = () => byId('hwp-flow-view') !== null
-
-  /** Types if the frame lets it. */
-  const tryTyping = (frame: HTMLIFrameElement, run: () => void): boolean => {
-    const at = frame.contentDocument!.body
-    const events = ['keydown', 'beforeinput', 'input', 'paste', 'pointerdown'].map(
-      (name) => new Event(name, { bubbles: true, cancelable: true }),
-    )
-    let seen = 0
-    const see = () => {
-      seen += 1
-    }
-    for (const event of events) {
-      at.addEventListener(event.type, see)
-      at.dispatchEvent(event)
-      at.removeEventListener(event.type, see)
-    }
-    // all or nothing
-    expect([0, events.length]).toContain(seen)
-    expect(events.every((event) => event.defaultPrevented)).toBe(seen === 0)
-    if (seen > 0) run()
-    return seen > 0
-  }
-  const onPage = (text: string) => tryTyping(studio.frame!, () => type(text))
-  const compose = (name: string, frame = studio.frame!) =>
-    act(() => void frame.contentDocument!.body.dispatchEvent(new Event(name, { bubbles: true })))
-
   it.each(['hwp', 'hwpx'] as const)('refuses input until it is there (%s)', async (format) => {
     const app = await open({ format })
     expect(onPage('ONE')).toBe(true)
@@ -1095,19 +1133,6 @@ describe('going to the reading view', () => {
   })
 
   describe('and back to the page', () => {
-    /** The reading view with the page editor beside it. */
-    const beside = async () => {
-      const app = await open({ flow: true })
-      await act(async () => {
-        await app.doc.exportPdf!(app.state(), 'print').catch(() => {})
-      })
-      return app
-    }
-    const inFlow = (text: string) =>
-      tryTyping(host.querySelector<HTMLIFrameElement>('.mobile-hwp-flow-frame')!, () =>
-        typeInFlow(text),
-      )
-
     it('refuses input until it is there', async () => {
       const app = await beside()
       expect(inFlow('ONE')).toBe(true)
@@ -1277,5 +1302,219 @@ describe('going to the reading view', () => {
       await app.save()
       expect(app.files).toEqual(['ONE'])
     })
+  })
+})
+
+describe('a change to the whole document', () => {
+  /** [+] > page numbers > apply */
+  const applyPageNumbers = async () => {
+    act(() => byId('insert-panel-btn')!.click())
+    await settle()
+    act(() => byId('editor-insert-pageNumber')!.click())
+    await settle()
+    const { held, go, fail } = hold()
+    flow.opening = held
+    studio.loads = 0
+    const apply = [...byId('hwp-page-number-sheet')!.querySelectorAll('button')].find(
+      (el) => el.textContent?.trim() === translateMobile('en', 'pageNumberApply'),
+    )
+    act(() => apply!.click())
+    await settle()
+    return { go, fail }
+  }
+  const loaded = async () => {
+    act(() => void flowFrame().dispatchEvent(new Event('load')))
+    await settle()
+  }
+
+  it.each(['hwp', 'hwpx'] as const)(
+    'refuses input on the page until it is in (%s)',
+    async (format) => {
+      const app = await open({ format })
+      onPage('ONE')
+      await poll()
+      const { go } = await applyPageNumbers()
+      expect(onPage('LOST')).toBe(false)
+      const loading = hold()
+      studio.loading = loading.held
+      await go()
+      expect(onPage('LOST')).toBe(false)
+      await loading.go()
+      expect(studio.text).toBe('ONE #')
+      expect(onPage('ONE # TWO')).toBe(true)
+      await settle()
+      // loaded once, not again over what is typed since
+      expect(studio.loads).toBe(1)
+      await app.save()
+      expect(app.files).toEqual(['ONE # TWO'])
+    },
+  )
+
+  it.each(['alone', 'beside the page editor'])(
+    'refuses input in the reading view (%s)',
+    async (how) => {
+      const app = how === 'alone' ? await open({ flow: true }) : await beside()
+      inFlow('ONE')
+      const { go } = await applyPageNumbers()
+      expect(inFlow('LOST')).toBe(false)
+      await go()
+      await loaded()
+      expect(flow.text).toBe('ONE #')
+      expect(inFlow('ONE # TWO')).toBe(true)
+      await app.save()
+      expect(app.files).toEqual(['ONE # TWO'])
+    },
+  )
+
+  it('does not come over what the reading view gets before it is built anew', async () => {
+    await open({ flow: true })
+    const { go } = await applyPageNumbers()
+    const old = flowFrame()
+    const built = hold()
+    await go()
+    flow.opening = built.held
+    expect(old.isConnected && tryTyping(old, () => {})).toBe(false)
+    await built.go()
+  })
+
+  it('lets go when it cannot be made', async () => {
+    const app = await open()
+    onPage('ONE')
+    await poll()
+    const { fail } = await applyPageNumbers()
+    expect(onPage('LOST')).toBe(false)
+    await fail()
+    expect(studio.loads).toBe(0)
+    expect(onPage('TWO')).toBe(true)
+    await app.save()
+    expect(app.files).toEqual(['TWO'])
+  })
+
+  it('lets go in the reading view when it cannot be made', async () => {
+    const app = await open({ flow: true })
+    inFlow('ONE')
+    const { fail } = await applyPageNumbers()
+    expect(inFlow('LOST')).toBe(false)
+    await fail()
+    expect(inFlow('TWO')).toBe(true)
+    await app.save()
+    expect(app.files).toEqual(['TWO'])
+  })
+
+  it('starts the page editor anew when it does not take it', async () => {
+    const app = await open()
+    onPage('ONE')
+    await poll()
+    const { go } = await applyPageNumbers()
+    const loading = hold()
+    studio.loading = loading.held
+    await go()
+    const before = studio.frame
+    await loading.fail()
+    await settle()
+    expect(studio.frame).not.toBe(before)
+    expect(studio.text).toBe('ONE')
+    expect(onPage('TWO')).toBe(true)
+    await poll()
+    await app.save()
+    expect(app.files).toEqual(['TWO'])
+  })
+
+  it('is given up when a composition does not end', async () => {
+    await open()
+    compose('compositionstart')
+    const { go } = await applyPageNumbers()
+    await act(() => new Promise((r) => setTimeout(r, 1100)))
+    await go()
+    expect(studio.loads).toBe(0)
+    expect(onPage('ONE')).toBe(true)
+  })
+
+  it('lets go when the document is closed', async () => {
+    const app = await open()
+    const { go } = await applyPageNumbers()
+    expect(onPage('LOST')).toBe(false)
+    app.doc.dispose!()
+    expect(onPage('TWO')).toBe(true)
+    await go()
+    expect(studio.loads).toBe(0)
+  })
+
+  it('is waited for by a switch of the view', async () => {
+    const app = await open()
+    onPage('ONE')
+    await poll()
+    const { go } = await applyPageNumbers()
+    await app.toReadingView()
+    expect(inReadingView()).toBe(false)
+    await go()
+    await settle()
+    expect(inReadingView()).toBe(true)
+    expect(flow.text).toBe('ONE #')
+  })
+
+  it('keeps the AI from changing the page editor beside it', async () => {
+    const app = await beside()
+    await app.startAi()
+    const { go } = await applyPageNumbers()
+    await expect(ai.call!('replaceText')).rejects.toThrow()
+    await go()
+    await expect(ai.call!('replaceText')).resolves.toBeNull()
+  })
+})
+
+describe('the reading view built anew from the page editor', () => {
+  it('waits for what is being composed', async () => {
+    const app = await beside()
+    const run = await app.startAi()
+    compose('compositionstart', flowFrame())
+    const { opened } = flow
+    act(() => run.finish!())
+    await settle()
+    typeInFlow('ONE')
+    compose('compositionend', flowFrame())
+    await settle()
+    expect(flow.opened).toBe(opened)
+    await app.save()
+    expect(app.files).toEqual(['ONE'])
+  })
+
+  it('refuses input while a font is replaced, and has both', async () => {
+    const app = await beside()
+    inFlow('ONE')
+    const { held, go } = hold()
+    studio.exporting = held
+    let replaced: Promise<void> = Promise.resolve()
+    act(() => {
+      replaced = check.replaceFont!('a', 'b')
+    })
+    await settle()
+    expect(inFlow('LOST')).toBe(false)
+    await go()
+    await act(async () => replaced)
+    await settle()
+    act(() => void flowFrame().dispatchEvent(new Event('load')))
+    expect(flow.text).toBe('ONE font')
+    expect(inFlow('ONE font TWO')).toBe(true)
+    await app.save()
+    expect(app.files).toEqual(['ONE font TWO'])
+  })
+
+  it('lets go when the font cannot be replaced', async () => {
+    const app = await beside()
+    inFlow('ONE')
+    const { held, fail } = hold()
+    studio.loading = held
+    let replaced: Promise<unknown> = Promise.resolve()
+    act(() => {
+      replaced = check.replaceFont!('a', 'b').catch(() => {})
+    })
+    await settle()
+    expect(inFlow('LOST')).toBe(false)
+    await fail()
+    await act(async () => void (await replaced))
+    expect(inFlow('TWO')).toBe(true)
+    await app.save()
+    expect(app.files).toEqual(['TWO'])
   })
 })
