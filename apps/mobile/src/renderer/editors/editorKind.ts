@@ -86,6 +86,8 @@ export interface EditorDocument {
   /** Labels print/PDF actions for scoped editors (EPUB chapter, Sheets active sheet). Defaults to 'document'. */
   readonly exportPdfScope?: 'document' | 'chapter' | 'sheet'
   writeRecovery?(doc: ActiveDocState): Promise<void>
+  /** Waits until the app knows of what was changed last; asked before another document opens. */
+  changesKnown?(): Promise<void>
   /** Throws when the tools cannot be prepared (shown as a connection error). */
   createAiRun?(ctx: EditorAiContext): Promise<EditorAiRun>
   /** Created once per document; renders EditorShell with `frame` plus its own bars and sheets. */

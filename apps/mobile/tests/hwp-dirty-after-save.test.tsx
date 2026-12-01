@@ -97,7 +97,7 @@ vi.mock('../src/renderer/editors/flowEditing', () => ({
 
 import type { EditorDocument } from '../src/renderer/editors/editorKind'
 import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
-import { MobileLocaleProvider } from '../src/renderer/i18n'
+import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { rememberLayout } from '../src/renderer/shell/layoutMemory'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -262,6 +262,16 @@ async function open(
     },
     refuseWriting: (on: boolean | Error) => {
       refuse = on
+    },
+    /** The layout is chosen in the [More] sheet. */
+    toReadingView: async () => {
+      act(() => byId('editor-more-btn')!.click())
+      await settle()
+      const item = [...document.querySelectorAll<HTMLElement>('button')].find(
+        (el) => el.textContent?.trim() === translateMobile('en', 'flowView'),
+      )
+      act(() => item!.click())
+      await settle()
     },
     press: async (id: string) => {
       act(() => byId(id)!.click())
@@ -597,6 +607,21 @@ describe('leaving the editor right after typing', () => {
     await settle()
     expect(app.isDirty()).toBe(true)
   })
+
+  it.each(['view', 'edit'] as const)(
+    'keeps it in the reading view, entered from %s mode',
+    async (from) => {
+      const app = await open()
+      type('ONE')
+      if (from === 'view') app.setMode('view')
+      await app.toReadingView()
+      await settle()
+      expect(host.querySelector('.mobile-hwp-frame-host')).toBeNull()
+      expect(app.isDirty()).toBe(true)
+      await app.save()
+      expect(app.files).toEqual(['ONE'])
+    },
+  )
 
   it('stays unsaved in the next edit', async () => {
     const app = await open()

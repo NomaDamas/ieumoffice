@@ -87,6 +87,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const [openedDoc, setOpenedDoc] = useState<OpenedDocument | null>(null)
   const openedDocRef = useRef<OpenedDocument | null>(null)
   const openSeqRef = useRef(0)
+  /** The document whose [Done] is saving. */
+  const doneRef = useRef<OpenedDocument | null>(null)
   // Bumped on every content change the document reports: restarts the recovery idle timer.
   const [contentVersion, setContentVersion] = useState(0)
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
@@ -206,9 +208,17 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   /** [완료]: write the original only when there are changes, then go back to view mode. */
   const handleDone = useCallback(async () => {
     const doc = activeDocRef.current
+    const opened = openedDocRef.current
     if (doc?.dirty) {
-      const ok = await runSave(doc, false)
-      if (!ok) return
+      // pressed again while its save is written: not another save
+      if (doneRef.current === opened) return
+      doneRef.current = opened
+      try {
+        const ok = await runSave(doc, false)
+        if (!ok) return
+      } finally {
+        if (doneRef.current === opened) doneRef.current = null
+      }
     }
     setMode('view')
   }, [runSave])
@@ -303,6 +313,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         throw err
       }
 
+      await openedDocRef.current?.doc.changesKnown?.()
       const outcome = await controller.switchTo(async () => ({
         session,
         encrypted: opened.encrypted,

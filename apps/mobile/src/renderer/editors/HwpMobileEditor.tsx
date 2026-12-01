@@ -74,9 +74,10 @@ export interface HwpMobileEditorHandle {
   readonly beginSave: () => Promise<void>
   /**
    * Reports a change the page editor has not been asked about yet, also when it does not tell.
+   * In view mode it waits for the question asked when editing ended; null when there is none.
    * Never rejects.
    */
-  readonly checkDirty: () => Promise<void>
+  readonly settleDirty: () => Promise<void> | null
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -477,6 +478,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       return true
     }, [reportDirty])
     const checkDirty = useCallback(async () => {
+      const ed = editorRef.current
+      if (!ed || reportedRef.current) return
       let timer: ReturnType<typeof setTimeout> | undefined
       const asked = (async () => (await askDirty()) || (await askDirty()))()
       const known = await Promise.race([
@@ -487,7 +490,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       ])
       clearTimeout(timer)
       // not known is taken for changed: a save too many loses nothing
-      if (!known && editorRef.current) reportDirty()
+      if (!known && editorRef.current === ed) reportDirty()
     }, [askDirty, reportDirty])
     /** The page editor keeps no change as unsaved from now on; whether it did until now. */
     const startClean = useCallback(async (savedName?: string): Promise<boolean> => {
@@ -502,6 +505,25 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
     const interactiveEditRef = useRef(interactiveEdit)
     interactiveEditRef.current = interactiveEdit
+
+    /** The question asked when editing ended, until it is answered. */
+    const leftDirtyRef = useRef<Promise<void> | null>(null)
+    // At once, not after the paint: the next Back is not to come first.
+    useLayoutEffect(() => {
+      if (!interactiveEdit) return
+      return () => {
+        // it is not asked any more: what was typed last may not be known
+        const asked = checkDirty()
+        leftDirtyRef.current = asked
+        void asked.then(() => {
+          if (leftDirtyRef.current === asked) leftDirtyRef.current = null
+        })
+      }
+    }, [interactiveEdit, checkDirty])
+    const settleDirty = useCallback(
+      () => (interactiveEditRef.current ? checkDirty() : leftDirtyRef.current),
+      [checkDirty],
+    )
 
     const nativeSystemDark = useNativeSystemDark()
     const effectiveTheme = resolveMobileTheme(theme, nativeSystemDark)
@@ -525,10 +547,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     useEffect(() => {
       if (editorRef.current) {
         syncStudioEditLock(editorRef.current, interactiveEdit)
-        // it is not asked any more: what was typed last may not be known
-        if (!interactiveEdit) void checkDirty()
       }
-    }, [interactiveEdit, checkDirty])
+    }, [interactiveEdit])
 
     useEffect(() => {
       let cancelled = false
@@ -728,7 +748,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // a change nobody had been told of: it stays unsaved when this save does not succeed
           if (await startClean()) onDirtyRef.current()
         },
-        checkDirty,
+        settleDirty,
         callPlugin,
         async loadBytes(bytes) {
           const ed = editorRef.current
@@ -739,7 +759,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           await ed.commands.execute('view:zoom-fit-width').catch(() => {})
         },
       }),
-      [callPlugin, checkDirty, reportDirty, startClean],
+      [callPlugin, settleDirty, reportDirty, startClean],
     )
 
     return (

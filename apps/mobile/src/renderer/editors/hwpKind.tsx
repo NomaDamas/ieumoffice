@@ -319,6 +319,10 @@ function startHwpDocument(
       }
       kept.set({ hwpLayout: 'page', studioMounted: true })
     } else {
+      // the page editor goes: what was typed last is asked for before that
+      const asked = hwpEditorRef.current?.settleDirty()
+      if (asked) await asked
+      if (disposed) return
       const needsExport = studioEditedRef.current || (kept.get().flowBytes?.byteLength ?? 0) === 0
       if (needsExport && doc) {
         const port = hwpEditorRef.current?.getSavePort()
@@ -600,20 +604,20 @@ function startHwpDocument(
       }
     }, [frame, mode])
     const afterDirtyCheck = (leave: 'onBack' | 'onDone') => {
-      const studio = mode === 'edit' ? hwpEditorRef.current : null
-      if (!studio) {
+      if (leaving) return
+      const asked = hwpEditorRef.current?.settleDirty() ?? null
+      if (!asked) {
         frame[leave]()
         return
       }
-      if (leaving) return
       leaving = true
       const { sessionId } = currentSession
-      void studio.checkDirty().then(() =>
+      void asked.then(() =>
         // the app has taken the report over by the next task
         setTimeout(() => {
           leaving = false
           const now = nowRef.current
-          if (disposed || now?.mode !== 'edit' || currentSession.sessionId !== sessionId) return
+          if (disposed || now?.mode !== mode || currentSession.sessionId !== sessionId) return
           now.frame[leave]()
         }, 0),
       )
@@ -1153,6 +1157,10 @@ function startHwpDocument(
           }
         },
       }
+    },
+
+    async changesKnown() {
+      await hwpEditorRef.current?.settleDirty()
     },
 
     Workspace: HwpWorkspace,
