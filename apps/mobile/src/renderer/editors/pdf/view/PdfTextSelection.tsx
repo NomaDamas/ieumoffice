@@ -254,10 +254,12 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
     const move = (event: PointerEvent) => {
       const p = press
       if (!p || event.pointerId !== p.id) return
-      if (
-        Math.hypot(event.clientX - p.x, event.clientY - p.y) > MOVE_SLOP &&
-        (!p.held || event.timeStamp - p.startedAt < HOLD_MS)
-      ) {
+      const coalesced = event.getCoalescedEvents?.()
+      const samples = coalesced?.length ? coalesced : [event]
+      const firstMove = samples.find(
+        (sample) => Math.hypot(sample.clientX - p.x, sample.clientY - p.y) > MOVE_SLOP,
+      )
+      if (firstMove && firstMove.timeStamp - p.startedAt < HOLD_MS) {
         if (p.held) clear()
         cancel()
         return
@@ -271,11 +273,11 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
       const p = press
       if (p && event.pointerId !== p.id) return
       cancel()
-      if (event.type === 'pointercancel' || (p && event.timeStamp - p.startedAt < HOLD_MS)) {
+      if (event.type === 'pointercancel') {
         if (p?.held) clear()
         return
       }
-      if (p?.held) {
+      if (p?.held && event.timeStamp - p.startedAt >= HOLD_MS) {
         event.preventDefault()
         suppressUntil = Date.now() + 550
         if (p.word) {
