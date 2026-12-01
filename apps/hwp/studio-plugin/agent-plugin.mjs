@@ -126,6 +126,7 @@ import {
   setAssignedMacroSlots,
 } from './macro-recorder.mjs'
 import { installTocIndexMenu } from './toc-dialogs.mjs'
+import { savedCopiesAgree } from './save-readback.mjs'
 import { buildSubmissionCopy, defaultStalenessRegistry } from './staleness.mjs'
 import {
   BIB_SETTING_KEY,
@@ -14958,6 +14959,9 @@ export const agentPlugin = {
         }
         return host.read((doc) => buildSubmissionCopy(doc, format, doc.constructor))
       }),
+
+      /** Whether the document, written as .hwp and as .hwpx, opens as the same whole document. */
+      savedCopiesAgree: guarded(() => host.read((doc) => savedCopiesAgree(doc, doc.constructor))),
 
       /** Read the active document citation style (`apa` | `chicago` | `mla` | `ieee`). */
       getCitationStyle: guarded(() =>
