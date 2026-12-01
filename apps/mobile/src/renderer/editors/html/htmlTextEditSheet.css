@@ -36,10 +36,14 @@
 
 .web-html-text-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--m-space-2);
 }
 
-.web-html-text-actions .mobile-pill-btn {
-  height: var(--m-hit);
+.web-html-text-actions > button {
+  flex-shrink: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

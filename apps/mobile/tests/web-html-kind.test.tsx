@@ -1,5 +1,6 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { watchPreviewEnd } from '../src/renderer/editors/html/previewEnd'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { normalizeLang } from '@genoffice/i18n'
 import type { ActiveDocState } from '@genoffice/mobile-bridge/session-state'
@@ -430,15 +431,25 @@ describe('the HTML editor in the app', () => {
     await click(redoBtn)
     expect(source(div)?.value).toBe(edited)
 
+    await click(toolbarButton(div, 'webHtmlShowPreview'))
+    const live = frame(div)!.contentDocument!
+    // jsdom provides no layout. Give the live preview a scroll range before saving.
+    Object.defineProperty(live.documentElement, 'scrollHeight', { value: 1500 })
+    // jsdom does not compute shadow-host rules; Chromium covers the actual cascade.
+    const styles = live.createElement('style')
+    styles.textContent =
+      'html > [aria-hidden] {position:absolute; visibility:hidden; pointer-events:none}'
+    live.head.append(styles)
+    const end = watchPreviewEnd(live, 72, () => {})
+    expect(live.documentElement.querySelector(':scope > [aria-hidden]')).not.toBeNull()
     await click(q(div, 'editor-save-btn'))
+    end.dispose()
     const saved = last(calls, 'mobile_save_file_bytes').args?.bytesBase64
     expect(bytesOf(saved)).toEqual(Array.from(utf8(edited.replace(/\n/g, '\r\n'), true)))
     const savedText = textOf(saved)
     expect(savedText).not.toContain('data-gx-sid')
     expect(savedText).not.toContain('Content-Security-Policy')
 
-    // back to the preview: the new source in the frame
-    await click(toolbarButton(div, 'webHtmlShowPreview'))
     expect(frame(div)?.getAttribute('srcdoc')).toContain('고친 문단')
   })
 

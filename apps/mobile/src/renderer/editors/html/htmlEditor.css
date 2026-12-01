@@ -88,3 +88,7 @@
 .web-html-source:focus-visible {
   outline: none;
 }
+
+.web-html-source:read-only {
+  padding-bottom: max(var(--m-space-10), var(--ds-floating-reserved, 0px));
+}

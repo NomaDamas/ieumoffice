@@ -1,7 +1,7 @@
-import { iconPx } from '../../ds'
-import { IconFileText } from '../../components/MobileIcons'
 // One opened HTML document (spec 5): its source, the preview copy shown in a script-less frame,
 // the source view, undo and redo, and the file side. Loaded only when an HTML document opens.
+import { iconPx } from '../../ds'
+import { IconFileText } from '../../components/MobileIcons'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { WEB_EXPORT_MIME, saveNewFile, type MobileHtmlApi } from '@genoffice/mobile-bridge/html'
 import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'

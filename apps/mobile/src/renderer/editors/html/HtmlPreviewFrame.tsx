@@ -1,3 +1,4 @@
+import { watchPreviewEnd } from './previewEnd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFloatingReporter, useFloatingRow } from '../../ds'
 import { attachPinchZoom } from '../pinchZoom'
@@ -136,35 +137,6 @@ export function HtmlPreviewFrame({
   const reporter = useFloatingReporter()
   const { reservedPx } = useFloatingRow()
   const [frameDoc, setFrameDoc] = useState<Document | null>(null)
-  useEffect(() => {
-    if (!frameDoc || onElementPress) return
-    return reporter.attach(frameDoc, {
-      nested: true,
-      isBlank: (el) => !hasNavigationTarget(el),
-      progress: (scroller) => {
-        const root = frameDoc.scrollingElement ?? frameDoc.documentElement
-        const max = scroller.scrollHeight - scroller.clientHeight
-        // Extra room alone does not turn a short page into a scrolling document.
-        return { offset: scroller.scrollTop, max: scroller === root && max <= reservedPx ? 0 : max }
-      },
-    })
-  }, [frameDoc, onElementPress, reporter, reservedPx])
-
-  useEffect(() => {
-    if (!frameDoc || !reservedPx || onElementPress) return
-    const root = frameDoc.documentElement
-    const padding = frameDoc.defaultView?.getComputedStyle(root).paddingBottom || '0px'
-    const style = frameDoc.createElement('style')
-    style.media = 'screen'
-    style.textContent = `html:root { padding-bottom: calc(${padding} + ${reservedPx}px) !important; }`
-    frameDoc.head?.appendChild(style)
-    reporter.refresh()
-    return () => {
-      style.remove()
-      reporter.refresh()
-    }
-  }, [frameDoc, reservedPx, onElementPress, reporter])
-
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const layerRef = useRef<HTMLDivElement | null>(null)
   const detachRef = useRef<(() => void) | null>(null)
@@ -192,6 +164,27 @@ export function HtmlPreviewFrame({
     }
     setHiddenBoxes((prev) => (sameBoxes(prev, hidden) ? prev : hidden))
   }, [])
+
+  useEffect(() => {
+    if (!frameDoc || onElementPress) return
+    const end = reservedPx ? watchPreviewEnd(frameDoc, reservedPx, measure) : null
+    const detach = reporter.attach(frameDoc, {
+      nested: true,
+      isBlank: (el) => !hasNavigationTarget(el),
+      progress: (scroller) => ({
+        offset: scroller.scrollTop,
+        max:
+          scroller === (frameDoc.scrollingElement ?? frameDoc.documentElement) &&
+          end?.originalMax() === 0
+            ? 0
+            : Math.max(0, scroller.scrollHeight - scroller.clientHeight),
+      }),
+    })
+    return () => {
+      detach()
+      end?.dispose()
+    }
+  }, [frameDoc, measure, onElementPress, reporter, reservedPx])
 
   const attachedDocRef = useRef<Document | null>(null)
   const htmlZoomRef = useRef(1)
