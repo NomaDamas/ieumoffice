@@ -261,13 +261,20 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
     }
   }, [snapshot, floating])
 
+  const revealCurrentCell = useCallback((_index: number, cell: HTMLElement | null) => {
+    if (cell?.getAttribute('aria-current') === 'page') cell.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+
   const go = (index: number) => {
     const page = sheets[index]
     const scroll = page?.closest<HTMLElement>('.pv-scroll')
     if (!page || !scroll) return
     setActive(index)
     floating.programScroll()
-    scroll.scrollTop += page.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+    scroll.scrollTop =
+      index === 0
+        ? 0
+        : scroll.scrollTop + page.getBoundingClientRect().top - scroll.getBoundingClientRect().top
     closeThumbs()
   }
   return (
@@ -305,6 +312,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
           count={sheets.length}
           current={active}
           currentValue="page"
+          onCell={revealCurrentCell}
           onPick={go}
           aspectRatio="0.72"
           renderThumb={(index) => <Thumbnail source={sheets[index]!} />}

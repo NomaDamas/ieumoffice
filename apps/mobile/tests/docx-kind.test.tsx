@@ -328,6 +328,12 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
       container.querySelector<HTMLButtonElement>('[data-testid="view-tool-flowView"]')!.click(),
     )
     await wait(() => expect(container.textContent).toContain('Reading surface'))
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-testid="view-tool-fontBigger"]')!.click(),
+    )
+    const sizeOwner = container.querySelector<HTMLElement>('.m-docx-workspace')!
+    expect(parseFloat(sizeOwner.style.getPropertyValue('--docx-text-size'))).toBeCloseTo(1.35)
+    expect(sizeOwner.contains(container.querySelector('.m-docx-flow'))).toBe(true)
     expect(container.querySelector('[data-testid="editor-mode-toggle"]')).toBeNull()
     expect(slots.mount).not.toHaveBeenCalled()
     expect(slots.save.checkEditable).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), parsed)
@@ -344,6 +350,7 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
       expect(container.querySelector('[data-testid="word-fake-toolbar"]')).not.toBeNull(),
     )
     expect(container.querySelector('[data-testid="phone-quick-toolbar"]')).toBeNull()
+    expect(sizeOwner.contains(container.querySelector('.m-docx-editor'))).toBe(true)
     expect(slots.handle.setEditable).toHaveBeenCalledWith(true)
     const state = {
       session,

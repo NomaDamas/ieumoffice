@@ -208,9 +208,7 @@
   .m-docx-editor > div {
     max-width: 70ch;
     margin-inline: auto;
-    font:
-      var(--docx-text-size, 1.2rem) / 1.6 'GenOffice Sans KR',
-      system-ui,
-      sans-serif;
+    font-family: 'GenOffice Sans KR', system-ui, sans-serif;
+    font-size: var(--docx-text-size, 1.2rem);
   }
 }

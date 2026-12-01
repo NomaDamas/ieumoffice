@@ -20,6 +20,24 @@ import { startPdfDocument } from '../src/renderer/editors/pdf/view/startPdfDocum
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { EditorShell } from '../src/renderer/shell/EditorShell'
 
+const programScroll = vi.hoisted(() => vi.fn())
+vi.mock('../src/renderer/ds/floatingSurface', async (original) => {
+  const real = await original<typeof import('../src/renderer/ds/floatingSurface')>()
+  return {
+    ...real,
+    attachFloatingSurface: (...args: Parameters<typeof real.attachFloatingSurface>) => {
+      const binding = real.attachFloatingSurface(...args)
+      return {
+        ...binding,
+        programScroll: () => {
+          programScroll()
+          binding.programScroll()
+        },
+      }
+    },
+  }
+})
+
 vi.mock('../../docs/src/renderer/components/PaginationPreview', () => ({
   PaginationPreview: () => (
     <div className="pv-scroll">
@@ -374,6 +392,61 @@ describe('Word', () => {
     act(() => byId('editor-more-btn')!.click())
     act(() => byId('editor-more-pageThumbs')!.click())
     expect(byId('docx-page-thumbnails')).not.toBeNull()
+  })
+
+  it('reports a programmatic scroll before revealing a find match', async () => {
+    await draw()
+    await act(async () => byId('view-tool-flowView')!.click())
+    await settle()
+    act(() => byId('editor-more-btn')!.click())
+    act(() => byId('editor-more-docx-find')!.click())
+    const match = q('.m-docx-flow p')
+    const reveal = vi.fn()
+    match.scrollIntoView = reveal
+    programScroll.mockClear()
+    const input = q('input[type="search"]')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'text')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(reveal).toHaveBeenCalledOnce()
+    expect(programScroll).toHaveBeenCalledOnce()
+    expect(programScroll.mock.invocationCallOrder[0]).toBeLessThan(
+      reveal.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  it('opens at the current thumbnail and goes to the very start from the first cell', async () => {
+    await draw()
+    const scroller = pages()
+    const reveal = vi.fn()
+    const proto = HTMLElement.prototype
+    const original = Object.getOwnPropertyDescriptor(proto, 'scrollIntoView')
+    Object.defineProperty(proto, 'scrollIntoView', { configurable: true, value: reveal })
+    try {
+      scrollTo(scroller, 19200)
+      await vi.waitFor(() => expect(byId('docx-page-number')?.textContent).toBe('3 / 3'))
+      act(() => byId('docx-page-number')!.click())
+      const cells = host.querySelectorAll<HTMLButtonElement>('.ds-thumb-cell')
+      expect(cells[2]!.getAttribute('aria-current')).toBe('page')
+      expect(reveal.mock.contexts).toContain(cells[2])
+      expect(reveal).toHaveBeenCalledWith({ block: 'nearest' })
+      const middle = scroller.querySelectorAll<HTMLElement>('.pv-page')[1]!
+      vi.spyOn(middle, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 1000 - scroller.scrollTop, 400, 1000),
+      )
+      act(() => cells[1]!.click())
+      expect(scroller.scrollTop).toBe(1000)
+      expect(byId('docx-page-number')?.textContent).toBe('2 / 3')
+      act(() => byId('docx-page-number')!.click())
+      act(() => q('.ds-thumb-cell').click())
+      expect(scroller.scrollTop).toBe(0)
+      expect(byId('docx-page-number')?.textContent).toBe('1 / 3')
+      expect(byId('docx-page-thumbnails')).toBeNull()
+    } finally {
+      if (original) Object.defineProperty(proto, 'scrollIntoView', original)
+      else Reflect.deleteProperty(proto, 'scrollIntoView')
+    }
   })
 
   it('the header of a wide window keeps the thumbnails button and fit to width', async () => {
