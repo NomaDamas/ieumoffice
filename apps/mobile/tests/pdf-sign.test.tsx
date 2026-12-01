@@ -349,7 +349,7 @@ describe('placing a signature', () => {
     expect(q('pdf-sign-sheet')).not.toBeNull()
     expect(q<HTMLButtonElement>('pdf-sign-confirm')!.disabled).toBe(true)
 
-    click(q('pdf-sign-color-blue'))
+    click(document.querySelector('button[aria-label="파랑"]'))
     const pad = q('pdf-sign-pad')!
     pointer(pad, 'pointerdown', 20, 30)
     pointer(pad, 'pointermove', 120, 60)

@@ -3,6 +3,7 @@
 // the color row, the sheet of an existing markup (recolor / delete), sticky notes with
 // replies, edits and deletes, and the author name. Every change goes through the PC op
 // registry (`services.dispatch`) and only while editing.
+import { Button, IconButton, Swatch, ChoiceGroup, iconPx } from '../../../../ds'
 import './annot.css'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { MARKUP_PALETTE, quadToRect } from '../../../../../../../pdf/src/renderer/annotations'
@@ -88,22 +89,17 @@ function Swatches(props: {
   readonly current: Rgb | null
   readonly label: (n: number) => string
   readonly onPick: (color: Rgb) => void
-  readonly testId: string
 }) {
   return (
     <>
       {MARKUP_PALETTE.map((p, i) => (
-        <button
+        <Swatch
           key={p.hex}
-          type="button"
-          className="m-pdf-annot-swatch"
-          aria-label={props.label(i + 1)}
-          aria-pressed={props.current ? sameColor(props.current, p.color) : false}
-          data-testid={`${props.testId}-${i}`}
-          onClick={() => props.onPick([...p.color])}
-        >
-          <span className="m-pdf-annot-swatch-face" style={{ background: p.hex }} />
-        </button>
+          color={p.hex}
+          label={props.label(i + 1)}
+          selected={props.current ? sameColor(props.current, p.color) : false}
+          onSelect={() => props.onPick([...p.color])}
+        />
       ))}
     </>
   )
@@ -383,53 +379,49 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
             {pens.map((pen, i) => {
               const pressed = selState?.colors.get('highlight')
               return (
-                <button
+                <IconButton
                   key={i}
                   type="button"
                   className="m-pdf-annot-btn"
-                  aria-label={t('pdfAnnotPen', { n: i + 1 })}
-                  aria-pressed={pressed ? sameColor(pressed, pen) : false}
+                  label={t('pdfAnnotPen', { n: i + 1 })}
+                  pressed={pressed ? sameColor(pressed, pen) : false}
                   data-testid={`pdf-annot-pen-${i}`}
                   onClick={() => void applyPen(i)}
-                >
-                  <span className="m-pdf-annot-pen" style={{ background: cssRgb(pen) }} />
-                </button>
+                  icon={<span className="m-pdf-annot-pen" style={{ background: cssRgb(pen) }} />}
+                />
               )
             })}
             {LINE_TOOLS.map(({ type, label, Icon }) => (
-              <button
+              <IconButton
                 key={type}
                 type="button"
                 className="m-pdf-annot-btn"
-                aria-label={selState?.active.has(type) ? t('pdfAnnotRemove') : t(label)}
-                aria-pressed={selState?.active.has(type) ?? false}
+                label={selState?.active.has(type) ? t('pdfAnnotRemove') : t(label)}
+                pressed={selState?.active.has(type) ?? false}
                 data-testid={`pdf-annot-${type}`}
                 onClick={() => void applyLine(type)}
-              >
-                <Icon size={20} />
-              </button>
+                icon={<Icon size={iconPx('m')} />}
+              />
             ))}
-            <button
+            <IconButton
               type="button"
               className="m-pdf-annot-btn"
-              aria-label={t('memoAdd')}
+              label={t('memoAdd')}
               data-testid="pdf-annot-note"
               onClick={noteFromSelection}
-            >
-              <IconAnnotNote size={20} />
-            </button>
-            <button
+              icon={<IconAnnotNote size={iconPx('m')} />}
+            />
+            <IconButton
               type="button"
               className="m-pdf-annot-btn"
-              aria-label={t('pdfAnnotClearSelection')}
+              label={t('pdfAnnotClearSelection')}
               data-testid="pdf-annot-clear"
               onClick={() => {
                 setSelection(null)
                 setColorRow(null)
               }}
-            >
-              <IconAnnotClose size={20} />
-            </button>
+              icon={<IconAnnotClose size={iconPx('m')} />}
+            />
           </div>
           {colorRow && (
             <div
@@ -442,40 +434,35 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
                 current={rowColor}
                 label={(n) => t('pdfAnnotColor', { n })}
                 onPick={(color) => void pickRowColor(color)}
-                testId="pdf-annot-row-color"
               />
             </div>
           )}
         </>
       ) : (
         <>
-          <div className="m-pdf-annot-row" role="radiogroup">
-            <button
-              type="button"
-              role="radio"
-              className="m-pdf-annot-mode"
-              aria-checked={surfaceMode === 'select'}
-              data-testid="pdf-annot-mode-select"
-              onClick={() => setSurfaceMode('select')}
-            >
-              <IconAnnotSelectText size={18} />
-              <span>{t('pdfAnnotModeSelect')}</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              className="m-pdf-annot-mode"
-              aria-checked={surfaceMode === 'note'}
-              data-testid="pdf-annot-mode-note"
-              onClick={() => {
-                setSurfaceMode('note')
-                setSelection(null)
-              }}
-            >
-              <IconAnnotNote size={18} />
-              <span>{t('pdfAnnotModeNote')}</span>
-            </button>
-          </div>
+          <ChoiceGroup
+            layout="row"
+            label={t('pdfEditHighlighter')}
+            value={surfaceMode}
+            onChange={(mode) => {
+              setSurfaceMode(mode)
+              if (mode === 'note') setSelection(null)
+            }}
+            options={[
+              {
+                value: 'select',
+                label: t('pdfAnnotModeSelect'),
+                icon: <IconAnnotSelectText size={iconPx('m')} />,
+                testId: 'pdf-annot-mode-select',
+              },
+              {
+                value: 'note',
+                label: t('pdfAnnotModeNote'),
+                icon: <IconAnnotNote size={iconPx('m')} />,
+                testId: 'pdf-annot-mode-note',
+              },
+            ]}
+          />
           <p className="m-pdf-annot-hint">
             {surfaceMode === 'select' ? t('pdfAnnotHintSelect') : t('pdfAnnotHintNote')}
           </p>
@@ -498,7 +485,6 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           <Swatches
             current={markupColor}
             label={(n) => t('pdfAnnotColor', { n })}
-            testId="pdf-annot-sheet-color"
             onPick={(color) => {
               const target = markupSheet
               setMarkupSheet(null)
@@ -507,9 +493,9 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
             }}
           />
         </div>
-        <button
+        <Button
           type="button"
-          className="mobile-pill-btn mobile-btn-ghost mobile-btn-danger-text"
+          variant="danger"
           data-testid="pdf-annot-sheet-delete"
           onClick={() => {
             const target = markupSheet
@@ -518,7 +504,7 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           }}
         >
           {t('pdfAnnotRemove')}
-        </button>
+        </Button>
       </div>
     </Sheet>
   )
@@ -554,15 +540,15 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           data-testid="pdf-annot-note-text"
         />
         <div className="m-pdf-annot-actions">
-          <button
+          <Button
             type="button"
-            className="mobile-pill-btn mobile-btn-primary"
+            variant="primary"
             disabled={!text.trim()}
             onClick={addNote}
             data-testid="pdf-annot-note-add"
           >
             {t('memoAdd')}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>
@@ -596,9 +582,9 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
               <span className="m-pdf-annot-body">{item.contents}</span>
               {editing && (
                 <div className="m-pdf-annot-actions">
-                  <button
+                  <Button
                     type="button"
-                    className="mobile-pill-btn mobile-btn-ghost"
+                    variant="ghost"
                     data-testid={`pdf-annot-edit-${item.key}`}
                     onClick={() => {
                       setEditingItem(item.key)
@@ -606,15 +592,15 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
                     }}
                   >
                     {t('memoEdit')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="mobile-pill-btn mobile-btn-ghost mobile-btn-danger-text"
+                    variant="danger"
                     data-testid={`pdf-annot-delete-${item.key}`}
                     onClick={() => deleteItem(item)}
                   >
                     {t('memoDelete')}
-                  </button>
+                  </Button>
                 </div>
               )}
             </li>
@@ -638,26 +624,26 @@ export function useAnnotFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
             />
             <div className="m-pdf-annot-actions">
               {editingItem !== null && (
-                <button
+                <Button
                   type="button"
-                  className="mobile-pill-btn mobile-btn-ghost"
+                  variant="ghost"
                   onClick={() => {
                     setEditingItem(null)
                     setText('')
                   }}
                 >
                   {t('cancel')}
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
-                className="mobile-pill-btn mobile-btn-primary"
+                variant="primary"
                 disabled={!text.trim()}
                 onClick={submitThread}
                 data-testid="pdf-annot-thread-submit"
               >
                 {editingItem === null ? t('memoReply') : t('save')}
-              </button>
+              </Button>
             </div>
           </div>
         )}

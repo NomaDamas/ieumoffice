@@ -6,7 +6,7 @@
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 4;
+  z-index: var(--m-z-page-4);
   overflow: visible;
   pointer-events: none;
 }
@@ -35,7 +35,7 @@
   border-radius: var(--m-radius-full);
   color: var(--text-primary);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
   cursor: pointer;
 }
 
@@ -44,43 +44,10 @@
   padding-bottom: var(--m-space-4);
 }
 
-.m-pdf-draw-group {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--m-space-2);
-}
-
-.m-pdf-draw-tool {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--m-space-1);
-}
-
 .m-pdf-draw-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--m-space-2);
-}
-
-.m-pdf-draw-swatch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--m-hit);
-  height: var(--m-hit);
-  padding: 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--m-radius-full);
-  background: var(--surface);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.m-pdf-draw-swatch[aria-checked='true'] {
-  border-color: var(--color-btn-primary);
-  box-shadow: inset 0 0 0 2px var(--color-btn-primary);
 }
 
 .m-pdf-draw-swatch-dot {
@@ -102,4 +69,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--m-space-1);
+}
+
+.m-pdf-draw-sheet .ds-choice-group-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.m-pdf-draw-sheet .ds-choice-group-grid .ds-choice {
+  flex-direction: column;
 }

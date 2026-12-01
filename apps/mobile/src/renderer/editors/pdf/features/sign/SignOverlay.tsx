@@ -8,6 +8,7 @@
 // closes, a web view may deliver the first tap's pointerdown/pointerup without a click.
 // A finger that moves further than a tap is a scroll (the browser then cancels the
 // pointer), so scrolling over the page keeps working while a signature waits.
+import { iconPx } from '../../../../ds'
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { pdfRectToCss } from '../../../../../../../pdf/src/renderer/annotations'
 import type { PdfFeaturePage } from '../../edit/types'
@@ -59,7 +60,7 @@ const MIN_SIDE = 16
 
 function IconResize() {
   return (
-    <SvgIcon size={16}>
+    <SvgIcon size={iconPx('s')}>
       <path d="M20 14v6h-6M20 20l-8-8" />
     </SvgIcon>
   )
@@ -201,7 +202,7 @@ export function SignOverlay({
                   onClick={() => onRemove(sig.id)}
                   data-testid="pdf-sign-remove"
                 >
-                  <IconClose size={16} />
+                  <IconClose size={iconPx('s')} />
                 </button>
                 <span
                   role="button"

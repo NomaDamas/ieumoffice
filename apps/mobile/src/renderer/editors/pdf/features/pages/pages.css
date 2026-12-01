@@ -45,7 +45,7 @@
 }
 
 .m-pdf-pages-tile[data-dragging='true'] {
-  z-index: 1;
+  z-index: var(--m-z-page-1);
   opacity: 0.75;
 }
 
@@ -97,7 +97,7 @@
   max-height: 100%;
   overflow: hidden;
   background: var(--m-pdf-paper, var(--surface));
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 .m-pdf-pages-thumb-bitmap,
@@ -222,6 +222,6 @@
   background: var(--surface);
   color: var(--text-primary);
   font-size: var(--m-text-caption);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
   pointer-events: none;
 }

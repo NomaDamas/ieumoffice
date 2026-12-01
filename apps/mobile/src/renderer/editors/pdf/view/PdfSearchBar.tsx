@@ -1,5 +1,6 @@
 // Find bar over the document: PC search.ts rules (case and width folded), the
 // hits painted on their pages, previous/next jumping to each hit.
+import { IconButton, iconPx } from '../../../ds'
 import { useEffect, useRef, useState } from 'react'
 import { searchInIndex, type SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { IconClose } from '../../../components/MobileIcons'
@@ -103,7 +104,7 @@ export function PdfSearchBar({
   const count = matches?.length ?? 0
   return (
     <div className="m-pdf-findbar" role="search" data-testid="pdf-search-bar">
-      <IconPdfSearch size={18} />
+      <IconPdfSearch size={iconPx('m')} />
       <input
         ref={inputRef}
         className="m-pdf-find-input"
@@ -130,36 +131,24 @@ export function PdfSearchBar({
               ? t('pdfViewSearchNone')
               : `${active + 1} / ${count}`}
       </span>
-      <button
-        type="button"
-        className="mobile-icon-btn"
+      <IconButton
         onClick={() => step(-1)}
         disabled={count === 0}
-        aria-label={t('pdfViewSearchPrev')}
-        title={t('pdfViewSearchPrev')}
-      >
-        <IconPdfChevronUp size={20} />
-      </button>
-      <button
-        type="button"
-        className="mobile-icon-btn"
+        label={t('pdfViewSearchPrev')}
+        icon={<IconPdfChevronUp size={iconPx('m')} />}
+      />
+      <IconButton
         onClick={() => step(1)}
         disabled={count === 0}
-        aria-label={t('pdfViewSearchNext')}
-        title={t('pdfViewSearchNext')}
+        label={t('pdfViewSearchNext')}
         data-testid="pdf-search-next"
-      >
-        <IconPdfChevronDown size={20} />
-      </button>
-      <button
-        type="button"
-        className="mobile-icon-btn"
+        icon={<IconPdfChevronDown size={iconPx('m')} />}
+      />
+      <IconButton
         onClick={onClose}
-        aria-label={t('pdfViewSearchClose')}
-        title={t('pdfViewSearchClose')}
-      >
-        <IconClose size={20} />
-      </button>
+        label={t('pdfViewSearchClose')}
+        icon={<IconClose size={iconPx('m')} />}
+      />
     </div>
   )
 }

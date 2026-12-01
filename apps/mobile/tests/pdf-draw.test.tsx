@@ -552,7 +552,7 @@ describe('drawing in the editor', () => {
         ] as const
       ).map((key) => tr(key)),
     )
-    expect(sheet.querySelectorAll('[data-testid^="pdf-draw-color-"]')).toHaveLength(5)
+    expect(sheet.querySelectorAll('[role="group"] button[aria-pressed]')).toHaveLength(5)
     expect(sheet.querySelectorAll('[data-testid^="pdf-draw-width-"]')).toHaveLength(4)
     expect(sheet.querySelector('[data-testid="pdf-draw-finger-switch"]')).not.toBeNull()
     expect(layerOf(host)!.getAttribute('data-active')).toBe('true')
@@ -720,10 +720,12 @@ describe('drawing in the editor', () => {
     const host = mountWorkspace(doc)
     pressPen(host)
     click('[data-testid="pdf-draw-tool-arrow"]')
-    click('[data-testid="pdf-draw-color-blue"]')
+    click('button[aria-label="파랑"][aria-pressed]')
     click('[data-testid="pdf-draw-width-4"]')
     expect(
-      document.querySelector('[data-testid="pdf-draw-color-blue"]')!.getAttribute('aria-checked'),
+      document
+        .querySelector('button[aria-label="파랑"][aria-pressed]')!
+        .getAttribute('aria-pressed'),
     ).toBe('true')
     const layer = layerOf(host, 1)!
     const scale = scaleOf(layer)

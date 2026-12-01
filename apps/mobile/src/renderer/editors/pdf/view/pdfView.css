@@ -26,10 +26,10 @@
 }
 
 .m-pdf-viewport .m-pdf-selection {
-  z-index: 4;
+  z-index: var(--m-z-page-4);
 }
 
-.m-pdf-selection .mobile-hwp-selection-menu button {
+.m-pdf-selection .ds-selection-menu-btn {
   min-height: var(--m-hit);
 }
 
@@ -62,7 +62,7 @@
   position: absolute;
   overflow: hidden;
   background: var(--m-pdf-paper);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 .m-pdf-page-content {
@@ -135,7 +135,7 @@
 
 .m-pdf-page .textLayer > :not(.markedContent),
 .m-pdf-page .textLayer .markedContent span:not(.markedContent) {
-  z-index: 1;
+  z-index: var(--m-z-page-1);
   --font-height: 0;
   font-size: calc(var(--text-scale-factor) * var(--font-height));
   --scale-x: 1;
@@ -159,7 +159,7 @@
 /* ── search hits and links ── */
 .m-pdf-hit {
   position: absolute;
-  z-index: 2;
+  z-index: var(--m-z-page-2);
   pointer-events: none;
   background: var(--search-hit-bg);
   mix-blend-mode: multiply;
@@ -174,7 +174,7 @@
 .m-pdf-link-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: var(--m-z-page-3);
   pointer-events: none;
 }
 

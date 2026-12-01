@@ -51,7 +51,7 @@
 .m-pdf-annot-surface {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--m-z-page-2);
   pointer-events: auto;
   touch-action: pan-y;
   user-select: none;
@@ -66,7 +66,7 @@
 /* note pins stay tappable over the text layer and the highlighter surface */
 .m-pdf-annot-pin {
   position: absolute;
-  z-index: 2;
+  z-index: var(--m-z-page-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -82,7 +82,7 @@
 
 .m-pdf-annot-pin-face {
   border-radius: var(--radius-8);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 /* ── the bar at the top of the stage ── */
@@ -102,7 +102,7 @@
   border: 1px solid var(--border);
   border-radius: var(--m-radius-card);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 .m-pdf-annot-row {
@@ -129,8 +129,8 @@
 }
 
 .m-pdf-annot-btn[aria-pressed='true'] {
-  background: var(--active-bg);
-  color: var(--color-btn-primary);
+  background: var(--m-selected-bg);
+  color: var(--m-selected-ring);
 }
 
 .m-pdf-annot-pen {
@@ -140,58 +140,12 @@
   border-radius: var(--m-radius-full);
 }
 
-.m-pdf-annot-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--m-space-1);
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-3);
-  border: 0;
-  border-radius: var(--m-radius-full);
-  font: inherit;
-  font-size: var(--m-text-body-s);
-  color: var(--text-secondary);
-  background: transparent;
-  cursor: pointer;
-}
-
-.m-pdf-annot-mode[aria-checked='true'] {
-  color: var(--color-btn-primary);
-  background: var(--active-bg);
-}
-
 .m-pdf-annot-hint {
   margin: 0;
   padding: 0 var(--m-space-2) var(--m-space-1);
   font-size: var(--m-text-caption);
   line-height: var(--m-line-tight);
   color: var(--text-secondary);
-}
-
-.m-pdf-annot-swatch {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--m-hit);
-  height: var(--m-hit);
-  padding: 0;
-  border: 0;
-  border-radius: var(--m-radius-full);
-  background: transparent;
-  cursor: pointer;
-}
-
-.m-pdf-annot-swatch-face {
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-full);
-}
-
-.m-pdf-annot-swatch[aria-pressed='true'] .m-pdf-annot-swatch-face {
-  outline: 2px solid var(--color-btn-primary);
-  outline-offset: 2px;
 }
 
 /* ── sheets ── */

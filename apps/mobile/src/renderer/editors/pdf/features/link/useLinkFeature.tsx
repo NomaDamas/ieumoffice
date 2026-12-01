@@ -3,6 +3,7 @@
 // kind 'link' joins the pending edits. A pending link box opens the same sheet to
 // change its target or delete it. Leaving edit mode, picking a bar tool or Back ends
 // the placing mode; nothing changes outside edit mode.
+import { Button } from '../../../../ds'
 import './link.css'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBackLayer } from '../../../../shell/backStack'
@@ -127,14 +128,14 @@ export function useLinkFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
         {placing && editing && (
           <div className="m-pdf-link-bar" role="status" data-testid="pdf-link-placing">
             <span className="m-pdf-link-bar-text">{t('pdfLinkPlaceHint')}</span>
-            <button
+            <Button
               type="button"
-              className="mobile-touch-btn"
+              variant="secondary"
               onClick={cancelPlacing}
               data-testid="pdf-link-placing-cancel"
             >
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         )}
         {sheet && editing && (

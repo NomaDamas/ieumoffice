@@ -21,12 +21,13 @@
   color: var(--text-secondary);
 }
 
-.m-pdf-edit-choices {
+.m-pdf-edit-choices .ds-choice-group {
   display: flex;
   flex-direction: column;
   gap: var(--m-space-2);
 }
 
-.m-pdf-edit-choice {
+.m-pdf-edit-choices .ds-choice {
+  justify-content: start;
   text-align: start;
 }

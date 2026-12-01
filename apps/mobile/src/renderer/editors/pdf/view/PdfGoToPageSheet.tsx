@@ -1,4 +1,5 @@
 // "Go to page" sheet: a page number, checked against the page count.
+import { Button } from '../../../ds'
 import { useEffect, useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../components/Sheet'
@@ -86,13 +87,9 @@ export function PdfGoToPageSheet({
           </p>
         )}
         <div className="mobile-row-actions">
-          <button
-            type="submit"
-            className="mobile-touch-btn mobile-btn-primary"
-            data-testid="pdf-goto-submit"
-          >
+          <Button type="submit" variant="primary" data-testid="pdf-goto-submit">
             {t('pdfViewGoToPageGo')}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

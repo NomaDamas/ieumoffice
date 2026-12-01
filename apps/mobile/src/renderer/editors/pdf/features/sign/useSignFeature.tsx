@@ -3,6 +3,7 @@
 // (`addDrawing` kind 'image'); pending stamps move, resize and delete through the PC
 // ops. A signature field (form feature → `requestSignature`) opens the same sheet and
 // the signature is fitted into the field like the PC. Nothing changes outside editing.
+import { Button } from '../../../../ds'
 import './sign.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBackLayer } from '../../../../shell/backStack'
@@ -197,16 +198,16 @@ export function useSignFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
         {placing && (
           <div className="m-pdf-sign-hint-bar" role="status" data-testid="pdf-sign-place-hint">
             <span>{t('pdfSignPlaceHint')}</span>
-            <button
+            <Button
               type="button"
-              className="mobile-touch-btn mobile-btn-ghost"
+              variant="ghost"
               onClick={() => {
                 setPending(null)
                 setActiveTool(null)
               }}
             >
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         )}
       </>
