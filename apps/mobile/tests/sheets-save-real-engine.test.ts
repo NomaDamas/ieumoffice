@@ -38,7 +38,9 @@ import { saveMobileWorkbook } from '../src/renderer/editors/sheets/save/saveWork
 import { ensureWorkFolder } from '../src/renderer/editors/sheets/save/workFolder'
 import { mobileVfs } from '../src/renderer/editors/sheets/node-shims/vfs'
 import { valueEdit, emptySaveRequest } from './helpers/sheetsSaveRequest'
+import { bootGrid, type GridKind } from './helpers/sheetsGridBoot'
 import { boot, saveRequest } from './helpers/sheetsToolbarBoot'
+import { TYPED } from './helpers/sheetsTypedValues'
 
 const exe = process.env.IEUM_XLSX_SIDECAR_EXE
 const available = exe !== undefined && existsSync(exe)
@@ -286,6 +288,61 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
       univer.dispose()
     }
   }, 120_000)
+
+  it('writes what is typed as the desktop does', async () => {
+    const part = 'xl/worksheets/sheet1.xml'
+    const typed = async (kind: GridKind) => {
+      const zip = await JSZip.loadAsync(await buildEditFixture())
+      zip.file(
+        part,
+        `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+          <row r="1"><c r="A1"><v>5</v></c></row><row r="60"><c r="A60"><v>1</v></c></row>
+        </sheetData></worksheet>`,
+      )
+      originals.set('doc-1', await zip.generateAsync({ type: 'uint8array' }))
+      const sessions = new MobileWorkbookSessions()
+      installMobileDesktopApi(createMobileDesktopApi(client, sessions))
+      const file = await openMobileWorkbook(client, sessions, {
+        session: document('xlsx'),
+        locale: 'en',
+      })
+      const grid = await bootGrid(kind, file, { stream: true })
+      try {
+        // over the number the file has, then each text in a cell of its own
+        await grid.type(0, 0, '77')
+        for (const [index, { text }] of TYPED.entries()) await grid.type(index + 1, 0, text)
+        const outcome = await saveMobileWorkbook(
+          { client, sessions, locale: 'en' },
+          await saveRequest(grid.runtime, grid.lazyWorkbookRef),
+        )
+        await callSheetsEngine(client, 'close', { sessionId: outcome.file.sessionId })
+      } finally {
+        Reflect.deleteProperty(window, 'desktopApi')
+        grid.dispose()
+      }
+      const saved = await JSZip.loadAsync(originals.get('doc-1')!)
+      const sheet = await saved.file(part)!.async('text')
+      const styles = await saved.file('xl/styles.xml')!.async('text')
+      const cells = new Map<string, string>()
+      for (const [cell, ref] of sheet.matchAll(/<c r="(A\d+)"[^>]*(?:\/>|>.*?<\/c>)/g)) {
+        cells.set(ref!, cell)
+      }
+      return { cells, styles }
+    }
+    const phone = await typed('phone')
+    const pc = await typed('pc')
+    if (process.env.IEUM_TYPED_TABLE) {
+      const rows = TYPED.map(({ text }, index) => {
+        const ref = `A${index + 2}`
+        return [text, pc.cells.get(ref), phone.cells.get(ref)].join(' | ')
+      })
+      writeFileSync(process.env.IEUM_TYPED_TABLE, `${rows.join('\n')}\n\n${phone.styles}`)
+    }
+    expect(phone.cells.get('A1')).toMatch(/^<c r="A1"[^>]*><v>77<\/v><\/c>$/)
+    expect(phone.cells.get('A1')).not.toContain('t=')
+    expect(Object.fromEntries(phone.cells)).toEqual(Object.fromEntries(pc.cells))
+    expect(phone.styles).toBe(pc.styles)
+  }, 180_000)
 
   it('why the unchanged save skips the engine: an empty plan through save_archive rewrites the zip directory', async () => {
     const source = `${root}/empty-source.xlsx`

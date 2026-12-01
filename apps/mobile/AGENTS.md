@@ -82,6 +82,7 @@
 - **1판에 없는 것**: 칸 길게 누르기 메뉴를 우리 시트로 바꾸기(지금은 Univer 시트, 편집 모드에서만), 차트·피벗·조건부 서식·그림·도형 편집, 시트 복제, 테두리 색 고르기, 사용자 정렬 창, 칸 넣기 창, 행 높이·열 너비 창(머리글 메뉴의 크기 입력과 자동 맞춤은 있음), 큰 시트 필터(PC `large-filter`), PC의 파일·병합·검색·그림 AI 스킬과 사용자 스킬, 약 14MB 넘는 파일의 저장·공유(T6 부품이 바뀌면 갈아탐), iPhone 실행 확인.
 
 - **엑셀 값 필터**: 열 머리글의 조건 창까지 등록하는 Univer 필터 UI 플러그인을 모바일 격자에 쓴다. `config/tracks/sheetsFilterPanel.ts`는 모바일 빌드의 값 목록에만 적용한다. 검색칸의 자동 초점을 끄고 가상 목록 행과 터치 영역을 48px로 맞춘다. `grid/formulaBarSync.ts`는 정렬·필터 뒤 수식 입력줄이 현재 선택의 값을 다시 읽게 한다. 조건과 숨은 행은 기존 XLSX 저장 흐름을 따른다. `tests/sheets-grid-filter.test.ts`·`sheets-filter-panel-build.test.ts`·`sheets-formula-bar-sync.test.ts`·`sheets-save-real-engine.test.ts`가 지킨다.
+- **친 값의 형**: 친 글을 숫자·날짜·시간과 표시 형식으로 바꾸는 것은 Univer의 PC용 `UniverSheetsNumfmtUIPlugin`(`AFTER_CELL_EDIT`)이다. 이것이 없으면 화면은 숫자로 보이지만 편집 기록에는 친 글이 그대로 남아 파일에 글자로 저장된다. `grid/createMobileUniver.ts`에서 빼지 않는다. `tests/sheets-typed-values.test.ts`가 PC 플러그인과 나란히 견준다.
 
 ### T2 PDF (1판)
 
