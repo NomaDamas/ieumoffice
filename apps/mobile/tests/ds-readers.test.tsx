@@ -9,11 +9,8 @@ import type { Lang } from '@genoffice/i18n'
 import type { EditorFrameProps, EditorHost } from '../src/renderer/editors/editorKind'
 import { VIEW_STYLE_ID, BLOCK_ATTR } from '../src/renderer/editors/readers/epub/chapterView'
 import type { EpubReader } from '../src/renderer/editors/readers/epub/epubReader'
-import {
-  DEFAULT_READER_SETTINGS,
-  scrollEndCss,
-  scrollProgress,
-} from '../src/renderer/editors/readers/epub/epubView'
+import { DEFAULT_READER_SETTINGS } from '../src/renderer/editors/readers/epub/epubView'
+import { buildTextIndex } from '../src/renderer/editors/readers/epub/search'
 import { EpubWorkspace } from '../src/renderer/editors/readers/epub/EpubWorkspace'
 import type { PptxController } from '../src/renderer/editors/readers/pptx/pptxDocument'
 import { PptxWorkspace } from '../src/renderer/editors/readers/pptx/PptxWorkspace'
@@ -21,9 +18,12 @@ import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import type { MobileStringKey } from '../src/renderer/i18n/strings'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 
-const access = vi.hoisted(() => ({ screenReader: false as boolean | null }))
+const access = vi.hoisted(() => ({
+  screenReader: false as boolean | null,
+  hardwareKeyboard: false as boolean | null,
+}))
 vi.mock('../src/renderer/shell/useInputAccess', () => ({
-  useInputAccess: () => ({ screenReader: access.screenReader, hardwareKeyboard: false }),
+  useInputAccess: () => ({ ...access }),
 }))
 vi.mock('../src/renderer/editors/readers/shared/keepScreenOn', () => ({
   useReaderKeepScreenOn: () => {},
@@ -42,6 +42,7 @@ function setWidth(width: number) {
 
 beforeEach(() => {
   access.screenReader = false
+  access.hardwareKeyboard = false
   setWidth(390)
   vi.spyOn(Date, 'now').mockImplementation(() => now)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -101,6 +102,9 @@ interface FakeReader {
   names: string[]
   failing: Set<number>
   set(patch: Partial<typeof DEFAULT_READER_SETTINGS>): void
+  place: { spineIndex: number; blockId: string | null }
+  /** The result of the last search, as if it had been run. */
+  found(hits: unknown[]): void
 }
 
 const CHAPTERS = 3
@@ -109,7 +113,14 @@ const chapterHtml = (n: number) =>
   Array.from({ length: 6 }, (_, i) => `<p ${BLOCK_ATTR}="b${n}${i}">text ${i}</p>`).join('') +
   '<a href="x.xhtml">link</a></body></html>'
 
-function fakeReader(options: { rtl?: boolean; layout?: 'paged' | 'scroll' } = {}): FakeReader {
+function fakeReader(
+  options: {
+    rtl?: boolean
+    layout?: 'paged' | 'scroll'
+    blockId?: string
+    spineIndex?: number
+  } = {},
+): FakeReader {
   const listeners = new Set<() => void>()
   let state = {
     status: 'ready' as const,
@@ -132,7 +143,7 @@ function fakeReader(options: { rtl?: boolean; layout?: 'paged' | 'scroll' } = {}
       },
       epub: { spine: { items: names.map((_, i) => ({ linear: true, path: `c${i}.xhtml` })) } },
     },
-    place: { spineIndex: 0, blockId: null as string | null },
+    place: { spineIndex: options.spineIndex ?? 0, blockId: options.blockId ?? null },
     shown: null,
     tocEntries: names.map((title, spineIndex) => ({ title, spineIndex, depth: 1, fragment: null })),
     currentTocIndex: (index: number) => index,
@@ -152,7 +163,7 @@ function fakeReader(options: { rtl?: boolean; layout?: 'paged' | 'scroll' } = {}
     showChapter: noop,
     clearShown: noop,
     record(place: { spineIndex: number; blockId: string | null }) {
-      fake.place = place
+      fake.place = place as typeof fake.place
     },
     updateSettings(patch: Partial<typeof DEFAULT_READER_SETTINGS>) {
       state = { ...state, settings: { ...state.settings, ...patch } }
@@ -165,19 +176,32 @@ function fakeReader(options: { rtl?: boolean; layout?: 'paged' | 'scroll' } = {}
     names,
     failing,
     set: (patch) => act(() => fake.updateSettings(patch)),
+    get place() {
+      return fake.place
+    },
+    found: (hits) =>
+      act(() => {
+        const result = { hits, truncated: false } as never
+        state = { ...state, search: { query: 'x', running: false, result } }
+        listeners.forEach((listener) => listener())
+      }),
   }
 }
 
 const frame = () => document.querySelector<HTMLIFrameElement>('iframe')!
 
 /** Writes the chapter into the frame, three blocks to a page (jsdom loads no srcdoc). */
-async function loadChapter(previous?: HTMLIFrameElement): Promise<Document> {
+async function loadChapter(
+  previous?: HTMLIFrameElement,
+  before?: (doc: Document) => void,
+): Promise<Document> {
   for (let i = 0; i < 20 && (!frame() || frame() === previous); i++) await settle()
   const doc = frame().contentDocument!
   const win = doc.defaultView as Window & typeof globalThis
   const parsed = new win.DOMParser().parseFromString(frame().getAttribute('srcdoc')!, 'text/html')
   doc.replaceChild(doc.importNode(parsed.documentElement, true), doc.documentElement)
   Object.defineProperty(doc.documentElement, 'scrollWidth', { value: 780, configurable: true })
+  before?.(doc)
   act(() => void frame().dispatchEvent(new Event('load')))
   await settle()
   return doc
@@ -390,6 +414,27 @@ describe('EPUB pages', () => {
     tapPage(doc, 195)
     expect(lineHidden()).toBeNull()
   })
+
+  it.each(['screenReader', 'hardwareKeyboard'] as const)(
+    'in a wide window a tap hides nothing with a %s, and one that comes shows the pill',
+    async (which) => {
+      setWidth(1280)
+      const fake = fakeReader()
+      drawEpub(fake)
+      const doc = await loadChapter()
+      tapPage(doc, 195)
+      expect(lineHidden()).toBe('true')
+      access[which] = true
+      fake.set({})
+      expect(lineHidden()).toBeNull()
+      tapPage(doc, 195)
+      expect(lineHidden()).toBeNull()
+      // what was tapped meanwhile does not come back
+      access[which] = false
+      fake.set({})
+      expect(lineHidden()).toBeNull()
+    },
+  )
 })
 
 describe('EPUB scrolling', () => {
@@ -454,35 +499,208 @@ describe('EPUB scrolling', () => {
     expect(visibility()).toBe('shown')
   })
 
-  it('has room at its end in the frame only, not in what the PDF is made from', async () => {
+  const room = (doc: Document) => doc.querySelector<HTMLElement>('[data-ieum-scroll-end]')
+
+  it('has room at its end in the frame only: not in the book, the search or the PDF', async () => {
     const { fake, doc } = await open()
-    const room = () => doc.getElementById('ieum-scroll-end')?.textContent
-    expect(room()).toBe(scrollEndCss(RESERVED, 1))
-    expect(frame().getAttribute('srcdoc')).not.toContain('block-size')
-    expect(doc.getElementById(VIEW_STYLE_ID)!.textContent).not.toContain('block-size')
+    const body = doc.body.outerHTML
+    const text = buildTextIndex(doc.body).text
+    const el = room(doc)!
+    expect(el.parentElement).toBe(doc.documentElement)
+    expect(el.style.blockSize).toBe(`${RESERVED}px`)
+    expect(el.getAttribute('aria-hidden')).toBe('true')
+    // shown on screens only
+    const style = doc.querySelector('style[data-ieum-scroll-end-style]')!.textContent!
+    expect(style).toMatch(/^\[data-ieum-scroll-end\] \{ display: none/)
+    expect(style).toContain('@media screen')
+    for (const css of Array.from(doc.querySelectorAll('style')))
+      expect(css.textContent).not.toContain('::after')
+    expect(frame().getAttribute('srcdoc')).not.toContain('ieum-scroll-end')
     // the root is zoomed by the text size
     fake.set({ fontScale: 1.5 })
-    expect(room()).toBe(scrollEndCss(RESERVED, 1.5))
-    expect(room()).toContain('block-size: 48px')
+    expect(room(doc)!.style.blockSize).toBe('48px')
+    expect(doc.querySelectorAll('[data-ieum-scroll-end]')).toHaveLength(1)
     fake.set({ layout: 'paged' })
-    expect(room()).toBeUndefined()
+    expect(room(doc)).toBeNull()
+    expect(doc.querySelector('style[data-ieum-scroll-end-style]')).toBeNull()
+    expect(doc.body.outerHTML.replace(/ style="[^"]*"/, '')).toBe(
+      body.replace(/ style="[^"]*"/, ''),
+    )
+    expect(buildTextIndex(doc.body).text).toBe(text)
   })
 
-  it('takes the way a vertical book runs as "down"', () => {
-    const box = {
-      scrollTop: 30,
-      scrollLeft: -120,
-      scrollHeight: 900,
-      scrollWidth: 2000,
-      clientHeight: 700,
-      clientWidth: 400,
-    }
-    expect(scrollProgress(box, 'horizontal-tb')).toEqual({ offset: 30, max: 200 })
-    expect(scrollProgress(box, 'vertical-rl')).toEqual({ offset: 120, max: 1600 })
-    expect(scrollProgress({ ...box, scrollLeft: 120 }, 'vertical-lr')).toEqual({
-      offset: 120,
-      max: 1600,
+  it('a chapter that scrolls only because of that room stays shown and read to the end', async () => {
+    const fake = fakeReader({ layout: 'scroll' })
+    drawEpub(fake)
+    const doc = await loadChapter(undefined, (d) => {
+      scrollable(d)
+      Object.defineProperty(d.documentElement, 'scrollHeight', {
+        value: 690 + RESERVED,
+        configurable: true,
+      })
     })
+    expect(where()).toBe(en('readersEpubChapterProgress', { percent: 100 }))
+    drag(doc, 50)
+    expect(visibility()).toBe('shown')
+  })
+})
+
+describe('EPUB scrolling of vertical books', () => {
+  const VIEW = 390
+  const BLOCK = 600
+  const END = 6 * BLOCK + RESERVED - VIEW
+
+  /** Six blocks side by side, each wider than the screen, as a web view lays vertical text out. */
+  function vertical(mode: string, at: { offset: number }) {
+    return (doc: Document) => {
+      const rl = mode.endsWith('-rl')
+      const win = doc.defaultView!
+      const real = win.getComputedStyle.bind(win)
+      win.getComputedStyle = ((el: Element, pseudo?: string) =>
+        el === doc.body
+          ? ({ writingMode: mode, direction: 'ltr' } as CSSStyleDeclaration)
+          : real(el, pseudo)) as typeof win.getComputedStyle
+      const el = doc.documentElement
+      Object.defineProperty(doc, 'scrollingElement', { value: el, configurable: true })
+      const fixed = {
+        scrollWidth: END + VIEW,
+        clientWidth: VIEW,
+        scrollHeight: 700,
+        clientHeight: 700,
+      }
+      for (const [name, value] of Object.entries(fixed))
+        Object.defineProperty(el, name, { value, configurable: true })
+      Object.defineProperty(el, 'scrollTop', { get: () => 0, set: noop, configurable: true })
+      Object.defineProperty(el, 'scrollLeft', {
+        configurable: true,
+        get: () => (rl ? -at.offset : at.offset),
+        set: (value: number) => {
+          at.offset = Math.min(END, Math.max(0, rl ? -value : value))
+        },
+      })
+      doc.querySelectorAll('p').forEach((p, i) => {
+        const box = () => {
+          const start = i * BLOCK - at.offset
+          const left = rl ? VIEW - start - BLOCK : start
+          return { left, right: left + BLOCK, top: 0, bottom: 700, width: BLOCK, height: 700 }
+        }
+        p.getBoundingClientRect = box as never
+        p.getClientRects = () => [box()] as never
+      })
+    }
+  }
+
+  const moved = async (doc: Document, at: { offset: number }, offset: number) => {
+    at.offset = offset
+    act(() => void doc.dispatchEvent(new Event('scroll')))
+    await act(() => new Promise((r) => setTimeout(r, 200)))
+  }
+  /** A mouse drag on the page; `way` is the side the finger goes to. */
+  function dragPage(doc: Document, dx: number, dy: number) {
+    const win = doc.defaultView as Window & typeof globalThis
+    now += 1000
+    act(() => {
+      for (const [type, x, y] of [
+        ['mousedown', 200, 300],
+        ['mouseup', 200 + dx, 300 + dy],
+      ] as const)
+        doc.body.dispatchEvent(
+          new win.MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }),
+        )
+    })
+  }
+
+  const modes = ['vertical-rl', 'vertical-lr'] as const
+
+  it.each(modes)(
+    '%s: opens at the block of a later screen and keeps it as the place',
+    async (mode) => {
+      const at = { offset: 0 }
+      const fake = fakeReader({ layout: 'scroll', blockId: 'b02' })
+      drawEpub(fake)
+      await loadChapter(undefined, vertical(mode, at))
+      expect(at.offset).toBe(2 * BLOCK)
+      expect(fake.place).toEqual({ spineIndex: 0, blockId: 'b02' })
+      // laying the chapter out again keeps it
+      fake.set({ lineHeight: 1.8 })
+      expect(at.offset).toBe(2 * BLOCK)
+      expect(fake.place).toEqual({ spineIndex: 0, blockId: 'b02' })
+    },
+  )
+
+  it.each(modes)('%s: the place and the share read follow the scrolling', async (mode) => {
+    const at = { offset: 0 }
+    const fake = fakeReader({ layout: 'scroll' })
+    drawEpub(fake)
+    const doc = await loadChapter(undefined, vertical(mode, at))
+    const percent = (n: number) => en('readersEpubChapterProgress', { percent: n })
+    expect(where()).toBe(percent(0))
+    await moved(doc, at, 650)
+    expect(fake.place).toEqual({ spineIndex: 0, blockId: 'b01' })
+    expect(where()).toBe(percent(Math.round((650 / (END - RESERVED)) * 100)))
+    await moved(doc, at, END)
+    expect(where()).toBe(percent(100))
+  })
+
+  it.each(modes)('%s: goes to a search hit and to a contents entry', async (mode) => {
+    const at = { offset: 0 }
+    const fake = fakeReader({ layout: 'scroll' })
+    drawEpub(fake)
+    const doc = await loadChapter(undefined, vertical(mode, at))
+    const start = buildTextIndex(doc.body).text.indexOf('text 3')
+    fake.found([{ spineIndex: 0, start, length: 6, before: '', match: 'text 3', after: '' }])
+    press(byId('view-tool-epubSearch'))
+    press(byId('epub-search-hit'))
+    expect(at.offset).toBe(3 * BLOCK - VIEW / 3)
+    press(byId('epub-position'))
+    press(document.querySelector('[data-testid="epub-toc-entry"]'))
+    expect(at.offset).toBe(0)
+  })
+
+  it.each(modes)('%s: turns only when pushed on past the ends along the text', async (mode) => {
+    const on = mode === 'vertical-rl' ? 120 : -120
+    const at = { offset: 0 }
+    const fake = fakeReader({ layout: 'scroll', spineIndex: 1 })
+    drawEpub(fake)
+    const doc = await loadChapter(undefined, vertical(mode, at))
+    const first = frame()
+    dragPage(doc, on, 0) // not at the end
+    dragPage(doc, 0, -120) // across the text
+    await settle()
+    expect(frame()).toBe(first)
+    await moved(doc, at, END)
+    dragPage(doc, -on, 0) // back, not at the start
+    await settle()
+    expect(frame()).toBe(first)
+    dragPage(doc, on, 0)
+    await settle()
+    expect(frame()).not.toBe(first)
+    expect(byId('epub-position')!.getAttribute('aria-label')).toContain('Three')
+  })
+
+  it.each(modes)('%s: going back lands at the end of the chapter before', async (mode) => {
+    const on = mode === 'vertical-rl' ? 120 : -120
+    const at = { offset: 0 }
+    const fake = fakeReader({ layout: 'scroll', spineIndex: 1 })
+    drawEpub(fake)
+    const doc = await loadChapter(undefined, vertical(mode, at))
+    const first = frame()
+    dragPage(doc, -on, 0)
+    await loadChapter(first, vertical(mode, at))
+    expect(byId('epub-position')!.getAttribute('aria-label')).toContain('One')
+    expect(at.offset).toBe(END)
+  })
+
+  it.each(modes)('%s: hides while it is read on', async (mode) => {
+    const at = { offset: 0 }
+    drawEpub(fakeReader({ layout: 'scroll' }))
+    const doc = await loadChapter(undefined, vertical(mode, at))
+    now += 1000
+    touch(doc, 'touchstart', [[195, 400]])
+    touch(doc, 'touchmove', [[260, 400]])
+    at.offset = 900
+    act(() => void doc.dispatchEvent(new Event('scroll')))
+    expect(visibility()).toBe('hidden')
   })
 })
 

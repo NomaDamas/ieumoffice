@@ -36,9 +36,7 @@ import {
   applyViewCss,
   blockElement,
   clearHit,
-  frameEdges,
   fragmentElement,
-  topBlockId,
 } from '../../../../../../epub/src/renderer/reader/frame-dom'
 import {
   OVERSCROLL_IDLE,
@@ -73,7 +71,6 @@ import {
   readingFlow,
   resolveReadingTheme,
   scrollCss,
-  scrollEndCss,
   sideStep,
   swipeStep,
   tapZone,
@@ -83,6 +80,21 @@ import {
   type ScreenSide,
 } from './epubView'
 import { routeBookLink } from './links'
+import {
+  boxStart,
+  chapterAxis,
+  chapterScroller,
+  pushAlong,
+  scrolledBlockId,
+  scrollEdges,
+  scrollLength,
+  scrollOffset,
+  scrollProgress,
+  scrollViewSize,
+  setEndRoom,
+  setScrollOffset,
+  type ScrollAxis,
+} from './scrollAxis'
 import { buildTextIndex, rangeOf, type BookSearchHit } from './search'
 
 export { createEpubReader }
@@ -117,9 +129,6 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink'
 function linkHref(anchor: Element): string | null {
   return anchor.getAttribute('href') ?? anchor.getAttributeNS(XLINK_NS, 'href')
 }
-
-/** Room at the end of a scrolled chapter. Not in the view style: that one is in the chapter's PDF. */
-const END_STYLE_ID = 'ieum-scroll-end'
 
 const samePlace = (a: Range, b: Range): boolean =>
   a.startContainer === b.startContainer &&
@@ -171,10 +180,6 @@ function screenOf(stage: Size, capSingleColumn = false): Size {
       ? Math.min(stage.width, WIDE_SINGLE_COL_MAX)
       : stage.width
   return { width: Math.max(2, Math.floor(capped / 2) * 2), height: Math.floor(stage.height) }
-}
-
-function scroller(doc: Document): Element {
-  return doc.scrollingElement ?? doc.documentElement
 }
 
 function hasSelection(doc: Document): boolean {
@@ -293,6 +298,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     if (assisted) setLineHidden(false)
   }, [assisted])
   const [chapterDoc, setChapterDoc] = useState<Document | null>(null)
+  const [axis, setAxis] = useState<ScrollAxis>('down')
   const [endRoomPx, setEndRoomPx] = useState(0)
   const [stage, setStage] = useState<Size>(FALLBACK_STAGE)
   const [flow, setFlow] = useState<PageFlow>(() => readingFlow(facts))
@@ -311,6 +317,9 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   wideRef.current = isTablet
   const assistedRef = useRef(assisted)
   assistedRef.current = assisted
+  const axisRef = useRef(axis)
+  const endRoomRef = useRef(endRoomPx)
+  endRoomRef.current = endRoomPx
   /** the search hit, which may have to be marked as a selection the reader did not make */
   const hitRef = useRef<Range | null>(null)
   const fixedPinchZoomRef = useRef(fixedPinchZoom)
@@ -340,7 +349,6 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const blockingRef = useRef(false)
   blockingRef.current = sheet !== null || linkUrl !== null
 
-  const fixedShown = !!shown?.chapter.fixed
   const screen = screenOf(stage, settings.layout === 'paged')
   const geom = pageGeometry(screen, flow.axis)
 
@@ -387,7 +395,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const blockInView = (): string | null => {
     const doc = docRef.current
     if (!doc) return null
-    if (laidModeRef.current !== 'paged') return topBlockId(doc)
+    if (laidModeRef.current !== 'paged') return scrolledBlockId(doc, axisRef.current)
     const g = currentGeometry()
     const first = layoutRef.current.view * g.columns
     let last: string | null = null
@@ -408,9 +416,9 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const updateProgress = () => {
     const doc = docRef.current
     if (!doc) return
-    const el = scroller(doc)
-    const max = el.scrollHeight - el.clientHeight
-    setProgress(max <= 0 ? 100 : Math.min(100, Math.max(0, Math.round((el.scrollTop / max) * 100))))
+    const read = scrollProgress(chapterScroller(doc), axisRef.current, endRoomRef.current)
+    const share = read.max <= 0 ? 1 : Math.min(1, Math.max(0, read.offset / read.max))
+    setProgress(Math.round(share * 100))
   }
 
   /** Counts the pages (or scrolls) and puts the reader at `target`. */
@@ -423,25 +431,30 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     hitRef.current = hit
     const mode = modeFor(current.chapter.fixed)
     laidModeRef.current = mode
+    // before anything is measured: places near the end need the room to scroll to
+    const room = mode === 'scroll' ? endRoomRef.current : 0
+    setEndRoom(doc, axisRef.current, room, settingsRef.current.fontScale)
     if (mode === 'fixed') {
       setLayoutNow({ pages: 1, views: 1, view: 0 })
       recordNow()
       return
     }
-    const el = scroller(doc)
+    const el = chapterScroller(doc)
     if (mode === 'scroll') {
       doc.body?.style.removeProperty('transform')
       offsetRef.current = { left: 0, top: 0 }
       floatingRef.current?.programScroll()
-      if (target.kind === 'start') el.scrollTop = 0
-      else if (target.kind === 'end') el.scrollTop = el.scrollHeight
+      const way = axisRef.current
+      const moveBy = (px: number) => setScrollOffset(el, way, scrollOffset(el, way) + px)
+      if (target.kind === 'start') setScrollOffset(el, way, 0)
+      else if (target.kind === 'end') setScrollOffset(el, way, scrollLength(el, way))
       else if (target.kind === 'block' || target.kind === 'fragment') {
         const found =
           target.kind === 'block' ? blockElement(doc, target.id) : fragmentElement(doc, target.id)
-        if (found) el.scrollTop += found.getBoundingClientRect().top
-        else el.scrollTop = 0
+        if (found) moveBy(boxStart(found.getBoundingClientRect(), el, way))
+        else setScrollOffset(el, way, 0)
       } else if (hit) {
-        el.scrollTop += boxOf(hit).top - el.clientHeight / 3
+        moveBy(boxStart(boxOf(hit), el, way) - scrollViewSize(el, way) / 3)
       }
       setLayoutNow({ pages: 1, views: 1, view: 0 })
       updateProgress()
@@ -589,18 +602,19 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   ) => {
     const doc = docRef.current
     const scrollMode = laidModeRef.current === 'scroll'
+    const push = pushAlong(sample, axisRef.current)
     if (
       scrollMode &&
       doc &&
       !sample.onLink &&
       !sample.selectedAfter &&
-      Math.abs(sample.dy) > OVERSCROLL_DRAG &&
-      Math.abs(sample.dy) > Math.abs(sample.dx)
+      Math.abs(push.on) > OVERSCROLL_DRAG &&
+      Math.abs(push.on) > Math.abs(push.across)
     ) {
       // pushed on past an edge the chapter had already reached
-      const now = frameEdges(doc)
-      if (sample.dy < 0 && edges.atEnd && now.atEnd) turn(1)
-      else if (sample.dy > 0 && edges.atStart && now.atStart) turn(-1)
+      const now = scrollEdges(chapterScroller(doc), axisRef.current)
+      if (push.on > 0 && edges.atEnd && now.atEnd) turn(1)
+      else if (push.on < 0 && edges.atStart && now.atStart) turn(-1)
       return
     }
     const gesture = classifyGesture(sample)
@@ -645,9 +659,11 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     if (!doc) return
     const now = performance.now()
     if (laidModeRef.current === 'scroll') {
-      const edges = frameEdges(doc)
+      const edges = scrollEdges(chapterScroller(doc), axisRef.current)
+      // a wheel goes the other way than a finger; one that only turns up and down reads on too
+      const { on } = pushAlong({ dx: -e.deltaX, dy: -e.deltaY }, axisRef.current)
       const step = overscroll(overscrollRef.current, {
-        deltaY: e.deltaY,
+        deltaY: on || e.deltaY,
         atStart: edges.atStart,
         atEnd: edges.atEnd,
         time: now,
@@ -675,7 +691,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     if (!doc) return
     if (laidModeRef.current !== 'scroll') {
       // a selection dragged past the page edge must not carry the page away
-      const el = scroller(doc)
+      const el = chapterScroller(doc)
       if (el.scrollLeft !== 0) el.scrollLeft = 0
       if (el.scrollTop !== 0) el.scrollTop = 0
       return
@@ -738,7 +754,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
         at: Date.now(),
         selected: hasSelection(doc),
         onLink: !!targetElement(target)?.closest?.('a, area'),
-        edges: frameEdges(doc),
+        edges: scrollEdges(chapterScroller(doc), axisRef.current),
       }
     }
     const finish = (x: number, y: number) => {
@@ -845,6 +861,8 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     const before = flowRef.current
     flowRef.current = found
     if (found.axis !== before.axis || found.rtl !== before.rtl) setFlow(found)
+    axisRef.current = chapterAxis(doc)
+    setAxis(axisRef.current)
     // a chapter kept from before (the screen was away) may carry older settings
     applyViewCss(doc, cssFor(current.chapter.fixed, currentGeometry()))
     lay(targetRef.current)
@@ -944,16 +962,10 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     return () => window.removeEventListener('keydown', handler)
   }, [])
 
-  // room for the floating row at the end of a scrolled chapter, in the frame's copy only
+  // the floating row took another height: laying out again sets the room
   useEffect(() => {
-    const doc = chapterDoc
-    if (!doc?.head || settings.layout !== 'scroll' || fixedShown || endRoomPx <= 0) return
-    const style = doc.createElement('style')
-    style.id = END_STYLE_ID
-    style.textContent = scrollEndCss(endRoomPx, settings.fontScale)
-    doc.head.appendChild(style)
-    return () => style.remove()
-  }, [chapterDoc, settings.layout, settings.fontScale, fixedShown, endRoomPx])
+    if (docRef.current && laidModeRef.current === 'scroll') apiRef.current.relayout()
+  }, [endRoomPx])
 
   // settings and the screen size lay the chapter out again, keeping the block on screen
   useEffect(() => {
@@ -1079,6 +1091,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
         <EpubFloating
           reporterRef={floatingRef}
           scrolled={scrollMode ? chapterDoc : null}
+          axis={axis}
           onEndRoom={setEndRoomPx}
         />
         <EpubPositionLine

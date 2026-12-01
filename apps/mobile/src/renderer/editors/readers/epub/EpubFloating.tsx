@@ -1,6 +1,6 @@
 // What the EPUB reading screen has on the floating row (design system 5.4, 5.8). The screen
 // draws the shell itself, so these parts below the shell are its way to the row.
-import { useEffect, useLayoutEffect, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import {
   PageIndicator,
   useFloatingReporter,
@@ -8,19 +8,18 @@ import {
   type FloatingReporter,
   type PageStep,
 } from '../../../ds'
-import { scrollProgress } from './epubView'
-
-const writingModeOf = (doc: Document): string =>
-  (doc.body && doc.defaultView?.getComputedStyle(doc.body).writingMode) || ''
+import { scrollProgress, type ScrollAxis } from './scrollAxis'
 
 export function EpubFloating({
   reporterRef,
   scrolled,
+  axis,
   onEndRoom,
 }: {
   readonly reporterRef: RefObject<FloatingReporter | null>
   /** The chapter in the scroll mode; null where pages are turned. */
   readonly scrolled: Document | null
+  readonly axis: ScrollAxis
   /** Pixels to keep free at the end of a scrolled chapter. */
   readonly onEndRoom: (px: number) => void
 }): null {
@@ -29,18 +28,23 @@ export function EpubFloating({
   useLayoutEffect(() => {
     reporterRef.current = reporter
   }, [reporter, reporterRef])
-  useLayoutEffect(() => onEndRoom(reservedPx), [onEndRoom, reservedPx])
+  const roomRef = useRef(reservedPx)
+  useLayoutEffect(() => {
+    roomRef.current = reservedPx
+    onEndRoom(reservedPx)
+    reporter.refresh()
+  }, [onEndRoom, reporter, reservedPx])
   // turned pages attach nothing: their middle tap shows and hides
   useEffect(() => {
     if (!scrolled) return
-    const writingMode = writingModeOf(scrolled)
     return reporter.attach(scrolled, {
       // the screen tells a selection from a search hit
       selection: 'reported',
-      progress: (scroller) => scrollProgress(scroller, writingMode),
+      // a chapter that scrolls only into the room has nothing more to read
+      progress: (scroller) => scrollProgress(scroller, axis, roomRef.current),
       isBlank: (target) => !target.closest('a, area, [href]'),
     })
-  }, [reporter, scrolled])
+  }, [axis, reporter, scrolled])
   return null
 }
 
