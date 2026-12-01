@@ -16,6 +16,17 @@ const studio = vi.hoisted(() => ({
     return null
   }),
 }))
+/** The studio says what is under the pointer when it moves, as of where the page is then. */
+const links = vi.hoisted(() => ({ at: null as ((y: number) => boolean) | null }))
+function followLinks(doc: Document) {
+  const container = doc.getElementById('scroll-container')!
+  container.addEventListener('mousemove', (event) => {
+    const on = links.at?.((event as MouseEvent).clientY + container.scrollTop) ?? false
+    container.style.cursor = on ? 'pointer' : ''
+    if (on) container.title = 'https://example.com'
+    else container.removeAttribute('title')
+  })
+}
 vi.mock('@rhwp/editor', () => ({
   createStudio: vi.fn(async (container: HTMLElement) => {
     const iframe = document.createElement('iframe')
@@ -28,6 +39,7 @@ vi.mock('@rhwp/editor', () => ({
       '<div id="scroll-container"><div id="scroll-content"><canvas></canvas></div></div>' +
       '<button id="sb-page">2 / 3 쪽</button>' +
       '<input id="sb-zoom-range" type="range" min="0" max="1000" aria-valuetext="50%">'
+    followLinks(iframe.contentDocument!)
     studio.frame = iframe
     return {
       element: iframe,
@@ -231,7 +243,7 @@ function drag(el: Element, top: number, from: EventTarget = el) {
 function tap(el: Element, at: readonly [number, number] = [100, 100]) {
   const init = { bubbles: true, cancelable: true, clientX: at[0], clientY: at[1] }
   act(() => {
-    for (const type of ['pointerdown', 'pointerup', 'click'])
+    for (const type of ['pointerdown', 'pointerup', 'mousemove', 'mousedown', 'mouseup', 'click'])
       el.dispatchEvent(new MouseEvent(type, init))
   })
 }
@@ -244,8 +256,7 @@ function pinch(el: Element, during: () => void) {
   touch(el, 'touchend', [])
 }
 function overLink(on: boolean) {
-  surface().style.cursor = on ? 'pointer' : ''
-  surface().title = on ? 'https://example.com' : ''
+  links.at = on ? () => true : null
 }
 async function setZoom(percent: number) {
   act(
@@ -270,6 +281,7 @@ afterEach(() => {
   studio.execute.mockClear()
   studio.invoke.mockClear()
   studio.seen.mockClear()
+  links.at = null
   window.localStorage.clear()
   vi.restoreAllMocks()
 })
@@ -522,6 +534,174 @@ describe('HWP view mode', () => {
     fire(canvas(), 'mousedown', { clientX: 50, clientY: 60 })
     fire(canvas(), 'mouseup', { clientX: 50, clientY: 60 })
     expect(seen()).toEqual(['mouseup'])
+  })
+
+  it('asks what is there now, not what was there when the pointer last moved', async () => {
+    await draw()
+    links.at = (y) => y >= 60 && y < 80
+    const press = () => {
+      studio.seen.mockClear()
+      fire(canvas(), 'mousedown', { clientX: 50, clientY: 65 })
+    }
+    const release = () => fire(canvas(), 'mouseup', { clientX: 50, clientY: 65 })
+    fire(canvas(), 'mousemove', { clientX: 50, clientY: 65 })
+    expect(surface().title).not.toBe('')
+    // a wheel put something else under the pointer before the press
+    surface().scrollTop = 100
+    press()
+    release()
+    expect(seen()).toEqual(['mouseup'])
+    // between the press and the release
+    surface().scrollTop = 0
+    press()
+    surface().scrollTop = 100
+    release()
+    expect(seen()).toEqual(['mouseup'])
+    // a state that keeps the studio from looking leaves no old answer behind
+    surface().scrollTop = 0
+    fire(canvas(), 'mousemove', { clientX: 50, clientY: 65 })
+    const stop = (event: Event) => event.stopImmediatePropagation()
+    studio.frame!.contentWindow!.addEventListener('mousemove', stop, true)
+    press()
+    release()
+    studio.frame!.contentWindow!.removeEventListener('mousemove', stop, true)
+    expect(seen()).toEqual(['mouseup'])
+    press()
+    release()
+    expect(seen()).toEqual(['mousedown', 'mouseup'])
+  })
+
+  it('scrolls with the keys of a keyboard without showing them to the page editor', async () => {
+    const { render } = await draw()
+    const key = (name: string, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      })
+      canvas().dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    const at = (name: string, init?: KeyboardEventInit) => {
+      key(name, init)
+      return surface().scrollTop
+    }
+    surface().scrollTop = 300
+    expect(at('ArrowDown')).toBe(340)
+    expect(at('ArrowUp')).toBe(300)
+    expect(at('PageDown')).toBe(660)
+    expect(at('PageUp')).toBe(300)
+    expect(at('End')).toBe(1524)
+    expect(at('Home')).toBe(0)
+    // Tab goes on to the next control as in any page
+    expect(key('Tab')).toBe(false)
+    expect(key('Tab', { shiftKey: true })).toBe(false)
+    expect(key('ArrowDown')).toBe(true)
+    for (const name of ['a', 'Enter', 'Delete', ' ', 'F8']) expect(key(name)).toBe(true)
+    surface().scrollTop = 300
+    for (const init of [
+      { shiftKey: true },
+      { ctrlKey: true },
+      { altKey: true },
+      { metaKey: true },
+    ]) {
+      expect(key('ArrowDown', init)).toBe(true)
+    }
+    expect(surface().scrollTop).toBe(300)
+    expect(studio.seen).not.toHaveBeenCalled()
+    render('edit')
+    expect(at('PageDown')).toBe(300)
+    expect(seen()).toEqual(['keydown'])
+  })
+
+  it('scrolls with keys while nothing in the app has the focus, as the frame gives it away', async () => {
+    const { render } = await draw()
+    const press = (from: Element, name: string) =>
+      act(
+        () =>
+          void from.dispatchEvent(
+            new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+          ),
+      )
+    press(document.body, 'ArrowDown')
+    expect(surface().scrollTop).toBe(40)
+    press(byId('editor-more-btn')!, 'ArrowDown')
+    expect(surface().scrollTop).toBe(40)
+    act(() => byId('editor-more-btn')!.click())
+    press(document.body, 'ArrowDown')
+    expect(surface().scrollTop).toBe(40)
+    await act(async () => {
+      document.querySelector<HTMLElement>('[role="dialog"] .mobile-icon-btn')!.click()
+      await new Promise((r) => setTimeout(r, 400))
+    })
+    render('edit')
+    press(document.body, 'ArrowDown')
+    expect(surface().scrollTop).toBe(40)
+  })
+
+  it('takes hold of the page editor again when its document loads anew, once', async () => {
+    await draw()
+    const iframe = studio.frame!
+    const load = () => act(() => void iframe.dispatchEvent(new Event('load')))
+    const other = () => {
+      const spare = document.createElement('iframe')
+      host.parentElement!.appendChild(spare)
+      const doc = spare.contentDocument!
+      doc.body.innerHTML = studioDoc().body.innerHTML
+      const added = vi.spyOn(doc.defaultView!, 'addEventListener')
+      const removed = vi.spyOn(doc.defaultView!, 'removeEventListener')
+      const count = (spy: typeof added) => spy.mock.calls.filter(([t]) => t === 'mousedown').length
+      const scrolls = vi.spyOn(doc.getElementById('scroll-container')!, 'addEventListener')
+      return {
+        doc,
+        spare,
+        held: () => count(added) - count(removed as unknown as typeof added),
+        scrolls: () => scrolls.mock.calls.filter(([t]) => t === 'scroll').length,
+        watched: () => scrolls.mock.calls.length,
+      }
+    }
+    const put = (doc: Document) => {
+      Object.defineProperty(iframe, 'contentDocument', { value: doc, configurable: true })
+      Object.defineProperty(iframe, 'contentWindow', {
+        value: doc.defaultView,
+        configurable: true,
+      })
+    }
+    const first = studioDoc()
+    load() // the same document: nothing to do
+    const second = other()
+    put(second.doc)
+    load()
+    await settle()
+    expect(second.held()).toBe(1)
+    expect(second.doc.getElementById('ieum-mobile-studio-style')).not.toBeNull()
+    expect(second.doc.documentElement.getAttribute('data-ieum-readonly')).toBe('true')
+    expect(second.doc.documentElement.dataset.ieumMobileTextSelection).toBe('view')
+    // the floating row and the selection follow the new pages
+    expect(second.scrolls()).toBe(2)
+    const watched = second.watched()
+    load()
+    await settle()
+    expect(second.held()).toBe(1)
+    expect(second.watched()).toBe(watched)
+    // the old document is let go
+    studio.seen.mockClear()
+    fire(first.querySelector('#scroll-content canvas')!, 'mousedown')
+    expect(seen()).toEqual(['mousedown'])
+
+    const third = other()
+    put(third.doc)
+    load()
+    await settle()
+    expect(second.held()).toBe(0)
+    expect(third.held()).toBe(1)
+    expect(third.scrolls()).toBe(2)
+    act(() => root.unmount())
+    expect(third.held()).toBe(0)
+    root = createRoot(host)
+    second.spare.remove()
+    third.spare.remove()
   })
 })
 

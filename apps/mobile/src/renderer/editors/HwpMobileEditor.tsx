@@ -636,6 +636,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let frameWindow: Window | null = null
       let disposePinch: (() => void) | null = null
       let disposeReadOnlyGuard: (() => void) | null = null
+      let boundDoc: Document | null = null
+      let loadedFrame: HTMLIFrameElement | null = null
       let lastReportedDirty = false
       const container = containerRef.current
       if (!container) return
@@ -650,6 +652,31 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           lastReportedDirty = true
           onDirtyRef.current()
         }
+      }
+
+      /** What the app puts into the frame's document, in place of what it put into an older one. */
+      const bindFrame = (editor: RhwpEditor) => {
+        disposeReadOnlyGuard?.()
+        disposePinch?.()
+        boundDoc = editor.element?.contentDocument ?? null
+        applyMobileStudioCanvasStyle(editor)
+        disposePinch = attachStudioPinchZoom(editor, floating.zooming)
+        disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
+      }
+      const listenDirty = (editor: RhwpEditor) => {
+        frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+        frameWindow = editor.element?.contentWindow ?? null
+        frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+      }
+      const onFrameLoad = () => {
+        const editor = editorRef.current
+        const doc = editor?.element?.contentDocument
+        if (!editor || !doc || doc === boundDoc) return
+        const listening = frameWindow !== null
+        bindFrame(editor)
+        if (listening) listenDirty(editor)
+        fitRef.current = null
+        setFrameLoad((load) => load + 1)
       }
 
       void (async () => {
@@ -679,9 +706,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           // Hide desktop menu/toolbar/statusbar chrome and phone centimeter rulers.
           await editor.chrome.set(MOBILE_HIDDEN_CHROME).catch(() => {})
-          applyMobileStudioCanvasStyle(editor)
-          disposePinch = attachStudioPinchZoom(editor, floating.zooming)
-          disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
+          bindFrame(editor)
+          loadedFrame = editor.element ?? null
+          loadedFrame?.addEventListener('load', onFrameLoad)
           if (cancelled) return
 
           if (documentBytes && documentBytes.byteLength > 0) {
@@ -708,8 +735,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             })
           }
 
-          frameWindow = editor.element?.contentWindow ?? null
-          frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+          listenDirty(editor)
           dirtyPoll = setInterval(() => {
             if (!interactiveEditRef.current) return
             void editor.commands
@@ -738,6 +764,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
       return () => {
         cancelled = true
+        loadedFrame?.removeEventListener('load', onFrameLoad)
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
         disposePinch?.()
@@ -809,7 +836,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         onPlaceChangeRef.current?.(null)
         onFitChangeRef.current?.(true)
       }
-    }, [selectionFrame, hidden, floating, fitToWidth])
+    }, [selectionFrame, frameLoad, hidden, floating, fitToWidth])
 
     // The frame gives its focus away in view mode, so a keyboard's keys arrive here.
     const keyScrolls = mode === 'view' && !hidden
@@ -830,7 +857,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         '--ieum-floating-reserved',
         `${reservedPx}px`,
       )
-    }, [selectionFrame, reservedPx])
+    }, [selectionFrame, frameLoad, reservedPx])
 
     /** The pages' places in the scrolled content; null when they cannot be told. */
     const measurePages = useCallback(async () => {
@@ -957,6 +984,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           aria-label={fileName}
         />
         <HwpPageSelection
+          key={frameLoad}
           frame={selectionFrame}
           enabled={!hidden}
           editable={interactiveEdit}
