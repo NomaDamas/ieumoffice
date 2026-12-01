@@ -355,6 +355,7 @@ describe('Word', () => {
             lang="en"
             theme="light"
             docKey="k"
+            openedAt={Date.now()}
             savedPageBytes={null}
             result={Promise.resolve({ parsed: {} as DocxParsed })}
             original={null}

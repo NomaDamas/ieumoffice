@@ -199,6 +199,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
                 color={hex}
                 label={`${t('pdfTextColor')} ${hex}`}
                 selected={state.color?.toLowerCase() === hex.toLowerCase()}
+                testId={`pdf-text-color-${hex.toLowerCase()}`}
                 onSelect={() => {
                   on.onColor(hex.toLowerCase())
                   setPanel('main')
@@ -211,16 +212,11 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
       {panel === 'font' && (
         <>
           {back}
-          <div
-            className="m-pdf-text-bar-scroll"
-            onPointerDown={keepFocus}
-            onClick={(event) => {
-              if ((event.target as Element).closest('button')) setPanel('main')
-            }}
-          >
+          <div className="m-pdf-text-bar-scroll" onPointerDown={keepFocus}>
             <ChoiceGroup<TextFontId | 'document'>
               label={t('pdfTextFont')}
               layout="row"
+              activation="manual"
               value={state.font ?? (state.documentStyle ? 'document' : null)}
               options={[
                 ...(state.documentStyle
@@ -234,6 +230,7 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
               ]}
               onChange={(font) => {
                 on.onFont(font === 'document' ? undefined : font)
+                setPanel('main')
               }}
             />
           </div>

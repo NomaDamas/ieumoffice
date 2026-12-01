@@ -71,9 +71,6 @@
   gap: var(--m-space-1);
 }
 
-.m-pdf-draw-sheet .ds-choice-group-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
 .m-pdf-draw-sheet .ds-choice-group-grid .ds-choice {
   flex-direction: column;
 }

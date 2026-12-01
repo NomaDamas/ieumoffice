@@ -164,14 +164,3 @@
   /* 16px or more: the webview does not zoom the page when the field takes focus */
   font-size: var(--m-text-body);
 }
-
-.m-pdf-form-choices .ds-choice-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-space-2);
-}
-
-.m-pdf-form-choices .ds-choice {
-  justify-content: start;
-  text-align: start;
-}

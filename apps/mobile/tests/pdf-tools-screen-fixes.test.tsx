@@ -276,14 +276,14 @@ describe('options sheet', () => {
 it('leaves keyboard and safe-area clearance to the options sheet surface', () => {
   const style = document.createElement('style')
   style.textContent = readFileSync(
-    resolve(import.meta.dirname, '../src/renderer/tools/pdfTools.css'),
+    resolve(import.meta.dirname, '../src/renderer/ds/ds.css'),
     'utf8',
   )
   document.head.append(style)
   try {
     const rule = Array.from(style.sheet!.cssRules).find(
       (entry): entry is CSSStyleRule =>
-        'selectorText' in entry && entry.selectorText === '.pdf-tools-options > .ds-sticky-actions',
+        'selectorText' in entry && entry.selectorText === '.mobile-sheet-body .ds-sticky-actions',
     )
     expect(rule?.style.getPropertyValue('bottom')).toMatch(/^0(px)?$/)
     expect(rule?.style.getPropertyValue('padding-bottom')).toBe('var(--m-space-3)')

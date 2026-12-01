@@ -67,14 +67,9 @@ export function SettingsConfirm({
           {body}
         </p>
         <div className={`home-set-confirm-actions${platform === 'ios' ? ' is-ios' : ''}`}>
-          <button
-            ref={cancelRef}
-            type="button"
-            className="mobile-touch-btn mobile-btn-ghost ds-btn"
-            onClick={onCancel}
-          >
+          <Button ref={cancelRef} variant="ghost" onClick={onCancel}>
             {t('cancel')}
-          </button>
+          </Button>
           <Button variant="danger" onClick={onConfirm} disabled={busy}>
             {actionLabel}
           </Button>

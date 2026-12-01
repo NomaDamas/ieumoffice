@@ -44,15 +44,10 @@ export function EpubTocSheet({
       ) : (
         <ul className="epub-toc-list">
           {entries.map((entry, i) => (
-            <li
-              key={i}
-              data-depth={Math.min(entry.depth, 6)}
-              style={{
-                paddingInlineStart: `calc(var(--m-space-4) * ${Math.min(Math.max(entry.depth, 1), 6) - 1})`,
-              }}
-            >
+            <li key={i} data-depth={Math.min(entry.depth, 6)}>
               <ListRow
                 title={entry.title}
+                indent={Math.min(Math.max(entry.depth, 1), 6) - 1}
                 current={i === currentIndex}
                 disabled={entry.spineIndex === null}
                 onPress={() => onPick(entry)}

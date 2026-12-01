@@ -48,14 +48,9 @@ export function ConfirmDialog({
       >
         <p className="pdf-tools-confirm-text">{message}</p>
         <div className="pdf-tools-confirm-actions">
-          <button
-            ref={cancelRef}
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
-            onClick={onCancel}
-          >
+          <Button ref={cancelRef} onClick={onCancel}>
             {cancelLabel}
-          </button>
+          </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onAction}>
             {actionLabel}
           </Button>

@@ -350,8 +350,7 @@ function SectionView({
       {section.swatches && (
         <div className="m-sheets-tb-swatches" role="toolbar" aria-label={title}>
           <Button
-            className="m-sheets-tb-tile"
-            aria-pressed={!current}
+            pressed={!current}
             onClick={() => run(section.swatches!.clear.command)}
             data-testid={`sheets-tb-${section.swatches.clear.id}`}
           >
@@ -401,17 +400,13 @@ function ItemButton({
 }) {
   const label = labelText(entry.label, pcT, t)
   const shared = {
-    'aria-pressed': isPressed(entry, format),
+    pressed: isPressed(entry, format),
     'data-command': entry.command,
     'data-testid': `sheets-tb-${entry.id}`,
     onClick: () => run(entry.command),
   }
   if (entry.face === undefined) {
-    return (
-      <Button className="m-sheets-tb-tile" {...shared}>
-        {label}
-      </Button>
-    )
+    return <Button {...shared}>{label}</Button>
   }
   return (
     <IconButton
@@ -494,6 +489,7 @@ function PickerList({
         <ChoiceGroup
           label={title}
           activation="manual"
+          tiles={picker === 'fontSize' ? 'compact' : 'list'}
           value={choices.find((choice) => choice.checked)?.key ?? null}
           options={choices.map((choice): ChoiceOption<string> => ({
             value: choice.key,

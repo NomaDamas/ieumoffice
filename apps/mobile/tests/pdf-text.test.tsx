@@ -564,9 +564,11 @@ describe('Text box tool', () => {
     act(() =>
       firstFont.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })),
     )
-    expect(q(host, 'pdf-text-font-times')?.getAttribute('aria-checked')).toBe('true')
+    // an arrow key only moves: the document changes on a press
+    expect(q(host, 'pdf-text-font-times')?.getAttribute('aria-checked')).toBe('false')
     expect(document.activeElement).toBe(q(host, 'pdf-text-font-times'))
     click(host, 'pdf-text-font-times')
+    expect(q(host, 'pdf-text-font-times')).toBeNull()
     click(host, 'pdf-text-color')
     act(() =>
       host

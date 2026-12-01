@@ -105,13 +105,8 @@
   box-sizing: border-box;
 }
 
-.pdf-tools-flow-body .ds-sticky-actions,
-.pdf-tools-options > .ds-sticky-actions {
+.pdf-tools-flow-body .ds-sticky-actions {
   margin-top: auto;
-}
-
-.pdf-tools-running:dir(rtl) .ds-progress {
-  transform: scaleX(-1);
 }
 
 .pdf-tools-files,
@@ -217,15 +212,6 @@
   position: relative;
   overflow-anchor: none;
   min-height: 100%;
-}
-
-.mobile-sheet-body:has(> .pdf-tools-options) {
-  padding-bottom: 0;
-}
-
-.pdf-tools-options > .ds-sticky-actions {
-  bottom: 0;
-  padding-bottom: var(--m-space-3);
 }
 
 /* A focused field is scrolled into view with its label above it and clear of

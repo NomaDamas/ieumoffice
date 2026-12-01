@@ -4,6 +4,8 @@
 .m-pdf-text-layer {
   /* document content: default ink of a run whose own color is unknown */
   --m-pdf-text-ink: #000;
+  /* edge of the box being typed in: on paper, so it does not follow the theme */
+  --m-pdf-text-edge: #232425;
 
   position: absolute;
   inset: 0;
@@ -69,7 +71,7 @@
   padding: 0;
   border: none;
   border-radius: 0;
-  outline: 2px solid var(--m-selected-ring);
+  outline: 2px solid var(--m-pdf-text-edge);
   outline-offset: 2px;
   background: var(--m-pdf-paper);
   color: var(--m-pdf-text-ink);

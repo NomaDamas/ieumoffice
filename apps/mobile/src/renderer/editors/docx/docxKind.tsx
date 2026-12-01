@@ -101,6 +101,7 @@ export function createDocxEditorKind(
           bytes = null
         },
         start(host): EditorDocument {
+          const openedAt = Date.now()
           const openedBytes = bytes!
           bytes = null
           let original = mayEdit ? openedBytes : null
@@ -177,13 +178,18 @@ export function createDocxEditorKind(
                       onFitToWidth={() => {}}
                     >
                       <div className="m-docx-workspace">
-                        <DocSkeleton active label={host.translate('checkRunning')} />
+                        <DocSkeleton
+                          active
+                          since={openedAt}
+                          label={host.translate('checkRunning')}
+                        />
                       </div>
                     </EditorShell>
                   }
                 >
                   <ReadWorkspace
                     {...props}
+                    openedAt={openedAt}
                     docKey={pageDocKey}
                     savedPageBytes={persisted !== original ? persisted : null}
                     result={parse.result}

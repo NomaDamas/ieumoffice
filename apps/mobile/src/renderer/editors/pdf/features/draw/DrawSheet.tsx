@@ -82,6 +82,7 @@ export function DrawSheet({
       <div className="mobile-choice-sheet m-pdf-draw-sheet">
         <ChoiceGroup
           label={t('pdfDrawTool')}
+          tiles="thirds"
           value={tool}
           onChange={onTool}
           options={DRAW_TOOL_CHOICES.map((choice) => {

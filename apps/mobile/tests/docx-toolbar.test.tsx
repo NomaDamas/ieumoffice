@@ -195,6 +195,14 @@ describe('DOCX toolbar', () => {
     click('Format')
     expect(button('Format').getAttribute('aria-expanded')).toBe('true')
     expect(sheet()?.getAttribute('aria-label')).toBe('Format')
+    // arrow keys of an external keyboard move on without changing the document
+    act(
+      () =>
+        void button('Heading 1').dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        ),
+    )
+    expect(fake.commands.setHeading).not.toHaveBeenCalled()
     click('Heading 2')
     click('Center')
     expect(fake.commands.setHeading).toHaveBeenCalledWith(2)

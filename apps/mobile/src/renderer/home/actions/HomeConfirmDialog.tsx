@@ -74,15 +74,14 @@ export function HomeConfirmDialog({
         <h2 className="mobile-section-title">{title}</h2>
         <p className="mobile-muted">{message}</p>
         <div className="home-act-confirm-actions" data-platform={platform}>
-          <button
+          <Button
             ref={cancelRef}
-            type="button"
-            className="mobile-touch-btn mobile-btn-ghost ds-btn"
+            variant="ghost"
             data-testid={`${testId}-cancel`}
             onClick={onCancel}
           >
             {cancelLabel ?? t('homeActCancel')}
-          </button>
+          </Button>
           <Button
             variant={danger ? 'danger' : 'primary'}
             data-testid={`${testId}-ok`}
