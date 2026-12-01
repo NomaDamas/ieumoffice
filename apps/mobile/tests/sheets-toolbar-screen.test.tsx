@@ -267,6 +267,53 @@ describe('the sheets edit toolbar on screen', () => {
     phone.uninstall()
   }, 180_000)
 
+  it('keeps the focus where it is, and the arrow keys choose without closing a list', async () => {
+    const phone = boot()
+    seed(phone.sheet)
+    phone.workbook.setActiveRange(phone.sheet.getRange('B1'))
+    const el = render({
+      host: fakeHost(),
+      grid: gridOf(phone),
+      mode: 'edit',
+      aiEnabled: false,
+      onGridPress() {},
+    })
+    act(() => {
+      el.querySelector<HTMLElement>('[data-testid="sheets-toolbar-format"]')!.click()
+    })
+    const bold = await waitFor(() =>
+      el.querySelector<HTMLButtonElement>('[data-testid="sheets-tb-bold"]'),
+    )
+    const panel = bold.closest('.m-sheets-tb-panel')!
+    const pressed = (target: Element) =>
+      target.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }))
+    for (const button of panel.querySelectorAll('button')) expect(pressed(button)).toBe(false)
+    expect(pressed(panel)).toBe(true)
+
+    act(() => {
+      el.querySelector<HTMLElement>('[data-testid="sheets-tb-picker-fontSize"]')!.click()
+    })
+    const list = await waitFor(() =>
+      el.querySelector<HTMLElement>('[data-testid="sheets-tb-list-fontSize"]'),
+    )
+    const size = (value: string) =>
+      [...list.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+        (button) => button.textContent === value,
+      )!
+    const cellSize = () => phone.sheet.getRange('B1').getCellStyleData()?.fs
+    act(() => {
+      size('11').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    await settle()
+    expect(cellSize()).toBe(12)
+    expect(list.isConnected).toBe(true)
+    act(() => size('14').click())
+    await settle()
+    expect(cellSize()).toBe(14)
+    expect(el.querySelector('[data-testid="sheets-tb-list-fontSize"]')).toBeNull()
+    phone.uninstall()
+  }, 180_000)
+
   it('offers no edit command for charts, pivots or conditional formatting in any sheet', async () => {
     const phone = boot()
     const el = render({
