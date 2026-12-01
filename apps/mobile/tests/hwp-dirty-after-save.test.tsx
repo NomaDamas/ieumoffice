@@ -25,8 +25,11 @@ const studio = vi.hoisted(() => ({
   context: null as (() => Promise<unknown>) | null,
   /** Holds back loading a document. */
   loading: null as Promise<void> | null,
+  /** Holds back the bytes of an export asked for from now on. */
+  exporting: null as Promise<void> | null,
+  loads: 0,
 }))
-const flow = vi.hoisted(() => ({ text: '', change: () => {} }))
+const flow = vi.hoisted(() => ({ text: '', opened: 0, change: () => {} }))
 
 vi.mock('@rhwp/editor', () => ({
   createStudio: vi.fn(async (container: HTMLElement) => {
@@ -34,10 +37,12 @@ vi.mock('@rhwp/editor', () => ({
     container.appendChild(frame)
     studio.frame = frame
     const bytes = async () => {
+      const held = studio.exporting
       const out = new TextEncoder().encode(studio.text)
       const run = studio.afterExport
       studio.afterExport = null
       run?.()
+      await held
       return out
     }
     return {
@@ -50,6 +55,7 @@ vi.mock('@rhwp/editor', () => ({
       },
       plugins: { load: async () => {}, invoke: async () => null },
       loadFile: async (data: Uint8Array) => {
+        studio.loads += 1
         await studio.loading
         studio.text = new TextDecoder().decode(data)
         studio.dirty = false
@@ -78,6 +84,7 @@ vi.mock('@rhwp/editor', () => ({
 vi.mock('../src/renderer/assets/fonts', () => ({ registerMobileKoreanFonts: async () => {} }))
 vi.mock('../src/renderer/editors/rhwpEngine', () => ({
   openFlowDocument: async (data: Uint8Array) => {
+    flow.opened += 1
     flow.text = new TextDecoder().decode(data)
     const out = () => new TextEncoder().encode(flow.text)
     return { free: () => {}, exportHwp: out, exportHwpx: out }
@@ -704,5 +711,135 @@ describe('a page editor that is gone', () => {
     expect(app.saves).toEqual([false])
     expect(app.files).toEqual([])
     expect(app.isDirty()).toBe(true)
+  })
+})
+
+describe('the bytes for the reading view, made after Done', () => {
+  /** [Done] after `text` was typed; its bytes for the reading view are held back. */
+  const doneWith = async (app: Awaited<ReturnType<typeof open>>, text: string) => {
+    type(text)
+    await poll()
+    let go = () => {}
+    const held = new Promise<void>((resolve) => {
+      go = resolve
+    })
+    studio.afterExport = () => {
+      studio.exporting = held
+    }
+    await app.press('editor-mode-toggle')
+    studio.exporting = null
+    expect(app.files).toEqual([text])
+    studio.loads = 0
+    return async () => {
+      await act(async () => go())
+      await settle()
+    }
+  }
+  /** The frame of the reading view has its document. */
+  const readingViewLoaded = async () => {
+    act(() => void host.querySelector('iframe')!.dispatchEvent(new Event('load')))
+    await settle()
+  }
+
+  it.each(['hwp', 'hwpx'] as const)('do not take what is typed by then (%s)', async (format) => {
+    const app = await open({ format })
+    const arrive = await doneWith(app, 'ONE')
+    app.setMode('edit')
+    type('TWO')
+    await arrive()
+    expect(studio.loads).toBe(0)
+    expect(studio.text).toBe('TWO')
+    await poll()
+    await app.press('editor-mode-toggle')
+    expect(app.files).toEqual(['ONE', 'TWO'])
+    await app.toReadingView()
+    expect(flow.text).toBe('TWO')
+  })
+
+  it('do not load the page editor anew', async () => {
+    const app = await open()
+    const arrive = await doneWith(app, 'ONE')
+    await arrive()
+    expect(studio.loads).toBe(0)
+    await app.toReadingView()
+    expect(flow.text).toBe('ONE')
+    // and nothing older is written from there
+    await act(async () => app.doc.writeRecovery!(app.state()))
+    expect(app.recovered.at(-1)).toBe('ONE')
+    await app.save()
+    expect(app.files.at(-1)).toBe('ONE')
+  })
+
+  it('are asked for again when nothing was typed after all', async () => {
+    const app = await open()
+    const arrive = await doneWith(app, 'ONE')
+    app.setMode('edit')
+    await arrive()
+    await app.toReadingView()
+    expect(flow.text).toBe('ONE')
+  })
+
+  it('do not come over the reading view chosen meanwhile', async () => {
+    const app = await open()
+    const arrive = await doneWith(app, 'ONE')
+    await app.toReadingView()
+    expect(flow.text).toBe('ONE')
+    const opened = flow.opened
+    await readingViewLoaded()
+    app.setMode('edit')
+    typeInFlow('TWO')
+    await arrive()
+    expect(flow.opened).toBe(opened)
+    await app.save()
+    expect(app.files.at(-1)).toBe('TWO')
+  })
+})
+
+describe('the recovery copy of the reading view', () => {
+  it('leaves the view as it is being typed in', async () => {
+    const app = await open({ flow: true })
+    typeInFlow('ONE')
+    const opened = flow.opened
+    await act(async () => app.doc.writeRecovery!(app.state()))
+    await settle()
+    expect(app.recovered).toEqual(['ONE'])
+    expect(flow.opened).toBe(opened)
+    typeInFlow('TWO')
+    await app.save()
+    expect(app.files).toEqual(['TWO'])
+    expect(flow.opened).toBe(opened)
+  })
+
+  it('is what another view starts from', async () => {
+    const app = await open({ flow: true })
+    typeInFlow('ONE')
+    await act(async () => app.doc.writeRecovery!(app.state()))
+    await act(async () => byId('view-tool-pageView')?.click())
+    app.setMode('view')
+    await settle()
+    act(() => byId('view-tool-pageView')?.click())
+    await settle()
+    expect(studio.text).toBe('ONE')
+    await app.toReadingView()
+    expect(flow.text).toBe('ONE')
+  })
+})
+
+describe('the reading view beside a page editor', () => {
+  it('hands its changes over and is saved', async () => {
+    const app = await open({ flow: true })
+    // anything that needs the page editor brings it up
+    await act(async () => {
+      await app.doc.exportPdf!(app.state(), 'print').catch(() => {})
+    })
+    studio.loads = 0
+    typeInFlow('ONE')
+    const opened = flow.opened
+    await app.save()
+    await settle()
+    expect(app.saves).toEqual([true])
+    expect(app.files).toEqual(['ONE'])
+    expect(studio.loads).toBe(1)
+    expect(flow.opened).toBe(opened)
   })
 })

@@ -76,7 +76,9 @@ function setHwpVerifyFailed(next: boolean): void {
 
 /** Values of one open document that outlive its Workspace. */
 interface HwpKeptState {
+  /** What the page editor was mounted with, or the next one will be: other bytes load it anew. */
   readonly hwpBytes: Uint8Array | null
+  /** The latest bytes of the document that were made. */
   readonly flowBytes: Uint8Array | null
   // HWP reading layout: reflowed "flow" view or the page editor (design system 5.3).
   readonly hwpLayout: 'page' | 'flow'
@@ -211,12 +213,16 @@ function startHwpDocument(
   const suppressStudioDirtyRef = { current: false }
   const flowRefreshTimerRef: { current: ReturnType<typeof setTimeout> | null } = { current: null }
 
+  /** The bytes last made by the flow view: they are in it already. */
+  let flowTaken: Uint8Array | null = null
+
   /** Snapshots flow edits into kept bytes so later studio mounts or flow-only saves see them. */
   const snapshotCurrentBytes = (format: 'hwp' | 'hwpx'): Uint8Array => {
     const flow = flowRef.current
     if (flow?.hasPendingEdits()) {
       const exported = flow.takeBytes(format)
       if (exported) {
+        flowTaken = exported
         kept.set({ hwpBytes: exported, flowBytes: exported })
         return exported
       }
@@ -284,7 +290,8 @@ function startHwpDocument(
     if (!flow || !studio || !doc || !flow.hasPendingEdits()) return
     const bytes = flow.takeBytes(doc.session.format === 'hwpx' ? 'hwpx' : 'hwp')
     if (!bytes) return
-    kept.set({ hwpBytes: bytes, flowBytes: bytes })
+    flowTaken = bytes
+    kept.set({ flowBytes: bytes })
     suppressStudioDirtyRef.current = true
     try {
       await studio.loadBytes(bytes)
@@ -296,17 +303,30 @@ function startHwpDocument(
   /** The page editor's port, after any pending flow edits have been handed over. */
   const hwpPort = createFlowSyncedPort(() => hwpEditorRef.current?.getSavePort(), flushFlowToStudio)
 
-  /** Rebuilds the flow view from the page editor after it changed the document. */
+  /**
+   * Rebuilds the flow view from the page editor after it changed the document. Bytes that arrive
+   * after the document was changed, opened for editing or shown otherwise are not the latest any
+   * more and are dropped; the page editor has the changes and is asked again.
+   */
   const refreshFlowFromStudio = () => {
     const doc = activeDocRef.current
     const port = hwpEditorRef.current?.getSavePort()
     if (!doc || !port || (doc.session.format !== 'hwp' && doc.session.format !== 'hwpx')) return
-    studioEditedRef.current = false
+    const asked = { changes, editStarts, layout: hwpLayoutRef.current }
     try {
       const exportBytes = doc.session.format === 'hwpx' ? port.exportHwpx() : port.exportHwp()
       void exportBytes
         .then((bytes) => {
-          kept.set({ hwpBytes: bytes, flowBytes: bytes })
+          if (
+            disposed ||
+            asked.changes !== changes ||
+            asked.editStarts !== editStarts ||
+            asked.layout !== hwpLayoutRef.current
+          ) {
+            return
+          }
+          studioEditedRef.current = false
+          kept.set({ flowBytes: bytes })
         })
         .catch(() => {
           // Keep the last flow; the page view still shows the edits.
@@ -351,7 +371,8 @@ function startHwpDocument(
       } else {
         // Release the page studio iframe when entering reading view so only one WASM stays alive.
         studioReady = false
-        kept.set({ hwpLayout: 'flow', studioMounted: false })
+        const { flowBytes } = kept.get()
+        kept.set({ hwpBytes: flowBytes, hwpLayout: 'flow', studioMounted: false })
       }
     }
     if (doc) rememberLayout(window.localStorage, doc.session.docKey, next)
@@ -359,6 +380,8 @@ function startHwpDocument(
 
   /** Counts the changes of the document, wherever they were made. */
   let changes = 0
+  /** Counts the times editing began. */
+  let editStarts = 0
   let disposed = false
   /** [Back] or [Done] waits for the page editor's answer. */
   let leaving = false
@@ -598,6 +621,16 @@ function startHwpDocument(
       setMemos(view.memos())
       return ok
     }, [])
+
+    // At once: bytes asked for before are not to come over what is typed now.
+    useLayoutEffect(() => {
+      if (mode === 'edit') editStarts += 1
+    }, [mode])
+
+    // The flow view keeps what it has when the bytes were made by itself: built anew, it would
+    // lose the caret and what is typed while it loads.
+    const flowShownRef = useRef(flowBytes)
+    if (hwpLayout !== 'flow' || flowBytes !== flowTaken) flowShownRef.current = flowBytes
 
     // After editing in the page editor, rebuild the flow view from the edited document.
     // Only on a mode change, as before: not when the workspace mounts again.
@@ -967,7 +1000,7 @@ function startHwpDocument(
           {hwpLayout === 'flow' && (
             <HwpFlowView
               ref={flowRef}
-              bytes={flowBytes}
+              bytes={flowShownRef.current}
               title={frame.docTitle}
               lang={lang}
               zoom={flowZoom}
