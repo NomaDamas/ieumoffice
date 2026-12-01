@@ -9,7 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LANGS, type Lang } from '@genoffice/i18n'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { PageIndicator } from '../src/renderer/ds'
-import { EditorShell, type EditorShellProps } from '../src/renderer/shell/EditorShell'
+import {
+  EditorShell,
+  type EditorQuickActionItem,
+  type EditorShellProps,
+} from '../src/renderer/shell/EditorShell'
 import { cutTitle } from '../src/renderer/shell/HeaderTitle'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -476,6 +480,35 @@ describe('edit bar and its sheets', () => {
     resized(390)
     expect(byId('hide-keyboard-btn')).not.toBeNull()
     expect(byId('phone-quick-toolbar')?.classList).toContain('ds-edit-bar-above-keyboard')
+  })
+})
+
+describe('quick action states', () => {
+  const tools: EditorQuickActionItem[] = [
+    { id: 'pen', label: 'Pen', icon: <svg />, pressed: true, testId: 'own-pen', onPress: noop },
+    { id: 'cells', label: 'Cells', icon: <svg />, showLabel: true, expanded: false, onPress: noop },
+    { id: 'bold', label: 'Bold', icon: <svg />, onPress: noop },
+  ]
+
+  it('the edit bar says what is on and what is open, and shows the names asked for', () => {
+    draw({ mode: 'edit', quickActions: tools })
+    const button = (name: string) => host.querySelector(`button[aria-label="${name}"]`)!
+    expect(button('Pen').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Pen').getAttribute('data-testid')).toBe('own-pen')
+    expect(button('Cells').getAttribute('aria-expanded')).toBe('false')
+    expect(button('Cells').textContent).toBe('Cells')
+    expect(button('Bold').hasAttribute('aria-pressed')).toBe(false)
+    expect(button('Bold').textContent).toBe('')
+  })
+
+  it('an open sheet is what its button controls', () => {
+    draw({ mode: 'edit', formatGroups: [{ id: 'text', title: 'Text', items: tools }] })
+    const opener = host.querySelector<HTMLElement>('[data-testid="format-panel-btn"]')!
+    expect(opener.hasAttribute('aria-controls')).toBe(false)
+    act(() => opener.click())
+    const sheet = document.getElementById(opener.getAttribute('aria-controls') ?? '')
+    expect(sheet?.getAttribute('role')).toBe('dialog')
+    expect(sheet?.querySelector('[aria-pressed="true"]')?.textContent).toBe('Pen')
   })
 })
 

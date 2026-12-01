@@ -78,8 +78,10 @@ export {
 export { FloatingTools, type FloatingToolItem, type FloatingToolsProps } from './FloatingTools'
 export { PageIndicator, type PageIndicatorProps, type PageStep } from './PageIndicator'
 export {
+  ActionTiles,
   EditBar,
   EditBarButton,
+  type ActionTile,
   type EditBarButtonItem,
   type EditBarItem,
   type EditBarProps,
@@ -104,5 +106,6 @@ export {
   type SpinnerProps,
   type LinearProgressProps,
   type DocSkeletonProps,
+  type WaitStart,
 } from './Progress'
 export { canShowTip, boxesOverlap, pickTipBox, type TipScreenState, type Box } from './tips'

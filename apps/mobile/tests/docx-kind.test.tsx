@@ -28,8 +28,10 @@ import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 
 vi.mock('../src/renderer/editors/docx/page/PageView', () => ({
-  default: ({ savedBytes }: { savedBytes: Uint8Array | null }) => (
-    <div data-testid="word-fake-pages">{savedBytes ? 'Saved pages' : 'Page surface'}</div>
+  default: ({ savedBytes, since }: { savedBytes: Uint8Array | null; since?: number }) => (
+    <div data-testid="word-fake-pages" data-since={since}>
+      {savedBytes ? 'Saved pages' : 'Page surface'}
+    </div>
   ),
 }))
 
@@ -387,4 +389,79 @@ it('opens in view mode, mounts the editable surface and saves only verified byte
   }
   expect(cancel).toHaveBeenCalledOnce()
   expect(slots.handle.destroy).toHaveBeenCalledOnce()
+}, 120_000)
+
+it('waits once from the moment the file is opened, through every stage', async () => {
+  const parsed = await parseDocxForRead(
+    await buildDocx({ bodyXml: '<w:p><w:r><w:t>Text</w:t></w:r></w:p>' }),
+  )
+  let finish!: (value: { parsed: typeof parsed }) => void
+  const result = new Promise<{ parsed: typeof parsed }>((resolve) => {
+    finish = resolve
+  })
+  let clock = 5000
+  const now = vi.spyOn(Date, 'now').mockImplementation(() => clock)
+  const kind = createDocxEditorKind({
+    loadParts: async () => {
+      // the code and the file took longer than the delay of the placeholder
+      clock += 400
+      return parts() satisfies DocxParts
+    },
+    parse: () => ({ result, dispose: vi.fn() }),
+  })
+  const doc = (await kind.open(request)).start(host)
+  const Workspace = doc.Workspace
+  const container = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(container)
+  const frame: EditorFrameProps = {
+    docTitle: session.name,
+    docFormat: 'docx',
+    saveState: 'saved',
+    mode: 'view',
+    canEdit: false,
+    aiEnabled: false,
+    aiPanelContent: null,
+    onBack: vi.fn(),
+    onEnterEdit: vi.fn(),
+    onDone: vi.fn(),
+    onExitEdit: vi.fn(),
+    onSave: vi.fn(),
+    onShare: vi.fn(),
+    onOpenBackups: vi.fn(),
+  }
+  const skeleton = () => container.querySelector('[data-testid="ds-doc-skeleton"]')
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  try {
+    // stage 1, the code of the screen: shown without another wait
+    act(() =>
+      root.render(
+        <MobileLocaleProvider lang="en">
+          <BackStackProvider>
+            <Workspace frame={frame} mode="view" canEdit={false} lang="en" theme="light" />
+          </BackStackProvider>
+        </MobileLocaleProvider>,
+      ),
+    )
+    expect(skeleton()).not.toBeNull()
+    // stage 2, reading the document
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(container.querySelector('[data-testid="docx-workspace"]')).not.toBeNull()
+    })
+    expect(skeleton()).not.toBeNull()
+    // stage 3, laying out the pages
+    finish({ parsed })
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(
+        container.querySelector('[data-testid="word-fake-pages"]')?.getAttribute('data-since'),
+      ).toBe('5000')
+    })
+  } finally {
+    await act(async () => root.unmount())
+    doc.dispose?.()
+    container.remove()
+    now.mockRestore()
+    vi.unstubAllGlobals()
+  }
 }, 120_000)

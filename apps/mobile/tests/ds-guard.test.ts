@@ -3,11 +3,8 @@
 //   (a) line icons take a size name, never a literal number
 //   (b) z-index and box-shadow come from tokens (rings without blur are allowed)
 //   (c) selected-state rules only use the selected/current/primary tokens
-// Hits that predate the design system are pinned one line each, as a counted multiset, in
-// ds-guard/<group>.ts, one file per screen group (lib/pins.ts maps a path to its group).
-// A hit that is not pinned, or more copies of it than are pinned, fails; a file without
-// pins must be clean. A pinned hit that disappears passes: remove its line, and delete the
-// group file once its lists are empty. Never add a pin.
+// Every file is clean: no hit is pinned any more, and a pin file (ds-guard/<group>.ts) must not
+// come back. The pin comparison below stays as the way the hits are reported.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -177,7 +174,7 @@ function violations(files: readonly string[], check: (source: string) => string[
 const tsxFiles = walk(renderer, '.tsx')
 const cssFiles = walk(renderer, '.css').filter((f) => !rel(f).startsWith('assets/fonts/'))
 
-// A directory scan, so a group file whose lists are empty can simply be deleted.
+// A directory scan, so a pin file that comes back is seen.
 const groupDir = join(here, 'ds-guard')
 const groups: Record<string, GroupPins> = {}
 for (const name of readdirSync(groupDir)) {
@@ -194,6 +191,10 @@ function expectPinned(kind: Kind, hits: readonly string[]): void {
 }
 
 describe('design system guard', () => {
+  it('pins nothing: every screen group is clean', () => {
+    expect(Object.keys(groups)).toEqual([])
+  })
+
   it('(a) line icons use a size name, not a literal number', () => {
     expectPinned('icons', violations(tsxFiles, literalIconSizes))
   })

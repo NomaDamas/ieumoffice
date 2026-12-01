@@ -155,14 +155,14 @@ export function FormChoiceSheet({
       onClose={onClose}
       testId="pdf-form-choice-sheet"
     >
-      <div className="m-pdf-form-choices">
-        <ChoiceGroup
-          label={widget.fieldName}
-          value={choices.some((row) => !row.disabled && row.value === value) ? value : null}
-          onChange={onPick}
-          options={choices.map((row) => ({ ...row, testId: `pdf-form-choice-${row.value}` }))}
-        />
-      </div>
+      <ChoiceGroup
+        label={widget.fieldName}
+        tiles="list"
+        activation="manual"
+        value={choices.some((row) => !row.disabled && row.value === value) ? value : null}
+        onChange={onPick}
+        options={choices.map((row) => ({ ...row, testId: `pdf-form-choice-${row.value}` }))}
+      />
     </Sheet>
   )
 }

@@ -303,24 +303,8 @@ html[dir='rtl'] .home-frame {
 
 /* ── Empty state ── */
 
-/* Allow empty-state action labels to wrap cleanly at 2.0x system font scale without overflowing. */
 .home-frame .ds-empty-actions {
   width: 100%;
-}
-
-.home-frame .ds-empty-actions .ds-btn {
-  max-width: 100%;
-  height: auto;
-  min-height: var(--m-hit);
-  padding: var(--m-space-2) var(--m-space-4);
-  white-space: normal;
-  text-align: center;
-  line-height: var(--m-line-tight);
-  overflow-wrap: anywhere;
-}
-
-.home-frame .ds-empty-actions .ds-btn-icon {
-  flex-shrink: 0;
 }
 
 /* ── [+] button ── */

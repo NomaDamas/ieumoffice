@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LANGS, type Lang } from '@genoffice/i18n'
 import { INPUT_ACCESS_EVENT } from '@genoffice/mobile-bridge/input-access'
+import { createTauriMobileTransport } from '@genoffice/mobile-bridge/transport'
 import { publishMobileAiRunState } from '../src/renderer/ai/runState'
 import { useFloatingReporter, useFloatingSurface, type FloatingReporter } from '../src/renderer/ds'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
@@ -19,6 +20,7 @@ let host: HTMLDivElement
 let root: Root
 let reporter: FloatingReporter
 const noop = () => {}
+const client = { transport: createTauriMobileTransport() }
 
 function setWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
@@ -86,6 +88,7 @@ function draw(overrides: Partial<EditorShellProps> = {}, lang: Lang = 'ko') {
     root.render(
       <MobileLocaleProvider lang={lang}>
         <EditorShell
+          client={client}
           docTitle="memo.docx"
           docFormat="docx"
           saveState="saved"
@@ -180,6 +183,16 @@ describe('from 840px', () => {
     scrollOn()
     act(() => reporter.selecting(true))
     expect(visibility()).toBe('shown')
+  })
+})
+
+describe('test ids of the view tools', () => {
+  it.each([839, 840])('are the same at %i px, with the item own id or view-tool-<id>', (width) => {
+    setWidth(width)
+    draw({ viewTools: [read, { ...fit(true), testId: 'own-fit' }] })
+    expect(byId('view-tool-flowView')?.getAttribute('aria-label')).toBe('Reading view')
+    expect(byId('own-fit')?.getAttribute('aria-label')).toBe('Fit to width')
+    expect(byId('view-tool-fitWidth')).toBeNull()
   })
 })
 

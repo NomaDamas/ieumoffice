@@ -743,6 +743,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           <ActiveWorkspace
             key={openedDoc.seq}
             frame={{
+              client,
               docTitle: activeDoc.session.name,
               docFormat: activeDoc.session.format,
               saveState: editorSaveState(saving, activeDoc.dirty),

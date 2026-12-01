@@ -130,7 +130,6 @@
   gap: var(--m-space-2);
 }
 
-.mobile-ai-quick .ds-btn,
 .mobile-ai-panel .ai-qcard-actions button {
   max-inline-size: 100%;
   white-space: normal;

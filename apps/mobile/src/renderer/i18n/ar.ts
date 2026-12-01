@@ -3,9 +3,6 @@ import type { zh } from './zh'
 export const ar = {
   appTitle: 'GenOffice',
   newDoc: 'مستند جديد',
-  newHwp: 'ملف HWP جديد',
-  newHwpx: 'ملف HWPX جديد',
-  newMarkdown: 'ملف Markdown جديد',
   openFile: 'فتح ملف',
   recentDocs: 'المستندات الأخيرة',
   recentEmpty: 'لا توجد مستندات حديثة بعد.',

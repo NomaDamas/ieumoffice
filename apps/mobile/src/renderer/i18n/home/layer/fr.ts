@@ -18,7 +18,7 @@ export const fr = {
     'Ouvrez et modifiez des documents HWP, PDF, Markdown et plus encore avec GenOffice. Sans compte, sans publicité, et vos documents restent sur cet appareil.',
   homeRunStart: 'Commencer',
   homeRunTipEditButton: 'Pour modifier, touchez [Modifier]',
-  homeRunTipFlowView: 'Pour adapter le texte à l’écran, touchez [Mode lecture]',
+  homeRunTipFlowView: 'Pour adapter le texte à l’écran, touchez [{view}]',
   homeRunTipFirstEdit:
     'Une copie de récupération est créée automatiquement. L’original est enregistré quand vous touchez [Terminer]',
   homeRunTipFirstKeyboard: 'Changez le style du texte avec [Aa]',

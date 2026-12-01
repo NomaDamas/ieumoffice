@@ -46,6 +46,8 @@ function FindHighlight({ matches, current }: { matches: Range[]; current: number
 }
 
 interface Props extends EditorWorkspaceProps {
+  /** When the document started opening (Date.now()). */
+  openedAt: number
   docKey: string
   savedPageBytes: Uint8Array | null
   result: Promise<DocxReadResult | null>
@@ -78,6 +80,7 @@ export default function Workspace({
   pickImage,
   editability,
   docKey,
+  openedAt,
   savedPageBytes,
 }: Props) {
   const { t } = useMobileLocale()
@@ -92,6 +95,8 @@ export default function Workspace({
   const [matches, setMatches] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
   const [fitted, setFitted] = useState(true)
+  // what the placeholder waits for: the opening, later the other view
+  const [waitingSince, setWaitingSince] = useState(openedAt)
   const [layout, setLayout] = useState(() => docxViewLayout(window.localStorage, docKey))
   const layoutKey = useRef(docKey)
   const pageView = useRef<DocxPageHandle>(null)
@@ -114,6 +119,7 @@ export default function Workspace({
   const switchLayout = () => {
     const next = layout === 'page' ? 'flow' : 'page'
     setFind(false)
+    setWaitingSince(Date.now())
     setLayout(next)
     rememberDocxViewLayout(window.localStorage, docKey, next)
   }
@@ -286,14 +292,17 @@ export default function Workspace({
         data-testid="docx-workspace"
         style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
       >
-        {!loaded && <DocSkeleton active label={t('checkRunning')} />}
+        {!loaded && <DocSkeleton active since={waitingSince} label={t('checkRunning')} />}
         {showingPages && parsed && (
-          <Suspense fallback={<DocSkeleton active label={t('checkRunning')} />}>
+          <Suspense
+            fallback={<DocSkeleton active since={waitingSince} label={t('checkRunning')} />}
+          >
             <PageView
               ref={pageView}
               parsed={parsed}
               savedBytes={savedPageBytes}
               lang={lang}
+              since={waitingSince}
               onFitChange={setFitted}
             />
           </Suspense>

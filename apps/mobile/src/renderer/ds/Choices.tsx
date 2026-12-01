@@ -22,6 +22,11 @@ export interface ChoiceGroupProps<T extends string> {
    */
   readonly layout?: 'grid' | 'row' | 'pair'
   /**
+   * Tile width of the grid: 'narrow' puts three short names in a phone row, 'compact' is for
+   * numbers, 'thirds' is always three, 'list' is one full row for each choice.
+   */
+  readonly tiles?: 'normal' | 'narrow' | 'compact' | 'thirds' | 'list'
+  /**
    * 'auto' (default): the arrow keys choose as they move. 'manual': they move only the focus,
    * and a press, Enter or Space chooses (for a choice that changes the document).
    */
@@ -40,6 +45,7 @@ export function ChoiceGroup<T extends string>({
   value,
   onChange,
   layout = 'grid',
+  tiles = 'normal',
   activation = 'auto',
   testId,
 }: ChoiceGroupProps<T>) {
@@ -78,7 +84,11 @@ export function ChoiceGroup<T extends string>({
 
   return (
     <div
-      className={`ds-choice-group ds-choice-group-${layout}`}
+      className={
+        layout === 'grid' && tiles !== 'normal'
+          ? `ds-choice-group ds-choice-group-grid ds-choice-group-${tiles}`
+          : `ds-choice-group ds-choice-group-${layout}`
+      }
       role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
       data-testid={testId}
@@ -124,23 +134,35 @@ export interface SwatchProps {
   readonly color: string
   readonly selected: boolean
   readonly onSelect: () => void
+  /** Also write the name beside the color. */
+  readonly showLabel?: boolean
+  readonly testId?: string
 }
 
 /**
  * Color sample: always has a thin outline so a black sample stays visible on a dark
  * sheet; the chosen one gets an outer ring (rule 4.1).
  */
-export function Swatch({ label, color, selected, onSelect }: SwatchProps) {
+export function Swatch({
+  label,
+  color,
+  selected,
+  onSelect,
+  showLabel = false,
+  testId,
+}: SwatchProps) {
   return (
     <button
       type="button"
-      className="ds-swatch"
+      className={showLabel ? 'ds-swatch ds-swatch-named' : 'ds-swatch'}
       aria-label={label}
       title={label}
       aria-pressed={selected}
       onClick={onSelect}
+      data-testid={testId}
     >
       <span className="ds-swatch-face" style={{ background: color }} aria-hidden="true" />
+      {showLabel && <span className="ds-swatch-label">{label}</span>}
     </button>
   )
 }

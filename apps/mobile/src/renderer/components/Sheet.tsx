@@ -13,6 +13,8 @@ export interface SheetProps {
   /** Modal sheets dim and block the page behind; non-modal ones let the document stay usable. */
   readonly modal?: boolean
   readonly initialDetent?: SheetDetent
+  /** Id of the dialog, for `aria-controls` of the button that opens it. */
+  readonly id?: string
   readonly testId?: string
   readonly children: ReactNode
 }
@@ -32,6 +34,7 @@ export function Sheet({
   closeLabel,
   modal = true,
   initialDetent = 'medium',
+  id,
   testId = 'mobile-bottom-sheet',
   children,
 }: SheetProps) {
@@ -91,6 +94,7 @@ export function Sheet({
   const surface = (
     <section
       ref={surfaceRef}
+      id={id}
       className="mobile-sheet-surface"
       role="dialog"
       aria-modal={modal}

@@ -25,6 +25,8 @@ interface Placement {
   readonly left: number
   /** The bubble sits below the element (else above it). */
   readonly below: boolean
+  /** The text on the element itself; empty when it shows only an icon. */
+  readonly anchorText: string
 }
 
 function place(anchor: HTMLElement, bubble: HTMLElement | null): Placement {
@@ -52,7 +54,12 @@ function place(anchor: HTMLElement, bubble: HTMLElement | null): Placement {
       }
     }
   }
-  return { top: below ? topBottom + GAP : rect.top - GAP, left, below }
+  return {
+    top: below ? topBottom + GAP : rect.top - GAP,
+    left,
+    below,
+    anchorText: anchor.textContent?.trim() ?? '',
+  }
 }
 
 export interface TipLayerProps {
@@ -84,10 +91,12 @@ export function TipLayer({ active, mode, client }: TipLayerProps) {
       return
     }
     const context = { mode, flowViewLabel }
-    let id = current
+    // a tip waits while a sheet or a dialog is open, also one that was already on screen
+    const waiting = modalOpen()
+    let id = waiting ? null : current
     let anchor = id ? tipAnchor(id, context) : null
     if (!anchor) {
-      const next = modalOpen() ? null : nextTip([...prefs.tipsSeen, ...closedRef.current], context)
+      const next = waiting ? null : nextTip([...prefs.tipsSeen, ...closedRef.current], context)
       id = next?.id ?? null
       anchor = next?.anchor ?? null
     }
@@ -102,7 +111,8 @@ export function TipLayer({ active, mode, client }: TipLayerProps) {
       prev &&
       prev.top === nextPlacement.top &&
       prev.left === nextPlacement.left &&
-      prev.below === nextPlacement.below
+      prev.below === nextPlacement.below &&
+      prev.anchorText === nextPlacement.anchorText
         ? prev
         : nextPlacement,
     )
@@ -162,7 +172,10 @@ export function TipLayer({ active, mode, client }: TipLayerProps) {
     }
   }, [current, client])
 
-  const text = current ? t(TIP_TEXT_KEYS[current]) : ''
+  // the reading-view tip names the button as it is written: short on a phone, full in the header
+  const text = current
+    ? t(TIP_TEXT_KEYS[current], { view: placement?.anchorText || flowViewLabel })
+    : ''
   return (
     <>
       <div className="mobile-sr-only" aria-live="polite" data-testid="home-run-tip-live">

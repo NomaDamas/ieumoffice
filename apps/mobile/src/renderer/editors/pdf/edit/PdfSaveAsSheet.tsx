@@ -39,18 +39,17 @@ export function PdfSaveAsSheet({
     >
       <div className="mobile-choice-sheet">
         <p className="m-pdf-edit-hint">{t('pdfEditSaveAsHint')}</p>
-        <div className="m-pdf-edit-choices">
-          <ChoiceGroup
-            label={t('saveAs')}
-            value={choice}
-            onChange={setChoice}
-            options={CHOICES.map(({ value, key }) => ({
-              value,
-              label: t(key),
-              testId: `pdf-save-as-${value}`,
-            }))}
-          />
-        </div>
+        <ChoiceGroup
+          label={t('saveAs')}
+          tiles="list"
+          value={choice}
+          onChange={setChoice}
+          options={CHOICES.map(({ value, key }) => ({
+            value,
+            label: t(key),
+            testId: `pdf-save-as-${value}`,
+          }))}
+        />
         <div className="mobile-row-actions">
           <Button
             type="button"

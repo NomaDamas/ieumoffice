@@ -392,7 +392,7 @@ describe('placing a signature', () => {
 
     // placing ends the tool and selects the new stamp
     expect(q('pdf-sign-place-hint')).toBeNull()
-    expect(q('pdf-tool-sign')!.getAttribute('data-active')).toBe('false')
+    expect(q('pdf-tool-sign')!.getAttribute('aria-pressed')).toBe('false')
     expect(q('pdf-sign-remove')).not.toBeNull()
 
     // one undo step

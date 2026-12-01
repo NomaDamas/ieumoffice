@@ -6,7 +6,8 @@ export interface StepperProps {
   readonly label: string
   readonly value: number
   readonly min: number
-  readonly max: number
+  /** No upper limit when left out. */
+  readonly max?: number
   readonly step?: number
   readonly onChange: (value: number) => void
   /** Spoken names of the two buttons. */
@@ -25,7 +26,7 @@ export function Stepper({
   label,
   value,
   min,
-  max,
+  max = Number.POSITIVE_INFINITY,
   step = 1,
   onChange,
   decreaseLabel,

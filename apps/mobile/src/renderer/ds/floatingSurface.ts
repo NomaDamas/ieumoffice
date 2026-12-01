@@ -56,6 +56,28 @@ function topToBottom(scroller: Element): FloatingProgress {
   }
 }
 
+/** The frame that shows the document of `el`; null in the top window or another origin's frame. */
+function frameOf(el: Element): Element | null {
+  try {
+    return el.ownerDocument.defaultView?.frameElement ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What the floating row keeps free at the end of the document area around `el`, in pixels,
+ * looked up through the frames it is in.
+ */
+function reservedAround(el: Element): number {
+  for (let at: Element | null = el; at; at = frameOf(at)) {
+    const row = at.closest('.ds-floating-row')
+    const track = row?.querySelector('.ds-floating-row-track')
+    if (track) return track.getBoundingClientRect().height
+  }
+  return 0
+}
+
 const touchesOf = (event: Event): ArrayLike<Touch> => (event as TouchEvent).touches ?? []
 
 /**
@@ -81,13 +103,18 @@ export function attachFloatingSurface(
     const at = Math.min(Math.max(offset, 0), max)
     return { at, fromStart: at, fromEnd: max - at }
   }
+  // The room at the end is not text to scroll to: a document that reaches its end inside it
+  // is short. An editor with its own measure leaves the room out itself.
+  const endRoom = (scroller: Element): number =>
+    options.progress || scroller !== root() ? 0 : reservedAround(scroller)
   // the scroller that moved last: an inner box speaks for a document that does not scroll
   let active: Element | null = null
   const report = () => {
     if (active && (!active.isConnected || place(active).fromStart + place(active).fromEnd <= 1))
       active = null
-    const { fromStart, fromEnd } = place(active ?? root())
-    dispatch({ type: 'metrics', fromStart, fromEnd })
+    const scroller = active ?? root()
+    const { fromStart, fromEnd } = place(scroller)
+    dispatch({ type: 'metrics', fromStart, fromEnd, endRoom: endRoom(scroller) })
   }
   /** Where the inner boxes under a finger or wheel are before they move. */
   const noteBoxes = (event: Event) => {
@@ -156,7 +183,7 @@ export function attachFloatingSurface(
     offsets.set(scroller, at)
     active = scroller
     const by = byReader() ? 'user' : 'program'
-    dispatch({ type: 'scroll', delta, by, fromStart, fromEnd })
+    dispatch({ type: 'scroll', delta, by, fromStart, fromEnd, endRoom: endRoom(scroller) })
   }
 
   // ── blank taps ── timed by the events themselves: a busy page handles them late

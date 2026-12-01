@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useFloatingRow, usePillRegistration } from './FloatingRow'
 import { Icon } from './Icon'
 
@@ -64,6 +64,19 @@ function StepButton({ step, side }: { readonly step: PageStep; readonly side: 'p
   )
 }
 
+/**
+ * Takes the detail out of the pill while less than a readable width is left for it: its text
+ * has then wrapped below the one line that shows.
+ */
+function fitDetail(detail: HTMLElement | null): void {
+  const name = detail?.firstElementChild
+  if (!detail || !name) return
+  detail.removeAttribute('data-cut')
+  const box = detail.getBoundingClientRect()
+  const cut = box.height > 0 && name.getBoundingClientRect().top >= box.bottom - 1
+  detail.toggleAttribute('data-cut', cut)
+}
+
 const PLAIN_MAX = '8rem'
 const STEPS_MAX = 'calc(8rem + 2 * var(--m-hit))'
 
@@ -86,6 +99,18 @@ export function PageIndicator({
   const { pillRaised } = useFloatingRow()
   usePillRegistration(sizer, row, maxInlineSize)
 
+  const detailRef = useRef<HTMLSpanElement | null>(null)
+  const hasDetail = detail !== undefined && detail !== null && detail !== ''
+  // the texts beside it may have changed: before every paint
+  useLayoutEffect(() => fitDetail(detailRef.current))
+  useEffect(() => {
+    const area = sizer.current?.parentElement?.offsetParent
+    if (!hasDetail || !area || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => fitDetail(detailRef.current))
+    observer.observe(area)
+    return () => observer.disconnect()
+  }, [hasDetail])
+
   const classes = ['ds-page-indicator']
   if (row === 'own') classes.push('ds-page-indicator-own')
   else if (pillRaised) classes.push('ds-page-indicator-raised')
@@ -98,12 +123,15 @@ export function PageIndicator({
           {icon}
         </span>
       )}
-      {detail !== undefined && detail !== null && detail !== '' && (
-        <span className="ds-page-indicator-detail">
+      {hasDetail && (
+        <span ref={detailRef} className="ds-page-indicator-detail">
           <span className="ds-page-indicator-detail-text">{detail}</span>
         </span>
       )}
-      <span className="ds-page-indicator-text">{text}</span>
+      {/* numbers alone read left to right in every language; words keep their own direction */}
+      <span className="ds-page-indicator-text" dir="auto">
+        {text}
+      </span>
     </>
   )
   const centre = {

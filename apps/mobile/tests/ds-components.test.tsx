@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ActionList,
+  ActionTiles,
   Button,
   canShowTip,
   Chip,
@@ -131,7 +132,67 @@ describe('buttons', () => {
   })
 })
 
+describe('button states', () => {
+  it('a text toggle says whether it is on, and a plain button says nothing', () => {
+    draw(
+      <>
+        <Button pressed>On</Button>
+        <Button pressed={false}>Off</Button>
+        <Button>Plain</Button>
+      </>,
+    )
+    expect(
+      [...host.querySelectorAll('button')].map((button) => button.getAttribute('aria-pressed')),
+    ).toEqual(['true', 'false', null])
+  })
+
+  it('hands out its element, so a dialog can focus it', () => {
+    const ref = { current: null as HTMLButtonElement | null }
+    draw(<Button ref={ref}>Cancel</Button>)
+    act(() => ref.current?.focus())
+    expect(document.activeElement).toBe(host.querySelector('button'))
+  })
+})
+
 describe('choices', () => {
+  it('the grid takes a tile width, the other layouts keep theirs', () => {
+    const group = (props: object) => (
+      <ChoiceGroup
+        label="Size"
+        options={[{ value: 'a', label: 'A' }]}
+        value="a"
+        onChange={() => {}}
+        testId="g"
+        {...props}
+      />
+    )
+    const classes = () => host.querySelector('[data-testid="g"]')?.className
+    draw(group({}))
+    expect(classes()).toBe('ds-choice-group ds-choice-group-grid')
+    draw(group({ tiles: 'list' }))
+    expect(classes()).toBe('ds-choice-group ds-choice-group-grid ds-choice-group-list')
+    draw(group({ tiles: 'list', layout: 'row' }))
+    expect(classes()).toBe('ds-choice-group ds-choice-group-row')
+  })
+
+  it('a swatch can write its name and takes a test id', () => {
+    draw(<Swatch label="Black" color="black" selected={false} onSelect={() => {}} testId="s" />)
+    expect(host.querySelector('[data-testid="s"]')?.textContent).toBe('')
+    draw(
+      <Swatch
+        label="Black"
+        color="black"
+        selected={false}
+        onSelect={() => {}}
+        showLabel
+        testId="s"
+      />,
+    )
+    const swatch = host.querySelector('[data-testid="s"]')
+    expect(swatch?.textContent).toBe('Black')
+    expect(swatch?.getAttribute('aria-label')).toBe('Black')
+  })
+
   it('is a radio group whose arrow keys move the choice and skip disabled tiles', () => {
     const onChange = vi.fn()
     draw(
@@ -361,6 +422,61 @@ describe('rows and groups', () => {
   })
 })
 
+describe('row details', () => {
+  it('an indented row starts further in, a first-level row does not', () => {
+    draw(
+      <>
+        <ListRow title="Part" indent={0} testId="part" onPress={() => {}} />
+        <ListRow title="Chapter" indent={2} testId="chapter" onPress={() => {}} />
+      </>,
+    )
+    const row = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+    expect(row('part').className).not.toContain('ds-list-row-indented')
+    expect(row('chapter').className).toContain('ds-list-row-indented')
+    expect(row('chapter').style.getPropertyValue('--ds-row-indent')).toBe('2')
+  })
+
+  it('an action takes its own test id, and an empty list draws nothing', () => {
+    const icon = <Icon>{dot}</Icon>
+    draw(
+      <ActionList
+        items={[
+          { id: 'a', label: 'A', icon, onSelect: () => {}, testId: 'own' },
+          { id: 'b', label: 'B', icon, onSelect: () => {} },
+        ]}
+      />,
+    )
+    expect([...host.querySelectorAll('button')].map((b) => b.dataset.testid)).toEqual([
+      'own',
+      'ds-action-b',
+    ])
+    draw(<ActionList items={[]} />)
+    expect(host.childElementCount).toBe(0)
+  })
+
+  it('tiles say on/off and open/closed, and a press keeps the text focus', () => {
+    const onPress = vi.fn()
+    draw(
+      <ActionTiles
+        items={[
+          { id: 'bold', label: 'Bold', icon: <Icon>{dot}</Icon>, onPress, pressed: true },
+          { id: 'table', label: 'Table', onPress, expanded: false, testId: 'table' },
+        ]}
+      />,
+    )
+    const [bold, table] = [...host.querySelectorAll('button')]
+    expect(bold.getAttribute('aria-pressed')).toBe('true')
+    expect(bold.hasAttribute('aria-expanded')).toBe(false)
+    expect(table.getAttribute('aria-expanded')).toBe('false')
+    expect(table.dataset.testid).toBe('table')
+    const press = new Event('pointerdown', { bubbles: true, cancelable: true })
+    act(() => void bold.dispatchEvent(press))
+    expect(press.defaultPrevented).toBe(true)
+    act(() => bold.click())
+    expect(onPress).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('screen parts', () => {
   it('screen header, empty state and sticky actions', () => {
     draw(
@@ -487,6 +603,15 @@ describe('edit bar', () => {
   })
 })
 
+describe('edit bar under the header', () => {
+  it('is the same toolbar with its line below', () => {
+    draw(<EditBar label="Tools" items={[]} edge="top" testId="bar" />)
+    expect(host.querySelector('[data-testid="bar"]')?.className).toBe('ds-edit-bar ds-edit-bar-top')
+    draw(<EditBar label="Tools" items={[]} testId="bar" />)
+    expect(host.querySelector('[data-testid="bar"]')?.className).toBe('ds-edit-bar')
+  })
+})
+
 describe('selection parts', () => {
   it('handles pass the grab, drag and release events with their edge', () => {
     const log: string[] = []
@@ -588,6 +713,22 @@ describe('stepper', () => {
     expect(named('Bigger').disabled).toBe(true)
   })
 
+  it('has no upper limit without a maximum', () => {
+    const onChange = vi.fn()
+    draw(
+      <Stepper
+        label="Rows"
+        value={500}
+        min={1}
+        onChange={onChange}
+        decreaseLabel="Smaller"
+        increaseLabel="Bigger"
+      />,
+    )
+    act(() => named('Bigger').click())
+    expect(onChange).toHaveBeenCalledWith(501)
+  })
+
   it('clamps an uneven step and keeps decimals clean', () => {
     const onChange = vi.fn()
     draw(stepper(2.5, onChange))
@@ -663,6 +804,25 @@ describe('progress', () => {
     expect(host.querySelector('[data-testid="ds-doc-skeleton"]')).toBeNull()
   })
 
+  it('placeholders drawn one after another wait once, from when opening began', () => {
+    vi.useFakeTimers()
+    const since = Date.now()
+    draw(<DocSkeleton key="code" label="Opening" active since={since} />)
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    const shown = () => host.querySelector('[data-testid="ds-doc-skeleton"]') !== null
+    draw(<DocSkeleton key="pages" label="Opening" active since={since} />)
+    expect(shown()).toBe(false)
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(shown()).toBe(true)
+    // a later one is there at once: nothing blinks
+    draw(<DocSkeleton key="layout" label="Opening" active since={since} />)
+    expect(shown()).toBe(true)
+  })
+
   it('a progress bar reports a known amount and flows when unknown', () => {
     draw(<LinearProgress label="Merging" value={0.42} />)
     const bar = host.querySelector('[role="progressbar"]')
@@ -713,6 +873,10 @@ describe('ds stylesheet and imports', () => {
       }
     }
     expect(css).toContain('prefers-reduced-motion')
+    // a sheet already ends above the keyboard and the safe area
+    expect(css).toMatch(/\.mobile-sheet-body \.ds-sticky-actions\s*\{[^}]*bottom:\s*0/)
+    expect(css).toMatch(/button\.ds-btn\s*\{[^}]*white-space:\s*normal/)
+    expect(css).toMatch(/html\[dir='rtl'\] \.ds-progress\s*\{[^}]*scaleX\(-1\)/)
     expect(css).toMatch(/\.ds-choice-group-row\s*\{[^}]*flex-wrap:\s*wrap/)
     expect(css).toMatch(/\.ds-sticky-actions\s*\{[^}]*flex-wrap:\s*wrap/)
   })

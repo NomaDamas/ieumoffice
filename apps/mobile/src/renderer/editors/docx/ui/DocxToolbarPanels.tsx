@@ -63,6 +63,8 @@ export function FormatPanel({
       <Group label={t('fmtGroupParagraph')}>
         <ChoiceGroup
           label={t('docxUiParagraphStyle')}
+          tiles="narrow"
+          activation="manual"
           value={selection.heading === null ? BODY : String(selection.heading)}
           options={[
             { value: BODY, label: t('docxUiBody') },
@@ -77,6 +79,8 @@ export function FormatPanel({
         />
         <ChoiceGroup
           label={t('docxUiAlignment')}
+          tiles="narrow"
+          activation="manual"
           value={selection.align}
           options={alignments.map(([value, label]) => ({ value, label: t(label) }))}
           onChange={(value) => run(() => commands.setAlign(value))}
@@ -88,11 +92,7 @@ export function FormatPanel({
       </Group>
       <Group label={t('fmtGroupText')}>
         <div className="docx-actions">
-          <Button
-            className="docx-toggle"
-            aria-pressed={selection.strike}
-            onClick={() => run(() => commands.toggleStrike())}
-          >
+          <Button pressed={selection.strike} onClick={() => run(() => commands.toggleStrike())}>
             {t('strikethrough')}
           </Button>
           <Button onClick={() => run(() => commands.clearFormatting())}>
@@ -106,17 +106,17 @@ export function FormatPanel({
             {t('docxUiDefault')}
           </Button>
         </div>
-        <div className="docx-sizes">
-          <ChoiceGroup
-            label={t('docxUiFontSize')}
-            value={currentSize === null ? null : String(currentSize)}
-            options={sizes.map((size) => ({
-              value: String(size),
-              label: <bdi>{number.format(size)} pt</bdi>,
-            }))}
-            onChange={(value) => run(() => commands.setFontSize(Number(value)))}
-          />
-        </div>
+        <ChoiceGroup
+          label={t('docxUiFontSize')}
+          tiles="compact"
+          activation="manual"
+          value={currentSize === null ? null : String(currentSize)}
+          options={sizes.map((size) => ({
+            value: String(size),
+            label: <bdi>{number.format(size)} pt</bdi>,
+          }))}
+          onChange={(value) => run(() => commands.setFontSize(Number(value)))}
+        />
       </Group>
       <Group label={t('docxUiTextColor')}>
         <div className="docx-actions">
@@ -163,9 +163,8 @@ function TableSize({
       <Stepper
         label={label}
         value={value}
-        min={MIN_TABLE_SIZE}
         // the editor command caps the size
-        max={Number.POSITIVE_INFINITY}
+        min={MIN_TABLE_SIZE}
         onChange={setValue}
         decreaseLabel={less}
         increaseLabel={more}

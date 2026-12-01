@@ -196,6 +196,10 @@ describe('native input access sources', () => {
     expect(read(join(PLUGIN, 'src/lib.rs'))).toContain('"inputAccess"')
   })
 
+  it('App lends its client to the editor screen', () => {
+    expect(read(join(APP, 'src/renderer/App.tsx'))).toMatch(/frame=\{\{\s*client,/)
+  })
+
   it('asks for no permission, usage description, or capability', () => {
     const declared = [
       join(PLUGIN, 'android/src/main/AndroidManifest.xml'),

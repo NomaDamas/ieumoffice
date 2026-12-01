@@ -235,6 +235,28 @@ describe('PageIndicator', () => {
     expect(onPress).toHaveBeenCalled()
   })
 
+  it('the position keeps its own direction, so numbers read the same in every language', () => {
+    draw(<PageIndicator text="1 / 2" label="Page 1 of 2" />)
+    expect(host.querySelector('.ds-page-indicator-text')?.getAttribute('dir')).toBe('auto')
+  })
+
+  it('takes the detail out while its text does not fit on the one line', () => {
+    let wrapped = true
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const top = wrapped && this.classList.contains('ds-page-indicator-detail-text') ? 17 : 0
+      return { top, bottom: top + 17, height: 17, width: 40 } as DOMRect
+    })
+    const pill = (text: string) => <PageIndicator text={text} detail="Chapter" label="x" />
+    draw(pill('10 / 200'))
+    const detail = () => host.querySelector('.ds-page-indicator-detail')!
+    expect(detail().hasAttribute('data-cut')).toBe(true)
+    wrapped = false
+    draw(pill('1 / 2'))
+    expect(detail().hasAttribute('data-cut')).toBe(false)
+  })
+
   it('is plain named text without onPress', () => {
     draw(<PageIndicator text="3 / 12" label="Page 3 of 12" testId="where" live />)
     const centre = byId('where')

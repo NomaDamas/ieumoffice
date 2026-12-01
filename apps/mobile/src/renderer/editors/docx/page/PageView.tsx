@@ -35,6 +35,8 @@ type Props = {
   parsed: DocxParsed
   savedBytes: Uint8Array | null
   lang: Lang
+  /** When the wait for the pages began (Date.now()). */
+  since?: number
   /** Whether the zoom is (nearly) the one that fits the width. */
   onFitChange?: (fits: boolean) => void
 }
@@ -76,7 +78,7 @@ function Thumbnail({ source }: { source: HTMLElement }) {
 }
 
 export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
-  { parsed, savedBytes, lang, onFitChange },
+  { parsed, savedBytes, lang, since, onFitChange },
   ref,
 ) {
   const { t } = useMobileLocale()
@@ -298,7 +300,7 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
             {t('docxReadPageUnavailable')}
           </p>
         ) : (
-          <DocSkeleton active label={t('checkRunning')} />
+          <DocSkeleton active since={since} label={t('checkRunning')} />
         )}
       </div>
       <Sheet

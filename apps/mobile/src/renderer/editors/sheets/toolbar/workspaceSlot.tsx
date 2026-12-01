@@ -56,15 +56,13 @@ export const useToolbarWorkspaceItems: SheetsWorkspaceSlot = ({ host, grid, mode
     return GROUP_BUTTONS.map(({ panel: id, label, Icon }) => ({
       id: `sheetsGroup-${id}`,
       label: t(label),
-      icon: (
-        <span className="m-sheets-tb-group" data-testid={`sheets-toolbar-${id}`}>
-          <Icon size={iconPx('m')} />
-          <span className="m-sheets-tb-group-label">{t(label)}</span>
-        </span>
-      ),
+      icon: <Icon size={iconPx('m')} />,
+      showLabel: true,
+      expanded: panel === id,
+      testId: `sheets-toolbar-${id}`,
       onPress: () => setPanel((open) => (open === id ? null : id)),
     }))
-  }, [editing, keyboardUp, t])
+  }, [editing, keyboardUp, panel, t])
 
   const moreItems = useMemo(
     (): EditorQuickActionItem[] => [

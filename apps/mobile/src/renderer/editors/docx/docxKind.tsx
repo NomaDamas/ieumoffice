@@ -63,6 +63,7 @@ export function createDocxEditorKind(
     hasAi: false,
     recoveryFormat: () => 'docx',
     async open({ session, client, recoveryBytesBase64, isUntitled, lang = 'en' }) {
+      const openedAt = Date.now()
       const [parts, data] = await Promise.all([
         (options.loadParts ?? loadParts)(),
         recoveryBytesBase64 ??
@@ -177,13 +178,18 @@ export function createDocxEditorKind(
                       onFitToWidth={() => {}}
                     >
                       <div className="m-docx-workspace">
-                        <DocSkeleton active label={host.translate('checkRunning')} />
+                        <DocSkeleton
+                          active
+                          since={openedAt}
+                          label={host.translate('checkRunning')}
+                        />
                       </div>
                     </EditorShell>
                   }
                 >
                   <ReadWorkspace
                     {...props}
+                    openedAt={openedAt}
                     docKey={pageDocKey}
                     savedPageBytes={persisted !== original ? persisted : null}
                     result={parse.result}
