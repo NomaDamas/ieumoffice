@@ -58,6 +58,7 @@ const press = async (id: string) => {
 async function start() {
   const device = {
     file: 'DISK',
+    other: 'OTHER',
     copies: new Map<string, string>(),
     log: [] as string[],
     /** Holds back a command. */
@@ -75,12 +76,19 @@ async function start() {
     ephemeral: false,
     uriHint: 'content://sample',
   }
+  const other = {
+    ...session,
+    sessionId: 'session2',
+    docKey: 'key2',
+    name: 'other.hwpx',
+    uriHint: 'content://other',
+  }
   const transport: MobileTransport = {
     async invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
       const answer = (value: unknown) => value as T
       if (/recovery_(write|discard)|save|discard_session|share/.test(command))
         device.log.push(`${command.replace('mobile_', '')} ${args.docKey ?? args.sessionId ?? ''}`)
-      await device.hold[command]
+      await (device.hold[command] ?? device.hold[`${command} ${String(args.sessionId)}`])
       if (device.failing.has(command)) throw new Error(command)
       switch (command) {
         case 'mobile_get_app_prefs':
@@ -93,6 +101,7 @@ async function start() {
         case 'mobile_list_recent_docs':
           return answer([
             { id: 'r', docKey: 'key', name: 'sample.hwpx', format: 'hwpx', openedAt: 1 },
+            { id: 'r2', docKey: 'key2', name: 'other.hwpx', format: 'hwpx', openedAt: 2 },
           ])
         case 'mobile_hwp_backup_list':
         case 'mobile_hwp_new_tabs':
@@ -100,7 +109,7 @@ async function start() {
         case 'mobile_consume_pending_open_intent':
           return answer(null)
         case 'mobile_open_recent_doc':
-          return answer(session)
+          return answer(args.id === 'r2' ? other : session)
         case 'mobile_create_untitled_session':
           untitled += 1
           return answer({
@@ -111,8 +120,16 @@ async function start() {
             uriHint: undefined,
           })
         case 'mobile_read_file_bytes':
-          return answer({ bytesBase64: b64(device.file) })
+          return answer({
+            bytesBase64: b64(args.sessionId === 'session2' ? device.other : device.file),
+          })
+        case 'mobile_save_as_file_bytes':
+          return answer({ ...session, sessionId: 'as', docKey: 'key-as', name: 'copy.hwpx' })
         case 'mobile_save_file_bytes':
+          if (args.sessionId === 'session2') {
+            device.other = atob(args.bytesBase64 as string)
+            return answer({})
+          }
           device.file = atob(args.bytesBase64 as string)
           return answer({})
         case 'mobile_recovery_write':
@@ -190,6 +207,34 @@ const hold = (device: Awaited<ReturnType<typeof start>>, command: string) => {
     release()
     await settle()
   }
+}
+const saveAs = async () => {
+  await press('editor-more-btn')
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find((el) =>
+    /^save as/i.test(el.textContent?.trim() ?? ''),
+  )
+  expect(item).toBeDefined()
+  await act(async () => item!.click())
+  await settle()
+}
+const openOther = async () => {
+  await press('home-file-row-open-recent:r2')
+  expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+  expect(last().holds).toBe('OTHER')
+}
+const discardChanges = async () => {
+  const discard = [...asking()!.querySelectorAll('button')].find((button) =>
+    /don.t save|discard/i.test(button.textContent ?? ''),
+  )
+  await act(async () => discard!.click())
+  await settle()
+}
+/** The other document is what it was, and its changes are its own. */
+const expectOther = async (device: Awaited<ReturnType<typeof start>>) => {
+  expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+  expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('dirty')
+  await press('editor-save-btn')
+  expect(device.other).toBe('EDITED OTHER')
 }
 const asking = () => div.querySelector('[data-testid="unsaved-switch-modal"]')
 
@@ -360,5 +405,149 @@ describe('the recovery copy of an open document', () => {
     await go()
     expect(device.file).toBe('EDITED')
     expect(device.copies.size).toBe(0)
+  })
+})
+
+describe('the result of a save that ends after another document was opened', () => {
+  const commands = { save: 'mobile_save_file_bytes session', saveAs: 'mobile_save_as_file_bytes' }
+
+  it.each(['save', 'saveAs'] as const)('is not put on that one (%s)', async (what) => {
+    const device = await start()
+    await openFile()
+    await type('EDITED')
+    const go = hold(device, commands[what])
+    if (what === 'save') await press('editor-save-btn')
+    else await saveAs()
+    await press('editor-back-btn')
+    await discardChanges()
+    await openOther()
+    await type('EDITED OTHER')
+    await go()
+    await expectOther(device)
+  })
+
+  it('is not put on that one when nothing had changed', async () => {
+    const device = await start()
+    await openFile()
+    const go = hold(device, commands.saveAs)
+    await saveAs()
+    await press('editor-back-btn')
+    expect(asking()).toBeNull()
+    await openOther()
+    await type('EDITED OTHER')
+    await go()
+    await expectOther(device)
+  })
+
+  it('does not end the edit mode of that one', async () => {
+    const device = await start()
+    await openFile()
+    await type('EDITED')
+    const go = hold(device, commands.save)
+    await press('editor-mode-toggle')
+    await press('editor-back-btn')
+    await discardChanges()
+    await openOther()
+    await type('EDITED OTHER')
+    const mode = div.querySelector('.mobile-shell')!.getAttribute('data-mode')
+    expect(mode).toBe('edit')
+    await go()
+    expect(div.querySelector('.mobile-shell')!.getAttribute('data-mode')).toBe('edit')
+    await expectOther(device)
+  })
+
+  it('is waited for when the document is lost, changed or not', async () => {
+    for (const changed of [false, true]) {
+      const device = await start()
+      await openFile()
+      if (changed) await type('EDITED')
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      await lose()
+      await press('editor-back-btn')
+      expect(byId('hwp-lost-reopen')).not.toBeNull()
+      await go()
+      expect(byId('hwp-lost-reopen')).toBeNull()
+      expect(byId('editor-header')).toBeNull()
+      await openOther()
+      await type('EDITED OTHER')
+      await expectOther(device)
+      await act(async () => root.unmount())
+      root = createRoot(div)
+    }
+  })
+
+  it('is what is opened again', async () => {
+    const device = await start()
+    await openFile()
+    const go = hold(device, commands.saveAs)
+    await saveAs()
+    await lose()
+    await press('hwp-lost-reopen')
+    await go()
+    expect(byId('hwp-lost-reopen')).toBeNull()
+    expect(byId('editor-header')!.textContent).toContain('copy.hwpx')
+  })
+
+  it('is waited for when it is lost while the app asks about its changes', async () => {
+    const device = await start()
+    await openFile()
+    await type('EDITED')
+    const go = hold(device, commands.save)
+    await press('editor-save-btn')
+    await press('editor-back-btn')
+    expect(asking()).not.toBeNull()
+    await lose()
+    await discardChanges()
+    expect(byId('hwp-lost-reopen')).not.toBeNull()
+    await go()
+    expect(byId('editor-header')).toBeNull()
+    expect(device.file).toBe('EDITED')
+  })
+})
+
+describe('opening a lost document again', () => {
+  it('is dropped when another document was opened meanwhile', async () => {
+    const device = await start()
+    await openFile()
+    await lose()
+    const go = hold(device, 'mobile_read_file_bytes session')
+    await press('hwp-lost-reopen')
+    await press('editor-back-btn')
+    await openOther()
+    await type('EDITED OTHER')
+    await go()
+    expect(asking()).toBeNull()
+    await expectOther(device)
+  })
+
+  it('is dropped when the app went home meanwhile', async () => {
+    const device = await start()
+    await openFile()
+    await lose()
+    const go = hold(device, 'mobile_read_file_bytes session')
+    await press('hwp-lost-reopen')
+    await press('editor-back-btn')
+    await go()
+    expect(byId('editor-header')).toBeNull()
+    expect(byId('mobile-home-screen')).not.toBeNull()
+  })
+
+  it('is dropped, with a copy too, when another document was opened while it looked', async () => {
+    const device = await start()
+    await openFile()
+    await type('EDITED')
+    await copyNow()
+    await lose()
+    const go = hold(device, 'mobile_recovery_list')
+    await press('hwp-lost-reopen')
+    await press('editor-back-btn')
+    device.hold.mobile_recovery_list = undefined
+    await openOther()
+    await type('EDITED OTHER')
+    await go()
+    expect(asking()).toBeNull()
+    await expectOther(device)
+    expect(device.copies.get('key')).toBe('EDITED')
   })
 })

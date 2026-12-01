@@ -430,6 +430,8 @@ function startHwpDocument(
     }
     // the page editor was lost before the file was written
     if (lost && outcome.kind !== 'saved') return false
+    // closed meanwhile: it says nothing and asks nothing more
+    if (disposed && outcome.kind !== 'saved') return false
 
     if (outcome.kind === 'saved') {
       setHwpVerifyFailed(false)
