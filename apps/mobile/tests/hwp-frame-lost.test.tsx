@@ -22,7 +22,7 @@ const studios = vi.hoisted(() => ({
   /** The studio does not answer an export. */
   silent: false,
   /** What the studio answers when asked whether the document is protected. */
-  context: null as (() => Promise<{ passwordProtected: boolean }>) | null,
+  context: null as (() => Promise<{ passwordProtected?: boolean }>) | null,
   /** Holds back loading a document into a studio. */
   beforeLoad: null as Promise<void> | null,
 }))
@@ -462,6 +462,32 @@ describe('sharing', () => {
     expect(it.client.shareFile).not.toHaveBeenCalled()
     expect(it.toasts).toEqual(['checkFailed'])
   })
+
+  it.each(['save', 'saveAs'] as const)('nor does %s, which says so', async (what) => {
+    const it = await open()
+    it.type('EDITED')
+    studios.context = async () => {
+      throw new Error('no answer')
+    }
+    await it.run(what)
+    expect(it.out).toEqual([])
+    expect(it.toasts).toEqual(['checkFailed'])
+    expect(it.notices).toEqual([])
+  })
+
+  it.each(['share', 'save', 'saveAs'] as const)(
+    'nor does %s an answer that does not say it',
+    async (what) => {
+      const it = await open()
+      it.type('EDITED')
+      studios.context = async () => ({})
+      await it.run(what)
+      expect(it.client.shareFile).not.toHaveBeenCalled()
+      expect(it.out).toEqual([])
+      expect(it.toasts).toEqual(['checkFailed'])
+      expect(it.notices).toEqual([])
+    },
+  )
 
   it('stops when the page editor is lost while it is asked', async () => {
     const it = await open()

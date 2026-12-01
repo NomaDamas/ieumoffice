@@ -302,6 +302,21 @@ export function createSheetsSaveActions(
     return { result, messages }
   }
 
+  /** A save that opens the saved file in place of the workbook: nothing is edited meanwhile. */
+  async function whileHeld(grid: MobileGrid, run: () => Promise<boolean>): Promise<boolean> {
+    const letGo = await grid.edits.hold()
+    if (!letGo) {
+      // the cell being typed in was refused: it stays open, and nothing is saved without it
+      fail(t('sheetsSaveFailed'))
+      return false
+    }
+    try {
+      return await run()
+    } finally {
+      letGo()
+    }
+  }
+
   /** After an unsuccessful desktop save: its last sentence, if it said anything. */
   function reportFailure(result: PcSaveOutcome, messages: readonly string[]): void {
     const message = messages.at(-1)
@@ -459,7 +474,7 @@ export function createSheetsSaveActions(
         saveAsInstead = true
       },
     })
-    if (saveAsInstead) return saveAsWorkbook(grid)
+    if (saveAsInstead) return whileHeld(grid, () => saveAsWorkbook(grid))
     const message = messages.at(-1)
     if (message && message !== (await modules.pcText('appCsvExportCanceled'))) {
       host.showToast(message)
@@ -641,7 +656,7 @@ export function createSheetsSaveActions(
           })
           switch (format) {
             case 'workbook':
-              return saveAsWorkbook(grid)
+              return whileHeld(grid, () => saveAsWorkbook(grid))
             case 'csv':
               return exportCsvCopy(grid)
             case 'ods':
@@ -659,11 +674,11 @@ export function createSheetsSaveActions(
         if (isCsvDocument(document)) {
           const answer = await sheetsSavePrompts().askCsvSave()
           if (answer === 'cancel') return false
-          if (answer === 'xlsx') return saveAsWorkbook(grid)
-          return saveCsv(grid, document, csvGoesToCopy(doc))
+          if (answer === 'xlsx') return whileHeld(grid, () => saveAsWorkbook(grid))
+          return whileHeld(grid, () => saveCsv(grid, document, csvGoesToCopy(doc)))
         }
-        if (saveGoesToSaveAs(doc, document)) return saveAsWorkbook(grid)
-        return saveInPlace(grid)
+        const toNewFile = saveGoesToSaveAs(doc, document)
+        return whileHeld(grid, () => (toNewFile ? saveAsWorkbook(grid) : saveInPlace(grid)))
       })
     },
 

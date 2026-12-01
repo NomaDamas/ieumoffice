@@ -146,6 +146,9 @@ export default function ToolbarSheets(props: ToolbarSheetsProps) {
               host.contentChanged()
             },
             onFullLoadPrompt: setPrompt,
+            held: live.edits.held,
+            onHeld: () =>
+              host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' }),
           })
         : null,
     [live, host],
@@ -585,6 +588,14 @@ function FindSheet({
     if (hit) revealHit(grid.runtime, grid.lazyWorkbookRef, hit, setMessage)
   }
 
+  /** Nothing is replaced while a save runs (editHold.ts). */
+  const saveRuns = () => {
+    if (grid.edits.held()) {
+      host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' })
+    }
+    return grid.edits.held()
+  }
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (options.text.trim().length > 0) void search()
@@ -592,7 +603,7 @@ function FindSheet({
 
   const replaceOne = async () => {
     const hit = hits?.[index]
-    if (!hit) return
+    if (!hit || saveRuns()) return
     if (!replaceHit(grid.runtime, hit, options, replaceText)) {
       host.showToast(pcT('dlgFrReplaceFailed'))
       return
@@ -602,6 +613,7 @@ function FindSheet({
 
   const replaceAll = async () => {
     const all = await search()
+    if (saveRuns()) return
     let count = 0
     for (const hit of all) {
       if (replaceable(hit, options) && replaceHit(grid.runtime, hit, options, replaceText)) {

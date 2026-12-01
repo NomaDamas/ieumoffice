@@ -134,7 +134,14 @@ export type MobileHwpSaveOutcome =
     }
   | {
       readonly kind: 'failed'
-      readonly reason: 'protected' | 'verify' | 'backup-failed' | 'read-only' | 'write'
+      readonly reason:
+        | 'protected'
+        | 'verify'
+        | 'backup-failed'
+        | 'read-only'
+        | 'write'
+        /** The page editor did not tell whether the document is protected. */
+        | 'unanswered'
       readonly detail?: string
     }
 
@@ -208,6 +215,30 @@ async function prepareExportedHwp(
   return { ok: true, bytesBase64, measuredTabs }
 }
 
+/**
+ * Whether the document is protected. The page editor is asked when the file did not say so; no answer
+ * is an error, never a protected document, whose untouched file would go out in place of the edits.
+ */
+async function isProtected(
+  editor: MobileHwpEditorPort,
+  flags: { readonly encrypted: boolean; readonly distribution: boolean },
+): Promise<boolean> {
+  if (flags.encrypted || flags.distribution) return true
+  const answer: unknown = await editor.isPasswordProtected()
+  if (typeof answer !== 'boolean') {
+    throw new Error('the page editor did not tell whether the document is protected')
+  }
+  return answer
+}
+
+function unanswered(err: unknown): MobileHwpSaveOutcome {
+  return {
+    kind: 'failed',
+    reason: 'unanswered',
+    detail: err instanceof Error ? err.message : String(err),
+  }
+}
+
 export function createMobileHwpApi(client: MobileClient): MobileHwpApi {
   return {
     async readDocument(session) {
@@ -221,9 +252,10 @@ export function createMobileHwpApi(client: MobileClient): MobileHwpApi {
     },
 
     async saveDocument(session, editor, flags) {
-      const editorProtected = await editor.isPasswordProtected().catch(() => true)
-      if (flags.encrypted || flags.distribution || editorProtected) {
-        return { kind: 'failed', reason: 'protected' }
+      try {
+        if (await isProtected(editor, flags)) return { kind: 'failed', reason: 'protected' }
+      } catch (err) {
+        return unanswered(err)
       }
       if (!session.writable || session.ephemeral) {
         return { kind: 'failed', reason: 'read-only' }
@@ -263,9 +295,10 @@ export function createMobileHwpApi(client: MobileClient): MobileHwpApi {
     },
 
     async saveAsDocument(session, suggestedName, format, editor, flags) {
-      const editorProtected = await editor.isPasswordProtected().catch(() => true)
-      if (flags.encrypted || flags.distribution || editorProtected) {
-        return { kind: 'failed', reason: 'protected' }
+      try {
+        if (await isProtected(editor, flags)) return { kind: 'failed', reason: 'protected' }
+      } catch (err) {
+        return unanswered(err)
       }
 
       const exported = await prepareExportedHwp(session, format, editor, client)
@@ -302,8 +335,7 @@ export function createMobileHwpApi(client: MobileClient): MobileHwpApi {
     },
 
     async shareDocument(session, editor, flags) {
-      const editorProtected = await editor.isPasswordProtected().catch(() => true)
-      if (flags.encrypted || flags.distribution || editorProtected) {
+      if (await isProtected(editor, flags)) {
         // Encrypted / distribution HWP may ONLY share original untouched bytes.
         return client.shareFile({
           sessionId: session.sessionId,
@@ -322,8 +354,7 @@ export function createMobileHwpApi(client: MobileClient): MobileHwpApi {
     },
 
     async writeRecovery(session, editor, flags) {
-      const editorProtected = await editor.isPasswordProtected().catch(() => true)
-      if (flags.encrypted || flags.distribution || editorProtected) {
+      if (await isProtected(editor, flags)) {
         throw new MobileCommandError({
           code: 'PASSWORD_PROTECTED',
           messageKey: 'hwpProtectedSaveError',
