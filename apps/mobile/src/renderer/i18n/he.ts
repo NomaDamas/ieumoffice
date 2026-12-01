@@ -121,6 +121,9 @@ export const he = {
   hwpProtectedShareError: 'מסמכי HWP מוגנים ניתנים לשיתוף כקובץ מקורי בלבד.',
   hwpVerifyFailedPrompt: 'אימות שמירת HWP נכשל. שמור כ-HWPX.',
   hwpBackupFailedError: 'גיבוי לפני דריסה נכשל; השמירה בוטלה.',
+  hwpLostRecovered: 'העורך הופעל מחדש ונפתח עותק השחזור האחרון. בדקו אותו ושמרו.',
+  hwpLostReopened:
+    'העורך הופעל מחדש והמסמך השמור נפתח שוב. לא ניתן היה לשמור על שינויים שלא נשמרו.',
   imageTooLargeError: 'גודל התמונה חורג ממגבלת 5 MiB.',
   imageUnsupportedTypeError: 'נתמכות תמונות PNG, JPG, GIF ו-WebP בלבד.',
   aiTitle: 'עוזר AI',

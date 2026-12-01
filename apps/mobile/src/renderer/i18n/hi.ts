@@ -125,6 +125,10 @@ export const hi = {
   hwpProtectedShareError: 'संरक्षित HWP दस्तावेज़ केवल मूल फ़ाइल के रूप में साझा किए जा सकते हैं।',
   hwpVerifyFailedPrompt: 'HWP सत्यापन विफल रहा। कृपया HWPX के रूप में सहेजें।',
   hwpBackupFailedError: 'ओवरराइट से पहले बैकअप विफल रहा; सहेजना रद्द किया गया।',
+  hwpLostRecovered:
+    'संपादक फिर से शुरू हुआ और आपकी नवीनतम रिकवरी प्रति खोली गई। कृपया जाँचकर सहेजें।',
+  hwpLostReopened:
+    'संपादक फिर से शुरू हुआ और सहेजा गया दस्तावेज़ दोबारा खोला गया। बिना सहेजे बदलाव नहीं रखे जा सके।',
   imageTooLargeError: 'छवि का आकार 5 MiB सीमा से अधिक है।',
   imageUnsupportedTypeError: 'केवल PNG, JPG, GIF और WebP छवियाँ समर्थित हैं।',
   aiTitle: 'AI सहायक',

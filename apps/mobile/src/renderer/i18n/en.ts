@@ -125,6 +125,10 @@ export const en = {
   hwpVerifyFailedPrompt: 'HWP save verification failed. Save as HWPX instead.',
   hwpBackupFailedError:
     'Pre-overwrite backup failed; save was aborted to protect the original file.',
+  hwpLostRecovered:
+    'The editor restarted, so your latest recovery copy was opened. Please check it and save.',
+  hwpLostReopened:
+    'The editor restarted, so the saved document was opened again. Unsaved changes could not be kept.',
   imageTooLargeError: 'Image exceeds the 5 MiB size limit.',
   imageUnsupportedTypeError: 'Only PNG, JPG, GIF, and WebP images are supported.',
   aiTitle: 'AI Assistant',

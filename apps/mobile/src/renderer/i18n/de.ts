@@ -128,6 +128,10 @@ export const de = {
     'Geschützte HWP-Dokumente können nur unverändert im Original geteilt werden.',
   hwpVerifyFailedPrompt: 'HWP-Prüfung fehlgeschlagen. Bitte als HWPX speichern.',
   hwpBackupFailedError: 'Sicherung vor Überschreiben fehlgeschlagen; Speichern abgebrochen.',
+  hwpLostRecovered:
+    'Der Editor wurde neu gestartet und die letzte Wiederherstellungskopie geöffnet. Bitte prüfen und speichern Sie sie.',
+  hwpLostReopened:
+    'Der Editor wurde neu gestartet und das gespeicherte Dokument erneut geöffnet. Nicht gespeicherte Änderungen gingen verloren.',
   imageTooLargeError: 'Das Bild überschreitet das Limit von 5 MiB.',
   imageUnsupportedTypeError: 'Nur PNG-, JPG-, GIF- und WebP-Bilder werden unterstützt.',
   aiTitle: 'KI-Assistent',

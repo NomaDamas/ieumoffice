@@ -64,6 +64,8 @@ vi.mock('../src/renderer/editors/flowEditing', () => ({
   createFlowEditor: () => ({ setEditable: () => {}, dispose: () => {} }),
 }))
 
+import { FloatingVisibilityProvider } from '../src/renderer/ds'
+import { HwpMobileEditor } from '../src/renderer/editors/HwpMobileEditor'
 import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
 import {
   readStudioPlace,
@@ -121,6 +123,7 @@ describe('looks at the page editor', () => {
   })
 })
 
+const BYTES = new Uint8Array([1])
 let host: HTMLDivElement
 let root: Root
 let now = 1_000_000
@@ -643,7 +646,30 @@ describe('HWP view mode', () => {
   })
 
   it('takes hold of the page editor again when its document loads anew, once', async () => {
-    await draw()
+    // an owner that mounts another page editor does so after this (hwp-frame-lost.test.tsx)
+    act(() =>
+      root.render(
+        <FloatingVisibilityProvider
+          wide={false}
+          editing={false}
+          screenReader={false}
+          hardwareKeyboard={false}
+          aiBusy={false}
+        >
+          {() => (
+            <HwpMobileEditor
+              fileName="sample.hwpx"
+              documentBytes={BYTES}
+              mode="view"
+              lang="en"
+              theme="light"
+              onDirty={() => {}}
+            />
+          )}
+        </FloatingVisibilityProvider>,
+      ),
+    )
+    await settle()
     const iframe = studio.frame!
     const load = () => act(() => void iframe.dispatchEvent(new Event('load')))
     const other = () => {

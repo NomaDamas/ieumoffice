@@ -128,6 +128,10 @@ export const fr = {
     'Les documents HWP protégés ne peuvent être partagés qu’en version originale.',
   hwpVerifyFailedPrompt: 'La vérification HWP a échoué. Enregistrez en HWPX.',
   hwpBackupFailedError: 'Échec de la sauvegarde préalable ; enregistrement annulé.',
+  hwpLostRecovered:
+    'L’éditeur a redémarré et votre dernière copie de récupération a été ouverte. Vérifiez-la, puis enregistrez.',
+  hwpLostReopened:
+    'L’éditeur a redémarré et le document enregistré a été rouvert. Les modifications non enregistrées n’ont pas pu être conservées.',
   imageTooLargeError: 'L’image dépasse la limite de 5 MiB.',
   imageUnsupportedTypeError: 'Seuls les formats PNG, JPG, GIF et WebP sont pris en charge.',
   aiTitle: 'Assistant IA',

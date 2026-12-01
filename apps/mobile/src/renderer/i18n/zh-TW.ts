@@ -121,6 +121,8 @@ export const zhTW = {
   hwpProtectedShareError: '受密碼保護或分發版 HWP 文件僅支援分享原始檔案。',
   hwpVerifyFailedPrompt: 'HWP 儲存驗證失敗，建議另存為 HWPX。',
   hwpBackupFailedError: '覆寫前備份失敗，已中止儲存以保護原檔。',
+  hwpLostRecovered: '編輯器已重新啟動，並開啟了最近的復原副本。請檢查內容後儲存。',
+  hwpLostReopened: '編輯器已重新啟動，並重新開啟了已儲存的文件。未儲存的變更無法保留。',
   imageTooLargeError: '圖片大小超過 5 MiB 上限。',
   imageUnsupportedTypeError: '僅支援 PNG、JPG、GIF 與 WebP 圖片。',
   aiTitle: 'AI 助理',

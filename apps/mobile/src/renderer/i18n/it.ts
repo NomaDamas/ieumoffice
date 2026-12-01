@@ -126,6 +126,10 @@ export const it = {
   hwpProtectedShareError: 'I documenti HWP protetti possono essere condivisi solo come originali.',
   hwpVerifyFailedPrompt: 'Verifica salvataggio HWP non riuscita. Salva come HWPX.',
   hwpBackupFailedError: 'Backup preventivo non riuscito; salvataggio annullato.',
+  hwpLostRecovered:
+    'L’editor è stato riavviato ed è stata aperta l’ultima copia di ripristino. Controllala e salva.',
+  hwpLostReopened:
+    'L’editor è stato riavviato e il documento salvato è stato riaperto. Le modifiche non salvate non sono state conservate.',
   imageTooLargeError: 'L’immagine supera il limite di 5 MiB.',
   imageUnsupportedTypeError: 'Sono supportate solo immagini PNG, JPG, GIF e WebP.',
   aiTitle: 'Assistente IA',

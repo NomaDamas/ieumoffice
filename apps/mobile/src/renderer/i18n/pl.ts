@@ -124,6 +124,10 @@ export const pl = {
   hwpProtectedShareError: 'Chronione dokumenty HWP można udostępniać tylko jako oryginały.',
   hwpVerifyFailedPrompt: 'Weryfikacja zapisu HWP nie powiodła się. Zapisz jako HWPX.',
   hwpBackupFailedError: 'Kopia zapasowa przed nadpisaniem nie powiodła się; zapis przerwany.',
+  hwpLostRecovered:
+    'Edytor został uruchomiony ponownie i otwarto ostatnią kopię odzyskiwania. Sprawdź ją i zapisz.',
+  hwpLostReopened:
+    'Edytor został uruchomiony ponownie i ponownie otwarto zapisany dokument. Nie udało się zachować niezapisanych zmian.',
   imageTooLargeError: 'Obraz przekracza limit 5 MiB.',
   imageUnsupportedTypeError: 'Obsługiwane są tylko obrazy PNG, JPG, GIF i WebP.',
   aiTitle: 'Asystent AI',

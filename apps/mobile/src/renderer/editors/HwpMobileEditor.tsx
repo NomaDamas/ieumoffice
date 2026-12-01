@@ -111,6 +111,11 @@ export interface HwpMobileEditorProps {
   readonly onDirty: () => void
   readonly onReady?: () => void
   readonly onError?: (message: string) => void
+  /**
+   * The frame loaded another document, so the page editor is empty: what it holds is not the
+   * open document any more and nothing of it is handed out. The owner mounts a new one.
+   */
+  readonly onFrameLost?: () => void
   /** The page number and count the page editor shows; null while there are none. */
   readonly onPlaceChange?: (place: StudioPlace | null) => void
   /** Whether the zoom is (nearly) the one that fits the width. */
@@ -516,6 +521,31 @@ function attachStudioReadOnlyGuard(
   }
 }
 
+const NOT_READY = 'HWP editor is not ready.'
+
+/** One document on its way into a page editor. */
+interface DocumentLoad {
+  /** Settles when the document is in the page editor. */
+  readonly ready: Promise<RhwpEditor>
+  readonly resolve: (editor: RhwpEditor) => void
+  readonly reject: (error: Error) => void
+  /** The frame's document the page editor runs in. */
+  frame: Document | null
+  /** The frame loaded another document. */
+  lost: boolean
+}
+
+function createDocumentLoad(): DocumentLoad {
+  let resolve: DocumentLoad['resolve'] = () => {}
+  let reject: DocumentLoad['reject'] = () => {}
+  const ready = new Promise<RhwpEditor>((done, fail) => {
+    resolve = done
+    reject = fail
+  })
+  ready.catch(() => {})
+  return { ready, resolve, reject, frame: null, lost: false }
+}
+
 /** Dialogs, then what floats: the studio's own names. The button of a dialog cancels it. */
 const STUDIO_LAYERS = ['.modal-overlay', '.find-dialog', '.cp-overlay', '.context-menu']
 
@@ -582,6 +612,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onDirty,
       onReady,
       onError,
+      onFrameLost,
       onPlaceChange,
       onFitChange,
     },
@@ -616,22 +647,52 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         .catch(() => {})
     }, [floating, noteFit])
 
-    const callPlugin = useCallback(
-      async (method: string, ...args: unknown[]) => {
-        const ed = editorRef.current
-        if (!ed) throw new Error('HWP editor is not ready.')
-        if (method === 'reveal') floating.programScroll()
-        if (pluginLoadedRef.current?.editor !== ed) {
-          const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
-          pluginLoadedRef.current = entry
-          entry.ready.catch(() => {
-            if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
-          })
+    const loadRef = useRef<DocumentLoad | null>(null)
+    const onFrameLostRef = useRef(onFrameLost)
+    onFrameLostRef.current = onFrameLost
+    const loseFrame = useCallback((load: DocumentLoad) => {
+      if (load.lost) return
+      load.lost = true
+      load.reject(new Error(NOT_READY))
+      if (loadRef.current === load) onFrameLostRef.current?.()
+    }, [])
+    /**
+     * Asks the page editor once the document is in it, and hands out only an answer about that
+     * document: before, and after its frame loaded anew, the page editor holds an empty one.
+     */
+    const askEditor = useCallback(
+      async <T,>(ask: (ed: RhwpEditor) => Promise<T>): Promise<T> => {
+        const load = loadRef.current
+        if (!load) throw new Error(NOT_READY)
+        const ed = await load.ready
+        const check = () => {
+          if (loadRef.current !== load) throw new Error(NOT_READY)
+          if (ed.element?.contentDocument !== load.frame) loseFrame(load)
+          if (load.lost) throw new Error(NOT_READY)
         }
-        await pluginLoadedRef.current.ready
-        return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+        check()
+        const answer = await ask(ed)
+        check()
+        return answer
       },
-      [floating],
+      [loseFrame],
+    )
+
+    const callPlugin = useCallback(
+      (method: string, ...args: unknown[]) =>
+        askEditor(async (ed) => {
+          if (method === 'reveal') floating.programScroll()
+          if (pluginLoadedRef.current?.editor !== ed) {
+            const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+            pluginLoadedRef.current = entry
+            entry.ready.catch(() => {
+              if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+            })
+          }
+          await pluginLoadedRef.current.ready
+          return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+        }),
+      [askEditor, floating],
     )
     /** Where the page was tapped last in view mode, as the page was then. */
     const tapRef = useRef<StudioTap | null>(null)
@@ -762,9 +823,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       setLoading(true)
       setSelectionFrame(null)
       fitRef.current = null
+      const load = createDocumentLoad()
+      loadRef.current = load
 
       const onFrameDirty = (event: Event) => {
-        if (!interactiveEditRef.current) return
+        if (!interactiveEditRef.current || load.lost) return
         const isDirty = (event as CustomEvent<unknown>).detail === true
         if (isDirty && !lastReportedDirty) {
           lastReportedDirty = true
@@ -777,6 +840,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         disposeReadOnlyGuard?.()
         disposePinch?.()
         boundDoc = editor.element?.contentDocument ?? null
+        load.frame ??= boundDoc
         applyMobileStudioCanvasStyle(editor)
         disposePinch = attachStudioPinchZoom(editor, floating.zooming)
         disposeReadOnlyGuard = attachStudioReadOnlyGuard(
@@ -794,7 +858,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       const onFrameLoad = () => {
         const editor = editorRef.current
         const doc = editor?.element?.contentDocument
-        if (!editor || !doc || doc === boundDoc) return
+        if (!editor || doc === boundDoc) return
+        loseFrame(load)
+        if (!doc) return
         const listening = frameWindow !== null
         bindFrame(editor)
         if (listening) listenDirty(editor)
@@ -844,11 +910,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
               skipUnsavedGuard: true,
             })
           }
-          if (cancelled) return
+          if (cancelled || load.lost) return
 
           // Fit the page cleanly to the narrow mobile viewport width after rulers hide.
           await editor.commands.execute('view:zoom-fit-width').catch(() => {})
-          if (cancelled) return
+          if (cancelled || load.lost) return
           noteFit()
 
           if (!interactiveEditRef.current) {
@@ -860,11 +926,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           listenDirty(editor)
           dirtyPoll = setInterval(() => {
-            if (!interactiveEditRef.current) return
+            if (!interactiveEditRef.current || load.lost) return
             void editor.commands
               .context()
               .then((ctx) => {
-                if (!interactiveEditRef.current) return
+                if (!interactiveEditRef.current || load.lost) return
                 const record = ctx as Record<string, unknown>
                 if ((record.isDirty === true || record.modified === true) && !lastReportedDirty) {
                   lastReportedDirty = true
@@ -876,9 +942,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           setLoading(false)
           setSelectionFrame(editor.element ?? null)
+          load.resolve(editor)
           onReadyRef.current?.()
         } catch (err) {
-          if (!cancelled) {
+          load.reject(new Error(NOT_READY))
+          if (!cancelled && !load.lost) {
             setLoading(false)
             onErrorRef.current?.(err instanceof Error ? err.message : String(err))
           }
@@ -887,6 +955,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
       return () => {
         cancelled = true
+        load.reject(new Error(NOT_READY))
+        if (loadRef.current === load) loadRef.current = null
         loadedFrame?.removeEventListener('load', onFrameLoad)
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
@@ -905,7 +975,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang, floating, noteFit, noteTap])
+    }, [documentBytes, lang, floating, loseFrame, noteFit, noteTap])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -1037,38 +1107,32 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       ref,
       () => ({
         getSavePort(): MobileHwpEditorPort {
-          const requireEditor = (): RhwpEditor => {
-            const ed = editorRef.current
-            if (!ed) throw new Error('HWP editor is not ready.')
-            return ed
-          }
           return {
             async isPasswordProtected() {
-              const ed = requireEditor()
-              const ctx = (await ed.commands.context()) as Record<string, unknown>
+              const ctx = (await askEditor((ed) => ed.commands.context())) as Record<
+                string,
+                unknown
+              >
               const flag = ctx[PASSWORD_FLAG]
               return typeof flag === 'boolean' ? flag : true
             },
-            exportHwp: async () => requireEditor().exportHwp(),
-            exportHwpx: async () => requireEditor().exportHwpx(),
-            exportHwpVerify: async () => requireEditor().exportHwpVerify(),
+            exportHwp: () => askEditor((ed) => ed.exportHwp()),
+            exportHwpx: () => askEditor((ed) => ed.exportHwpx()),
+            exportHwpVerify: () => askEditor((ed) => ed.exportHwpVerify()),
             async measureTabs() {
               return []
             },
             async getPlainText() {
-              const ed = requireEditor()
-              const raw = ed as unknown as {
-                getText?: () => Promise<string>
-              }
-              if (typeof raw.getText === 'function') {
-                return raw.getText()
-              }
-              return ''
+              return askEditor(async (ed) => {
+                const raw = ed as unknown as {
+                  getText?: () => Promise<string>
+                }
+                return typeof raw.getText === 'function' ? raw.getText() : ''
+              })
             },
             async replaceText(find, replace) {
-              const ed = requireEditor()
               try {
-                await ed.commands.execute('edit:find-replace', { find, replace })
+                await askEditor((ed) => ed.commands.execute('edit:find-replace', { find, replace }))
                 onDirtyRef.current()
                 return true
               } catch {
@@ -1076,14 +1140,13 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
               }
             },
             async notifySaved(savedName) {
-              const ed = requireEditor()
-              await ed.notifySaved(savedName)
+              await askEditor((ed) => ed.notifySaved(savedName))
             },
           }
         },
         runAction(action) {
           const ed = editorRef.current
-          if (!ed) return
+          if (!ed || loadRef.current?.lost) return
           void ed.commands
             .execute(HWP_ACTION_COMMANDS[action])
             .then(() => onDirtyRef.current())
@@ -1111,7 +1174,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         callPlugin,
         async loadBytes(bytes) {
           const ed = editorRef.current
-          if (!ed) throw new Error('HWP editor is not ready.')
+          if (!ed || loadRef.current?.lost) throw new Error(NOT_READY)
           await ed.loadFile(bytes, fileNameRef.current || 'document.hwp', {
             skipUnsavedGuard: true,
           })
@@ -1119,7 +1182,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           noteFit()
         },
       }),
-      [callPlugin, fitToWidth, floating, measurePages, noteFit],
+      [askEditor, callPlugin, fitToWidth, floating, measurePages, noteFit],
     )
 
     return (

@@ -122,6 +122,10 @@ export const tr = {
   hwpProtectedShareError: 'Korumalı HWP belgeleri yalnızca orijinal dosya olarak paylaşılabilir.',
   hwpVerifyFailedPrompt: 'HWP kaydetme doğrulaması başarısız. HWPX olarak kaydedin.',
   hwpBackupFailedError: 'Üzerine yazma öncesi yedekleme başarısız; kaydetme iptal edildi.',
+  hwpLostRecovered:
+    'Düzenleyici yeniden başladı ve son kurtarma kopyası açıldı. Lütfen kontrol edip kaydedin.',
+  hwpLostReopened:
+    'Düzenleyici yeniden başladı ve kayıtlı belge yeniden açıldı. Kaydedilmemiş değişiklikler korunamadı.',
   imageTooLargeError: 'Resim 5 MiB sınırını aşıyor.',
   imageUnsupportedTypeError: 'Yalnızca PNG, JPG, GIF ve WebP resimleri desteklenir.',
   aiTitle: 'Yapay Zeka Asistanı',
