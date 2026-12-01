@@ -342,6 +342,28 @@ function syncStudioEditLock(editor: RhwpEditor, interactive: boolean): void {
   }
 }
 
+const KEY_SCROLL_PX = 40
+/** Part of the view a page key moves by. */
+const KEY_PAGE = 0.9
+
+/** Moves the page as the arrow and page keys move any page; false for other keys. */
+function scrollByKey(doc: Document, event: KeyboardEvent): boolean {
+  const { key } = event
+  const surface = doc.getElementById('scroll-container')
+  if (!surface || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false
+  const page = Math.round(surface.clientHeight * KEY_PAGE)
+  if (key === 'ArrowDown') surface.scrollTop += KEY_SCROLL_PX
+  else if (key === 'ArrowUp') surface.scrollTop -= KEY_SCROLL_PX
+  else if (key === 'ArrowRight') surface.scrollLeft += KEY_SCROLL_PX
+  else if (key === 'ArrowLeft') surface.scrollLeft -= KEY_SCROLL_PX
+  else if (key === 'PageDown') surface.scrollTop += page
+  else if (key === 'PageUp') surface.scrollTop -= page
+  else if (key === 'Home') surface.scrollTop = 0
+  else if (key === 'End') surface.scrollTop = surface.scrollHeight
+  else return false
+  return true
+}
+
 /** A press that moved farther than this follows no link (the studio's own distance). */
 const LINK_PRESS_PX = 3
 
@@ -373,9 +395,19 @@ function attachStudioReadOnlyGuard(
       event.stopImmediatePropagation()
     }
 
+    // The studio sees no key (it moves the caret and edits with them); the keys that move in a
+    // page scroll it here, and Tab goes on to the next control.
+    const blockKey = (event: KeyboardEvent) => {
+      if (isInteractive()) return
+      event.stopImmediatePropagation()
+      const plain = !event.ctrlKey && !event.altKey && !event.metaKey
+      if (event.key === 'Tab' && plain) return
+      event.preventDefault()
+      scrollByKey(doc, event)
+    }
+
     const inputEvents = [
       'beforeinput',
-      'keydown',
       'keypress',
       'compositionstart',
       'paste',
@@ -428,6 +460,7 @@ function attachStudioReadOnlyGuard(
     const view = doc.defaultView ?? window
     doc.addEventListener('focusin', blockFocus, true)
     for (const name of inputEvents) view.addEventListener(name, blockInput, true)
+    view.addEventListener('keydown', blockKey, true)
     view.addEventListener('mousedown', blockPress, true)
     view.addEventListener('mouseup', replayLinkPress, true)
     view.addEventListener('pointerdown', blockPointer, true)
@@ -446,6 +479,7 @@ function attachStudioReadOnlyGuard(
       observer?.disconnect()
       doc.removeEventListener('focusin', blockFocus, true)
       for (const name of inputEvents) view.removeEventListener(name, blockInput, true)
+      view.removeEventListener('keydown', blockKey, true)
       view.removeEventListener('mousedown', blockPress, true)
       view.removeEventListener('mouseup', replayLinkPress, true)
       view.removeEventListener('pointerdown', blockPointer, true)
@@ -503,6 +537,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const pluginLoadedRef = useRef<{ editor: RhwpEditor; ready: Promise<unknown> } | null>(null)
     const [loading, setLoading] = useState(true)
     const [selectionFrame, setSelectionFrame] = useState<HTMLIFrameElement | null>(null)
+    /** Changes when the frame loaded another document; what listens in it starts again. */
+    const [frameLoad, setFrameLoad] = useState(0)
 
     const floating = useFloatingReporter()
     const { reservedPx } = useFloatingRow()
@@ -774,6 +810,20 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         onFitChangeRef.current?.(true)
       }
     }, [selectionFrame, hidden, floating, fitToWidth])
+
+    // The frame gives its focus away in view mode, so a keyboard's keys arrive here.
+    const keyScrolls = mode === 'view' && !hidden
+    useEffect(() => {
+      if (!keyScrolls || !selectionFrame) return
+      const onKey = (event: KeyboardEvent) => {
+        if (event.defaultPrevented || event.target !== document.body) return
+        if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
+        const doc = selectionFrame.contentDocument
+        if (doc && scrollByKey(doc, event)) event.preventDefault()
+      }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [selectionFrame, keyScrolls])
 
     useEffect(() => {
       selectionFrame?.contentDocument?.documentElement.style.setProperty(
