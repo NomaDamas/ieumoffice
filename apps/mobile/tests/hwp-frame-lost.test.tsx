@@ -463,6 +463,18 @@ describe('sharing', () => {
     expect(it.toasts).toEqual(['checkFailed'])
   })
 
+  it.each(['save', 'saveAs'] as const)('nor does %s, which says so', async (what) => {
+    const it = await open()
+    it.type('EDITED')
+    studios.context = async () => {
+      throw new Error('no answer')
+    }
+    await it.run(what)
+    expect(it.out).toEqual([])
+    expect(it.toasts).toEqual(['checkFailed'])
+    expect(it.notices).toEqual([])
+  })
+
   it('stops when the page editor is lost while it is asked', async () => {
     const it = await open()
     studios.context = async () => {

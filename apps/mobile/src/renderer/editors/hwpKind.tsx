@@ -490,6 +490,8 @@ function startHwpDocument(
 
     if (outcome.reason === 'protected') {
       setNoticeBanner(tNow('hwpProtectedSaveError'))
+    } else if (outcome.reason === 'unanswered') {
+      showToast({ message: tNow('checkFailed'), tone: 'error' })
     } else if (outcome.reason === 'verify') {
       setHwpVerifyFailed(true)
       setNoticeBanner(tNow('hwpVerifyFailedPrompt'))

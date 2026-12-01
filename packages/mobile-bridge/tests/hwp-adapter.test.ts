@@ -185,6 +185,48 @@ describe('createMobileHwpApi save verification, backup gate, protected guard, an
     expect(calls).toContain('mobile_save_file_bytes')
   })
 
+  it('does not take a question without an answer for a protected document', async () => {
+    const calls: string[] = []
+    const client = createMobileClient({
+      async invoke<T>(command: string): Promise<T> {
+        calls.push(command)
+        return { ok: true } as T
+      },
+      async listen() {
+        return () => {}
+      },
+    })
+    const api = createMobileHwpApi(client)
+    const session = makeHwpSession()
+    const editor = {
+      isPasswordProtected: async () => {
+        throw new Error('no answer')
+      },
+      exportHwp: async () => new Uint8Array([1]),
+      exportHwpx: async () => new Uint8Array([1]),
+      exportHwpVerify: async () => ({ pageCountBefore: 1, pageCountAfter: 1, recovered: true }),
+      measureTabs: async () => [],
+      getPlainText: async () => '',
+      replaceText: async () => true,
+      notifySaved: async () => {},
+    } as MobileHwpEditorPort
+    const flags = { encrypted: false, distribution: false }
+    const unanswered = { kind: 'failed', reason: 'unanswered', detail: 'no answer' }
+    expect(await api.saveDocument(session, editor, flags)).toEqual(unanswered)
+    expect(await api.saveAsDocument(session, 'a.hwp', 'hwp', editor, flags)).toEqual(unanswered)
+    await expect(api.shareDocument(session, editor, flags)).rejects.toThrow('no answer')
+    await expect(api.writeRecovery(session, editor, flags)).rejects.toThrow('no answer')
+    expect(calls).toEqual([])
+    // what is known to be protected is not asked about
+    const known = { encrypted: true, distribution: false }
+    expect(await api.saveDocument(session, editor, known)).toEqual({
+      kind: 'failed',
+      reason: 'protected',
+    })
+    await api.shareDocument(session, editor, known)
+    expect(calls).toEqual(['mobile_share_file'])
+  })
+
   it('blocks save on verify mismatch, backup failure, and password-protected docs, and forces original-only share', async () => {
     const sharedModes: string[] = []
     let failBackup = false
