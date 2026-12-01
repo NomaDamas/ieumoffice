@@ -203,3 +203,14 @@
 .m-docx-flow-editor .doc-link {
   text-decoration: underline;
 }
+
+@media (min-width: 840px) {
+  .m-docx-editor > div {
+    max-width: 70ch;
+    margin-inline: auto;
+    font:
+      var(--docx-text-size, 1.2rem) / 1.6 'GenOffice Sans KR',
+      system-ui,
+      sans-serif;
+  }
+}
