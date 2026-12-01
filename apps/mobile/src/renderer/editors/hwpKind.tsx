@@ -657,8 +657,12 @@ function startHwpDocument(
         const studio = await ensureStudioMounted()
         // Allow one animation frame for the studio frame to become visible after switching from flow view.
         await new Promise<void>((resolve) => setTimeout(resolve, 16))
-        const target = await studio.callPlugin('pageTarget', pageIndex)
-        if (target) await studio.callPlugin('reveal', target)
+        const found = (await studio.callPlugin('pageTarget', pageIndex)) as {
+          target?: { section: number; paragraph: number }
+        } | null
+        if (!found?.target) return
+        const { section, paragraph } = found.target
+        await studio.callPlugin('reveal', { sec: section, para: paragraph, offset: 0, length: 0 })
       })().catch(() => {})
     }, [])
 

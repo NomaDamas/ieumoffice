@@ -6,6 +6,7 @@ export const th = {
   homeHelpReplay: 'ดูคำแนะนำเริ่มต้นอีกครั้ง',
   homeHelpReplayFailed: 'เปิดคำแนะนำเริ่มต้นอีกครั้งไม่ได้ ลองใหม่อีกสักครู่',
   homeHelpFeedback: 'ส่งข้อเสนอแนะ',
+  homeHelpPrivacy: 'นโยบายความเป็นส่วนตัว',
   homeHelpWhatsNew: 'มีอะไรใหม่ในเวอร์ชันนี้',
 
   homeHelpOpenTitle: 'เปิดเอกสาร',

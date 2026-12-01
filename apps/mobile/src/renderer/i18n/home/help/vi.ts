@@ -6,6 +6,7 @@ export const vi = {
   homeHelpReplay: 'Xem lại hướng dẫn chào mừng',
   homeHelpReplayFailed: 'Không bật lại được hướng dẫn chào mừng. Hãy thử lại sau giây lát.',
   homeHelpFeedback: 'Gửi phản hồi',
+  homeHelpPrivacy: 'Chính sách quyền riêng tư',
   homeHelpWhatsNew: 'Có gì mới trong phiên bản này',
 
   homeHelpOpenTitle: 'Mở tài liệu',

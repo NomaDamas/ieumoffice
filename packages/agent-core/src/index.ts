@@ -211,6 +211,7 @@ export {
 } from './context-budget'
 export type { ContextWarning } from './context-budget'
 export { streamText } from './stream-text'
+export { runToolTask, type ToolTaskOptions, type ToolTaskOutcome } from './tool-task'
 export type { StreamTextOptions, StreamTextOutcome } from './stream-text'
 export type {
   IpcContextGate,

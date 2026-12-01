@@ -1230,6 +1230,7 @@ export class AgentLoop<TSnapshot = unknown> {
           tools: this.finalizing || !toolsAllowed ? [] : this.options.skill.tools,
           // one id for every turn of this run, so the context gate asks once
           ...(this.runId ? { runId: this.runId } : {}),
+          interactive: true,
         },
         {
           onDelta: (text) => {

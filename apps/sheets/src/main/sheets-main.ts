@@ -141,6 +141,7 @@ import {
   sealAiSecrets,
   withStoredUnknownFields,
 } from '@genoffice/ai-provider'
+import type { AgentToolCall } from '@genoffice/agent-core'
 import { shutdownCodexAppServers } from '@genoffice/ai-provider/codex-app-server'
 import { withStoredMainFields } from '@genoffice/ai-provider/key-models'
 import {
@@ -5637,26 +5638,31 @@ export function registerSheetsAiIpc(): void {
         onDelta: (text) => send({ requestId, type: 'delta', text }),
         onReasoningDelta: (text) => send({ requestId, type: 'reasoning', text }),
         onToolCall: (toolCall) => send({ requestId, type: 'tool-call', toolCall }),
-        onAcpToolCall: async (toolCall) => {
-          const callId = globalThis.crypto.randomUUID()
-          const pending = acpToolBroker.waitForResult({
-            senderId: event.sender.id,
-            requestId,
-            callId,
-            signal: controller.signal,
-          })
-          send({ requestId, type: 'acp-tool-call', callId, toolCall })
-          const result = await pending
-          return {
-            id: toolCall.id,
-            name: toolCall.name,
-            output: result.output,
-            ...(result.isError ? { isError: true } : {}),
-          }
-        },
-        onAcpNativeDone: () => {
-          acpNative = true
-        },
+        // only a turn of the person's conversation may run on an ACP agent (decision 0192)
+        ...(request.interactive === true
+          ? {
+              onAcpToolCall: async (toolCall: AgentToolCall) => {
+                const callId = globalThis.crypto.randomUUID()
+                const pending = acpToolBroker.waitForResult({
+                  senderId: event.sender.id,
+                  requestId,
+                  callId,
+                  signal: controller.signal,
+                })
+                send({ requestId, type: 'acp-tool-call', callId, toolCall })
+                const result = await pending
+                return {
+                  id: toolCall.id,
+                  name: toolCall.name,
+                  output: result.output,
+                  ...(result.isError ? { isError: true } : {}),
+                }
+              },
+              onAcpNativeDone: () => {
+                acpNative = true
+              },
+            }
+          : {}),
         onActivity: ping,
         onStopReason: (reason) => {
           stopReason = reason

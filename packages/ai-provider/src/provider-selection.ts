@@ -9,7 +9,12 @@
  * API-key providers and metered CLI logins run only when the user selected
  * them, and a selected provider that cannot run is reported, never replaced.
  */
-import { AI_PROVIDERS, AI_SUBSCRIPTION_PROVIDERS, isSubscriptionCli } from './providers'
+import {
+  AI_BRAIN_SUBSCRIPTION_PROVIDERS,
+  AI_PROVIDERS,
+  AI_SUBSCRIPTION_PROVIDERS,
+  isSubscriptionCli,
+} from './providers'
 import type {
   AiProviderId,
   AiProviderSelection,
@@ -173,6 +178,29 @@ export interface SelectAiProviderOptions {
    * headless callers pass `AI_BATCH_SUBSCRIPTION_PROVIDERS`.
    */
   readonly subscriptions?: readonly AiSubscriptionProviderId[] | undefined
+}
+
+/**
+ * The provider an AI chat would run on now answers only as an agent in front
+ * of the person (Antigravity, decision 0192): one-off text requests are
+ * refused, so an editor offers tools the agent writes through itself instead
+ * of tools that hand the writing to a second request.
+ */
+export function chatOnlyProviderSelected(
+  settings:
+    | Pick<AiSettings, 'provider' | 'providers' | 'meteredAccepted' | 'subscriptionOff'>
+    | null
+    | undefined,
+  statuses: AiSubscriptionStatuses,
+): boolean {
+  if (!settings) return false
+  const choice = selectAiProvider(settings, statuses)
+  return choice.connected && isChatOnlyProvider(choice.provider)
+}
+
+/** Runs only as an agent in front of the person and refuses one-off text requests (decision 0192) */
+export function isChatOnlyProvider(provider: AiProviderId): boolean {
+  return isSubscriptionProvider(provider) && !AI_BRAIN_SUBSCRIPTION_PROVIDERS.includes(provider)
 }
 
 export function selectAiProvider(

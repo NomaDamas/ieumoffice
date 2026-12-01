@@ -50,7 +50,7 @@ import type {
   AiSubscriptionProviderId,
   AiSubscriptionUsage,
 } from '@genoffice/ai-provider/browser'
-import { localModelCapabilities } from '@genoffice/ai-provider/browser'
+import { chatOnlyProviderSelected, localModelCapabilities } from '@genoffice/ai-provider/browser'
 import {
   AiComposer,
   AiQueueStrip,
@@ -553,6 +553,8 @@ export function AiPanel({
   /** connection of the two subscription providers, and the actions of their connect cards */
   const subscription = useSubscriptionConnection()
   const statuses = subscription.statuses
+  const statusesRef = useRef(statuses)
+  statusesRef.current = statuses
   const refreshSubscriptionRef = useRef(subscription.refresh)
   refreshSubscriptionRef.current = subscription.refresh
   /** The send gate every editor shares: holds a request made during a status check or in front
@@ -898,9 +900,13 @@ export function AiPanel({
             write: (inner) => depsRef.current.setFrontmatter(inner),
           },
           () => imageGenAvailableRef.current,
-          () => ({
-            write: (spec, onProgress, signal) => runDocWriterRef.current(spec, onProgress, signal),
-          }),
+          () =>
+            chatOnlyProviderSelected(settingsRef.current, statusesRef.current)
+              ? undefined
+              : {
+                  write: (spec, onProgress, signal) =>
+                    runDocWriterRef.current(spec, onProgress, signal),
+                },
         ),
         createSearchSkill(),
         inlineQuestions.askQuestionsSkill,

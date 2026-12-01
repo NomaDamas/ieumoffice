@@ -176,5 +176,6 @@ export const zhTW = {
   guidePathAntigravityBody:
     '使用 Google 帳號登入 Google 的 Antigravity 程式，即可使用您的 Google AI 方案。',
   antigravityCardNote:
-    '在 AI 面板與代理模式中透過官方 Antigravity CLI ACP 協定運作。可用模型、資料使用偏好與超額點數設定均遵循您的 Antigravity 設定。',
+    '在 AI 面板與代理模式中透過官方 Antigravity CLI ACP 協定運作。依 Google 條款，Google 員工與承包商可能會檢視往來內容，這些內容也可能用於改善 Google 產品，因此請勿傳送機密資料。是否用於改善可在 Antigravity 設定中變更。僅限 18 歲以上使用者。從本應用程式執行時，即使超過方案上限也不會使用 AI 點數。',
+  errChatOnly: '{provider} 連線只能在 AI 對話中使用。此工作請在「設定 → AI」中選擇其他 AI。',
 } satisfies Record<keyof typeof zh, string>

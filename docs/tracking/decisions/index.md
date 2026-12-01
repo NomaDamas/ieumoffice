@@ -187,3 +187,4 @@
 | [0189](0189-mobile-v1-ai-relay-and-tools.md)                  | 모바일 1판 AI: PC 프로토콜과 Rust 봉인 중계, 키 없는 검색·모바일 공개 주소 판정, 즉시 적용 카드와 가리기 경계     | 2026-11-26 |
 | [0190](0190-skip-address-check-setting.md)                    | 처음 보는 주소를 묻지 않고 가져오는 설정을 둔다(기본은 묻기)                                                      | 2026-11-30 |
 | [0191](0191-hwp-save-check-compares-two-copies.md)            | `.hwp` 저장 검사의 쪽 수가 화면과 다르면 HWP·HWPX 두 사본을 견줘 저장한다                                         |
+| [0192](0192-antigravity-chat-only.md)                         | Antigravity는 사람이 시작한 에이전트 실행에만 쓰고, 글만 받아 오는 한 번짜리 호출은 막는다                        | 2026-12-01 |

@@ -197,5 +197,7 @@ export const ja = {
   guidePathAntigravityBody:
     'Google アカウントで Google の Antigravity プログラムにサインインし、Google AI プランを使います。',
   antigravityCardNote:
-    'AI パネルとエージェントモードで公式の Antigravity CLI ACP プロトコルにより動作します。利用可能なモデル、データ利用設定、超過クレジット設定は Antigravity の設定に従います。',
+    'AI パネルとエージェントモードで公式の Antigravity CLI ACP プロトコルにより動作します。Google の規約により、やり取りした内容を Google の従業員や委託業者が閲覧することがあり、製品の改善に使われることがあります。機密資料は送らないでください。改善に使うかどうかは Antigravity の設定で決められます。18 歳以上の方のみ利用できます。このアプリから実行するときは、プランの上限を超えても AI クレジットを使いません。',
+  errChatOnly:
+    '{provider} の接続は AI チャットでのみ使えます。この作業には設定 → AI で別の AI を選んでください。',
 } satisfies Record<keyof typeof zh, string>

@@ -7,6 +7,7 @@ export const es = {
   homeHelpReplayFailed:
     'No se pudo volver a activar la guía de bienvenida. Inténtalo de nuevo en un momento.',
   homeHelpFeedback: 'Enviar comentarios',
+  homeHelpPrivacy: 'Política de privacidad',
   homeHelpWhatsNew: 'Novedades de esta versión',
 
   homeHelpOpenTitle: 'Abrir documentos',

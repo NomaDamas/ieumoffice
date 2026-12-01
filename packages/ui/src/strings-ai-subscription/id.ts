@@ -193,5 +193,7 @@ export const id = {
   guidePathAntigravityBody:
     'Masuk ke program Antigravity dari Google dengan akun Google Anda untuk memakai paket Google AI Anda.',
   antigravityCardNote:
-    'Berjalan di panel AI dan mode Agen melalui protokol ACP resmi Antigravity CLI. Model yang tersedia, preferensi penggunaan data, dan pengaturan kredit tambahan mengikuti pengaturan Antigravity Anda.',
+    'Berjalan di panel AI dan mode Agen melalui protokol ACP resmi Antigravity CLI. Menurut ketentuan Google, karyawan dan kontraktor Google dapat melihat isi yang dipertukarkan, dan isinya dapat dipakai untuk meningkatkan produk Google, jadi jangan kirim materi rahasia. Pemakaian untuk peningkatan diatur di pengaturan Antigravity. Hanya untuk usia 18 tahun ke atas. Saat dijalankan dari aplikasi ini, kredit AI tidak dipakai setelah batas paket tercapai.',
+  errChatOnly:
+    'Koneksi {provider} hanya berfungsi di obrolan AI. Untuk tugas ini, pilih AI lain di Pengaturan → AI.',
 } satisfies Record<keyof typeof zh, string>

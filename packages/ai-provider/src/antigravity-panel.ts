@@ -73,7 +73,8 @@ export const PANEL_MCP_SERVER_NAME = 'ieumoffice_panel'
 const CLIENT_NAME = PRODUCT_NAME.toLowerCase()
 const CLIENT_VERSION = '1.0.0'
 const PANEL_REQUEST_TIMEOUT_MS = 30_000
-const PANEL_TURN_TIMEOUT_MS = 15 * 60_000
+/** One turn can write a whole deck page by page; a turn that went silent is ended by the panel's own watchdog */
+const PANEL_TURN_TIMEOUT_MS = 60 * 60_000
 const PANEL_IDLE_MS = 120_000
 const MAX_MCP_BODY_BYTES = 16 * 1024 * 1024
 const MAX_HISTORY_TEXT_CHARS = 120_000

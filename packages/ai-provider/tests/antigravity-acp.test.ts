@@ -21,7 +21,7 @@ import {
   probeAntigravityAcp,
 } from '../src/antigravity-acp'
 import { chatForProvider } from '../src/chat'
-import { selectAiProvider } from '../src/provider-selection'
+import { chatOnlyProviderSelected, selectAiProvider } from '../src/provider-selection'
 import {
   AI_BRAIN_SUBSCRIPTION_PROVIDERS,
   AI_SUBSCRIPTION_PROVIDERS,
@@ -359,6 +359,13 @@ describe('routing boundary (Phase 2 ToS policy)', () => {
       subscriptions: AI_BRAIN_SUBSCRIPTION_PROVIDERS,
     })
     expect(batch.connected).toBe(false)
+    // editors read the same choice to know that one-off text requests are refused (decision 0192)
+    expect(chatOnlyProviderSelected(settings, antigravityOnly)).toBe(true)
+    expect(chatOnlyProviderSelected({ ...settings, provider: 'codex' }, antigravityOnly)).toBe(
+      false,
+    )
+    expect(chatOnlyProviderSelected(settings, {})).toBe(false)
+    expect(chatOnlyProviderSelected(null, antigravityOnly)).toBe(false)
     const explicitBatch = selectAiProvider(
       { ...settings, provider: 'antigravity' },
       antigravityOnly,
@@ -375,7 +382,7 @@ describe('routing boundary (Phase 2 ToS policy)', () => {
         onToolCall: () => undefined,
         signal: new AbortController().signal,
       }),
-    ).rejects.toThrow(/ACP/i)
+    ).rejects.toMatchObject({ kind: 'chat-only', provider: 'antigravity' })
 
     const chatRes = await chatForProvider('antigravity', config, 'hi', 'hi')
     expect(chatRes.ok).toBe(false)

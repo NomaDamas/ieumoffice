@@ -194,5 +194,7 @@ export const cs = {
   guidePathAntigravityBody:
     'Přihlaste se účtem Google do programu Antigravity od Googlu a využívejte svůj tarif Google AI.',
   antigravityCardNote:
-    'Běží v panelu AI a v režimu Agenta přes oficiální protokol ACP nástroje Antigravity CLI. Dostupné modely, nastavení využití dat a doplňkové kredity se řídí vaším nastavením Antigravity.',
+    'Běží v panelu AI a v režimu Agenta přes oficiální protokol ACP nástroje Antigravity CLI. Podle podmínek Google mohou zaměstnanci a dodavatelé Google vidět vyměňovaný obsah a ten může sloužit ke zlepšování produktů Google, proto neposílejte důvěrné materiály. Zda se použije ke zlepšování, určíte v nastavení Antigravity. Jen pro osoby od 18 let. Při spuštění z této aplikace se po vyčerpání limitu tarifu nečerpají AI kredity.',
+  errChatOnly:
+    'Připojení {provider} funguje jen v chatu s AI. Pro tento úkol zvolte jinou AI v Nastavení → AI.',
 } satisfies Record<keyof typeof zh, string>
