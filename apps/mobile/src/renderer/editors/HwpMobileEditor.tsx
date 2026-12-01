@@ -83,6 +83,8 @@ export interface HwpMobileEditorHandle {
   readonly getSavePort: () => MobileHwpEditorPort
   readonly runAction: (action: HwpQuickAction) => void
   readonly fitToWidth: () => void
+  /** Cancels what the page editor has open over the document (dialogs, menus). */
+  readonly closeDialogs: () => void
   /** The page on screen as it lies in the document (0-based); null when it cannot be told. */
   readonly pageOnScreen: () => Promise<number | null>
   /** Scrolls to the top of a page (0-based); false when its place cannot be told. */
@@ -489,6 +491,34 @@ function attachStudioReadOnlyGuard(
   }
 }
 
+/** Dialogs, then what floats: the studio's own names. The button of a dialog cancels it. */
+const STUDIO_LAYERS = ['.modal-overlay', '.find-dialog', '.cp-overlay', '.context-menu']
+
+/** Cancels every dialog and menu of the studio, the topmost first. Never confirms one. */
+function closeStudioDialogs(editor: RhwpEditor | null): void {
+  try {
+    const doc = editor?.element?.contentDocument
+    if (!doc) return
+    for (const layer of STUDIO_LAYERS) {
+      for (;;) {
+        const open = doc.querySelectorAll(layer)
+        const top = open[open.length - 1]
+        if (!top) break
+        const close = top.querySelector<HTMLElement>('.dialog-close')
+        if (close) close.click()
+        else {
+          const escape = { key: 'Escape', bubbles: true, cancelable: true }
+          top.dispatchEvent(new KeyboardEvent('keydown', escape))
+        }
+        // it stays: leave it, the view mode guard keeps its presses away
+        if (doc.querySelectorAll(layer).length >= open.length) break
+      }
+    }
+  } catch {
+    // Ignore cross-origin restrictions in non-same-origin test harnesses.
+  }
+}
+
 function releaseStudioFrame(editor: RhwpEditor | null): void {
   const iframe = editor?.element
   if (!iframe) return
@@ -626,6 +656,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
     useEffect(() => {
       if (editorRef.current) {
+        if (!interactiveEdit) closeStudioDialogs(editorRef.current)
         syncStudioEditLock(editorRef.current, interactiveEdit)
       }
     }, [interactiveEdit])
@@ -937,6 +968,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             .catch(() => {})
         },
         fitToWidth,
+        closeDialogs: () => closeStudioDialogs(editorRef.current),
         async pageOnScreen() {
           const pages = await measurePages()
           if (!pages) return null

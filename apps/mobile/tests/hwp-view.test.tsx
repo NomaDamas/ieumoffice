@@ -146,6 +146,8 @@ function layout(el: Element, sizes: Record<string, number>) {
   })
 }
 
+const onDone = vi.fn()
+
 async function draw(
   options: { mode?: 'view' | 'edit'; width?: number; flow?: boolean; key?: string } = {},
 ) {
@@ -194,8 +196,8 @@ async function draw(
               aiPanelContent: null,
               onBack: noop,
               onEnterEdit: noop,
-              onDone: noop,
-              onExitEdit: noop,
+              onDone: () => onDone(),
+              onExitEdit: () => onDone(),
               onSave: noop,
               onShare: noop,
               onOpenBackups: noop,
@@ -702,6 +704,81 @@ describe('HWP view mode', () => {
     root = createRoot(host)
     second.spare.remove()
     third.spare.remove()
+  })
+})
+
+describe('studio dialogs when editing ends', () => {
+  const add = (html: string) => {
+    const holder = studioDoc().createElement('div')
+    holder.innerHTML = html
+    const el = holder.firstElementChild as HTMLElement
+    studioDoc().body.appendChild(el)
+    return el
+  }
+  /** A studio dialog: closing it is cancelling it. */
+  const dialog = (name: string, log: string[], inner = '') => {
+    const el = add(
+      `<div class="${name}"><div class="dialog-wrap"><button class="dialog-close"></button>${inner}` +
+        '<button class="dialog-btn dialog-btn-primary"></button></div></div>',
+    )
+    el.querySelector('.dialog-close')!.addEventListener('click', () => {
+      log.push(`cancel ${name} ${studioDoc().querySelectorAll('.modal-overlay').length}`)
+      el.remove()
+    })
+    el.querySelector('.dialog-btn-primary')!.addEventListener('click', () => log.push('confirm'))
+    return el
+  }
+
+  it('are cancelled, the topmost first, before anything is saved', async () => {
+    const log: string[] = []
+    onDone.mockImplementation(() => log.push('done'))
+    await draw({ mode: 'edit' })
+    dialog('modal-overlay', log)
+    dialog('modal-overlay', log)
+    dialog('find-dialog', log)
+    act(() => byId('editor-mode-toggle')!.click())
+    expect(log).toEqual([
+      'cancel modal-overlay 2',
+      'cancel modal-overlay 1',
+      'cancel find-dialog 0',
+      'done',
+    ])
+    onDone.mockReset()
+  })
+
+  it('that only know the Escape key get it', async () => {
+    const log: string[] = []
+    onDone.mockImplementation(() => log.push('done'))
+    await draw({ mode: 'edit' })
+    const menu = add('<div class="context-menu"></div>')
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      log.push('escape')
+      menu.remove()
+    }
+    studioDoc().addEventListener('keydown', onKey, true)
+    act(() => byId('editor-mode-toggle')!.click())
+    expect(log).toEqual(['escape', 'done'])
+    onDone.mockReset()
+  })
+
+  it('that do not go away do not keep the app waiting', async () => {
+    const log: string[] = []
+    onDone.mockImplementation(() => log.push('done'))
+    await draw({ mode: 'edit' })
+    add('<div class="modal-overlay"></div>')
+    act(() => byId('editor-mode-toggle')!.click())
+    expect(log).toEqual(['done'])
+    onDone.mockReset()
+  })
+
+  it('are closed as well when edit mode ends without the button', async () => {
+    const log: string[] = []
+    const { render } = await draw({ mode: 'edit' })
+    dialog('modal-overlay', log)
+    render('view')
+    expect(log).toEqual(['cancel modal-overlay 1'])
   })
 })
 

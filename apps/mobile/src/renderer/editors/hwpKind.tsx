@@ -854,6 +854,14 @@ function startHwpDocument(
       <>
         <EditorShell
           {...frame}
+          onDone={() => {
+            hwpEditorRef.current?.closeDialogs()
+            frame.onDone()
+          }}
+          onExitEdit={() => {
+            hwpEditorRef.current?.closeDialogs()
+            frame.onExitEdit()
+          }}
           quickActions={quickActions}
           formatGroups={formatGroups}
           moreItems={[
