@@ -13,6 +13,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { MobileCommandError } from '@genoffice/mobile-bridge/transport'
 import { Sheet } from '../../../components/Sheet'
+import { Button, Spinner } from '../../../ds'
 import type { MobileStringKey } from '../../../i18n'
 import { ActiveBackStackPortal } from '../../../shell/backStack'
 import './open.css'
@@ -54,7 +55,9 @@ export function showOpenProgress(text: string, delayMs = OPEN_PROGRESS_DELAY_MS)
     flushSync(() =>
       mounted?.root.render(
         <div className="m-sheets-open-progress" role="status" aria-live="polite">
-          <span className="m-sheets-open-spinner" aria-hidden="true" />
+          <span className="m-sheets-open-spinner" aria-hidden="true">
+            <Spinner label={text} immediate />
+          </span>
           <span>{text}</span>
         </div>,
       ),
@@ -141,21 +144,17 @@ function PasswordSheet({
           />
         </label>
         <div className="m-sheets-password-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost m-sheets-password-btn"
-            onClick={onCancel}
-          >
+          <Button variant="ghost" onClick={onCancel}>
             {t('sheetsPasswordCancel')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
-            className="mobile-pill-btn mobile-btn-primary m-sheets-password-btn"
+            variant="primary"
             disabled={password.length === 0}
             data-testid="sheets-password-open"
           >
             {t('sheetsPasswordOpen')}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

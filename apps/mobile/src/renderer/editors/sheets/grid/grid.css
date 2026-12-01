@@ -47,17 +47,16 @@
 }
 
 .m-sheets-tab[aria-selected='true'] {
-  background: var(--surface);
-  color: var(--text-primary);
+  background: var(--m-selected-bg);
+  color: var(--m-selected-fg);
   font-weight: 700;
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  box-shadow: inset 0 0 0 1px var(--m-selected-border);
 }
 
 .m-sheets-tab-add {
   flex-shrink: 0;
   align-self: center;
-  margin-right: var(--m-space-4);
-  color: var(--text-primary);
+  margin-inline-end: var(--m-space-4);
 }
 
 /* Header menu: the size field under the entries. */
@@ -103,15 +102,6 @@
   font-size: var(--m-text-body-s);
 }
 
-.mobile-menu-row-btn.m-sheets-danger-row {
-  color: var(--danger);
-}
-
-.m-sheets-view-row[aria-checked='true'] {
-  background: var(--bg-hover-subtle);
-  font-weight: 700;
-}
-
 /* Univer's formula bar (the desktop part the phone mounts): its ✕ ✓ fx and
    fold buttons are about 24 px; give each a 48 px press area (spec 2.8-1). */
 .m-sheets-grid-host [data-u-comp='formula-bar'] {
@@ -141,7 +131,7 @@
 
 .m-sheets-grid-host .m-sheets-filter-value > div > span,
 .m-sheets-grid-host .m-sheets-filter-value a {
-  z-index: 1;
+  z-index: var(--m-z-page-1);
 }
 
 .m-sheets-grid-host .m-sheets-filter-value a {

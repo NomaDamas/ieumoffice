@@ -9,10 +9,29 @@
  * desktop ribbon does (selection-format.ts `toSelectionFormat`). Labels the
  * desktop ribbon has come from the desktop's strings (22 languages).
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { Sheet } from '../../../components/Sheet'
 import { IconChevronNext, IconChevronPrevious } from '../../../components/icons/sheets'
+import {
+  Button,
+  ChoiceGroup,
+  IconButton,
+  iconPx,
+  ListRow,
+  Spinner,
+  Swatch,
+  SwitchRow,
+  type ChoiceOption,
+} from '../../../ds'
 import type { MobileStringKey } from '../../../i18n'
 import type { EditorHost } from '../../editorKind'
 import { tFor, type StringKey } from '../../../../../../sheets/src/renderer/i18n/locale'
@@ -186,6 +205,11 @@ export default function ToolbarSheets(props: ToolbarSheetsProps) {
 
 type PcT = (key: StringKey, params?: Record<string, string | number>) => string
 
+/** A press must not move the focus out of the grid (or a cell editor's caret away). */
+function keepGridFocus(event: PointerEvent<HTMLElement>): void {
+  if (event.target instanceof Element && event.target.closest('button')) event.preventDefault()
+}
+
 function labelText(label: Label, pcT: PcT, t: (key: MobileStringKey) => string): string {
   return 'pc' in label ? pcT(label.pc) : t(label.own)
 }
@@ -262,7 +286,7 @@ function GroupSheet({
       modal={false}
       testId={`sheets-toolbar-sheet-${group.id}`}
     >
-      {body}
+      <div onPointerDownCapture={keepGridFocus}>{body}</div>
     </Sheet>
   )
 }
@@ -310,44 +334,37 @@ function SectionView({
     <section className="m-sheets-tb-section" aria-label={title}>
       <h3 className="m-sheets-tb-section-title">{title}</h3>
       {section.pickers?.map((picker) => (
-        <button
+        <ListRow
           key={picker}
-          type="button"
-          className="m-sheets-tb-picker"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => onPicker(picker)}
-          data-testid={`sheets-tb-picker-${picker}`}
-        >
-          <span className="m-sheets-tb-picker-label">{pcT(PICKER_LABEL[picker])}</span>
-          <span className="m-sheets-tb-picker-value">{pickerValue(picker, format, pcT)}</span>
-          <IconChevronNext size={18} className="m-sheets-tb-chevron" />
-        </button>
+          title={pcT(PICKER_LABEL[picker])}
+          trailing={
+            <>
+              <span className="m-sheets-tb-picker-value">{pickerValue(picker, format, pcT)}</span>
+              <IconChevronNext size={iconPx('m')} className="m-sheets-tb-chevron" />
+            </>
+          }
+          onPress={() => onPicker(picker)}
+          testId={`sheets-tb-picker-${picker}`}
+        />
       ))}
       {section.swatches && (
         <div className="m-sheets-tb-swatches" role="toolbar" aria-label={title}>
-          <button
-            type="button"
-            className="m-sheets-tb-swatch-clear"
+          <Button
+            className="m-sheets-tb-tile"
             aria-pressed={!current}
-            onPointerDown={(event) => event.preventDefault()}
             onClick={() => run(section.swatches!.clear.command)}
             data-testid={`sheets-tb-${section.swatches.clear.id}`}
           >
             {labelText(section.swatches.clear.label, pcT, t)}
-          </button>
+          </Button>
           {TOOLBAR_SWATCHES.map((swatch) => (
-            <button
+            <Swatch
               key={swatch.hex}
-              type="button"
-              className="m-sheets-tb-swatch"
-              aria-label={swatch.name}
-              aria-pressed={current === swatch.hex}
-              title={swatch.name}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => run(colorCommand(section.swatches!.command, swatch.hex))}
-            >
-              <span className="m-sheets-tb-swatch-chip" style={{ background: swatch.hex }} />
-            </button>
+              label={swatch.name}
+              color={swatch.hex}
+              selected={current === swatch.hex}
+              onSelect={() => run(colorCommand(section.swatches!.command, swatch.hex))}
+            />
           ))}
         </div>
       )}
@@ -383,27 +400,30 @@ function ItemButton({
   readonly run: (command: string) => void
 }) {
   const label = labelText(entry.label, pcT, t)
+  const shared = {
+    'aria-pressed': isPressed(entry, format),
+    'data-command': entry.command,
+    'data-testid': `sheets-tb-${entry.id}`,
+    onClick: () => run(entry.command),
+  }
+  if (entry.face === undefined) {
+    return (
+      <Button className="m-sheets-tb-tile" {...shared}>
+        {label}
+      </Button>
+    )
+  }
   return (
-    <button
-      type="button"
-      className={entry.face === undefined ? 'm-sheets-tb-row' : 'm-sheets-tb-key'}
-      aria-label={entry.face === undefined ? undefined : label}
-      title={entry.face === undefined ? undefined : label}
-      aria-pressed={isPressed(entry, format)}
-      data-command={entry.command}
-      data-testid={`sheets-tb-${entry.id}`}
-      // Keep the grid's focus (and a cell editor's caret) where it is.
-      onPointerDown={(event) => event.preventDefault()}
-      onClick={() => run(entry.command)}
-    >
-      {entry.face === undefined ? (
-        label
-      ) : (
+    <IconButton
+      className="m-sheets-tb-key"
+      label={label}
+      icon={
         <span className="m-sheets-tb-face" data-face={entry.id}>
           {entry.face}
         </span>
-      )}
-    </button>
+      }
+      {...shared}
+    />
   )
 }
 
@@ -460,34 +480,39 @@ function PickerList({
   const title = pcT(PICKER_LABEL[picker])
   return (
     <div className="m-sheets-tb-panel" data-testid={`sheets-tb-list-${picker}`}>
-      <button
-        type="button"
-        className="m-sheets-tb-back"
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={onBack}
-      >
-        <IconChevronPrevious size={18} className="m-sheets-tb-chevron" />
-        <span>{t('back')}</span>
+      <div className="m-sheets-tb-back">
+        <Button
+          variant="ghost"
+          icon={<IconChevronPrevious size={iconPx('m')} className="m-sheets-tb-chevron" />}
+          onClick={onBack}
+        >
+          {t('back')}
+        </Button>
         <span className="m-sheets-tb-back-title">{title}</span>
-      </button>
-      <div className="m-sheets-tb-choices" role="radiogroup" aria-label={title}>
-        {choices.map((choice) => (
-          <button
-            key={choice.key}
-            type="button"
-            role="radio"
-            aria-checked={choice.checked}
-            className="m-sheets-tb-choice"
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => onPick(choice.command)}
-            style={picker === 'fontFamily' ? { fontFamily: choice.label } : undefined}
-          >
-            <span className="m-sheets-tb-choice-label">{choice.label}</span>
-            {choice.detail !== undefined && (
-              <span className="m-sheets-tb-choice-detail">{choice.detail}</span>
-            )}
-          </button>
-        ))}
+      </div>
+      <div className="m-sheets-tb-choices" data-picker={picker}>
+        <ChoiceGroup
+          label={title}
+          activation="manual"
+          value={choices.find((choice) => choice.checked)?.key ?? null}
+          options={choices.map((choice): ChoiceOption<string> => ({
+            value: choice.key,
+            label: (
+              <>
+                <span style={picker === 'fontFamily' ? { fontFamily: choice.label } : undefined}>
+                  {choice.label}
+                </span>
+                {choice.detail !== undefined && (
+                  <span className="m-sheets-tb-choice-detail">{choice.detail}</span>
+                )}
+              </>
+            ),
+          }))}
+          onChange={(key) => {
+            const choice = choices.find((candidate) => candidate.key === key)
+            if (choice) onPick(choice.command)
+          }}
+        />
       </div>
     </div>
   )
@@ -636,105 +661,72 @@ function FindSheet({
             />
           </label>
         )}
-        <div className="m-sheets-tb-options">
-          <FindToggle
-            label={pcT('dlgFrMatchCase')}
+        <div className="mobile-set-card">
+          <SwitchRow
+            title={pcT('dlgFrMatchCase')}
             checked={options.matchCase}
             onChange={(matchCase) => set({ matchCase })}
           />
-          <FindToggle
-            label={pcT('dlgFrMatchCell')}
+          <SwitchRow
+            title={pcT('dlgFrMatchCell')}
             checked={options.entireCell}
             onChange={(entireCell) => set({ entireCell })}
           />
-          <FindToggle
-            label={`${pcT('dlgFrScope')}: ${pcT('dlgFrScopeWorkbook')}`}
+          <SwitchRow
+            title={`${pcT('dlgFrScope')}: ${pcT('dlgFrScopeWorkbook')}`}
             checked={options.workbook}
             onChange={(workbook) => set({ workbook })}
           />
-          <FindToggle
-            label={`${pcT('dlgFrLookIn')}: ${pcT('dlgFrLookInFormula')}`}
+          <SwitchRow
+            title={`${pcT('dlgFrLookIn')}: ${pcT('dlgFrLookInFormula')}`}
             checked={options.formulas}
             onChange={(formulas) => set({ formulas })}
           />
         </div>
         <p className="m-sheets-tb-find-status" role="status" aria-live="polite">
-          {busy ? '…' : status}
+          {busy ? <Spinner label={pcT('appFind')} size="s" /> : status}
         </p>
         <div className="m-sheets-tb-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost m-sheets-tb-action"
-            disabled={!hits || hits.length === 0}
-            onClick={() => move(-1)}
-          >
+          <Button variant="ghost" disabled={!hits || hits.length === 0} onClick={() => move(-1)}>
             {pcT('dlgFrFindPrev')}
-          </button>
+          </Button>
           {hits && hits.length > 0 && !busy ? (
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-primary m-sheets-tb-action"
-              onClick={() => move(1)}
-              data-testid="sheets-find-next"
-            >
+            <Button variant="primary" onClick={() => move(1)} data-testid="sheets-find-next">
               {pcT('dlgFrFindNext')}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="submit"
-              className="mobile-pill-btn mobile-btn-primary m-sheets-tb-action"
+              variant="primary"
               disabled={busy || options.text.trim().length === 0}
               data-testid="sheets-find-submit"
             >
               {pcT('appFind')}
-            </button>
+            </Button>
           )}
         </div>
         {editing && (
           <div className="m-sheets-tb-actions">
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-ghost m-sheets-tb-action"
+            <Button
+              variant="ghost"
               disabled={busy || !hits || hits.length === 0}
               onClick={() => void replaceOne()}
               data-testid="sheets-replace-one"
             >
               {pcT('dlgFrReplace')}
-            </button>
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-ghost m-sheets-tb-action"
+            </Button>
+            <Button
+              variant="ghost"
               disabled={busy || options.text.trim().length === 0}
               onClick={() => void replaceAll()}
               data-testid="sheets-replace-all"
             >
               {pcT('dlgFrReplaceAll')}
-            </button>
+            </Button>
           </div>
         )}
       </form>
     </Sheet>
-  )
-}
-
-function FindToggle({
-  label,
-  checked,
-  onChange,
-}: {
-  readonly label: string
-  readonly checked: boolean
-  readonly onChange: (checked: boolean) => void
-}) {
-  return (
-    <label className="m-sheets-tb-toggle">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span>{label}</span>
-    </label>
   )
 }
 
@@ -762,22 +754,13 @@ function FullLoadSheet({
           {pcT(prompt === 'ask' ? 'appFullLoadFilterBody' : 'appFullLoadTooLarge')}
         </p>
         <div className="m-sheets-tb-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost m-sheets-tb-action"
-            onClick={onCancel}
-          >
+          <Button variant="ghost" onClick={onCancel}>
             {pcT('appDialogCancel')}
-          </button>
+          </Button>
           {prompt === 'ask' && (
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-primary m-sheets-tb-action"
-              onClick={onStart}
-              data-testid="sheets-full-load-start"
-            >
+            <Button variant="primary" onClick={onStart} data-testid="sheets-full-load-start">
               {pcT('appFullLoadStart')}
-            </button>
+            </Button>
           )}
         </div>
       </div>

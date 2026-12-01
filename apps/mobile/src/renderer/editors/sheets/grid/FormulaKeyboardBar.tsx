@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type PointerEvent } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { IEditorBridgeService } from '@univerjs/sheets-ui'
+import { EditBarButton } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import { createCompositionTracker, type CompositionTracker } from './composition'
 import {
@@ -72,7 +73,9 @@ export function FormulaKeyboardBar({
   }, [grid])
 
   const workbook = () => grid.runtime.univerAPI.getActiveWorkbook()
-  const keepFocus = (event: PointerEvent) => event.preventDefault()
+  const keepFocus = (event: PointerEvent) => {
+    if (event.target instanceof Element && event.target.closest('button')) event.preventDefault()
+  }
   const labels: Record<string, string> = {
     sum: t('sheetsInsertSum'),
     parens: t('sheetsInsertParens'),
@@ -107,53 +110,51 @@ export function FormulaKeyboardBar({
       className="m-sheets-kbbar"
       role="toolbar"
       aria-label={t('sheetsKeyboardBar')}
+      onPointerDownCapture={keepFocus}
       data-testid="sheets-keyboard-bar"
     >
       <div className="m-sheets-kbbar-keys">
         {FORMULA_KEYS.map((key) => (
-          <button
+          <EditBarButton
             key={key.id}
-            type="button"
-            className="m-sheets-kbbar-key"
-            aria-label={labels[key.id] ?? key.text}
-            onPointerDown={keepFocus}
-            onClick={() => typeKey(key.id)}
-            data-testid={`sheets-key-${key.id}`}
-          >
-            {KEY_FACES[key.id] ?? key.text}
-          </button>
+            item={{
+              id: key.id,
+              label: labels[key.id] ?? key.text,
+              text: KEY_FACES[key.id] ?? key.text,
+              onPress: () => typeKey(key.id),
+              testId: `sheets-key-${key.id}`,
+            }}
+          />
         ))}
-        <button
-          type="button"
-          className="m-sheets-kbbar-key"
-          aria-pressed={numeric}
-          aria-label={t('sheetsNumericKeys')}
-          onPointerDown={keepFocus}
-          onClick={toggleNumeric}
-          data-testid="sheets-key-numeric"
-        >
-          123
-        </button>
+        <EditBarButton
+          item={{
+            id: 'numeric',
+            kind: 'toggle',
+            label: t('sheetsNumericKeys'),
+            text: '123',
+            pressed: numeric,
+            onPress: toggleNumeric,
+            testId: 'sheets-key-numeric',
+          }}
+        />
       </div>
       <div className="m-sheets-kbbar-fixed">
-        <button
-          type="button"
-          className="m-sheets-kbbar-action"
-          onPointerDown={keepFocus}
-          onClick={() => endEditing(false)}
-          data-testid="sheets-key-cancel"
-        >
-          {t('sheetsCancelEdit')}
-        </button>
-        <button
-          type="button"
-          className="m-sheets-kbbar-action m-sheets-kbbar-confirm"
-          onPointerDown={keepFocus}
-          onClick={() => endEditing(true)}
-          data-testid="sheets-key-confirm"
-        >
-          {t('sheetsConfirmEdit')}
-        </button>
+        <EditBarButton
+          item={{
+            id: 'cancel',
+            label: t('sheetsCancelEdit'),
+            onPress: () => endEditing(false),
+            testId: 'sheets-key-cancel',
+          }}
+        />
+        <EditBarButton
+          item={{
+            id: 'confirm',
+            label: t('sheetsConfirmEdit'),
+            onPress: () => endEditing(true),
+            testId: 'sheets-key-confirm',
+          }}
+        />
       </div>
     </div>
   )

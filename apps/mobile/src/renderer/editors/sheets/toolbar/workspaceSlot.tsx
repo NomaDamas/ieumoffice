@@ -18,6 +18,7 @@ import {
   IconRowsColumns,
   IconSortFilter,
 } from '../../../components/icons/sheets'
+import { iconPx } from '../../../ds'
 import type { MobileStringKey } from '../../../i18n'
 import type { EditorQuickActionItem } from '../../../shell/EditorShell'
 import { useViewportLayout } from '../../../shell/useViewportLayout'
@@ -57,7 +58,7 @@ export const useToolbarWorkspaceItems: SheetsWorkspaceSlot = ({ host, grid, mode
       label: t(label),
       icon: (
         <span className="m-sheets-tb-group" data-testid={`sheets-toolbar-${id}`}>
-          <Icon size={20} />
+          <Icon size={iconPx('m')} />
           <span className="m-sheets-tb-group-label">{t(label)}</span>
         </span>
       ),
@@ -70,7 +71,7 @@ export const useToolbarWorkspaceItems: SheetsWorkspaceSlot = ({ host, grid, mode
       {
         id: 'sheetsFind',
         label: t('sheetsToolbarFind'),
-        icon: <IconFindCells size={19} />,
+        icon: <IconFindCells size={iconPx('m')} />,
         onPress: () => setPanel('find'),
       },
     ],

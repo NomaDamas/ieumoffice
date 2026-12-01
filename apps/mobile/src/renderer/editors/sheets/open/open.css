@@ -20,25 +20,8 @@
 }
 
 .m-sheets-open-spinner {
+  display: inline-flex;
   flex-shrink: 0;
-  width: var(--m-space-5);
-  height: var(--m-space-5);
-  border-radius: var(--m-radius-full);
-  border: 2px solid var(--border-subtle);
-  border-top-color: var(--text-secondary);
-  animation: m-sheets-spin 900ms linear infinite;
-}
-
-@keyframes m-sheets-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .m-sheets-open-spinner {
-    animation: none;
-  }
 }
 
 .m-sheets-password {
@@ -72,9 +55,4 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--m-space-2);
-}
-
-.m-sheets-password-btn {
-  min-height: var(--m-hit);
-  height: auto;
 }
