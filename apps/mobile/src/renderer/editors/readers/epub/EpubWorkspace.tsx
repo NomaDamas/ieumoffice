@@ -26,6 +26,7 @@ import { translateMobile } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
 import { Button, EmptyState, iconPx, type FloatingReporter, type PageStep } from '../../../ds'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
+import { useInputAccess } from '../../../shell/useInputAccess'
 import { useViewportLayout, type MobileWindowClass } from '../../../shell/useViewportLayout'
 import { readNativeSystemDark, subscribeNativeSystemDark } from '../../../theme'
 import type { EditorWorkspaceProps } from '../../editorKind'
@@ -286,6 +287,11 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const { windowClass, isTablet } = useViewportLayout()
   // from 840px the view tools are in the header and the middle tap hides the pill alone
   const [lineHidden, setLineHidden] = useState(false)
+  const access = useInputAccess(reader.client)
+  const assisted = access.screenReader === true || access.hardwareKeyboard === true
+  useEffect(() => {
+    if (assisted) setLineHidden(false)
+  }, [assisted])
   const [chapterDoc, setChapterDoc] = useState<Document | null>(null)
   const [endRoomPx, setEndRoomPx] = useState(0)
   const [stage, setStage] = useState<Size>(FALLBACK_STAGE)
@@ -303,6 +309,8 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const floatingRef = useRef<FloatingReporter | null>(null)
   const wideRef = useRef(isTablet)
   wideRef.current = isTablet
+  const assistedRef = useRef(assisted)
+  assistedRef.current = assisted
   /** the search hit, which may have to be marked as a selection the reader did not make */
   const hitRef = useRef<Range | null>(null)
   const fixedPinchZoomRef = useRef(fixedPinchZoom)
@@ -563,7 +571,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
 
   /** The middle tap. The scroll mode hides by scrolling; there a tap only shows. */
   const onMiddleTap = () => {
-    if (wideRef.current) setLineHidden((hidden) => !hidden)
+    if (wideRef.current) setLineHidden((hidden) => !hidden && !assistedRef.current)
     else if (laidModeRef.current !== 'scroll') floatingRef.current?.toggle()
   }
 
@@ -1074,7 +1082,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
           onEndRoom={setEndRoomPx}
         />
         <EpubPositionLine
-          tappedAway={isTablet && lineHidden}
+          tappedAway={isTablet && lineHidden && !assisted}
           chapterName={chapterName}
           chapterShown={windowClass !== 'compact'}
           where={where}
