@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface ChoiceOption<T extends string> {
   readonly value: T
@@ -21,12 +21,18 @@ export interface ChoiceGroupProps<T extends string> {
    * acts at once when pressed, so it is a group of toggle buttons instead of radios.
    */
   readonly layout?: 'grid' | 'row' | 'pair'
+  /**
+   * 'auto' (default): the arrow keys choose as they move. 'manual': they move only the focus,
+   * and a press, Enter or Space chooses (for a choice that changes the document).
+   */
+  readonly activation?: 'auto' | 'manual'
   readonly testId?: string
 }
 
 /**
  * One choice out of several (line spacing, pen shape, page number place). The chosen tile
- * gets the ring of rule 4.1; arrow keys move the choice like a radio group (not in a pair).
+ * gets the ring of rule 4.1; arrow keys move the choice like a radio group (not in a pair, and
+ * only the focus when `activation` is 'manual').
  */
 export function ChoiceGroup<T extends string>({
   label,
@@ -34,13 +40,22 @@ export function ChoiceGroup<T extends string>({
   value,
   onChange,
   layout = 'grid',
+  activation = 'auto',
   testId,
 }: ChoiceGroupProps<T>) {
   const radio = layout !== 'pair'
+  const manual = radio && activation === 'manual'
+  const [focused, setFocused] = useState<T | null>(null)
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0)
   const current = options.findIndex((o) => o.value === value)
-  const focusIndex = current >= 0 && !options[current].disabled ? current : (enabled[0] ?? -1)
+  const atFocus = manual ? options.findIndex((o) => o.value === focused && !o.disabled) : -1
+  const focusIndex =
+    atFocus >= 0
+      ? atFocus
+      : current >= 0 && !options[current].disabled
+        ? current
+        : (enabled[0] ?? -1)
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     // right and left swap in right-to-left languages (ar, he)
@@ -57,7 +72,7 @@ export function ChoiceGroup<T extends string>({
     event.preventDefault()
     const at = enabled.indexOf(index)
     const next = enabled[(at + step + enabled.length) % enabled.length]
-    onChange(options[next].value)
+    if (!manual) onChange(options[next].value)
     refs.current[next]?.focus()
   }
 
@@ -67,6 +82,13 @@ export function ChoiceGroup<T extends string>({
       role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
       data-testid={testId}
+      onBlur={
+        manual
+          ? (event: FocusEvent<HTMLElement>) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
+            }
+          : undefined
+      }
     >
       {options.map((option, index) => (
         <button
@@ -83,6 +105,7 @@ export function ChoiceGroup<T extends string>({
           disabled={option.disabled}
           tabIndex={!radio || index === focusIndex ? 0 : -1}
           onClick={() => onChange(option.value)}
+          onFocus={manual ? () => setFocused(option.value) : undefined}
           onKeyDown={radio ? (event) => onKeyDown(event, index) : undefined}
           data-testid={option.testId}
         >

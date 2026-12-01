@@ -162,6 +162,51 @@ describe('choices', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  it('a manual choice moves only the focus with the arrow keys, and is chosen by a press', () => {
+    const onChange = vi.fn()
+    draw(
+      <ChoiceGroup
+        label="Size"
+        activation="manual"
+        value="a"
+        onChange={onChange}
+        options={[
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B', disabled: true },
+          { value: 'c', label: 'C' },
+          { value: 'd', label: 'D' },
+        ]}
+      />,
+    )
+    const radios = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')]
+    const stops = () => radios.map((radio) => radio.tabIndex)
+    const arrow = (key: string) =>
+      act(() => {
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      })
+    expect(stops()).toEqual([0, -1, -1, -1])
+    act(() => radios[0].focus())
+    arrow('ArrowRight')
+    arrow('ArrowDown')
+    expect(document.activeElement).toBe(radios[3])
+    // the tab stop is where the focus is, the checked one is still the value
+    expect(stops()).toEqual([-1, -1, -1, 0])
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+      'false',
+    ])
+    arrow('ArrowLeft')
+    expect(document.activeElement).toBe(radios[2])
+    expect(onChange).not.toHaveBeenCalled()
+    act(() => radios[2].click())
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('c')
+    // leaving the group puts the tab stop back on the value
+    act(() => radios[2].blur())
+    expect(stops()).toEqual([0, -1, -1, -1])
+  })
+
   it('a pair is two toggle buttons that can be pressed again', () => {
     const onChange = vi.fn()
     draw(
