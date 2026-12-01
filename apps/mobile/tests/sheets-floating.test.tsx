@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { act, useEffect } from 'react'
+import { act, useEffect, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Viewport } from '@univerjs/engine-render'
@@ -17,6 +17,7 @@ import {
   viewportPlace,
   type GridPlace,
 } from '../src/renderer/editors/sheets/grid/floatingReports'
+import { SheetSwitcher } from '../src/renderer/editors/sheets/grid/SheetSwitcher'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { EditorShell } from '../src/renderer/shell/EditorShell'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -98,7 +99,11 @@ function Reports({ grid }: { readonly grid: ReturnType<typeof fakeGrid> }) {
   return null
 }
 
-function draw(grid: ReturnType<typeof fakeGrid>, mode: 'view' | 'edit' = 'view') {
+function draw(
+  grid: ReturnType<typeof fakeGrid>,
+  mode: 'view' | 'edit' = 'view',
+  below: ReactNode = null,
+) {
   const noop = () => {}
   act(() =>
     root.render(
@@ -122,6 +127,7 @@ function draw(grid: ReturnType<typeof fakeGrid>, mode: 'view' | 'edit' = 'view')
           onOpenBackups={noop}
         >
           <Reports grid={grid} />
+          {below}
         </EditorShell>
       </MobileLocaleProvider>,
     ),
@@ -129,6 +135,68 @@ function draw(grid: ReturnType<typeof fakeGrid>, mode: 'view' | 'edit' = 'view')
 }
 const row = () => host.querySelector('.ds-floating-row')!.getAttribute('data-visibility')
 const on = (run: () => void) => act(run)
+
+describe('the AI button and the sheet tabs', () => {
+  const css = readFileSync(
+    resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      '../src/renderer/editors/sheets/grid/grid.css',
+    ),
+    'utf8',
+  )
+  const rule = /([^{}/]+)\{\s*--m-floating-bottom:([^;]+);\s*\}/.exec(css)
+
+  function drawTabs(count: number, mode: 'view' | 'edit' = 'view') {
+    const grid = fakeGrid()
+    const sheets = Array.from({ length: count }, (_, i) => ({
+      isSheetHidden: () => false,
+      getSheetId: () => `s${i}`,
+      getSheetName: () => `Sheet${i + 1}`,
+    }))
+    const api = grid.runtime.univerAPI as unknown as Record<string, unknown>
+    api.getActiveWorkbook = () => ({ getSheets: () => sheets, getActiveSheet: () => sheets[0] })
+    draw(grid, mode, <SheetSwitcher runtime={grid.runtime} mode={mode} lang="en" />)
+    return grid
+  }
+  const lifted = () => host.querySelector('.ds-floating-row')!.matches(rule![1].trim())
+
+  it('stands above them, clear of the safe area too', () => {
+    expect(rule?.[2].replace(/\s+/g, ' ').trim()).toBe(
+      'calc(max(var(--m-safe-bottom), var(--m-hit) + 1px) + var(--m-space-4))',
+    )
+    drawTabs(3)
+    const button = host.querySelector('[data-testid="phone-view-ai-btn"]')!
+    expect(button.closest('.ds-floating-row')).not.toBeNull()
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(3)
+    expect(lifted()).toBe(true)
+  })
+
+  it('keeps its usual place while there are no tabs', () => {
+    drawTabs(0)
+    expect(host.querySelector('[data-testid="sheets-switcher"]')).toBeNull()
+    expect(lifted()).toBe(false)
+  })
+
+  it('comes back to the same place after it was hidden', () => {
+    const grid = drawTabs(3)
+    on(() => grid.push(400))
+    expect(row()).toBe('hidden')
+    expect(lifted()).toBe(true)
+    on(() => grid.push(-400))
+    expect(row()).toBe('shown')
+    expect(lifted()).toBe(true)
+  })
+
+  it('floats neither in edit mode nor in a wide window', () => {
+    drawTabs(3, 'edit')
+    expect(host.querySelector('.ds-floating-tools')).toBeNull()
+    act(() => root.render(null))
+    window.innerWidth = 1280
+    drawTabs(3)
+    expect(host.querySelector('.ds-floating-tools')).toBeNull()
+    expect(host.querySelector('[data-testid="tablet-ai-toggle"]')).not.toBeNull()
+  })
+})
 
 describe('pushing the grid', () => {
   it('down hides the AI button, back up shows it', () => {

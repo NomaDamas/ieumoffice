@@ -59,6 +59,12 @@
   margin-inline-end: var(--m-space-4);
 }
 
+/* The floating AI button stands above the tabs (one hit height and their top line), so the
+   last tab stays pressable. Without tabs it keeps its usual place. */
+.ds-floating-row:has(.m-sheets-tabs) {
+  --m-floating-bottom: calc(max(var(--m-safe-bottom), var(--m-hit) + 1px) + var(--m-space-4));
+}
+
 /* Header menu: the size field under the entries. */
 .m-sheets-size-row,
 .m-sheets-rename {
