@@ -1,3 +1,4 @@
+import { Button } from '../ds'
 import { useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Sheet } from '../components/Sheet'
@@ -60,15 +61,9 @@ export function OutboundConfirmHost({ bridge }: { readonly bridge: MobileOutboun
             >
               {t('aiOutboundAllow')}
             </button>
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-primary"
-              data-testid="ai-outbound-block"
-              autoFocus
-              onClick={block}
-            >
+            <Button variant="primary" data-testid="ai-outbound-block" autoFocus onClick={block}>
               {t('aiOutboundBlock')}
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -64,11 +64,6 @@
   cursor: pointer;
 }
 
-.mobile-ai-model-option[aria-pressed='true'] {
-  background: var(--active-bg);
-  font-weight: 600;
-}
-
 .mobile-ai-model-name {
   flex: 1;
   min-width: 0;

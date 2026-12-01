@@ -1,4 +1,5 @@
 // Owner: track T7 (AI switch, AI connections and AI storage rows).
+import { Button, SwitchRow, iconPx } from '../../ds'
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import { SUBSCRIPTION_CHATGPT_USAGE_URL } from '@genoffice/ai-provider/browser'
 import { openExternalUrl } from '@genoffice/mobile-bridge/home'
@@ -86,21 +87,13 @@ export function AiEnabledRow({ prefs, onUpdatePrefs }: AiEnabledRowProps) {
 
   return (
     <>
-      <label className="mobile-set-row">
-        <span className="ai-set-switch-text">
-          <span className="mobile-set-label">{t('settingsAiEnabled')}</span>
-          <span className="ai-set-hint" data-testid="ai-enabled-hint">
-            {t('aiEnabledHint')}
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          className="mobile-switch"
-          checked={prefs.aiEnabled}
-          onChange={(e) => onSwitch(e.target.checked)}
-          data-testid="settings-ai-enabled-toggle"
-        />
-      </label>
+      <SwitchRow
+        title={t('settingsAiEnabled')}
+        hint={<span data-testid="ai-enabled-hint">{t('aiEnabledHint')}</span>}
+        checked={prefs.aiEnabled}
+        onChange={onSwitch}
+        testId="settings-ai-enabled-toggle"
+      />
       <AiConfirmSheet
         open={askOn}
         title={t('aiConsentTitle')}
@@ -227,9 +220,9 @@ export function AiSection({
               </span>
             )}
             {isExpanded ? (
-              <IconChevronDown size={17} className="mobile-chevron" />
+              <IconChevronDown size={iconPx('m')} className="mobile-chevron" />
             ) : (
-              <IconChevronRight size={17} className="mobile-chevron" />
+              <IconChevronRight size={iconPx('m')} className="mobile-chevron" />
             )}
           </span>
         </button>
@@ -238,20 +231,16 @@ export function AiSection({
           <div className="mobile-accordion-body">
             {opts.connected ? (
               <div className="mobile-row-actions">
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-secondary"
-                  onClick={() => onSelectProvider(opts.providerId)}
-                >
+                <Button variant="secondary" onClick={() => onSelectProvider(opts.providerId)}>
                   {opts.label}
-                </button>
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-ghost mobile-btn-danger-text"
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="mobile-btn-danger-text"
                   onClick={() => void onRemoveKey(opts.providerId)}
                 >
                   {t('settingsKeyRemove')}
-                </button>
+                </Button>
               </div>
             ) : (
               <div className="mobile-key-form">
@@ -263,14 +252,13 @@ export function AiSection({
                   placeholder={t('settingsApiKeyPlaceholder')}
                   aria-label={opts.label}
                 />
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-primary"
+                <Button
+                  variant="primary"
                   disabled={busyProvider === opts.slot || !(keyDrafts[opts.slot] ?? '').trim()}
                   onClick={() => void saveKey(opts.slot, opts.providerId, opts.freeOnly)}
                 >
                   {t('settingsValidateAndSave')}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -329,20 +317,16 @@ export function AiSection({
                 >
                   {t('aiManageUsage')}
                 </a>
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-secondary"
-                  onClick={() => onSelectProvider('chatgpt')}
-                >
+                <Button variant="secondary" onClick={() => onSelectProvider('chatgpt')}>
                   {t('settingsChatgptCard')}
-                </button>
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-ghost mobile-btn-danger-text"
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="mobile-btn-danger-text"
                   onClick={() => void onChatgptSignOut()}
                 >
                   {t('settingsChatgptDisconnect')}
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -351,22 +335,14 @@ export function AiSection({
                 <div className="mobile-inline-alert" role="alert">
                   <strong>{t('aiSharingDeclinedTitle')}</strong>
                   <p className="mobile-alert-text">{t('aiSharingDeclinedDesc')}</p>
-                  <button
-                    type="button"
-                    className="mobile-touch-btn mobile-btn-primary"
-                    onClick={() => void onChatgptSignIn(true)}
-                  >
+                  <Button variant="primary" onClick={() => void onChatgptSignIn(true)}>
                     {t('aiEnableSharing')}
-                  </button>
+                  </Button>
                 </div>
               )}
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-primary"
-                onClick={() => void onChatgptSignIn(false)}
-              >
+              <Button variant="primary" onClick={() => void onChatgptSignIn(false)}>
                 {t('settingsChatgptContinue')}
-              </button>
+              </Button>
             </>
           )}
         </div>

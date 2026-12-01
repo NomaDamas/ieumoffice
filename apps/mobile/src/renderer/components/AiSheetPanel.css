@@ -129,3 +129,13 @@
   flex-wrap: wrap;
   gap: var(--m-space-2);
 }
+
+.mobile-ai-panel .ai-qcard :is(button, select, input[type='text'], .ai-qcard-check) {
+  min-height: var(--m-hit);
+}
+
+.mobile-ai-panel .ai-qcard-opt-selected {
+  background: var(--m-selected-bg);
+  color: var(--m-selected-fg);
+  border-color: var(--m-selected-border);
+}

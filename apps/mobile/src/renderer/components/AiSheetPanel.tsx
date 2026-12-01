@@ -1,3 +1,4 @@
+import { Button, EmptyState, iconPx } from '../ds'
 import {
   Fragment,
   useEffect,
@@ -218,7 +219,7 @@ export function AiSheetPanel({
       <div className="mobile-ai-panel" data-testid="mobile-ai-off">
         <div className="mobile-ai-empty">
           <span className="mobile-ai-empty-mark">
-            <AiMark size={22} />
+            <AiMark size={iconPx('m')} />
           </span>
           <p className="mobile-muted">{t('aiOffNotice')}</p>
         </div>
@@ -313,7 +314,7 @@ export function AiSheetPanel({
                   ? t('aiModelCustomServer')
                   : currentModel.provider)}
             </span>
-            <IconChevronDown size={14} />
+            <IconChevronDown size={iconPx('s')} />
           </button>
         </div>
       )}
@@ -353,25 +354,17 @@ export function AiSheetPanel({
           title={t('aiSharingDeclinedTitle')}
           text={t('aiSharingDeclinedDesc')}
         >
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            onClick={onChatgptReconsent}
-          >
+          <Button variant="primary" onClick={onChatgptReconsent}>
             {t('aiEnableSharing')}
-          </button>
+          </Button>
         </Notice>
       )}
 
       {effectiveRecovery === 'reauth' && (
         <Notice testId="ai-recovery-reauth" title={t('aiReauthTitle')} text={t('aiReauthDesc')}>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            onClick={onChatgptReconnect}
-          >
+          <Button variant="primary" onClick={onChatgptReconnect}>
             {t('aiReconnect')}
-          </button>
+          </Button>
         </Notice>
       )}
 
@@ -382,13 +375,9 @@ export function AiSheetPanel({
           text={t('aiConnectionErrorDesc')}
         >
           {onRetryLast && (
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
-              onClick={onRetryLast}
-            >
+            <Button variant="secondary" onClick={onRetryLast}>
               {t('aiRetry')}
-            </button>
+            </Button>
           )}
         </Notice>
       )}
@@ -414,15 +403,14 @@ export function AiSheetPanel({
           text={t('aiFreeTierModelDesc')}
         >
           {onOpenModelSheet && (
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
+            <Button
+              variant="secondary"
               data-testid="ai-notice-pick-model"
               disabled={streaming}
               onClick={onOpenModelSheet}
             >
               {t('aiModelPickTitle')}
-            </button>
+            </Button>
           )}
         </Notice>
       )}
@@ -442,28 +430,18 @@ export function AiSheetPanel({
           text={t('aiOverloadedDesc')}
         >
           {onRetryLast && (
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
-              data-testid="ai-notice-resend"
-              onClick={onRetryLast}
-            >
+            <Button variant="secondary" data-testid="ai-notice-resend" onClick={onRetryLast}>
               {t('aiResend')}
-            </button>
+            </Button>
           )}
         </Notice>
       )}
 
       {effectiveRecovery === 'auth' && (
         <Notice testId="ai-recovery-auth" title={t('aiAuthTitle')} text={t('aiAuthDesc')}>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            data-testid="ai-notice-open-settings"
-            onClick={onOpenSettings}
-          >
+          <Button variant="primary" data-testid="ai-notice-open-settings" onClick={onOpenSettings}>
             {t('aiOpenSettings')}
-          </button>
+          </Button>
         </Notice>
       )}
 
@@ -473,9 +451,8 @@ export function AiSheetPanel({
           title={t('aiBlockedHiddenTitle')}
           text={t('aiBlockedHiddenDesc')}
         >
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          <Button
+            variant="secondary"
             data-testid="ai-blocked-resend"
             disabled={streaming || !draft.trim()}
             onClick={() => {
@@ -483,38 +460,30 @@ export function AiSheetPanel({
             }}
           >
             {t('aiResend')}
-          </button>
+          </Button>
         </Notice>
       )}
 
       {gate.kind === 'connect' && (
-        <div className="mobile-ai-connect-card" data-testid="ai-connect-prompt">
-          <div className="mobile-ai-connect-head">
-            <span className="mobile-ai-empty-mark">
-              <AiMark size={20} />
-            </span>
-            <strong>{t('aiNotConnectedTitle')}</strong>
-          </div>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            onClick={onOpenSettings}
-          >
-            {t('aiOpenSettings')}
-          </button>
-        </div>
+        <EmptyState
+          plain
+          testId="ai-connect-prompt"
+          icon={<AiMark size={iconPx('xl')} />}
+          title={t('aiNotConnectedTitle')}
+          action={
+            <Button variant="primary" onClick={onOpenSettings}>
+              {t('aiOpenSettings')}
+            </Button>
+          }
+        />
       )}
 
       {gate.kind === 'notice' && (
         <div className="mobile-card" data-testid="ai-subscription-notice">
           <p className="mobile-muted">{t('settingsChatgptConnectedPlan')}</p>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            onClick={onAcknowledgeSubscriptionNotice}
-          >
+          <Button variant="primary" onClick={onAcknowledgeSubscriptionNotice}>
             {t('settingsChatgptContinue')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -528,7 +497,7 @@ export function AiSheetPanel({
           <>
             <div className="mobile-ai-empty">
               <span className="mobile-ai-empty-mark">
-                <AiMark size={22} />
+                <AiMark size={iconPx('m')} />
               </span>
               <p className="mobile-muted">{t('aiEmptyHint')}</p>
             </div>
@@ -608,7 +577,7 @@ export function AiSheetPanel({
                   title={t('aiPhotoRemove')}
                   onClick={() => onRemovePhoto(photo.id)}
                 >
-                  <IconClose size={14} />
+                  <IconClose size={iconPx('s')} />
                 </button>
               )}
             </li>
@@ -624,22 +593,20 @@ export function AiSheetPanel({
 
       {showQuick && (
         <div className="mobile-ai-quick" data-testid="ai-quick-chips">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-secondary"
+          <Button
+            variant="secondary"
             data-testid="ai-quick-easy"
             onClick={() => sendText(t('aiQuickEasyPrompt'))}
           >
             {t('aiQuickEasy')}
-          </button>
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-secondary"
+          </Button>
+          <Button
+            variant="secondary"
             data-testid="ai-quick-translate"
             onClick={() => sendText(t('aiQuickTranslatePrompt'))}
           >
             {t('aiQuickTranslate')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -654,7 +621,7 @@ export function AiSheetPanel({
             aria-label={t('aiPhotoAttach')}
             title={photosAllowed ? t('aiPhotoAttach') : t('aiPhotoNoVision')}
           >
-            <IconAiPhoto size={18} />
+            <IconAiPhoto size={iconPx('m')} />
           </button>
         )}
         <input
@@ -675,7 +642,7 @@ export function AiSheetPanel({
             title={t('aiStop')}
             data-testid="ai-stop-btn"
           >
-            <IconStop size={16} />
+            <IconStop size={iconPx('s')} />
           </button>
         )}
         {(!streaming || draft.trim()) && (
@@ -686,7 +653,7 @@ export function AiSheetPanel({
             aria-label={t('aiSend')}
             title={t('aiSend')}
           >
-            <IconSend size={17} />
+            <IconSend size={iconPx('m')} />
           </button>
         )}
       </form>

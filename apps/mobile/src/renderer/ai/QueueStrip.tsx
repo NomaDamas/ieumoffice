@@ -1,3 +1,4 @@
+import { Button, IconButton, iconPx } from '../ds'
 import { useEffect, useRef, useState } from 'react'
 import { IconChevronDown, IconClose, IconEdit } from '../components/MobileIcons'
 import { IconAiMoveDown, IconAiMoveUp, IconAiResume } from '../components/icons/ai'
@@ -67,30 +68,20 @@ export function QueueStrip({
           onClick={() => setOpen((v) => !v)}
         >
           <span className="mobile-ai-queue-chevron" data-open={open ? 'true' : undefined}>
-            <IconChevronDown size={16} />
+            <IconChevronDown size={iconPx('s')} />
           </span>
           <span data-testid="ai-queue-count">{t('aiQueueCount', { count: items.length })}</span>
           {paused && <span className="mobile-ai-queue-paused">{t('aiQueuePaused')}</span>}
         </button>
         {paused && (
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-secondary"
-            data-testid="ai-queue-resume"
-            onClick={onResume}
-          >
-            <IconAiResume size={14} />
+          <Button variant="secondary" data-testid="ai-queue-resume" onClick={onResume}>
+            <IconAiResume size={iconPx('s')} />
             {t('aiQueueResume')}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="mobile-pill-btn mobile-btn-ghost"
-          data-testid="ai-queue-clear"
-          onClick={onClear}
-        >
+        <Button variant="ghost" data-testid="ai-queue-clear" onClick={onClear}>
           {t('aiQueueClear')}
-        </button>
+        </Button>
       </div>
       {open && (
         <ol className="mobile-ai-queue-list">
@@ -111,9 +102,9 @@ export function QueueStrip({
                     aria-label={t('aiQueueEdit')}
                     onChange={(e) => setDraft(e.target.value)}
                   />
-                  <button type="submit" className="mobile-pill-btn mobile-btn-primary">
+                  <Button type="submit" variant="primary">
                     {t('aiQueueEditDone')}
-                  </button>
+                  </Button>
                 </form>
               ) : (
                 <>
@@ -121,51 +112,39 @@ export function QueueStrip({
                     {item.text}
                   </span>
                   <span className="mobile-ai-queue-actions">
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('aiQueueEdit')}
+                    <IconButton
+                      label={t('aiQueueEdit')}
                       title={t('aiQueueEdit')}
                       data-action="edit"
                       onClick={() => {
                         setDraft(item.text)
                         setEditingId(item.id)
                       }}
-                    >
-                      <IconEdit size={18} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('aiQueueMoveUp')}
+                      icon={<IconEdit size={iconPx('m')} />}
+                    />
+                    <IconButton
+                      label={t('aiQueueMoveUp')}
                       title={t('aiQueueMoveUp')}
                       data-action="up"
                       disabled={index === 0}
                       onClick={() => onMove(item.id, index - 1)}
-                    >
-                      <IconAiMoveUp size={18} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('aiQueueMoveDown')}
+                      icon={<IconAiMoveUp size={iconPx('m')} />}
+                    />
+                    <IconButton
+                      label={t('aiQueueMoveDown')}
                       title={t('aiQueueMoveDown')}
                       data-action="down"
                       disabled={index === items.length - 1}
                       onClick={() => onMove(item.id, index + 1)}
-                    >
-                      <IconAiMoveDown size={18} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('aiQueueRemove')}
+                      icon={<IconAiMoveDown size={iconPx('m')} />}
+                    />
+                    <IconButton
+                      label={t('aiQueueRemove')}
                       title={t('aiQueueRemove')}
                       data-action="remove"
                       onClick={() => onRemove(item.id)}
-                    >
-                      <IconClose size={18} />
-                    </button>
+                      icon={<IconClose size={iconPx('m')} />}
+                    />
                   </span>
                 </>
               )}

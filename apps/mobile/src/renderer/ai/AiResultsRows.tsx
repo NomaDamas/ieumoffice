@@ -1,3 +1,4 @@
+import { Button } from '../ds'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import {
   clearMobileAiResults,
@@ -83,15 +84,15 @@ export function AiResultsRows({
         <span className="mobile-set-label" data-testid="ai-results-size">
           {sizeText}
         </span>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary mobile-btn-danger-text"
+        <Button
+          variant="secondary"
+          className="mobile-btn-danger-text"
           disabled={run.running || busy || empty}
           onClick={() => setConfirming(true)}
           data-testid="ai-results-clear"
         >
           {t('aiClear')}
-        </button>
+        </Button>
       </div>
       {run.running && (
         <p className="ai-set-hint" data-testid="ai-results-busy">
