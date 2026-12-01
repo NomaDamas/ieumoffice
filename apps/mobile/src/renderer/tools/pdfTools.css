@@ -8,6 +8,11 @@
   word-break: keep-all;
 }
 
+.pdf-tools-flow .mobile-empty-state:not(:lang(ko)) {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
 /* A tap leaves :hover on a touch screen, so hover is drawn only where there is
    a pointer that hovers, and never on a disabled button. The shared icon button
    hover (mobile-tokens.css) is taken back inside the tools layer the same way. */
@@ -90,6 +95,24 @@
 }
 
 /* ── Files ─────────────────────────────────────────────────────────────── */
+
+.pdf-tools-flow-body:has(> :is(.pdf-tools-files, .pdf-tools-review, .pdf-tools-running)) {
+  padding-bottom: 0;
+}
+
+.pdf-tools-flow-body > :is(.pdf-tools-files, .pdf-tools-review, .pdf-tools-running) {
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+.pdf-tools-flow-body .ds-sticky-actions,
+.pdf-tools-options > .ds-sticky-actions {
+  margin-top: auto;
+}
+
+.pdf-tools-running:dir(rtl) .ds-progress {
+  transform: scaleX(-1);
+}
 
 .pdf-tools-files,
 .pdf-tools-review,
@@ -193,13 +216,23 @@
 .pdf-tools-options {
   position: relative;
   overflow-anchor: none;
+  min-height: 100%;
+}
+
+.mobile-sheet-body:has(> .pdf-tools-options) {
+  padding-bottom: 0;
+}
+
+.pdf-tools-options > .ds-sticky-actions {
+  bottom: 0;
+  padding-bottom: var(--m-space-3);
 }
 
 /* A focused field is scrolled into view with its label above it and clear of
    the sticky action row below it. */
 .pdf-tools-options :is(input, select, textarea) {
   scroll-margin-top: calc(var(--m-space-3) + var(--m-space-1) + var(--m-text-body-s) * 1.5);
-  scroll-margin-bottom: calc(var(--m-hit) + var(--m-space-8));
+  scroll-margin-bottom: var(--pdf-tools-actions-height);
 }
 
 /* ── Running ───────────────────────────────────────────────────────────── */

@@ -6,7 +6,7 @@
  * sheet's scroll area, so a long form never hides it below the fold.
  */
 import { Button, StickyActions } from '../../ds'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import type { MobilePdfToolId } from '../catalog'
@@ -49,6 +49,22 @@ export function OptionsSheet({
   children,
 }: OptionsSheetProps) {
   const { t } = useMobileLocale()
+  const optionsRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const options = optionsRef.current
+    const actions = options?.lastElementChild
+    if (!options || !actions) return
+    const measure = () =>
+      options.style.setProperty(
+        '--pdf-tools-actions-height',
+        `${actions.getBoundingClientRect().height}px`,
+      )
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(actions, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [])
   return (
     <Sheet
       open
@@ -57,7 +73,7 @@ export function OptionsSheet({
       onClose={onClose}
       testId="pdf-tools-options-sheet"
     >
-      <div className="pdf-tools-options" data-tool={tool}>
+      <div ref={optionsRef} className="pdf-tools-options" data-tool={tool}>
         {finding && <p className="mobile-muted">{t('pdfToolsNoteBlank')}</p>}
         {children}
         {error &&
