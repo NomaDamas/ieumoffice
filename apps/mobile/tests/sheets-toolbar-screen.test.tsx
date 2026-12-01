@@ -9,6 +9,7 @@ import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { MobileLocaleProvider, translateMobile, type MobileStringKey } from '../src/renderer/i18n'
 import { EditorShell } from '../src/renderer/shell/EditorShell'
 import type { EditorHost } from '../src/renderer/editors/editorKind'
+import { createEditHold } from '../src/renderer/editors/sheets/grid/editHold'
 import type { MobileGrid } from '../src/renderer/editors/sheets/grid/mobileGrid'
 import type { OpenedSheetsWorkbook } from '../src/renderer/editors/sheets/session'
 import type { SheetsGridAccess } from '../src/renderer/editors/sheets/workspace/slots'
@@ -44,6 +45,7 @@ function gridOf(phone: ReturnType<typeof boot> | null): SheetsGridAccess {
     element: document.createElement('div'),
     runtime: phone.runtime,
     lazyWorkbookRef: phone.lazyWorkbookRef,
+    edits: createEditHold(async () => {}),
   } as unknown as MobileGrid
   return { grid, handle: null }
 }
