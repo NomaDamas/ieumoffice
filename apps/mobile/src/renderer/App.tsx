@@ -93,6 +93,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const [openedDoc, setOpenedDoc] = useState<OpenedDocument | null>(null)
   const openedDocRef = useRef<OpenedDocument | null>(null)
   const openSeqRef = useRef(0)
+  /** The opening whose [Done] is saving. */
+  const doneRef = useRef<number | null>(null)
   // Bumped on every content change the document reports: restarts the recovery idle timer.
   const [contentVersion, setContentVersion] = useState(0)
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
@@ -216,8 +218,15 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     const doc = activeDocRef.current
     const opening = openSeqRef.current
     if (doc?.dirty) {
-      const ok = await runSave(doc, false)
-      if (!ok) return
+      // pressed again while its save is written: not another save
+      if (doneRef.current === opening) return
+      doneRef.current = opening
+      try {
+        const ok = await runSave(doc, false)
+        if (!ok) return
+      } finally {
+        if (doneRef.current === opening) doneRef.current = null
+      }
     }
     // the save may have ended after another document was opened
     if (openSeqRef.current !== opening) return
@@ -355,6 +364,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         throw err
       }
 
+      await openedDocRef.current?.doc.changesKnown?.()
       await settleLost()
       const outcome = gone()
         ? { switched: false }

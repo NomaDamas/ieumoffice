@@ -86,6 +86,8 @@ export interface EditorDocument {
   /** Labels print/PDF actions for scoped editors (EPUB chapter, Sheets active sheet). Defaults to 'document'. */
   readonly exportPdfScope?: 'document' | 'chapter' | 'sheet'
   writeRecovery?(doc: ActiveDocState): Promise<void>
+  /** Waits until the app knows of what was changed last; asked before another document opens. */
+  changesKnown?(): Promise<void>
   /** Its recovery copy is about to be deleted: a copy being made now is not written any more. */
   dropRecovery?(): void
   /** true, for good: what is on screen is not the document any more. Nothing of it is saved. */
