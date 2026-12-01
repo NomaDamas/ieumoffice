@@ -1044,6 +1044,14 @@ describe('a CLI turned off in this app (decision 0114)', () => {
     }
   })
 
+  it('a text request refused by a chat-only connection has its own words in every language', () => {
+    for (const lang of LANGS) {
+      const text = aiRunErrorText(lang, { kind: 'chat-only', provider: 'antigravity' })
+      expect(text, lang).toContain('Antigravity')
+      expect(text, lang).not.toBe(aiRunErrorText(lang, { kind: 'not-connected' }))
+    }
+  })
+
   it('a blocked run is never offered to continue on a CLI turned off', () => {
     const settings = { ...defaultAiSettings(), subscriptionOff: { codex: true as const } }
     expect(

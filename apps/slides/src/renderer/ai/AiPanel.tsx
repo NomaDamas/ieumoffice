@@ -80,7 +80,11 @@ import {
 } from '@genoffice/agent-core'
 import type { RenderSlide } from '@genoffice/pptx-render'
 import type { AiSubscriptionProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
-import { localContextLimit, localModelCapabilities } from '@genoffice/ai-provider/browser'
+import {
+  chatOnlyProviderSelected,
+  localContextLimit,
+  localModelCapabilities,
+} from '@genoffice/ai-provider/browser'
 import type {
   AiSettings,
   AiToolCapabilities,
@@ -1443,6 +1447,7 @@ export function AiPanel({
     }
 
     const access: DeckAccess = {
+      generationOff: () => chatOnlyProviderSelected(settingsRef.current, statusesRef.current),
       getSlides: () => slidesRef.current,
       getCurrent: () => currentRef.current,
       // A queue run names its targets explicitly; whatever is selected on the

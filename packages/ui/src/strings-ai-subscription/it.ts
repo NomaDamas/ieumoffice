@@ -200,5 +200,7 @@ export const it = {
   guidePathAntigravityBody:
     'Accedi al programma Antigravity di Google con il tuo account Google per usare il tuo piano Google AI.',
   antigravityCardNote:
-    'Funziona nel pannello IA e in modalità Agente tramite il protocollo ufficiale ACP di Antigravity CLI. Modelli disponibili, uso dei dati e crediti extra seguono le impostazioni di Antigravity.',
+    'Funziona nel pannello IA e in modalità Agente tramite il protocollo ufficiale ACP di Antigravity CLI. In base ai termini di Google, dipendenti e collaboratori di Google possono vedere i contenuti scambiati, che possono essere usati per migliorare i prodotti Google: non inviare materiale riservato. L’uso per il miglioramento si imposta nelle impostazioni di Antigravity. Solo dai 18 anni in su. Dall’app non vengono spesi crediti IA una volta raggiunto il limite del piano.',
+  errChatOnly:
+    'La connessione {provider} funziona solo nella chat IA. Per questa attività scegli un’altra IA in Impostazioni → IA.',
 } satisfies Record<keyof typeof zh, string>

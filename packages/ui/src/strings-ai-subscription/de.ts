@@ -202,5 +202,7 @@ export const de = {
   guidePathAntigravityBody:
     'Melden Sie sich mit Ihrem Google-Konto im Antigravity-Programm von Google an, um Ihren Google-AI-Tarif zu nutzen.',
   antigravityCardNote:
-    'Läuft im AI-Bereich und im Agentenmodus über das offizielle Antigravity-CLI-ACP-Protokoll. Verfügbare Modelle, Datennutzung und Guthaben für Mehrverbrauch folgen Ihren Antigravity-Einstellungen.',
+    'Läuft im AI-Bereich und im Agentenmodus über das offizielle Antigravity-CLI-ACP-Protokoll. Nach den Bedingungen von Google können Mitarbeitende und Auftragnehmer von Google die ausgetauschten Inhalte einsehen, und sie können zur Verbesserung von Google-Produkten verwendet werden. Senden Sie daher keine vertraulichen Unterlagen. Ob sie zur Verbesserung genutzt werden, legen Sie in den Antigravity-Einstellungen fest. Nur ab 18 Jahren. Aus dieser App gestartet werden nach Erreichen des Tariflimits keine KI-Guthaben verbraucht.',
+  errChatOnly:
+    'Die Verbindung zu {provider} funktioniert nur im KI-Chat. Wählen Sie für diese Aufgabe unter Einstellungen → KI eine andere KI.',
 } satisfies Record<keyof typeof zh, string>

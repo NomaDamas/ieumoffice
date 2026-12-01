@@ -772,6 +772,8 @@ export function aiRunErrorText(
       return aiSubscriptionText(lang, 'errFreeTierModel')
     case 'off-in-app':
       return aiSubscriptionText(lang, 'errOffInApp', { provider })
+    case 'chat-only':
+      return aiSubscriptionText(lang, 'errChatOnly', { provider })
     case 'context-limit':
       return aiContextText(lang, 'errContextLimit')
     case 'proxy-error':

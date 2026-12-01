@@ -12,11 +12,19 @@
 
 ---
 
-## 1. 공개 배포 전에 Anthropic 상업 약관(Commercial Terms)에 동의했는지 확인
+## 1. 공개 배포 전에 약관 확인
+
+### Anthropic 상업 약관(Commercial Terms)에 동의했는지 확인
 
 - 약관: <https://www.anthropic.com/legal/commercial-terms>
 - 이 앱은 사용자 PC에 설치된 Claude Code를 실행해서 AI 기능을 제공합니다. 그런 제품을 다른 사람에게 배포하는 것에 대한 약관 동의는 **개발자 본인의 의무**이고, 코드로 대신할 수 없습니다. 그래서 매번 이 항목을 가장 먼저 확인합니다.
 - 동의하지 않았다면 여기서 멈춥니다. 아래 단계로 넘어가지 않습니다.
+
+### Google Antigravity 약관이 바뀌지 않았는지 확인
+
+- 약관: <https://antigravity.google/terms/>, FAQ: <https://antigravity.google/docs/faq>
+- 남용 금지 조항("Do not abuse, harm, …")이 고치지 않은 `agy`를 ACP로 감싸는 제3자 UI를 여전히 허용하는지 봅니다. 이 조항은 2026-11-30과 12-01 사이에 금지에서 허용으로 바뀐 적이 있습니다(결정 0192).
+- 달라졌으면 여기서 멈추고 결정 0192와 견줍니다.
 
 ## 2. 준비물 확인 (처음 한 번, 그리고 PC가 바뀌었을 때)
 
@@ -303,7 +311,7 @@ Linux판(64비트 x64)은 Windows·Mac 설치 파일과 **같은 릴리스**에 
 ## 한눈에 보기
 
 ```text
-0. Anthropic 상업 약관 동의 확인
+0. Anthropic 상업 약관 동의 확인, Google Antigravity 약관 변경 확인
 1. apps/shell/package.json 과 package-lock.json 의 버전 올리기 → 커밋, push
 2. (손 빌드일 때만) Rust PATH 설정
 3. GitHub 릴리스: 태그 v<버전>, 본문만, pre-release 체크 없이 latest 로 → Publish (프리릴리스 단계 없음)

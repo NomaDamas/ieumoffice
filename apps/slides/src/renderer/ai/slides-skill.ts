@@ -311,6 +311,12 @@ export interface DeckAccess {
   ): Promise<{ ok: true; base64: string; ext: string } | { ok: false; error: string }>
   /** exact names of the image files in this chat, for the prompt */
   imageAttachmentNames?(): string[]
+  /**
+   * The connection takes no one-off text request (Antigravity, decision 0192),
+   * so the generation pipeline cannot run: its tools are hidden and the model
+   * builds pages with the editing tools.
+   */
+  generationOff?(): boolean
 }
 
 /** `attachment://<file name>` → decoded file name, or null when not an attachment reference. */
@@ -1116,6 +1122,18 @@ function hiddenMediaTools(access: DeckAccess): Set<string> {
 export const IMAGE_GEN_CHATGPT_NOTE =
   'If the user uses a ChatGPT plan: making images needs the Codex program signed in with the same ChatGPT account (Settings > AI > Codex); the direct ChatGPT connection in the app cannot make images because OpenAI does not allow it. Tell the user this when they ask for an image.'
 
+/** tools that drive the generation pipeline (a separate model request per style, outline and page) */
+const GENERATION_TOOLS: readonly string[] = [
+  'plan_deck',
+  'generate_deck',
+  'regenerate_slide',
+  'save_style_template',
+  'list_style_templates',
+]
+
+const GENERATION_OFF_NOTE =
+  '\n\nNote: plan_deck, generate_deck, regenerate_slide and the style templates are unavailable on this connection, and the instructions above that call them do not apply. Build and rewrite pages yourself with apply_ops and execute_slide_script, page by page, with one consistent palette, type scale and margins; add elements with the insert ops even on a blank deck. When the user asks for automatic deck generation or a design template, say it needs another AI (Settings > AI).'
+
 function mediaToolsOffNote(hidden: Set<string>): string {
   if (hidden.size === 0) return ''
   const plural = hidden.size > 1
@@ -1158,6 +1176,7 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
       const structureNote = formatDeckStructurePromptNote(access.deckStructure?.())
       return (
         brandText(systemPrompt, 'en') +
+        (access.generationOff?.() ? GENERATION_OFF_NOTE : '') +
         mediaToolsOffNote(hiddenMediaTools(access)) +
         attached +
         redact +
@@ -1169,6 +1188,7 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
     get tools() {
       const hidden = hiddenMediaTools(access)
       if (!access.replyComment) hidden.add(REPLY_COMMENT_TOOL.name)
+      if (access.generationOff?.()) for (const name of GENERATION_TOOLS) hidden.add(name)
       return hidden.size ? TOOLS.filter((t) => !hidden.has(t.name)) : TOOLS
     },
     buildContext: () => {
@@ -1179,12 +1199,17 @@ export function createSlidesSkill(access: DeckAccess): AgentSkill {
       const comments = buildCommentHint(access)
       return [outline, progress, template, comments].filter(Boolean).join('\n')
     },
-    executeTool: (call, signal) => executeTool(access, call, state, signal),
+    executeTool: (call, signal) => {
+      state.generationOff = access.generationOff?.() === true
+      return executeTool(access, call, state, signal)
+    },
   }
 }
 
 interface SkillState {
   htmlGenerated: boolean
+  /** the generation pipeline cannot run on this connection (DeckAccess.generationOff) */
+  generationOff?: boolean
   /** A web_search or a successful read_url ran in this conversation — unlocks dataSource:'search' in the figure gate */
   webSearched?: boolean
   /** Number of pages most recently planned by plan_deck, used by the progress checklist to remind the AI to finish */
@@ -1273,7 +1298,7 @@ async function unknownTemplateNote(
  */
 function buildTemplateNote(access: DeckAccess): string {
   const selection = access.templateSelection?.current()
-  if (!selection) return ''
+  if (!selection || access.generationOff?.()) return ''
   const builtin = selection.kind === 'builtin' ? builtinTemplateById(selection.key) : undefined
   if (selection.kind === 'builtin' && !builtin) return ''
   const what = builtin
@@ -1307,6 +1332,7 @@ function blockScratchBuild(
   slides: RenderSlide[],
   state?: SkillState,
 ): { output: string; isError: true; mutated: false; summary: string } | null {
+  if (state?.generationOff) return null // No pipeline to steer toward
   if (state?.htmlGenerated) return null // Went through the HTML pipeline; subsequent native edits are legitimate
   let contentEls = 0
   for (const slide of slides) {

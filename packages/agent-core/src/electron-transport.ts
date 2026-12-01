@@ -47,6 +47,8 @@ export type IpcStreamErrorKind =
   | 'context-limit'
   /** the person turned the subscription CLI off in this app (decision 0114) */
   | 'off-in-app'
+  /** the provider answers only in the AI chat and this was a one-off text request (decision 0192) */
+  | 'chat-only'
 
 /** Subscription providers (ai-provider's AiSubscriptionProviderId): vendor CLIs and ChatGPT reached directly */
 export type IpcSubscriptionProviderId = 'claude-code' | 'codex' | 'chatgpt' | 'antigravity'
@@ -129,6 +131,8 @@ export interface IpcStreamStart<S> {
   system: string
   messages: AgentMessage[]
   tools: AgentToolDef[]
+  /** a turn of the person's conversation (see AgentStreamRequest.interactive) */
+  interactive?: true
 }
 
 /**
@@ -310,10 +314,14 @@ export function createIpcTransport<S>(options: IpcTransportOptions<S>): AgentTra
       const fail = (error: string, cause?: IpcStreamErrorCause) => {
         if (settled) return
         settle()
-        try {
-          options.onStreamError?.({ ...cause, message: error })
-        } catch {
-          // a broken listener must not leave the run without its error
+        // a summary the provider does not take is no failed run: the loop folds
+        // the history without the model, and the person's own turn goes on
+        if (!(request.skipContextGate && cause?.kind === 'chat-only')) {
+          try {
+            options.onStreamError?.({ ...cause, message: error })
+          } catch {
+            // a broken listener must not leave the run without its error
+          }
         }
         cb.onError(error)
       }
@@ -438,6 +446,7 @@ export function createIpcTransport<S>(options: IpcTransportOptions<S>): AgentTra
             system: request.system,
             messages: request.messages,
             tools: request.tools,
+            ...(request.interactive ? { interactive: true as const } : {}),
           }),
         ).catch((err: unknown) => {
           fail(startFailureText(err, options.unknownErrorText))

@@ -5,6 +5,7 @@ import { applyPatches } from '../src/renderer/document/patch'
 import { buildProjection } from '../src/renderer/ai/redact'
 import {
   AGENT_TOOLS,
+  createHtmlSkill,
   createHtmlSkillCore,
   expandAttachmentRefs,
   findTruncatedDataUrl,
@@ -467,6 +468,56 @@ describe('generation flow tools', () => {
     expect(ctx).toContain('## Brief')
     expect(ctx).toContain('core hook: Ship faster')
     expect(ctx).toContain('sections: Why')
+  })
+})
+
+describe('write_page on a connection without a page writer (decision 0192)', () => {
+  const PAGE = '<!doctype html><html><head><title>New</title></head><body><p>Hi</p></body></html>'
+  const call = (html: string) => ({ id: 'w', name: 'write_page', input: { html } })
+
+  it('replaces the tools that start a second model request', () => {
+    const doc = fakeAccess('')
+    let writes = false
+    const skill = createHtmlSkill({ ...doc.access, modelWritesPage: () => writes }, 'base')
+    const names = () => skill.tools.map((tool) => tool.name)
+    expect(names()).toEqual(expect.arrayContaining(['plan_page', 'write_document']))
+    expect(names()).not.toContain('write_page')
+    writes = true
+    expect(names()).not.toContain('plan_page')
+    expect(names()).not.toContain('write_document')
+    expect(names()).toContain('write_page')
+    expect(skill.systemPrompt).toContain('call write_page')
+    expect(skill.buildContext!()).toContain('write_page creates it')
+  })
+
+  it('writes a complete page and refuses a fragment, a stale page and a page with withheld parts', async () => {
+    const doc = fakeAccess('')
+    const skill = createHtmlSkillCore({ ...doc.access, modelWritesPage: () => true })
+    skill.buildContext()
+    expect((await skill.executeTool(call('<p>part</p>'))).isError).toBe(true)
+    expect(doc.text).toBe('')
+    const written = await skill.executeTool(call(PAGE))
+    expect(written.isError).toBeFalsy()
+    expect(written.mutated).toBe(true)
+    expect(doc.text).toBe(PAGE)
+
+    doc.userTypes(PAGE.replace('Hi', 'Mine'))
+    expect((await skill.executeTool(call(PAGE))).isError).toBe(true)
+    expect(doc.text).toContain('Mine')
+
+    doc.userTypes(PAGE.replace('Hi', '<span data-gx-redact="NAME">Kim</span>'))
+    skill.buildContext()
+    expect(buildProjection(doc.text, doc.access.getMap()).empty).toBe(false)
+    const withheld = await skill.executeTool(call(PAGE))
+    expect(withheld.isError).toBe(true)
+    expect(doc.text).toContain('Kim')
+  })
+
+  it('is refused where the page writer runs', async () => {
+    const doc = fakeAccess('')
+    const result = await createHtmlSkillCore(doc.access).executeTool(call(PAGE))
+    expect(result.isError).toBe(true)
+    expect(doc.text).toBe('')
   })
 })
 
