@@ -21,6 +21,7 @@ import { installEditJournal } from '../journal/editJournal'
 import { installEditReveal } from './editReveal'
 import { installGestureLayer } from './gestureLayer'
 import { installProtectionGuard, type ProtectionGuard } from './protectionGuard'
+import { installValidationStop } from './validationStop'
 import { installViewModeGuard } from './viewModeGuard'
 import { holdKeyboardDuringLoad, installKeyboardOnlyWhileEditing } from './keyboardHold'
 import type { HeaderAxis } from './headerMenu'
@@ -152,6 +153,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     isViewMode: () => viewMode,
     notify: notice,
   })
+  const validation = installValidationStop(runtime, notice)
   const beforeEdit = api.addEvent(api.Event.BeforeSheetEditStart, (params) => {
     // Univer reads two quick presses as a double click even when the first
     // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
@@ -218,6 +220,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       keyboard.dispose()
       beforeEdit.dispose()
       protection.dispose()
+      validation.dispose()
       viewGuard.dispose()
       gestures.dispose()
       disposeReveal()

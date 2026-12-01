@@ -344,6 +344,68 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
     expect(phone.styles).toBe(pc.styles)
   }, 180_000)
 
+  it("keeps to the file's own protection and validation", async () => {
+    const { installProtectionGuard } =
+      await import('../src/renderer/editors/sheets/grid/protectionGuard')
+    const { installValidationStop } =
+      await import('../src/renderer/editors/sheets/grid/validationStop')
+    const refusedBy = async (rules: string, edits: readonly [number, number, string][]) => {
+      const zip = await JSZip.loadAsync(await buildEditFixture())
+      zip.file(
+        'xl/worksheets/sheet1.xml',
+        `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+          <row r="1"><c r="A1"><v>5</v></c></row>
+        </sheetData>${rules}</worksheet>`,
+      )
+      originals.set('doc-1', await zip.generateAsync({ type: 'uint8array' }))
+      const sessions = new MobileWorkbookSessions()
+      installMobileDesktopApi(createMobileDesktopApi(client, sessions))
+      const file = await openMobileWorkbook(client, sessions, {
+        session: document('xlsx'),
+        locale: 'en',
+      })
+      const grid = await bootGrid('phone', file, { stream: true })
+      const notices: string[] = []
+      const notify = (message: string) => notices.push(message)
+      const protection = installProtectionGuard(grid.runtime, {
+        getState: () => grid.state,
+        isViewMode: () => false,
+        notify,
+      })
+      const validation = installValidationStop(grid.runtime, notify)
+      try {
+        for (const [row, column, text] of edits) await grid.type(row, column, text)
+        const { edits: sent } = await saveRequest(grid.runtime, grid.lazyWorkbookRef)
+        await callSheetsEngine(client, 'close', { sessionId: file.sessionId })
+        return { notices, sent: sent.map(({ row, column, value }) => [row, column, value]) }
+      } finally {
+        Reflect.deleteProperty(window, 'desktopApi')
+        protection.dispose()
+        validation.dispose()
+        grid.dispose()
+      }
+    }
+    const protectedSheet = await refusedBy(
+      '<sheetProtection sheet="1" objects="1" scenarios="1"/><protectedRanges><protectedRange name="open" sqref="B3:B4"/></protectedRanges>',
+      [
+        [0, 0, '77'],
+        [2, 1, '12'],
+      ],
+    )
+    expect(protectedSheet.notices).toHaveLength(1)
+    expect(protectedSheet.sent).toEqual([[2, 1, 12]])
+    const rule = (errorStyle: string) =>
+      `<dataValidations count="1"><dataValidation type="whole" operator="between" ${errorStyle} allowBlank="1" showErrorMessage="1" error="1 to 10" sqref="B1:B8"><formula1>1</formula1><formula2>10</formula2></dataValidation></dataValidations>`
+    const stopped = await refusedBy(rule('errorStyle="stop"'), [
+      [0, 1, '999'],
+      [1, 1, '7'],
+    ])
+    expect(stopped.notices).toEqual(['1 to 10'])
+    expect(stopped.sent.filter(([, , value]) => value !== null)).toEqual([[1, 1, 7]])
+    const warned = await refusedBy(rule('errorStyle="warning"'), [[0, 1, '999']])
+    expect(warned).toEqual({ notices: [], sent: [[0, 1, 999]] })
+  }, 180_000)
+
   it('why the unchanged save skips the engine: an empty plan through save_archive rewrites the zip directory', async () => {
     const source = `${root}/empty-source.xlsx`
     const target = `${root}/empty-target.xlsx`
