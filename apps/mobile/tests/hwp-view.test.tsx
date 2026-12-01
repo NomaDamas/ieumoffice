@@ -707,6 +707,167 @@ describe('HWP view mode', () => {
   })
 })
 
+describe('where editing starts', () => {
+  const word = {
+    version: 1,
+    adjustable: true,
+    canEditRange: true,
+    start: { x: 100, top: 100, bottom: 112 },
+    end: { x: 160, top: 100, bottom: 112 },
+  }
+  const asked = () =>
+    studio.invoke.mock.calls
+      .filter(([, method]) => method !== 'pageCount' && method !== 'printPageSizes')
+      .map(([, method, args]) => {
+        const request = args[0] as { action?: string } | undefined
+        return request?.action ? { ...request } : { method, ...request }
+      })
+  const answer = (moved = word as typeof word | null, first = word as typeof word | null) =>
+    studio.invoke.mockImplementation(async (_plugin, method, args) => {
+      const action = (args[0] as { action?: string } | undefined)?.action
+      if (method === 'selection')
+        return { ok: true, segments: [{ sec: 1, para: 2, offset: 7, length: 4, text: 'word' }] }
+      return action === 'begin' ? first : action === 'move' ? moved : null
+    })
+  const press = async (x: number, y: number) => {
+    const init = { bubbles: true, cancelable: true, clientX: x, clientY: y }
+    act(() => {
+      for (const type of ['pointerdown', 'pointerup', 'mousemove', 'mousedown', 'mouseup', 'click'])
+        canvas().dispatchEvent(new MouseEvent(type, init))
+    })
+    await act(() => new Promise((r) => setTimeout(r, 80)))
+  }
+  const edit = async (render: (at: 'view' | 'edit') => void) => {
+    studio.invoke.mockClear()
+    act(() => byId('editor-mode-toggle')!.click())
+    render('edit')
+    await act(() => new Promise((r) => setTimeout(r, 120)))
+  }
+  const plain = studio.invoke.getMockImplementation()!
+  afterEach(() => void studio.invoke.mockImplementation(plain))
+
+  it('is the character that was tapped last while reading', async () => {
+    const { render } = await draw()
+    answer({ ...word, version: 2, end: { ...word.end, x: 131 } })
+    await press(130, 105)
+    expect(asked()).toEqual([])
+    await edit(render)
+    expect(asked()).toEqual([
+      { action: 'begin', x: 130, y: 105 },
+      { action: 'move', edge: 'end', x: 130, y: 105 },
+      { action: 'clear' },
+    ])
+    // once
+    render('view')
+    await edit(render)
+    expect(asked()).toEqual([])
+  })
+
+  it('is before a word tapped at its first character', async () => {
+    const { render } = await draw()
+    answer(word)
+    await press(102, 105)
+    await edit(render)
+    expect(asked().slice(2)).toEqual([
+      { method: 'selection' },
+      { action: 'clear' },
+      { method: 'reveal', sec: 1, para: 2, offset: 7, length: 0 },
+    ])
+  })
+
+  it('is after a word tapped at its last character', async () => {
+    const { render } = await draw()
+    answer(word)
+    await press(159, 105)
+    await edit(render)
+    expect(asked().slice(2)).toEqual([{ action: 'clear' }])
+  })
+
+  it.each([
+    ['not on a word (a field, a header, an empty place)', null],
+    ['on a place the page editor moved', { ...word, start: { x: 100, top: 300, bottom: 312 } }],
+  ])('is left alone %s', async (_name, first) => {
+    const { render } = await draw()
+    answer(word, first as typeof word | null)
+    await press(130, 105)
+    await edit(render)
+    expect(asked().filter((r) => 'action' in r && r.action === 'move')).toEqual([])
+    expect(asked().some((r) => 'method' in r && r.method === 'reveal')).toBe(false)
+  })
+
+  it('is left alone on a link, an object and a table border', async () => {
+    const { render } = await draw()
+    answer()
+    overLink(true)
+    await press(130, 105)
+    overLink(false)
+    await edit(render)
+    expect(asked()).toEqual([])
+    for (const cursor of ['pointer', 'col-resize', 'row-resize']) {
+      render('view')
+      // the page editor answers in a later frame
+      const late = () => requestAnimationFrame(() => (surface().style.cursor = cursor))
+      surface().addEventListener('mousemove', late)
+      await press(130, 105)
+      surface().removeEventListener('mousemove', late)
+      surface().style.cursor = ''
+      await edit(render)
+      expect(asked()).toEqual([])
+    }
+  })
+
+  it('is left alone after a scroll, a zoom, a selection, a drag or another window', async () => {
+    const { render } = await draw()
+    answer()
+    const after = async (change: () => void | Promise<void>) => {
+      render('view')
+      surface().scrollTop = 0
+      await setZoom(50)
+      await press(130, 105)
+      await change()
+      await edit(render)
+      // (a selection of its own is let go)
+      expect(asked().filter((r) => 'action' in r && r.action !== 'clear')).toEqual([])
+    }
+    await after(() => void (surface().scrollTop = 200))
+    await after(() => setZoom(80))
+    await after(async () => {
+      // a long press selects
+      const init = { bubbles: true, clientX: 130, clientY: 105, pointerType: 'touch' }
+      const down = new MouseEvent('pointerdown', init)
+      Object.defineProperty(down, 'pointerType', { value: 'touch' })
+      act(() => void canvas().dispatchEvent(down))
+      await act(() => new Promise((r) => setTimeout(r, 520)))
+    })
+    await after(() => {
+      const at = (type: string, x: number) =>
+        new MouseEvent(type, { bubbles: true, clientX: x, clientY: 105 })
+      canvas().dispatchEvent(at('mousedown', 130))
+      canvas().dispatchEvent(at('mouseup', 190))
+    })
+    await after(() => layout(surface(), { clientWidth: 500 }))
+    layout(surface(), { clientWidth: 440 })
+  })
+
+  it('is left alone when the reader taps in the page first, or the AI starts editing', async () => {
+    const { render } = await draw()
+    answer()
+    await press(130, 105)
+    act(() => byId('editor-mode-toggle')!.click())
+    studio.invoke.mockClear()
+    render('edit')
+    act(() => void canvas().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })))
+    await act(() => new Promise((r) => setTimeout(r, 120)))
+    expect(asked()).toEqual([])
+    render('view')
+    await press(130, 105)
+    studio.invoke.mockClear()
+    render('edit') // not by the button
+    await act(() => new Promise((r) => setTimeout(r, 120)))
+    expect(asked()).toEqual([])
+  })
+})
+
 describe('studio dialogs when editing ends', () => {
   const add = (html: string) => {
     const holder = studioDoc().createElement('div')

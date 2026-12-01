@@ -25,7 +25,7 @@ import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
-import type { PageSelectionRequest } from './hwpPageSelectionModel'
+import type { PageSelectionLayout, PageSelectionRequest } from './hwpPageSelectionModel'
 import {
   overStudioLink,
   readStudioPlace,
@@ -83,6 +83,8 @@ export interface HwpMobileEditorHandle {
   readonly getSavePort: () => MobileHwpEditorPort
   readonly runAction: (action: HwpQuickAction) => void
   readonly fitToWidth: () => void
+  /** The edit button was pressed: editing starts where the page was tapped last. */
+  readonly startEditAtTap: () => void
   /** Cancels what the page editor has open over the document (dialogs, menus). */
   readonly closeDialogs: () => void
   /** The page on screen as it lies in the document (0-based); null when it cannot be told. */
@@ -366,6 +368,20 @@ function scrollByKey(doc: Document, event: KeyboardEvent): boolean {
   return true
 }
 
+interface StudioView {
+  readonly top: number
+  readonly left: number
+  readonly width: number
+  readonly zoom: number
+}
+type StudioTap = StudioView & { readonly x: number; readonly y: number }
+
+/** How the pages lie in the view now. */
+function studioView(doc: Document, surface: HTMLElement): StudioView {
+  const { scrollTop: top, scrollLeft: left, clientWidth: width } = surface
+  return { top, left, width, zoom: readStudioZoom(doc) }
+}
+
 /** A press that moved farther than this follows no link (the studio's own distance). */
 const LINK_PRESS_PX = 3
 
@@ -379,6 +395,8 @@ const LINK_PRESS_PX = 3
 function attachStudioReadOnlyGuard(
   editor: RhwpEditor,
   isInteractive: () => boolean,
+  /** The page was tapped while it is only viewed; null: pressed in another way. */
+  onTap: (at: { x: number; y: number } | null) => void,
 ): (() => void) | null {
   try {
     const doc = editor.element?.contentDocument
@@ -422,25 +440,32 @@ function attachStudioReadOnlyGuard(
       'drop',
     ] as const
 
-    let linkPress: { x: number; y: number } | null = null
+    let press: { x: number; y: number; link: boolean } | null = null
     let replaying = false
     // No preventDefault: the press still works the scroll bar.
     const blockPress = (event: MouseEvent) => {
       if (replaying) return
-      linkPress = null
+      press = null
       if (isInteractive()) return
       event.stopImmediatePropagation()
       const { target, clientX: x, clientY: y } = event
-      if (event.button === 0 && target && studioLinkAt(doc, target, x, y)) linkPress = { x, y }
+      if (event.button === 0 && target) press = { x, y, link: studioLinkAt(doc, target, x, y) }
     }
     // The studio follows a link on the release of a press it saw, so it sees the press of a
     // link only now, with nothing left to drag.
-    const replayLinkPress = (event: MouseEvent) => {
-      const press = linkPress
-      linkPress = null
+    const onRelease = (event: MouseEvent) => {
+      const began = press
+      press = null
       const { target, clientX, clientY } = event
-      if (!press || isInteractive() || !target) return
-      if (Math.hypot(clientX - press.x, clientY - press.y) > LINK_PRESS_PX) return
+      if (isInteractive()) return
+      onTap(null)
+      if (!began || !target) return
+      if (Math.hypot(clientX - began.x, clientY - began.y) > LINK_PRESS_PX) return
+      if (!began.link) {
+        const page = (target as Element).closest?.('#scroll-content')
+        if (page) onTap({ x: clientX, y: clientY })
+        return
+      }
       if (!studioLinkAt(doc, target, clientX, clientY)) return
       replaying = true
       try {
@@ -464,7 +489,7 @@ function attachStudioReadOnlyGuard(
     for (const name of inputEvents) view.addEventListener(name, blockInput, true)
     view.addEventListener('keydown', blockKey, true)
     view.addEventListener('mousedown', blockPress, true)
-    view.addEventListener('mouseup', replayLinkPress, true)
+    view.addEventListener('mouseup', onRelease, true)
     view.addEventListener('pointerdown', blockPointer, true)
 
     let observer: MutationObserver | null = null
@@ -483,7 +508,7 @@ function attachStudioReadOnlyGuard(
       for (const name of inputEvents) view.removeEventListener(name, blockInput, true)
       view.removeEventListener('keydown', blockKey, true)
       view.removeEventListener('mousedown', blockPress, true)
-      view.removeEventListener('mouseup', replayLinkPress, true)
+      view.removeEventListener('mouseup', onRelease, true)
       view.removeEventListener('pointerdown', blockPointer, true)
     }
   } catch {
@@ -608,8 +633,70 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       },
       [floating],
     )
+    /** Where the page was tapped last in view mode, as the page was then. */
+    const tapRef = useRef<StudioTap | null>(null)
+    const startAtTapRef = useRef(false)
     const selectionCommand = useCallback(
-      (request: PageSelectionRequest) => callPlugin('mobileTextSelection', request),
+      (request: PageSelectionRequest) => {
+        if (request.action === 'begin') tapRef.current = null
+        return callPlugin('mobileTextSelection', request)
+      },
+      [callPlugin],
+    )
+    const noteTap = useCallback((at: { x: number; y: number } | null) => {
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      const tap = at && doc && surface ? { ...at, ...studioView(doc, surface) } : null
+      tapRef.current = tap
+      if (!tap || !surface) return
+      // Over an object or a table border the page editor shows so a frame later.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (surface.style.cursor !== '' && tapRef.current === tap) tapRef.current = null
+        }),
+      )
+    }, [])
+    /**
+     * Puts the caret where the page was tapped, without a press (which may set a field or pick
+     * an object): the word there is selected as by a long press, and let go at the character.
+     */
+    const caretToTap = useCallback(
+      async (tap: StudioTap, stopped: () => boolean) => {
+        const doc = editorRef.current?.element?.contentDocument
+        const surface = doc?.getElementById('scroll-container')
+        if (!doc || !surface) return
+        const now = studioView(doc, surface)
+        const { x } = tap
+        const y = tap.y + tap.top - now.top
+        if (now.zoom !== tap.zoom || now.left !== tap.left) return
+        if (y < 0 || y > surface.getBoundingClientRect().top + surface.clientHeight) return
+        const ask = (request: PageSelectionRequest) =>
+          callPlugin('mobileTextSelection', request) as Promise<PageSelectionLayout | null>
+        const word = await ask({ action: 'begin', x, y })
+        if (!word) return
+        const onLine = y >= word.start.top - 2 && y <= word.end.bottom + 2
+        const moved = onLine && !stopped() && (await ask({ action: 'move', edge: 'end', x, y }))
+        // Nothing moves when the character is the first or past the last one.
+        const first =
+          moved &&
+          moved.end.x === word.end.x &&
+          Math.abs(x - word.start.x) < Math.abs(x - word.end.x)
+        const picked = first
+          ? ((await callPlugin('selection')) as {
+              segments?: ReadonlyArray<{
+                sec: number
+                para: number
+                path?: unknown
+                offset: number
+              }>
+            } | null)
+          : null
+        await ask({ action: 'clear' })
+        const at = picked?.segments?.[0]
+        if (!at || stopped()) return
+        const { sec, para, path, offset } = at
+        await callPlugin('reveal', { sec, para, ...(path ? { path } : {}), offset, length: 0 })
+      },
       [callPlugin],
     )
 
@@ -692,7 +779,12 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         boundDoc = editor.element?.contentDocument ?? null
         applyMobileStudioCanvasStyle(editor)
         disposePinch = attachStudioPinchZoom(editor, floating.zooming)
-        disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
+        disposeReadOnlyGuard = attachStudioReadOnlyGuard(
+          editor,
+          () => interactiveEditRef.current,
+          noteTap,
+        )
+        tapRef.current = null
       }
       const listenDirty = (editor: RhwpEditor) => {
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
@@ -813,7 +905,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang, floating, noteFit])
+    }, [documentBytes, lang, floating, noteFit, noteTap])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -829,6 +921,36 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       window.addEventListener('orientationchange', fitToWidth)
       return () => window.removeEventListener('orientationchange', fitToWidth)
     }, [fitToWidth])
+
+    useEffect(() => {
+      const tap = tapRef.current
+      tapRef.current = null
+      const wanted = startAtTapRef.current
+      startAtTapRef.current = false
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      if (!interactiveEdit || !wanted || !tap || !doc || !surface) return
+      // A place that was scrolled, zoomed or resized away is not the one that was tapped.
+      const now = studioView(doc, surface)
+      if (now.top !== tap.top || now.left !== tap.left || now.zoom !== tap.zoom) return
+      if (now.width !== tap.width) return
+      let stopped = false
+      const stop = () => {
+        stopped = true
+      }
+      surface.addEventListener('pointerdown', stop, true)
+      // the edit bar has taken its place by then
+      const frame = requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!stopped) void caretToTap(tap, () => stopped).catch(() => {})
+        }),
+      )
+      return () => {
+        stop()
+        cancelAnimationFrame(frame)
+        surface.removeEventListener('pointerdown', stop, true)
+      }
+    }, [interactiveEdit, caretToTap])
 
     // What the floating row and the page pill follow in the page editor's frame.
     useEffect(() => {
@@ -968,6 +1090,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             .catch(() => {})
         },
         fitToWidth,
+        startEditAtTap: () => {
+          startAtTapRef.current = true
+        },
         closeDialogs: () => closeStudioDialogs(editorRef.current),
         async pageOnScreen() {
           const pages = await measurePages()

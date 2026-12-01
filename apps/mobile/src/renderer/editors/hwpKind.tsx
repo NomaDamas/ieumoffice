@@ -854,6 +854,10 @@ function startHwpDocument(
       <>
         <EditorShell
           {...frame}
+          onEnterEdit={() => {
+            hwpEditorRef.current?.startEditAtTap()
+            frame.onEnterEdit()
+          }}
           onDone={() => {
             hwpEditorRef.current?.closeDialogs()
             frame.onDone()
