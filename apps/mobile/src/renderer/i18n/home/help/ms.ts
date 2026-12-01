@@ -7,6 +7,7 @@ export const ms = {
   homeHelpReplayFailed:
     'Panduan selamat datang tidak dapat dihidupkan semula. Cuba lagi sebentar nanti.',
   homeHelpFeedback: 'Hantar maklum balas',
+  homeHelpPrivacy: 'Dasar privasi',
   homeHelpWhatsNew: 'Apa yang baharu dalam versi ini',
 
   homeHelpOpenTitle: 'Membuka dokumen',

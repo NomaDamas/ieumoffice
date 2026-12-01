@@ -6,6 +6,7 @@ export const zhTW = {
   homeHelpReplay: '再看一次入門導覽',
   homeHelpReplayFailed: '無法重新開啟入門導覽，請稍後再試。',
   homeHelpFeedback: '傳送意見回饋',
+  homeHelpPrivacy: '隱私權政策',
   homeHelpWhatsNew: '這個版本的新功能',
 
   homeHelpOpenTitle: '開啟文件',

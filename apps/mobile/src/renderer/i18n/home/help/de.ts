@@ -7,6 +7,7 @@ export const de = {
   homeHelpReplayFailed:
     'Die Einführung ließ sich nicht wieder einschalten. Versuchen Sie es gleich noch einmal.',
   homeHelpFeedback: 'Feedback senden',
+  homeHelpPrivacy: 'Datenschutzerklärung',
   homeHelpWhatsNew: 'Neu in dieser Version',
 
   homeHelpOpenTitle: 'Dokumente öffnen',

@@ -6,6 +6,7 @@ export const hi = {
   homeHelpReplay: 'स्वागत गाइड फिर से दिखाएँ',
   homeHelpReplayFailed: 'स्वागत गाइड फिर से चालू नहीं हो सकी। थोड़ी देर बाद फिर कोशिश करें।',
   homeHelpFeedback: 'फ़ीडबैक भेजें',
+  homeHelpPrivacy: 'गोपनीयता नीति',
   homeHelpWhatsNew: 'इस संस्करण में नया क्या है',
 
   homeHelpOpenTitle: 'दस्तावेज़ खोलना',

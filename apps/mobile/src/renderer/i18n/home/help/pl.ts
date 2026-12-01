@@ -7,6 +7,7 @@ export const pl = {
   homeHelpReplayFailed:
     'Nie udało się ponownie włączyć przewodnika powitalnego. Spróbuj za chwilę.',
   homeHelpFeedback: 'Wyślij opinię',
+  homeHelpPrivacy: 'Polityka prywatności',
   homeHelpWhatsNew: 'Co nowego w tej wersji',
 
   homeHelpOpenTitle: 'Otwieranie dokumentów',

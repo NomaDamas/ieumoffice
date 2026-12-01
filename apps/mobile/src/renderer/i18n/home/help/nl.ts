@@ -7,6 +7,7 @@ export const nl = {
   homeHelpReplayFailed:
     'De welkomstrondleiding kon niet opnieuw worden aangezet. Probeer het zo nog eens.',
   homeHelpFeedback: 'Feedback sturen',
+  homeHelpPrivacy: 'Privacybeleid',
   homeHelpWhatsNew: 'Nieuw in deze versie',
 
   homeHelpOpenTitle: 'Documenten openen',
