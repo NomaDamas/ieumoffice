@@ -19,6 +19,8 @@ const doc = vi.hoisted(() => ({
   editable: undefined as boolean | undefined,
   aiAvailable: undefined as boolean | undefined,
   disposed: 0,
+  /** The document is changed, and this is what is left unsaved by its save. */
+  unsavedAfterSave: null as boolean | null,
 }))
 
 vi.mock('../src/renderer/editors/registry', async (importOriginal) => {
@@ -34,9 +36,18 @@ vi.mock('../src/renderer/editors/registry', async (importOriginal) => {
         ...opened,
         start(host) {
           const started = opened.start(host)
+          if (doc.unsavedAfterSave !== null) setTimeout(() => host.markDirty(true), 0)
           return {
             ...started,
             editable: doc.editable,
+            ...(doc.unsavedAfterSave === null
+              ? {}
+              : {
+                  save: async () => {
+                    host.markDirty(doc.unsavedAfterSave === true)
+                    return true
+                  },
+                }),
             aiAvailable: doc.aiAvailable,
             dispose: () => {
               doc.disposed += 1
@@ -121,6 +132,7 @@ beforeEach(() => {
     editable: undefined,
     aiAvailable: undefined,
     disposed: 0,
+    unsavedAfterSave: null,
   })
   Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
 })
@@ -171,6 +183,23 @@ describe('the per-document hooks for the tracks', () => {
     expect(doc.disposed).toBe(0)
     await click(div.querySelector('[data-testid="editor-back-btn"]'))
     expect(doc.disposed).toBe(1)
+  })
+
+  it('closes after the save asked for on the way out, unless something was left unsaved', async () => {
+    doc.unsavedAfterSave = true
+    const div = await renderApp()
+    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    const saveAndClose = async () => {
+      await click(div.querySelector('[data-testid="editor-back-btn"]'))
+      await click(div.querySelector('[data-testid="unsaved-switch-modal"] button'))
+    }
+    await saveAndClose()
+    expect(doc.disposed).toBe(0)
+    expect(div.querySelector('[data-testid="editor-header"]')).not.toBeNull()
+    doc.unsavedAfterSave = false
+    await saveAndClose()
+    expect(doc.disposed).toBe(1)
+    expect(div.querySelector('[data-testid="editor-header"]')).toBeNull()
   })
 
   it('opens a read-only document in view mode without an edit button', async () => {
