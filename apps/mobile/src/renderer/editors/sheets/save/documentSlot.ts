@@ -303,8 +303,13 @@ export function createSheetsSaveActions(
   }
 
   /** A save that opens the saved file in place of the workbook: nothing is edited meanwhile. */
-  async function whileHeld<T>(grid: MobileGrid, run: () => Promise<T>): Promise<T> {
+  async function whileHeld(grid: MobileGrid, run: () => Promise<boolean>): Promise<boolean> {
     const letGo = await grid.edits.hold()
+    if (!letGo) {
+      // the cell being typed in was refused: it stays open, and nothing is saved without it
+      fail(t('sheetsSaveFailed'))
+      return false
+    }
     try {
       return await run()
     } finally {

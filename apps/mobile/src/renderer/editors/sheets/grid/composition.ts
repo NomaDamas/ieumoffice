@@ -17,23 +17,23 @@ export interface CompositionTracker {
    * Runs `action` now when nothing is being composed; otherwise asks the IME
    * to commit (blur and focus the editor input, which ends a composition in
    * every engine and does not close Univer's sheet editor) and runs it at
-   * `compositionend`, or after a short wait if none comes.
+   * `compositionend`, or after a short wait if none comes (`ended`: false).
    */
-  afterComposition(action: () => void): void
+  afterComposition(action: (ended: boolean) => void): void
   dispose(): void
 }
 
 export function createCompositionTracker(doc: Document = document): CompositionTracker {
   let composing = false
-  let pending: (() => void)[] = []
+  let pending: ((ended: boolean) => void)[] = []
   let timer: ReturnType<typeof setTimeout> | null = null
 
-  const flush = () => {
+  const flush = (ended: boolean) => {
     if (timer) clearTimeout(timer)
     timer = null
     const actions = pending
     pending = []
-    for (const action of actions) action()
+    for (const action of actions) action(ended)
   }
   const onStart = () => {
     composing = true
@@ -41,7 +41,7 @@ export function createCompositionTracker(doc: Document = document): CompositionT
   const onEnd = () => {
     composing = false
     // Let the editor take the committed text first (its own compositionend).
-    if (pending.length > 0) queueMicrotask(flush)
+    if (pending.length > 0) queueMicrotask(() => flush(true))
   }
   doc.addEventListener('compositionstart', onStart, true)
   doc.addEventListener('compositionend', onEnd, true)
@@ -52,14 +52,14 @@ export function createCompositionTracker(doc: Document = document): CompositionT
     },
     afterComposition(action) {
       if (!composing) {
-        action()
+        action(true)
         return
       }
       pending.push(action)
       if (timer) return
       timer = setTimeout(() => {
         composing = false
-        flush()
+        flush(false)
       }, COMPOSITION_END_WAIT_MS)
       const input = doc.activeElement
       if (input instanceof HTMLElement) {

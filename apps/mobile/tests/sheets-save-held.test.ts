@@ -42,8 +42,11 @@ function start() {
     writeWorkbookRecovery: async () => ({ ok: true }),
   }
   const commits: string[] = []
+  /** What becomes of the cell that is being typed in. */
+  const cell = { commit: async (): Promise<boolean> => true }
   const edits = createEditHold(async () => {
     commits.push('commit')
+    return cell.commit()
   })
   installViewModeGuard(runtime, {
     initialView: false,
@@ -100,6 +103,7 @@ function start() {
     toasts,
     requests,
     commits,
+    cell,
     edits,
     grid,
     pending: () => journalSize(lazyWorkbookRef.current!.editJournal),
@@ -195,6 +199,36 @@ describe('a workbook that is being saved', () => {
     await saving
   })
 
+  it.each([
+    ['is refused', async (): Promise<boolean> => false],
+    [
+      'fails',
+      async (): Promise<boolean> => {
+        throw new Error('no')
+      },
+    ],
+  ] as const)('is not saved when the cell being typed in %s', async (_how, commit) => {
+    const app = start()
+    await app.type(0, 'ONE')
+    const marked = app.marks.length
+    app.cell.commit = commit
+    expect(await app.save()).toBe(false)
+    expect(app.requests).toEqual([])
+    expect(app.toasts).toEqual(['sheetsSaveFailed'])
+    expect(app.marks.slice(marked)).toEqual([])
+    expect(app.pending()).toBe(1)
+    // and goes on being edited
+    expect(app.edits.held()).toBe(false)
+    await app.type(1, 'TWO')
+    expect(app.pending()).toBe(2)
+    app.cell.commit = async () => true
+    const again = app.save()
+    await app.taken()
+    expect(app.requests[0].edits).toHaveLength(2)
+    await app.written()
+    expect(await again).toBe(true)
+  })
+
   it.each(['fails', 'cancelled'] as const)('is edited again when the save %s', async (how) => {
     const app = start()
     await app.type(0, 'ONE')
@@ -227,7 +261,7 @@ describe('a workbook that is being saved', () => {
 
 describe('edits of several steps', () => {
   it('are not cut by a save, and wait for the one under way', async () => {
-    const edits = createEditHold(async () => {})
+    const edits = createEditHold(async () => true)
     const log: string[] = []
     let step = () => {}
     const first = edits.run(async () => {
@@ -242,7 +276,7 @@ describe('edits of several steps', () => {
     expect(edits.held()).toBe(false)
     step()
     await first
-    const release = await holding
+    const release = (await holding)!
     expect(edits.held()).toBe(true)
     const second = edits.run(async () => {
       log.push('second')
@@ -256,13 +290,13 @@ describe('edits of several steps', () => {
   })
 
   it('that fail do not stop the next save', async () => {
-    const edits = createEditHold(async () => {})
+    const edits = createEditHold(async () => true)
     await expect(
       edits.run(async () => {
         throw new Error('no')
       }),
     ).rejects.toThrow('no')
-    ;(await edits.hold())()
+    ;(await edits.hold())!()
     expect(edits.held()).toBe(false)
   })
 })

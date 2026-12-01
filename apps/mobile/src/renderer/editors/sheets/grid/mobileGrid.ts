@@ -9,6 +9,8 @@ import type {
   UniverRuntime,
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { createMobileUniver, installDesktopFormulaBar } from './createMobileUniver'
+import { commitOpenCell, univerCellEditing } from './commitCell'
+import { createCompositionTracker } from './composition'
 import { createEditHold, type EditHold } from './editHold'
 import { installExcelCompat } from './excelCompat'
 import { installFormulaBarSync } from './formulaBarSync'
@@ -127,7 +129,9 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
 
   let viewMode = true
   const api = runtime.univerAPI
-  const edits = createEditHold(async () => api.getActiveWorkbook()?.endEditingAsync(true))
+  const composition = createCompositionTracker()
+  const openCell = univerCellEditing(runtime)
+  const edits = createEditHold(() => commitOpenCell(openCell, composition))
   const viewGuard = installViewModeGuard(runtime, {
     initialView: viewMode,
     held: edits.held,
@@ -200,6 +204,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       if (disposed) return
       disposed = true
       quietFocus?.end()
+      composition.dispose()
       keyboard.dispose()
       beforeEdit.dispose()
       viewGuard.dispose()
