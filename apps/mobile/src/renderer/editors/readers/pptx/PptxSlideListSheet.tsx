@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Sheet } from '../../../components/Sheet'
+import { PageThumbGrid } from '../../../ds'
 import type { PptxController } from './pptxDocument'
 import { PptxSlide, useElementSize } from './PptxSlide'
 import type { PptxTranslate } from './pptxTypes'
@@ -9,64 +10,34 @@ const FALLBACK_VISIBLE_SPAN = 6
 /** Thumbnail width before the cell is measured. */
 const FALLBACK_THUMB_PX = 160
 
-function SlideCell({
+/** A slide picture as wide as its frame, drawn only while its cell is on screen. */
+function SlidePicture({
   controller,
   index,
-  current,
   visible,
   t,
-  onPick,
-  register,
 }: {
   readonly controller: PptxController
   readonly index: number
-  readonly current: boolean
   readonly visible: boolean
   readonly t: PptxTranslate
-  readonly onPick: (index: number) => void
-  readonly register: (index: number, el: HTMLElement | null) => void
 }) {
-  const cellRef = useRef<HTMLButtonElement | null>(null)
-  const boxRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    register(index, cellRef.current)
-    return () => register(index, null)
-  }, [index, register])
+  const boxRef = useRef<HTMLSpanElement | null>(null)
   const size = useElementSize(boxRef)
-  const hidden = controller.isHidden(index)
   const total = controller.slideCount()
-  const width = Math.max(1, Math.floor(size.width > 0 ? size.width : FALLBACK_THUMB_PX))
-  const label = t('readersPptxSlideLabel', { n: index + 1 })
   return (
-    <li className="mobile-pptx-grid-item">
-      <button
-        type="button"
-        ref={cellRef}
-        className="mobile-pptx-grid-cell"
-        data-index={index}
-        data-hidden={hidden ? 'true' : undefined}
-        aria-current={current ? 'true' : undefined}
-        onClick={() => onPick(index)}
-        data-testid={`pptx-grid-cell-${index}`}
-      >
-        <div className="mobile-pptx-grid-thumb" ref={boxRef}>
-          {visible && (
-            <PptxSlide
-              entry={controller.entry(index)}
-              width={width}
-              aspect={controller.aspect()}
-              label={t('readersPptxSlideA11y', { current: index + 1, total })}
-              text=""
-              failedText={t('readersPptxSlideFailed')}
-            />
-          )}
-        </div>
-        <span className="mobile-pptx-grid-label">
-          <span>{label}</span>
-          {hidden && <span className="mobile-pptx-badge">{t('readersPptxHidden')}</span>}
-        </span>
-      </button>
-    </li>
+    <span className="mobile-pptx-thumb" ref={boxRef}>
+      {visible && (
+        <PptxSlide
+          entry={controller.entry(index)}
+          width={Math.max(1, Math.floor(size.width > 0 ? size.width : FALLBACK_THUMB_PX))}
+          aspect={controller.aspect()}
+          label={t('readersPptxSlideA11y', { current: index + 1, total })}
+          text=""
+          failedText={t('readersPptxSlideFailed')}
+        />
+      )}
+    </span>
   )
 }
 
@@ -162,20 +133,26 @@ export function PptxSlideListSheet({
       initialDetent="large"
       testId="pptx-slide-list-sheet"
     >
-      <ul className="mobile-pptx-grid">
-        {Array.from({ length: count }, (_, index) => (
-          <SlideCell
-            key={index}
-            controller={controller}
-            index={index}
-            current={index === current}
-            visible={visible.has(index)}
-            t={t}
-            onPick={onPick}
-            register={register}
-          />
-        ))}
-      </ul>
+      <PageThumbGrid
+        count={count}
+        current={current}
+        onPick={onPick}
+        renderThumb={(index) => (
+          <SlidePicture controller={controller} index={index} visible={visible.has(index)} t={t} />
+        )}
+        caption={(index) => (
+          <>
+            <span>{t('readersPptxSlideLabel', { n: index + 1 })}</span>
+            {controller.isHidden(index) && (
+              <span className="mobile-pptx-badge">{t('readersPptxHidden')}</span>
+            )}
+          </>
+        )}
+        cellTestId={(index) => `pptx-grid-cell-${index}`}
+        dimmed={(index) => controller.isHidden(index)}
+        aspectRatio={`1 / ${controller.aspect()}`}
+        onCell={register}
+      />
     </Sheet>
   )
 }

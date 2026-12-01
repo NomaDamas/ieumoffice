@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '../../../components/Sheet'
+import { ListRow } from '../../../ds'
 import type { PptxController } from './pptxDocument'
 import { PPTX_SEARCH_LIMIT, searchDeck, type PptxSearchResult } from './pptxSearch'
 import type { PptxTranslate } from './pptxTypes'
@@ -77,14 +78,19 @@ export function PptxSearchSheet({
         <input
           ref={inputRef}
           type="search"
-          className="mobile-pptx-search-input"
+          className="mobile-input"
           value={query}
           placeholder={t('readersSearchPlaceholder')}
           aria-label={t('readersSearch')}
           onChange={(e) => setQuery(e.target.value)}
           data-testid="pptx-search-input"
         />
-        <p className="mobile-pptx-search-status" role="status" aria-live="polite">
+        <p
+          className="mobile-muted"
+          role="status"
+          aria-live="polite"
+          data-testid="pptx-search-status"
+        >
           {searching
             ? t('readersSearching')
             : result
@@ -99,22 +105,23 @@ export function PptxSearchSheet({
           <ul className="mobile-pptx-search-results">
             {hits.map((hit, i) => (
               <li key={i}>
-                <button
-                  type="button"
-                  className="mobile-pptx-search-hit"
-                  onClick={() => onPick(hit.slideIndex)}
-                  data-testid="pptx-search-hit"
-                >
-                  <span className="mobile-pptx-search-slide">
-                    {t('readersPptxSlideLabel', { n: hit.slideIndex + 1 })}
-                    {hit.inNotes && ` · ${t('readersPptxNotes')}`}
-                  </span>
-                  <span className="mobile-pptx-search-snippet">
-                    {hit.before}
-                    <mark>{hit.match}</mark>
-                    {hit.after}
-                  </span>
-                </button>
+                <ListRow
+                  title={
+                    <span data-testid="pptx-search-slide">
+                      {t('readersPptxSlideLabel', { n: hit.slideIndex + 1 })}
+                      {hit.inNotes && ` · ${t('readersPptxNotes')}`}
+                    </span>
+                  }
+                  subtitle={
+                    <span className="mobile-pptx-search-snippet">
+                      {hit.before}
+                      <mark>{hit.match}</mark>
+                      {hit.after}
+                    </span>
+                  }
+                  onPress={() => onPick(hit.slideIndex)}
+                  testId="pptx-search-hit"
+                />
               </li>
             ))}
           </ul>

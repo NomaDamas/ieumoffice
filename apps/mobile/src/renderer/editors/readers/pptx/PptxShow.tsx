@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { IconClose } from '../../../components/MobileIcons'
+import { IconButton, iconPx } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
 import type { PptxController } from './pptxDocument'
 import { PptxSlide } from './PptxSlide'
 import type { PptxTranslate } from './pptxTypes'
-import { useSlideGestures } from './slideGestures'
+import { arrowKeyStep, useSlideGestures } from './slideGestures'
 
 /** Indices of the slides a show goes through: hidden slides are left out (as in PowerPoint). */
 export function visibleSlides(controller: Pick<PptxController, 'slideCount' | 'isHidden'>) {
@@ -29,6 +30,8 @@ export interface PptxShowProps {
   readonly controller: PptxController
   readonly sequence: readonly number[]
   readonly startStep: number
+  /** The screen language runs from the right: the next slide is on the left. */
+  readonly rtl: boolean
   readonly t: PptxTranslate
   /** Closes the layer; `lastIndex` is the slide shown last (null after the end screen) */
   readonly onClose: (lastIndex: number | null) => void
@@ -40,7 +43,7 @@ export interface PptxShowProps {
  * step or Back closes it. Asks the web view for full screen when it can, and works as an
  * in-app layer either way. No animations, transitions or media playback.
  */
-export function PptxShow({ controller, sequence, startStep, t, onClose }: PptxShowProps) {
+export function PptxShow({ controller, sequence, startStep, rtl, t, onClose }: PptxShowProps) {
   const layerRef = useRef<HTMLDivElement | null>(null)
   // a step past the last slide is the end screen
   const [step, setStep] = useState(() => Math.min(Math.max(0, startStep), sequence.length - 1))
@@ -96,19 +99,21 @@ export function PptxShow({ controller, sequence, startStep, t, onClose }: PptxSh
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next()
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev()
+      const arrow = arrowKeyStep(e.key, rtl)
+      if (arrow === 1 || e.key === 'PageDown' || e.key === ' ') next()
+      else if (arrow === -1 || e.key === 'PageUp') prev()
       else if (e.key === 'Escape') close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [close, next, prev])
+  }, [close, next, prev, rtl])
 
   const aspect = controller.aspect()
   const width = Math.max(1, Math.floor(Math.min(screen.width, screen.height / aspect)))
   const gestures = useSlideGestures({
     zoomable: false,
     tapZones: 'anywhere',
+    rtl,
     onNext: next,
     onPrev: prev,
     slideWidth: width,
@@ -143,16 +148,13 @@ export function PptxShow({ controller, sequence, startStep, t, onClose }: PptxSh
           />
         )}
       </div>
-      <button
-        type="button"
+      <IconButton
         className="mobile-pptx-show-close"
+        label={t('readersA11yClosePresent')}
+        icon={<IconClose size={iconPx('l')} />}
         onClick={close}
-        aria-label={t('readersA11yClosePresent')}
-        title={t('readersA11yClosePresent')}
         data-testid="pptx-show-close"
-      >
-        <IconClose size={22} />
-      </button>
+      />
     </div>
   )
 }

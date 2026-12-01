@@ -413,8 +413,12 @@ async function loadFrame(
 }
 
 const where = (el: HTMLElement) => el.querySelector('[data-testid="epub-where"]')?.textContent
+/** On phones the pill only speaks the chapter: "Chapter One, 1 / 3". */
 const chapterName = (el: HTMLElement) =>
-  el.querySelector('[data-testid="epub-chapter-name"]')?.textContent
+  el
+    .querySelector('[data-testid="epub-position"]')
+    ?.getAttribute('aria-label')
+    ?.replace(/, [^,]*$/, '')
 
 function press(doc: Document, type: 'mousedown' | 'mouseup', x: number) {
   const win = doc.defaultView as Window & typeof globalThis
@@ -650,7 +654,7 @@ describe('reading a book', () => {
     expect(where(view.el)).toBe(en('readersPosition', { current: 2, total: 3 }))
     click(byTestId('epub-turn-right'))
     expect(where(view.el)).toBe(en('readersPosition', { current: 3, total: 3 }))
-    // tapping the middle hides only the position line
+    // tapping the middle hides the position line (and the view tools with it)
     tap(frameDoc, 195)
     expect(byTestId('epub-position-line')?.getAttribute('data-hidden')).toBe('true')
     tap(frameDoc, 195)
@@ -692,7 +696,9 @@ describe('reading a book', () => {
     const { view, doc } = await openDocument(env)
     await loadFrame(view.el)
     click(byTestId('view-tool-epubToc'))
-    const entries = Array.from(document.querySelectorAll<HTMLButtonElement>('.epub-toc-entry'))
+    const entries = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-testid="epub-toc-entry"]'),
+    )
     expect(entries.map((e) => e.textContent)).toEqual([
       'Chapter One',
       'Chapter Two',
