@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { iconPx } from '../ds/sizes'
 import { useBackLayer } from '../shell/backStack'
+import { useEditorCovered } from '../shell/EditorLayer'
 import { IconClose } from './MobileIcons'
 
 export type SheetDetent = 'auto' | 'medium' | 'large'
@@ -45,6 +46,9 @@ export function Sheet({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
+  const coveredRef = useRef(false)
+  coveredRef.current = useEditorCovered()
+
   useBackLayer(open, onClose)
 
   useEffect(() => {
@@ -59,7 +63,7 @@ export function Sheet({
       modal && document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (modal) surfaceRef.current?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
+      if (e.key === 'Escape' && !coveredRef.current) onCloseRef.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {

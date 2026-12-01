@@ -29,6 +29,7 @@ import { SIGN_PLACE_SLOP } from '../src/renderer/editors/pdf/features/sign/SignO
 import type { PdfOpenedDocument } from '../src/renderer/editors/pdf/view/model'
 import { openPdfModel } from '../src/renderer/editors/pdf/view/openPdf'
 import { pcUnlockProbe } from '../src/renderer/editors/pdf/view/pcEngineHooks'
+import { EditorLayer } from '../src/renderer/shell/EditorLayer'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { translateMobile } from '../src/renderer/i18n/strings'
 
@@ -124,42 +125,51 @@ async function startDoc(pages = 1) {
 
 const roots: { root: Root; host: HTMLElement }[] = []
 
-function mountWorkspace(doc: PdfEditDocument, mode: 'view' | 'edit' = 'edit'): HTMLElement {
+function mountWorkspace(
+  doc: PdfEditDocument,
+  mode: 'view' | 'edit' = 'edit',
+  onCover?: (cover: (covered: boolean) => void) => void,
+): HTMLElement {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   roots.push({ root, host })
   const Workspace = doc.Workspace
-  act(() => {
-    root.render(
-      <MobileLocaleProvider lang="ko">
-        <Workspace
-          frame={{
-            docTitle: 'sample.pdf',
-            docFormat: 'pdf',
-            saveState: 'saved',
-            mode,
-            canEdit: true,
-            aiEnabled: false,
-            noticeBanner: null,
-            onBack: () => {},
-            onEnterEdit: () => {},
-            onDone: () => {},
-            onExitEdit: () => {},
-            onSave: () => {},
-            onSaveAs: () => {},
-            onShare: () => {},
-            onOpenBackups: () => {},
-            aiPanelContent: null,
-          }}
-          mode={mode}
-          canEdit
-          lang="ko"
-          theme="dark"
-        />
-      </MobileLocaleProvider>,
-    )
-  })
+  const cover = (covered: boolean) =>
+    act(() => {
+      root.render(
+        <MobileLocaleProvider lang="ko">
+          <EditorLayer covered={covered}>
+            <Workspace
+              frame={{
+                docTitle: 'sample.pdf',
+                docFormat: 'pdf',
+                saveState: 'saved',
+                mode,
+                canEdit: true,
+                aiEnabled: false,
+                noticeBanner: null,
+                onBack: () => {},
+                onEnterEdit: () => {},
+                onDone: () => {},
+                onExitEdit: () => {},
+                onSave: () => {},
+                onSaveAs: () => {},
+                onShare: () => {},
+                onOpenBackups: () => {},
+                aiPanelContent: null,
+              }}
+              mode={mode}
+              canEdit
+              lang="ko"
+              theme="dark"
+            />
+          </EditorLayer>
+        </MobileLocaleProvider>,
+      )
+    })
+  cover(false)
+  onCover?.(cover)
   return host
 }
 
@@ -524,6 +534,30 @@ describe('placing a signature', () => {
     expect(edit.store.getSnapshot().drawings).toHaveLength(0)
     act(() => void edit.store.undo())
     expect(edit.store.getSnapshot().drawings).toHaveLength(1)
+  })
+
+  it('keeps the stamp selected while the settings over it are used', async () => {
+    const { doc, edit } = await startDoc()
+    let cover: (covered: boolean) => void = () => {}
+    mountWorkspace(doc, 'edit', (run) => {
+      cover = run
+    })
+    act(
+      () =>
+        void edit.services.dispatch([
+          {
+            op: 'addDrawing',
+            drawing: { kind: 'image', pageIndex: 0, image: 'QUJD', rect: [100, 300, 200, 350] },
+          },
+        ]),
+    )
+    click(q('pdf-sign-body'))
+    cover(true)
+    pointer(document.body, 'pointerdown', 1, 1)
+    cover(false)
+    expect(q('pdf-sign-remove')).not.toBeNull()
+    pointer(document.body, 'pointerdown', 1, 1)
+    expect(q('pdf-sign-remove')).toBeNull()
   })
 })
 

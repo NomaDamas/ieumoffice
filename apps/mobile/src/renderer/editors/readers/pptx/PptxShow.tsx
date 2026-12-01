@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { IconClose } from '../../../components/MobileIcons'
 import { IconButton, iconPx } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
+import { useEditorKeys } from '../../../shell/EditorLayer'
 import type { PptxController } from './pptxDocument'
 import { PptxSlide } from './PptxSlide'
 import type { PptxTranslate } from './pptxTypes'
@@ -45,6 +46,7 @@ export interface PptxShowProps {
  */
 export function PptxShow({ controller, sequence, startStep, rtl, t, onClose }: PptxShowProps) {
   const layerRef = useRef<HTMLDivElement | null>(null)
+  const keysAreMine = useEditorKeys(layerRef)
   // a step past the last slide is the end screen
   const [step, setStep] = useState(() => Math.min(Math.max(0, startStep), sequence.length - 1))
   const [screen, setScreen] = useState(windowSize)
@@ -99,6 +101,7 @@ export function PptxShow({ controller, sequence, startStep, rtl, t, onClose }: P
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!keysAreMine()) return
       const arrow = arrowKeyStep(e.key, rtl)
       if (arrow === 1 || e.key === 'PageDown' || e.key === ' ') next()
       else if (arrow === -1 || e.key === 'PageUp') prev()
@@ -106,7 +109,7 @@ export function PptxShow({ controller, sequence, startStep, rtl, t, onClose }: P
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [close, next, prev, rtl])
+  }, [close, keysAreMine, next, prev, rtl])
 
   const aspect = controller.aspect()
   const width = Math.max(1, Math.floor(Math.min(screen.width, screen.height / aspect)))
