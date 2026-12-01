@@ -5,6 +5,7 @@
  * option error is drawn under the field it belongs to and tied to it with
  * aria-describedby (the sheet announces it once, so this copy does not).
  */
+import { SwitchRow } from '../../ds'
 import { useId, type ReactNode } from 'react'
 import { useMobileLocale } from '../../i18n'
 import { optionsErrorKey } from '../flow/format'
@@ -194,18 +195,7 @@ export interface ToggleRowProps {
 
 /** An on/off option: the label on the left, a switch on the right, the whole row taps */
 export function ToggleRow({ label, checked, onChange }: ToggleRowProps) {
-  return (
-    <label className="pdf-tools-toggle">
-      <span className="pdf-tools-toggle-text">{label}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        className="mobile-switch"
-        checked={checked}
-        onChange={(e) => onChange(e.currentTarget.checked)}
-      />
-    </label>
-  )
+  return <SwitchRow title={label} checked={checked} onChange={onChange} />
 }
 
 /** A note under a group of options */

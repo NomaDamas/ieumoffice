@@ -5,6 +5,8 @@
  * the options sheet read as errors while pure notes stay neutral, and the
  * options sheet's primary action sits in its own (sticky) action row.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act, StrictMode, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -239,7 +241,7 @@ describe('options sheet', () => {
     await click(button(en('pdfToolsNext')))
     const sheet = document.body.querySelector('[data-testid="pdf-tools-options-sheet"]')!
     expect(sheet).not.toBeNull()
-    const actions = sheet.querySelector('.pdf-tools-sheet-actions')
+    const actions = sheet.querySelector('.ds-sticky-actions')
     expect(actions?.textContent).toContain(en('pdfToolsStart'))
 
     made.at(-1)!.setRunOutcome({ ok: false, reason: 'wrong-password' })
@@ -269,4 +271,23 @@ describe('options sheet', () => {
     expect(note!.classList.contains('pdf-tools-problem')).toBe(false)
     expect(note!.querySelector('svg')).toBeNull()
   })
+})
+
+it('leaves keyboard and safe-area clearance to the options sheet surface', () => {
+  const style = document.createElement('style')
+  style.textContent = readFileSync(
+    resolve(import.meta.dirname, '../src/renderer/tools/pdfTools.css'),
+    'utf8',
+  )
+  document.head.append(style)
+  try {
+    const rule = Array.from(style.sheet!.cssRules).find(
+      (entry): entry is CSSStyleRule =>
+        'selectorText' in entry && entry.selectorText === '.pdf-tools-options > .ds-sticky-actions',
+    )
+    expect(rule?.style.getPropertyValue('bottom')).toMatch(/^0(px)?$/)
+    expect(rule?.style.getPropertyValue('padding-bottom')).toBe('var(--m-space-3)')
+  } finally {
+    style.remove()
+  }
 })

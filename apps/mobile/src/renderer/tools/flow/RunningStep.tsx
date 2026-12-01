@@ -3,6 +3,7 @@
  * its progress and moves on its own otherwise, and [Stop]. Back while this
  * is up asks first; the flow owns that layer.
  */
+import { Button, LinearProgress, StickyActions } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 
 export interface RunningStepProps {
@@ -21,32 +22,21 @@ export function RunningStep({ finding, progress, onStop }: RunningStepProps) {
         total: progress.total,
       })
     : t('pdfToolsRunning')
-  const percent = counted ? Math.min(100, Math.round((progress.done / progress.total) * 100)) : 0
 
   return (
     <div className="pdf-tools-running" data-testid="pdf-tools-running">
       <p className="pdf-tools-running-label" aria-live="polite">
         {label}
       </p>
-      <div
-        className="pdf-tools-progress"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={counted ? 0 : undefined}
-        aria-valuemax={counted ? progress.total : undefined}
-        aria-valuenow={counted ? progress.done : undefined}
-        data-indeterminate={counted ? undefined : 'true'}
-      >
-        <div
-          className="pdf-tools-progress-fill"
-          style={counted ? { width: `${percent}%` } : undefined}
-        />
-      </div>
-      <div className="pdf-tools-step-actions">
-        <button type="button" className="mobile-touch-btn mobile-btn-secondary" onClick={onStop}>
+      <LinearProgress
+        label={label}
+        {...(counted ? { value: progress.done / progress.total } : {})}
+      />
+      <StickyActions>
+        <Button variant="secondary" onClick={onStop}>
           {t('pdfToolsStop')}
-        </button>
-      </div>
+        </Button>
+      </StickyActions>
     </div>
   )
 }
