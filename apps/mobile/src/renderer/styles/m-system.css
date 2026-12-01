@@ -4,15 +4,11 @@
 
 /* Touch target: small-looking controls still take a --m-hit square press. */
 .mobile-pill-btn,
-.mobile-toolbar-btn,
-.mobile-banner-close,
 .mobile-ai-send-btn,
 .mobile-toast-action {
   position: relative;
 }
 .mobile-pill-btn::before,
-.mobile-toolbar-btn::before,
-.mobile-banner-close::before,
 .mobile-ai-send-btn::before,
 .mobile-toast-action::before {
   content: '';

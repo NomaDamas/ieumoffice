@@ -130,58 +130,6 @@ html[dir='rtl'] .mobile-header-title {
   min-height: 0;
 }
 
-/* ── Bottom Quick Formatting Bar ─────────────────────────────────────────
- * Only the Word toolbar still draws these; the shell itself uses EditBar. */
-
-.mobile-quick-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--m-space-2);
-  padding: var(--m-space-1) calc(var(--m-space-3) + var(--m-safe-right))
-    calc(var(--m-space-1) + var(--m-safe-bottom)) calc(var(--m-space-2) + var(--m-safe-left));
-  min-height: var(--m-toolbar-h);
-  background: var(--chrome-bg);
-  border-top: 1px solid var(--border-subtle);
-  flex-shrink: 0;
-  z-index: var(--m-z-toolbar);
-}
-
-.mobile-quick-scroll {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--m-space-half);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.mobile-quick-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.mobile-quick-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--m-hit);
-  height: var(--m-hit);
-  min-width: var(--m-hit);
-  min-height: var(--m-hit);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-8);
-  background: transparent;
-  color: var(--text-primary);
-  flex-shrink: 0;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.mobile-quick-icon-btn:hover {
-  background: var(--bg-hover-subtle);
-}
-
 /* ── Floating row ──────────────────────────────────────────────────────
  * The look is in ds.css; here only what the editors' own pieces still need. */
 
