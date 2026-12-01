@@ -1,0 +1,465 @@
+// Changes made in an HWP document after it was saved are unsaved again, also when they come while
+// the save is still writing, and nothing is called unsaved that is in the file.
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
+
+/** The page editor: its text and the flag it keeps of unsaved changes, as the studio does. */
+const studio = vi.hoisted(() => ({
+  frame: null as HTMLIFrameElement | null,
+  text: '',
+  dirty: false,
+  /** Runs right after the studio made the bytes of an export. */
+  afterExport: null as (() => void) | null,
+  verified: true,
+  notified: [] as Array<string | undefined>,
+}))
+const flow = vi.hoisted(() => ({ text: '', change: () => {} }))
+
+vi.mock('@rhwp/editor', () => ({
+  createStudio: vi.fn(async (container: HTMLElement) => {
+    const frame = document.createElement('iframe')
+    container.appendChild(frame)
+    studio.frame = frame
+    const bytes = async () => {
+      const out = new TextEncoder().encode(studio.text)
+      const run = studio.afterExport
+      studio.afterExport = null
+      run?.()
+      return out
+    }
+    return {
+      element: frame,
+      chrome: { set: async () => {} },
+      commands: {
+        execute: async () => {},
+        context: async () => ({ passwordProtected: false, isDirty: studio.dirty }),
+      },
+      plugins: { load: async () => {}, invoke: async () => null },
+      loadFile: async (data: Uint8Array) => {
+        studio.text = new TextDecoder().decode(data)
+        studio.dirty = false
+      },
+      exportHwp: bytes,
+      exportHwpx: bytes,
+      exportHwpVerify: async () => ({
+        pageCountBefore: 1,
+        pageCountAfter: 1,
+        recovered: studio.verified,
+      }),
+      notifySaved: async (name?: string) => {
+        const wasDirty = studio.dirty
+        studio.dirty = false
+        studio.notified.push(name)
+        return { ok: true, wasDirty }
+      },
+      destroy: () => frame.remove(),
+    }
+  }),
+}))
+vi.mock('../src/renderer/assets/fonts', () => ({ registerMobileKoreanFonts: async () => {} }))
+vi.mock('../src/renderer/editors/rhwpEngine', () => ({
+  openFlowDocument: async (data: Uint8Array) => {
+    flow.text = new TextDecoder().decode(data)
+    const out = () => new TextEncoder().encode(flow.text)
+    return { free: () => {}, exportHwp: out, exportHwpx: out }
+  },
+  releaseRhwpEngine: () => {},
+}))
+vi.mock('../src/renderer/editors/hwpFlow', async (original) => ({
+  ...(await original<typeof import('../src/renderer/editors/hwpFlow')>()),
+  buildFlowHtml: () => '<div class="flow-p">text</div>',
+}))
+vi.mock('../src/renderer/editors/flowEditing', () => ({
+  createFlowEditor: ({ onChange }: { onChange: () => void }) => {
+    flow.change = onChange
+    return { setEditable: () => {}, dispose: () => {} }
+  },
+}))
+
+import type { EditorDocument } from '../src/renderer/editors/editorKind'
+import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
+import { MobileLocaleProvider } from '../src/renderer/i18n'
+import { rememberLayout } from '../src/renderer/shell/layoutMemory'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+let host: HTMLDivElement
+let root: Root
+const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0))
+  })
+/** The app asks the page editor every two seconds while it is edited. */
+const poll = async () => {
+  act(() => void vi.advanceTimersByTime(2000))
+  await settle()
+}
+
+async function open(
+  options: { format?: 'hwp' | 'hwpx'; flow?: boolean; writable?: boolean; untitled?: boolean } = {},
+) {
+  const { format = 'hwpx', writable = true } = options
+  if (options.flow) rememberLayout(window.localStorage, 'k', 'flow')
+  const session: MobileDocSession = {
+    sessionId: 's',
+    docKey: 'k',
+    name: `sample.${format}`,
+    ext: format,
+    format,
+    writable,
+    ephemeral: false,
+  }
+  const files: string[] = []
+  /** Runs while the app writes, before the file has the bytes. */
+  let whileWriting: (() => void) | null = null
+  let refuse = false
+  const write = (bytes: string) => {
+    const run = whileWriting
+    whileWriting = null
+    run?.()
+    if (refuse) throw new Error('no room')
+    files.push(atob(bytes))
+  }
+  const client = {
+    readFileBytes: async () => ({ bytesBase64: btoa('DISK') }),
+    hwpNewTabs: async () => [],
+    saveFileBytes: async (_id: string, bytes: string) => {
+      write(bytes)
+      return {}
+    },
+    saveAsFileBytes: async (params: { bytesBase64: string }) => {
+      write(params.bytesBase64)
+      return { ...session, writable: true }
+    },
+    shareFile: async () => ({ ok: true }),
+    recoveryWrite: async () => ({ ok: true }),
+    recoveryDiscard: async () => ({ ok: true }),
+  } as unknown as MobileClient
+  const opened = await hwpEditorKind.open({
+    session,
+    client,
+    isUntitled: options.untitled ?? false,
+  })
+  const noop = () => {}
+  let dirty = false
+  const saves: boolean[] = []
+  const calls: string[] = []
+  const state = () =>
+    ({
+      session,
+      dirty,
+      isUntitled: options.untitled ?? false,
+      encrypted: false,
+      distribution: false,
+    }) as Parameters<NonNullable<EditorDocument['save']>>[0]
+  const doc = opened.start({
+    client,
+    markDirty: (next) => {
+      dirty = next
+    },
+    updateSession: (meta) => {
+      dirty = meta.dirty
+    },
+    setNotice: noop,
+    showToast: noop,
+    contentChanged: noop,
+    refreshHome: async () => {},
+    openSession: async () => {},
+    translate: (name) => name,
+    windowClass: () => 'compact',
+  })
+  const save = async (as = false) => {
+    const ok = await doc.save!(state(), as)
+    saves.push(ok)
+    return ok
+  }
+  let mode: 'view' | 'edit' = 'edit'
+  // as App does it
+  const onDone = async () => {
+    calls.push(`done ${dirty}`)
+    if (dirty && !(await save())) return
+    setMode('view')
+  }
+  const Workspace = doc.Workspace
+  const render = () =>
+    root.render(
+      <MobileLocaleProvider lang="en">
+        <Workspace
+          frame={{
+            docTitle: session.name,
+            docFormat: format,
+            saveState: 'saved',
+            mode,
+            canEdit: true,
+            aiEnabled: false,
+            aiPanelContent: null,
+            onBack: () => calls.push(`back ${dirty}`),
+            onEnterEdit: noop,
+            onDone: () => void onDone(),
+            onExitEdit: () => {
+              calls.push('exit')
+              setMode('view')
+            },
+            onSave: noop,
+            onShare: noop,
+            onOpenBackups: noop,
+          }}
+          mode={mode}
+          canEdit
+          lang="en"
+          theme="light"
+        />
+      </MobileLocaleProvider>,
+    )
+  const setMode = (next: 'view' | 'edit') => {
+    mode = next
+    act(render)
+  }
+  act(render)
+  await settle()
+  if (options.flow) {
+    act(() => void host.querySelector('iframe')!.dispatchEvent(new Event('load')))
+    await settle()
+  }
+  return {
+    files,
+    saves,
+    calls,
+    doc,
+    state,
+    setMode,
+    isDirty: () => dirty,
+    save: (as = false) =>
+      act(async () => {
+        await save(as)
+      }),
+    whileWriting: (run: () => void) => {
+      whileWriting = run
+    },
+    refuseWriting: (on: boolean) => {
+      refuse = on
+    },
+    press: async (id: string) => {
+      act(() => byId(id)!.click())
+      await settle()
+    },
+  }
+}
+const type = (text: string) => {
+  studio.text = text
+  studio.dirty = true
+}
+const typeInFlow = (text: string) => {
+  flow.text = text
+  act(() => flow.change())
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  // the blank document a new one starts from
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('BLANK'))
+  Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true, writable: true })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+  studio.afterExport = null
+  studio.verified = true
+  studio.notified = []
+  studio.dirty = false
+  window.localStorage.clear()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe.each(['hwp', 'hwpx'] as const)('changes after a save of an .%s', (format) => {
+  it('are unsaved again, and saved with Done', async () => {
+    const app = await open({ format })
+    type('ONE')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+    await app.save()
+    expect(app.isDirty()).toBe(false)
+    await poll()
+    expect(app.isDirty()).toBe(false)
+    type('ONE TWO')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+    await app.press('editor-mode-toggle')
+    expect(app.files).toEqual(['ONE', 'ONE TWO'])
+    expect(app.isDirty()).toBe(false)
+  })
+
+  it('that come while the file is written stay unsaved', async () => {
+    const app = await open({ format })
+    type('ONE')
+    await poll()
+    app.whileWriting(() => type('ONE TWO'))
+    await app.save()
+    expect(app.files).toEqual(['ONE'])
+    expect(app.isDirty()).toBe(true)
+    await app.save()
+    expect(app.files).toEqual(['ONE', 'ONE TWO'])
+    expect(app.isDirty()).toBe(false)
+    await poll()
+    expect(app.isDirty()).toBe(false)
+  })
+
+  it('that come right after the bytes were made stay unsaved', async () => {
+    const app = await open({ format })
+    type('ONE')
+    await poll()
+    studio.afterExport = () => type('ONE TWO')
+    await app.save()
+    expect(app.isDirty()).toBe(true)
+  })
+
+  it('that were asked about while the file is written stay unsaved', async () => {
+    const app = await open({ format })
+    type('ONE')
+    await poll()
+    app.whileWriting(() => {
+      type('ONE TWO')
+      vi.advanceTimersByTime(2000)
+    })
+    await app.save()
+    await settle()
+    expect(app.isDirty()).toBe(true)
+  })
+
+  it('go the same way with Save As', async () => {
+    const app = await open({ format })
+    type('ONE')
+    await poll()
+    await app.save(true)
+    expect(app.isDirty()).toBe(false)
+    app.whileWriting(() => type('THREE'))
+    type('TWO')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+    await app.save(true)
+    expect(app.files).toEqual(['ONE', 'TWO'])
+    expect(app.isDirty()).toBe(true)
+    await poll()
+    expect(app.isDirty()).toBe(true)
+  })
+})
+
+describe('an HWP save that fails', () => {
+  it.each(['write', 'verify'] as const)('leaves the changes unsaved (%s)', async (how) => {
+    const app = await open({ format: 'hwp' })
+    type('ONE')
+    await poll()
+    if (how === 'write') app.refuseWriting(true)
+    else studio.verified = false
+    await app.save()
+    await poll()
+    expect(app.saves).toEqual([false])
+    expect(app.isDirty()).toBe(true)
+    app.refuseWriting(false)
+    studio.verified = true
+    await app.press('editor-mode-toggle')
+    expect(app.files).toEqual(['ONE'])
+    expect(app.isDirty()).toBe(false)
+  })
+})
+
+describe('leaving the editor right after typing', () => {
+  it('saves with Done', async () => {
+    const app = await open()
+    type('ONE')
+    await app.press('editor-mode-toggle')
+    expect(app.calls).toEqual(['done true'])
+    expect(app.files).toEqual(['ONE'])
+  })
+
+  it('does not write with Done what did not change', async () => {
+    const app = await open()
+    await app.press('editor-mode-toggle')
+    expect(app.calls).toEqual(['done false'])
+    expect(app.files).toEqual([])
+  })
+
+  it('is known to be unsaved on the way back', async () => {
+    const app = await open()
+    type('ONE')
+    await app.press('editor-back-btn')
+    expect(app.calls).toEqual(['back true'])
+  })
+
+  it('is known to be unsaved when edit mode ends in another way', async () => {
+    const app = await open()
+    type('ONE')
+    app.setMode('view')
+    await settle()
+    expect(app.isDirty()).toBe(true)
+  })
+
+  it('stays unsaved in the next edit', async () => {
+    const app = await open()
+    type('ONE')
+    await poll()
+    await app.press('editor-mode-toggle')
+    app.setMode('edit')
+    await settle()
+    expect(studio.text).toBe('ONE')
+    expect(app.isDirty()).toBe(false)
+    type('ONE TWO')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+    await app.press('editor-mode-toggle')
+    expect(app.files).toEqual(['ONE', 'ONE TWO'])
+  })
+})
+
+describe('what is no save', () => {
+  it('leaves the changes unsaved', async () => {
+    const app = await open()
+    type('ONE')
+    await poll()
+    await act(async () => {
+      await app.doc.writeRecovery!(app.state())
+      await app.doc.share(app.state())
+    })
+    expect(studio.dirty).toBe(true)
+    expect(studio.notified).toEqual([])
+    expect(app.isDirty()).toBe(true)
+  })
+})
+
+describe('HWP documents of other kinds', () => {
+  it('a new one is saved to a file and unsaved again after that', async () => {
+    const app = await open({ untitled: true, writable: false })
+    type('ONE')
+    await poll()
+    await app.save()
+    expect(app.isDirty()).toBe(false)
+    type('TWO')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+  })
+
+  it('changes in the reading view go the same way', async () => {
+    const app = await open({ flow: true })
+    typeInFlow('ONE')
+    expect(app.isDirty()).toBe(true)
+    await app.save()
+    expect(app.isDirty()).toBe(false)
+    typeInFlow('TWO')
+    expect(app.isDirty()).toBe(true)
+    app.whileWriting(() => typeInFlow('THREE'))
+    await app.save()
+    expect(app.files).toEqual(['ONE', 'TWO'])
+    expect(app.isDirty()).toBe(true)
+    await app.save()
+    expect(app.files.at(-1)).toBe('THREE')
+    expect(app.isDirty()).toBe(false)
+  })
+})

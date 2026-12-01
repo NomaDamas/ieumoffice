@@ -70,6 +70,10 @@ export interface HwpMobileEditorHandle {
   readonly getSavePort: () => MobileHwpEditorPort
   readonly runAction: (action: HwpQuickAction) => void
   readonly fitToWidth: () => void
+  /** The bytes of a save are about to be made: what changes from here on is not in them. */
+  readonly beginSave: () => Promise<void>
+  /** Reports a change the page editor has not been asked about yet. Never rejects. */
+  readonly checkDirty: () => Promise<void>
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -95,6 +99,9 @@ export interface HwpMobileEditorProps {
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
 const PASSWORD_FLAG = 'passwordProtected'
 const STUDIO_DIRTY_EVENT = 'ieum:dirty'
+/** What the app's studio plugin sends (DIRTY_EVENT in apps/hwp/studio-plugin/agent-plugin.mjs). */
+const PLUGIN_DIRTY_EVENT = 'ieum:dirty-changed'
+const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
 const DIRTY_POLL_MS = 2000
@@ -444,6 +451,41 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onErrorRef.current = onError
     const fileNameRef = useRef(fileName)
     fileNameRef.current = fileName
+    /** A change was reported that no save has taken since. */
+    const reportedRef = useRef(false)
+    /** Counts the times the page editor was told to start afresh: older answers are void. */
+    const cleanRef = useRef(0)
+    const reportDirty = useCallback(() => {
+      if (reportedRef.current) return
+      reportedRef.current = true
+      onDirtyRef.current()
+    }, [])
+    const askDirty = useCallback(async () => {
+      const ed = editorRef.current
+      if (!ed) return
+      const clean = cleanRef.current
+      const ctx = (await ed.commands.context()) as Record<string, unknown>
+      if (editorRef.current !== ed || cleanRef.current !== clean) return
+      if (ctx.isDirty === true || ctx.modified === true) reportDirty()
+    }, [reportDirty])
+    const checkDirty = useCallback(
+      () =>
+        Promise.race([
+          askDirty().catch(() => {}),
+          new Promise<void>((resolve) => setTimeout(resolve, DIRTY_ANSWER_MS)),
+        ]),
+      [askDirty],
+    )
+    /** The page editor keeps no change as unsaved from now on; whether it did until now. */
+    const startClean = useCallback(async (savedName?: string): Promise<boolean> => {
+      const ed = editorRef.current
+      if (!ed) throw new Error('HWP editor is not ready.')
+      const answer = (await ed.notifySaved(savedName)) as { wasDirty?: boolean } | undefined
+      cleanRef.current += 1
+      reportedRef.current = false
+      return answer?.wasDirty === true
+    }, [])
+
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
     const interactiveEditRef = useRef(interactiveEdit)
     interactiveEditRef.current = interactiveEdit
@@ -470,8 +512,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     useEffect(() => {
       if (editorRef.current) {
         syncStudioEditLock(editorRef.current, interactiveEdit)
+        // it is not asked any more: what was typed last may not be known
+        if (!interactiveEdit) void checkDirty()
       }
-    }, [interactiveEdit])
+    }, [interactiveEdit, checkDirty])
 
     useEffect(() => {
       let cancelled = false
@@ -479,7 +523,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let frameWindow: Window | null = null
       let disposePinch: (() => void) | null = null
       let disposeReadOnlyGuard: (() => void) | null = null
-      let lastReportedDirty = false
+      reportedRef.current = false
+      cleanRef.current += 1
       const container = containerRef.current
       if (!container) return
       setLoading(true)
@@ -487,11 +532,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
       const onFrameDirty = (event: Event) => {
         if (!interactiveEditRef.current) return
-        const isDirty = (event as CustomEvent<unknown>).detail === true
-        if (isDirty && !lastReportedDirty) {
-          lastReportedDirty = true
-          onDirtyRef.current()
-        }
+        if ((event as CustomEvent<unknown>).detail === true) reportDirty()
       }
 
       void (async () => {
@@ -551,19 +592,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           frameWindow = editor.element?.contentWindow ?? null
           frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+          frameWindow?.addEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
           dirtyPoll = setInterval(() => {
             if (!interactiveEditRef.current) return
-            void editor.commands
-              .context()
-              .then((ctx) => {
-                if (!interactiveEditRef.current) return
-                const record = ctx as Record<string, unknown>
-                if ((record.isDirty === true || record.modified === true) && !lastReportedDirty) {
-                  lastReportedDirty = true
-                  onDirtyRef.current()
-                }
-              })
-              .catch(() => {})
+            void askDirty().catch(() => {})
           }, DIRTY_POLL_MS)
 
           setLoading(false)
@@ -585,6 +617,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         disposePinch = null
         if (dirtyPoll) clearInterval(dirtyPoll)
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
         frameWindow = null
         pluginLoadedRef.current = null
         const current = editorRef.current
@@ -596,7 +629,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang])
+    }, [documentBytes, lang, askDirty, reportDirty])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -659,8 +692,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
               }
             },
             async notifySaved(savedName) {
-              const ed = requireEditor()
-              await ed.notifySaved(savedName)
+              requireEditor()
+              // changed since the bytes of the save were made
+              if (await startClean(savedName)) reportDirty()
             },
           }
         },
@@ -675,6 +709,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         fitToWidth() {
           void editorRef.current?.commands.execute('view:zoom-fit-width').catch(() => {})
         },
+        async beginSave() {
+          await startClean()
+        },
+        checkDirty,
         callPlugin,
         async loadBytes(bytes) {
           const ed = editorRef.current
@@ -685,7 +723,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           await ed.commands.execute('view:zoom-fit-width').catch(() => {})
         },
       }),
-      [callPlugin],
+      [callPlugin, checkDirty, reportDirty, startClean],
     )
 
     return (
