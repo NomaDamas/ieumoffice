@@ -9,6 +9,7 @@
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Sheet } from '../../../components/Sheet'
+import { Button, ListRow } from '../../../ds'
 import './save.css'
 
 export interface SheetsChoice<T extends string> {
@@ -46,32 +47,21 @@ function ChoiceSheet<T extends string>({
         {request.message ? <p className="m-sheets-choice-message">{request.message}</p> : null}
         <div className="m-sheets-choice-list" role="list">
           {request.choices.map((choice) => (
-            <button
-              key={choice.id}
-              type="button"
-              role="listitem"
-              className="m-sheets-choice-row"
-              disabled={choice.disabled}
-              aria-disabled={choice.disabled}
-              data-choice={choice.id}
-              onClick={() => onPick(choice.id)}
-            >
-              <span className="m-sheets-choice-label">{choice.label}</span>
-              {choice.detail ? (
-                <span className="m-sheets-choice-detail">{choice.detail}</span>
-              ) : null}
-            </button>
+            <div key={choice.id} role="listitem">
+              <ListRow
+                title={choice.label}
+                subtitle={choice.detail}
+                disabled={choice.disabled}
+                onPress={() => onPick(choice.id)}
+                testId={`sheets-choice-${choice.id}`}
+              />
+            </div>
           ))}
         </div>
         <div className="m-sheets-choice-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost m-sheets-choice-cancel"
-            data-choice="cancel"
-            onClick={() => onPick(null)}
-          >
+          <Button variant="ghost" onClick={() => onPick(null)} data-testid="sheets-choice-cancel">
             {request.cancelLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>
