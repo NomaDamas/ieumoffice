@@ -7,6 +7,7 @@ export const ru = {
   homeHelpReplayFailed:
     'Не удалось снова включить вводное руководство. Попробуйте ещё раз чуть позже.',
   homeHelpFeedback: 'Отправить отзыв',
+  homeHelpPrivacy: 'Политика конфиденциальности',
   homeHelpWhatsNew: 'Что нового в этой версии',
 
   homeHelpOpenTitle: 'Открытие документов',

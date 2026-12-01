@@ -6,6 +6,7 @@ export const id = {
   homeHelpReplay: 'Lihat lagi panduan awal',
   homeHelpReplayFailed: 'Panduan awal tidak bisa diaktifkan lagi. Coba lagi sebentar lagi.',
   homeHelpFeedback: 'Kirim masukan',
+  homeHelpPrivacy: 'Kebijakan privasi',
   homeHelpWhatsNew: 'Yang baru di versi ini',
 
   homeHelpOpenTitle: 'Membuka dokumen',

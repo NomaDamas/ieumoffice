@@ -7,6 +7,7 @@ export const ja = {
   homeHelpReplayFailed:
     'はじめのガイドを表示し直せませんでした。少し待ってからもう一度お試しください。',
   homeHelpFeedback: 'フィードバックを送る',
+  homeHelpPrivacy: 'プライバシーポリシー',
   homeHelpWhatsNew: 'このバージョンの変更点',
 
   homeHelpOpenTitle: 'ドキュメントを開く',

@@ -6,6 +6,7 @@ export const ko = {
   homeHelpReplay: '처음 안내 다시 보기',
   homeHelpReplayFailed: '처음 안내를 다시 켜지 못했어요. 잠시 뒤에 다시 해 보세요.',
   homeHelpFeedback: '의견 보내기',
+  homeHelpPrivacy: '개인정보처리방침',
   homeHelpWhatsNew: '이번 판에서 바뀐 것',
 
   homeHelpOpenTitle: '문서 열기',

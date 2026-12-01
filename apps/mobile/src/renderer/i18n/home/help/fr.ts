@@ -6,6 +6,7 @@ export const fr = {
   homeHelpReplay: 'Revoir le guide de bienvenue',
   homeHelpReplayFailed: 'Impossible de réactiver le guide de bienvenue. Réessayez dans un instant.',
   homeHelpFeedback: 'Envoyer un commentaire',
+  homeHelpPrivacy: 'Politique de confidentialité',
   homeHelpWhatsNew: 'Nouveautés de cette version',
 
   homeHelpOpenTitle: 'Ouvrir des documents',

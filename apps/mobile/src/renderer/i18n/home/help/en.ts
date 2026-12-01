@@ -6,6 +6,7 @@ export const en = {
   homeHelpReplay: 'Show the welcome guide again',
   homeHelpReplayFailed: "Couldn't turn the welcome guide back on. Try again in a moment.",
   homeHelpFeedback: 'Send feedback',
+  homeHelpPrivacy: 'Privacy policy',
   homeHelpWhatsNew: "What's new in this version",
 
   homeHelpOpenTitle: 'Opening documents',

@@ -5,6 +5,7 @@ export const zh = {
   homeHelpReplay: '重新查看入门引导',
   homeHelpReplayFailed: '没能重新打开入门引导，请稍后再试。',
   homeHelpFeedback: '发送反馈',
+  homeHelpPrivacy: '隐私政策',
   homeHelpWhatsNew: '本版本的新变化',
 
   homeHelpOpenTitle: '打开文档',
