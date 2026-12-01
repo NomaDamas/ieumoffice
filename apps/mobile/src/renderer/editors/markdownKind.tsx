@@ -168,6 +168,13 @@ function startMarkdownDocument(
     host.contentChanged()
   }
 
+  /** The file holds `text`; what was typed since is unsaved, and gets a recovery copy again. */
+  const changedSince = (text: string): boolean => {
+    const changed = readMarkdown() !== text
+    if (changed) host.contentChanged()
+    return changed
+  }
+
   const saveDocumentInternal: NonNullable<EditorDocument['save']> = async (
     doc,
     forceSaveAs = false,
@@ -179,7 +186,7 @@ function startMarkdownDocument(
         const nextSession = await markdownApi.saveAsDocument(session, session.name, currentText)
         updateSessionMetadata({
           session: nextSession,
-          dirty: false,
+          dirty: changedSince(currentText),
           isUntitled: false,
         })
         showToast(tNow('savedNotice'))
@@ -193,7 +200,7 @@ function startMarkdownDocument(
     }
     try {
       await markdownApi.saveDocument(session, currentText)
-      host.markDirty(false)
+      host.markDirty(changedSince(currentText))
       showToast(tNow('savedNotice'))
       await refreshHomeData()
       return true
