@@ -129,6 +129,24 @@ describe('MobileSessionController unsaved switch guard', () => {
     expect(discarded).toEqual(['doc-a'])
   })
 
+  it('keeps a document that was changed while its recovery copy was removed', async () => {
+    let late = true
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: async () => 'save',
+      saveCurrentDocument: async () => {
+        controller.markDirty(false)
+        return true
+      },
+      discardRecovery: async () => controller.markDirty(late),
+    })
+    await controller.switchTo(async () => ({ session: makeSession({ sessionId: 's1' }) }))
+    controller.markDirty(true)
+    expect(await controller.closeActive()).toEqual({ switched: false, reason: 'save-failed' })
+    expect(controller.getActive()?.dirty).toBe(true)
+    late = false
+    expect((await controller.closeActive()).switched).toBe(true)
+  })
+
   it('aborts switch if save fails during dirty transition', async () => {
     const controller = createMobileSessionController({
       confirmUnsavedSwitch: async () => 'save',
