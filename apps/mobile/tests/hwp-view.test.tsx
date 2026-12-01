@@ -966,6 +966,12 @@ describe('studio dialogs when editing ends', () => {
     return el
   }
 
+  /** Done asks the page editor for unreported changes first, and then leaves. */
+  const pressDone = async () => {
+    act(() => byId('editor-mode-toggle')!.click())
+    await act(() => new Promise((r) => setTimeout(r, 20)))
+  }
+
   it('are cancelled, the topmost first, before anything is saved', async () => {
     const log: string[] = []
     onDone.mockImplementation(() => log.push('done'))
@@ -974,7 +980,7 @@ describe('studio dialogs when editing ends', () => {
     dialog('modal-overlay', log)
     dialog('find-dialog', log)
     dialog('compare-dialog', log)
-    act(() => byId('editor-mode-toggle')!.click())
+    await pressDone()
     expect(log).toEqual([
       'cancel modal-overlay 2',
       'cancel modal-overlay 1',
@@ -997,7 +1003,7 @@ describe('studio dialogs when editing ends', () => {
       menu.remove()
     }
     studioDoc().addEventListener('keydown', onKey, true)
-    act(() => byId('editor-mode-toggle')!.click())
+    await pressDone()
     expect(log).toEqual(['escape', 'done'])
     onDone.mockReset()
   })
@@ -1007,7 +1013,7 @@ describe('studio dialogs when editing ends', () => {
     onDone.mockImplementation(() => log.push('done'))
     await draw({ mode: 'edit' })
     add('<div class="modal-overlay"></div>')
-    act(() => byId('editor-mode-toggle')!.click())
+    await pressDone()
     expect(log).toEqual(['done'])
     onDone.mockReset()
   })

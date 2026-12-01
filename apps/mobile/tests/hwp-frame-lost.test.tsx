@@ -17,6 +17,8 @@ const studios = vi.hoisted(() => ({
   duringExport: null as (() => void) | null,
   /** What the studio does when it is given a command. */
   command: null as (() => Promise<void>) | null,
+  /** Runs while the studio is told of a save. */
+  duringSaved: null as (() => void) | null,
   /** The studio does not answer an export. */
   silent: false,
   /** What the studio answers when asked whether the document is protected. */
@@ -53,7 +55,11 @@ vi.mock('@rhwp/editor', () => ({
       exportHwp: text,
       exportHwpx: text,
       exportHwpVerify: async () => ({ pageCountBefore: 1, pageCountAfter: 1, recovered: true }),
-      notifySaved: async () => {},
+      notifySaved: async () => {
+        const run = studios.duringSaved
+        studios.duringSaved = null
+        run?.()
+      },
       destroy: () => frame.remove(),
     }
   }),
@@ -243,6 +249,7 @@ afterEach(() => {
   studios.all.length = 0
   studios.duringExport = null
   studios.command = null
+  studios.duringSaved = null
   studios.silent = false
   studios.context = null
   studios.beforeLoad = null
@@ -357,6 +364,29 @@ describe('a page editor whose frame loaded anew', () => {
     expect(it.marks.at(-1)).toBe(false)
     expect(it.toasts).toContain('savedNotice')
     await expectLost(it, ['save EDITED'])
+  })
+
+  it('that is lost while a save begins writes nothing, and stays unsaved', async () => {
+    const it = await open()
+    it.type('EDITED')
+    studios.duringSaved = () => reload({ event: false })
+    await it.run('save')
+    expect(it.marks).toEqual([true])
+    await expectLost(it, [])
+  })
+
+  it('leaves a document unsaved that was changed while it was written', async () => {
+    const it = await open()
+    it.type('FIRST')
+    const write = it.client.saveFileBytes.getMockImplementation()!
+    it.client.saveFileBytes.mockImplementationOnce(async (id, bytes) => {
+      it.type('SECOND')
+      reload()
+      return write(id, bytes)
+    })
+    await it.run('save')
+    expect(it.marks.at(-1)).toBe(true)
+    await expectLost(it, ['save FIRST'])
   })
 
   it('leaves a document unsaved whose write failed', async () => {
