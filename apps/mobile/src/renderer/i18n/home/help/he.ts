@@ -6,6 +6,7 @@ export const he = {
   homeHelpReplay: 'הצגת מדריך הפתיחה שוב',
   homeHelpReplayFailed: 'לא ניתן היה להפעיל שוב את מדריך הפתיחה. נסו שוב בעוד רגע.',
   homeHelpFeedback: 'שליחת משוב',
+  homeHelpPrivacy: 'מדיניות פרטיות',
   homeHelpWhatsNew: 'מה חדש בגרסה הזו',
 
   homeHelpOpenTitle: 'פתיחת מסמכים',

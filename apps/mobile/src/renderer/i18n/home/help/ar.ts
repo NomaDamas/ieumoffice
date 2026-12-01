@@ -6,6 +6,7 @@ export const ar = {
   homeHelpReplay: 'عرض دليل البداية مرة أخرى',
   homeHelpReplayFailed: 'تعذّر تشغيل دليل البداية مرة أخرى. حاول مجددًا بعد قليل.',
   homeHelpFeedback: 'إرسال ملاحظات',
+  homeHelpPrivacy: 'سياسة الخصوصية',
   homeHelpWhatsNew: 'الجديد في هذا الإصدار',
 
   homeHelpOpenTitle: 'فتح المستندات',

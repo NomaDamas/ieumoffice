@@ -11,6 +11,18 @@ import type { MobileClient } from '@genoffice/mobile-bridge/transport'
 export const FEEDBACK_SURVEY_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSfD_dlKfi_ZkcjBJFTH3S2nldTIoW0cMI9d_yDaEe6DwKY47A/viewform'
 
+const PRIVACY_POLICY_PATHS: Readonly<Record<string, string>> = {
+  ko: '/privacy',
+  ja: '/ja/privacy',
+  'zh-TW': '/zh-tw/privacy',
+  es: '/es/privacy',
+}
+
+/** The published privacy policy in the screen language; English where there is no translation. */
+export function privacyPolicyUrl(lang: string): string {
+  return `https://ieumoffice.com${PRIVACY_POLICY_PATHS[lang] ?? '/en/privacy'}`
+}
+
 /** The app info with every field checked (test doubles answer unknown commands with `{ ok: true }`). */
 export interface HelpAppInfo {
   /** The real app version, or null when the backend did not give one. */
@@ -78,4 +90,9 @@ export async function openFeedbackSurvey(client: MobileClient): Promise<void> {
     throw new Error('feedback survey address must be https')
   }
   await openExternalUrl(client, FEEDBACK_SURVEY_URL)
+}
+
+/** Opens the privacy policy in the system browser (both stores require the link inside the app). */
+export async function openPrivacyPolicy(client: MobileClient, lang: string): Promise<void> {
+  await openExternalUrl(client, privacyPolicyUrl(lang))
 }

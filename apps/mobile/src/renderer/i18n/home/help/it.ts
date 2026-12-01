@@ -7,6 +7,7 @@ export const it = {
   homeHelpReplayFailed:
     'Non è stato possibile riattivare la guida di benvenuto. Riprova tra un momento.',
   homeHelpFeedback: 'Invia feedback',
+  homeHelpPrivacy: 'Informativa sulla privacy',
   homeHelpWhatsNew: 'Novità di questa versione',
 
   homeHelpOpenTitle: 'Aprire i documenti',

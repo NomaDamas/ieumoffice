@@ -6,6 +6,7 @@ export const cs = {
   homeHelpReplay: 'Znovu zobrazit úvodního průvodce',
   homeHelpReplayFailed: 'Úvodního průvodce se nepodařilo znovu zapnout. Zkuste to za chvíli.',
   homeHelpFeedback: 'Odeslat zpětnou vazbu',
+  homeHelpPrivacy: 'Zásady ochrany osobních údajů',
   homeHelpWhatsNew: 'Co je nového v této verzi',
 
   homeHelpOpenTitle: 'Otevírání dokumentů',

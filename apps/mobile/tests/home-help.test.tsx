@@ -14,7 +14,11 @@ import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { homeStrings } from '../src/renderer/i18n/home'
 import { ko as koHelp } from '../src/renderer/i18n/home/help/ko'
 import { HELP_ARTICLES } from '../src/renderer/home/help/articles'
-import { FEEDBACK_SURVEY_URL, feedbackOsLabel } from '../src/renderer/home/help/feedback'
+import {
+  FEEDBACK_SURVEY_URL,
+  feedbackOsLabel,
+  privacyPolicyUrl,
+} from '../src/renderer/home/help/feedback'
 import {
   compareVersions,
   latestWhatsNewEntry,
@@ -234,6 +238,39 @@ describe('HelpSection', () => {
     await markWhatsNewSeen('0.2.0', fake.client)
     expect(fake.setAppPrefs).toHaveBeenCalledWith({ lastSeenVersion: '0.2.0' })
     expect(getHomePrefs().lastSeenVersion).toBe('0.2.0')
+  })
+})
+
+describe('privacy policy', () => {
+  it('opens exactly the policy page and nothing else', async () => {
+    const fake = fakeClient()
+    setHomeRuntime(hostFor(fake.client))
+    await render(<HelpSection onClose={() => {}} />)
+    await click(byTestId('home-help-privacy'))
+    const opened = fake.invoke.mock.calls.filter(([command]) => command === OPEN_URL)
+    expect(opened).toEqual([[OPEN_URL, { url: 'https://ieumoffice.com/privacy' }]])
+  })
+
+  it('says so when the browser does not open', async () => {
+    const fake = fakeClient()
+    const showToast = vi.fn()
+    setHomeRuntime(hostFor(fake.client, showToast))
+    fake.invoke.mockImplementation(async (command: string) => {
+      if (command === OPEN_URL) throw new Error('no browser')
+      return { version: '0.1.0', platform: 'android', osVersion: '15' }
+    })
+    await render(<HelpSection onClose={() => {}} />)
+    await click(byTestId('home-help-privacy'))
+    expect(showToast).toHaveBeenCalledWith({
+      message: koHelp.homeHelpFeedbackOpenFailed,
+      tone: 'error',
+    })
+  })
+
+  it('uses the page of the screen language, English otherwise', () => {
+    expect(privacyPolicyUrl('zh-TW')).toBe('https://ieumoffice.com/zh-tw/privacy')
+    expect(privacyPolicyUrl('de')).toBe('https://ieumoffice.com/en/privacy')
+    expect(privacyPolicyUrl('en')).toBe('https://ieumoffice.com/en/privacy')
   })
 })
 

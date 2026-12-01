@@ -5,7 +5,7 @@ import { useMobileLocale } from '../../i18n'
 import { HELP_ARTICLES, type HelpArticle } from '../../home/help/articles'
 import { FeedbackDialog } from '../../home/help/FeedbackDialog'
 import { HelpArticleSheet } from '../../home/help/HelpArticleSheet'
-import { useAppInfo } from '../../home/help/feedback'
+import { openPrivacyPolicy, useAppInfo } from '../../home/help/feedback'
 import { latestWhatsNewEntry, WHATS_NEW_ENTRIES } from '../../home/help/whatsNew'
 import { WhatsNewSheet } from '../../home/help/WhatsNewSheet'
 import { useHomeRuntime } from '../../home/homeRuntime'
@@ -18,7 +18,7 @@ export interface HelpSectionProps {
 }
 
 export function HelpSection({ onClose }: HelpSectionProps) {
-  const { t } = useMobileLocale()
+  const { t, lang } = useMobileLocale()
   const runtime = useHomeRuntime()
   const info = useAppInfo(runtime?.client ?? null)
   const [article, setArticle] = useState<HelpArticle | null>(null)
@@ -38,6 +38,15 @@ export function HelpSection({ onClose }: HelpSectionProps) {
       return
     }
     onClose()
+  }
+
+  const openPrivacy = async () => {
+    if (!runtime?.client) return
+    try {
+      await openPrivacyPolicy(runtime.client, lang)
+    } catch {
+      runtime.showToast({ message: t('homeHelpFeedbackOpenFailed'), tone: 'error' })
+    }
   }
 
   const latest = latestWhatsNewEntry(info?.version ?? null, WHATS_NEW_ENTRIES)
@@ -88,6 +97,15 @@ export function HelpSection({ onClose }: HelpSectionProps) {
             data-testid="home-help-whats-new"
           >
             <span className="home-help-row-label">{t('homeHelpWhatsNew')}</span>
+            <IconChevronRight size={18} className="mobile-chevron" />
+          </button>
+          <button
+            type="button"
+            className="mobile-menu-row-btn home-help-row"
+            onClick={() => void openPrivacy()}
+            data-testid="home-help-privacy"
+          >
+            <span className="home-help-row-label">{t('homeHelpPrivacy')}</span>
             <IconChevronRight size={18} className="mobile-chevron" />
           </button>
         </div>

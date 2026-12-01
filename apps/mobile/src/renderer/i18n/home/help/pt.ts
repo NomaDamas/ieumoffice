@@ -7,6 +7,7 @@ export const pt = {
   homeHelpReplayFailed:
     'Não foi possível reativar o guia de boas-vindas. Tente de novo daqui a pouco.',
   homeHelpFeedback: 'Enviar comentários',
+  homeHelpPrivacy: 'Política de privacidade',
   homeHelpWhatsNew: 'Novidades desta versão',
 
   homeHelpOpenTitle: 'Abrir documentos',

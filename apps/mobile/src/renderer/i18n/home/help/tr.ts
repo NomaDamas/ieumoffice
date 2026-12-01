@@ -6,6 +6,7 @@ export const tr = {
   homeHelpReplay: 'Karşılama rehberini yeniden göster',
   homeHelpReplayFailed: 'Karşılama rehberi yeniden açılamadı. Biraz sonra tekrar deneyin.',
   homeHelpFeedback: 'Geri bildirim gönder',
+  homeHelpPrivacy: 'Gizlilik politikası',
   homeHelpWhatsNew: 'Bu sürümdeki yenilikler',
 
   homeHelpOpenTitle: 'Belge açma',
