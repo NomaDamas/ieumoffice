@@ -15,7 +15,6 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react'
@@ -246,9 +245,9 @@ function GroupSheet({
         pcT={pcT}
         t={t}
         onBack={() => setPicker(null)}
-        onPick={(command, done) => {
+        onPick={(command) => {
           run(command)
-          if (done) setPicker(null)
+          setPicker(null)
         }}
       />
     )
@@ -443,11 +442,8 @@ function PickerList({
   readonly pcT: PcT
   readonly t: (key: MobileStringKey) => string
   readonly onBack: () => void
-  /** `done` is false while the arrow keys move through the choices. */
-  readonly onPick: (command: string, done: boolean) => void
+  readonly onPick: (command: string) => void
 }) {
-  // The arrow keys choose as they move; only a press or Enter closes the list.
-  const byArrow = useRef(false)
   let choices: { key: string; label: string; detail?: string; checked: boolean; command: string }[]
   if (picker === 'fontFamily') {
     const current = format?.fontFamily ?? 'Aptos'
@@ -494,18 +490,10 @@ function PickerList({
         </Button>
         <span className="m-sheets-tb-back-title">{title}</span>
       </div>
-      <div
-        className="m-sheets-tb-choices"
-        data-picker={picker}
-        onKeyDownCapture={(event: KeyboardEvent) => {
-          byArrow.current = event.key.startsWith('Arrow')
-        }}
-        onClickCapture={() => {
-          byArrow.current = false
-        }}
-      >
+      <div className="m-sheets-tb-choices" data-picker={picker}>
         <ChoiceGroup
           label={title}
+          activation="manual"
           value={choices.find((choice) => choice.checked)?.key ?? null}
           options={choices.map((choice): ChoiceOption<string> => ({
             value: choice.key,
@@ -522,7 +510,7 @@ function PickerList({
           }))}
           onChange={(key) => {
             const choice = choices.find((candidate) => candidate.key === key)
-            if (choice) onPick(choice.command, !byArrow.current)
+            if (choice) onPick(choice.command)
           }}
         />
       </div>
