@@ -12,28 +12,30 @@ export interface DocumentLease {
 /**
  * The client of one opened document. A Save As under way is in `running` until it ends: another
  * document that opened meanwhile would lose its place on the native side. One asked for after the
- * document was left does not begin.
+ * document was left does not begin, and one that ends after it has no result.
  */
 export function documentClient(
   client: MobileClient,
   lease: DocumentLease,
   running: Set<Promise<unknown>>,
 ): MobileClient {
-  const saveAs = <T>(run: () => Promise<T>): Promise<T> => {
-    if (lease.ended) {
-      return Promise.reject(
-        new MobileCommandError({
-          code: 'USER_CANCELLED',
-          messageKey: 'mobile.save.closed',
-          detail: 'the document was closed',
-        }),
-      )
-    }
+  const checkOpen = () => {
+    if (!lease.ended) return
+    throw new MobileCommandError({
+      code: 'USER_CANCELLED',
+      messageKey: 'mobile.save.closed',
+      detail: 'the document was closed',
+    })
+  }
+  const saveAs = async <T>(run: () => Promise<T>): Promise<T> => {
+    checkOpen()
     const work = run()
     running.add(work)
     const done = () => void running.delete(work)
     work.then(done, done)
-    return work
+    const result = await work
+    checkOpen()
+    return result
   }
   const { transport } = client
   return {

@@ -80,6 +80,8 @@ export class MobileSessionController {
     if (choice === 'cancel') return 'cancelled'
     if (choice === 'save') {
       const saved = await this.hooks.saveCurrentDocument(this.current)
+      // as above: it may have been left while its save did not end
+      if (this.opening !== opening) return 'cancelled'
       if (!saved) return 'save-failed'
       // changed while it was written: that is not in the file
       if (this.current?.dirty) return 'save-failed'

@@ -44,6 +44,14 @@ describe.each(['the text and page editors', 'the spreadsheet editor'] as const)(
       expect(app.running.size).toBe(0)
     })
 
+    it('has no result for a document that was left meanwhile', async () => {
+      const app = setUp()
+      const saving = app.ways[who]()
+      app.lease.ended = true
+      app.ends[0]()
+      await expect(saving).rejects.toMatchObject({ code: 'USER_CANCELLED' })
+    })
+
     it('does not begin for a document that was left', async () => {
       const app = setUp()
       app.lease.ended = true

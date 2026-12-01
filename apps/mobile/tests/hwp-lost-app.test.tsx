@@ -36,7 +36,7 @@ vi.mock('../src/renderer/editors/rhwpEngine', () => ({
   releaseRhwpEngine: () => {},
 }))
 
-import { MobileApp } from '../src/renderer/App'
+import { MobileApp, SAVE_AS_WAIT_MS, SAVE_RESULT_MS } from '../src/renderer/App'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const b64 = (text: string) => btoa(text)
@@ -508,6 +508,117 @@ describe('the result of a save that ends after another document was opened', () 
     expect(byId('editor-header')!.textContent).toContain('other.hwpx')
     await type('EDITED OTHER')
     await expectOther(device)
+  })
+
+  describe('when the file picker of Save As does not answer', () => {
+    beforeEach(() => {
+      const real = window.setTimeout
+      vi.spyOn(window, 'setTimeout').mockImplementation(((run: () => void, ms?: number) =>
+        real(run, ms === SAVE_AS_WAIT_MS || ms === SAVE_RESULT_MS ? 1 : ms)) as never)
+    })
+    const homeAgain = async (changed: boolean) => {
+      await press('editor-back-btn')
+      expect(asking() !== null).toBe(changed)
+      if (changed) await discardChanges()
+      expect(byId('editor-header')).toBeNull()
+    }
+
+    it.each([false, true])(
+      'can be left, and is not put on another one (changed: %s)',
+      async (changed) => {
+        const device = await start()
+        await openFile()
+        if (changed) await type('EDITED')
+        const go = hold(device, commands.saveAs)
+        await saveAs()
+        await homeAgain(changed)
+        await openOther()
+        await type('EDITED OTHER')
+        await go()
+        await expectOther(device)
+        expect(device.active).toBe('session2')
+        expect(device.pending).toBeNull()
+      },
+    )
+
+    it('is asked about as any unsaved one, and stays when that is cancelled', async () => {
+      const device = await start()
+      await openFile()
+      await type('EDITED')
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      await press('editor-back-btn')
+      const cancel = [...asking()!.querySelectorAll('button')].find((button) =>
+        /cancel/i.test(button.textContent ?? ''),
+      )
+      await act(async () => cancel!.click())
+      await settle()
+      expect(last().holds).toBe('EDITED')
+      expect(byId('editor-save-btn')!.getAttribute('data-state')).not.toBe('saved')
+      await go()
+      // the late answer is its own
+      expect(byId('editor-header')!.textContent).toContain('copy.hwpx')
+      expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('saved')
+    })
+
+    it('leaves nothing on the device when its answer comes to the home', async () => {
+      const device = await start()
+      await openFile()
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      await homeAgain(false)
+      await go()
+      expect(byId('editor-header')).toBeNull()
+      expect(device.active).toBeNull()
+      await openOther()
+      await type('EDITED OTHER')
+      await expectOther(device)
+    })
+
+    it('lets a document that arrives open', async () => {
+      const device = await start()
+      await openFile()
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      device.incoming = true
+      act(() => void window.dispatchEvent(new Event('ieum:incoming-document')))
+      await settle()
+      expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+      await type('EDITED OTHER')
+      await go()
+      await expectOther(device)
+    })
+
+    it('lets a lost document be left', async () => {
+      const device = await start()
+      await openFile()
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      await lose()
+      await press('editor-back-btn')
+      expect(byId('editor-header')).toBeNull()
+      await openOther()
+      await type('EDITED OTHER')
+      await go()
+      await expectOther(device)
+    })
+
+    it('keeps the copy of the same file opened again', async () => {
+      const device = await start()
+      await openFile()
+      await type('EDITED')
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      await homeAgain(true)
+      await openFile()
+      await type('EDITED AGAIN')
+      await copyNow()
+      expect(device.copies.get('key')).toBe('EDITED AGAIN')
+      // the native side deletes it when the late one ends
+      device.copies.delete('key')
+      await go()
+      expect(device.copies.get('key')).toBe('EDITED AGAIN')
+    })
   })
 
   it('is no Save As any more when the document was left before it began', async () => {

@@ -50,7 +50,23 @@ function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
 }
 
 /** How long the end of a save is waited for after its file was written. */
-const SAVE_RESULT_MS = 2000
+export const SAVE_RESULT_MS = 2000
+/**
+ * How long leaving a document waits for its Save As. The system's file picker may never answer: on
+ * iOS one that cannot be presented says nothing, on Android one that another request came after.
+ */
+export const SAVE_AS_WAIT_MS = 10_000
+
+/** Whether `work` ended within `ms`. */
+const endsWithin = (work: Promise<unknown>, ms: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms)
+    const done = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    work.then(done, done)
+  })
 const RECOVERY_IDLE_MS = 2000
 const RECOVERY_PERIODIC_MS = 30000
 
@@ -201,6 +217,9 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   const savesRef = useRef(new Set<Promise<unknown>>())
   const savesAsRef = useRef(new Set<Promise<unknown>>())
+  /** Of those, what was waited for in vain. */
+  const gaveUpRef = useRef(new WeakSet<Promise<unknown>>())
+  const writeRecoveryRef = useRef<() => Promise<void>>(async () => {})
   const saveDocumentInternal = useCallback(
     async (doc: ActiveDocState, forceSaveAs = false): Promise<boolean> => {
       // a kind without saving does not save
@@ -266,18 +285,48 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
    * would put the new file in the place of the document that opened meanwhile.
    */
   const settleWrites = useCallback(async () => {
-    const doc = openedDocRef.current?.doc
-    if (doc?.lost?.()) await doc.settled?.()
-    if (savesAsRef.current.size > 0) showToast(translateMobile(langRef.current, 'saveStateSaving'))
-    while (savesAsRef.current.size > 0) {
-      await Promise.allSettled([...savesAsRef.current])
+    const awaited = () => [...savesAsRef.current].filter((work) => !gaveUpRef.current.has(work))
+    if (awaited().length > 0) showToast(translateMobile(langRef.current, 'saveStateSaving'))
+    for (let works = awaited(); works.length > 0; works = awaited()) {
+      if (!(await endsWithin(Promise.allSettled(works), SAVE_AS_WAIT_MS))) {
+        for (const work of works) gaveUpRef.current.add(work)
+        continue
+      }
       // and its editor has taken the result over, unless that does not come
-      await Promise.race([
-        Promise.allSettled([...savesRef.current]),
-        new Promise((resolve) => setTimeout(resolve, SAVE_RESULT_MS)),
-      ])
+      await endsWithin(Promise.allSettled([...savesRef.current]), SAVE_RESULT_MS)
     }
+    const doc = openedDocRef.current?.doc
+    if (!doc?.lost?.()) return
+    const settled = Promise.resolve(doc.settled?.())
+    if (savesAsRef.current.size > 0) await endsWithin(settled, SAVE_RESULT_MS)
+    else await settled
   }, [showToast])
+
+  /**
+   * Once no Save As is under way. A late one still takes the active place on the native side; until
+   * then the document that was left stays in it, and the one that is open in the other place.
+   */
+  const afterSavesAs = useCallback(
+    (run: () => void) => {
+      const late = [...savesAsRef.current]
+      if (late.length === 0) {
+        run()
+        return
+      }
+      void Promise.allSettled(late).then((results) => {
+        run()
+        const open = sessionControllerRef.current?.getActive()?.session.sessionId
+        for (const result of results) {
+          const saved = result.status === 'fulfilled' ? (result.value as MobileDocSession) : null
+          if (!saved?.sessionId || saved.sessionId === open) continue
+          void discardMobileSession(client, saved.sessionId).catch(() => {})
+        }
+        // it deleted the copy of its document, which may be open again
+        void writeRecoveryRef.current()
+      })
+    },
+    [client],
+  )
 
   const sessionControllerRef = useRef<ReturnType<typeof createMobileSessionController> | null>(null)
   if (!sessionControllerRef.current) {
@@ -428,9 +477,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         discardStaged()
         return false
       }
-      void commitMobileSession(client, session.sessionId).catch(() => {})
-      openedDocRef.current?.doc.dispose?.()
       const seq = openSeqRef.current
+      afterSavesAs(() => {
+        const now = controller.getActive()
+        if (openSeqRef.current !== seq || !now) return
+        void commitMobileSession(client, now.session.sessionId).catch(() => {})
+      })
+      openedDocRef.current?.doc.dispose?.()
       const next: OpenedDocument = {
         kind,
         doc: opened.start(editorHostOf(seq, docClient)),
@@ -450,7 +503,15 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       await refreshHomeData()
       return true
     },
-    [client, editorHostOf, knowSession, notifyNotOpenable, refreshHomeData, settleWrites],
+    [
+      afterSavesAs,
+      client,
+      editorHostOf,
+      knowSession,
+      notifyNotOpenable,
+      refreshHomeData,
+      settleWrites,
+    ],
   )
   openLoadedSessionRef.current = openLoadedSession
 
@@ -496,6 +557,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       await opened.doc.writeRecovery?.(now)
     })
   }, [copyForRecovery])
+  writeRecoveryRef.current = writeRecoveryNow
 
   useEffect(() => {
     if (!activeDoc?.dirty) return
@@ -667,7 +729,9 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const outcome = await sessionControllerRef.current!.closeActive(stillOpen)
       if (outcome.switched) {
         if (closingSessionId) {
-          void discardMobileSession(client, closingSessionId).catch(() => {})
+          afterSavesAs(() => {
+            void discardMobileSession(client, closingSessionId).catch(() => {})
+          })
         }
         if (openedDocRef.current) openedDocRef.current.lease.ended = true
         openedDocRef.current?.doc.dispose?.()
@@ -683,7 +747,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         }
       }
     },
-    [client, openSettingsTab, refreshHomeData, settleWrites],
+    [afterSavesAs, client, openSettingsTab, refreshHomeData, settleWrites],
   )
 
   reopenLostRef.current = async () => {

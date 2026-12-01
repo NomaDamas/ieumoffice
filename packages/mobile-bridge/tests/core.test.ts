@@ -411,3 +411,32 @@ describe('AI projection, selectAiProvider, aiSendGate, and stream transport', ()
     expect(cancelledIds).toEqual([])
   })
 })
+
+describe('a save on the way out that ends late', () => {
+  it('lets nothing go when another document was opened meanwhile', async () => {
+    let end = (_saved: boolean) => {}
+    const dropped: string[] = []
+    let choice: 'save' | 'discard' = 'save'
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: async () => choice,
+      saveCurrentDocument: () =>
+        new Promise((resolve) => {
+          end = resolve
+        }),
+      discardRecovery: async (docKey) => void dropped.push(docKey),
+    })
+    const named = (name: string) => ({
+      session: { ...makeSession(), sessionId: name, docKey: name },
+    })
+    await controller.switchTo(async () => named('one'))
+    controller.markDirty(true)
+    const leaving = controller.switchTo(async () => named('late'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    choice = 'discard'
+    await controller.switchTo(async () => named('two'))
+    end(true)
+    expect(await leaving).toEqual({ switched: false, reason: 'cancelled' })
+    expect(controller.getActive()!.session.sessionId).toBe('two')
+    expect(dropped).toEqual(['one'])
+  })
+})
