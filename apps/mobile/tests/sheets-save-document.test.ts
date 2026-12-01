@@ -150,7 +150,7 @@ async function harness(
   const grid = {
     runtime: {},
     lazyWorkbookRef,
-    edits: createEditHold(async () => {}),
+    edits: createEditHold(async () => true),
     async load(next: WorkbookFile) {
       lazyWorkbookRef.current = { ...lazyWorkbookRef.current, file: next }
     },

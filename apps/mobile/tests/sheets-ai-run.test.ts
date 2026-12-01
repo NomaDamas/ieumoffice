@@ -119,7 +119,7 @@ function boot() {
   const grid = {
     runtime,
     lazyWorkbookRef,
-    edits: createEditHold(async () => {}),
+    edits: createEditHold(async () => true),
   } as unknown as MobileGrid
   return { univer, runtime, state, lazyWorkbookRef, recorded, sheet, grid }
 }

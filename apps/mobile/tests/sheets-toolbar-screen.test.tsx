@@ -45,7 +45,7 @@ function gridOf(phone: ReturnType<typeof boot> | null): SheetsGridAccess {
     element: document.createElement('div'),
     runtime: phone.runtime,
     lazyWorkbookRef: phone.lazyWorkbookRef,
-    edits: createEditHold(async () => {}),
+    edits: createEditHold(async () => true),
   } as unknown as MobileGrid
   return { grid, handle: null }
 }
