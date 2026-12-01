@@ -57,29 +57,8 @@
   visibility: hidden;
 }
 
-.m-docx-thumbs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
-  gap: var(--m-space-3);
-}
-
-.m-docx-thumb {
-  display: grid;
-  gap: var(--m-space-1);
-  padding: var(--m-space-1);
-  color: var(--text-primary);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-control);
-  text-align: center;
-}
-
-.m-docx-thumb[aria-current='page'] {
-  border-color: var(--m-accent);
-}
-
 .m-docx-thumb-page {
-  min-width: 0;
+  width: 100%;
   aspect-ratio: 0.72;
   overflow: hidden;
   background: var(--surface-subtle);

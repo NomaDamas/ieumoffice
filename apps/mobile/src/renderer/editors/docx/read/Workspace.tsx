@@ -9,7 +9,7 @@ import {
   type CSSProperties,
 } from 'react'
 import { Sheet } from '../../../components/Sheet'
-import { FloatingSurface, iconPx } from '../../../ds'
+import { Button, DocSkeleton, FloatingSurface, iconPx, useFloatingReporter } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
@@ -31,6 +31,19 @@ import { docxViewLayout, rememberDocxViewLayout } from '../page/layout'
 import './flow.css'
 
 const PageView = lazy(() => import('../page/PageView'))
+
+function FindHighlight({ matches, current }: { matches: Range[]; current: number }) {
+  const floating = useFloatingReporter()
+  useEffect(() => {
+    const match = matches[current]
+    if (!match) return
+    paintFindHighlights(window, matches, current)
+    floating.programScroll()
+    match.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+    return () => clearFindHighlights(window)
+  }, [matches, current, floating])
+  return null
+}
 
 interface Props extends EditorWorkspaceProps {
   docKey: string
@@ -212,13 +225,6 @@ export default function Workspace({
     setCurrent(0)
   }, [query, find, flowReady, editor])
 
-  useEffect(() => {
-    if (!find || !matches.length) return
-    paintFindHighlights(window, matches, current)
-    matches[current]?.startContainer.parentElement?.scrollIntoView({ block: 'center' })
-    return () => clearFindHighlights(window)
-  }, [matches, current, find])
-
   return (
     <EditorShell
       {...frame}
@@ -275,20 +281,14 @@ export default function Workspace({
       }
       onFitToWidth={() => (showingPages ? pageView.current?.fitToWidth() : setZoom(1.2))}
     >
-      <div className="m-docx-workspace" data-testid="docx-workspace">
-        {!loaded && (
-          <p className="m-docx-message" role="status">
-            {t('checkRunning')}
-          </p>
-        )}
+      <div
+        className="m-docx-workspace"
+        data-testid="docx-workspace"
+        style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
+      >
+        {!loaded && <DocSkeleton active label={t('checkRunning')} />}
         {showingPages && parsed && (
-          <Suspense
-            fallback={
-              <p className="m-docx-message" role="status">
-                {t('checkRunning')}
-              </p>
-            }
-          >
+          <Suspense fallback={<DocSkeleton active label={t('checkRunning')} />}>
             <PageView
               ref={pageView}
               parsed={parsed}
@@ -306,7 +306,6 @@ export default function Workspace({
             data-testid="docx-read-view"
             ref={flow}
             hidden={showingPages}
-            style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
           />
         )}
         <FloatingSurface
@@ -325,6 +324,7 @@ export default function Workspace({
         initialDetent="auto"
         testId="docx-find-sheet"
       >
+        <FindHighlight matches={matches} current={current} />
         <div className="m-docx-find">
           <input
             type="search"
@@ -340,22 +340,18 @@ export default function Workspace({
                 ? t('webFindNoMatch')
                 : ''}
           </output>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          <Button
             disabled={!matches.length}
             onClick={() => setCurrent((value) => (value + matches.length - 1) % matches.length)}
           >
             {t('webFindPrev')}
-          </button>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          </Button>
+          <Button
             disabled={!matches.length}
             onClick={() => setCurrent((value) => (value + 1) % matches.length)}
           >
             {t('webFindNext')}
-          </button>
+          </Button>
         </div>
       </Sheet>
     </EditorShell>

@@ -90,3 +90,13 @@
   align-items: center;
   gap: var(--m-space-2);
 }
+
+.m-docx-workspace .ds-doc-skeleton {
+  max-height: 100%;
+  min-height: 0;
+}
+
+.m-docx-workspace .ds-doc-skeleton-page {
+  min-height: 0;
+  overflow: hidden;
+}

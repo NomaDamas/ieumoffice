@@ -21,10 +21,12 @@ export function clampPageScale(scale: number, fit: number): number {
 export function closestPageIndex(
   tops: readonly number[],
   scrollTop: number,
-  maxScroll = Infinity,
+  maxScroll: number,
+  viewportHeight: number,
 ): number {
+  if (scrollTop <= 0) return 0
   if (tops.length > 1 && maxScroll > 0 && scrollTop >= maxScroll - 1) return tops.length - 1
-  const anchor = scrollTop + 18
+  const anchor = scrollTop + viewportHeight / 3
   let lo = 0
   let hi = tops.length
   while (lo < hi) {
