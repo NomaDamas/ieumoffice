@@ -65,7 +65,7 @@ export interface MobileAppProps {
 }
 
 export function MobileApp({ client: injectedClient }: MobileAppProps) {
-  const client = useMemo(
+  const { client, copy: copyForRecovery } = useMemo(
     () => orderRecovery(injectedClient ?? createMobileClient(createTauriMobileTransport())),
     [injectedClient],
   )
@@ -439,9 +439,16 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const writeRecoveryNow = useCallback(async () => {
     const doc = activeDocRef.current
     if (!doc || !doc.dirty || doc.encrypted || doc.distribution) return
+    const opened = openedDocRef.current
     // a kind without a recovery copy writes none
-    await openedDocRef.current?.doc.writeRecovery?.(doc)
-  }, [])
+    if (!opened?.doc.writeRecovery) return
+    await copyForRecovery(opened.seq, doc.session.docKey, async () => {
+      const now = activeDocRef.current
+      // still the document, and still changed, when it is made once more
+      if (openedDocRef.current !== opened || !now?.dirty) return
+      await opened.doc.writeRecovery?.(now)
+    })
+  }, [copyForRecovery])
 
   useEffect(() => {
     if (!activeDoc?.dirty) return
