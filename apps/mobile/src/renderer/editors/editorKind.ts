@@ -77,7 +77,7 @@ export type EditorPdfExportResult =
     }
 
 /** One opened document. Lives in App for as long as the document is active,
- *  also while its Workspace is not mounted (e.g. on the settings screen). */
+ *  also while its Workspace is not mounted. */
 export interface EditorDocument {
   save?(doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean>
   share(doc: ActiveDocState): Promise<void>

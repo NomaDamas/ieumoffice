@@ -130,6 +130,7 @@ async function open(
     ephemeral: false,
   }
   const files: string[] = []
+  const recovered: string[] = []
   let nextSession: Partial<MobileDocSession> = {}
   /** Runs while the app writes, before the file has the bytes. */
   let whileWriting: (() => void) | null = null
@@ -153,7 +154,10 @@ async function open(
       return { ...session, ...nextSession, writable: true }
     },
     shareFile: async () => ({ ok: true }),
-    recoveryWrite: async () => ({ ok: true }),
+    recoveryWrite: async (entry: { bytesBase64: string }) => {
+      recovered.push(atob(entry.bytesBase64))
+      return { ok: true }
+    },
     recoveryDiscard: async () => ({ ok: true }),
   } as unknown as MobileClient
   const opened = await hwpEditorKind.open({
@@ -244,6 +248,7 @@ async function open(
   }
   return {
     files,
+    recovered,
     saves,
     calls,
     doc,
@@ -682,5 +687,22 @@ describe('HWP documents of other kinds', () => {
     await app.save()
     expect(app.files.at(-1)).toBe('THREE')
     expect(app.isDirty()).toBe(false)
+  })
+})
+
+describe('a page editor that is gone', () => {
+  it.each(['hwp', 'hwpx'] as const)('is not replaced by older bytes (%s)', async (format) => {
+    const app = await open({ format })
+    type('TYPED')
+    await poll()
+    await act(async () => app.doc.writeRecovery!(app.state()))
+    expect(app.recovered).toEqual(['TYPED'])
+    act(() => root.unmount())
+    await act(async () => app.doc.writeRecovery!(app.state()))
+    expect(app.recovered).toEqual(['TYPED'])
+    await app.save()
+    expect(app.saves).toEqual([false])
+    expect(app.files).toEqual([])
+    expect(app.isDirty()).toBe(true)
   })
 })
