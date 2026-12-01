@@ -69,7 +69,11 @@ export interface MobileAppProps {
 }
 
 export function MobileApp({ client: injectedClient }: MobileAppProps) {
-  const { client, copy: copyForRecovery } = useMemo(
+  const {
+    client,
+    copy: copyForRecovery,
+    know: knowSession,
+  } = useMemo(
     () => orderRecovery(injectedClient ?? createMobileClient(createTauriMobileTransport())),
     [injectedClient],
   )
@@ -327,6 +331,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         if (openSeqRef.current === opening) sessionControllerRef.current?.markDirty(dirty)
       },
       updateSession: (meta) => {
+        knowSession(meta.session)
         if (openSeqRef.current === opening)
           sessionControllerRef.current?.updateSessionMetadata(meta)
       },
@@ -345,7 +350,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       translate: (key, params) => translateMobile(langRef.current, key, params),
       windowClass: () => windowClassRef.current,
     }),
-    [refreshHomeData, showToast],
+    [knowSession, refreshHomeData, showToast],
   )
 
   const openLoadedSession = useCallback(
@@ -362,6 +367,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const gone = () =>
         options?.replaces !== undefined &&
         (openSeqRef.current !== options.replaces || !openedDocRef.current)
+      knowSession(session)
       const controller = sessionControllerRef.current!
       const discardStaged = () => {
         // a lost document is opened again in its own session, which it keeps when that fails
@@ -444,7 +450,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       await refreshHomeData()
       return true
     },
-    [client, editorHostOf, notifyNotOpenable, refreshHomeData, settleWrites],
+    [client, editorHostOf, knowSession, notifyNotOpenable, refreshHomeData, settleWrites],
   )
   openLoadedSessionRef.current = openLoadedSession
 
