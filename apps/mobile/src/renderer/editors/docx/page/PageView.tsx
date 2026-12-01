@@ -11,7 +11,14 @@ import type { Lang } from '@genoffice/i18n'
 import { PaginationPreview } from '../../../../../../docs/src/renderer/components/PaginationPreview'
 import { HomePageGridIcon } from '../../../components/icons/home'
 import { Sheet } from '../../../components/Sheet'
-import { fitsWidth, iconPx, PageIndicator, useFloatingReporter } from '../../../ds'
+import {
+  fitsWidth,
+  iconPx,
+  PageIndicator,
+  PageThumbGrid,
+  DocSkeleton,
+  useFloatingReporter,
+} from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { DocxParsed } from '../contract'
 import { parseDocxOffThread } from '../read/parseOffThread'
@@ -145,7 +152,12 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
       oy: number
     } | null = null
     const currentPage = () =>
-      closestPageIndex(tops, scroll.scrollTop, scroll.scrollHeight - scroll.clientHeight)
+      closestPageIndex(
+        tops,
+        scroll.scrollTop,
+        scroll.scrollHeight - scroll.clientHeight,
+        scroll.clientHeight,
+      )
     const updateCurrent = () => {
       if (frame) return
       frame = requestAnimationFrame(() => {
@@ -274,10 +286,12 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
             onPress={() => setThumbs(true)}
             testId="docx-page-number"
           />
-        ) : (
-          <p className="m-docx-message" role={failure ? 'alert' : 'status'}>
-            {t(failure ? 'docxReadPageUnavailable' : 'checkRunning')}
+        ) : failure ? (
+          <p className="m-docx-message" role="alert">
+            {t('docxReadPageUnavailable')}
           </p>
+        ) : (
+          <DocSkeleton active label={t('checkRunning')} />
         )}
       </div>
       <Sheet
@@ -287,21 +301,16 @@ export default forwardRef<DocxPageHandle, Props>(function DocxPageView(
         closeLabel={t('cancel')}
         testId="docx-page-thumbnails"
       >
-        <div className="m-docx-thumbs">
-          {sheets.map((sheet, index) => (
-            <button
-              type="button"
-              key={index}
-              aria-current={index === active ? 'page' : undefined}
-              className="m-docx-thumb"
-              onClick={() => go(index)}
-              aria-label={t('pdfViewPageLabel', { page: index + 1 })}
-            >
-              <Thumbnail source={sheet} />
-              <span>{index + 1}</span>
-            </button>
-          ))}
-        </div>
+        <PageThumbGrid
+          count={sheets.length}
+          current={active}
+          currentValue="page"
+          onPick={go}
+          aspectRatio="0.72"
+          renderThumb={(index) => <Thumbnail source={sheets[index]!} />}
+          caption={(index) => index + 1}
+          cellLabel={(index) => t('pdfViewPageLabel', { page: index + 1 })}
+        />
       </Sheet>
     </>
   )
