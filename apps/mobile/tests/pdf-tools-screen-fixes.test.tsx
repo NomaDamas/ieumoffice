@@ -239,7 +239,7 @@ describe('options sheet', () => {
     await click(button(en('pdfToolsNext')))
     const sheet = document.body.querySelector('[data-testid="pdf-tools-options-sheet"]')!
     expect(sheet).not.toBeNull()
-    const actions = sheet.querySelector('.pdf-tools-sheet-actions')
+    const actions = sheet.querySelector('.ds-sticky-actions')
     expect(actions?.textContent).toContain(en('pdfToolsStart'))
 
     made.at(-1)!.setRunOutcome({ ok: false, reason: 'wrong-password' })

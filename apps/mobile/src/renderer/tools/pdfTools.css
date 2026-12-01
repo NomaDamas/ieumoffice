@@ -20,7 +20,7 @@
     background: var(--bg-hover-subtle);
   }
 
-  .pdf-tools-card:not(:disabled):hover {
+  .pdf-tools-cards button:not(:disabled):hover {
     background: var(--bg-hover-subtle);
   }
 }
@@ -54,48 +54,11 @@
   gap: var(--m-space-2);
 }
 
-.pdf-tools-card {
+.pdf-tools-cards .ds-list-row {
   width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--m-space-3);
-  min-height: var(--m-list-item-h);
-  padding: var(--m-space-3) var(--m-space-4);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--m-radius-card);
-  background: var(--surface);
-  color: var(--text-primary);
-  text-align: start;
-  cursor: pointer;
-}
-
-.pdf-tools-card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--m-icon-btn);
-  height: var(--m-icon-btn);
-  flex-shrink: 0;
-  color: var(--m-accent);
-}
-
-.pdf-tools-card-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-space-half);
-  min-width: 0;
-}
-
-.pdf-tools-card-name {
-  font-size: var(--m-text-body);
-  font-weight: 600;
-  line-height: var(--m-line-tight);
-}
-
-.pdf-tools-card-desc {
-  font-size: var(--m-text-body-s);
-  line-height: var(--m-line-body);
-  color: var(--text-secondary);
 }
 
 /* ── Full-screen layer ─────────────────────────────────────────────────── */
@@ -107,6 +70,15 @@
   display: flex;
   flex-direction: column;
   background: var(--bg-content);
+}
+
+.pdf-tools-flow .ds-sticky-actions {
+  justify-content: flex-end;
+}
+
+.pdf-tools-flow-body > * {
+  max-width: var(--m-content-max);
+  margin-inline: auto;
 }
 
 .pdf-tools-flow-body {
@@ -214,17 +186,6 @@
   gap: var(--m-space-2);
 }
 
-/* A neutral note (nothing went wrong): no blank pages found */
-.pdf-tools-notice {
-  margin: 0;
-  padding: var(--m-space-3);
-  border-radius: var(--m-radius-control);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text-primary);
-  font-size: var(--m-text-body-s);
-}
-
 /* ── Options sheet ─────────────────────────────────────────────────────── */
 
 /* The sheet's own scroll area must not move the form when an error appears
@@ -232,18 +193,6 @@
 .pdf-tools-options {
   position: relative;
   overflow-anchor: none;
-}
-
-/* [Start] stays reachable on long forms at the medium stop: the row sticks to
-   the bottom of the sheet's scroll area on the sheet's own surface colour.
-   The sheet surface already keeps the safe area below its scroll area. */
-.pdf-tools-sheet-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  padding-block: var(--m-space-3);
-  border-top: 1px solid var(--border-subtle);
-  background: var(--m-surface-raised);
 }
 
 /* A focused field is scrolled into view with its label above it and clear of
@@ -266,47 +215,6 @@
   margin: 0;
   font-size: var(--m-text-body);
   color: var(--text-primary);
-}
-
-.pdf-tools-progress {
-  position: relative;
-  height: var(--m-space-1);
-  border-radius: var(--m-radius-full);
-  background: var(--surface-subtle);
-  overflow: hidden;
-}
-
-.pdf-tools-progress-fill {
-  height: 100%;
-  width: 0;
-  border-radius: inherit;
-  background: var(--m-accent);
-  transition: width var(--m-motion-standard) var(--m-ease-standard);
-}
-
-.pdf-tools-progress[data-indeterminate] .pdf-tools-progress-fill {
-  width: 40%;
-  animation: pdf-tools-progress-move calc(var(--m-motion-standard) * 6) var(--m-ease-standard)
-    infinite;
-}
-
-@keyframes pdf-tools-progress-move {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pdf-tools-progress[data-indeterminate] .pdf-tools-progress-fill {
-    animation: none;
-  }
-
-  .pdf-tools-progress-fill {
-    transition: none;
-  }
 }
 
 /* ── Results and blank pages ──────────────────────────────────────────── */

@@ -5,6 +5,7 @@
  * as errors (ProblemNote); [Start] stays in a row stuck to the bottom of the
  * sheet's scroll area, so a long form never hides it below the fold.
  */
+import { Button, StickyActions } from '../../ds'
 import type { ReactNode } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
@@ -74,11 +75,11 @@ export function OptionsSheet({
             {t(notice)}
           </ProblemNote>
         )}
-        <div className="pdf-tools-step-actions pdf-tools-sheet-actions">
-          <button type="button" className="mobile-touch-btn mobile-btn-primary" onClick={onStart}>
+        <StickyActions>
+          <Button variant="primary" onClick={onStart}>
             {t(finding ? 'pdfToolsFindBlank' : 'pdfToolsStart')}
-          </button>
-        </div>
+          </Button>
+        </StickyActions>
       </div>
     </Sheet>
   )
