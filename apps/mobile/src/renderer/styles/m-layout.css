@@ -106,24 +106,6 @@
   cursor: pointer;
 }
 
-.mobile-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--m-space-1);
-  min-height: 0;
-  height: var(--m-icon-btn);
-  min-width: var(--m-hit);
-  padding: 0 var(--m-space-3);
-  border-radius: var(--m-radius-full);
-  border: 1px solid transparent;
-  font-size: var(--m-text-body-s);
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
 .mobile-btn-primary {
   background: var(--m-primary);
   color: var(--m-on-primary);

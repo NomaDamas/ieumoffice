@@ -129,12 +129,6 @@
   gap: var(--m-space-3);
 }
 
-.mobile-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--m-hit) * 2.5), 1fr));
-  gap: var(--m-space-2);
-}
-
 .mobile-choice-btn {
   min-height: var(--m-control-h);
   padding: var(--m-space-2) var(--m-space-3);
