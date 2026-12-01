@@ -2247,7 +2247,7 @@ const sameProp = (key, value, shown) =>
 /**
  * 표/셀 속성 opened on a cell block writes its cell tab into every selected cell, as Hangul
  * does; the studio wrote only the cell the caret is in. The other cells take what the user
- * changed from what the dialog showed (and the size when its box is ticked), so
+ * changed from what the dialog showed (and the height when the size box is ticked), so
  * what differs from cell to cell and was left alone stays. Called from the dialog's apply, in
  * the same undo step (studio-hancom-cell-props-block).
  */
@@ -2264,12 +2264,55 @@ export function hancomBlockCellProps(dialog, props) {
   const shown = dialog.cellProps ?? {}
   const changed = {}
   for (const [key, value] of Object.entries(props)) {
+    // the caret cell's width, left as it was, is not a width for the block's other columns
+    if (key === 'width' && roundedFrom(value, shown.width)) continue
     if (CELL_PROPS_ALWAYS.includes(key) || !sameProp(key, value, shown[key])) changed[key] = value
   }
   if (Object.keys(changed).length === 0) return
   for (const cellIdx of block.cellIndices) {
-    if (cellIdx !== dialog.cellIdx)
-      dialog.wasm.setCellProperties(at.sec, at.ppi, at.ci, cellIdx, changed)
+    if (cellIdx === dialog.cellIdx) continue
+    const props = { ...changed }
+    // a size this cell already has, read back from the dialog's rounded mm, is not a new size
+    if (CELL_PROPS_ALWAYS.some((key) => key in props)) {
+      const own = dialog.wasm.getCellProperties?.(at.sec, at.ppi, at.ci, cellIdx) ?? {}
+      for (const key of CELL_PROPS_ALWAYS) if (roundedFrom(props[key], own[key])) delete props[key]
+    }
+    if (Object.keys(props).length > 0)
+      dialog.wasm.setCellProperties(at.sec, at.ppi, at.ci, cellIdx, props)
+  }
+}
+
+/** The lengths 표/셀 속성 shows in mm to one place and reads back whether or not they were touched. */
+const DIALOG_LENGTHS = [
+  ...CELL_PROPS_ALWAYS,
+  ...CELL_PADDINGS,
+  'cellSpacing',
+  'outerLeft',
+  'outerRight',
+  'outerTop',
+  'outerBottom',
+  'vertOffset',
+  'horzOffset',
+  'captionSpacing',
+  'captionWidth',
+]
+
+const roundedFrom = (value, own) =>
+  typeof value === 'number' && typeof own === 'number' && value === throughMm(own)
+
+/**
+ * Takes out of `props` the lengths the user left as they were: the dialog shows 540 as 1.9 mm and
+ * writes 539 back. Any change of a width or a margin makes the engine lay the cell's text out
+ * again, so setting only the height also rewrote the rest of the table's geometry.
+ * Called from the dialog's apply, for its cell tab and for the table (studio-hancom-cell-props-block).
+ */
+export function keepUntouchedLengths(props, shown) {
+  if (!props || !shown) return
+  // a cell that starts or stops having its own margins takes the ones the dialog shows
+  const marginsTaken = props.applyInnerMargin !== shown.applyInnerMargin
+  for (const key of DIALOG_LENGTHS) {
+    if (marginsTaken && CELL_PADDINGS.includes(key) && 'applyInnerMargin' in props) continue
+    if (roundedFrom(props[key], shown[key])) delete props[key]
   }
 }
 

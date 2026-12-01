@@ -1529,7 +1529,7 @@ const PATCHES = {
         find: "import { t as i18nText } from '../i18n/index.ts';",
         replace:
           "import { t as i18nText } from '../i18n/index.ts';\n" +
-          `import { hancomBlockCellProps } from '${HANCOM_KEYS_MODULE}';`,
+          `import { hancomBlockCellProps, keepUntouchedLengths } from '${HANCOM_KEYS_MODULE}';`,
       },
       // the other cells of a block take the cell tab too, in the same undo step
       {
@@ -1538,8 +1538,10 @@ const PATCHES = {
           '      this.wasm.setTableProperties(',
         ].join('\n'),
         replace: [
-          '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);',
           '      hancomBlockCellProps(this, newCellProps);',
+          '      keepUntouchedLengths(newCellProps, this.cellProps);',
+          '      keepUntouchedLengths(newTableProps, this.tableProps);',
+          '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);',
           '      this.wasm.setTableProperties(',
         ].join('\n'),
       },

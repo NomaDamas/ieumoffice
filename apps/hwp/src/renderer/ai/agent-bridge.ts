@@ -118,6 +118,7 @@ const METHODS = [
   'checkStaleItems',
   'refreshAllStale',
   'exportSubmissionCopy',
+  'savedCopiesAgree',
   'getCitationStyle',
   'setCitationStyle',
   'listCitationMarks',

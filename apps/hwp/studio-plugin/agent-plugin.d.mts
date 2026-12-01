@@ -2241,6 +2241,8 @@ export interface AgentPluginSurface {
   ): AgentRefreshAllStaleResult
   /** build a clean submission copy on an isolated clone without mutating the live document */
   exportSubmissionCopy(format?: 'hwp' | 'hwpx'): SubmissionCopyResult
+  /** whether the document, written as .hwp and as .hwpx, opens as the same whole document */
+  savedCopiesAgree(): boolean
   /** read active document citation style (`apa` | `chicago` | `mla` | `ieee`) */
   getCitationStyle(): { ok: true; style: CitationStyle }
   /** set active document citation style in one undo step */
