@@ -1,4 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import type { Lang } from '@genoffice/i18n'
+import { DocSkeleton, useFloatingReporter, useFloatingRow } from '../ds'
+import { translateMobile } from '../i18n'
 import {
   createFlowEditor,
   type FlowEditDocument,
@@ -34,7 +37,7 @@ export interface HwpFlowViewHandle {
 export interface HwpFlowViewProps {
   readonly bytes: Uint8Array | null
   readonly title: string
-  readonly lang: string
+  readonly lang: Lang
   /** Text scale; document sizes are in pt, so the whole frame is zoomed. */
   readonly zoom: number
   readonly minZoom?: number
@@ -59,24 +62,17 @@ type EngineDocument = FlowEngineDocument &
     exportHwpx(): Uint8Array
   }
 
-const TABLET_MIN_WIDTH = 840
-/** Physical px needed at the end of the document to clear the floating view FAB bar. */
-const VIEW_FAB_CLEARANCE_PX = 104
-const COMPACT_EDIT_CLEARANCE_PX = 32
+/** Space after the text, before the safe area or the floating row. */
+const END_SPACE_PX = 32
 
-function computeFlowBottomPadPx(editable: boolean): number {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return editable ? COMPACT_EDIT_CLEARANCE_PX : VIEW_FAB_CLEARANCE_PX
-  }
+/** Room at the end of the document in its frame; `reservedPx` covers the safe area as well. */
+function flowBottomPadPx(reservedPx: number): number {
   const rawSafe = getComputedStyle(document.documentElement)
     .getPropertyValue('--m-safe-bottom')
     .trim()
   const safeBottom = Number.parseFloat(rawSafe)
   const safePx = Number.isFinite(safeBottom) && safeBottom > 0 ? safeBottom : 0
-  const hasFloatingViewBar = !editable && window.innerWidth < TABLET_MIN_WIDTH
-  return Math.round(
-    (hasFloatingViewBar ? VIEW_FAB_CLEARANCE_PX : COMPACT_EDIT_CLEARANCE_PX) + safePx,
-  )
+  return Math.round(END_SPACE_PX + Math.max(safePx, reservedPx))
 }
 
 /**
@@ -106,6 +102,11 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   const docRef = useRef<EngineDocument | null>(null)
   const editorRef = useRef<FlowEditor | null>(null)
   const pinchDisposeRef = useRef<(() => void) | null>(null)
+  const unwatchRef = useRef<(() => void) | null>(null)
+  const floating = useFloatingReporter()
+  const { reservedPx } = useFloatingRow()
+  const reservedRef = useRef(reservedPx)
+  reservedRef.current = reservedPx
   const pendingRef = useRef(false)
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
@@ -147,6 +148,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     })()
     return () => {
       cancelled = true
+      unwatchRef.current?.()
+      unwatchRef.current = null
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
       editorRef.current?.dispose()
@@ -164,12 +167,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     () =>
       body === null
         ? ''
-        : buildFlowDocument(
-            body,
-            zoomRef.current,
-            lang,
-            computeFlowBottomPadPx(editableRef.current),
-          ),
+        : buildFlowDocument(body, zoomRef.current, lang, flowBottomPadPx(reservedRef.current)),
     [body, lang],
   )
 
@@ -178,7 +176,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     if (!frameDoc) return
     frameDoc.documentElement.style.setProperty(
       '--flow-bottom-pad',
-      `${computeFlowBottomPadPx(editableRef.current)}px`,
+      `${flowBottomPadPx(reservedRef.current)}px`,
     )
   }
 
@@ -187,6 +185,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     if (!frameDoc) return
     frameDoc.documentElement.style.setProperty('--flow-zoom', String(zoomRef.current))
     syncBottomPad()
+    unwatchRef.current?.()
+    unwatchRef.current = floating.attach(frameDoc)
     pinchDisposeRef.current?.()
     pinchDisposeRef.current = attachPinchZoom(frameDoc, {
       getScale: () => zoomRef.current,
@@ -200,6 +200,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         frameDoc.documentElement.style.setProperty('--flow-zoom', String(next))
         onZoomChangeRef.current?.(next)
       },
+      onGestureStart: () => floating.zooming(true),
+      onGestureEnd: () => floating.zooming(false),
     })
     editorRef.current?.dispose()
     editorRef.current = null
@@ -219,6 +221,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
 
   useEffect(
     () => () => {
+      unwatchRef.current?.()
+      unwatchRef.current = null
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
       const iframe = frameRef.current
@@ -243,8 +247,9 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
 
   useEffect(() => {
     editorRef.current?.setEditable(editable)
-    syncBottomPad()
   }, [editable])
+
+  useEffect(syncBottomPad, [reservedPx])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -268,8 +273,14 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         editorRef.current?.replyMemo(parentId, text, author) ?? false,
       editMemo: (id, text) => editorRef.current?.editMemo(id, text) ?? false,
       removeMemo: (id) => editorRef.current?.removeMemo(id) ?? false,
-      revealMemo: (id) => editorRef.current?.revealMemo(id),
-      reveal: (at) => editorRef.current?.reveal(at),
+      revealMemo(id) {
+        floating.programScroll()
+        editorRef.current?.revealMemo(id)
+      },
+      reveal(at) {
+        floating.programScroll()
+        editorRef.current?.reveal(at)
+      },
       undo: () => editorRef.current?.undo(),
       redo: () => editorRef.current?.redo(),
       hasPendingEdits: () => pendingRef.current,
@@ -281,7 +292,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         return out
       },
     }),
-    [],
+    [floating],
   )
 
   return (
@@ -293,7 +304,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     >
       {body === null ? (
         <div className="mobile-hwp-loading" aria-live="polite">
-          <div className="mobile-spinner" aria-hidden="true" />
+          <DocSkeleton active label={translateMobile(lang, 'checkRunning')} />
         </div>
       ) : (
         <iframe

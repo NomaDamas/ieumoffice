@@ -18,6 +18,7 @@ import { HomePageGridIcon } from '../components/icons/home'
 import { MemoSheet } from '../components/MemoSheet'
 import { IconFlowView, IconPageView } from '../components/MobileIcons'
 import { PageNumberSheet } from '../components/PageNumberSheet'
+import { Icon, iconPx, PageIndicator } from '../ds'
 import { translateMobile } from '../i18n'
 import type { MobileStringKey } from '../i18n/strings'
 import { rememberedLayout, rememberLayout } from '../shell/layoutMemory'
@@ -31,6 +32,7 @@ import type { FlowFormatAction, FlowMemo } from './flowEditing'
 import { createFlowSyncedPort } from './flowSyncedPort'
 import { HwpFlowView, type HwpFlowViewHandle } from './HwpFlowView'
 import { HwpMobileEditor, type HwpMobileEditorHandle, type HwpQuickAction } from './HwpMobileEditor'
+import type { StudioPlace } from './hwpStudioView'
 import {
   applyPageNumber,
   readPageNumber,
@@ -557,6 +559,8 @@ function startHwpDocument(
 
     const [docCheckOpen, setDocCheckOpen] = useState(false)
     const [pageThumbOpen, setPageThumbOpen] = useState(false)
+    const [place, setPlace] = useState<StudioPlace | null>(null)
+    const [fitted, setFitted] = useState(true)
 
     const openPageThumbs = useCallback(async () => {
       await ensureStudioMounted()
@@ -569,6 +573,12 @@ function startHwpDocument(
       if (!studio) return 0
       const count = await studio.callPlugin('pageCount')
       return typeof count === 'number' && Number.isFinite(count) ? count : 0
+    }, [])
+
+    const getPageOnScreen = useCallback(async (): Promise<number | null> => {
+      // in the reading view the page editor's scroll place is not what is on screen
+      if (hwpLayoutRef.current !== 'page') return null
+      return (await hwpEditorRef.current?.pageOnScreen()) ?? null
     }, [])
 
     const loadHwpPreviewPage = useCallback(
@@ -589,8 +599,13 @@ function startHwpDocument(
         const studio = await ensureStudioMounted()
         // Allow one animation frame for the studio frame to become visible after switching from flow view.
         await new Promise<void>((resolve) => setTimeout(resolve, 16))
-        const target = await studio.callPlugin('pageTarget', pageIndex)
-        if (target) await studio.callPlugin('reveal', target)
+        if (await studio.scrollToPage(pageIndex)) return
+        const found = (await studio.callPlugin('pageTarget', pageIndex)) as {
+          target?: { section: number; paragraph: number }
+        } | null
+        if (!found?.target) return
+        const { section, paragraph } = found.target
+        await studio.callPlugin('reveal', { sec: section, para: paragraph, offset: 0, length: 0 })
       })().catch(() => {})
     }, [])
 
@@ -801,6 +816,7 @@ function startHwpDocument(
           {
             id: 'pageView',
             label: tNow('pageView'),
+            shortLabel: tNow('pageViewShort'),
             showLabel: true,
             onPress: () => void switchHwpLayout('page'),
           },
@@ -810,13 +826,16 @@ function startHwpDocument(
         {
           id: 'pageThumbs',
           label: tNow('homePageThumbnails'),
-          icon: <HomePageGridIcon size={19} />,
+          icon: <HomePageGridIcon size={iconPx('m')} />,
+          // below 840px the page pill opens them
+          only: 'wide',
           onPress: () => void openPageThumbs(),
         },
         {
           id: 'fitWidth',
           label: tNow('fitToWidth'),
           showLabel: true,
+          visible: !fitted,
           onPress: () => {
             hwpEditorRef.current?.fitToWidth()
           },
@@ -824,11 +843,12 @@ function startHwpDocument(
         {
           id: 'flowView',
           label: tNow('flowView'),
+          shortLabel: tNow('flowViewShort'),
           showLabel: true,
           onPress: () => void switchHwpLayout('flow'),
         },
       ]
-    }, [hwpLayout, openMemos, openPageThumbs, tNow])
+    }, [fitted, hwpLayout, openMemos, openPageThumbs, tNow])
 
     return (
       <>
@@ -840,12 +860,19 @@ function startHwpDocument(
             {
               id: 'pageThumbs',
               label: tNow('homePageThumbnails'),
-              icon: <HomePageGridIcon size={19} />,
+              icon: <HomePageGridIcon size={iconPx('m')} />,
               onPress: () => void openPageThumbs(),
             },
             {
               id: 'docCheck',
               label: tNow('checkTitle'),
+              icon: (
+                <Icon size="m">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <polyline points="8.5 15 11 17.5 15.5 12.5" />
+                </Icon>
+              ),
               onPress: () => setDocCheckOpen(true),
             },
           ]}
@@ -859,14 +886,14 @@ function startHwpDocument(
                   id: 'pageView',
                   label: tNow('pageView'),
                   active: hwpLayout === 'page',
-                  icon: <IconPageView size={16} />,
+                  icon: <IconPageView size={iconPx('s')} />,
                   onPress: () => void switchHwpLayout('page'),
                 },
                 {
                   id: 'flowView',
                   label: tNow('flowView'),
                   active: hwpLayout === 'flow',
-                  icon: <IconFlowView size={16} />,
+                  icon: <IconFlowView size={iconPx('s')} />,
                   onPress: () => void switchHwpLayout('flow'),
                 },
               ],
@@ -916,8 +943,22 @@ function startHwpDocument(
                 onDirty={handleHwpDirty}
                 onReady={handleStudioReady}
                 onError={handleHwpError}
+                onPlaceChange={setPlace}
+                onFitChange={setFitted}
               />
             </div>
+          )}
+          {hwpLayout === 'page' && mode === 'view' && place && (
+            <PageIndicator
+              icon={<HomePageGridIcon size={iconPx('s')} />}
+              text={`${place.page} / ${place.count}`}
+              label={translateMobile(lang, 'pdfViewPageIndicator', {
+                page: place.page,
+                count: place.count,
+              })}
+              onPress={() => void openPageThumbs()}
+              testId="hwp-page-number"
+            />
           )}
         </EditorShell>
         <MemoSheet
@@ -950,6 +991,7 @@ function startHwpDocument(
           open={pageThumbOpen}
           onClose={() => setPageThumbOpen(false)}
           getPageCount={getHwpPageCount}
+          getCurrentPage={getPageOnScreen}
           loadPreviewPage={loadHwpPreviewPage}
           onSelectPage={jumpToHwpPage}
         />

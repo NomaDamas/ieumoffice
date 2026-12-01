@@ -8,7 +8,9 @@ import {
   type Place,
   type RuleId,
 } from '@genoffice/doc-rules'
+import { Button, EmptyState, iconPx, LinearProgress, SwitchRow } from '../ds'
 import { useMobileLocale } from '../i18n'
+import { IconCheck } from './MobileIcons'
 import { Sheet } from './Sheet'
 
 /**
@@ -118,7 +120,12 @@ export function DocCheckSheet({
       testId="hwp-doc-check-sheet"
     >
       <div className="mobile-check-sheet">
-        {busy && <p className="mobile-memo-empty">{t('checkRunning')}</p>}
+        {busy && (
+          <>
+            <p className="mobile-memo-empty">{t('checkRunning')}</p>
+            <LinearProgress label={t('checkRunning')} />
+          </>
+        )}
         {!busy && failed && (
           <p className="mobile-memo-error" role="alert">
             {t('checkFailed')}
@@ -135,7 +142,9 @@ export function DocCheckSheet({
                 ) : null,
               )}
             </div>
-            {result.findings.length === 0 && <p className="mobile-memo-empty">{t('checkEmpty')}</p>}
+            {result.findings.length === 0 && (
+              <EmptyState plain icon={<IconCheck size={iconPx('xl')} />} title={t('checkEmpty')} />
+            )}
             <ul className="mobile-memo-list">
               {result.findings.map((finding) => (
                 <li key={finding.id} className="mobile-memo mobile-check-finding">
@@ -151,22 +160,17 @@ export function DocCheckSheet({
                   <div className="mobile-check-places">
                     {finding.places.slice(0, MAX_SHOWN_PLACES).map((place, index) => (
                       <span key={`${finding.id}-${index}`} className="mobile-check-place-row">
-                        <button
-                          type="button"
-                          className="mobile-pill-btn mobile-btn-secondary"
-                          onClick={() => reveal(place)}
-                        >
+                        <Button onClick={() => reveal(place)}>
                           {place.label || `${place.anchor.para + 1}`}
-                        </button>
+                        </Button>
                         {finding.id === 'font.hangul-only' && onReplaceFont && (
-                          <button
-                            type="button"
-                            className="mobile-pill-btn mobile-btn-ghost"
+                          <Button
+                            variant="ghost"
                             disabled={fixing !== null}
                             onClick={() => void replaceFont(place.label)}
                           >
                             {t('checkReplaceWith', { font: REPLACEMENT_FONT })}
-                          </button>
+                          </Button>
                         )}
                       </span>
                     ))}
@@ -183,25 +187,10 @@ export function DocCheckSheet({
             <p className="mobile-memo-meta">{t('checkSource')}</p>
           </>
         )}
-        <label className="mobile-set-row">
-          <span className="mobile-set-label">{t('checkShowAll')}</span>
-          <input
-            type="checkbox"
-            className="mobile-switch"
-            checked={extra}
-            onChange={(event) => setExtra(event.target.checked)}
-          />
-        </label>
-        <div className="mobile-memo-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-secondary"
-            disabled={busy}
-            onClick={() => void run()}
-          >
-            {t('checkAgain')}
-          </button>
-        </div>
+        <SwitchRow title={t('checkShowAll')} checked={extra} onChange={setExtra} />
+        <Button wide disabled={busy} onClick={() => void run()}>
+          {t('checkAgain')}
+        </Button>
       </div>
     </Sheet>
   )

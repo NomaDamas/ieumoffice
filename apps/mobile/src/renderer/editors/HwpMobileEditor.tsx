@@ -17,12 +17,25 @@ import {
   seedMobileHwpStudioSettings,
   type MobileHwpEditorPort,
 } from '@genoffice/mobile-bridge/hwp'
+import { DocSkeleton, fitsWidth, useFloatingReporter, useFloatingRow } from '../ds'
+import { translateMobile } from '../i18n'
 import blankHwpUrl from '../../../../hwp/src/renderer/assets/blank.hwp?url'
 import { registerMobileKoreanFonts } from '../assets/fonts'
 import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { attachPinchZoom } from './pinchZoom'
+import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
 import type { PageSelectionRequest } from './hwpPageSelectionModel'
+import {
+  overStudioLink,
+  readStudioPlace,
+  studioLinkAt,
+  studioFitZoom,
+  studioPageAt,
+  studioPageTops,
+  type StudioFit,
+  type StudioPlace,
+} from './hwpStudioView'
 
 export type HwpQuickAction =
   | 'undo'
@@ -70,6 +83,10 @@ export interface HwpMobileEditorHandle {
   readonly getSavePort: () => MobileHwpEditorPort
   readonly runAction: (action: HwpQuickAction) => void
   readonly fitToWidth: () => void
+  /** The page on screen as it lies in the document (0-based); null when it cannot be told. */
+  readonly pageOnScreen: () => Promise<number | null>
+  /** Scrolls to the top of a page (0-based); false when its place cannot be told. */
+  readonly scrollToPage: (pageIndex: number) => Promise<boolean>
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -90,6 +107,10 @@ export interface HwpMobileEditorProps {
   readonly onDirty: () => void
   readonly onReady?: () => void
   readonly onError?: (message: string) => void
+  /** The page number and count the page editor shows; null while there are none. */
+  readonly onPlaceChange?: (place: StudioPlace | null) => void
+  /** Whether the zoom is (nearly) the one that fits the width. */
+  readonly onFitChange?: (fits: boolean) => void
 }
 
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
@@ -198,6 +219,9 @@ function applyMobileStudioCanvasStyle(editor: RhwpEditor): void {
         -webkit-touch-callout: none;
         -webkit-user-select: none;
         user-select: none;
+        /* room after the last page for the floating row; display only */
+        box-sizing: border-box;
+        padding-bottom: var(--ieum-floating-reserved, 0px);
       }
       /* Hide rhwp-studio's text caret and IME composition caret in view and read-only modes. */
       :root[data-ieum-readonly="true"] .caret,
@@ -229,7 +253,10 @@ function applyMobileStudioCanvasStyle(editor: RhwpEditor): void {
 }
 
 /** Attaches document-only two-finger pinch-zoom to the same-origin rhwp-studio iframe. */
-function attachStudioPinchZoom(editor: RhwpEditor): (() => void) | null {
+function attachStudioPinchZoom(
+  editor: RhwpEditor,
+  onGesture: (zooming: boolean) => void,
+): (() => void) | null {
   try {
     const doc = editor.element?.contentDocument
     if (!doc) return null
@@ -255,6 +282,8 @@ function attachStudioPinchZoom(editor: RhwpEditor): (() => void) | null {
         }
         applyStudioZoom(doc, editor, nextScale)
       },
+      onGestureStart: () => onGesture(true),
+      onGestureEnd: () => onGesture(false),
     })
   } catch {
     return null
@@ -313,10 +342,37 @@ function syncStudioEditLock(editor: RhwpEditor, interactive: boolean): void {
   }
 }
 
+const KEY_SCROLL_PX = 40
+/** Part of the view a page key moves by. */
+const KEY_PAGE = 0.9
+
+/** Moves the page as the arrow and page keys move any page; false for other keys. */
+function scrollByKey(doc: Document, event: KeyboardEvent): boolean {
+  const { key } = event
+  const surface = doc.getElementById('scroll-container')
+  if (!surface || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false
+  const page = Math.round(surface.clientHeight * KEY_PAGE)
+  if (key === 'ArrowDown') surface.scrollTop += KEY_SCROLL_PX
+  else if (key === 'ArrowUp') surface.scrollTop -= KEY_SCROLL_PX
+  else if (key === 'ArrowRight') surface.scrollLeft += KEY_SCROLL_PX
+  else if (key === 'ArrowLeft') surface.scrollLeft -= KEY_SCROLL_PX
+  else if (key === 'PageDown') surface.scrollTop += page
+  else if (key === 'PageUp') surface.scrollTop -= page
+  else if (key === 'Home') surface.scrollTop = 0
+  else if (key === 'End') surface.scrollTop = surface.scrollHeight
+  else return false
+  return true
+}
+
+/** A press that moved farther than this follows no link (the studio's own distance). */
+const LINK_PRESS_PX = 3
+
 /**
- * Blocks focus, virtual keyboard activation, and typing mutations inside the same-origin
- * rhwp-studio iframe whenever the mobile view is read-only, in view mode, or hidden under
- * the flow reading view, while leaving scrolling and pinch-zoom intact.
+ * Blocks focus, virtual keyboard activation, and everything that changes the document inside
+ * the same-origin rhwp-studio iframe whenever the mobile view is read-only, in view mode, or
+ * hidden under the flow reading view. Presses never reach the studio: they set form fields,
+ * start table, object and ruler drags and reorder shapes. Scrolling, pinch-zoom, the app's
+ * long-press selection (pointer events) and links stay.
  */
 function attachStudioReadOnlyGuard(
   editor: RhwpEditor,
@@ -339,16 +395,75 @@ function attachStudioReadOnlyGuard(
       event.stopImmediatePropagation()
     }
 
+    // The studio sees no key (it moves the caret and edits with them); the keys that move in a
+    // page scroll it here, and Tab goes on to the next control.
+    const blockKey = (event: KeyboardEvent) => {
+      if (isInteractive()) return
+      event.stopImmediatePropagation()
+      const plain = !event.ctrlKey && !event.altKey && !event.metaKey
+      if (event.key === 'Tab' && plain) return
+      event.preventDefault()
+      scrollByKey(doc, event)
+    }
+
     const inputEvents = [
       'beforeinput',
-      'keydown',
       'keypress',
       'compositionstart',
       'paste',
       'cut',
+      // a double click only starts edits in the studio (it may even create a header)
+      'dblclick',
+      'contextmenu',
+      'dragenter',
+      'dragover',
+      'drop',
     ] as const
+
+    let linkPress: { x: number; y: number } | null = null
+    let replaying = false
+    // No preventDefault: the press still works the scroll bar.
+    const blockPress = (event: MouseEvent) => {
+      if (replaying) return
+      linkPress = null
+      if (isInteractive()) return
+      event.stopImmediatePropagation()
+      const { target, clientX: x, clientY: y } = event
+      if (event.button === 0 && target && studioLinkAt(doc, target, x, y)) linkPress = { x, y }
+    }
+    // The studio follows a link on the release of a press it saw, so it sees the press of a
+    // link only now, with nothing left to drag.
+    const replayLinkPress = (event: MouseEvent) => {
+      const press = linkPress
+      linkPress = null
+      const { target, clientX, clientY } = event
+      if (!press || isInteractive() || !target) return
+      if (Math.hypot(clientX - press.x, clientY - press.y) > LINK_PRESS_PX) return
+      if (!studioLinkAt(doc, target, clientX, clientY)) return
+      replaying = true
+      try {
+        target.dispatchEvent(
+          new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX, clientY }),
+        )
+      } finally {
+        replaying = false
+      }
+    }
+    // the rulers drag indents with pointer events
+    const blockPointer = (event: Event) => {
+      if (isInteractive()) return
+      if (doc.getElementById('scroll-container')?.contains(event.target as Node | null)) return
+      event.stopImmediatePropagation()
+    }
+
+    // On the window: ahead of what the studio itself listens for on its document.
+    const view = doc.defaultView ?? window
     doc.addEventListener('focusin', blockFocus, true)
-    for (const name of inputEvents) doc.addEventListener(name, blockInput, true)
+    for (const name of inputEvents) view.addEventListener(name, blockInput, true)
+    view.addEventListener('keydown', blockKey, true)
+    view.addEventListener('mousedown', blockPress, true)
+    view.addEventListener('mouseup', replayLinkPress, true)
+    view.addEventListener('pointerdown', blockPointer, true)
 
     let observer: MutationObserver | null = null
     if (typeof MutationObserver !== 'undefined' && doc.body) {
@@ -363,7 +478,11 @@ function attachStudioReadOnlyGuard(
     return () => {
       observer?.disconnect()
       doc.removeEventListener('focusin', blockFocus, true)
-      for (const name of inputEvents) doc.removeEventListener(name, blockInput, true)
+      for (const name of inputEvents) view.removeEventListener(name, blockInput, true)
+      view.removeEventListener('keydown', blockKey, true)
+      view.removeEventListener('mousedown', blockPress, true)
+      view.removeEventListener('mouseup', replayLinkPress, true)
+      view.removeEventListener('pointerdown', blockPointer, true)
     }
   } catch {
     return null
@@ -408,6 +527,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onDirty,
       onReady,
       onError,
+      onPlaceChange,
+      onFitChange,
     },
     ref,
   ) {
@@ -416,20 +537,47 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const pluginLoadedRef = useRef<{ editor: RhwpEditor; ready: Promise<unknown> } | null>(null)
     const [loading, setLoading] = useState(true)
     const [selectionFrame, setSelectionFrame] = useState<HTMLIFrameElement | null>(null)
+    /** Changes when the frame loaded another document; what listens in it starts again. */
+    const [frameLoad, setFrameLoad] = useState(0)
 
-    const callPlugin = useCallback(async (method: string, ...args: unknown[]) => {
-      const ed = editorRef.current
-      if (!ed) throw new Error('HWP editor is not ready.')
-      if (pluginLoadedRef.current?.editor !== ed) {
-        const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
-        pluginLoadedRef.current = entry
-        entry.ready.catch(() => {
-          if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
-        })
-      }
-      await pluginLoadedRef.current.ready
-      return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+    const floating = useFloatingReporter()
+    const { reservedPx } = useFloatingRow()
+    const fitRef = useRef<StudioFit | null>(null)
+    const publishFitRef = useRef<() => void>(() => {})
+
+    /** Remembers the zoom right after a fit to the width. */
+    const noteFit = useCallback(() => {
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      fitRef.current =
+        doc && surface ? { zoom: readStudioZoom(doc), width: surface.clientWidth } : null
+      publishFitRef.current()
     }, [])
+    const fitToWidth = useCallback(() => {
+      floating.programScroll()
+      void editorRef.current?.commands
+        .execute('view:zoom-fit-width')
+        .then(noteFit)
+        .catch(() => {})
+    }, [floating, noteFit])
+
+    const callPlugin = useCallback(
+      async (method: string, ...args: unknown[]) => {
+        const ed = editorRef.current
+        if (!ed) throw new Error('HWP editor is not ready.')
+        if (method === 'reveal') floating.programScroll()
+        if (pluginLoadedRef.current?.editor !== ed) {
+          const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+          pluginLoadedRef.current = entry
+          entry.ready.catch(() => {
+            if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+          })
+        }
+        await pluginLoadedRef.current.ready
+        return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
+      },
+      [floating],
+    )
     const selectionCommand = useCallback(
       (request: PageSelectionRequest) => callPlugin('mobileTextSelection', request),
       [callPlugin],
@@ -442,6 +590,15 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onReadyRef.current = onReady
     const onErrorRef = useRef(onError)
     onErrorRef.current = onError
+    const onPlaceChangeRef = useRef(onPlaceChange)
+    onPlaceChangeRef.current = onPlaceChange
+    const onFitChangeRef = useRef(onFitChange)
+    onFitChangeRef.current = onFitChange
+    const modeRef = useRef(mode)
+    modeRef.current = mode
+    const { isTablet } = useViewportLayout()
+    const wideRef = useRef(isTablet)
+    wideRef.current = isTablet
     const fileNameRef = useRef(fileName)
     fileNameRef.current = fileName
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
@@ -479,11 +636,14 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let frameWindow: Window | null = null
       let disposePinch: (() => void) | null = null
       let disposeReadOnlyGuard: (() => void) | null = null
+      let boundDoc: Document | null = null
+      let loadedFrame: HTMLIFrameElement | null = null
       let lastReportedDirty = false
       const container = containerRef.current
       if (!container) return
       setLoading(true)
       setSelectionFrame(null)
+      fitRef.current = null
 
       const onFrameDirty = (event: Event) => {
         if (!interactiveEditRef.current) return
@@ -492,6 +652,31 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           lastReportedDirty = true
           onDirtyRef.current()
         }
+      }
+
+      /** What the app puts into the frame's document, in place of what it put into an older one. */
+      const bindFrame = (editor: RhwpEditor) => {
+        disposeReadOnlyGuard?.()
+        disposePinch?.()
+        boundDoc = editor.element?.contentDocument ?? null
+        applyMobileStudioCanvasStyle(editor)
+        disposePinch = attachStudioPinchZoom(editor, floating.zooming)
+        disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
+      }
+      const listenDirty = (editor: RhwpEditor) => {
+        frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+        frameWindow = editor.element?.contentWindow ?? null
+        frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+      }
+      const onFrameLoad = () => {
+        const editor = editorRef.current
+        const doc = editor?.element?.contentDocument
+        if (!editor || !doc || doc === boundDoc) return
+        const listening = frameWindow !== null
+        bindFrame(editor)
+        if (listening) listenDirty(editor)
+        fitRef.current = null
+        setFrameLoad((load) => load + 1)
       }
 
       void (async () => {
@@ -521,9 +706,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           // Hide desktop menu/toolbar/statusbar chrome and phone centimeter rulers.
           await editor.chrome.set(MOBILE_HIDDEN_CHROME).catch(() => {})
-          applyMobileStudioCanvasStyle(editor)
-          disposePinch = attachStudioPinchZoom(editor)
-          disposeReadOnlyGuard = attachStudioReadOnlyGuard(editor, () => interactiveEditRef.current)
+          bindFrame(editor)
+          loadedFrame = editor.element ?? null
+          loadedFrame?.addEventListener('load', onFrameLoad)
           if (cancelled) return
 
           if (documentBytes && documentBytes.byteLength > 0) {
@@ -541,6 +726,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Fit the page cleanly to the narrow mobile viewport width after rulers hide.
           await editor.commands.execute('view:zoom-fit-width').catch(() => {})
           if (cancelled) return
+          noteFit()
 
           if (!interactiveEditRef.current) {
             syncStudioEditLock(editor, false)
@@ -549,8 +735,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             })
           }
 
-          frameWindow = editor.element?.contentWindow ?? null
-          frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
+          listenDirty(editor)
           dirtyPoll = setInterval(() => {
             if (!interactiveEditRef.current) return
             void editor.commands
@@ -579,6 +764,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
       return () => {
         cancelled = true
+        loadedFrame?.removeEventListener('load', onFrameLoad)
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
         disposePinch?.()
@@ -596,7 +782,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, lang])
+    }, [documentBytes, lang, floating, noteFit])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -609,12 +795,90 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     // Refit page width when rotating between portrait and landscape.
     useEffect(() => {
       if (typeof window === 'undefined') return
-      const onOrientation = () => {
-        void editorRef.current?.commands.execute('view:zoom-fit-width').catch(() => {})
+      window.addEventListener('orientationchange', fitToWidth)
+      return () => window.removeEventListener('orientationchange', fitToWidth)
+    }, [fitToWidth])
+
+    // What the floating row and the page pill follow in the page editor's frame.
+    useEffect(() => {
+      const doc = selectionFrame?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      if (!doc || !surface || hidden) return
+      const fits = () =>
+        fitsWidth(readStudioZoom(doc), studioFitZoom(fitRef.current, surface.clientWidth))
+      const publishPlace = () => onPlaceChangeRef.current?.(readStudioPlace(doc))
+      const publishFit = () => onFitChangeRef.current?.(fits())
+      publishFitRef.current = publishFit
+      const unwatch = floating.attach(surface, {
+        selection: 'reported',
+        // in view mode only links do something: cells, pictures and fields are the page
+        isBlank: () => !overStudioLink(doc),
+        onDoubleTap: () => {
+          if (modeRef.current === 'view' && !wideRef.current && !fits()) fitToWidth()
+        },
+      })
+      const places = new MutationObserver(publishPlace)
+      const status = doc.getElementById('sb-page')
+      if (status) places.observe(status, { childList: true, characterData: true, subtree: true })
+      const zooms = new MutationObserver(publishFit)
+      const slider = doc.getElementById('sb-zoom-range')
+      if (slider) zooms.observe(slider, { attributes: true, attributeFilter: ['aria-valuetext'] })
+      const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publishFit)
+      sizes?.observe(surface)
+      publishPlace()
+      publishFit()
+      return () => {
+        unwatch()
+        places.disconnect()
+        zooms.disconnect()
+        sizes?.disconnect()
+        publishFitRef.current = () => {}
+        onPlaceChangeRef.current?.(null)
+        onFitChangeRef.current?.(true)
       }
-      window.addEventListener('orientationchange', onOrientation)
-      return () => window.removeEventListener('orientationchange', onOrientation)
-    }, [])
+    }, [selectionFrame, frameLoad, hidden, floating, fitToWidth])
+
+    // The frame gives its focus away in view mode, so a keyboard's keys arrive here.
+    const keyScrolls = mode === 'view' && !hidden
+    useEffect(() => {
+      if (!keyScrolls || !selectionFrame) return
+      const onKey = (event: KeyboardEvent) => {
+        if (event.defaultPrevented || event.target !== document.body) return
+        if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
+        const doc = selectionFrame.contentDocument
+        if (doc && scrollByKey(doc, event)) event.preventDefault()
+      }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [selectionFrame, keyScrolls])
+
+    useEffect(() => {
+      selectionFrame?.contentDocument?.documentElement.style.setProperty(
+        '--ieum-floating-reserved',
+        `${reservedPx}px`,
+      )
+    }, [selectionFrame, frameLoad, reservedPx])
+
+    /** The pages' places in the scrolled content; null when they cannot be told. */
+    const measurePages = useCallback(async () => {
+      const heights: number[] = []
+      for (;;) {
+        const batch = (await callPlugin('printPageSizes', heights.length)) as {
+          pageCount?: number
+          sizes?: ReadonlyArray<{ height: number }>
+        } | null
+        const sizes = batch?.sizes ?? []
+        heights.push(...sizes.map((size) => size.height))
+        if (sizes.length === 0 || heights.length >= (batch?.pageCount ?? 0)) break
+      }
+      const doc = editorRef.current?.element?.contentDocument
+      const surface = doc?.getElementById('scroll-container')
+      const content = doc?.getElementById('scroll-content')
+      if (!doc || !surface || !content) return null
+      if (readStudioPlace(doc)?.count !== heights.length) return null
+      const tops = studioPageTops(heights, content.offsetHeight, readStudioZoom(doc))
+      return tops && { surface, tops }
+    }, [callPlugin])
 
     useImperativeHandle(
       ref,
@@ -672,8 +936,20 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             .then(() => onDirtyRef.current())
             .catch(() => {})
         },
-        fitToWidth() {
-          void editorRef.current?.commands.execute('view:zoom-fit-width').catch(() => {})
+        fitToWidth,
+        async pageOnScreen() {
+          const pages = await measurePages()
+          if (!pages) return null
+          const { surface, tops } = pages
+          return studioPageAt(tops, surface.scrollTop + surface.clientHeight / 2)
+        },
+        async scrollToPage(pageIndex) {
+          const pages = await measurePages()
+          const top = pages?.tops[pageIndex]
+          if (!pages || top === undefined) return false
+          floating.programScroll()
+          pages.surface.scrollTop = top - pages.tops[0]
+          return true
         },
         callPlugin,
         async loadBytes(bytes) {
@@ -683,9 +959,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             skipUnsavedGuard: true,
           })
           await ed.commands.execute('view:zoom-fit-width').catch(() => {})
+          noteFit()
         },
       }),
-      [callPlugin],
+      [callPlugin, fitToWidth, floating, measurePages, noteFit],
     )
 
     return (
@@ -697,7 +974,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       >
         {loading && (
           <div className="mobile-hwp-loading" aria-live="polite">
-            <div className="mobile-spinner" aria-hidden="true" />
+            <DocSkeleton active label={translateMobile(lang, 'checkRunning')} />
           </div>
         )}
         <div
@@ -707,6 +984,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           aria-label={fileName}
         />
         <HwpPageSelection
+          key={frameLoad}
           frame={selectionFrame}
           enabled={!hidden}
           editable={interactiveEdit}
