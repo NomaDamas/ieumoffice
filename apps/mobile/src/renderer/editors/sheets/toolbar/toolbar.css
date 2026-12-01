@@ -1,13 +1,11 @@
 /* Track T1 sheets: the edit toolbar groups and their sheets (XLS-T9). Colors are tokens only. */
 
 /* Group buttons carry their name beside the icon (design system 5.6). */
-.m-sheets-tb-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--m-space-1);
+/* four named groups share the phone's bar with insert, keyboard and AI */
+.mobile-shell-phone .ds-edit-bar-btn[data-item^='sheetsGroup-'] {
+  padding: 0 var(--m-space-2);
   font-size: var(--m-text-caption);
   font-weight: 600;
-  white-space: nowrap;
 }
 
 /* On a phone a group's sheet stands on the toolbar instead of covering it,
@@ -17,11 +15,6 @@
 .mobile-shell-phone [data-testid='sheets-toolbar-sheet-sort'],
 .mobile-shell-phone [data-testid='sheets-toolbar-sheet-insert'] {
   bottom: calc(var(--m-toolbar-h) + var(--m-safe-bottom));
-}
-
-/* The tablet toolbar already writes the name under the icon. */
-.mobile-tablet-toolbar .m-sheets-tb-group-label {
-  display: none;
 }
 
 .m-sheets-tb-panel {
@@ -88,20 +81,6 @@
   gap: var(--m-space-2);
 }
 
-/* long labels and large text wrap instead of running out of the sheet */
-.m-sheets-tb-tile.ds-btn,
-.m-sheets-tb-actions .ds-btn {
-  max-inline-size: 100%;
-  padding-block: var(--m-space-2);
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.m-sheets-tb-tile[aria-pressed='true'] {
-  border-color: var(--m-selected-ring);
-  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
-}
-
 .m-sheets-tb-section .ds-list-row {
   border: 1px solid var(--border);
   border-radius: var(--m-radius-control);
@@ -138,21 +117,9 @@
   overflow-wrap: anywhere;
 }
 
-/* one choice a row; sizes are short, so several fit */
-.m-sheets-tb-choices .ds-choice-group {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.m-sheets-tb-choices[data-picker='fontSize'] .ds-choice-group {
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(min(100%, calc(var(--m-hit) + var(--m-space-6))), 1fr)
-  );
-}
-
-.m-sheets-tb-choices:not([data-picker='fontSize']) .ds-choice {
+/* the name at the start, its detail at the end */
+.m-sheets-tb-choices .ds-choice-group-list .ds-choice {
   justify-content: space-between;
-  text-align: start;
 }
 
 .m-sheets-tb-choice-detail {

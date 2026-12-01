@@ -246,7 +246,7 @@ describe('saving the PDF editor keeps the back history', () => {
     const header = q('editor-header')
     // a bar tool on (the highlighter holds no history entry of its own)
     act(() => void q('pdf-tool-highlighter')!.click())
-    expect(q('pdf-tool-highlighter')!.getAttribute('data-active')).toBe('true')
+    expect(q('pdf-tool-highlighter')!.getAttribute('aria-pressed')).toBe('true')
     await settle()
     expect(window.history.state).toEqual(editState)
 
@@ -264,7 +264,7 @@ describe('saving the PDF editor keeps the back history', () => {
     for (const tool of ['pen', 'highlighter', 'textbox', 'sign']) {
       const icon = q(`pdf-tool-${tool}`)
       expect(icon, tool).not.toBeNull()
-      expect(icon!.getAttribute('data-active'), tool).toBe('false')
+      expect(icon!.getAttribute('aria-pressed'), tool).toBe('false')
     }
     // the reloaded document is the one on screen: a second edit saves from it
     act(() => void doc.editSession.services.dispatch([rectOp(1)]))

@@ -145,11 +145,9 @@ export function createPdfEditExtension(
             return {
               id: `pdfTool-${tool}`,
               label: t(label),
-              icon: (
-                <span className="m-pdf-tool-icon" data-active={on} data-testid={`pdf-tool-${tool}`}>
-                  <Icon size={iconPx('m')} />
-                </span>
-              ),
+              icon: <Icon size={iconPx('m')} />,
+              pressed: on,
+              testId: `pdf-tool-${tool}`,
               onPress: () => {
                 setActiveTool(on ? null : tool)
                 chromes[PDF_TOOL_FEATURES[tool]].onToolPress?.(!on)

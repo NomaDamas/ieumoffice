@@ -1,4 +1,4 @@
-/* Editor shell and bottom quick formatting bar.
+/* Editor shell.
  * Moved verbatim from mobile-tokens.css (design system split); the import order there
  * keeps the original cascade. Colors only reference @genoffice/ui/tokens.css variables. */
 
@@ -109,17 +109,6 @@ html[dir='rtl'] .mobile-header-title {
   z-index: var(--m-z-modal);
 }
 
-.mobile-tablet-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--m-space-2);
-  padding: var(--m-space-2) var(--m-space-3);
-  background: var(--chrome-bg);
-  border-bottom: 1px solid var(--border-subtle);
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-
 .mobile-tablet-ai-dock {
   width: var(--m-panel-w);
   border-left: 1px solid var(--border);
@@ -128,22 +117,6 @@ html[dir='rtl'] .mobile-header-title {
   flex-direction: column;
   padding: var(--m-space-3);
   min-height: 0;
-}
-
-/* ── Floating row ──────────────────────────────────────────────────────
- * The look is in ds.css; here only what the editors' own pieces still need. */
-
-/* one size for the shell's and the editors' own icons */
-.mobile-shell .ds-floating-tool-icon > svg {
-  width: var(--m-icon-l);
-  height: var(--m-icon-l);
-}
-
-/* Excel's group buttons write their name inside their icon */
-.mobile-shell .ds-edit-bar-btn:has(> .m-sheets-tb-group) {
-  width: auto;
-  min-width: var(--m-hit);
-  padding: 0 var(--m-space-2);
 }
 
 .mobile-header-view-pill:active {
@@ -166,19 +139,4 @@ html[dir='rtl'] .mobile-header-title {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-}
-
-/* ── Paired cells of the [⋯] sheet: long names go under the label, words stay whole ── */
-.mobile-shell .mobile-menu-pair-row {
-  flex-wrap: wrap;
-}
-
-.mobile-shell .mobile-menu-pair-row .ds-choice-group {
-  max-width: 100%;
-  margin-inline-start: auto;
-}
-
-.mobile-shell .mobile-menu-pair-row .ds-choice {
-  padding-inline: var(--m-space-3);
-  overflow-wrap: break-word;
 }

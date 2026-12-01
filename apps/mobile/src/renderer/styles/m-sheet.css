@@ -106,7 +106,8 @@
 }
 
 .mobile-menu-section-title {
-  margin: var(--m-space-1) 0 var(--m-space-1) var(--m-space-3);
+  margin-block: var(--m-space-1);
+  margin-inline: var(--m-space-3) 0;
   font-size: var(--m-text-caption);
   font-weight: 700;
   color: var(--text-muted);
@@ -121,10 +122,16 @@
 .mobile-menu-pair-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--m-space-2);
   min-height: var(--m-hit);
   padding: var(--m-space-1) var(--m-space-3);
+}
+
+/* long names go under the label */
+.mobile-menu-pair-row > .ds-choice-group {
+  margin-inline-start: auto;
 }
 
 .mobile-menu-pair-label {
@@ -147,7 +154,7 @@
   color: var(--text-primary);
   font-size: var(--m-text-body);
   font-weight: 500;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
