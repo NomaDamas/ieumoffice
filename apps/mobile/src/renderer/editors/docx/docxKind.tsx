@@ -63,6 +63,7 @@ export function createDocxEditorKind(
     hasAi: false,
     recoveryFormat: () => 'docx',
     async open({ session, client, recoveryBytesBase64, isUntitled, lang = 'en' }) {
+      const openedAt = Date.now()
       const [parts, data] = await Promise.all([
         (options.loadParts ?? loadParts)(),
         recoveryBytesBase64 ??
@@ -101,7 +102,6 @@ export function createDocxEditorKind(
           bytes = null
         },
         start(host): EditorDocument {
-          const openedAt = Date.now()
           const openedBytes = bytes!
           bytes = null
           let original = mayEdit ? openedBytes : null
