@@ -1,5 +1,5 @@
 // The page editor's frame may load anew under the app: the studio is then empty. Nothing of that
-// may be saved, shared or kept as a recovery copy, and the document comes back in a new frame.
+// may leave the app: the document is lost, and the person opens it again.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +15,10 @@ const studios = vi.hoisted(() => ({
   all: [] as Array<{ frame: HTMLIFrameElement; holds: string | null }>,
   /** Runs while the studio exports. */
   duringExport: null as (() => void) | null,
+  /** The studio does not answer an export. */
+  silent: false,
+  /** What the studio answers when asked whether the document is protected. */
+  context: null as (() => Promise<{ passwordProtected: boolean }>) | null,
   /** Holds back loading a document into a studio. */
   beforeLoad: null as Promise<void> | null,
 }))
@@ -29,6 +33,7 @@ vi.mock('@rhwp/editor', () => ({
       const run = studios.duringExport
       studios.duringExport = null
       run?.()
+      if (studios.silent) return new Promise<Uint8Array>(() => {})
       return new TextEncoder().encode(studio.holds ?? 'EMPTY')
     }
     return {
@@ -36,7 +41,7 @@ vi.mock('@rhwp/editor', () => ({
       chrome: { set: async () => {} },
       commands: {
         execute: async () => {},
-        context: async () => ({ passwordProtected: false }),
+        context: async () => studios.context?.() ?? { passwordProtected: false },
       },
       plugins: { load: async () => {}, invoke: async () => null },
       loadFile: async (bytes: Uint8Array) => {
@@ -100,7 +105,7 @@ async function open(options: { untitled?: boolean; recovery?: string } = {}) {
   const out: string[] = []
   const client = {
     readFileBytes: vi.fn(async () => ({ bytesBase64: b64(files.disk) })),
-    hwpNewTabs: async () => [],
+    hwpNewTabs: vi.fn(async (): Promise<unknown[]> => []),
     saveFileBytes: vi.fn(async (_id: string, bytes: string) => {
       files.disk = atob(bytes)
       out.push(`save ${files.disk}`)
@@ -135,6 +140,7 @@ async function open(options: { untitled?: boolean; recovery?: string } = {}) {
   const marks: boolean[] = []
   const notices: Array<string | null> = []
   const toasts: string[] = []
+  const reopen = vi.fn(async () => {})
   const noop = () => {}
   const doc: EditorDocument = opened.start({
     client: client as unknown as MobileClient,
@@ -145,6 +151,7 @@ async function open(options: { untitled?: boolean; recovery?: string } = {}) {
     contentChanged: noop,
     refreshHome: async () => {},
     openSession: async () => {},
+    reopen,
     translate: (name) => name,
     windowClass: () => 'compact',
   })
@@ -186,12 +193,15 @@ async function open(options: { untitled?: boolean; recovery?: string } = {}) {
     distribution: false,
   } as Parameters<NonNullable<EditorDocument['save']>>[0]
   return {
+    state,
     out,
     files,
     marks,
     notices,
     toasts,
+    reopen,
     client,
+    notice: () => host.querySelector('[data-testid="hwp-lost-reopen"]'),
     doc,
     /** The reader types in the page editor. */
     type(text: string) {
@@ -226,31 +236,49 @@ afterEach(() => {
   host.remove()
   studios.all.length = 0
   studios.duringExport = null
+  studios.silent = false
+  studios.context = null
   studios.beforeLoad = null
   window.localStorage.clear()
   vi.restoreAllMocks()
 })
 
+/** Lost for good: the notice is there, no page editor is, and nothing leaves the app any more. */
+async function expectLost(it: Awaited<ReturnType<typeof open>>, out: string[]) {
+  await settle()
+  expect(it.doc.lost!()).toBe(true)
+  expect(it.notice()).not.toBeNull()
+  expect(host.querySelector('.mobile-hwp-frame-host')).toBeNull()
+  it.toasts.length = 0
+  for (const what of everything) await it.run(what)
+  await expect(it.doc.exportPdf!(it.state, 'share')).rejects.toThrow()
+  await expect(it.doc.createAiRun!({} as never)).rejects.toThrow()
+  await settle()
+  expect(it.out).toEqual(out)
+  expect(it.toasts).toEqual(['hwpLostNotice', 'hwpLostNotice', 'hwpLostNotice'])
+  // and it does not come back by itself
+  expect(studios.all).toHaveLength(1)
+  expect(it.doc.lost!()).toBe(true)
+}
+
 describe('a page editor whose frame loaded anew', () => {
-  it('hands nothing out until the document is back', async () => {
-    const it = await open()
-    it.type('EDITED')
-    let back = () => {}
-    studios.beforeLoad = new Promise((resolve) => {
-      back = resolve
-    })
+  it('is lost, edited or not, and hands nothing out', async () => {
+    for (const edited of [false, true]) {
+      const it = await open()
+      if (edited) it.type('EDITED')
+      reload()
+      await expectLost(it, [])
+      expect(it.client.readFileBytes).toHaveBeenCalledTimes(1)
+      act(() => root.render(null))
+      studios.all.length = 0
+    }
+  })
+
+  it('takes away a new or recovered document as well, without calling it saved', async () => {
+    const it = await open({ untitled: true, recovery: 'RECOVERED' })
     reload()
-    for (const what of everything) await it.run(what)
-    await settle()
-    expect(studios.all).toHaveLength(2)
-    for (const what of everything) await it.run(what)
-    expect(it.out).toEqual([])
-    expect(it.toasts).toContain('checkRunning')
-    back()
-    await settle()
-    expect(last().holds).toBe('DISK')
-    await it.run('save')
-    expect(it.out).toEqual(['save DISK'])
+    await expectLost(it, [])
+    expect(it.marks).toEqual([])
   })
 
   it.each(everything)('is noticed by %s before the frame says so', async (what) => {
@@ -258,10 +286,7 @@ describe('a page editor whose frame loaded anew', () => {
     it.type('EDITED')
     reload({ event: false })
     await it.run(what)
-    expect(it.out).toEqual([])
-    await settle()
-    expect(studios.all).toHaveLength(2)
-    expect(last().holds).toBe('DISK')
+    await expectLost(it, [])
   })
 
   it.each(everything)('is noticed by %s in the middle of an export', async (what) => {
@@ -269,127 +294,163 @@ describe('a page editor whose frame loaded anew', () => {
     it.type('EDITED')
     studios.duringExport = () => reload({ event: false })
     await it.run(what)
-    expect(it.out).toEqual([])
-    await settle()
-    expect(studios.all).toHaveLength(2)
-    expect(last().holds).toBe('DISK')
+    await expectLost(it, [])
   })
 
-  it('opens the file again when only viewed, without a word', async () => {
-    const it = await open()
-    reload()
-    await settle()
-    expect(studios.all).toHaveLength(2)
-    expect(last().holds).toBe('DISK')
-    expect(it.notices).toEqual([])
-    expect(it.marks).toEqual([])
-  })
-
-  it('goes on from the recovery copy of this session', async () => {
+  it.each(everything)('does not keep %s waiting for an answer', async (what) => {
     const it = await open()
     it.type('EDITED')
-    await it.run('recovery')
-    expect(it.out).toEqual(['recovery EDITED'])
-    it.type('EDITED MORE')
-    reload()
+    studios.silent = true
+    const running = it.run(what)
     await settle()
-    expect(last().holds).toBe('EDITED')
-    expect(it.notices).toEqual(['hwpLostRecovered'])
-    expect(it.marks.at(-1)).toBe(true)
-    await it.run('save')
-    expect(it.out.at(-1)).toBe('save EDITED')
+    reload()
+    await running
+    await it.doc.settled!()
+    await expectLost(it, [])
   })
 
-  it('does not take an older recovery copy, and says what was lost', async () => {
+  it.each(['save', 'saveAs'] as const)(
+    'drops the bytes of a %s not begun to write',
+    async (what) => {
+      const it = await open()
+      it.type('EDITED')
+      it.client.hwpNewTabs.mockImplementation(async () => {
+        reload()
+        return []
+      })
+      await it.run(what)
+      await expectLost(it, [])
+    },
+  )
+
+  it('lets a save that is being written go on to its end', async () => {
     const it = await open()
-    it.files.recovery = 'FROM AN EARLIER CRASH'
     it.type('EDITED')
-    reload()
-    await settle()
-    expect(last().holds).toBe('DISK')
-    expect(it.notices).toEqual(['hwpLostReopened'])
-    expect(it.marks.at(-1)).toBe(false)
-    // and the older copy is still there
-    expect(it.files.recovery).toBe('FROM AN EARLIER CRASH')
-  })
-
-  it('takes what was saved last, not what was opened or copied before the save', async () => {
-    const it = await open()
-    it.type('FIRST')
-    await it.run('recovery')
-    it.type('SECOND')
-    await it.run('save')
-    it.files.recovery = 'FIRST' // the copy could not be removed
-    reload()
-    await settle()
-    expect(last().holds).toBe('SECOND')
-    expect(it.notices).toEqual([])
-  })
-
-  it('does not count a copy that was begun before a save', async () => {
-    const it = await open()
-    it.type('FIRST')
     let write = () => {}
-    it.client.recoveryWrite.mockImplementationOnce(async () => {
+    it.client.saveFileBytes.mockImplementationOnce(async (_id, bytes) => {
       await new Promise<void>((resolve) => {
         write = resolve
       })
-      it.files.recovery = 'FIRST'
-      return { ok: true }
+      it.out.push(`save ${atob(bytes)}`)
+      return {}
     })
-    const copying = it.run('recovery')
+    const saving = it.run('save')
     await settle()
-    it.type('SECOND')
-    await it.run('save')
+    reload()
+    await settle()
+    let settled = false
+    const waiting = it.doc.settled!().then(() => {
+      settled = true
+    })
+    await settle()
+    expect(settled).toBe(false)
     await act(async () => write())
-    await copying
-    it.type('THIRD')
-    reload()
-    await settle()
-    expect(last().holds).toBe('SECOND')
+    await saving
+    await waiting
+    expect(it.marks.at(-1)).toBe(false)
+    expect(it.toasts).toContain('savedNotice')
+    await expectLost(it, ['save EDITED'])
   })
 
-  it('brings a new or recovered document back as it was opened', async () => {
-    const it = await open({ untitled: true, recovery: 'RECOVERED' })
-    reload()
-    await settle()
-    expect(last().holds).toBe('RECOVERED')
-    it.type('EDITED')
-    reload()
-    await settle()
-    expect(last().holds).toBe('RECOVERED')
-    expect(it.client.readFileBytes).not.toHaveBeenCalled()
-  })
-
-  it('stays closed to saving when the document cannot be opened again', async () => {
+  it('leaves a document unsaved whose write failed', async () => {
     const it = await open()
     it.type('EDITED')
-    it.client.readFileBytes.mockRejectedValue(new Error('gone'))
-    reload()
-    await settle()
-    expect(it.notices).toEqual(['incomingOpenFailed'])
-    for (const what of everything) await it.run(what)
-    expect(it.out).toEqual([])
-  })
-
-  it('is not mounted for ever', async () => {
-    const it = await open()
-    for (let i = 0; i < 6; i++) {
+    it.client.saveFileBytes.mockImplementationOnce(async () => {
       reload()
-      await settle()
-    }
-    expect(studios.all).toHaveLength(4)
-    for (const what of everything) await it.run(what)
-    expect(it.out).toEqual([])
-    expect(it.notices).toEqual(['incomingOpenFailed'])
+      throw new Error('disk')
+    })
+    await it.run('save')
+    expect(it.marks).toEqual([true])
+    await expectLost(it, [])
   })
 
-  it('that was only let go by closing the document is not opened again', async () => {
+  it('offers to open the document again', async () => {
+    const it = await open()
+    reload()
+    await settle()
+    act(() => host.querySelector<HTMLElement>('[data-testid="hwp-lost-reopen"]')!.click())
+    expect(it.reopen).toHaveBeenCalledTimes(1)
+  })
+
+  it('that was only let go by closing the document is not lost', async () => {
     const it = await open()
     it.dispose()
     reload()
     await settle()
-    expect(studios.all).toHaveLength(1)
+    expect(it.doc.lost!()).toBe(false)
+  })
+})
+
+describe('sharing', () => {
+  it('does not take a question without an answer for a protected document', async () => {
+    const it = await open()
+    it.type('EDITED')
+    studios.context = async () => {
+      throw new Error('no answer')
+    }
+    await it.run('share')
+    expect(it.client.shareFile).not.toHaveBeenCalled()
+    expect(it.toasts).toEqual(['checkFailed'])
+  })
+
+  it('stops when the page editor is lost while it is asked', async () => {
+    const it = await open()
+    studios.context = async () => {
+      reload()
+      return { passwordProtected: true }
+    }
+    await it.run('share')
+    expect(it.client.shareFile).not.toHaveBeenCalled()
+  })
+
+  it('still shares a protected document as its file', async () => {
+    const it = await open()
+    studios.context = async () => ({ passwordProtected: true })
+    await it.run('share')
+    expect(it.client.shareFile).toHaveBeenCalledWith(expect.objectContaining({ mode: 'original' }))
+  })
+})
+
+describe('a recovery copy', () => {
+  it('begun before a save is not written after it', async () => {
+    const it = await open()
+    it.type('FIRST')
+    let answer = () => {}
+    const gate = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let asked = 0
+    studios.context = async () => {
+      asked += 1
+      if (asked === 1) await gate
+      return { passwordProtected: false }
+    }
+    const copying = it.run('recovery')
+    await settle()
+    await it.run('save')
+    await act(async () => answer())
+    await copying
+    expect(it.out).toEqual(['save FIRST'])
+    expect(it.files.recovery).toBeNull()
+    // the next one is
+    await it.run('recovery')
+    expect(it.out).toEqual(['save FIRST', 'recovery FIRST'])
+  })
+
+  it('being made when it is to be deleted is not written', async () => {
+    const it = await open()
+    it.type('FIRST')
+    studios.duringExport = () => it.doc.dropRecovery!()
+    await it.run('recovery')
+    expect(it.out).toEqual([])
+  })
+
+  it('being made when the document is closed is not written', async () => {
+    const it = await open()
+    it.type('FIRST')
+    studios.duringExport = () => it.dispose()
+    await it.run('recovery')
+    expect(it.out).toEqual([])
   })
 })
 

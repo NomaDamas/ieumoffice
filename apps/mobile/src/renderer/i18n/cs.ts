@@ -121,10 +121,9 @@ export const cs = {
   hwpProtectedShareError: 'Chráněné dokumenty HWP lze sdílet pouze jako neupravené originály.',
   hwpVerifyFailedPrompt: 'Ověření uložení HWP selhalo. Uložte jako HWPX.',
   hwpBackupFailedError: 'Záloha před přepsáním selhala; uložení zrušeno.',
-  hwpLostRecovered:
-    'Editor se restartoval a otevřela se poslední kopie pro obnovení. Zkontrolujte ji a uložte.',
-  hwpLostReopened:
-    'Editor se restartoval a znovu se otevřel uložený dokument. Neuložené změny se nepodařilo zachovat.',
+  hwpLostNotice:
+    'Editor se restartoval, tento dokument zde už nelze upravovat ani uložit. Otevřete jej znovu. Pokud existuje kopie pro obnovení neuložených změn, obnovíte ji na domovské obrazovce.',
+  hwpLostReopen: 'Otevřít znovu',
   imageTooLargeError: 'Obrázek překračuje limit 5 MiB.',
   imageUnsupportedTypeError: 'Podporovány jsou pouze obrázky PNG, JPG, GIF a WebP.',
   aiTitle: 'AI asistent',

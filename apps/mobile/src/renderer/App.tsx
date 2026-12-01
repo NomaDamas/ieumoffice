@@ -36,6 +36,7 @@ import { receiveIncomingDocument } from './home/incoming'
 import { MobileLocaleProvider, translateMobile } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsContent, SettingsScreen } from './settings/SettingsScreen'
+import { orderRecovery } from './recoveryOrder'
 import { BackStackProvider } from './shell/backStack'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
@@ -65,7 +66,7 @@ export interface MobileAppProps {
 
 export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const client = useMemo(
-    () => injectedClient ?? createMobileClient(createTauriMobileTransport()),
+    () => orderRecovery(injectedClient ?? createMobileClient(createTauriMobileTransport())),
     [injectedClient],
   )
   // Publishes data-window and --m-kb on <html> for every screen, not only the editor.
@@ -224,9 +225,18 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const sessionControllerRef = useRef<ReturnType<typeof createMobileSessionController> | null>(null)
   if (!sessionControllerRef.current) {
     sessionControllerRef.current = createMobileSessionController({
-      confirmUnsavedSwitch: (current) => requestUnsavedChoice(current),
+      confirmUnsavedSwitch: async (current) => {
+        const doc = openedDocRef.current?.doc
+        if (!doc?.lost?.()) return requestUnsavedChoice(current)
+        // nothing of it can be saved, and its recovery copy stays (below)
+        await doc.settled?.()
+        return 'discard'
+      },
       saveCurrentDocument: (current) => saveDocumentRef.current(current, false),
       discardRecovery: async (docKey) => {
+        const doc = openedDocRef.current?.doc
+        if (doc?.lost?.()) return
+        doc?.dropRecovery?.()
         await client.recoveryDiscard(docKey).catch(() => {})
       },
       onResetAiMemory: (_prev, nextDocKey) => {
@@ -251,6 +261,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     async () => false,
   )
 
+  const reopenLostRef = useRef<() => Promise<void>>(async () => {})
+
   /** What App lends the open document (stable; reads the latest state through refs). */
   const editorHost = useMemo<EditorHost>(
     () => ({
@@ -264,6 +276,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       openSession: async (session) => {
         await openLoadedSessionRef.current(session)
       },
+      reopen: () => reopenLostRef.current(),
       translate: (key, params) => translateMobile(langRef.current, key, params),
       windowClass: () => windowClassRef.current,
     }),
@@ -281,6 +294,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     ): Promise<boolean> => {
       const controller = sessionControllerRef.current!
       const discardStaged = () => {
+        // a lost document is opened again in its own session, which it keeps when that fails
+        if (session.sessionId === activeDocRef.current?.session.sessionId) return
         void discardMobileSession(client, session.sessionId).catch(() => {})
       }
       const kind = findEditorKind(session.format)
@@ -564,6 +579,33 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       }
     }
   }, [client, openSettingsTab, refreshHomeData])
+
+  reopenLostRef.current = async () => {
+    const lost = openedDocRef.current?.doc
+    if (!lost?.lost?.()) return
+    await lost.settled?.()
+    const doc = sessionControllerRef.current!.getActive()
+    if (!doc || openedDocRef.current?.doc !== lost) return
+    const { docKey } = doc.session
+    const atHome =
+      doc.isUntitled ||
+      (doc.dirty &&
+        (await client
+          .recoveryList()
+          .then((entries) => entries.some((entry) => entry.docKey === docKey))
+          .catch(() => true)))
+    if (openedDocRef.current?.doc !== lost) return
+    if (atHome) {
+      // the home asks what is to become of a recovery copy
+      await handleBackFromEditor()
+      return
+    }
+    try {
+      await openLoadedSession(doc.session, { isUntitled: false })
+    } catch {
+      showToast({ message: translateMobile(langRef.current, 'incomingOpenFailed'), tone: 'error' })
+    }
+  }
 
   const handleShare = useCallback(async () => {
     const doc = activeDocRef.current

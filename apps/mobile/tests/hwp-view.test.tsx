@@ -875,6 +875,56 @@ describe('where editing starts', () => {
     layout(surface(), { clientWidth: 440 })
   })
 
+  it.each(
+    (['begin', 'move', 'selection', 'clear'] as const).flatMap((step) =>
+      (
+        [
+          ['pointerdown', 'page'],
+          ['keydown', 'page'],
+          ['beforeinput', 'page'],
+          ['compositionstart', 'page'],
+          ['pointerdown', 'app'],
+          ['keydown', 'app'],
+        ] as const
+      ).map(([type, where]) => [step, type, where] as const),
+    ),
+  )('is let go when, during %s, there is a %s in the %s', async (step, type, where) => {
+    const { render } = await draw()
+    answer(word)
+    const usual = studio.invoke.getMockImplementation()!
+    let go = () => {}
+    const held = new Promise<void>((resolve) => {
+      go = resolve
+    })
+    studio.invoke.mockImplementation(async (plugin, method, args) => {
+      const action = (args[0] as { action?: string } | undefined)?.action
+      if ((action ?? method) === step) await held
+      return usual(plugin, method, args)
+    })
+    await press(102, 105)
+    await edit(render)
+    const name = (r: ReturnType<typeof asked>[number]) =>
+      'action' in r ? r.action : (r as { method: unknown }).method
+    expect(asked().map(name).at(-1)).toBe(step)
+    const before = asked().length
+    act(() => {
+      const target = where === 'page' ? canvas() : document.body
+      target.dispatchEvent(new Event(type, { bubbles: true }))
+    })
+    await act(async () => {})
+    // its own selection, in front of what the press or key asks for
+    expect(asked().slice(before).map(name)).toEqual(['clear'])
+    await act(async () => {
+      go()
+      await new Promise((r) => setTimeout(r, 60))
+    })
+    expect(asked().slice(before).map(name)).toEqual(['clear'])
+    // and it does not go on listening
+    act(() => void canvas().dispatchEvent(new Event(type, { bubbles: true })))
+    await act(async () => {})
+    expect(asked()).toHaveLength(before + 1)
+  })
+
   it('is left alone when the reader taps in the page first, or the AI starts editing', async () => {
     const { render } = await draw()
     answer()
@@ -923,10 +973,12 @@ describe('studio dialogs when editing ends', () => {
     dialog('modal-overlay', log)
     dialog('modal-overlay', log)
     dialog('find-dialog', log)
+    dialog('compare-dialog', log)
     act(() => byId('editor-mode-toggle')!.click())
     expect(log).toEqual([
       'cancel modal-overlay 2',
       'cancel modal-overlay 1',
+      'cancel compare-dialog 0',
       'cancel find-dialog 0',
       'done',
     ])

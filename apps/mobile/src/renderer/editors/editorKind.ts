@@ -86,6 +86,12 @@ export interface EditorDocument {
   /** Labels print/PDF actions for scoped editors (EPUB chapter, Sheets active sheet). Defaults to 'document'. */
   readonly exportPdfScope?: 'document' | 'chapter' | 'sheet'
   writeRecovery?(doc: ActiveDocState): Promise<void>
+  /** Its recovery copy is about to be deleted: a copy being made now is not written any more. */
+  dropRecovery?(): void
+  /** true, for good: what is on screen is not the document any more. Nothing of it is saved. */
+  lost?(): boolean
+  /** Waits for the saves and recovery copies under way. */
+  settled?(): Promise<void>
   /** Throws when the tools cannot be prepared (shown as a connection error). */
   createAiRun?(ctx: EditorAiContext): Promise<EditorAiRun>
   /** Created once per document; renders EditorShell with `frame` plus its own bars and sheets. */
@@ -131,6 +137,8 @@ export interface EditorHost {
   contentChanged(): void
   refreshHome(): Promise<void>
   openSession(session: MobileDocSession): Promise<void>
+  /** Closes a lost document and opens it again; home when a copy there has to be decided on. */
+  reopen?(): Promise<void>
   translate(key: MobileStringKey, params?: Params): string
   /** From shell/useViewportLayout.ts. */
   windowClass(): MobileWindowClass

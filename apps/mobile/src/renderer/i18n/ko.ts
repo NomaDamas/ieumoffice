@@ -122,10 +122,9 @@ export const ko = {
   hwpProtectedShareError: '암호·배포용 한글 문서는 원본 파일 그대로만 공유할 수 있습니다.',
   hwpVerifyFailedPrompt: 'HWP 저장 검증에 실패했습니다. HWPX로 다른 이름으로 저장해 주세요.',
   hwpBackupFailedError: '덮어쓰기 전 원본 백업에 실패해 저장을 중단했습니다.',
-  hwpLostRecovered:
-    '편집 화면이 다시 시작되어 마지막 복구 사본을 열었습니다. 내용을 확인한 뒤 저장해 주세요.',
-  hwpLostReopened:
-    '편집 화면이 다시 시작되어 저장된 문서를 다시 열었습니다. 저장하지 않은 변경은 남아 있지 않습니다.',
+  hwpLostNotice:
+    '편집 화면이 다시 시작되어 이 문서를 더 고치거나 저장할 수 없습니다. 다시 열어 주세요. 저장하지 않은 변경은 복구 사본이 있으면 홈에서 되살릴 수 있습니다.',
+  hwpLostReopen: '다시 열기',
   imageTooLargeError: '그림 크기가 5 MiB 제한을 넘습니다.',
   imageUnsupportedTypeError: 'PNG, JPG, GIF, WebP 그림만 넣을 수 있습니다.',
   aiTitle: 'AI 도우미',

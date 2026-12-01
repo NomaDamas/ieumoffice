@@ -122,10 +122,9 @@ export const ms = {
   hwpProtectedShareError: 'Dokumen HWP dilindungi hanya boleh dikongsi sebagai fail asal.',
   hwpVerifyFailedPrompt: 'Pengesahan simpan HWP gagal. Simpan sebagai HWPX.',
   hwpBackupFailedError: 'Sandaran sebelum tulis ganti gagal; simpanan dibatalkan.',
-  hwpLostRecovered:
-    'Editor dimulakan semula dan salinan pemulihan terkini dibuka. Sila semak dan simpan.',
-  hwpLostReopened:
-    'Editor dimulakan semula dan dokumen yang disimpan dibuka semula. Perubahan yang belum disimpan tidak dapat dikekalkan.',
+  hwpLostNotice:
+    'Editor dimulakan semula, jadi dokumen ini tidak boleh lagi diedit atau disimpan di sini. Sila buka semula. Jika ada salinan pemulihan bagi perubahan yang belum disimpan, anda boleh memulihkannya di skrin utama.',
+  hwpLostReopen: 'Buka semula',
   imageTooLargeError: 'Saiz imej melebihi had 5 MiB.',
   imageUnsupportedTypeError: 'Hanya imej PNG, JPG, GIF dan WebP disokong.',
   aiTitle: 'Pembantu AI',

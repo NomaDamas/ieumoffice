@@ -533,6 +533,8 @@ interface DocumentLoad {
   frame: Document | null
   /** The frame loaded another document. */
   lost: boolean
+  /** Rejects when no answer about this document can come any more. */
+  readonly gone: Promise<never>
 }
 
 function createDocumentLoad(): DocumentLoad {
@@ -542,12 +544,37 @@ function createDocumentLoad(): DocumentLoad {
     resolve = done
     reject = fail
   })
+  let leave: DocumentLoad['reject'] = () => {}
+  const gone = new Promise<never>((_done, fail) => {
+    leave = fail
+  })
   ready.catch(() => {})
-  return { ready, resolve, reject, frame: null, lost: false }
+  gone.catch(() => {})
+  return {
+    ready,
+    resolve,
+    reject: (error) => {
+      reject(error)
+      leave(error)
+    },
+    frame: null,
+    lost: false,
+    gone,
+  }
 }
 
+/** What makes a caret that is still on its way to the last tap out of date. */
+const CARET_STOPS = ['pointerdown', 'mousedown', 'keydown', 'beforeinput', 'compositionstart']
+
 /** Dialogs, then what floats: the studio's own names. The button of a dialog cancels it. */
-const STUDIO_LAYERS = ['.modal-overlay', '.find-dialog', '.cp-overlay', '.context-menu']
+const STUDIO_LAYERS = [
+  '.modal-overlay',
+  '.compare-inspector-window',
+  '.compare-dialog',
+  '.find-dialog',
+  '.cp-overlay',
+  '.context-menu',
+]
 
 /** Cancels every dialog and menu of the studio, the topmost first. Never confirms one. */
 function closeStudioDialogs(editor: RhwpEditor | null): void {
@@ -671,7 +698,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           if (load.lost) throw new Error(NOT_READY)
         }
         check()
-        const answer = await ask(ed)
+        // a frame that is gone never answers
+        const answer = await Promise.race([ask(ed), load.gone])
         check()
         return answer
       },
@@ -733,13 +761,15 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         if (y < 0 || y > surface.getBoundingClientRect().top + surface.clientHeight) return
         const ask = (request: PageSelectionRequest) =>
           callPlugin('mobileTextSelection', request) as Promise<PageSelectionLayout | null>
+        if (stopped()) return
         const word = await ask({ action: 'begin', x, y })
-        if (!word) return
+        if (!word || stopped()) return
         const onLine = y >= word.start.top - 2 && y <= word.end.bottom + 2
         const moved = onLine && !stopped() && (await ask({ action: 'move', edge: 'end', x, y }))
         // Nothing moves when the character is the first or past the last one.
         const first =
           moved &&
+          !stopped() &&
           moved.end.x === word.end.x &&
           Math.abs(x - word.start.x) < Math.abs(x - word.end.x)
         const picked = first
@@ -752,6 +782,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
               }>
             } | null)
           : null
+        // whatever was done meanwhile has a selection of its own
+        if (stopped()) return
         await ask({ action: 'clear' })
         const at = picked?.segments?.[0]
         if (!at || stopped()) return
@@ -1005,22 +1037,40 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       if (now.top !== tap.top || now.left !== tap.left || now.zoom !== tap.zoom) return
       if (now.width !== tap.width) return
       let stopped = false
+      let asked = false
       const stop = () => {
+        if (stopped) return
         stopped = true
+        // The word may still be selected. This comes before what the press or key asks for, and
+        // the page editor lets go only of the selection it made for the caret itself.
+        if (asked) void callPlugin('mobileTextSelection', { action: 'clear' }).catch(() => {})
       }
-      surface.addEventListener('pointerdown', stop, true)
+      const targets = [doc.defaultView, window]
+      for (const target of targets)
+        for (const name of CARET_STOPS) target?.addEventListener(name, stop, true)
+      const release = () => {
+        for (const target of targets)
+          for (const name of CARET_STOPS) target?.removeEventListener(name, stop, true)
+      }
       // the edit bar has taken its place by then
       const frame = requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          if (!stopped) void caretToTap(tap, () => stopped).catch(() => {})
+          if (stopped) return
+          asked = true
+          void caretToTap(tap, () => stopped)
+            .catch(() => {})
+            .finally(() => {
+              asked = false
+              release()
+            })
         }),
       )
       return () => {
         stop()
         cancelAnimationFrame(frame)
-        surface.removeEventListener('pointerdown', stop, true)
+        release()
       }
-    }, [interactiveEdit, caretToTap])
+    }, [interactiveEdit, caretToTap, callPlugin])
 
     // What the floating row and the page pill follow in the page editor's frame.
     useEffect(() => {
@@ -1173,10 +1223,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         },
         callPlugin,
         async loadBytes(bytes) {
-          const ed = editorRef.current
-          if (!ed || loadRef.current?.lost) throw new Error(NOT_READY)
-          await ed.loadFile(bytes, fileNameRef.current || 'document.hwp', {
-            skipUnsavedGuard: true,
+          const name = fileNameRef.current || 'document.hwp'
+          const ed = await askEditor(async (editor) => {
+            await editor.loadFile(bytes, name, { skipUnsavedGuard: true })
+            return editor
           })
           await ed.commands.execute('view:zoom-fit-width').catch(() => {})
           noteFit()

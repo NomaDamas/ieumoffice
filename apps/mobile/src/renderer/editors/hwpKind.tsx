@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { PRODUCT_NAME } from '@genoffice/i18n'
 import {
   createMobileHwpApi,
-  type MobileHwpApi,
   type MobileHwpEditorPort,
   type MobileHwpSaveOutcome,
 } from '@genoffice/mobile-bridge/hwp'
 import {
   isMobileCommandError,
+  type MobileClient,
   type MobileDocFormat,
   type MobileDocSession,
 } from '@genoffice/mobile-bridge/transport'
@@ -19,7 +19,7 @@ import { HomePageGridIcon } from '../components/icons/home'
 import { MemoSheet } from '../components/MemoSheet'
 import { IconFlowView, IconPageView } from '../components/MobileIcons'
 import { PageNumberSheet } from '../components/PageNumberSheet'
-import { Icon, iconPx, PageIndicator } from '../ds'
+import { Button, Icon, iconPx, PageIndicator } from '../ds'
 import { translateMobile } from '../i18n'
 import type { MobileStringKey } from '../i18n/strings'
 import { rememberedLayout, rememberLayout } from '../shell/layoutMemory'
@@ -56,9 +56,6 @@ const FLOW_ZOOM_MIN = 0.8
 const FLOW_ZOOM_MAX = 2.4
 const FLOW_ZOOM_STEP = 0.15
 
-/** A page editor whose frame is lost this often is not mounted again for the document. */
-const MAX_STUDIO_LOSSES = 3
-
 /** The flow view's text scale, as before one value for the whole app: the next document keeps it. */
 let lastFlowZoom = FLOW_ZOOM_DEFAULT
 
@@ -79,8 +76,8 @@ interface HwpKeptState {
   readonly hwpLayout: 'page' | 'flow'
   // Mount rhwp-studio lazily so reading in flow view does not spin up a second 28 MB WASM engine.
   readonly studioMounted: boolean
-  /** Counts the page editors mounted in place of one whose frame was lost. */
-  readonly studioLosses: number
+  /** The page editor's frame was lost; the document can only be opened again. */
+  readonly lost: boolean
   readonly flowZoom: number
 }
 
@@ -132,44 +129,65 @@ export const hwpEditorKind: EditorKind = {
       distribution: opened.distribution,
       trackingDropped: opened.trackingDropped,
       noticeKey: opened.trackingDropped ? 'hwpTrackingDroppedNotice' : null,
-      start: (host) =>
-        startHwpDocument(host, hwpApi, session, opened.bytes, {
-          onDisk: !isUntitled && !recoveryBytesBase64,
-          dirty: recoveryBytesBase64 !== undefined,
-        }),
+      start: (host) => startHwpDocument(host, session, opened.bytes),
     }
   },
 }
 
 function startHwpDocument(
   host: EditorHost,
-  hwpApi: MobileHwpApi,
   openedSession: MobileDocSession,
   openedBytes: Uint8Array,
-  opened: {
-    /** The document can be read again from its file. */
-    readonly onDisk: boolean
-    /** It starts with changes that are not saved (a recovery copy). */
-    readonly dirty: boolean
-  },
 ): EditorDocument {
   const tNow = host.translate
   const showToast = host.showToast
   const setNoticeBanner = host.setNotice
   const refreshHomeData = host.refreshHome
 
-  let onDisk = opened.onDisk
-  let dirty = opened.dirty
-  const markDirty = (next: boolean) => {
-    dirty = next
-    host.markDirty(next)
-  }
-  /** The page editor's frame was lost and the document is not back in a new one yet. */
-  let studioLost = false
+  /** The page editor's frame was lost. This never goes back. */
+  let lost = false
   let disposed = false
-  /** This document's own recovery copy is newer than its file (also when older copies exist). */
-  let recoveryFresh = false
-  let saves = 0
+  const lostError = () => new Error('the page editor was lost')
+  const stillHere = () => {
+    if (lost) throw lostError()
+  }
+  const refuseLost = (): boolean => {
+    if (lost) showToast({ message: tNow('hwpLostNotice'), tone: 'error' })
+    return lost
+  }
+
+  /** Recovery copies begun in an earlier round are not written any more. */
+  let copyRound = 0
+  const written = <T,>(result: T): T => {
+    // a copy that was begun before a save is not newer than the file
+    copyRound += 1
+    return result
+  }
+  /** The last gate of what leaves this document; a write that has begun goes on to its end. */
+  const gatedClient: MobileClient = {
+    ...host.client,
+    saveFileBytes: async (...args) => {
+      stillHere()
+      return written(await host.client.saveFileBytes(...args))
+    },
+    saveAsFileBytes: async (...args) => {
+      stillHere()
+      return written(await host.client.saveAsFileBytes(...args))
+    },
+    shareFile: async (...args) => {
+      stillHere()
+      return host.client.shareFile(...args)
+    },
+  }
+  const hwpApi = createMobileHwpApi(gatedClient)
+  /** Saves and recovery copies under way. */
+  const running = new Set<Promise<unknown>>()
+  const tracked = <T,>(work: Promise<T>): Promise<T> => {
+    running.add(work)
+    const done = () => void running.delete(work)
+    work.then(done, done)
+    return work
+  }
 
   // The session of this document as App's active document has it; this object
   // lives only while the document is the active one.
@@ -199,7 +217,7 @@ function startHwpDocument(
     hwpLayout: initialLayout,
     // Mount studio immediately for page view or blank untitled documents; defer in flow view.
     studioMounted: initialLayout === 'page' || openedBytes.byteLength === 0,
-    studioLosses: 0,
+    lost: false,
     flowZoom: lastFlowZoom,
   })
   const setHwpLayout = (hwpLayout: 'page' | 'flow') => kept.set({ hwpLayout })
@@ -278,6 +296,7 @@ function startHwpDocument(
 
   /** Mounts rhwp-studio on demand (e.g. for .hwp verify save, DocCheck, or AI from flow view). */
   const ensureStudioMounted = (): Promise<HwpMobileEditorHandle> => {
+    if (lost) return Promise.reject(lostError())
     if (studioReady && hwpEditorRef.current) {
       return Promise.resolve(hwpEditorRef.current)
     }
@@ -335,6 +354,7 @@ function startHwpDocument(
   }
 
   const switchHwpLayout = async (next: 'page' | 'flow') => {
+    if (refuseLost()) return
     const doc = activeDocRef.current
     if (next === 'page') {
       if (studioReady && hwpEditorRef.current) {
@@ -377,10 +397,7 @@ function startHwpDocument(
     forceSaveAs = false,
   ) => {
     const { session } = doc
-    if (studioLost) {
-      showToast(tNow('checkRunning'))
-      return false
-    }
+    if (refuseLost()) return false
     const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
     const targetFormat: 'hwp' | 'hwpx' =
       forceSaveAs && hwpVerifyFailed ? 'hwpx' : session.format === 'hwpx' ? 'hwpx' : 'hwp'
@@ -408,17 +425,13 @@ function startHwpDocument(
           ? await hwpApi.saveAsDocument(session, suggestedName, targetFormat, port, flags)
           : await hwpApi.saveDocument(session, port, flags)
     } catch (err) {
-      if (studioLost) return false
+      if (lost) return false
       throw err
     }
-    // the page editor was lost on the way: it has no document to say anything about
-    if (studioLost && outcome.kind !== 'saved') return false
+    // the page editor was lost before the file was written
+    if (lost && outcome.kind !== 'saved') return false
 
     if (outcome.kind === 'saved') {
-      saves += 1
-      onDisk = true
-      dirty = false
-      recoveryFresh = false
       setHwpVerifyFailed(false)
       if (outcome.session) {
         updateSessionMetadata({
@@ -427,7 +440,7 @@ function startHwpDocument(
           isUntitled: false,
         })
       } else {
-        markDirty(false)
+        host.markDirty(false)
       }
       showToast(tNow('savedNotice'))
       await refreshHomeData()
@@ -449,9 +462,10 @@ function startHwpDocument(
   }
 
   const handleHwpDirty = () => {
+    if (lost) return
     if (suppressStudioDirtyRef.current) return
     studioEditedRef.current = true
-    markDirty(true)
+    host.markDirty(true)
     // the page editor changed while the flow is on screen (e.g. AI): follow it
     if (hwpLayoutRef.current === 'flow') {
       if (flowRefreshTimerRef.current) clearTimeout(flowRefreshTimerRef.current)
@@ -460,75 +474,25 @@ function startHwpDocument(
   }
 
   const handleFlowEdit = () => {
-    markDirty(true)
+    host.markDirty(true)
   }
 
   const handleStudioReady = () => {
     studioReady = true
-    studioLost = false
     if (hwpEditorRef.current) resolveStudioWaiters(hwpEditorRef.current)
   }
 
-  /** What the document is now: unchanged here, this session's recovery copy, or the file. */
-  const bytesAfterLoss = async (): Promise<{
-    readonly bytes: Uint8Array
-    readonly from: 'here' | 'recovery' | 'file'
-  }> => {
-    const { session } = activeDocRef.current!
-    const format = session.format === 'hwpx' ? 'hwpx' : 'hwp'
-    // everything up to the last change of the page editor is in the kept bytes and the flow
-    if (!studioEditedRef.current) return { bytes: snapshotCurrentBytes(format), from: 'here' }
-    if (dirty && recoveryFresh) {
-      try {
-        const base64 = await host.client.recoveryRead(session.docKey)
-        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-        if (bytes.byteLength > 0) return { bytes, from: 'recovery' }
-      } catch {
-        // the file is still there
-      }
-    }
-    const bytes = onDisk ? (await hwpApi.readDocument(session)).bytes : openedBytes
-    return { bytes, from: 'file' }
-  }
-
   /**
-   * The page editor is empty. Nothing is saved, shared or copied for recovery until the
-   * document is back in a new one.
+   * The page editor is empty, and this document stays lost: nothing more is saved, shared, exported
+   * or copied for recovery. The person opens it again.
    */
   const handleFrameLost = () => {
-    if (studioLost || disposed) return
-    studioLost = true
+    if (lost || disposed) return
+    lost = true
     studioReady = false
     if (flowRefreshTimerRef.current) clearTimeout(flowRefreshTimerRef.current)
-    const losses = kept.get().studioLosses + 1
-    const giveUp = () => {
-      rejectStudioWaiters(new Error('the page editor was lost'))
-      setNoticeBanner(tNow('incomingOpenFailed'))
-    }
-    if (losses > MAX_STUDIO_LOSSES) {
-      giveUp()
-      return
-    }
-    void bytesAfterLoss()
-      .then(({ bytes, from }) => {
-        if (disposed) return
-        if (from !== 'here') {
-          if (dirty) {
-            setNoticeBanner(tNow(from === 'recovery' ? 'hwpLostRecovered' : 'hwpLostReopened'))
-          }
-          studioEditedRef.current = false
-          markDirty(from === 'recovery')
-        }
-        kept.set({
-          hwpBytes: bytes,
-          flowBytes: bytes,
-          studioLosses: losses,
-          studioMounted: true,
-        })
-      })
-      .catch(() => {
-        if (!disposed) giveUp()
-      })
+    rejectStudioWaiters(lostError())
+    kept.set({ lost: true, studioMounted: false })
   }
 
   const handleHwpError = (msg: string) => {
@@ -561,9 +525,10 @@ function startHwpDocument(
       if (hwpLayoutRef.current === 'page') releaseRhwpEngine()
     }
     if (studio) await studio.loadBytes(changed)
+    stillHere()
     kept.set({ hwpBytes: changed, flowBytes: changed })
     studioEditedRef.current = false
-    markDirty(true)
+    host.markDirty(true)
   }
 
   /** What the document is made of, read by the page editor plugin after flow edits are handed over. */
@@ -605,7 +570,7 @@ function startHwpDocument(
     const studio = await ensureStudioMounted()
     await flushFlowToStudio()
     await studio.callPlugin('replaceFont', from, to)
-    markDirty(true)
+    host.markDirty(true)
     refreshFlowFromStudio()
   }
 
@@ -624,8 +589,10 @@ function startHwpDocument(
   }
 
   function HwpWorkspace({ frame, mode, canEdit, lang, theme }: EditorWorkspaceProps) {
-    const { hwpBytes, flowBytes, hwpLayout, studioMounted, studioLosses, flowZoom } =
-      useSyncExternalStore(kept.subscribe, kept.get)
+    const { hwpBytes, flowBytes, hwpLayout, studioMounted, lost, flowZoom } = useSyncExternalStore(
+      kept.subscribe,
+      kept.get,
+    )
     const canEditActive = canEdit
     const tNow = useCallback(
       (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),
@@ -665,6 +632,7 @@ function startHwpDocument(
       if (mode === 'view' && studioEditedRef.current) refreshFlowFromStudio()
     }, [mode])
 
+    const [reopening, setReopening] = useState(false)
     const [docCheckOpen, setDocCheckOpen] = useState(false)
     const [pageThumbOpen, setPageThumbOpen] = useState(false)
     const [place, setPlace] = useState<StudioPlace | null>(null)
@@ -962,6 +930,25 @@ function startHwpDocument(
       <>
         <EditorShell
           {...frame}
+          {...(lost
+            ? {
+                mode: 'view' as const,
+                canEdit: false,
+                noticeBanner: tNow('hwpLostNotice'),
+                noticeAction: (
+                  <Button
+                    busy={reopening}
+                    onClick={() => {
+                      setReopening(true)
+                      void host.reopen?.().finally(() => setReopening(false))
+                    }}
+                    data-testid="hwp-lost-reopen"
+                  >
+                    {tNow('hwpLostReopen')}
+                  </Button>
+                ),
+              }
+            : {})}
           onEnterEdit={() => {
             hwpEditorRef.current?.startEditAtTap()
             frame.onEnterEdit()
@@ -1019,12 +1006,12 @@ function startHwpDocument(
               ],
             },
           ]}
-          viewTools={viewTools}
+          viewTools={lost ? [] : viewTools}
           onFitToWidth={() => {
             hwpEditorRef.current?.fitToWidth()
           }}
         >
-          {hwpLayout === 'flow' && (
+          {hwpLayout === 'flow' && !lost && (
             <HwpFlowView
               ref={flowRef}
               bytes={flowBytes}
@@ -1045,14 +1032,13 @@ function startHwpDocument(
           )}
           {/* The page editor mounts on demand (page view, AI, DocCheck, or .hwp save) so reading
               in flow view does not spin up a second 28 MB WASM instance. */}
-          {studioMounted && (
+          {studioMounted && !lost && (
             <div
               className="mobile-hwp-layer"
               data-hidden={hwpLayout === 'flow' ? 'true' : undefined}
               inert={hwpLayout === 'flow' || undefined}
             >
               <HwpMobileEditor
-                key={studioLosses}
                 ref={hwpEditorRef}
                 fileName={frame.docTitle}
                 documentBytes={hwpBytes}
@@ -1070,7 +1056,7 @@ function startHwpDocument(
               />
             </div>
           )}
-          {hwpLayout === 'page' && mode === 'view' && place && (
+          {hwpLayout === 'page' && mode === 'view' && place && !lost && (
             <PageIndicator
               icon={<HomePageGridIcon size={iconPx('s')} />}
               text={`${place.page} / ${place.count}`}
@@ -1122,24 +1108,35 @@ function startHwpDocument(
   }
 
   return {
-    save: saveDocumentInternal,
+    lost: () => lost,
+
+    async settled() {
+      while (running.size > 0) await Promise.allSettled([...running])
+    },
+
+    dropRecovery() {
+      copyRound += 1
+    },
+
+    save: (doc, forceSaveAs) => tracked(saveDocumentInternal(doc, forceSaveAs)),
 
     async share(doc) {
-      if (studioLost) {
-        showToast(tNow('checkRunning'))
-        return
-      }
+      if (refuseLost()) return
       const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
       const port = studioReady && hwpEditorRef.current ? hwpPort : flowOnlyPort(flags)
-      // a lost page editor would pass for a protected document, which is shared as its file
-      await port.isPasswordProtected().catch(() => true)
-      if (studioLost) {
-        showToast(tNow('checkRunning'))
+      // An unanswered question would pass for a protected document, which is shared as its file.
+      let isProtected: boolean
+      try {
+        isProtected = flags.encrypted || flags.distribution || (await port.isPasswordProtected())
+      } catch {
+        if (!refuseLost()) showToast({ message: tNow('checkFailed'), tone: 'error' })
         return
       }
+      const known = { ...port, isPasswordProtected: async () => isProtected }
       try {
-        await hwpApi.shareDocument(doc.session, port, flags)
+        await hwpApi.shareDocument(doc.session, known, flags)
       } catch (err) {
+        if (refuseLost()) return
         if (isMobileCommandError(err) && err.code === 'PASSWORD_PROTECTED') {
           setNoticeBanner(tNow('hwpProtectedShareError'))
         }
@@ -1147,6 +1144,7 @@ function startHwpDocument(
     },
 
     async exportPdf(doc) {
+      stillHere()
       if (doc.encrypted || doc.distribution) {
         showToast({ message: tNow('homePrintProtected'), tone: 'error' })
         return null
@@ -1203,22 +1201,25 @@ function startHwpDocument(
       fontCssCache.clear()
 
       const bytes = await assembleImagesToPdf(rendered)
+      stillHere()
       return { kind: 'bytes', bytes, fileName: doc.session.name }
     },
 
     async writeRecovery(doc) {
-      // what is here may be older than the copy there is
-      if (studioLost) return
+      if (lost) return
       const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
       const port = studioReady && hwpEditorRef.current ? hwpPort : flowOnlyPort(flags)
-      const savesBefore = saves
-      try {
-        await hwpApi.writeRecovery(doc.session, port, flags)
-        // a copy that was begun before a save is not newer than the file
-        if (saves === savesBefore && port === hwpPort) recoveryFresh = true
-      } catch {
-        // No copy this time.
-      }
+      const round = copyRound
+      const api = createMobileHwpApi({
+        ...gatedClient,
+        recoveryWrite: async (params) => {
+          stillHere()
+          if (disposed || round !== copyRound) throw new Error('the copy is out of date')
+          return host.client.recoveryWrite(params)
+        },
+      })
+      // No copy this time when it fails.
+      await tracked(api.writeRecovery(doc.session, port, flags)).catch(() => {})
     },
 
     async createAiRun(ctx) {
@@ -1247,10 +1248,10 @@ function startHwpDocument(
         skill,
         finish() {
           const changed = hwpAgent.finish()
-          if (changed) {
+          if (changed && !lost) {
             // the page editor changed: the flow view follows, and the change can be taken back
             studioEditedRef.current = true
-            markDirty(true)
+            host.markDirty(true)
             if (hwpLayoutRef.current === 'flow') refreshFlowFromStudio()
             ctx.setUndo({
               summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', { count: changed.places }),
