@@ -772,7 +772,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       return
     }
     try {
-      await openLoadedSession(doc.session, { isUntitled: false, replaces: lost.seq })
+      await openLoadedSession(doc.session, {
+        isUntitled: false,
+        replaces: lost.seq,
+        // the same document: closing it goes where it would have gone
+        returnToSettingsTab: returnToSettingsTabRef.current,
+      })
     } catch {
       showToast({ message: translateMobile(langRef.current, 'incomingOpenFailed'), tone: 'error' })
     }
