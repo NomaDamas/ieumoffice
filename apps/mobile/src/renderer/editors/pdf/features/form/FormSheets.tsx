@@ -2,7 +2,7 @@
 // with the keyboard up (the field itself is often smaller than a finger and below the
 // webview's no-zoom font size), a choice field is picked from a list, and the floating
 // bars of mark placement and of a selected mark.
-import { Button } from '../../../../ds'
+import { ChoiceGroup, Button } from '../../../../ds'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import {
@@ -146,6 +146,7 @@ export function FormChoiceSheet({
   readonly onClose: () => void
 }) {
   if (!widget) return null
+  const choices = choiceRows(widget, value)
   return (
     <Sheet
       open
@@ -154,21 +155,13 @@ export function FormChoiceSheet({
       onClose={onClose}
       testId="pdf-form-choice-sheet"
     >
-      <div className="m-pdf-form-choices" role="radiogroup" aria-label={widget.fieldName}>
-        {choiceRows(widget, value).map((row) => (
-          <button
-            key={`${row.disabled ? 'raw' : 'opt'}:${row.value}`}
-            type="button"
-            role="radio"
-            aria-checked={!row.disabled && row.value === value}
-            disabled={row.disabled}
-            className="mobile-choice-btn m-pdf-form-option"
-            data-testid={`pdf-form-choice-${row.value}`}
-            onClick={() => onPick(row.value)}
-          >
-            {row.label}
-          </button>
-        ))}
+      <div className="m-pdf-form-choices">
+        <ChoiceGroup
+          label={widget.fieldName}
+          value={choices.some((row) => !row.disabled && row.value === value) ? value : null}
+          onChange={onPick}
+          options={choices.map((row) => ({ ...row, testId: `pdf-form-choice-${row.value}` }))}
+        />
       </div>
     </Sheet>
   )

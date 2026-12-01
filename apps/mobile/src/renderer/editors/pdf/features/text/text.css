@@ -159,7 +159,11 @@
   flex: none;
 }
 
-.m-pdf-text-size-value {
+.m-pdf-text-size .ds-stepper {
+  gap: 0;
+}
+
+.m-pdf-text-size .ds-stepper-value {
   min-width: 2.5em;
   text-align: center;
   font-size: var(--m-text-body-s);

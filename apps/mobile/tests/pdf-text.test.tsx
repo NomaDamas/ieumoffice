@@ -560,6 +560,12 @@ describe('Text box tool', () => {
     click(host, 'pdf-text-bold')
     click(host, 'pdf-text-size-up')
     click(host, 'pdf-text-font')
+    const firstFont = q(host, 'pdf-text-font-arial')!
+    act(() =>
+      firstFont.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })),
+    )
+    expect(q(host, 'pdf-text-font-times')?.getAttribute('aria-checked')).toBe('true')
+    expect(document.activeElement).toBe(q(host, 'pdf-text-font-times'))
     click(host, 'pdf-text-font-times')
     click(host, 'pdf-text-color')
     act(() =>

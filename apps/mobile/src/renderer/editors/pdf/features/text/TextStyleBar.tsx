@@ -4,20 +4,13 @@
 // keyboard stays up; color and font swap the row in place instead of opening a sheet.
 // The main row fits a 390px phone without scrolling: seven hit-sized controls, the
 // font shown as a sample in its face; delete and confirm never scroll away.
-import { ChoiceGroup, IconButton, Swatch, iconPx } from '../../../../ds'
+import { ChoiceGroup, IconButton, Stepper, Swatch, iconPx } from '../../../../ds'
 import { useState, type ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { COLOR_PRESETS } from '../../../../../../../pdf/src/renderer/color-presets'
 import type { MobileStringKey } from '../../../../i18n/strings'
-import {
-  IconTextBack,
-  IconTextBold,
-  IconTextConfirm,
-  IconTextDelete,
-  IconTextMinus,
-  IconTextPlus,
-} from './icons'
-import { TEXT_FONTS, fontCss, type TextFontId } from './textModel'
+import { IconTextBack, IconTextBold, IconTextConfirm, IconTextDelete } from './icons'
+import { TEXT_FONTS, TEXT_SIZES, fontCss, type TextFontId } from './textModel'
 
 export interface TextStyleState {
   readonly bold: boolean
@@ -108,24 +101,21 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
             >
               <IconTextBold size={iconPx('m')} />
             </BarButton>
-            <div className="m-pdf-text-size" role="group" aria-label={t('pdfTextSize')}>
-              <BarButton
-                label={t('pdfTextSizeDown')}
-                onPress={() => on.onSize(-1)}
-                testId="pdf-text-size-down"
-              >
-                <IconTextMinus size={iconPx('m')} />
-              </BarButton>
-              <span className="m-pdf-text-size-value" data-testid="pdf-text-size">
-                {Math.round(state.size * 10) / 10}
-              </span>
-              <BarButton
-                label={t('pdfTextSizeUp')}
-                onPress={() => on.onSize(1)}
-                testId="pdf-text-size-up"
-              >
-                <IconTextPlus size={iconPx('m')} />
-              </BarButton>
+            <div className="m-pdf-text-size" onPointerDown={keepFocus}>
+              <Stepper
+                label={t('pdfTextSize')}
+                decreaseLabel={t('pdfTextSizeDown')}
+                increaseLabel={t('pdfTextSizeUp')}
+                decreaseTestId="pdf-text-size-down"
+                increaseTestId="pdf-text-size-up"
+                value={state.size}
+                min={TEXT_SIZES[0]!}
+                max={TEXT_SIZES[TEXT_SIZES.length - 1]!}
+                formatValue={(v) => (
+                  <span data-testid="pdf-text-size">{Math.round(v * 10) / 10}</span>
+                )}
+                onChange={(next) => on.onSize(next > state.size ? 1 : -1)}
+              />
             </div>
             <BarButton
               label={t('pdfTextColor')}
@@ -221,7 +211,13 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
       {panel === 'font' && (
         <>
           {back}
-          <div className="m-pdf-text-bar-scroll" onPointerDown={keepFocus}>
+          <div
+            className="m-pdf-text-bar-scroll"
+            onPointerDown={keepFocus}
+            onClick={(event) => {
+              if ((event.target as Element).closest('button')) setPanel('main')
+            }}
+          >
             <ChoiceGroup<TextFontId | 'document'>
               label={t('pdfTextFont')}
               layout="row"
@@ -238,7 +234,6 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
               ]}
               onChange={(font) => {
                 on.onFont(font === 'document' ? undefined : font)
-                setPanel('main')
               }}
             />
           </div>

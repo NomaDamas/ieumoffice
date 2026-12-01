@@ -1,7 +1,7 @@
 // Taking pages from another PDF (spec 3.9): where they go, then the confirmation that
 // the edits so far are saved first and the pages land in the file at once (PC
 // Import pages). Cancel changes nothing.
-import { Button } from '../../../../ds'
+import { ChoiceGroup, Button } from '../../../../ds'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../../components/Sheet'
 import type { MobileStringKey } from '../../../../i18n/strings'
@@ -58,24 +58,20 @@ export function ImportSheet({
       {draft ? (
         <div className="mobile-choice-sheet">
           <p className="m-pdf-edit-hint">{t('pdfPagesImportCount', { n: draft.pageCount })}</p>
-          <div
-            className="m-pdf-edit-choices"
-            role="radiogroup"
-            aria-label={t('pdfPagesImportPlace')}
-          >
-            {places.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={samePlace(draft.place, item.place)}
-                className="mobile-choice-btn m-pdf-edit-choice"
-                onClick={() => onPlace(item.place)}
-                data-testid={`pdf-pages-import-${item.id}`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="m-pdf-edit-choices">
+            <ChoiceGroup
+              label={t('pdfPagesImportPlace')}
+              value={places.find((item) => samePlace(item.place, draft.place))?.id ?? null}
+              onChange={(id) => {
+                const choice = places.find((item) => item.id === id)
+                if (choice) onPlace(choice.place)
+              }}
+              options={places.map(({ id, label }) => ({
+                value: id,
+                label,
+                testId: `pdf-pages-import-${id}`,
+              }))}
+            />
           </div>
           <p className="m-pdf-edit-hint" data-testid="pdf-pages-import-notice">
             {t('pdfPagesImportConfirmHint')}

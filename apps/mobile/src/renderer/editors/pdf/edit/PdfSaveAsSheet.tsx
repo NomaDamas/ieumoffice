@@ -1,6 +1,6 @@
 // Save As: what the copy does with annotations (spec 3.11, the PC "Save a copy"
 // dialog): keep them editable (default), bake them into the pages, or leave them out.
-import { Button } from '../../../ds'
+import { ChoiceGroup, Button } from '../../../ds'
 import { useEffect, useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../components/Sheet'
@@ -39,20 +39,17 @@ export function PdfSaveAsSheet({
     >
       <div className="mobile-choice-sheet">
         <p className="m-pdf-edit-hint">{t('pdfEditSaveAsHint')}</p>
-        <div className="m-pdf-edit-choices" role="radiogroup" aria-label={t('saveAs')}>
-          {CHOICES.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="radio"
-              aria-checked={choice === item.value}
-              className="mobile-choice-btn m-pdf-edit-choice"
-              onClick={() => setChoice(item.value)}
-              data-testid={`pdf-save-as-${item.value}`}
-            >
-              {t(item.key)}
-            </button>
-          ))}
+        <div className="m-pdf-edit-choices">
+          <ChoiceGroup
+            label={t('saveAs')}
+            value={choice}
+            onChange={setChoice}
+            options={CHOICES.map(({ value, key }) => ({
+              value,
+              label: t(key),
+              testId: `pdf-save-as-${value}`,
+            }))}
+          />
         </div>
         <div className="mobile-row-actions">
           <Button

@@ -2,7 +2,7 @@
 // new one drawn on the pad (finger and pen both draw inside the pad) or taken from a
 // picture. Colors are the PC signature swatches. A new signature is remembered on the
 // device unless the switch is turned off (PC "Save signature for reuse").
-import { Button, Swatch, ChoiceGroup, iconPx } from '../../../../ds'
+import { IconButton, Button, Swatch, ChoiceGroup, iconPx } from '../../../../ds'
 import {
   useCallback,
   useEffect,
@@ -231,15 +231,13 @@ export function SignatureSheet({
                       <StrokesThumb sig={s.data} color={color} />
                     )}
                   </button>
-                  <button
-                    type="button"
-                    className="mobile-icon-btn m-pdf-sign-saved-forget"
-                    aria-label={t('pdfSignForget')}
+                  <IconButton
+                    className="m-pdf-sign-saved-forget"
+                    label={t('pdfSignForget')}
                     onClick={() => setSaved(forgetSignature(s.id))}
                     data-testid="pdf-sign-saved-forget"
-                  >
-                    <IconClose size={iconPx('s')} />
-                  </button>
+                    icon={<IconClose size={iconPx('s')} />}
+                  />
                 </div>
               ))}
             </div>
