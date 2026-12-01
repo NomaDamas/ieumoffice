@@ -13,6 +13,7 @@
 
 .web-find-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--m-space-2);
   min-width: 0;
@@ -23,7 +24,7 @@
 }
 
 .web-find-input {
-  flex: 1;
+  flex: 1 1 8em;
   min-width: 0;
 }
 
@@ -36,14 +37,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.web-find-row .mobile-pill-btn {
+.web-find-row > button {
   flex-shrink: 0;
-  height: var(--m-hit);
-}
-
-.web-find-row .mobile-icon-btn:disabled,
-.web-find-row .mobile-pill-btn:disabled {
-  opacity: 0.4;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* matches in the view-mode preview (CSS Custom Highlight API, the DOM is unchanged) */

@@ -37,14 +37,14 @@
 
 .web-hide-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--m-space-2);
 }
 
-.web-hide-actions .mobile-pill-btn {
-  height: var(--m-hit);
-}
-
-.web-hide-actions .mobile-pill-btn:disabled {
-  opacity: 0.4;
+.web-hide-actions > button {
+  flex-shrink: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
