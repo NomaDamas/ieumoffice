@@ -28,6 +28,22 @@ const studio = vi.hoisted(() => ({
   /** Holds back the bytes of an export asked for from now on. */
   exporting: null as Promise<void> | null,
   loads: 0,
+  /** The methods of the page editor's plugin that were called. */
+  invoked: [] as string[],
+}))
+const ai = vi.hoisted(() => ({
+  call: null as ((method: string) => Promise<unknown>) | null,
+}))
+vi.mock('../src/renderer/ai/hwpAgent', () => ({
+  createMobileHwpAgent: (call: (method: string) => Promise<unknown>) => {
+    ai.call = call
+    return {
+      skill: { id: 'hwp', systemPrompt: '', tools: [], executeTool: async () => ({ output: '' }) },
+      editTools: new Set<string>(),
+      begin: async () => {},
+      finish: () => ({ places: 1, undo: async () => 'reverted' }),
+    }
+  },
 }))
 const flow = vi.hoisted(() => ({ text: '', opened: 0, change: () => {} }))
 
@@ -53,7 +69,13 @@ vi.mock('@rhwp/editor', () => ({
         context: async () =>
           studio.context?.() ?? { passwordProtected: false, isDirty: studio.dirty },
       },
-      plugins: { load: async () => {}, invoke: async () => null },
+      plugins: {
+        load: async () => {},
+        invoke: async (_id: string, method: string) => {
+          studio.invoked.push(method)
+          return null
+        },
+      },
       loadFile: async (data: Uint8Array) => {
         studio.loads += 1
         await studio.loading
@@ -285,6 +307,21 @@ async function open(
       act(() => item!.click())
       await settle()
     },
+    startAi: () =>
+      act(() =>
+        doc.createAiRun!({
+          getMode: () => mode,
+          getCapabilities: () => ({
+            writable: true,
+            encrypted: false,
+            distribution: false,
+            isUntitled: false,
+          }),
+          switchToEdit: noop,
+          setUndo: noop,
+          getLang: () => 'en',
+        }),
+      ),
     toPageView: async () => {
       act(() => byId('editor-more-btn')!.click())
       await settle()
@@ -860,8 +897,8 @@ describe('going to the reading view', () => {
     })
     held.catch(() => {})
     const end = (run: () => void) => async () => {
-      studio.exporting = null
-      studio.loading = null
+      if (studio.exporting === held) studio.exporting = null
+      if (studio.loading === held) studio.loading = null
       await act(async () => run())
       await settle()
     }
@@ -982,6 +1019,22 @@ describe('going to the reading view', () => {
     expect(inReadingView()).toBe(false)
     expect(app.isDirty()).toBe(true)
     expect(onPage('TWO')).toBe(true)
+  })
+
+  it('lets the AI read, not change', async () => {
+    const app = await open()
+    await app.startAi()
+    type('ONE')
+    await poll()
+    const { held, go } = hold()
+    studio.exporting = held
+    await app.toReadingView()
+    studio.invoked = []
+    await ai.call!('readText')
+    await expect(ai.call!('replaceText')).rejects.toThrow()
+    expect(studio.invoked).toEqual(['readText'])
+    await go()
+    expect(inReadingView()).toBe(true)
   })
 
   it('lets go when the document is closed', async () => {
@@ -1106,6 +1159,123 @@ describe('going to the reading view', () => {
       await app.save()
       expect(app.files.at(-1)).toBe('ONE')
       expect(inFlow('TWO')).toBe(true)
+    })
+
+    describe('while its changes are being handed over', () => {
+      /** The recovery copy has them handed over; the page editor still loads them. */
+      const handingOver = async () => {
+        const app = await beside()
+        await app.startAi()
+        inFlow('ONE')
+        const { held, go, fail } = hold()
+        studio.loading = held
+        studio.loads = 0
+        studio.invoked = []
+        let recovered: Promise<void> = Promise.resolve()
+        act(() => {
+          recovered = app.doc.writeRecovery!(app.state())
+        })
+        await settle()
+        expect(studio.loads).toBe(1)
+        return {
+          app,
+          /** The load ends; the recovery copy may still wait for another. */
+          loaded: go,
+          go: async () => {
+            await go()
+            await act(async () => recovered)
+          },
+          fail: async () => {
+            await fail()
+            await act(async () => recovered)
+          },
+        }
+      }
+
+      it('waits for them', async () => {
+        const { app, go } = await handingOver()
+        await app.toPageView()
+        expect(inReadingView()).toBe(true)
+        expect(inFlow('LATE')).toBe(false)
+        await go()
+        await settle()
+        expect(inReadingView()).toBe(false)
+        expect(onPage('TWO')).toBe(true)
+        await settle()
+        expect(studio.text).toBe('TWO')
+        expect(studio.loads).toBe(1)
+      })
+
+      it('takes what was typed since along', async () => {
+        const { app, go } = await handingOver()
+        inFlow('TWO')
+        await app.toPageView()
+        await go()
+        await settle()
+        expect(inReadingView()).toBe(false)
+        expect(studio.text).toBe('TWO')
+      })
+
+      it('waits also for those that another call hands over next', async () => {
+        const { app, loaded } = await handingOver()
+        inFlow('TWO')
+        act(() => void app.doc.writeRecovery!(app.state()))
+        await settle()
+        await app.toPageView()
+        const next = hold()
+        // the first one ends, the second one is held
+        studio.loading = next.held
+        await loaded()
+        expect(inReadingView()).toBe(true)
+        await next.go()
+        await settle()
+        expect(inReadingView()).toBe(false)
+        expect(onPage('THREE')).toBe(true)
+        await settle()
+        expect(studio.text).toBe('THREE')
+      })
+
+      it('is saved and read by the AI only after that', async () => {
+        const { app, go } = await handingOver()
+        let saved: Promise<boolean> | null = null
+        act(() => {
+          saved = app.doc.save!(app.state(), false)
+          void ai.call!('readText')
+        })
+        await settle()
+        expect(app.files).toEqual([])
+        expect(studio.invoked).toEqual([])
+        await go()
+        await act(async () => void (await saved))
+        expect(app.files).toEqual(['ONE'])
+        expect(studio.invoked).toEqual(['readText'])
+        expect(studio.loads).toBe(1)
+      })
+
+      it('keeps them when they are not taken', async () => {
+        const { app, fail } = await handingOver()
+        await app.toPageView()
+        await fail()
+        await settle()
+        // asked again by the switch: this time they are taken
+        expect(studio.loads).toBe(2)
+        expect(inReadingView()).toBe(false)
+        expect(studio.text).toBe('ONE')
+        await app.save()
+        expect(app.files).toEqual(['ONE'])
+      })
+    })
+
+    it('is not built anew by the AI over what was typed', async () => {
+      const app = await beside()
+      const run = await app.startAi()
+      inFlow('ONE')
+      const { opened } = flow
+      act(() => run.finish!())
+      await settle()
+      expect(flow.opened).toBe(opened)
+      await app.save()
+      expect(app.files).toEqual(['ONE'])
     })
   })
 })

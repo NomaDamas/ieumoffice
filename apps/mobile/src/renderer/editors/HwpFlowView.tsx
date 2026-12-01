@@ -43,6 +43,8 @@ export interface HwpFlowViewHandle {
   hasPendingEdits(): boolean
   /** Exports the flow's document and marks it as handed over. */
   takeBytes(format: 'hwp' | 'hwpx'): Uint8Array | null
+  /** What was taken did not arrive: the page editor has not received it. */
+  keepPending(): void
 }
 
 export interface HwpFlowViewProps {
@@ -327,6 +329,9 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         const out = format === 'hwpx' ? doc.exportHwpx() : doc.exportHwp()
         pendingRef.current = false
         return out
+      },
+      keepPending: () => {
+        if (docRef.current) pendingRef.current = true
       },
     }),
     [changeable, floating, inputGate],
