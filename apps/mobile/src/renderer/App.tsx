@@ -36,6 +36,7 @@ import { receiveIncomingDocument } from './home/incoming'
 import { MobileLocaleProvider, translateMobile } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsContent, SettingsScreen } from './settings/SettingsScreen'
+import { documentClient, type DocumentLease } from './documentClient'
 import { orderRecovery } from './recoveryOrder'
 import { BackStackProvider } from './shell/backStack'
 import type { EditorSaveState } from './shell/EditorShell'
@@ -48,6 +49,8 @@ function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
   return dirty ? 'dirty' : 'saved'
 }
 
+/** How long the end of a save is waited for after its file was written. */
+const SAVE_RESULT_MS = 2000
 const RECOVERY_IDLE_MS = 2000
 const RECOVERY_PERIODIC_MS = 30000
 
@@ -58,6 +61,7 @@ interface OpenedDocument {
   readonly kind: EditorKind
   readonly doc: EditorDocument
   readonly seq: number
+  readonly lease: DocumentLease
 }
 
 export interface MobileAppProps {
@@ -191,11 +195,21 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     resolver?.(choice)
   }, [])
 
+  const savesRef = useRef(new Set<Promise<unknown>>())
+  const savesAsRef = useRef(new Set<Promise<unknown>>())
   const saveDocumentInternal = useCallback(
     async (doc: ActiveDocState, forceSaveAs = false): Promise<boolean> => {
       // a kind without saving does not save
       const opening = openSeqRef.current
-      const saved = (await openedDocRef.current?.doc.save?.(doc, forceSaveAs)) ?? false
+      const run = openedDocRef.current?.doc.save?.(doc, forceSaveAs)
+      if (!run) return false
+      savesRef.current.add(run)
+      let saved: boolean
+      try {
+        saved = await run
+      } finally {
+        savesRef.current.delete(run)
+      }
       const now = sessionControllerRef.current?.getActive()
       // a copy begun while the save was ending would stay behind a document that has it all
       if (saved && openSeqRef.current === opening && now && !now.dirty) {
@@ -243,11 +257,23 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const saveDocumentRef = useRef(saveDocumentInternal)
   saveDocumentRef.current = saveDocumentInternal
 
-  /** A lost document is not left before the writes it has begun have ended. */
-  const settleLost = useCallback(async () => {
+  /**
+   * What a document is not left before: the writes a lost one has begun, and a Save As, whose end
+   * would put the new file in the place of the document that opened meanwhile.
+   */
+  const settleWrites = useCallback(async () => {
     const doc = openedDocRef.current?.doc
     if (doc?.lost?.()) await doc.settled?.()
-  }, [])
+    if (savesAsRef.current.size > 0) showToast(translateMobile(langRef.current, 'saveStateSaving'))
+    while (savesAsRef.current.size > 0) {
+      await Promise.allSettled([...savesAsRef.current])
+      // and its editor has taken the result over, unless that does not come
+      await Promise.race([
+        Promise.allSettled([...savesRef.current]),
+        new Promise((resolve) => setTimeout(resolve, SAVE_RESULT_MS)),
+      ])
+    }
+  }, [showToast])
 
   const sessionControllerRef = useRef<ReturnType<typeof createMobileSessionController> | null>(null)
   if (!sessionControllerRef.current) {
@@ -256,7 +282,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         const doc = openedDocRef.current?.doc
         // nothing of a lost one can be saved, and its recovery copy stays (below)
         const choice = doc?.lost?.() ? 'discard' : await requestUnsavedChoice(current)
-        await settleLost()
+        await settleWrites()
         return choice
       },
       saveCurrentDocument: (current) => saveDocumentRef.current(current, false),
@@ -295,7 +321,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
    * counts only while it is the open one: a save may end after another document was opened.
    */
   const editorHostOf = useCallback(
-    (opening: number): EditorHost => ({
+    (opening: number, client: MobileClient): EditorHost => ({
       client,
       markDirty: (dirty) => {
         if (openSeqRef.current === opening) sessionControllerRef.current?.markDirty(dirty)
@@ -319,7 +345,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       translate: (key, params) => translateMobile(langRef.current, key, params),
       windowClass: () => windowClassRef.current,
     }),
-    [client, refreshHomeData, showToast],
+    [refreshHomeData, showToast],
   )
 
   const openLoadedSession = useCallback(
@@ -355,11 +381,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const isUntitled =
         options?.isUntitled ?? (!session.writable && !session.ephemeral && !session.uriHint)
 
+      const lease: DocumentLease = { ended: false }
+      const docClient = documentClient(client, lease, savesAsRef.current)
       let opened: Awaited<ReturnType<EditorKind['open']>>
       try {
         opened = await kind.open({
           session,
-          client,
+          client: docClient,
           isUntitled,
           lang: langRef.current,
           recoveryBytesBase64: options?.recoveryBytesBase64,
@@ -372,14 +400,15 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       }
 
       await openedDocRef.current?.doc.changesKnown?.()
-      await settleLost()
+      await settleWrites()
       const outcome = gone()
         ? { switched: false }
         : await controller.switchTo(async () => {
-            await settleLost()
+            await settleWrites()
             if (gone()) return null
             // from here on the document before this one has nothing more to say
             openSeqRef.current += 1
+            if (openedDocRef.current) openedDocRef.current.lease.ended = true
             return {
               session,
               encrypted: opened.encrypted,
@@ -396,7 +425,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       void commitMobileSession(client, session.sessionId).catch(() => {})
       openedDocRef.current?.doc.dispose?.()
       const seq = openSeqRef.current
-      const next: OpenedDocument = { kind, doc: opened.start(editorHostOf(seq)), seq }
+      const next: OpenedDocument = {
+        kind,
+        doc: opened.start(editorHostOf(seq, docClient)),
+        seq,
+        lease,
+      }
       openedDocRef.current = next
       setOpenedDoc(next)
       // a read-only kind or document opens in view mode, even when untitled
@@ -410,7 +444,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       await refreshHomeData()
       return true
     },
-    [client, editorHostOf, notifyNotOpenable, refreshHomeData, settleLost],
+    [client, editorHostOf, notifyNotOpenable, refreshHomeData, settleWrites],
   )
   openLoadedSessionRef.current = openLoadedSession
 
@@ -621,7 +655,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       // what is asked and waited for on the way may end after another document was opened
       const stillOpen = () =>
         openedDocRef.current?.seq === opening && openSeqRef.current === opening
-      await settleLost()
+      await settleWrites()
       if (!stillOpen()) return
       const closingSessionId = sessionControllerRef.current!.getActive()?.session.sessionId ?? null
       const outcome = await sessionControllerRef.current!.closeActive(stillOpen)
@@ -629,6 +663,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         if (closingSessionId) {
           void discardMobileSession(client, closingSessionId).catch(() => {})
         }
+        if (openedDocRef.current) openedDocRef.current.lease.ended = true
         openedDocRef.current?.doc.dispose?.()
         openedDocRef.current = null
         setOpenedDoc(null)
@@ -642,13 +677,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         }
       }
     },
-    [client, openSettingsTab, refreshHomeData, settleLost],
+    [client, openSettingsTab, refreshHomeData, settleWrites],
   )
 
   reopenLostRef.current = async () => {
     const lost = openedDocRef.current
     if (!lost?.doc.lost?.()) return
-    await settleLost()
+    await settleWrites()
     const doc = sessionControllerRef.current!.getActive()
     if (!doc || openedDocRef.current !== lost) return
     const { docKey } = doc.session

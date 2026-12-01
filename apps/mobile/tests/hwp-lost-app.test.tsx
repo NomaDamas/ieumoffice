@@ -66,6 +66,9 @@ async function start() {
     failing: new Set<string>(),
     /** Another app sends the other document. */
     incoming: false,
+    /** The native side's slots (SessionSlots): the open document, and the one on its way in. */
+    active: null as string | null,
+    pending: null as string | null,
   }
   let untitled = 0
   const session = {
@@ -84,6 +87,14 @@ async function start() {
     docKey: 'key2',
     name: 'other.hwpx',
     uriHint: 'content://other',
+  }
+  const stage = <S extends { sessionId: string }>(next: S): S => {
+    if (device.active === null) device.active = next.sessionId
+    else device.pending = next.sessionId
+    return next
+  }
+  const known = (id: unknown) => {
+    if (id !== device.active && id !== device.pending) throw new Error('unknown active sessionId')
   }
   const transport: MobileTransport = {
     async invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -113,26 +124,41 @@ async function start() {
         case 'mobile_consume_pending_open_intent': {
           const arrived = device.incoming
           device.incoming = false
-          return answer(arrived ? other : null)
+          return answer(arrived ? stage(other) : null)
         }
         case 'mobile_open_recent_doc':
-          return answer(args.id === 'r2' ? other : session)
+          return answer(stage(args.id === 'r2' ? other : session))
         case 'mobile_create_untitled_session':
           untitled += 1
-          return answer({
-            ...session,
-            sessionId: `untitled-${untitled}`,
-            docKey: `untitled-key-${untitled}`,
-            writable: false,
-            uriHint: undefined,
-          })
+          return answer(
+            stage({
+              ...session,
+              sessionId: `untitled-${untitled}`,
+              docKey: `untitled-key-${untitled}`,
+              writable: false,
+              uriHint: undefined,
+            }),
+          )
         case 'mobile_read_file_bytes':
           return answer({
             bytesBase64: b64(args.sessionId === 'session2' ? device.other : device.file),
           })
         case 'mobile_save_as_file_bytes':
+          if (device.pending === args.sessionId) device.pending = 'as'
+          else device.active = 'as'
           return answer({ ...session, sessionId: 'as', docKey: 'key-as', name: 'copy.hwpx' })
+        case 'mobile_commit_session':
+          if (device.pending === args.sessionId) {
+            device.active = device.pending
+            device.pending = null
+          }
+          return answer({ ok: true })
+        case 'mobile_discard_session':
+          if (device.pending === args.sessionId) device.pending = null
+          else if (device.active === args.sessionId) device.active = null
+          return answer({ ok: true })
         case 'mobile_save_file_bytes':
+          known(args.sessionId)
           if (args.sessionId === 'session2') {
             device.other = atob(args.bytesBase64 as string)
             return answer({})
@@ -402,6 +428,19 @@ describe('the recovery copy of an open document', () => {
     expect(device.copies.size).toBe(0)
   })
 
+  it('begun while a save ends does not stay behind it', async () => {
+    const device = await start()
+    await openFile()
+    await type('EDITED')
+    const go = hold(device, 'mobile_recovery_discard')
+    await press('editor-save-btn')
+    await copyNow()
+    await go()
+    expect(device.file).toBe('EDITED')
+    expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('saved')
+    expect(device.copies.size).toBe(0)
+  })
+
   it('does not come back after a save that ended before its write', async () => {
     const device = await start()
     await openFile()
@@ -418,13 +457,12 @@ describe('the recovery copy of an open document', () => {
 describe('the result of a save that ends after another document was opened', () => {
   const commands = { save: 'mobile_save_file_bytes session', saveAs: 'mobile_save_as_file_bytes' }
 
-  it.each(['save', 'saveAs'] as const)('is not put on that one (%s)', async (what) => {
+  it('is not put on that one', async () => {
     const device = await start()
     await openFile()
     await type('EDITED')
-    const go = hold(device, commands[what])
-    if (what === 'save') await press('editor-save-btn')
-    else await saveAs()
+    const go = hold(device, commands.save)
+    await press('editor-save-btn')
     await press('editor-back-btn')
     await discardChanges()
     await openOther()
@@ -433,16 +471,56 @@ describe('the result of a save that ends after another document was opened', () 
     await expectOther(device)
   })
 
-  it('is not put on that one when nothing had changed', async () => {
+  it.each([false, true])(
+    'is waited for by Save As, which would take the place of that one (changed: %s)',
+    async (changed) => {
+      const device = await start()
+      await openFile()
+      if (changed) await type('EDITED')
+      const go = hold(device, commands.saveAs)
+      await saveAs()
+      await press('editor-back-btn')
+      if (changed) {
+        // answered while it is written: it is waited for all the same
+        if (asking()) await discardChanges()
+      }
+      expect(byId('editor-header')).not.toBeNull()
+      expect(div.textContent).toContain('Saving')
+      await go()
+      if (byId('editor-header')) await press('editor-back-btn')
+      expect(asking()).toBeNull()
+      await openOther()
+      await type('EDITED OTHER')
+      await expectOther(device)
+    },
+  )
+
+  it('is waited for by Save As when another document arrives', async () => {
     const device = await start()
     await openFile()
     const go = hold(device, commands.saveAs)
     await saveAs()
+    device.incoming = true
+    act(() => void window.dispatchEvent(new Event('ieum:incoming-document')))
+    await settle()
+    expect(byId('editor-header')!.textContent).toContain('sample.hwpx')
+    await go()
+    expect(byId('editor-header')!.textContent).toContain('other.hwpx')
+    await type('EDITED OTHER')
+    await expectOther(device)
+  })
+
+  it('is no Save As any more when the document was left before it began', async () => {
+    const device = await start()
+    await openFile()
+    // the app looks for new tabs before it asks for the file
+    const go = hold(device, 'mobile_hwp_new_tabs')
+    await saveAs()
     await press('editor-back-btn')
-    expect(asking()).toBeNull()
     await openOther()
     await type('EDITED OTHER')
     await go()
+    expect(device.log.filter((entry) => entry.startsWith('save_as'))).toEqual([])
     await expectOther(device)
   })
 
