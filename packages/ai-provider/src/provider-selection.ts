@@ -195,11 +195,12 @@ export function chatOnlyProviderSelected(
 ): boolean {
   if (!settings) return false
   const choice = selectAiProvider(settings, statuses)
-  return (
-    choice.connected &&
-    isSubscriptionProvider(choice.provider) &&
-    !AI_BRAIN_SUBSCRIPTION_PROVIDERS.includes(choice.provider)
-  )
+  return choice.connected && isChatOnlyProvider(choice.provider)
+}
+
+/** Runs only as an agent in front of the person and refuses one-off text requests (decision 0192) */
+export function isChatOnlyProvider(provider: AiProviderId): boolean {
+  return isSubscriptionProvider(provider) && !AI_BRAIN_SUBSCRIPTION_PROVIDERS.includes(provider)
 }
 
 export function selectAiProvider(

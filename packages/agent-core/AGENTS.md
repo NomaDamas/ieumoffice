@@ -55,7 +55,7 @@
 - 오류 문장의 우선순위는 `createIpcTransport`에 있다. `errorText(cause)`가 값을 주면 그것, 아니면 종류별 옛 콜백(`creditsErrorText` 등), 아니면 조각에 실린 문장, 마지막이 `unknownErrorText()`다. 구조화된 원인은 `onStreamError`로 `onError` 직전에 한 번 더 전달된다. 패널은 이것으로 "막힌 실행" 알림을 그린다.
 - 구독 사용량(`subscription-usage`)과 입력 축소(`input-truncated`)는 루프를 거치지 않고 전송의 `onSubscriptionUsage`·`onInputTruncated` 옵션으로 패널에 바로 간다.
 - 가림 규칙은 "표식에 대한 규칙"이다. 모델용 지시문은 에디터가 넘긴 명세(`PlaceholderSpec`)로 `placeholderInstruction`이 조립하고, 답에 표식이 빠지거나 쪼개졌는지는 `checkPlaceholders`가 본다. 에디터마다 지시문을 따로 쓰지 않는다(다섯 벌이 서로 달라졌던 것을 하나로 모은 것이다). 표식 없이 무언가를 숨기는 에디터(통계에서 뺀 셀 등)는 그 에디터가 책임진다.
-- `interactive` 표시는 `AgentLoop`의 실행 차례에만 붙는다(결정 0192). `streamText`, 압축 요약, 문서 작업에는 붙이지 않는다. 이 표시가 없는 요청은 Antigravity가 `chat-only`로 거절한다. 거절된 압축 요약은 오류로 알리지 않는다.
+- `interactive` 표시는 `AgentLoop`의 실행 차례에만 붙는다(결정 0192). 단추가 맡기는 일은 `runToolTask`(`src/tool-task.ts`)로 하고 결과는 도구 인자로만 받는다. `streamText`, 압축 요약, 문서 작업에는 붙이지 않는다. 이 표시가 없는 요청은 Antigravity가 `chat-only`로 거절한다. 거절된 압축 요약은 오류로 알리지 않는다.
 - `streamText`는 큰 결과물(페이지 전체 등)을 도구 인자가 아닌 글로 받는다. 도구 인자는 JSON이 끝날 때까지 서버가 붙잡고 있어 중간 게이트웨이의 유휴 제한에 걸리기 때문이다.
 - `streamText`의 진행 알림(`onProgress`)은 첫 조각에 바로, 그 뒤로는 `progressIntervalMs`(기본 120ms)에 한 번 이하로 간다. 추출 함수가 받은 글 전체를 돌기 때문에 조각마다 부르면 글 길이의 제곱이 된다. 결과를 돌려주기 직전에 남은 알림을 먼저 보내므로, 받는 쪽은 지금처럼 마지막 상태까지 본다. 상한을 넘긴 조각은 알리지 않는다.
 - `undoDoubledEscapes`(`doubled-escapes.ts`, 따로 `@genoffice/agent-core/doubled-escapes`로도 가져온다)는 모델이 줄바꿈을 두 번 이스케이프해 보낸 글(역슬래시+n 두 글자)을 되돌린다. 조건은 셋이다. 진짜 줄바꿈이 하나도 없어야 하고, 모든 역슬래시가 `\n`·`\r`·`\t`·`\"` 중 하나여야 하고, `C:\` 같은 드라이브 경로가 없어야 한다. 편집기가 문서에 새로 쓰는 평문 인자에만 쓴다. 찾을 글, HTML, 수식, 코드에는 쓰지 않는다. 한글·워드·마인드맵 편집기가 쓴다.

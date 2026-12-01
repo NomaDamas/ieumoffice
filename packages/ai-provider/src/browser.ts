@@ -37,6 +37,7 @@ export {
   isSubscriptionProvider,
   providerSelectionOf,
   chatOnlyProviderSelected,
+  isChatOnlyProvider,
   selectAiProvider,
   subscriptionConnection,
   subscriptionOffIn,

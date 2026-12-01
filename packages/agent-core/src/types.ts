@@ -123,8 +123,9 @@ export interface AgentStreamRequest {
   /** Internal follow-up turns (summaries) skip the context gate */
   skipContextGate?: boolean | undefined
   /**
-   * A turn of a conversation the person is having. Only `AgentLoop` sets it, on
-   * the turns of a run. A request without it is a one-off text request (a
+   * A turn of an agent run the person started: a chat message, or a button
+   * that gives the agent a task and tools (`runToolTask`). Only `AgentLoop`
+   * sets it. A request without it is a one-off text request (a
    * writer, a summary, a document job), and a provider that may run only as an
    * agent in front of the person (Antigravity, decision 0192) refuses it.
    */
