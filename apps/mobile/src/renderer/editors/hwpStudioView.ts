@@ -17,6 +17,12 @@ export function readStudioPlace(doc: Document): StudioPlace | null {
   return count > 0 ? { page, count } : null
 }
 
+/** The page editor shows a link under the pointer: its address and the hand. */
+export function overStudioLink(doc: Document): boolean {
+  const surface = doc.getElementById('scroll-container')
+  return surface !== null && surface.title !== '' && surface.style.cursor === 'pointer'
+}
+
 /** The frame padding the page editor keeps beside a page fitted to the width. */
 const FIT_FRAME_PX = 40
 

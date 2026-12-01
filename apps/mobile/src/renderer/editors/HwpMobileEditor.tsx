@@ -26,6 +26,7 @@ import { attachPinchZoom } from './pinchZoom'
 import { HwpPageSelection } from './HwpPageSelection'
 import type { PageSelectionRequest } from './hwpPageSelectionModel'
 import {
+  overStudioLink,
   readStudioPlace,
   studioFitZoom,
   studioPageAt,
@@ -339,10 +340,15 @@ function syncStudioEditLock(editor: RhwpEditor, interactive: boolean): void {
   }
 }
 
+/** A press that moved farther than this follows no link (the studio's own distance). */
+const LINK_PRESS_PX = 3
+
 /**
- * Blocks focus, virtual keyboard activation, and typing mutations inside the same-origin
- * rhwp-studio iframe whenever the mobile view is read-only, in view mode, or hidden under
- * the flow reading view, while leaving scrolling and pinch-zoom intact.
+ * Blocks focus, virtual keyboard activation, and everything that changes the document inside
+ * the same-origin rhwp-studio iframe whenever the mobile view is read-only, in view mode, or
+ * hidden under the flow reading view. Presses never reach the studio: they set form fields,
+ * start table, object and ruler drags and reorder shapes. Scrolling, pinch-zoom, the app's
+ * long-press selection (pointer events) and links stay.
  */
 function attachStudioReadOnlyGuard(
   editor: RhwpEditor,
@@ -374,9 +380,55 @@ function attachStudioReadOnlyGuard(
       'cut',
       // a double click only starts edits in the studio (it may even create a header)
       'dblclick',
+      'contextmenu',
+      'dragenter',
+      'dragover',
+      'drop',
     ] as const
+
+    let linkPress: { x: number; y: number } | null = null
+    let replaying = false
+    // No preventDefault: the press still works the scroll bar.
+    const blockPress = (event: MouseEvent) => {
+      if (replaying) return
+      linkPress = null
+      if (isInteractive()) return
+      event.stopImmediatePropagation()
+      if (event.button === 0 && overStudioLink(doc))
+        linkPress = { x: event.clientX, y: event.clientY }
+    }
+    // The studio follows a link on the release of a press it saw, so it sees the press of a
+    // link only now, with nothing left to drag.
+    const replayLinkPress = (event: MouseEvent) => {
+      const press = linkPress
+      linkPress = null
+      if (!press || isInteractive() || !event.target) return
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > LINK_PRESS_PX) return
+      if (!overStudioLink(doc)) return
+      const { clientX, clientY } = event
+      replaying = true
+      try {
+        event.target.dispatchEvent(
+          new MouseEvent('mousedown', { bubbles: true, cancelable: true, clientX, clientY }),
+        )
+      } finally {
+        replaying = false
+      }
+    }
+    // the rulers drag indents with pointer events
+    const blockPointer = (event: Event) => {
+      if (isInteractive()) return
+      if (doc.getElementById('scroll-container')?.contains(event.target as Node | null)) return
+      event.stopImmediatePropagation()
+    }
+
+    // On the window: ahead of what the studio itself listens for on its document.
+    const view = doc.defaultView ?? window
     doc.addEventListener('focusin', blockFocus, true)
-    for (const name of inputEvents) doc.addEventListener(name, blockInput, true)
+    for (const name of inputEvents) view.addEventListener(name, blockInput, true)
+    view.addEventListener('mousedown', blockPress, true)
+    view.addEventListener('mouseup', replayLinkPress, true)
+    view.addEventListener('pointerdown', blockPointer, true)
 
     let observer: MutationObserver | null = null
     if (typeof MutationObserver !== 'undefined' && doc.body) {
@@ -391,7 +443,10 @@ function attachStudioReadOnlyGuard(
     return () => {
       observer?.disconnect()
       doc.removeEventListener('focusin', blockFocus, true)
-      for (const name of inputEvents) doc.removeEventListener(name, blockInput, true)
+      for (const name of inputEvents) view.removeEventListener(name, blockInput, true)
+      view.removeEventListener('mousedown', blockPress, true)
+      view.removeEventListener('mouseup', replayLinkPress, true)
+      view.removeEventListener('pointerdown', blockPointer, true)
     }
   } catch {
     return null
@@ -688,8 +743,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       publishFitRef.current = publishFit
       const unwatch = floating.attach(surface, {
         selection: 'reported',
-        // the page editor points at what has its own action (a link, a picture)
-        isBlank: () => surface.style.cursor !== 'pointer',
+        // in view mode only links do something: cells, pictures and fields are the page
+        isBlank: () => !overStudioLink(doc),
         onDoubleTap: () => {
           if (modeRef.current === 'view' && !fits()) fitToWidth()
         },

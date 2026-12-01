@@ -7,6 +7,7 @@ import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/tr
 
 const studio = vi.hoisted(() => ({
   frame: null as HTMLIFrameElement | null,
+  seen: vi.fn(),
   execute: vi.fn(async (_command: string) => {}),
   invoke: vi.fn(async (_plugin: string, method: string, _args: unknown[]): Promise<unknown> => {
     if (method === 'pageCount') return 3
@@ -19,7 +20,11 @@ vi.mock('@rhwp/editor', () => ({
   createStudio: vi.fn(async (container: HTMLElement) => {
     const iframe = document.createElement('iframe')
     container.appendChild(iframe)
+    // like the studio, whose own listeners are there before the app's
+    for (const type of ['mousedown', 'mouseup', 'drop', 'contextmenu', 'keydown', 'pointerdown'])
+      iframe.contentDocument!.addEventListener(type, (event) => studio.seen(event), true)
     iframe.contentDocument!.body.innerHTML =
+      '<canvas id="h-ruler"></canvas>' +
       '<div id="scroll-container"><div id="scroll-content"><canvas></canvas></div></div>' +
       '<button id="sb-page">2 / 3 쪽</button>' +
       '<input id="sb-zoom-range" type="range" min="0" max="1000" aria-valuetext="50%">'
@@ -112,7 +117,7 @@ const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="
 const visibility = () => host.querySelector('.ds-floating-row')!.getAttribute('data-visibility')
 const studioDoc = () => studio.frame!.contentDocument!
 const surface = () => studioDoc().getElementById('scroll-container')!
-const canvas = () => studioDoc().querySelector('canvas')!
+const canvas = () => studioDoc().querySelector('#scroll-content canvas')!
 const settle = () =>
   act(async () => {
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0))
@@ -238,6 +243,10 @@ function pinch(el: Element, during: () => void) {
   during()
   touch(el, 'touchend', [])
 }
+function overLink(on: boolean) {
+  surface().style.cursor = on ? 'pointer' : ''
+  surface().title = on ? 'https://example.com' : ''
+}
 async function setZoom(percent: number) {
   act(
     () =>
@@ -260,6 +269,7 @@ afterEach(() => {
   host.remove()
   studio.execute.mockClear()
   studio.invoke.mockClear()
+  studio.seen.mockClear()
   window.localStorage.clear()
   vi.restoreAllMocks()
 })
@@ -366,10 +376,10 @@ describe('HWP page view', () => {
     await settle()
     await setZoom(120)
     // a link has its own action
-    surface().style.cursor = 'pointer'
+    overLink(true)
     tap(canvas(), [200, 100])
     tap(canvas(), [200, 100])
-    surface().style.cursor = ''
+    overLink(false)
     expect(fits()).toHaveLength(1)
     render('edit')
     tap(canvas(), [100, 100])
@@ -388,15 +398,24 @@ describe('HWP page view', () => {
     expect(visibility()).toBe('shown')
     drag(surface(), 600)
     expect(visibility()).toBe('hidden')
-    surface().style.cursor = 'pointer'
+    overLink(true)
     tap(canvas())
     expect(visibility()).toBe('hidden')
-    surface().style.cursor = ''
+    overLink(false)
     tap(canvas())
     expect(visibility()).toBe('shown')
     drag(surface(), 1124) // the end
     expect(visibility()).toBe('shown')
     pinch(canvas(), () => expect(visibility()).toBe('hidden'))
+    expect(visibility()).toBe('shown')
+  })
+
+  it('takes a table cell or a picture for a blank place: nothing happens there in view mode', async () => {
+    await draw()
+    drag(surface(), 500)
+    expect(visibility()).toBe('hidden')
+    surface().style.cursor = 'pointer' // a picture, without the title of a link
+    tap(canvas())
     expect(visibility()).toBe('shown')
   })
 
@@ -428,6 +447,67 @@ describe('HWP page view', () => {
     render('edit')
     press()
     expect(seen).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('HWP view mode', () => {
+  const fire = (el: Element, type: string, init: MouseEventInit = {}) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init })
+    el.dispatchEvent(event)
+    return event
+  }
+  const seen = () => studio.seen.mock.calls.map(([event]) => (event as Event).type)
+
+  it('keeps presses, drops, menus, keys and the ruler from the page editor', async () => {
+    const { render } = await draw({ width: 1024 })
+    const ruler = studioDoc().getElementById('h-ruler')!
+    const all = () => {
+      studio.seen.mockClear()
+      for (const type of ['mousedown', 'drop', 'contextmenu']) fire(canvas(), type)
+      fire(ruler, 'mousedown')
+      fire(ruler, 'pointerdown')
+      canvas().dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }))
+    }
+    all()
+    expect(seen()).toEqual([])
+    // the browser must not open the file instead
+    expect(fire(canvas(), 'dragover').defaultPrevented).toBe(true)
+    expect(fire(canvas(), 'drop').defaultPrevented).toBe(true)
+    // presses still do what the browser does (a scroll bar), and reach the app's own gestures
+    expect(fire(canvas(), 'mousedown').defaultPrevented).toBe(false)
+    expect(fire(canvas(), 'pointerdown').defaultPrevented).toBe(false)
+    expect(seen()).toEqual(['pointerdown'])
+    render('edit')
+    all()
+    expect(seen()).toEqual([
+      'mousedown',
+      'drop',
+      'contextmenu',
+      'mousedown',
+      'pointerdown',
+      'keydown',
+    ])
+  })
+
+  it('still lets a link be followed, and nothing be dragged from it', async () => {
+    await draw()
+    overLink(true)
+    fire(canvas(), 'mousedown', { clientX: 50, clientY: 60 })
+    expect(seen()).toEqual([])
+    fire(canvas(), 'mouseup', { clientX: 51, clientY: 60 })
+    expect(seen()).toEqual(['mousedown', 'mouseup'])
+    expect(studio.seen.mock.calls[0][0]).toMatchObject({ clientX: 51, clientY: 60, button: 0 })
+
+    studio.seen.mockClear()
+    fire(canvas(), 'mousedown', { clientX: 50, clientY: 60 })
+    fire(canvas(), 'mouseup', { clientX: 70, clientY: 60 })
+    expect(seen()).toEqual(['mouseup'])
+
+    studio.seen.mockClear()
+    overLink(false)
+    fire(canvas(), 'mousedown', { clientX: 50, clientY: 60 })
+    fire(canvas(), 'mouseup', { clientX: 50, clientY: 60 })
+    expect(seen()).toEqual(['mouseup'])
   })
 })
 
