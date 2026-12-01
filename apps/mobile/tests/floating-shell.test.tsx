@@ -186,6 +186,16 @@ describe('from 840px', () => {
   })
 })
 
+describe('test ids of the view tools', () => {
+  it.each([839, 840])('are the same at %i px, with the item own id or view-tool-<id>', (width) => {
+    setWidth(width)
+    draw({ viewTools: [read, { ...fit(true), testId: 'own-fit' }] })
+    expect(byId('view-tool-flowView')?.getAttribute('aria-label')).toBe('Reading view')
+    expect(byId('own-fit')?.getAttribute('aria-label')).toBe('Fit to width')
+    expect(byId('view-tool-fitWidth')).toBeNull()
+  })
+})
+
 describe('short labels', () => {
   it('exist in every language and are never longer than the full names', () => {
     for (const lang of LANGS) {

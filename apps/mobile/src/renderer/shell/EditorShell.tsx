@@ -261,6 +261,9 @@ function rowIcon(item: EditorQuickActionItem): ReactNode {
   return item.icon ?? actionIcon(item.id) ?? plainRowIcon(item.id)
 }
 
+/** One id for a view tool, floating or in the wide header. */
+const viewToolTestId = (item: EditorQuickActionItem) => item.testId ?? `view-tool-${item.id}`
+
 /** A quick action as an edit bar button: plain, on/off or opening a panel. */
 function barItem(item: EditorQuickActionItem): EditBarButtonItem {
   const base = {
@@ -627,7 +630,7 @@ export function EditorShell({
     icon: item.icon ?? actionIcon(item.id, 'l'),
     showLabel: item.showLabel,
     onPress: item.onPress,
-    testId: item.testId ?? `view-tool-${item.id}`,
+    testId: viewToolTestId(item),
   }))
   if (aiEnabled) {
     floatingTools.push({
@@ -699,7 +702,7 @@ export function EditorShell({
                   onClick={item.onPress}
                   aria-label={item.label}
                   title={item.label}
-                  data-testid={`view-tool-${item.id}`}
+                  data-testid={viewToolTestId(item)}
                 >
                   {item.icon ?? actionIcon(item.id)}
                   <span>{item.label}</span>
@@ -710,7 +713,7 @@ export function EditorShell({
                   label={item.label}
                   icon={item.icon ?? actionIcon(item.id)}
                   onClick={item.onPress}
-                  data-testid={`view-tool-${item.id}`}
+                  data-testid={viewToolTestId(item)}
                 />
               ),
             )}
