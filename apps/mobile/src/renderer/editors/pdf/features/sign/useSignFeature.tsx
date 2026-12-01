@@ -6,6 +6,7 @@
 import './sign.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBackLayer } from '../../../../shell/backStack'
+import { useEditorCovered } from '../../../../shell/EditorLayer'
 import type {
   Op,
   PdfFeatureChrome,
@@ -83,16 +84,17 @@ export function useSignFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
     }
   }, [services, finishField])
 
-  // a tap outside the selected stamp lets go of it
+  // a tap outside the selected stamp lets go of it; one in the settings over it is not outside
+  const covered = useEditorCovered()
   useEffect(() => {
-    if (!selected || typeof document === 'undefined') return
+    if (!selected || covered || typeof document === 'undefined') return
     const onDown = (e: Event) => {
       const el = e.target as Element | null
       if (!el?.closest?.('[data-pdf-sign-box]')) setSelected(null)
     }
     document.addEventListener('pointerdown', onDown, true)
     return () => document.removeEventListener('pointerdown', onDown, true)
-  }, [selected])
+  }, [selected, covered])
 
   const fail = () => services.showToast({ message: t('pdfSignFailed'), tone: 'error' })
 

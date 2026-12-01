@@ -20,6 +20,7 @@ import {
   IconReaderSearch,
 } from '../../../components/icons/readers'
 import { translateMobile } from '../../../i18n'
+import { useEditorKeys } from '../../../shell/EditorLayer'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import { useViewportLayout } from '../../../shell/useViewportLayout'
 import type { EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -188,10 +189,12 @@ export function PptxWorkspace({
   )
 
   // Arrow keys turn slides when a keyboard is attached (tablets, DeX); not under a sheet or the show
+  const keysAreMine = useEditorKeys()
   const overlayOpen = listOpen || searchOpen || showing
   useEffect(() => {
     if (status !== 'ready' || overlayOpen) return
     const onKey = (e: KeyboardEvent) => {
+      if (!keysAreMine()) return
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (e.key === 'ArrowRight' || e.key === 'PageDown') controller.goTo(controller.current() + 1)
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp')
@@ -199,7 +202,7 @@ export function PptxWorkspace({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [controller, overlayOpen, status])
+  }, [controller, keysAreMine, overlayOpen, status])
 
   const goFromSheet = useCallback(
     (index: number) => {

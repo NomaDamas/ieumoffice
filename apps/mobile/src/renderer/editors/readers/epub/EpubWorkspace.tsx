@@ -25,6 +25,7 @@ import {
 } from '../../../components/icons/readers'
 import { translateMobile } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
+import { useEditorKeys } from '../../../shell/EditorLayer'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import { readNativeSystemDark, subscribeNativeSystemDark } from '../../../theme'
 import type { EditorWorkspaceProps } from '../../editorKind'
@@ -295,6 +296,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     relayout: null,
     scroll: null,
   })
+  const keysAreMine = useEditorKeys()
   const blockingRef = useRef(false)
   blockingRef.current = sheet !== null || linkUrl !== null
 
@@ -551,6 +553,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   }
 
   const onKey = (e: KeyboardEvent) => {
+    if (!keysAreMine()) return
     if (blockingRef.current || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     const field = (e.target as Element | null)?.closest?.('input, textarea, select, button')
     if (field || laidModeRef.current === 'scroll') return
