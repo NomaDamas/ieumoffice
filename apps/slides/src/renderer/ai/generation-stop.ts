@@ -24,6 +24,7 @@ export const GENERATION_STOP_KINDS: readonly string[] = [
   'headless-limit',
   'free-limit',
   'off-in-app',
+  'chat-only',
 ]
 
 export function isGenerationStopKind(kind: unknown): kind is string {

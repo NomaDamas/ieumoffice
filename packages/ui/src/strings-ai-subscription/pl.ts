@@ -198,5 +198,7 @@ export const pl = {
   guidePathAntigravityBody:
     'Zaloguj się kontem Google w programie Antigravity firmy Google, aby korzystać ze swojego planu Google AI.',
   antigravityCardNote:
-    'Działa w panelu AI oraz w trybie Agenta przez oficjalny protokół ACP narzędzia Antigravity CLI. Dostępne modele, ustawienia danych i dodatkowe limity wynikają z ustawień Antigravity.',
+    'Działa w panelu AI oraz w trybie Agenta przez oficjalny protokół ACP narzędzia Antigravity CLI. Zgodnie z warunkami Google pracownicy i podwykonawcy Google mogą przeglądać wymieniane treści, które mogą też służyć do ulepszania produktów Google, dlatego nie wysyłaj poufnych materiałów. O wykorzystaniu do ulepszania decydujesz w ustawieniach Antigravity. Tylko dla osób od 18 lat. Uruchomienia z tej aplikacji nie zużywają kredytów AI po przekroczeniu limitu planu.',
+  errChatOnly:
+    'Połączenie {provider} działa tylko w czacie AI. Do tego zadania wybierz inną AI w Ustawienia → AI.',
 } satisfies Record<keyof typeof zh, string>

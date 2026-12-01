@@ -293,6 +293,8 @@ export function antigravitySessionSettings(): Record<string, unknown> {
     toolPermission: 'request-review',
     allowNonWorkspaceAccess: false,
     enableTerminalSandbox: true,
+    // off is the program's own default; written out so a run never spends the person's AI credits
+    useG1Credits: false,
     notifications: false,
     showTips: false,
     showFeedbackSurvey: false,

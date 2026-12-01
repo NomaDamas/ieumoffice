@@ -166,6 +166,8 @@ describe('antigravityAgentAction and MCP allowlist helpers', () => {
       toolPermission: 'request-review',
       allowNonWorkspaceAccess: false,
       enableTerminalSandbox: true,
+      // a run from this app never spends the person's paid AI credits
+      useG1Credits: false,
     })
   })
 })

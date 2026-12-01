@@ -197,5 +197,7 @@ export const ms = {
   guidePathAntigravityBody:
     'Log masuk ke program Antigravity daripada Google dengan akaun Google anda untuk menggunakan pelan Google AI anda.',
   antigravityCardNote:
-    'Berjalan dalam panel AI dan mod Ejen melalui protokol ACP rasmi Antigravity CLI. Model yang tersedia, keutamaan penggunaan data dan tetapan kredit lebihan mengikut tetapan Antigravity anda.',
+    'Berjalan dalam panel AI dan mod Ejen melalui protokol ACP rasmi Antigravity CLI. Menurut terma Google, pekerja dan kontraktor Google boleh melihat kandungan yang ditukar, dan kandungan itu boleh digunakan untuk menambah baik produk Google, jadi jangan hantar bahan sulit. Penggunaan untuk penambahbaikan ditetapkan dalam tetapan Antigravity. Hanya untuk umur 18 tahun ke atas. Apabila dijalankan daripada aplikasi ini, kredit AI tidak digunakan selepas had pelan dicapai.',
+  errChatOnly:
+    'Sambungan {provider} hanya berfungsi dalam sembang AI. Untuk tugas ini, pilih AI lain di Tetapan → AI.',
 } satisfies Record<keyof typeof zh, string>

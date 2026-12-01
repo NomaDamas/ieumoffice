@@ -77,7 +77,7 @@ import {
   toolStepLabel,
 } from '@genoffice/agent-core'
 import type { AiSubscriptionProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
-import { localModelCapabilities } from '@genoffice/ai-provider/browser'
+import { chatOnlyProviderSelected, localModelCapabilities } from '@genoffice/ai-provider/browser'
 import type {
   AiSettings,
   AiToolCapabilities,
@@ -895,6 +895,8 @@ function AiPanelInner({
   const liveSettings = sendGate.settings ?? settings
   const settingsRef = useRef(liveSettings)
   settingsRef.current = liveSettings
+  const statusesRef = useRef(subscription.statuses)
+  statusesRef.current = subscription.statuses
   /** what the image / media tools can do right now, asked from the main process
       (settings plus subscription statuses; refreshed when either changes and on window focus) */
   const toolCapabilitiesRef = useRef<AiToolCapabilities | null>(null)
@@ -1341,9 +1343,13 @@ function AiPanelInner({
           () => commentsAccessRef.current,
           () => hfAccessRef.current,
           () => toolCapabilitiesRef.current?.imageGeneration.available === true,
-          () => ({
-            write: (spec, onProgress, signal) => runDocWriterRef.current(spec, onProgress, signal),
-          }),
+          () =>
+            chatOnlyProviderSelected(settingsRef.current, statusesRef.current)
+              ? undefined
+              : {
+                  write: (spec, onProgress, signal) =>
+                    runDocWriterRef.current(spec, onProgress, signal),
+                },
           () => pageSetupAccessRef.current,
           () => docExtrasRef.current,
           () => notesAccessRef.current,

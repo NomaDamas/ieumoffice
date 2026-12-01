@@ -60,11 +60,13 @@ export async function streamForProvider(
   }
   if (endpoint.protocol === 'antigravity-acp') {
     // Google Antigravity runs strictly as an official ACP client (decision 0170):
-    // interactive panels opt in via `onAcpNativeDone` / `onAcpToolCall`, while
-    // brain-only single-turn callers without the ACP bridge are refused.
+    // the main-process handlers pass `onAcpNativeDone` / `onAcpToolCall` only
+    // for a turn of the person's conversation (`request.interactive`). One-off
+    // text requests are refused: Google's terms do not let the harness act as a
+    // raw model proxy (decision 0192).
     if (!cb.onAcpNativeDone && !cb.onAcpToolCall) {
       throw new AiRunError(
-        'not-connected',
+        'chat-only',
         'Antigravity runs via ACP and is not used as a brain-only stream provider',
         { provider: 'antigravity' },
       )

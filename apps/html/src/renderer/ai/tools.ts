@@ -18,8 +18,13 @@ import {
 } from '../document/brief'
 import { declaresPaper, type PageSetup } from '../document/page-setup'
 import { formatPageReport, type PageMeasure } from '../document/page-report'
-import type { PageWriteResult, PageWriteSpec } from './page-writer'
-import type { BriefPlanResult, BriefPlanSpec } from './brief-writer'
+import {
+  buildPageWriterRequest,
+  extractPageHtml,
+  type PageWriteResult,
+  type PageWriteSpec,
+} from './page-writer'
+import { BRIEF_FORMAT, BRIEF_TASKS, type BriefPlanResult, type BriefPlanSpec } from './brief-writer'
 
 export const CONTEXT_MAX_CHARS = 8000
 export const OUTLINE_MAX_LINES = 80
@@ -51,6 +56,12 @@ export interface HtmlDocAccess {
   confirmBrief?(brief: Brief): Promise<BriefDecision>
   /** whole-page generation as its own streamed request (see page-writer.ts); the app previews the draft and asks about partial pages */
   writePage?(spec: PageWriteSpec, signal?: AbortSignal): Promise<PageWriteResult>
+  /**
+   * The connection takes no second request for the page (Antigravity, decision
+   * 0192): plan_page takes the brief the model drafted, and write_page the HTML
+   * it wrote, in place of the requests that would draft and write them.
+   */
+  modelWritesPage?(): boolean
   /** the instruction of the current run, handed to the page writer (which never sees the conversation) */
   getInstruction?(): string
   /** turn an `attachment://<file name>` reference into a usable src (assets/ path or data URL) */
@@ -418,6 +429,57 @@ export const AGENT_TOOLS: AgentToolDef[] = [
     },
   },
 ]
+
+/** tools that hand the writing to a second model request */
+const WRITER_TOOLS: ReadonlySet<string> = new Set(['plan_page', 'write_document'])
+
+/** plan_page where the model drafts the brief itself (see HtmlDocAccess.modelWritesPage) */
+const PLAN_PAGE_WITH_BRIEF: AgentToolDef = {
+  name: 'plan_page',
+  description:
+    '[Always before a new designed page or a full redesign, and when the user asks to restyle or "extract the brief" of an existing page] You draft the brief and the app shows it to the user as style tiles with editable fields. Call it with only the mode to get the brief format, then again with brief filled in. Do not describe the brief in your reply.',
+  inputSchema: {
+    type: 'object',
+    required: ['mode'],
+    properties: {
+      mode: {
+        type: 'string',
+        enum: ['new', 'redesign', 'restyle', 'extract'],
+        description:
+          'new = empty document; redesign = the user asked to rebuild the whole page; after confirmation of either you write the page with write_page. restyle = keep the structure, update --brief-* variables with apply_ops afterwards; extract = only pin the inferred brief',
+      },
+      brief: {
+        type: 'object',
+        description: 'The brief in the format the first call returned',
+      },
+    },
+  },
+}
+
+/** offered in place of WRITER_TOOLS (see HtmlDocAccess.modelWritesPage) */
+const WRITE_PAGE_TOOL: AgentToolDef = {
+  name: 'write_page',
+  description:
+    'Write the whole page: a new page in an empty document, or a full redesign the user asked for (it replaces the document). Pass the complete HTML document, from <!doctype html> to </html>. Edits of an existing page go through apply_ops.',
+  inputSchema: {
+    type: 'object',
+    required: ['html'],
+    properties: {
+      html: {
+        type: 'string',
+        description:
+          'the complete document: <html lang>, <head> with charset, viewport, <title> and one <style> block, then a semantic <body>',
+      },
+    },
+  },
+}
+
+const MODEL_WRITES_NOTE = [
+  '\n\n## Writing pages on this connection',
+  '- You write the brief and the page yourself; the system writes neither. Where the instructions above say the system drafts the brief or writes the page, or name write_document, follow these steps instead.',
+  '- A new designed page or a full redesign: plan_page with the mode (returns the brief format), plan_page again with the brief you drafted, and after the user confirms it write_page with the complete HTML document, following the rules the confirmation returns.',
+  '- Written content (article, guide, memo, announcement): write_page directly, a clean single-column page without hero sections or cards.',
+].join('\n')
 
 const STALE_MESSAGE =
   'The document changed since you last looked at it (the user edited it). Call get_outline or read_source again and re-plan before editing.'
@@ -834,6 +896,15 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
         isError: true,
         summary: t('aiToolWritePageFailed'),
       }
+    return landHtml({ html: result.html, truncated: result.truncated }, preface)
+  }
+
+  /** put a written page into the document and report it to the model */
+  const landHtml = async (
+    result: { html: string; truncated?: boolean | undefined },
+    preface: string,
+  ): Promise<ToolExecution> => {
+    const summary = t('aiToolWritePage')
     let finalHtml = result.html
     if (finalHtml.includes('file://')) {
       FILE_IMAGE_URL_RE.lastIndex = 0
@@ -963,7 +1034,9 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
         title ? `title: ${title}` : '',
         view.trim()
           ? ''
-          : 'The document is empty: plan_page (mode new) or write_document creates it.',
+          : access.modelWritesPage?.()
+            ? 'The document is empty: write_page creates it (a designed page after plan_page, mode new).'
+            : 'The document is empty: plan_page (mode new) or write_document creates it.',
       ].filter(Boolean)
       let outline = buildOutline(proj, map, { depth: 2, maxLines: 60 })
       const selectedSid = access.getSelectedSid()
@@ -1191,7 +1264,14 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
           return finish(ops as HtmlOp[])
         }
         case 'plan_page': {
-          const { planBrief, confirmBrief } = access
+          const writes = access.modelWritesPage?.() === true
+          const { confirmBrief } = access
+          const planBrief = writes
+            ? async (): Promise<BriefPlanResult> => ({
+                ok: true,
+                raw: call.input.brief as Record<string, unknown>,
+              })
+            : access.planBrief
           if (!planBrief || !confirmBrief)
             return {
               output:
@@ -1209,6 +1289,16 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
                 ? buildProjection(text, map).view.slice(0, PAGE_HEAD_CHARS)
                 : undefined,
           }
+          if (
+            writes &&
+            (typeof call.input.brief !== 'object' ||
+              call.input.brief === null ||
+              Array.isArray(call.input.brief))
+          )
+            return {
+              output: `Draft the brief in this format and call plan_page again with mode "${mode}" and the object in brief (leave out context: you keep the facts yourself).\n\n${BRIEF_FORMAT}\n\n${BRIEF_TASKS[mode]}`,
+              summary: t('aiToolPlan'),
+            }
           return planBrief(spec, currentSignal).then(async (drafted) => {
             if (!drafted.ok)
               return {
@@ -1243,6 +1333,22 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
             if (mode === 'new' || mode === 'redesign') {
               if (access.getText().trim() && stale())
                 return { output: STALE_MESSAGE, isError: true, summary: t('aiToolPlanRejected') }
+              if (writes) {
+                // the app pins the confirmed brief into the page write_page lands
+                const request = buildPageWriterRequest(
+                  {
+                    kind: 'design',
+                    brief: decision.brief,
+                    instruction: access.getInstruction?.() ?? '',
+                    context,
+                  },
+                  '',
+                )
+                return {
+                  output: `Brief confirmed.${edited}\nNow write the page and pass the document to write_page; it is not written for you, and it does not go into your reply.\n\n${request.system}\n\n${request.user}`,
+                  summary: t('aiToolPlan', { n: decision.brief.sections.length }),
+                }
+              }
               return landPage(
                 {
                   kind: 'design',
@@ -1306,6 +1412,29 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
             '',
           )
         }
+        case 'write_page': {
+          const summary = t('aiToolWritePage')
+          if (!access.modelWritesPage?.())
+            return { output: 'write_page is not available here', isError: true, summary }
+          const page = extractPageHtml(String(call.input.html ?? ''))
+          if (!page.complete)
+            return {
+              output:
+                'html must be one complete document, from <!doctype html> to </html>; the document is unchanged. Edits of an existing page go through apply_ops.',
+              isError: true,
+              summary,
+            }
+          if (text.trim() && stale()) return { output: STALE_MESSAGE, isError: true, summary }
+          // the model has not seen what the reader withheld, so a whole rewrite would drop it
+          if (!buildProjection(text, map).empty)
+            return {
+              output:
+                'This page has parts withheld from you, and replacing the whole page would lose them. Edit it with apply_ops.',
+              isError: true,
+              summary,
+            }
+          return landHtml(page, '')
+        }
         case 'image_search':
           return executeImageSearch(call)
         case 'generate_image':
@@ -1329,13 +1458,22 @@ export function createHtmlSkill(
     id: 'html',
     get systemPrompt() {
       const base = typeof systemPrompt === 'string' ? systemPrompt : systemPrompt.systemPrompt
-      return imageGenAvailable?.() === false ? `${base}${IMAGE_GEN_OFF_NOTE}` : base
+      const writes = access.modelWritesPage?.() ? MODEL_WRITES_NOTE : ''
+      return `${base}${writes}${imageGenAvailable?.() === false ? IMAGE_GEN_OFF_NOTE : ''}`
     },
     // live like the prompt: the loop re-reads the tool list before every request
     get tools() {
-      return imageGenAvailable?.() === false
-        ? AGENT_TOOLS.filter((tl) => tl.name !== 'generate_image')
-        : AGENT_TOOLS
+      const tools =
+        imageGenAvailable?.() === false
+          ? AGENT_TOOLS.filter((tl) => tl.name !== 'generate_image')
+          : AGENT_TOOLS
+      return access.modelWritesPage?.()
+        ? [
+            ...tools.filter((tl) => !WRITER_TOOLS.has(tl.name)),
+            PLAN_PAGE_WITH_BRIEF,
+            WRITE_PAGE_TOOL,
+          ]
+        : tools
     },
     buildContext: () => core.buildContext(),
     executeTool: (call, signal) => core.executeTool(call, signal),
