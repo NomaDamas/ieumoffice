@@ -373,6 +373,8 @@ class CodexAppServerClient {
     this.child.stderr.on('data', (chunk: Buffer) => {
       this.stderr = appendDiagnostic(this.stderr, chunk)
     })
+    // a broken pipe arrives as an event, and unheard it takes the app down; 'close' reports the end
+    this.child.stdin.on('error', () => undefined)
     this.child.once('error', (error) =>
       this.fail(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
