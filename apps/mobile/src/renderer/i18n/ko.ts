@@ -3,9 +3,6 @@ import type { zh } from './zh'
 export const ko = {
   appTitle: 'GenOffice',
   newDoc: '새 문서',
-  newHwp: '새 한글(.hwp)',
-  newHwpx: '새 한글(.hwpx)',
-  newMarkdown: '새 마크다운',
   openFile: '파일 열기',
   recentDocs: '최근 문서',
   recentEmpty: '최근에 연 문서가 없습니다.',

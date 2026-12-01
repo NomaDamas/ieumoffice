@@ -1,6 +1,7 @@
 // HOME-T10: the T6 app layer inside the whole app (spec 3.8–3.10, 3.12–3.14, 4).
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { LANGS } from '@genoffice/i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -710,6 +711,31 @@ describe('first-use tips', () => {
 
     await click(q(div, 'editor-mode-toggle'))
     expect(q(document.body, 'home-run-tip')?.getAttribute('data-tip')).toBe('firstEdit')
+  })
+
+  it('waits while a sheet is open, also when it was already showing, and is not lost', async () => {
+    const { calls } = await renderApp({ prefs: { tipsSeen: [] }, pendingIntent: MD_DOC })
+    expect(q(document.body, 'home-run-tip')).not.toBeNull()
+    const sheet = document.createElement('div')
+    sheet.setAttribute('role', 'dialog')
+    await act(async () => {
+      document.body.appendChild(sheet)
+    })
+    await wait()
+    expect(q(document.body, 'home-run-tip')).toBeNull()
+    await act(async () => {
+      sheet.remove()
+    })
+    await wait()
+    expect(q(document.body, 'home-run-tip')?.getAttribute('data-tip')).toBe('editButton')
+    expect(prefWrites(calls, 'tipsSeen')).toEqual([])
+  })
+
+  it('names the reading-view button by its own text in every language', () => {
+    for (const lang of LANGS) {
+      const view = translateMobile(lang, 'flowViewShort')
+      expect(translateMobile(lang, 'homeRunTipFlowView', { view }), lang).toContain(`[${view}]`)
+    }
   })
 
   it('shows nothing when the settings have no tips field', async () => {

@@ -3,9 +3,6 @@ import type { zh } from './zh'
 export const vi = {
   appTitle: 'GenOffice',
   newDoc: 'Tài liệu mới',
-  newHwp: 'HWP mới',
-  newHwpx: 'HWPX mới',
-  newMarkdown: 'Markdown mới',
   openFile: 'Mở tệp',
   recentDocs: 'Tài liệu gần đây',
   recentEmpty: 'Chưa có tài liệu gần đây.',

@@ -1,9 +1,6 @@
 export const zh = {
   appTitle: 'GenOffice',
   newDoc: '新建文档',
-  newHwp: '新建 HWP 文档',
-  newHwpx: '新建 HWPX 文档',
-  newMarkdown: '新建 Markdown',
   openFile: '打开文件',
   recentDocs: '最近文档',
   recentEmpty: '暂无最近文档。',
