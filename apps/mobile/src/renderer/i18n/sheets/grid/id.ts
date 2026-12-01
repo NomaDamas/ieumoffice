@@ -37,4 +37,5 @@ export const id = {
   sheetsSheetNameTaken: 'Sudah ada lembar dengan nama ini.',
   sheetsNameBox: 'Kotak nama',
   sheetsNameBoxDropdown: 'Daftar kotak nama',
+  sheetsValidationRefused: 'Nilai ini tidak sesuai dengan aturan validasi data sel.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -37,4 +37,5 @@ export const en = {
   sheetsSheetNameTaken: 'A sheet with this name already exists.',
   sheetsNameBox: 'Name box',
   sheetsNameBoxDropdown: 'Name box list',
+  sheetsValidationRefused: "This value doesn't match the cell's data validation rule.",
 } as const satisfies Record<keyof typeof zh, string>

@@ -36,4 +36,5 @@ export const zh = {
   sheetsSheetNameTaken: '已有同名的工作表。',
   sheetsNameBox: '名称框',
   sheetsNameBoxDropdown: '名称框列表',
+  sheetsValidationRefused: '此值不符合单元格的数据验证规则。',
 } as const

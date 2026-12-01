@@ -37,4 +37,5 @@ export const pl = {
   sheetsSheetNameTaken: 'Arkusz o tej nazwie już istnieje.',
   sheetsNameBox: 'Pole nazwy',
   sheetsNameBoxDropdown: 'Lista pola nazwy',
+  sheetsValidationRefused: 'Ta wartość nie spełnia reguły sprawdzania poprawności danych komórki.',
 } as const satisfies Record<keyof typeof zh, string>

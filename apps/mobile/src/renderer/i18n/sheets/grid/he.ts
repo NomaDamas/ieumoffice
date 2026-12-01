@@ -37,4 +37,5 @@ export const he = {
   sheetsSheetNameTaken: 'כבר קיים גיליון בשם הזה.',
   sheetsNameBox: 'תיבת השם',
   sheetsNameBoxDropdown: 'רשימת תיבת השם',
+  sheetsValidationRefused: 'ערך זה אינו תואם את כלל אימות הנתונים של התא.',
 } as const satisfies Record<keyof typeof zh, string>

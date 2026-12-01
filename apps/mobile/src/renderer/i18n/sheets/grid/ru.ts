@@ -37,4 +37,5 @@ export const ru = {
   sheetsSheetNameTaken: 'Лист с таким именем уже есть.',
   sheetsNameBox: 'Поле имени',
   sheetsNameBoxDropdown: 'Список поля имени',
+  sheetsValidationRefused: 'Это значение не соответствует правилу проверки данных ячейки.',
 } as const satisfies Record<keyof typeof zh, string>

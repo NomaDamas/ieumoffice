@@ -37,4 +37,5 @@ export const ms = {
   sheetsSheetNameTaken: 'Helaian dengan nama ini sudah wujud.',
   sheetsNameBox: 'Kotak nama',
   sheetsNameBoxDropdown: 'Senarai kotak nama',
+  sheetsValidationRefused: 'Nilai ini tidak mematuhi peraturan pengesahan data sel.',
 } as const satisfies Record<keyof typeof zh, string>

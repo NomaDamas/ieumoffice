@@ -1,4 +1,5 @@
 // The phone's grid with its guards, in jsdom: a small workbook whose sheet may be protected.
+import type { Lang } from '@genoffice/i18n'
 import { ICommandService, LifecycleStages } from '@univerjs/core'
 import { IRenderManagerService } from '@univerjs/engine-render'
 import {
@@ -22,7 +23,9 @@ export function closeGrids(): void {
   vi.unstubAllGlobals()
 }
 
-export async function openGrid(options: { protect?: boolean | 'unknown'; view?: boolean } = {}) {
+export async function openGrid(
+  options: { protect?: boolean | 'unknown'; view?: boolean; lang?: Lang } = {},
+) {
   stubCanvas()
   const { createMobileGrid } = await import('../../src/renderer/editors/sheets/grid/mobileGrid')
   const { createLazyWorkbookState } =
@@ -34,7 +37,7 @@ export async function openGrid(options: { protect?: boolean | 'unknown'; view?: 
   const notices: string[] = []
   const held = vi.fn()
   const grid = createMobileGrid({
-    lang: 'en',
+    lang: options.lang ?? 'en',
     darkMode: false,
     onMessage: () => undefined,
     onEditRequestInView: () => undefined,

@@ -37,4 +37,5 @@ export const ko = {
   sheetsSheetNameTaken: '같은 이름의 시트가 이미 있습니다.',
   sheetsNameBox: '이름 상자',
   sheetsNameBoxDropdown: '이름 상자 목록',
+  sheetsValidationRefused: '이 값은 셀의 데이터 유효성 검사 규칙에 맞지 않습니다.',
 } as const satisfies Record<keyof typeof zh, string>

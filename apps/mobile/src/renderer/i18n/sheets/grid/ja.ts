@@ -37,4 +37,5 @@ export const ja = {
   sheetsSheetNameTaken: '同じ名前のシートがすでにあります。',
   sheetsNameBox: '名前ボックス',
   sheetsNameBoxDropdown: '名前ボックス一覧',
+  sheetsValidationRefused: 'この値はセルの入力規則に合っていません。',
 } as const satisfies Record<keyof typeof zh, string>

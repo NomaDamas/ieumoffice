@@ -3,7 +3,10 @@ import { DeviceInputEventType } from '@univerjs/engine-render'
 import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
 import { disposeFormulaStreamHold } from '../../../../../../sheets/src/renderer/formula-stream-hold'
 import { setModuleLang } from '../../../../../../sheets/src/renderer/i18n/locale'
-import { applyUniverLocale } from '../../../../../../sheets/src/renderer/univer-locales'
+import {
+  applyUniverLocale,
+  univerLocaleFor,
+} from '../../../../../../sheets/src/renderer/univer-locales'
 import type {
   LazyWorkbookState,
   UniverRuntime,
@@ -88,6 +91,8 @@ export interface MobileGrid {
   readonly edits: EditHold
   /** What a protected sheet refuses. */
   readonly protection: Pick<ProtectionGuard, 'refusal'>
+  /** The last refusal's notice since this was asked. */
+  takeNotice(): string | null
   load(file: WorkbookFile): Promise<void>
   setViewMode(view: boolean): void
   /** Re-measure after the element moved or the viewport changed size. */
@@ -125,9 +130,14 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   void applyUniverLocale(runtime, options.lang)
   const disposeStreaming = installViewportStreaming(runtime, lazyWorkbookRef, options.onMessage)
   const disposePinch = installPinchZoom(element, runtime)
+  let lastNotice: string | null = null
+  const notice = (message: string) => {
+    lastNotice = message
+    options.onNotice?.(message)
+  }
   const disposeJournal = installEditJournal(runtime, lazyWorkbookRef, {
     ...(options.onEdited ? { onRecorded: options.onEdited } : {}),
-    ...(options.onNotice ? { onMessage: options.onNotice } : {}),
+    onMessage: (message) => notice(message),
     onStatus: options.onMessage,
   })
 
@@ -147,13 +157,17 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       options.onHeaderLongPress?.(axis, index, wasSelected),
   })
   const disposeReveal = installEditReveal(runtime, element)
-  const notice = (message: string) => options.onNotice?.(message)
   const protection = installProtectionGuard(runtime, {
     getState: () => lazyWorkbookRef.current,
     isViewMode: () => viewMode,
     notify: notice,
   })
-  const validation = installValidationStop(runtime, notice)
+  const validation = installValidationStop(runtime, notice, () =>
+    // languages Univer ships no texts for read English there
+    options.lang === 'en' || univerLocaleFor(options.lang)
+      ? null
+      : translateMobile(options.lang, 'sheetsValidationRefused'),
+  )
   const beforeEdit = api.addEvent(api.Event.BeforeSheetEditStart, (params) => {
     // Univer reads two quick presses as a double click even when the first
     // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
@@ -190,6 +204,11 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     lazyWorkbookRef,
     edits,
     protection,
+    takeNotice() {
+      const taken = lastNotice
+      lastNotice = null
+      return taken
+    },
     async load(file) {
       quietFocus?.end()
       const quiet = holdKeyboardDuringLoad(element, () => cellEditing)

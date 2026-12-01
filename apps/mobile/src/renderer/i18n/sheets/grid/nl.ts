@@ -37,4 +37,5 @@ export const nl = {
   sheetsSheetNameTaken: 'Er bestaat al een werkblad met deze naam.',
   sheetsNameBox: 'Naamvak',
   sheetsNameBoxDropdown: 'Naamvaklijst',
+  sheetsValidationRefused: 'Deze waarde voldoet niet aan de gegevensvalidatieregel van de cel.',
 } as const satisfies Record<keyof typeof zh, string>

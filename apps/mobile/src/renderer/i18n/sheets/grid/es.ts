@@ -37,4 +37,5 @@ export const es = {
   sheetsSheetNameTaken: 'Ya existe una hoja con este nombre.',
   sheetsNameBox: 'Cuadro de nombres',
   sheetsNameBoxDropdown: 'Lista del cuadro de nombres',
+  sheetsValidationRefused: 'Este valor no cumple la regla de validación de datos de la celda.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -37,4 +37,6 @@ export const it = {
   sheetsSheetNameTaken: 'Esiste già un foglio con questo nome.',
   sheetsNameBox: 'Casella nome',
   sheetsNameBoxDropdown: 'Elenco casella nome',
+  sheetsValidationRefused:
+    'Questo valore non rispetta la regola di convalida dei dati della cella.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -37,4 +37,5 @@ export const cs = {
   sheetsSheetNameTaken: 'List s tímto názvem už existuje.',
   sheetsNameBox: 'Pole názvu',
   sheetsNameBoxDropdown: 'Seznam pole názvu',
+  sheetsValidationRefused: 'Tato hodnota nevyhovuje pravidlu ověření dat buňky.',
 } as const satisfies Record<keyof typeof zh, string>

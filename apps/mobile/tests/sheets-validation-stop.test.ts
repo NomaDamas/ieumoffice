@@ -1,18 +1,20 @@
 // A data-validation rule of the "stop" kind on the phone's whole grid, by the desktop's rules.
 import { DataValidationErrorStyle } from '@univerjs/core'
+import { LANGS, type Lang } from '@genoffice/i18n'
 import { afterEach, describe, expect, it } from 'vitest'
+import { translateMobile } from '../src/renderer/i18n'
 import { closeGrids, openGrid } from './helpers/sheetsPhoneGrid'
 
 const TIMEOUT = 120_000
 afterEach(closeGrids)
 
 describe('a rule that stops', () => {
-  async function withRule(errorStyle: DataValidationErrorStyle) {
-    const app = await openGrid({ protect: false })
+  async function withRule(errorStyle: DataValidationErrorStyle, error?: string, lang?: Lang) {
+    const app = await openGrid({ protect: false, ...(lang ? { lang } : {}) })
     const rule = app.grid.runtime.univerAPI
       .newDataValidation()
       .requireNumberBetween(1, 10)
-      .setOptions({ errorStyle, error: 'From 1 to 10.', showErrorMessage: true })
+      .setOptions({ errorStyle, ...(error ? { error } : {}), showErrorMessage: true })
       .build()
     app.state.appliedDvSheets.add('sheet-1')
     app.sheet.getRange('A1:A5').setDataValidation(rule)
@@ -24,7 +26,7 @@ describe('a rule that stops', () => {
   it(
     'takes back a typed value it refuses, with its message',
     async () => {
-      const app = await withRule(DataValidationErrorStyle.STOP)
+      const app = await withRule(DataValidationErrorStyle.STOP, 'From 1 to 10.')
       await app.type(0, 0, '5')
       expect(await app.type(0, 0, '999')).toBe(false)
       expect(app.notices).toEqual(['From 1 to 10.'])
@@ -48,4 +50,30 @@ describe('a rule that stops', () => {
     },
     TIMEOUT,
   )
+
+  it.each(['ko', 'tr', 'he'] as const)(
+    'says it in the language of the screen when the rule has no words of its own (%s)',
+    async (lang) => {
+      const app = await withRule(DataValidationErrorStyle.STOP, undefined, lang)
+      // Univer's texts come in later than its grid
+      const english = /Number|between/i
+      await new Promise((resolve) => setTimeout(resolve, 3_000))
+      expect(await app.type(0, 0, '999')).toBe(false)
+      expect(app.notices).toHaveLength(1)
+      expect(app.notices[0]).not.toMatch(english)
+      if (lang !== 'ko')
+        expect(app.notices[0]).toBe(translateMobile(lang, 'sheetsValidationRefused'))
+      // the rule's own words go first
+      const own = await withRule(DataValidationErrorStyle.STOP, 'From 1 to 10.', lang)
+      await own.type(0, 0, '999')
+      expect(own.notices).toEqual(['From 1 to 10.'])
+    },
+    TIMEOUT,
+  )
+
+  it('has its words in every language of the screen', () => {
+    const words = LANGS.map((lang) => translateMobile(lang, 'sheetsValidationRefused'))
+    expect(words).toHaveLength(22)
+    expect(new Set(words).size).toBe(22)
+  })
 })

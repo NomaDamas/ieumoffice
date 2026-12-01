@@ -37,4 +37,5 @@ export const zhTW = {
   sheetsSheetNameTaken: '已有同名的工作表。',
   sheetsNameBox: '名稱方塊',
   sheetsNameBoxDropdown: '名稱方塊清單',
+  sheetsValidationRefused: '此值不符合儲存格的資料驗證規則。',
 } as const satisfies Record<keyof typeof zh, string>

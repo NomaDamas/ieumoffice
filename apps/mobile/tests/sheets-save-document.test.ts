@@ -151,6 +151,7 @@ async function harness(
     runtime: {},
     lazyWorkbookRef,
     edits: createEditHold(async () => true),
+    takeNotice: () => null,
     async load(next: WorkbookFile) {
       lazyWorkbookRef.current = { ...lazyWorkbookRef.current, file: next }
     },

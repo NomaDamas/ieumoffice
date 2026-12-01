@@ -37,4 +37,5 @@ export const vi = {
   sheetsSheetNameTaken: 'Đã có trang tính trùng tên.',
   sheetsNameBox: 'Hộp tên',
   sheetsNameBoxDropdown: 'Danh sách hộp tên',
+  sheetsValidationRefused: 'Giá trị này không khớp với quy tắc xác thực dữ liệu của ô.',
 } as const satisfies Record<keyof typeof zh, string>
