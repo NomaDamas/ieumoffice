@@ -684,6 +684,7 @@ describe('HWP view mode', () => {
       return {
         doc,
         spare,
+        // of the view mode guard and of the gate that closes input
         held: () => count(added) - count(removed as unknown as typeof added),
         scrolls: () => scrolls.mock.calls.filter(([t]) => t === 'scroll').length,
         watched: () => scrolls.mock.calls.length,
@@ -702,7 +703,7 @@ describe('HWP view mode', () => {
     put(second.doc)
     load()
     await settle()
-    expect(second.held()).toBe(1)
+    expect(second.held()).toBe(2)
     expect(second.doc.getElementById('ieum-mobile-studio-style')).not.toBeNull()
     expect(second.doc.documentElement.getAttribute('data-ieum-readonly')).toBe('true')
     expect(second.doc.documentElement.dataset.ieumMobileTextSelection).toBe('view')
@@ -711,7 +712,7 @@ describe('HWP view mode', () => {
     const watched = second.watched()
     load()
     await settle()
-    expect(second.held()).toBe(1)
+    expect(second.held()).toBe(2)
     expect(second.watched()).toBe(watched)
     // the old document is let go
     studio.seen.mockClear()
@@ -723,7 +724,7 @@ describe('HWP view mode', () => {
     load()
     await settle()
     expect(second.held()).toBe(0)
-    expect(third.held()).toBe(1)
+    expect(third.held()).toBe(2)
     expect(third.scrolls()).toBe(2)
     act(() => root.unmount())
     expect(third.held()).toBe(0)

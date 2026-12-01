@@ -22,6 +22,7 @@ import { translateMobile } from '../i18n'
 import blankHwpUrl from '../../../../hwp/src/renderer/assets/blank.hwp?url'
 import { registerMobileKoreanFonts } from '../assets/fonts'
 import { resolveMobileTheme, useNativeSystemDark } from '../theme'
+import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
@@ -99,6 +100,8 @@ export interface HwpMobileEditorHandle {
    * Never rejects.
    */
   readonly settleDirty: () => Promise<void> | null
+  /** Refuses input from now on, until it is released; null when a composition does not end. */
+  readonly closeInput: () => Promise<ClosedInput | null>
   /** Replaces the open document with these bytes (edits handed over from the flow view). */
   readonly loadBytes: (bytes: Uint8Array) => Promise<void>
   /**
@@ -657,6 +660,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     ref,
   ) {
     const containerRef = useRef<HTMLDivElement | null>(null)
+    const [inputGate] = useState(createInputGate)
     const editorRef = useRef<RhwpEditor | null>(null)
     const pluginLoadedRef = useRef<{ editor: RhwpEditor; ready: Promise<unknown> } | null>(null)
     const [loading, setLoading] = useState(true)
@@ -691,12 +695,17 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const loadRef = useRef<DocumentLoad | null>(null)
     const onFrameLostRef = useRef(onFrameLost)
     onFrameLostRef.current = onFrameLost
-    const loseFrame = useCallback((load: DocumentLoad) => {
-      if (load.lost) return
-      load.lost = true
-      load.reject(new Error(NOT_READY))
-      if (loadRef.current === load) onFrameLostRef.current?.()
-    }, [])
+    const loseFrame = useCallback(
+      (load: DocumentLoad) => {
+        if (load.lost) return
+        load.lost = true
+        load.reject(new Error(NOT_READY))
+        // what was closed is not there any more
+        inputGate.open()
+        if (loadRef.current === load) onFrameLostRef.current?.()
+      },
+      [inputGate],
+    )
     /**
      * Asks the page editor once the document is in it, and hands out only an answer about that
      * document: before, and after its frame loaded anew, the page editor holds an empty one.
@@ -732,9 +741,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
             })
           }
           await pluginLoadedRef.current.ready
+          // also when its input was closed meanwhile: what it changed would not be in the bytes
+          if (inputGate.isClosed()) throw new Error(NOT_READY)
           return ed.plugins.invoke(AGENT_PLUGIN_ID, method, args)
         }),
-      [askEditor, floating],
+      [askEditor, floating, inputGate],
     )
     /** Where the page was tapped last in view mode, as the page was then. */
     const tapRef = useRef<StudioTap | null>(null)
@@ -935,6 +946,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let disposeReadOnlyGuard: (() => void) | null = null
       let boundDoc: Document | null = null
       let loadedFrame: HTMLIFrameElement | null = null
+      let detachGate: (() => void) | null = null
+      inputGate.open()
       reportedRef.current = false
       loadedRef.current = false
       cleanRef.current += 1
@@ -957,6 +970,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         disposePinch?.()
         boundDoc = editor.element?.contentDocument ?? null
         load.frame ??= boundDoc
+        detachGate?.()
+        const gated = editor.element?.contentWindow
+        detachGate = gated ? inputGate.attach(gated) : null
         applyMobileStudioCanvasStyle(editor)
         disposePinch = attachStudioPinchZoom(editor, (on) => floatingRef.current.zooming(on))
         disposeReadOnlyGuard = attachStudioReadOnlyGuard(
@@ -1067,6 +1083,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         load.reject(new Error(NOT_READY))
         if (loadRef.current === load) loadRef.current = null
         loadedFrame?.removeEventListener('load', onFrameLoad)
+        detachGate?.()
+        inputGate.open()
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
         disposePinch?.()
@@ -1085,7 +1103,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           // Ignore teardown errors when switching documents quickly.
         }
       }
-    }, [documentBytes, loseFrame, noteFit, noteTap, askDirty, reportDirty])
+    }, [documentBytes, inputGate, loseFrame, noteFit, noteTap, askDirty, reportDirty])
 
     // Run frame teardown in a layout cleanup so iframe.contentDocument is still attached
     // when Canvas2D backing stores are shrunk and navigated to about:blank before React unmounts.
@@ -1278,7 +1296,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         },
         runAction(action) {
           const ed = editorRef.current
-          if (!ed || loadRef.current?.lost) return
+          if (!ed || loadRef.current?.lost || inputGate.isClosed()) return
           void ed.commands
             .execute(HWP_ACTION_COMMANDS[action])
             .then(() => onDirtyRef.current())
@@ -1308,6 +1326,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           if (await startClean()) onDirtyRef.current()
         },
         settleDirty,
+        closeInput: () => inputGate.close(),
         callPlugin,
         async loadBytes(bytes) {
           const name = fileNameRef.current || 'document.hwp'
@@ -1323,6 +1342,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         callPlugin,
         fitToWidth,
         floating,
+        inputGate,
         measurePages,
         noteFit,
         reportDirty,

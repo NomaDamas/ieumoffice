@@ -869,22 +869,50 @@ describe('going to the reading view', () => {
   }
   const inReadingView = () => byId('hwp-flow-view') !== null
 
-  it.each(['hwp', 'hwpx'] as const)('takes what is typed meanwhile along (%s)', async (format) => {
+  /** Types if the frame lets it. */
+  const tryTyping = (frame: HTMLIFrameElement, run: () => void): boolean => {
+    const at = frame.contentDocument!.body
+    const events = ['keydown', 'beforeinput', 'input', 'paste', 'pointerdown'].map(
+      (name) => new Event(name, { bubbles: true, cancelable: true }),
+    )
+    let seen = 0
+    const see = () => {
+      seen += 1
+    }
+    for (const event of events) {
+      at.addEventListener(event.type, see)
+      at.dispatchEvent(event)
+      at.removeEventListener(event.type, see)
+    }
+    // all or nothing
+    expect([0, events.length]).toContain(seen)
+    expect(events.every((event) => event.defaultPrevented)).toBe(seen === 0)
+    if (seen > 0) run()
+    return seen > 0
+  }
+  const onPage = (text: string) => tryTyping(studio.frame!, () => type(text))
+  const compose = (name: string, frame = studio.frame!) =>
+    act(() => void frame.contentDocument!.body.dispatchEvent(new Event(name, { bubbles: true })))
+
+  it.each(['hwp', 'hwpx'] as const)('refuses input until it is there (%s)', async (format) => {
     const app = await open({ format })
-    type('ONE')
+    expect(onPage('ONE')).toBe(true)
     // it is known already that there are changes
     await poll()
     const { held, go } = hold()
     studio.exporting = held
     await app.toReadingView()
-    type('TWO')
+    expect(onPage('TWO')).toBe(false)
     await go()
     expect(inReadingView()).toBe(true)
-    expect(flow.text).toBe('TWO')
-    expect(app.isDirty()).toBe(true)
+    expect(flow.text).toBe('ONE')
+    // nor does the page editor that comes back
+    await app.toPageView()
+    expect(studio.text).toBe('ONE')
+    expect(onPage('TWO')).toBe(true)
   })
 
-  it('takes along what is typed after Edit was pressed meanwhile', async () => {
+  it('refuses input also when Edit is pressed meanwhile', async () => {
     const app = await open()
     type('ONE')
     await poll()
@@ -894,55 +922,80 @@ describe('going to the reading view', () => {
     await settle()
     await app.toReadingView()
     app.setMode('edit')
-    type('TWO')
+    expect(onPage('TWO')).toBe(false)
     await go()
-    expect(flow.text).toBe('TWO')
+    expect(flow.text).toBe('ONE')
   })
 
-  it('looks again when nothing had been changed before', async () => {
+  it('refuses input between the answer that nothing was changed and the view', async () => {
     const app = await open()
-    app.setMode('view')
     let answer = () => {}
     const asked = new Promise<void>((resolve) => {
       answer = resolve
     })
-    app.setMode('edit')
     studio.context = async () => {
-      const isDirty = studio.dirty
       await asked
-      return { isDirty }
+      return { isDirty: false }
     }
     await app.toReadingView()
+    expect(onPage('ONE')).toBe(false)
+    await act(async () => answer())
+    studio.context = null
+    await settle()
+    expect(inReadingView()).toBe(true)
+    expect(app.isDirty()).toBe(false)
+  })
+
+  it('takes along what is being composed', async () => {
+    const app = await open()
+    compose('compositionstart')
+    await app.toReadingView()
+    expect(inReadingView()).toBe(false)
     type('ONE')
+    compose('compositionend')
+    await settle()
+    expect(inReadingView()).toBe(true)
+    expect(flow.text).toBe('ONE')
+  })
+
+  it('stays with the page when a composition does not end', async () => {
+    const app = await open()
+    compose('compositionstart')
+    await app.toReadingView()
+    await act(() => new Promise((r) => setTimeout(r, 1100)))
+    await settle()
+    expect(inReadingView()).toBe(false)
+    expect(onPage('ONE')).toBe(true)
+  })
+
+  it('stays with the page that was changed all the same', async () => {
+    const app = await open({ untitled: true, writable: false })
+    const { held, go } = hold()
+    studio.exporting = held
+    await app.toReadingView()
     act(() => {
       studio.frame!.contentWindow!.dispatchEvent(
         new CustomEvent('ieum:dirty-changed', { detail: true }),
       )
     })
-    studio.context = null
-    await act(async () => answer())
-    await settle()
-    expect(inReadingView() ? flow.text : studio.text).toBe('ONE')
+    await go()
+    expect(inReadingView()).toBe(false)
     expect(app.isDirty()).toBe(true)
+    expect(onPage('TWO')).toBe(true)
   })
 
-  it('stays with the page while typing goes on', async () => {
+  it('lets go when the document is closed', async () => {
     const app = await open()
     type('ONE')
     await poll()
-    let n = 0
-    const goOn = () => {
-      n += 1
-      type(`MORE ${n}`)
-      studio.afterExport = goOn
-    }
-    studio.afterExport = goOn
+    const { held, go } = hold()
+    studio.exporting = held
     await app.toReadingView()
+    expect(onPage('TWO')).toBe(false)
+    app.doc.dispose!()
+    expect(onPage('TWO')).toBe(true)
+    await go()
     expect(inReadingView()).toBe(false)
-    studio.afterExport = null
-    expect(studio.text).toBe(`MORE ${n}`)
-    await app.save()
-    expect(app.files).toEqual([`MORE ${n}`])
   })
 
   it('stays with the page when there are no bytes', async () => {
@@ -952,11 +1005,13 @@ describe('going to the reading view', () => {
     const { held, fail } = hold()
     studio.exporting = held
     await app.toReadingView()
+    expect(onPage('TWO')).toBe(false)
     await fail()
     expect(inReadingView()).toBe(false)
     expect(app.isDirty()).toBe(true)
+    expect(onPage('TWO')).toBe(true)
     await app.save()
-    expect(app.files).toEqual(['ONE'])
+    expect(app.files).toEqual(['TWO'])
   })
 
   it('is given up when the page is asked for again', async () => {
@@ -966,10 +1021,13 @@ describe('going to the reading view', () => {
     const { held, go } = hold()
     studio.exporting = held
     await app.toReadingView()
-    await act(async () => app.toPageView())
+    expect(onPage('TWO')).toBe(false)
+    await app.toPageView()
+    // at once, not when the bytes arrive
+    expect(onPage('TWO')).toBe(true)
     await go()
     expect(inReadingView()).toBe(false)
-    expect(studio.text).toBe('ONE')
+    expect(studio.text).toBe('TWO')
   })
 
   it('leaves the view alone that is there already', async () => {
@@ -992,28 +1050,62 @@ describe('going to the reading view', () => {
       })
       return app
     }
+    const inFlow = (text: string) =>
+      tryTyping(host.querySelector<HTMLIFrameElement>('.mobile-hwp-flow-frame')!, () =>
+        typeInFlow(text),
+      )
 
-    it('takes what is typed meanwhile along', async () => {
+    it('refuses input until it is there', async () => {
       const app = await beside()
-      typeInFlow('ONE')
+      expect(inFlow('ONE')).toBe(true)
       const { held, go } = hold()
       studio.loading = held
       await app.toPageView()
-      typeInFlow('TWO')
+      expect(inFlow('TWO')).toBe(false)
       await go()
       expect(inReadingView()).toBe(false)
-      expect(studio.text).toBe('TWO')
+      expect(studio.text).toBe('ONE')
+    })
+
+    it('takes along what is being composed', async () => {
+      const app = await open({ flow: true })
+      const frame = host.querySelector<HTMLIFrameElement>('.mobile-hwp-flow-frame')!
+      compose('compositionstart', frame)
+      await app.toPageView()
+      expect(inReadingView()).toBe(true)
+      typeInFlow('ONE')
+      compose('compositionend', frame)
+      await settle()
+      expect(inReadingView()).toBe(false)
+      expect(studio.text).toBe('ONE')
+    })
+
+    it('is given up when the reading view is asked for again', async () => {
+      const app = await beside()
+      inFlow('ONE')
+      const { held, go } = hold()
+      studio.loading = held
+      await app.toPageView()
+      await app.toReadingView()
+      expect(inFlow('TWO')).toBe(true)
+      await go()
+      expect(inReadingView()).toBe(true)
+      await app.save()
+      expect(app.files.at(-1)).toBe('TWO')
     })
 
     it('keeps the changes when the page editor does not take them', async () => {
       const app = await beside()
-      typeInFlow('ONE')
+      inFlow('ONE')
       const { held, fail } = hold()
       studio.loading = held
       await app.toPageView()
+      expect(inFlow('TWO')).toBe(false)
       await fail()
+      expect(inReadingView()).toBe(true)
       await app.save()
       expect(app.files.at(-1)).toBe('ONE')
+      expect(inFlow('TWO')).toBe(true)
     })
   })
 })

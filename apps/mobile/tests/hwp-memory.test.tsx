@@ -40,7 +40,7 @@ vi.mock('../src/renderer/editors/HwpMobileEditor', () => ({
       fitToWidth: () => {},
       callPlugin: async () => null,
       settleDirty: () => null,
-      beginSave: async () => {},
+      closeInput: async () => ({ held: () => true, release: () => {} }),
       getSavePort: () => ({
         isPasswordProtected: async () => false,
         exportHwp: async () => new Uint8Array([1, 2]),
@@ -68,6 +68,7 @@ vi.mock('../src/renderer/editors/HwpFlowView', () => ({
       undo: () => {},
       redo: () => {},
       insertImage: () => true,
+      closeInput: async () => ({ held: () => true, release: () => {} }),
       hasPendingEdits: () => false,
       exportBytes: () => null,
       listMemos: () => [],
