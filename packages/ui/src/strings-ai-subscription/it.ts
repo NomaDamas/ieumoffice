@@ -50,6 +50,8 @@ export const it = {
   connectBody:
     'L’IA funziona con l’abbonamento Claude, ChatGPT o Google Antigravity che hai già. Non serve alcuna chiave API.',
   connectProviderTitle: 'La connessione {provider} non è utilizzabile al momento',
+  connectRequestHeld:
+    'La richiesta verrà inviata appena la connessione funzionerà. Se modifichi il testo, non verrà inviata automaticamente.',
   connectKeyBody:
     'La configurazione di {provider} non è completa. Completala nelle Impostazioni oppure scegli un’altra IA.',
   errNotConnected:

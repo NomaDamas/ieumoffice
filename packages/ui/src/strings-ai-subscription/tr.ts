@@ -47,6 +47,8 @@ export const tr = {
   connectBody:
     'AI, zaten sahip olduğunuz Claude, ChatGPT veya Google Antigravity aboneliğinizle çalışır. API anahtarı gerekmez.',
   connectProviderTitle: '{provider} bağlantısı şu anda kullanılamıyor',
+  connectRequestHeld:
+    'Bağlantı çalıştığında isteğiniz gönderilecek. Metni değiştirirseniz otomatik olarak gönderilmez.',
   connectKeyBody:
     '{provider} kurulumu tamamlanmadı. Ayarlar’da tamamlayın veya başka bir AI seçin.',
   errNotConnected:

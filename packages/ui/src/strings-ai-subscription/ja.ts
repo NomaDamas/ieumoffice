@@ -48,6 +48,8 @@ export const ja = {
   connectBody:
     'すでにお持ちの Claude、ChatGPT、または Google Antigravity のサブスクリプションで AI が動きます。API キーは不要です。',
   connectProviderTitle: '{provider} の接続は現在使用できません',
+  connectRequestHeld:
+    '接続できたら、先ほどの依頼を続けて送信します。入力内容を変更すると自動では送信しません。',
   connectKeyBody:
     '{provider} の設定がまだ完了していません。設定で完了するか、別の AI を選んでください。',
   errNotConnected:

@@ -47,6 +47,8 @@ export const hi = {
   connectBody:
     'AI आपकी मौजूदा Claude, ChatGPT या Google Antigravity सदस्यता से चलता है। किसी API कुंजी की ज़रूरत नहीं है।',
   connectProviderTitle: '{provider} कनेक्शन का अभी उपयोग नहीं किया जा सकता',
+  connectRequestHeld:
+    'कनेक्शन काम करते ही आपका अनुरोध भेज दिया जाएगा। टेक्स्ट बदलने पर यह अपने-आप नहीं भेजा जाएगा।',
   connectKeyBody:
     '{provider} का सेटअप अभी पूरा नहीं हुआ है। इसे सेटिंग में पूरा करें या कोई दूसरा AI चुनें।',
   errNotConnected:

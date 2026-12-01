@@ -6,9 +6,10 @@
  * servers under `~/.gemini` never enter the session while the OS keyring login
  * is reused without touching credential files.
  *
- * Open-document tools and relayed user MCP servers travel as standard ACP HTTP
- * `mcpServers` with per-session Bearer tokens, and every permission request is
- * evaluated by `agentPolicyVerdict` before allowing, denying, or prompting the
+ * Open-document tools and relayed user MCP servers are written, with per-session
+ * Bearer tokens, to the isolated folder's own `config/mcp_config.json` (the one
+ * place the program takes a longer tool time limit from), and every permission
+ * request is evaluated by `agentPolicyVerdict` before allowing, denying, or prompting the
  * user. `--dangerously-skip-permissions` is never passed.
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -18,11 +19,14 @@ import { join } from 'node:path'
 import {
   AcpRpcRejection,
   antigravityAcpLaunchArgs,
+  antigravityMcpConfigDir,
   attachAcpClient,
   isAcpAuthRequiredError,
   parseAntigravityModels,
   parseAntigravityTier,
+  writeAntigravityMcpConfig,
   type AcpClient,
+  type AntigravityMcpServer,
 } from '../antigravity-acp'
 import { aiEffortOf } from '../effort'
 import { AiRunError } from '../run-error'
@@ -172,8 +176,9 @@ export function antigravityAgentAction(
     if (relayHit) {
       return { kind: 'app-tool', tool: name, server: relayHit.relay.name, paths }
     }
-    if (name.startsWith('mcp_') || name.startsWith('mcp__')) {
-      // Unrecognized MCP tool not opened by this session: refuse unconditionally
+    if (name.startsWith('mcp_') || name.startsWith('mcp__') || name === 'call_mcp_tool') {
+      // Unrecognized MCP tool not opened by this session (`call_mcp_tool` is how the program
+      // reaches a tool it did not load by name): refuse unconditionally
       return { kind: 'other', tool: name, paths, unauthorizedMcp: true }
     }
   }
@@ -247,37 +252,22 @@ export function antigravityAgentAction(
   return { kind: 'other', tool: name || title || 'tool', paths }
 }
 
-/** ACP `mcpServers` entries for the app server and session relays */
+/** The app server and the session relays, each with the tools this session may call */
 export function antigravityAgentMcpServers(
   appMcp: AgentSessionOptions['appMcp'],
   relays: readonly AgentMcpRelay[] | undefined,
-): Array<{
-  type: 'http'
-  name: string
-  url: string
-  headers: Array<{ name: string; value: string }>
-}> {
-  const servers: Array<{
-    type: 'http'
-    name: string
-    url: string
-    headers: Array<{ name: string; value: string }>
-  }> = []
+): AntigravityMcpServer[] {
+  const servers: AntigravityMcpServer[] = []
   if (appMcp) {
     servers.push({
-      type: 'http',
       name: APP_MCP_SERVER_NAME,
       url: appMcp.url,
-      headers: [{ name: 'Authorization', value: `Bearer ${appMcp.token}` }],
+      token: appMcp.token,
+      tools: AGENT_APP_MCP_TOOLS,
     })
   }
   for (const relay of agentUsableRelays(relays)) {
-    servers.push({
-      type: 'http',
-      name: relay.name,
-      url: relay.url,
-      headers: [{ name: 'Authorization', value: `Bearer ${relay.token}` }],
-    })
+    servers.push({ name: relay.name, url: relay.url, token: relay.token, tools: relay.tools })
   }
   return servers
 }
@@ -356,6 +346,12 @@ export async function startAntigravityAgentSession(
   )
 
   const usableRelays = agentUsableRelays(options.userMcpRelays)
+  const mcpServers = antigravityAgentMcpServers(options.appMcp, usableRelays)
+  if (mcpServers.length > 0) {
+    await writeAntigravityMcpConfig(geminiDir, mcpServers, TURN_TIMEOUT_MS)
+  }
+  // the session's server tokens are in there: no tool of the program reads it, in any mode
+  const protectedPaths = [...options.protectedPaths, antigravityMcpConfigDir(geminiDir)]
   const openDocuments = new Set(options.openDocuments)
   const allowances: AgentSessionAllowances & { webHosts: Set<string> } = {
     webSearch: false,
@@ -423,7 +419,7 @@ export async function startAntigravityAgentSession(
           mode: options.mode,
           projectRoot: options.projectRoot,
           openDocuments: [...openDocuments],
-          protectedPaths: options.protectedPaths,
+          protectedPaths,
           skillBundleDir: options.skillBundleDir,
           allowances,
           platform,
@@ -514,10 +510,10 @@ export async function startAntigravityAgentSession(
       REQUEST_TIMEOUT_MS,
     )
 
-    const mcpServers = antigravityAgentMcpServers(options.appMcp, usableRelays)
     const sessionNewParams: Record<string, unknown> = {
       cwd: options.projectRoot,
-      mcpServers,
+      // the servers are in the session's own mcp_config.json (see antigravityMcpConfig)
+      mcpServers: [],
       ...(options.instructions
         ? { _meta: { antigravity: { systemPrompt: { append: options.instructions } } } }
         : {}),

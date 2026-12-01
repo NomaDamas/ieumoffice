@@ -1297,7 +1297,8 @@ export function createHtmlSkillCore(access: HtmlDocAccess): {
           )
             return {
               output: `Draft the brief in this format and call plan_page again with mode "${mode}" and the object in brief (leave out context: you keep the facts yourself).\n\n${BRIEF_FORMAT}\n\n${BRIEF_TASKS[mode]}`,
-              summary: t('aiToolPlan'),
+              // no brief yet, so no section count to name
+              summary: t('aiDraftingBrief'),
             }
           return planBrief(spec, currentSignal).then(async (drafted) => {
             if (!drafted.ok)
