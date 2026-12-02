@@ -82,6 +82,7 @@ export type MobileDocFormat =
   | 'epub'
   | 'pptx'
   | 'docx'
+  | 'xmind'
 export type MobileShareMode = 'edited' | 'original'
 export type MobileRestoreTarget = 'in-place' | 'save-as'
 export type MobileTheme = 'light' | 'dark' | 'system'

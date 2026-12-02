@@ -180,6 +180,18 @@
     </dict>
 
     <!-- V1 mindmap document types -->
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>XMind Workbook</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>org.xmind.openformat.xmind</string>
+      </array>
+    </dict>
   </array>
   <key>UTImportedTypeDeclarations</key>
   <array>
@@ -282,6 +294,28 @@
     <!-- T5 readers imported types -->
 
     <!-- V1 mindmap imported types -->
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>org.xmind.openformat.xmind</string>
+      <key>UTTypeDescription</key>
+      <string>XMind Workbook</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.zip-archive</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>xmind</string>
+        </array>
+        <key>public.mime-type</key>
+        <array>
+          <string>application/vnd.xmind.workbook</string>
+          <string>application/x-xmind</string>
+        </array>
+      </dict>
+    </dict>
   </array>
 
   <!-- V2 scan usage descriptions -->
