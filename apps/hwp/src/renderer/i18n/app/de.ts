@@ -340,4 +340,21 @@ export const de = {
     'Gezählt werden Zeichen mit Leerzeichen. Ohne Leerzeichen: gesamtes Dokument {totalNoSpace}. Wie in den Dokumentinformationen werden Kopf- und Fußzeilen, Fuß- und Endnoten nicht gezählt.',
   charCountHintSelected:
     'Mit Leerzeichen: markiert {selected} / gesamtes Dokument {total}. Ohne Leerzeichen: markiert {selectedNoSpace} / gesamtes Dokument {totalNoSpace}. Wie in den Dokumentinformationen werden Kopf- und Fußzeilen, Fuß- und Endnoten nicht gezählt.',
+  checkRuleSetLabel: 'Regelsatz',
+  checkPageFitTitle: 'Seitenumbruch glätten',
+  checkPageFitMinimal: 'Minimal',
+  checkPageFitReadable: 'Lesbar',
+  checkPageFitGongmun: 'Kompakt (Amtlich)',
+  checkPageFitRun: 'Seiten glätten',
+  checkPageFitDone: '{applied} Anpassungen ({before} → {after} S.)',
+  checkPageFitNoChange: 'Keine Anpassung erforderlich.',
+  checkFormGuard: 'Platzhalter prüfen',
+  checkFormGuardOk: 'Keine offenen Platzhalter gefunden.',
+  checkFormGuardHits: '{count} offene Platzhalter',
+  aiPrivacyOff: 'Pseudonymisierung: Aus',
+  aiPrivacyStandard: 'Pseudonymisierung: Standard',
+  aiPrivacyStrict: 'Pseudonymisierung: Streng',
+  aiPrivacyTip:
+    'Ersetzt erkannte personenbezogene Daten lokal durch Pseudonym-Tags vor dem Senden an die KI und stellt sie beim Schreiben wieder her (regelbasiert).',
+  aiPrivacyCount: 'Geschützt: {count}',
 } satisfies Record<keyof typeof zh, string>

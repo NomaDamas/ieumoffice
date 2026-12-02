@@ -332,4 +332,21 @@ export const cs = {
     'Znaky se počítají včetně mezer. Bez mezer: celý dokument {totalNoSpace}. Stejně jako v informacích o dokumentu se nepočítají záhlaví, zápatí, poznámky pod čarou ani vysvětlivky.',
   charCountHintSelected:
     'Včetně mezer: výběr {selected} / celý dokument {total}. Bez mezer: výběr {selectedNoSpace} / celý dokument {totalNoSpace}. Stejně jako v informacích o dokumentu se nepočítají záhlaví, zápatí, poznámky pod čarou ani vysvětlivky.',
+  checkRuleSetLabel: 'Sada pravidel',
+  checkPageFitTitle: 'Úprava stránek',
+  checkPageFitMinimal: 'Minimální',
+  checkPageFitReadable: 'Čitelný',
+  checkPageFitGongmun: 'Úřední kompaktní',
+  checkPageFitRun: 'Upravit stránky',
+  checkPageFitDone: 'Upraveno {applied} míst ({before} → {after} str.)',
+  checkPageFitNoChange: 'Žádné úpravy nejsou potřeba.',
+  checkFormGuard: 'Zkontrolovat zástupné znaky',
+  checkFormGuardOk: 'Nenalezeny žádné nevyplněné zástupné znaky.',
+  checkFormGuardHits: 'Zbývá {count} zástupných znaků',
+  aiPrivacyOff: 'Pseudonymizace: Vyp.',
+  aiPrivacyStandard: 'Pseudonymizace: Standardní',
+  aiPrivacyStrict: 'Pseudonymizace: Přísná',
+  aiPrivacyTip:
+    'Místně nahradí zjištěné osobní údaje značkami před odesláním do AI a při zápisu je obnoví (na základě pravidel).',
+  aiPrivacyCount: 'Skryto: {count}',
 } satisfies Record<keyof typeof zh, string>

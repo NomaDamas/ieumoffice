@@ -339,4 +339,21 @@ export const fr = {
     'Les caractères sont comptés espaces compris. Sans les espaces : document entier {totalNoSpace}. Comme dans les informations du document, les en-têtes, pieds de page, notes de bas de page et notes de fin ne sont pas comptés.',
   charCountHintSelected:
     'Espaces compris : sélection {selected} / document entier {total}. Sans les espaces : sélection {selectedNoSpace} / document entier {totalNoSpace}. Comme dans les informations du document, les en-têtes, pieds de page, notes de bas de page et notes de fin ne sont pas comptés.',
+  checkRuleSetLabel: 'Jeu de règles',
+  checkPageFitTitle: 'Mise en page auto',
+  checkPageFitMinimal: 'Minimal',
+  checkPageFitReadable: 'Lisible',
+  checkPageFitGongmun: 'Officiel dense',
+  checkPageFitRun: 'Ajuster les pages',
+  checkPageFitDone: '{applied} éléments ajustés ({before} → {after} p.)',
+  checkPageFitNoChange: 'Aucun ajustement nécessaire.',
+  checkFormGuard: 'Vérifier les champs vides',
+  checkFormGuardOk: 'Aucun marqueur restant.',
+  checkFormGuardHits: '{count} marqueurs restants',
+  aiPrivacyOff: 'Pseudonymisation : Désactivée',
+  aiPrivacyStandard: 'Pseudonymisation : Standard',
+  aiPrivacyStrict: 'Pseudonymisation : Stricte',
+  aiPrivacyTip:
+    "Remplace localement les données personnelles détectées par des balises avant l'envoi à l'IA et les restaure lors de l'écriture (par règles).",
+  aiPrivacyCount: 'Masqués : {count}',
 } satisfies Record<keyof typeof zh, string>
