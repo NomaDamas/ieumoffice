@@ -63,6 +63,7 @@ export interface PdfEditSession {
   readonly services: PdfEditServices
   getModel(): PdfOpenedDocument
   subscribeModel(listener: () => void): () => void
+  isLost(): boolean
   getSession(): MobileDocSession
   isSaving(): boolean
   hasPendingRedactions(): boolean
@@ -136,6 +137,8 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
   let docSession = options.session
   let extras: PdfRequestExtras = {}
   let saving: Promise<boolean> | null = null
+  let applyingRedaction = false
+  let modelLost = false
   let annotationPrompt: PdfAnnotationPrompt | null = null
   let signatureHandler: PdfSignatureHandler | null = null
   let pendingRedactions = 0
@@ -143,6 +146,9 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
   const contextProviders = new Set<PdfOpContextProvider>()
   const modelListeners = new Set<() => void>()
   const gate = createRecoveryGate({ now: options.now })
+  const notifyModelListeners = () => {
+    for (const listener of [...modelListeners]) listener()
+  }
 
   /** PC App.tsx `editOpContext` over the mobile state. */
   const opContext = (s: EditSnapshot): OpContext => {
@@ -195,7 +201,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     const previous = model
     if (previous === next) return
     model = next
-    for (const listener of [...modelListeners]) listener()
+    notifyModelListeners()
     options.onModelReplaced?.(next, previous)
     if (!replaceOptions?.previousAlreadyDestroyed) {
       // after the Workspace re-rendered with the new document
@@ -355,11 +361,13 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
   }
 
   const save = async (doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean> => {
+    if (modelLost) return false
     // what is still being typed belongs to this save (only awaited when a box is open, so a
     // save without drafts still marks itself as writing at once)
     if (drafts.size > 0) await flushDrafts()
     // one save at a time: a second one starts from what the first left
     while (saving) await saving.catch(() => false)
+    if (modelLost || applyingRedaction) return false
     const run = saveOnce(doc, forceSaveAs)
     saving = run
     try {
@@ -389,28 +397,37 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     regions: readonly RedactionInput[],
     applyOptions?: PdfRedactionApplyOptions,
   ): Promise<PdfRedactionApplyResult> => {
+    if (modelLost) return { ok: false, reason: 'reload-failed' }
+    if (applyingRedaction) return { ok: false, reason: 'busy' }
     const signal = applyOptions?.signal
     if (signal?.aborted) return { ok: false, reason: 'cancelled' }
     if (unsaved()) return { ok: false, reason: 'save-first' }
-    while (saving) await saving.catch(() => false)
-    if (signal?.aborted) return { ok: false, reason: 'cancelled' }
-    if (unsaved()) return { ok: false, reason: 'save-first' }
 
-    const current = model
-    if (!regionsValidForPageCount(regions, current.pages.length)) {
-      return { ok: false, reason: 'invalid-regions' }
-    }
-
-    const eng = engine()
+    applyingRedaction = true
     let aborted = false
-    const onAbort = () => {
-      aborted = true
-      eng.dispose()
-    }
-    signal?.addEventListener('abort', onAbort, { once: true })
-
-    store.setLocked(true)
+    let onAbort: (() => void) | null = null
+    let storeLocked = false
     try {
+      while (saving) await saving.catch(() => false)
+      if (modelLost) return { ok: false, reason: 'reload-failed' }
+      if (signal?.aborted) return { ok: false, reason: 'cancelled' }
+      if (unsaved()) return { ok: false, reason: 'save-first' }
+
+      const current = model
+      if (!regionsValidForPageCount(regions, current.pages.length)) {
+        return { ok: false, reason: 'invalid-regions' }
+      }
+
+      const eng = engine()
+      onAbort = () => {
+        aborted = true
+        eng.dispose()
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+
+      store.setLocked(true)
+      storeLocked = true
+
       applyOptions?.onStage?.('checking')
       // Release cached text index before PDFium WASM allocates heap memory.
       current.searchIndex.clear()
@@ -431,12 +448,31 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
 
       if (aborted || signal?.aborted) return { ok: false, reason: 'cancelled' }
 
+      // Past worker phase: stop button is hidden and saving cannot be cancelled mid-write.
+      if (onAbort) {
+        signal?.removeEventListener('abort', onAbort)
+        onAbort = null
+      }
       applyOptions?.onStage?.('saving')
       const previousDocKey = docSession.docKey
       const inPlace = isRedactedCopy()
       const bytesBase64 = bytesToBase64(bytes)
       let nextSession: MobileDocSession
       let savedAsNew = false
+
+      const classifySaveAsError = (err: unknown): Extract<PdfRedactionApplyResult, { ok: false }> => {
+        if (isMobileCommandError(err)) {
+          if (err.code === 'USER_CANCELLED') return { ok: false, reason: 'cancelled' }
+          if (err.messageKey === 'mobile.saveAs.sameAsOriginal') {
+            return { ok: false, reason: 'same-target', message: err.message }
+          }
+        }
+        return {
+          ok: false,
+          reason: 'failed',
+          message: err instanceof Error ? err.message : String(err),
+        }
+      }
 
       if (inPlace) {
         try {
@@ -450,20 +486,14 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
                 suggestedName: redactedPdfFileName(docSession.name),
                 format: 'pdf',
                 bytesBase64,
+                forbidSameTarget: true,
               })
               savedAsNew = true
               docSession = nextSession
               redactionCopySessionId = nextSession.sessionId
               host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
             } catch (saveAsErr) {
-              if (isMobileCommandError(saveAsErr) && saveAsErr.code === 'USER_CANCELLED') {
-                return { ok: false, reason: 'cancelled' }
-              }
-              return {
-                ok: false,
-                reason: 'failed',
-                message: saveAsErr instanceof Error ? saveAsErr.message : String(saveAsErr),
-              }
+              return classifySaveAsError(saveAsErr)
             }
           } else {
             return {
@@ -480,20 +510,14 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
             suggestedName: redactedPdfFileName(docSession.name),
             format: 'pdf',
             bytesBase64,
+            forbidSameTarget: true,
           })
           savedAsNew = true
           docSession = nextSession
           redactionCopySessionId = nextSession.sessionId
           host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
         } catch (err) {
-          if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') {
-            return { ok: false, reason: 'cancelled' }
-          }
-          return {
-            ok: false,
-            reason: 'failed',
-            message: err instanceof Error ? err.message : String(err),
-          }
+          return classifySaveAsError(err)
         }
       }
 
@@ -510,7 +534,18 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
         const nextModel = await openFromBytes(bytes, nextSession, false, current)
         replaceModel(nextModel, { previousAlreadyDestroyed: true })
       } catch {
+        // Previous model is already destroyed: lock this session permanently, notify viewer to
+        // close, show error, and attempt reopening the saved redacted copy in a fresh instance.
+        modelLost = true
+        store.reset()
+        gate.invalidate()
+        pendingRedactions = 0
+        host.markDirty(false)
+        notifyModelListeners()
         toastError(t('pdfEditReloadFailed'))
+        await host.refreshHome().catch(() => {})
+        await host.openSession(nextSession).catch(() => {})
+        return { ok: false, reason: 'reload-failed' }
       }
       store.reset()
       gate.invalidate()
@@ -519,8 +554,9 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       await host.refreshHome().catch(() => {})
       return { ok: true, savedAsNew, session: nextSession }
     } finally {
-      signal?.removeEventListener('abort', onAbort)
-      store.setLocked(false)
+      applyingRedaction = false
+      if (onAbort) signal?.removeEventListener('abort', onAbort)
+      if (storeLocked && !modelLost) store.setLocked(false)
     }
   }
 
@@ -612,8 +648,9 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       modelListeners.add(listener)
       return () => modelListeners.delete(listener)
     },
+    isLost: () => modelLost,
     getSession: () => docSession,
-    isSaving: () => saving !== null,
+    isSaving: () => saving !== null || applyingRedaction,
     hasPendingRedactions: () => pendingRedactions > 0,
     isRedactedCopy,
     setAnnotationPrompt(prompt) {
@@ -622,6 +659,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     save,
 
     async share(doc) {
+      if (modelLost) return
       if (drafts.size > 0) await flushDrafts()
       docSession = doc.session
       const current = model
@@ -647,6 +685,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     },
 
     async exportPdf(doc, target) {
+      if (modelLost) return null
       if (drafts.size > 0) await flushDrafts()
       docSession = doc.session
       const current = model
@@ -669,6 +708,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     },
 
     async writeRecovery(doc) {
+      if (modelLost || applyingRedaction) return
       docSession = doc.session
       const current = model
       // an encrypted document never leaves a plain or protected copy behind (spec 3.11)

@@ -28,6 +28,8 @@ export interface RedactFindSheetProps {
   readonly open: boolean
   readonly model: PdfOpenedDocument
   readonly existingMarkCount: number
+  /** Incremented after redaction is applied to ensure the query input is always cleared. */
+  readonly resetSeq?: number
   readonly t: (key: MobileStringKey, params?: Params) => string
   readonly onMarkHits: (hits: readonly RedactFindHit[]) => void
   readonly onSwitchToRect: () => void
@@ -38,6 +40,7 @@ export function RedactFindSheet({
   open,
   model,
   existingMarkCount,
+  resetSeq = 0,
   t,
   onMarkHits,
   onSwitchToRect,
@@ -50,6 +53,7 @@ export function RedactFindSheet({
   const [progress, setProgress] = useState<SequentialSearchProgress | null>(null)
   const [searched, setSearched] = useState(false)
   const [hasTextLayer, setHasTextLayer] = useState(true)
+  const [skippedCount, setSkippedCount] = useState(0)
   const [hits, setHits] = useState<readonly RedactFindHit[]>([])
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(() => new Set())
   const abortRef = useRef<AbortController | null>(null)
@@ -70,15 +74,17 @@ export function RedactFindSheet({
     }
   }, [])
 
-  // Reset search results if the underlying document model changed.
+  // Reset query and search results whenever the underlying document model changes or redaction completes.
   useEffect(() => {
     stopScan()
+    setQuery('')
     setHits([])
     setCheckedIds(new Set())
+    setSkippedCount(0)
     setSearched(false)
     setHasTextLayer(true)
     setProgress(null)
-  }, [model])
+  }, [model, resetSeq])
 
   const runSearch = async (e?: FormEvent) => {
     e?.preventDefault()
@@ -87,6 +93,7 @@ export function RedactFindSheet({
     if (!trimmed) {
       setHits([])
       setCheckedIds(new Set())
+      setSkippedCount(0)
       setSearched(false)
       return
     }
@@ -96,6 +103,7 @@ export function RedactFindSheet({
     setSearched(false)
     setHits([])
     setCheckedIds(new Set())
+    setSkippedCount(0)
     setProgress({ scanned: 0, total: model.pages.length, hitsCount: 0 })
 
     const res = await searchPagesSequentially(
@@ -115,6 +123,7 @@ export function RedactFindSheet({
     }
     if (res.cancelled) return
     setHasTextLayer(res.hasTextLayer)
+    setSkippedCount(res.skippedCount)
     setHits(res.hits)
     setCheckedIds(new Set(res.hits.map((h) => h.id)))
     setSearched(true)
@@ -268,11 +277,33 @@ export function RedactFindSheet({
           />
         )}
 
+        {!scanning && searched && skippedCount > 0 && (
+          <InlineNotice
+            tone="warning"
+            message={t('pdfRedactFindSkipped', { count: skippedCount })}
+            testId="pdf-redact-find-skipped"
+          />
+        )}
+
         {!scanning && searched && hasTextLayer && hits.length === 0 && (
           <EmptyState
             plain
             icon={<IconRedactFind size={iconPx('xl')} />}
             title={t('pdfRedactFindNoHits')}
+            action={
+              skippedCount > 0 ? (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    handleClose()
+                    onSwitchToRect()
+                  }}
+                  data-testid="pdf-redact-find-switch-rect"
+                >
+                  {t('pdfRedactFindSwitchRect')}
+                </Button>
+              ) : undefined
+            }
             testId="pdf-redact-find-empty"
           />
         )}

@@ -18,15 +18,18 @@ export interface RedactProgressSheetProps {
   readonly onStop: () => void
 }
 
+const noop = () => {}
+
 export function RedactProgressSheet({ stage, t, onStop }: RedactProgressSheetProps) {
   const open = stage !== null
+  const canStop = stage !== null && stage !== 'saving'
   const label = stage ? t(STAGE_KEY[stage]) : ''
   return (
     <Sheet
       open={open}
       title={t('pdfRedactProgressTitle')}
       closeLabel={t('pdfRedactFindStop')}
-      onClose={onStop}
+      onClose={canStop ? onStop : noop}
       initialDetent="auto"
       testId="pdf-redact-progress-sheet"
     >
@@ -40,11 +43,13 @@ export function RedactProgressSheet({ stage, t, onStop }: RedactProgressSheetPro
         >
           {label}
         </p>
-        <StickyActions>
-          <Button variant="secondary" wide onClick={onStop} data-testid="pdf-redact-progress-stop">
-            {t('pdfRedactFindStop')}
-          </Button>
-        </StickyActions>
+        {canStop && (
+          <StickyActions>
+            <Button variant="secondary" wide onClick={onStop} data-testid="pdf-redact-progress-stop">
+              {t('pdfRedactFindStop')}
+            </Button>
+          </StickyActions>
+        )}
       </div>
     </Sheet>
   )

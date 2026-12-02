@@ -13,10 +13,11 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib'
 import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import { MobileCommandError } from '@genoffice/mobile-bridge/transport'
 import type { EditorHost } from '../src/renderer/editors/editorKind'
 import { startPdfEditDocument, type PdfEditDocument } from '../src/renderer/editors/pdf/edit'
 import { setEngineAssetLoader } from '../src/renderer/editors/pdf/engine/assets'
-import { setSharedPdfEngine } from '../src/renderer/editors/pdf/engine'
+import { setSharedPdfEngine, type PdfEngine } from '../src/renderer/editors/pdf/engine'
 import { createInThreadPdfEngine } from '../src/renderer/editors/pdf/engine/inThread'
 import type { PdfOpenedDocument } from '../src/renderer/editors/pdf/view/model'
 import { openPdfModel } from '../src/renderer/editors/pdf/view/openPdf'
@@ -74,16 +75,33 @@ function makeSession(over: Partial<MobileDocSession> = {}): MobileDocSession {
 function makeFakeHost() {
   let seq = 2
   const saved: { sessionId: string; bytes: Uint8Array }[] = []
-  const savedAs: { suggestedName: string; bytes: Uint8Array }[] = []
+  const savedAs: { suggestedName: string; bytes: Uint8Array; forbidSameTarget?: boolean }[] = []
   const toasts: string[] = []
+  let saveAsHook:
+    | ((params: {
+        suggestedName: string
+        bytesBase64: string
+        forbidSameTarget?: boolean
+      }) => Promise<MobileDocSession>)
+    | null = null
+  let openSessionHook: ((session: MobileDocSession) => Promise<void>) | null = null
   const client = {
     getAppPrefs: async () => ({ lang: 'ko', theme: 'system', aiEnabled: false }),
     saveFileBytes: async (sessionId: string, bytesBase64: string) => {
       saved.push({ sessionId, bytes: fromBase64(bytesBase64) })
       return {}
     },
-    saveAsFileBytes: async (params: { suggestedName: string; bytesBase64: string }) => {
-      savedAs.push({ suggestedName: params.suggestedName, bytes: fromBase64(params.bytesBase64) })
+    saveAsFileBytes: async (params: {
+      suggestedName: string
+      bytesBase64: string
+      forbidSameTarget?: boolean
+    }) => {
+      if (saveAsHook) return saveAsHook(params)
+      savedAs.push({
+        suggestedName: params.suggestedName,
+        bytes: fromBase64(params.bytesBase64),
+        forbidSameTarget: params.forbidSameTarget,
+      })
       const n = seq++
       return makeSession({ sessionId: `s${n}`, docKey: `k${n}`, name: params.suggestedName })
     },
@@ -99,17 +117,33 @@ function makeFakeHost() {
     showToast: (input) => toasts.push(typeof input === 'string' ? input : input.message),
     contentChanged: () => {},
     refreshHome: async () => {},
-    openSession: async () => {},
+    openSession: async (session) => {
+      if (openSessionHook) await openSessionHook(session)
+    },
     translate: (key, params) => translateMobile('ko', key, params),
     windowClass: () => 'compact',
   }
-  return { host, saved, savedAs, toasts }
+  return {
+    host,
+    saved,
+    savedAs,
+    toasts,
+    setSaveAsHook: (fn: typeof saveAsHook) => {
+      saveAsHook = fn
+    },
+    setOpenSessionHook: (fn: typeof openSessionHook) => {
+      openSessionHook = fn
+    },
+  }
 }
 
 const opened: PdfOpenedDocument[] = []
 const roots: { root: Root; host: HTMLElement }[] = []
 
-async function mountDoc(bytes: Uint8Array) {
+async function mountDoc(
+  bytes: Uint8Array,
+  opts: { engine?: () => PdfEngine; onBack?: () => void } = {},
+) {
   const fake = makeFakeHost()
   const session = makeSession()
   const model = await openPdfModel({
@@ -125,7 +159,7 @@ async function mountDoc(bytes: Uint8Array) {
   const doc: PdfEditDocument = startPdfEditDocument(fake.host, model, {
     session,
     unlockProbe: pcUnlockProbe,
-    engine: () => createInThreadPdfEngine(),
+    engine: opts.engine ?? (() => createInThreadPdfEngine()),
   })
 
   const container = document.createElement('div')
@@ -145,7 +179,7 @@ async function mountDoc(bytes: Uint8Array) {
             canEdit: true,
             aiEnabled: false,
             noticeBanner: null,
-            onBack: () => {},
+            onBack: opts.onBack ?? (() => {}),
             onEnterEdit: () => {},
             onDone: () => {},
             onExitEdit: () => {},
@@ -423,5 +457,225 @@ describe('V7 PDF redaction UI', () => {
     await settle()
     expect(q('pdf-redact-find-sheet')).toBeNull()
     expect(q('pdf-redact-mode-rect')?.getAttribute('aria-checked')).toBe('true')
+  }, 60_000)
+
+  it('blocks entering redaction mode when unsaved page structure edits exist, and clears stale marks if structure edits are saved via pre-save', async () => {
+    const docPdf = await PDFDocument.create()
+    const font = await docPdf.embedFont(StandardFonts.Helvetica)
+    docPdf.addPage([400, 500]).drawText('PAGE ONE KEEP', { x: 40, y: 400, size: 16, font })
+    docPdf.addPage([400, 500]).drawText('PAGE TWO SECRET', { x: 40, y: 400, size: 16, font })
+    const bytes = await docPdf.save({ useObjectStreams: false })
+
+    const { doc, fake } = await mountDoc(bytes)
+
+    // Delete page 0 (unsaved structural edit).
+    act(() => {
+      doc.editSession.services.dispatch([{ op: 'deletePage', pageIndex: 0 }])
+    })
+    await settle()
+
+    // Entering redaction mode must be refused with a save-first notice.
+    enterRedactMode()
+    await settle()
+    expect(q('pdf-redact-bar')).toBeNull()
+    expect(fake.toasts.some((m) => m.includes('먼저 저장'))).toBe(true)
+
+    // Undo the deletion, enter redaction mode cleanly, draw a mark on page 1,
+    // then re-introduce the deletion via store.redo() (defensive pre-save check).
+    act(() => {
+      doc.editSession.store.undo()
+    })
+    await settle()
+    enterRedactMode()
+    await settle()
+    expect(q('pdf-redact-bar')).not.toBeNull()
+
+    dragBoxOnPage(1, [30, 80], [220, 130])
+    expect(q('pdf-redact-count')?.textContent).toBe('1곳 표시')
+
+    act(() => {
+      doc.editSession.store.redo()
+    })
+    await settle()
+
+    // Press Apply -> Save-first sheet -> Save and continue:
+    // Because page structure changed on save, stale marks MUST be discarded rather than
+    // opening ConfirmSheet targeting the wrong shifted page!
+    click(q('pdf-redact-apply'))
+    await settle()
+    expect(q('pdf-redact-save-first-sheet')).not.toBeNull()
+    click(q('pdf-redact-save-first-confirm'))
+    await waitFor(() => fake.saved.length === 1 && q('pdf-redact-save-first-sheet') === null)
+    await settle()
+
+    expect(q('pdf-redact-confirm-sheet')).toBeNull()
+    expect(q('pdf-redact-count')?.textContent).toBe('표시 없음')
+    expect(fake.toasts.some((m) => m.includes('다시 표시'))).toBe(true)
+    opened.push(doc.editSession.getModel())
+  }, 60_000)
+
+  it('hides Stop and keeps progress sheet open during the saving stage', async () => {
+    const { doc, fake } = await mountDoc(await richPdf())
+    let releaseSave!: (s: MobileDocSession) => void
+    fake.setSaveAsHook(
+      () =>
+        new Promise<MobileDocSession>((resolve) => {
+          releaseSave = resolve
+        }),
+    )
+
+    enterRedactMode()
+    await settle()
+    dragBoxOnPage(0, [30, 70], [220, 120])
+
+    click(q('pdf-redact-apply'))
+    await waitFor(() => q('pdf-redact-confirm-sheet') !== null)
+    click(q('pdf-redact-confirm-apply'))
+
+    // Wait for saving stage.
+    await waitFor(() => q('pdf-redact-progress-stage')?.textContent === '저장 중…')
+    expect(q('pdf-redact-progress-sheet')).not.toBeNull()
+    expect(q('pdf-redact-progress-stop')).toBeNull()
+
+    // Clicking backdrop or pressing Escape must NOT dismiss the sheet while saving.
+    click(q('pdf-redact-progress-sheet'))
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    })
+    await settle()
+    expect(q('pdf-redact-progress-sheet')).not.toBeNull()
+
+    releaseSave(makeSession({ sessionId: 's9', docKey: 'k9', name: 'contract-redacted.pdf' }))
+    await waitFor(() => q('pdf-redact-progress-sheet') === null && q('pdf-redact-bar') === null)
+    opened.push(doc.editSession.getModel())
+  }, 60_000)
+
+  it('closes viewer and shows reload-failed notice when reopening after save fails', async () => {
+    const onBack = vi.fn()
+    const brokenEngine: PdfEngine = {
+      ...createInThreadPdfEngine(),
+      saveBytes: async () => ({
+        bytes: new Uint8Array([9, 9, 9]),
+        skippedTextEdits: [],
+        skippedTextInserts: [],
+        skippedImageEdits: [],
+      }),
+    }
+    const { fake } = await mountDoc(await richPdf(), {
+      engine: () => brokenEngine,
+      onBack,
+    })
+    fake.setOpenSessionHook(async () => {
+      throw new Error('reopen failed')
+    })
+
+    enterRedactMode()
+    await settle()
+    dragBoxOnPage(0, [30, 70], [220, 120])
+    click(q('pdf-redact-apply'))
+    await waitFor(() => q('pdf-redact-confirm-sheet') !== null)
+    click(q('pdf-redact-confirm-apply'))
+
+    await waitFor(() => q('pdf-reload-lost') !== null)
+    // Destroyed viewer must be closed (unmounted).
+    expect(q('pdf-redact-layer-0')).toBeNull()
+    expect(q('pdf-redact-bar')).toBeNull()
+    click(q('pdf-reload-lost-close'))
+    expect(onBack).toHaveBeenCalled()
+  }, 60_000)
+
+  it('scans page text under box marks for Confirm residual warnings, clears Find query after apply, warns on post-apply surviving text, and shows same-target error', async () => {
+    // 1. Box mark extracts underlying text ("SECRET") -> Confirm sheet warns Title & Outlines.
+    const { doc, fake } = await mountDoc(await richPdf())
+    enterRedactMode()
+    await settle()
+
+    // Drag a box over "PUBLIC SECRET DATA" (at y=400 in 500-tall page -> CSS top ~84..104).
+    dragBoxOnPage(0, [35, 75], [220, 115])
+    click(q('pdf-redact-apply'))
+    await waitFor(
+      () => q('pdf-redact-confirm-sheet') !== null && q('pdf-redact-residual-hit') !== null,
+    )
+    expect(q('pdf-redact-residual-hit')?.textContent).toContain('SECRET')
+    expect(q('pdf-redact-residual-hit')?.textContent).toContain('문서 제목')
+    expect(q('pdf-redact-residual-hit')?.textContent).toContain('목차')
+
+    // 2. Rejecting same-target Save As shows clear Korean error and keeps marks intact.
+    fake.setSaveAsHook(async () => {
+      throw new MobileCommandError({
+        code: 'INVALID_ARGUMENT',
+        messageKey: 'mobile.saveAs.sameAsOriginal',
+      })
+    })
+    click(q('pdf-redact-confirm-apply'))
+    await waitFor(() => fake.toasts.some((m) => m.includes('원본 파일은 덮어쓸 수 없어요')))
+    expect(q('pdf-redact-count')?.textContent).toBe('1곳 표시')
+
+    // 3. Clear box, search in Find sheet, apply -> Find query must be cleared after apply.
+    fake.setSaveAsHook(null)
+    click(q('pdf-redact-clear-all'))
+    click(q('pdf-redact-mode-find'))
+    await settle()
+    const input = q('pdf-redact-find-input') as HTMLInputElement
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(input, 'SECRET')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    click(q('pdf-redact-find-submit'))
+    await settle(8)
+    click(q('pdf-redact-find-mark'))
+    await settle()
+
+    // Apply with real engine -> verify Find query is cleared when re-entering redaction mode.
+    click(q('pdf-redact-apply'))
+    await waitFor(() => q('pdf-redact-confirm-sheet') !== null)
+    click(q('pdf-redact-confirm-apply'))
+    await waitFor(() => fake.savedAs.length === 1 && q('pdf-redact-bar') === null)
+    opened.push(doc.editSession.getModel())
+
+    enterRedactMode()
+    await settle()
+    click(q('pdf-redact-mode-find'))
+    await settle()
+    expect((q('pdf-redact-find-input') as HTMLInputElement).value).toBe('')
+  }, 60_000)
+
+  it('warns clearly when post-apply verification finds sourceText still present on a redacted page', async () => {
+    const srcBytes = await richPdf()
+    const noopEngine: PdfEngine = {
+      ...createInThreadPdfEngine(),
+      saveBytes: async () => ({
+        bytes: srcBytes, // Simulate redaction failing to remove the text on page 0.
+        skippedTextEdits: [],
+        skippedTextInserts: [],
+        skippedImageEdits: [],
+      }),
+    }
+    const { doc, fake } = await mountDoc(srcBytes, { engine: () => noopEngine })
+
+    enterRedactMode()
+    await settle()
+    click(q('pdf-redact-mode-find'))
+    await settle()
+    const input = q('pdf-redact-find-input') as HTMLInputElement
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(input, 'SECRET')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    click(q('pdf-redact-find-submit'))
+    await settle(8)
+    click(q('pdf-redact-find-mark'))
+    await settle()
+
+    click(q('pdf-redact-apply'))
+    await waitFor(() => q('pdf-redact-confirm-sheet') !== null)
+    click(q('pdf-redact-confirm-apply'))
+    await waitFor(() => fake.savedAs.length === 1 && q('pdf-redact-bar') === null)
+    await waitFor(() =>
+      fake.toasts.some((m) => m.includes('SECRET') && m.includes('아직 남아 있어요')),
+    )
+    opened.push(doc.editSession.getModel())
   }, 60_000)
 })

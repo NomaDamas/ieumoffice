@@ -58,12 +58,25 @@ const fromBase64 = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'))
 function makeFakeHost(events: string[] = []) {
   let nextId = 2
   const saved: { sessionId: string; bytes: Uint8Array }[] = []
-  const savedAs: { suggestedName: string; format: string; bytes: Uint8Array }[] = []
+  const savedAs: {
+    suggestedName: string
+    format: string
+    bytes: Uint8Array
+    forbidSameTarget?: boolean
+  }[] = []
   const discarded: string[] = []
   const toasts: string[] = []
   const updates: MobileDocSession[] = []
+  const openedSessions: MobileDocSession[] = []
   let failSaveAs: unknown = null
   let failSaveInPlace: unknown = null
+  let saveAsHook: ((params: {
+    suggestedName: string
+    format: string
+    bytesBase64: string
+    forbidSameTarget?: boolean
+  }) => Promise<MobileDocSession>) | null = null
+  let openSessionHook: ((session: MobileDocSession) => Promise<void>) | null = null
 
   const client = {
     getAppPrefs: async () => ({ lang: 'ko', theme: 'system', aiEnabled: true }),
@@ -77,13 +90,16 @@ function makeFakeHost(events: string[] = []) {
       suggestedName: string
       format: string
       bytesBase64: string
+      forbidSameTarget?: boolean
     }) => {
       events.push('client:saveAsFileBytes')
+      if (saveAsHook) return saveAsHook(params)
       if (failSaveAs) throw failSaveAs
       savedAs.push({
         suggestedName: params.suggestedName,
         format: params.format,
         bytes: fromBase64(params.bytesBase64),
+        forbidSameTarget: params.forbidSameTarget,
       })
       const n = nextId++
       return makeSession({
@@ -110,7 +126,10 @@ function makeFakeHost(events: string[] = []) {
     showToast: (input) => toasts.push(typeof input === 'string' ? input : input.message),
     contentChanged: () => {},
     refreshHome: async () => {},
-    openSession: async () => {},
+    openSession: async (session) => {
+      openedSessions.push(session)
+      if (openSessionHook) await openSessionHook(session)
+    },
     translate: (key, params) => translateMobile('ko', key, params),
     windowClass: () => 'compact',
   }
@@ -121,11 +140,18 @@ function makeFakeHost(events: string[] = []) {
     discarded,
     toasts,
     updates,
+    openedSessions,
     setFailSaveAs: (err: unknown) => {
       failSaveAs = err
     },
     setFailSaveInPlace: (err: unknown) => {
       failSaveInPlace = err
+    },
+    setSaveAsHook: (fn: typeof saveAsHook) => {
+      saveAsHook = fn
+    },
+    setOpenSessionHook: (fn: typeof openSessionHook) => {
+      openSessionHook = fn
     },
   }
 }
@@ -479,4 +505,140 @@ describe('PdfEditSession.applyRedactions lifecycle', () => {
     }
     expect(isMobileAiBlocked(toolErr)).toBe(true)
   })
+
+  it('rejects concurrent applyRedactions while a redaction is in flight (including saving stage)', async () => {
+    const bytes = await samplePdf()
+    const { model, session } = await openDoc(bytes)
+    const { host, setSaveAsHook } = makeFakeHost()
+
+    let releaseSave!: (s: MobileDocSession) => void
+    let saveCalls = 0
+    setSaveAsHook(
+      () =>
+        new Promise<MobileDocSession>((resolve) => {
+          saveCalls += 1
+          releaseSave = resolve
+        }),
+    )
+
+    const doc = startPdfEditDocument(host, model, {
+      session,
+      unlockProbe: pcUnlockProbe,
+      engine: () => createInThreadPdfEngine(),
+    })
+
+    let reachedSaving = false
+    const firstPromise = doc.editSession.services.applyRedactions(
+      [{ pageIndex: 0, rect: [78, 84, 145, 112] }],
+      {
+        onStage: (s) => {
+          if (s === 'saving') reachedSaving = true
+        },
+      },
+    )
+
+    // Wait until the first run reaches the saving stage.
+    const deadline = Date.now() + 15_000
+    while (!reachedSaving && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 15))
+    }
+    expect(reachedSaving).toBe(true)
+    expect(doc.editSession.isSaving()).toBe(true)
+
+    // A second overlapping apply must be rejected immediately with reason 'busy'.
+    const second = await doc.editSession.services.applyRedactions([
+      { pageIndex: 0, rect: [78, 84, 145, 112] },
+    ])
+    expect(second).toEqual({ ok: false, reason: 'busy' })
+    expect(saveCalls).toBe(1)
+
+    releaseSave(makeSession({ sessionId: 's2', docKey: 'k2', name: 'contract-redacted.pdf' }))
+    const first = await firstPromise
+    expect(first.ok).toBe(true)
+    expect(doc.editSession.isSaving()).toBe(false)
+    opened.push(doc.editSession.getModel())
+  }, 60_000)
+
+  it('marks session lost, locks edits, and attempts host.openSession when reload fails after destroy', async () => {
+    const bytes = await samplePdf()
+    const { model, session } = await openDoc(bytes)
+    const { host, openedSessions, toasts, setOpenSessionHook } = makeFakeHost()
+    setOpenSessionHook(async () => {
+      throw new Error('reopen failed too')
+    })
+
+    const brokenOutputEngine: PdfEngine = {
+      ...createInThreadPdfEngine(),
+      saveBytes: async () => ({
+        bytes: new Uint8Array([0, 1, 2, 3]), // Corrupt bytes force openFromBytes to throw.
+        skippedTextEdits: [],
+        skippedTextInserts: [],
+        skippedImageEdits: [],
+      }),
+    }
+
+    const doc = startPdfEditDocument(host, model, {
+      session,
+      unlockProbe: pcUnlockProbe,
+      engine: () => brokenOutputEngine,
+    })
+
+    const res = await doc.editSession.services.applyRedactions([
+      { pageIndex: 0, rect: [20, 80, 140, 110] },
+    ])
+    expect(res).toEqual({ ok: false, reason: 'reload-failed' })
+    expect(openedSessions).toHaveLength(1)
+    expect(openedSessions[0]?.name).toBe('contract-redacted.pdf')
+    expect(doc.editSession.isLost()).toBe(true)
+    expect(doc.lost?.()).toBe(true)
+    expect(toasts.some((m) => m.includes('다시 불러오지'))).toBe(true)
+
+    // Store must remain locked so editing cannot continue on the destroyed document.
+    const plan = doc.editSession.services.dispatch([
+      {
+        op: 'addDrawing',
+        drawing: { kind: 'rect', pageIndex: 0, color: [1, 0, 0], width: 2, rect: [10, 10, 30, 30] },
+      },
+    ])
+    expect(plan.failures.length).toBeGreaterThan(0)
+    expect(doc.editSession.store.hasEdits()).toBe(false)
+
+    // Further redaction or save attempts on the lost session are refused.
+    const retry = await doc.editSession.services.applyRedactions([
+      { pageIndex: 0, rect: [20, 80, 140, 110] },
+    ])
+    expect(retry.ok).toBe(false)
+  })
+
+  it('passes forbidSameTarget=true on first redaction Save As and reports same-target error cleanly', async () => {
+    const bytes = await samplePdf()
+    const { model, session } = await openDoc(bytes)
+    const { host, savedAs, setSaveAsHook } = makeFakeHost()
+
+    let receivedForbid: boolean | undefined
+    setSaveAsHook(async (params) => {
+      receivedForbid = params.forbidSameTarget
+      throw new MobileCommandError({
+        code: 'INVALID_ARGUMENT',
+        messageKey: 'mobile.saveAs.sameAsOriginal',
+        detail: 'cannot overwrite original',
+      })
+    })
+
+    const doc = startPdfEditDocument(host, model, {
+      session,
+      unlockProbe: pcUnlockProbe,
+      engine: () => createInThreadPdfEngine(),
+    })
+
+    const res = await doc.editSession.services.applyRedactions([
+      { pageIndex: 0, rect: [78, 84, 145, 112] },
+    ])
+    expect(receivedForbid).toBe(true)
+    expect(res.ok).toBe(false)
+    if (!res.ok) expect(res.reason).toBe('same-target')
+    expect(savedAs).toHaveLength(0)
+    expect(doc.editSession.getModel()).toBe(model)
+    expect(doc.editSession.services.isRedactedCopy()).toBe(false)
+  }, 60_000)
 })

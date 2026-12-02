@@ -10,7 +10,7 @@ import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/tr
 import type { SearchMatch } from '../../../../../../pdf/src/renderer/search'
 import { translateMobile, type MobileStringKey } from '../../../i18n/strings'
 import { useKeepScreenOn } from '../../../home/keepScreenOn'
-import { FloatingFreeze, PageIndicator, iconPx } from '../../../ds'
+import { Button, EmptyState, FloatingFreeze, PageIndicator, iconPx } from '../../../ds'
 import { useBackLayer } from '../../../shell/backStack'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { EditorDocument, EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -88,6 +88,8 @@ export interface PdfDocumentOptions {
 export interface PdfModelSource {
   getModel(): PdfOpenedDocument
   subscribeModel(listener: () => void): () => void
+  /** True once the underlying PDF.js document was destroyed and reload failed. */
+  isLost?(): boolean
 }
 
 /** Zoom and position of a document, kept outside its Workspace. */
@@ -173,6 +175,10 @@ export function startPdfDocument(
   function PdfWorkspace({ frame, mode, canEdit, lang }: EditorWorkspaceProps) {
     useKeepScreenOn(host.client, mode === 'view')
     const model = useSyncExternalStore(source.subscribeModel, source.getModel)
+    const lost = useSyncExternalStore(
+      source.subscribeModel,
+      () => source.isLost?.() ?? false,
+    )
     const t = useCallback(
       (key: MobileStringKey, params?: Params) => translateMobile(lang, key, params),
       [lang],
@@ -201,7 +207,7 @@ export function startPdfDocument(
       setSearchOpen(false)
     }
 
-    const effectiveCanEdit = canEdit && model.readOnlyReason === null
+    const effectiveCanEdit = !lost && canEdit && model.readOnlyReason === null
     const chrome = useExtension({
       model,
       mode,
@@ -274,6 +280,36 @@ export function startPdfDocument(
     )
 
     const pageCount = model.pages.length
+    if (lost) {
+      return (
+        <EditorShell
+          {...frame}
+          canEdit={false}
+          quickActions={[]}
+          moreItems={[]}
+          viewTools={[]}
+          onFitToWidth={fitToWidth}
+        >
+          <div className="m-pdf-stage" data-testid="pdf-stage">
+            <EmptyState
+              plain
+              icon={<IconPdfLock size={iconPx('xl')} />}
+              title={t('pdfEditReloadFailed')}
+              action={
+                <Button
+                  variant="primary"
+                  onClick={frame.onBack}
+                  data-testid="pdf-reload-lost-close"
+                >
+                  {t('back')}
+                </Button>
+              }
+              testId="pdf-reload-lost"
+            />
+          </div>
+        </EditorShell>
+      )
+    }
     return (
       <EditorShell
         {...frame}

@@ -4,12 +4,14 @@
 // progress with Stop/dispose (Q3), and pending-mark AI/structure guards (Q4).
 import './redact.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { foldCase } from '@genoffice/ui'
 import { Sheet } from '../../../../components/Sheet'
 import { Button, InlineNotice, StickyActions } from '../../../../ds'
 import type { MobileStringKey } from '../../../../i18n/strings'
 import { useBackLayer } from '../../../../shell/backStack'
 import { redactedPdfFileName } from '../../edit/saveRequest'
 import type {
+  EditSnapshot,
   PdfFeatureChrome,
   PdfFeatureContext,
   PdfFeaturePage,
@@ -25,7 +27,9 @@ import { RedactProgressSheet } from './RedactProgressSheet'
 import {
   appendMarksWithCap,
   countDistinctPages,
+  extractTermsUnderMarks,
   findHitsToMarks,
+  findRemainingTextOnPages,
   marksToRedactionInputs,
   selectionQuadsToMarks,
   uniqueSourceTerms,
@@ -40,9 +44,29 @@ const ERROR_TOAST_KEY: Readonly<Partial<Record<PdfRedactionFailureReason, Mobile
   'form-field': 'pdfRedactErrFormField',
   'shared-image': 'pdfRedactErrSharedImage',
   'form-xobject': 'pdfRedactErrFormXObject',
+  'same-target': 'pdfRedactErrSameTarget',
   oom: 'pdfRedactErrOom',
   failed: 'pdfRedactErrFailed',
   'invalid-regions': 'pdfRedactErrFailed',
+}
+
+/** Whether unsaved page-index-shifting edits exist (marks are anchored to original page indices). */
+function hasPendingPageStructureEdits(edits: EditSnapshot): boolean {
+  return edits.deleted.size > 0 || edits.order !== null || edits.blankPages.length > 0
+}
+
+function mergeUniqueTerms(a: readonly string[], b: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of [...a, ...b]) {
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    const key = foldCase(trimmed)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(trimmed)
+  }
+  return out
 }
 
 export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
@@ -58,10 +82,19 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   const [leaveOpen, setLeaveOpen] = useState(false)
   const [residualReport, setResidualReport] = useState<ResidualScanReport | null>(null)
   const [progressStage, setProgressStage] = useState<PdfRedactionStage | null>(null)
+  const [findResetSeq, setFindResetSeq] = useState(0)
+  const progressStageRef = useRef<PdfRedactionStage | null>(null)
+  const applyingRef = useRef(false)
+  const scanSeqRef = useRef(0)
   const abortRef = useRef<AbortController | null>(null)
   const marksRef = useRef(marks)
   marksRef.current = marks
   const preservingForPreSaveRef = useRef(false)
+
+  const updateProgressStage = useCallback((stage: PdfRedactionStage | null) => {
+    progressStageRef.current = stage
+    setProgressStage(stage)
+  }, [])
 
   // Reset all redaction UI state when leaving edit mode or switching document model.
   useEffect(() => {
@@ -76,8 +109,8 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
     setConfirmOpen(false)
     setLeaveOpen(false)
     setResidualReport(null)
-    setProgressStage(null)
-  }, [editing])
+    updateProgressStage(null)
+  }, [editing, updateProgressStage])
 
   useEffect(() => {
     if (preservingForPreSaveRef.current) return
@@ -91,8 +124,8 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
     setConfirmOpen(false)
     setLeaveOpen(false)
     setResidualReport(null)
-    setProgressStage(null)
-  }, [model])
+    updateProgressStage(null)
+  }, [model, updateProgressStage])
 
   // If another bar tool becomes active externally, exit redaction mode cleanly when empty.
   useEffect(() => {
@@ -154,7 +187,8 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   )
 
   const handleResizeMark = useCallback((id: string, rect: PdfRect) => {
-    setMarks((prev) => prev.map((m) => (m.id === id ? { ...m, rect } : m)))
+    // Resizing changes the covered area; clear cached sourceText so pre-scan re-extracts page text.
+    setMarks((prev) => prev.map((m) => (m.id === id ? { ...m, rect, sourceText: undefined } : m)))
   }, [])
 
   const handleDeleteMark = useCallback((id: string) => {
@@ -170,6 +204,10 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   const handleMarkSelection = useCallback(
     (sel: PdfSelectedText, enterMode: boolean) => {
       if (!editing) return
+      if (hasPendingPageStructureEdits(services.getEdits())) {
+        services.showToast({ message: t('pdfRedactSaveStructureFirst'), tone: 'info' })
+        return
+      }
       const created = selectionQuadsToMarks(sel.pageIndex, sel.quads, sel.text, services.newId)
       if (created.length === 0) return
       if (enterMode) {
@@ -179,7 +217,7 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
       }
       appendMarks(created, false)
     },
-    [editing, services, setActiveTool, appendMarks],
+    [editing, services, t, setActiveTool, appendMarks],
   )
 
   const handleMarkHits = useCallback(
@@ -197,34 +235,60 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   )
 
   const openConfirmWithScan = useCallback(() => {
+    const seq = ++scanSeqRef.current
     setResidualReport(null)
     setConfirmOpen(true)
-    const terms = uniqueSourceTerms(marksRef.current)
+    const currentMarks = marksRef.current
     const currentModel = services.getModel()
-    void scanResidualChannelsFromProxy(currentModel.proxy, terms)
-      .then((report) => setResidualReport(report))
-      .catch(() => setResidualReport({ matches: [], attachmentCount: 0, attachmentNames: [] }))
+    const directTerms = uniqueSourceTerms(currentMarks)
+    const boxMarks = currentMarks.filter((m) => !m.sourceText)
+    void (async () => {
+      const boxTerms =
+        boxMarks.length > 0 ? await extractTermsUnderMarks(currentModel.proxy, boxMarks) : []
+      const terms = mergeUniqueTerms(directTerms, boxTerms)
+      const report = await scanResidualChannelsFromProxy(currentModel.proxy, terms)
+      if (scanSeqRef.current === seq) setResidualReport(report)
+    })().catch(() => {
+      if (scanSeqRef.current === seq) {
+        setResidualReport({ matches: [], attachmentCount: 0, attachmentNames: [] })
+      }
+    })
   }, [services])
 
   const handlePressApply = useCallback(() => {
-    if (marksRef.current.length === 0 || progressStage !== null) return
+    if (marksRef.current.length === 0 || progressStageRef.current !== null || applyingRef.current) {
+      return
+    }
     setSelectedMarkId(null)
     if (services.hasPendingEdits()) {
       setSaveFirstOpen(true)
       return
     }
     openConfirmWithScan()
-  }, [progressStage, services, openConfirmWithScan])
+  }, [services, openConfirmWithScan])
 
   const handleSaveFirstAndContinue = useCallback(async () => {
     if (savingFirst) return
     setSavingFirst(true)
+    const hadStructureEdits = hasPendingPageStructureEdits(services.getEdits())
+    const prevPageCount = services.getModel().pages.length
     preservingForPreSaveRef.current = true
     try {
       const ok = await services.saveNow()
       setSaveFirstOpen(false)
-      if (ok && marksRef.current.length > 0) {
-        openConfirmWithScan()
+      if (ok) {
+        if (hadStructureEdits || services.getModel().pages.length !== prevPageCount) {
+          // Page indices shifted on save: discard stale marks so the wrong page is never redacted.
+          setMarks([])
+          setSelectedMarkId(null)
+          setConfirmOpen(false)
+          services.showToast({
+            message: t('pdfRedactMarksClearedAfterStructureSave'),
+            tone: 'info',
+          })
+        } else if (marksRef.current.length > 0) {
+          openConfirmWithScan()
+        }
       }
     } finally {
       setSavingFirst(false)
@@ -232,25 +296,29 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
         preservingForPreSaveRef.current = false
       }, 0)
     }
-  }, [savingFirst, services, openConfirmWithScan])
+  }, [savingFirst, services, openConfirmWithScan, t])
 
   const handleStopApply = useCallback(() => {
+    // Once saving has started, the file write cannot be cancelled mid-flight.
+    if (progressStageRef.current === 'saving') return
     abortRef.current?.abort()
     abortRef.current = null
-    setProgressStage(null)
-  }, [])
+    updateProgressStage(null)
+  }, [updateProgressStage])
 
   const handleConfirmApply = useCallback(async () => {
+    if (applyingRef.current) return
     setConfirmOpen(false)
-    const currentMarks = marksRef.current
+    const currentMarks = [...marksRef.current]
     if (currentMarks.length === 0) return
+    applyingRef.current = true
     const controller = new AbortController()
     abortRef.current = controller
-    setProgressStage('checking')
+    updateProgressStage('checking')
     try {
       const res = await services.applyRedactions(marksToRedactionInputs(currentMarks), {
         onStage: (stage) => {
-          if (!controller.signal.aborted) setProgressStage(stage)
+          if (stage === 'saving' || !controller.signal.aborted) updateProgressStage(stage)
         },
         signal: controller.signal,
       })
@@ -258,18 +326,40 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
         setMarks([])
         setSelectedMarkId(null)
         setActive(false)
-        services.showToast(t(res.savedAsNew ? 'pdfRedactAppliedNew' : 'pdfRedactAppliedCopy'))
+        setFindResetSeq((n) => n + 1)
+        const nextModel = services.getModel()
+        const remaining = await findRemainingTextOnPages(nextModel.proxy, currentMarks).catch(
+          () => [],
+        )
+        if (remaining.length > 0) {
+          const uniqueTerms = mergeUniqueTerms(
+            remaining.map((r) => r.term),
+            [],
+          )
+          services.showToast({
+            message: t('pdfRedactPostCheckResidual', { terms: uniqueTerms.slice(0, 3).join(', ') }),
+            tone: 'error',
+          })
+        } else {
+          services.showToast(t(res.savedAsNew ? 'pdfRedactAppliedNew' : 'pdfRedactAppliedCopy'))
+        }
+      } else if (res.reason === 'reload-failed') {
+        setMarks([])
+        setSelectedMarkId(null)
+        setActive(false)
+        setFindResetSeq((n) => n + 1)
       } else if (res.reason === 'save-first') {
         setSaveFirstOpen(true)
-      } else if (res.reason !== 'cancelled') {
+      } else if (res.reason !== 'cancelled' && res.reason !== 'busy') {
         const key = ERROR_TOAST_KEY[res.reason] ?? 'pdfRedactErrFailed'
         services.showToast({ message: t(key), tone: 'error' })
       }
     } finally {
+      applyingRef.current = false
       if (abortRef.current === controller) abortRef.current = null
-      setProgressStage(null)
+      updateProgressStage(null)
     }
-  }, [services, t])
+  }, [services, t, updateProgressStage])
 
   const handleBarModeChange = useCallback((next: RedactToolMode) => {
     if (next === 'find') {
@@ -336,6 +426,10 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
   return {
     onMorePress: () => {
       if (!editing) return
+      if (hasPendingPageStructureEdits(services.getEdits())) {
+        services.showToast({ message: t('pdfRedactSaveStructureFirst'), tone: 'info' })
+        return
+      }
       setActiveTool(null)
       setActive(true)
       setToolMode('rect')
@@ -367,6 +461,7 @@ export function useRedactFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           open={findOpen && active && editing}
           model={model}
           existingMarkCount={marks.length}
+          resetSeq={findResetSeq}
           t={t}
           onMarkHits={handleMarkHits}
           onSwitchToRect={() => {
