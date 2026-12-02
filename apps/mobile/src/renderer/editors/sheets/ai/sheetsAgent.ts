@@ -64,6 +64,7 @@ import {
   type LazyWorkbookState,
   type UniverRuntime,
 } from '../../../../../../sheets/src/renderer/univer-state'
+import type { ProtectionGuard } from '../grid/protectionGuard'
 import { withAiUndoPass } from '../grid/viewModeGuard'
 import {
   pcAggregateRange,
@@ -83,11 +84,14 @@ import {
   SHEETS_EDIT_TOOLS,
   phoneUnavailableOpsError,
 } from './phoneLimits'
+import { protectedPlanRefusal } from './protectedPlan'
+import { validatePlan, type PlanValidation } from './validationPlan'
 
 /** The grid the agent works on (`MobileGrid` carries more; this is what the AI reads). */
 export interface SheetsAgentGrid {
   readonly runtime: UniverRuntime
   readonly lazyWorkbookRef: { current: LazyWorkbookState | null }
+  readonly protection?: Pick<ProtectionGuard, 'refusal'>
 }
 
 export interface MobileSheetsAgentOptions {
@@ -261,6 +265,7 @@ export function createMobileSheetsAgent(
   async function lazyApply(
     state: LazyWorkbookState,
     onVerified: () => void,
+    validation?: PlanValidation,
   ): Promise<ApplyOutcome> {
     const stored = lazyPreviewRef.current
     if (!stored) return { ok: false, reason: t('appApplyTxFailed') }
@@ -290,7 +295,19 @@ export function createMobileSheetsAgent(
           } catch {
             stillMatches = false
           }
+          // the rules may have changed while the values were judged
+          if (validation && !validation.stillHolds()) {
+            return {
+              ok: false,
+              reason:
+                'The data validation rules changed while the values were checked — the workbook is UNCHANGED; propose the change again.',
+            }
+          }
           if (stillMatches) {
+            const refused =
+              grid.protection &&
+              protectedPlanRefusal(stored.plan, grid.protection, state.editJournal.tableAdds)
+            if (typeof refused === 'string') return { ok: false, reason: refused }
             onVerified()
             return null
           }
@@ -309,6 +326,8 @@ export function createMobileSheetsAgent(
     }
     const state = lazyWorkbookRef.current
     if (!state) return { ok: false, reason: t('appNoWorkbookOpen') }
+    const validation = await validatePlan(plan, runtime)
+    if (validation.refusal) return { ok: false, reason: validation.refusal }
     const opCount =
       plan.cellChanges.length +
       plan.formatChanges.length +
@@ -316,9 +335,13 @@ export function createMobileSheetsAgent(
       plan.structuralChanges.length
     const planned = planMarkRanges(plan)
     let undoBefore: readonly unknown[] = []
-    const applying = lazyApply(state, () => {
-      undoBefore = undoStackItems(runtime)
-    })
+    const applying = lazyApply(
+      state,
+      () => {
+        undoBefore = undoStackItems(runtime)
+      },
+      validation,
+    )
     const apply = marks.holdDuring(applying).then((outcome) => {
       if (outcome.ok) {
         const span = univerApplyGuard(undoBefore, undoStackItems(runtime))

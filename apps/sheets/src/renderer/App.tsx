@@ -15,6 +15,7 @@ import {
   loadVisibleRange,
   getScrollAnchor,
   loadWorkbookSkeleton,
+  showJournalBeyondData,
   matrixBounds,
   modelCellValue,
   navigateToAnchor,
@@ -91,6 +92,21 @@ import {
   univerRevertVerdict,
   type AiRunReceipt,
 } from './ai/ai-run-receipt'
+import { installSaveEditGate, READING_COMMANDS } from './save-edit-gate'
+import {
+  closeSaveSucceeded,
+  createSaveHold,
+  editsWaitForSave,
+  forDocument,
+  saveUnderHold,
+} from './save-hold'
+import {
+  cellEditorHost,
+  commitOrTakeOpenCell,
+  readOpenCell,
+  createReopenedCell,
+  reopenCell,
+} from './open-cell'
 import { createSaveGate, shouldRunSaveTick } from './save-scheduler'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -515,9 +531,9 @@ import { installExcelFilterButton } from './filter-button-excel-style'
 import {
   extendLargeFilterRange,
   filterModelFor,
-  setLargeFilterCriteria,
+  setLargeFilterCriteria as setLargeFilterCriteriaNow,
   isLargeFilterSheet,
-  largeFilterAction,
+  largeFilterAction as largeFilterActionNow,
 } from './large-filter'
 import { resetLargeFilter } from './large-filter-state'
 import { prepareLargeFilterPanel, streamedFilterTarget } from './LargeFilterPanel'
@@ -583,7 +599,7 @@ import { installExcel365Functions } from './excel-365-functions'
 import { installCriteriaCompareCacheFix } from './criteria-compare-cache'
 import { installRateFallback } from './rate-function'
 import {
-  handleRibbonCommand as handleRibbonCommandImpl,
+  handleRibbonCommand as dispatchRibbonCommand,
   type RibbonCommandContext,
 } from './ribbon-actions'
 import {
@@ -634,8 +650,10 @@ import { VisualDialog, type SizeDialogResult } from './VisualDialogs'
 
 import {
   createEditJournal,
+  type EditJournal,
   isSheetRemoved,
   hyperlinkEditAt,
+  journalEntryBounds,
   journalSize,
   recordCfChange,
   recordPageSetup,
@@ -859,12 +877,14 @@ export function App({
   useEffect(() => {
     recomputeSheetContent()
   }, [workbookFile, recomputeSheetContent])
+  /** A cell whose commit failed during a save's reopen: opened again on the reopened workbook. */
+  const [reopenedCell] = useState(createReopenedCell)
   // The close guard lives in the main process; keep it fed with the badge count.
   useEffect(() => {
     window.desktopApi?.notifyPendingEdits?.(
-      pendingEditsForClose(pendingEdits, editingCellRef.current),
+      pendingEditsForClose(pendingEdits, editingCellRef.current || reopenedCell.pending()),
     )
-  }, [pendingEdits])
+  }, [pendingEdits, reopenedCell])
   const [autoSave, setAutoSave] = useAutoSavePref('ai-sheets-auto-save', window.desktopApi)
   // Ref mirror for callbacks captured when an AI run starts
   const autoSaveRef = useRef(autoSave)
@@ -1126,6 +1146,64 @@ export function App({
       ActiveCellEditor | null | undefined
     return commitActiveCellEditor(editor).catch(() => false)
   }, [])
+  /// Identity of the open document: a save's reopen keeps it, another workbook does not.
+  const documentRef = useRef<object>({})
+  const [saveHold] = useState(() =>
+    createSaveHold({
+      commitOpenCell: commitActiveEditor,
+      document: () => documentRef.current,
+      replacedMessage: () => t('appPreviewOtherWorkbook'),
+    }),
+  )
+  /** True (with a notice) while a save runs: the reopen that ends it would drop the edit. */
+  function refuseWhileSaving(): boolean {
+    if (!saveHold.held()) return false
+    const notice = t('appEditWhileSaving')
+    setMessage(notice)
+    showToast(notice, 'info')
+    return true
+  }
+  function unlessSaving(edit: () => void): void {
+    if (!refuseWhileSaving()) edit()
+  }
+  // The large-file filter cancels its command and applies the filter itself
+  // once the sidecar answers (App's filter gate): that is one edit a save
+  // waits for, and its panel, which applies without a command, is refused
+  // during a save like the command (save-edit-gate.ts).
+  function largeFilterAction(
+    ...request: Parameters<typeof largeFilterActionNow>
+  ): ReturnType<typeof largeFilterActionNow> {
+    const action = largeFilterActionNow(...request)
+    return action && ((...run) => saveHold.run(() => action(...run)))
+  }
+  async function setLargeFilterCriteria(
+    ...request: Parameters<typeof setLargeFilterCriteriaNow>
+  ): Promise<void> {
+    if (refuseWhileSaving()) return
+    await saveHold.run(() => setLargeFilterCriteriaNow(...request))
+  }
+  /** An edit that awaits before it records, as one step a save waits for; refused while one runs. */
+  function runEditUnlessSaving(edit: () => Promise<void>): Promise<void> {
+    if (refuseWhileSaving()) return Promise.resolve()
+    return saveHold.run(edit)
+  }
+  /** Commits the open cell; false when that failed (the cell waits in reopenedCell). */
+  async function commitOrKeepOpenCell(): Promise<boolean> {
+    const kept = await commitOrTakeOpenCell({
+      commit: commitActiveEditor,
+      read: () => readOpenCell(univerRef.current),
+    })
+    if (kept) {
+      reopenedCell.keep(kept)
+      window.desktopApi?.notifyPendingEdits?.(
+        pendingEditsForClose(
+          lazyWorkbookRef.current ? journalSize(lazyWorkbookRef.current.editJournal) : 0,
+          true,
+        ),
+      )
+    }
+    return kept === null
+  }
   const refreshSelectionFormatRef = useRef<() => void>(() => {})
   const chartEditRef = useRef<(chartPath: string, edit: ChartEditData) => void>(() => {})
   const chartVectorRef = useRef<(chartPath: string, range: string) => Promise<ChartVectorRead>>(
@@ -1184,6 +1262,7 @@ export function App({
       pivotContext,
       queueDemoVisualInstall,
       refreshLazyVisuals,
+      runEdit: runEditUnlessSaving,
     }
   }
 
@@ -1200,6 +1279,7 @@ export function App({
       setPendingEdits,
       refreshSelection: () => refreshSelectionFormatRef.current(),
       onTableCreated: () => setTableCreatedSeq((seq) => seq + 1),
+      runEdit: runEditUnlessSaving,
     }
   }
 
@@ -1223,7 +1303,7 @@ export function App({
           shapeEditRef,
         )
       },
-      runOps: runUiOps,
+      runOps: runOpsUnlessSaving,
     }
   }
 
@@ -1309,6 +1389,7 @@ export function App({
       setMessage,
       openLazyWorkbook,
       setPendingEdits,
+      requestSaveAs: () => void handleSaveRef.current('save-as'),
       readCells: (addresses, sheetId) => readCellsImpl(readContext(), addresses, sheetId),
       stashViewRestore: (view) => {
         viewRestoreRef.current = view
@@ -1343,7 +1424,7 @@ export function App({
     }
   }
   visualCommandRef.current = (command, visualId) =>
-    handleVisualCommand(visualArrangeContext(), command, visualId)
+    unlessSaving(() => handleVisualCommand(visualArrangeContext(), command, visualId))
 
   function proposeOperations(
     operations: readonly WorkbookOperation[],
@@ -1857,15 +1938,20 @@ export function App({
           ? localModelCapabilities(aiSettingsRef.current).tools !== false
           : true,
       skill: composeWithDrive('sheets+files', '', () => agentLoopRef.current?.messages ?? [], [
-        createWorkbookSkill(sheetsSkillDeps()),
+        editsWaitForSave(
+          createWorkbookSkill(sheetsSkillDeps()),
+          new Set(['propose_operations']),
+          saveHold,
+        ),
         createFilesSkill(availableAttachments),
         createMergeSkill({
           getAttachments: availableAttachments,
-          mergePaths: (paths) => {
-            const runtime = univerRef.current
-            if (!runtime) throw new Error(t('appMergeWorkbooksFailed'))
-            return mergeAttachedWorkbooks({ runtime, lazyWorkbookRef, setMessage }, paths)
-          },
+          mergePaths: (paths) =>
+            saveHold.run(() => {
+              const runtime = univerRef.current
+              if (!runtime) throw new Error(t('appMergeWorkbooksFailed'))
+              return mergeAttachedWorkbooks({ runtime, lazyWorkbookRef, setMessage }, paths)
+            }),
         }),
         createSearchSkill(),
         createImageSkill(
@@ -2676,6 +2762,18 @@ export function App({
       recordNoteChange(state.editJournal, sheetId)
       setPendingEdits(journalSize(state.editJournal))
     }
+    threadStore.schedule = (sheetId, change) => {
+      if (!saveHold.held()) {
+        change()
+        return
+      }
+      // an added sheet comes back from the save under another id
+      if (lazyWorkbookRef.current?.editJournal.sheets.added.has(sheetId)) {
+        refuseWhileSaving()
+        return
+      }
+      void saveHold.run(change).catch((error: Error) => showToast(error.message, 'error'))
+    }
     void window.desktopApi.getUserDisplayName?.().then((name) => threadStore.setAuthor(name))
     const offAuthorChanged = window.desktopApi.onUserDisplayNameChanged?.((name) =>
       threadStore.setAuthor(name),
@@ -2718,8 +2816,9 @@ export function App({
           host: gutterHost,
           state: () => lazyWorkbookRef.current,
           onToggleGroup: (axis, group, collapsed) =>
-            toggleOutlineGroup(dataToolsContext(), axis, group, collapsed),
-          onLevel: (axis, level) => showOutlineLevel(dataToolsContext(), axis, level),
+            unlessSaving(() => toggleOutlineGroup(dataToolsContext(), axis, group, collapsed)),
+          onLevel: (axis, level) =>
+            unlessSaving(() => showOutlineLevel(dataToolsContext(), axis, level)),
         })
       : null
     const scrollDisposable = runtime.univerAPI.addEvent(
@@ -2780,7 +2879,10 @@ export function App({
     const syncCellEditorPending = (): void => {
       const state = lazyWorkbookRef.current
       window.desktopApi?.notifyPendingEdits?.(
-        pendingEditsForClose(state ? journalSize(state.editJournal) : 0, editingCellRef.current),
+        pendingEditsForClose(
+          state ? journalSize(state.editJournal) : 0,
+          editingCellRef.current || reopenedCell.pending(),
+        ),
       )
     }
     const editStartDisposable = runtime.univerAPI.addEvent(
@@ -2829,6 +2931,11 @@ export function App({
         const state = lazyWorkbookRef.current
         if (!state) return
         const sheetId = event.worksheet.getSheetId()
+        if (saveHold.held() && state.editJournal.sheets.added.has(sheetId)) {
+          event.cancel = true
+          refuseWhileSaving()
+          return
+        }
         const sheet = state.file.sheets.find((candidate) => candidate.id === sheetId)
         if (!sheet) return
         // Pivot output is baked into the worksheet; editing it would corrupt
@@ -2883,6 +2990,14 @@ export function App({
       if (executed === FormulaExecutedStateType.SUCCESS) {
         flushPendingChartDataSync(visualSyncContext())
       }
+    })
+    const saveEditGateDisposable = installSaveEditGate(runtime, {
+      held: () => saveHold.held(),
+      isAddedSheet: (sheetId) =>
+        lazyWorkbookRef.current?.editJournal.sheets.added.has(sheetId) === true,
+      activeSheetId: () => runtime.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getSheetId(),
+      isCellEditing: () => editingCellRef.current,
+      onRefused: () => void refuseWhileSaving(),
     })
     const journalDisposable = runtime.univerAPI.addEvent(
       runtime.univerAPI.Event.CommandExecuted,
@@ -3972,6 +4087,7 @@ export function App({
       threadedCommentDisposable.dispose()
       notePopupCardDisposable.dispose()
       threadStore.onChange = null
+      threadStore.schedule = (_sheetId, change) => change()
       ruleDetailDisposable()
       lazyFindDisposable.dispose()
       replaceAutoSearchDisposable.dispose()
@@ -3991,6 +4107,7 @@ export function App({
       calcEndDisposable.dispose()
       journalDisposable.dispose()
       structuralDisposable.dispose()
+      saveEditGateDisposable.dispose()
       selectionDisposable.dispose()
       formatEchoDisposable.dispose()
       clickDisposable.dispose()
@@ -4109,10 +4226,14 @@ export function App({
       runAgent(instruction + skillUse.text, sentAtts)
       return
     }
-    const outcome = runDeterministicPlan(instruction)
-    setMessage(outcome.text)
-    appendChat({ role: 'assistant', text: outcome.text, tools: [], isError: outcome.isError })
-    persistChatMessage('assistant', outcome.text)
+    const report = (outcome: { text: string; isError?: boolean }): void => {
+      setMessage(outcome.text)
+      appendChat({ role: 'assistant', text: outcome.text, tools: [], isError: outcome.isError })
+      persistChatMessage('assistant', outcome.text)
+    }
+    void saveHold
+      .run(() => report(runDeterministicPlan(instruction)))
+      .catch((error: Error) => report({ text: error.message, isError: true }))
   }
 
   /// AI edits on imported workbooks preview against the live sheet, then
@@ -4256,7 +4377,11 @@ export function App({
    * — auto-apply never bypasses the "workbook changed since preview" check.
    * When apply fails, the preview card stays up as a manual fallback.
    */
-  async function autoApplySafePlan(plan: ChangePlan): Promise<ApplyOutcome> {
+  function autoApplySafePlan(plan: ChangePlan): Promise<ApplyOutcome> {
+    return saveHold.run(() => autoApplySafePlanNow(plan))
+  }
+
+  async function autoApplySafePlanNow(plan: ChangePlan): Promise<ApplyOutcome> {
     if (!(await commitActiveEditor())) {
       return { ok: false, reason: t('appApplyTxFailed') }
     }
@@ -4467,6 +4592,14 @@ export function App({
     return outcome
   }
 
+  /** runUiOps, refused while a save runs; a save waits for it. */
+  function runOpsUnlessSaving(...request: Parameters<typeof runUiOps>): Promise<ApplyOutcome> {
+    if (refuseWhileSaving()) {
+      return Promise.resolve({ ok: false, reason: t('appEditWhileSaving') })
+    }
+    return saveHold.run(() => runUiOps(...request))
+  }
+
   /** Ribbon/dialog edits run the same executor as AI proposals (op-executor.ts). */
   function runUiOps(
     ops: readonly WorkbookOperation[],
@@ -4532,10 +4665,10 @@ export function App({
     // revision history (AI plan applies) is the fallback once it is empty.
     if (lazyWorkbookRef.current || univerHist.canUndo) {
       const api = univerRef.current?.univerAPI
-      if (!api) return
-      void (async () => {
+      if (!api || refuseWhileSaving()) return
+      void saveHold.run(async () => {
         for (let step = 0; step < count; step += 1) await api.undo()
-      })()
+      })
       return
     }
     undoAdapter(count)
@@ -4579,6 +4712,7 @@ export function App({
     const receipt = chat[index]?.autoApplied
     const guard = receipt?.guard
     if (aiBusy || !receipt || !guard || receiptState(receipt) !== 'applied') return
+    if (refuseWhileSaving()) return
     // an open cell editor is an edit of its own: commit it before judging
     if (!(await commitActiveEditor())) return
     const runtime = univerRef.current
@@ -4602,7 +4736,9 @@ export function App({
         finish(verdict === 'ok' ? 'refused' : verdict)
         return
       }
-      for (let step = 0; step < guard.steps; step += 1) await api.undo()
+      await saveHold.run(async () => {
+        for (let step = 0; step < guard.steps; step += 1) await api.undo()
+      })
       finish(univerRevertOutcome(guard, undoStackItems(univerRef.current)))
       return
     }
@@ -4780,6 +4916,7 @@ export function App({
   ): Promise<string | null> {
     const runtime = univerRef.current
     if (!runtime) return t('dlgPasteSpecialNothing')
+    if (refuseWhileSaving()) return t('appEditWhileSaving')
     const result = await applyPasteSpecial(runtime, source, options, lazyWorkbookRef)
     if (result.ok) return null
     return t(
@@ -4789,6 +4926,11 @@ export function App({
           ? 'dlgPasteSpecialNoSelection'
           : 'dlgPasteSpecialNothing',
     )
+  }
+
+  function handleRibbonCommandImpl(ctx: RibbonCommandContext, command: string): void {
+    if (!READING_COMMANDS.has(command) && refuseWhileSaving()) return
+    dispatchRibbonCommand({ ...ctx, runOps: runOpsUnlessSaving }, command)
   }
 
   function handleRibbonCommand(command: string): void {
@@ -5044,9 +5186,22 @@ export function App({
 
   async function openLazyWorkbook(
     opened: WorkbookFile,
-    opts?: { continueChat?: boolean; onInitialRangeLoaded?: () => void },
+    opts?: {
+      continueChat?: boolean
+      onInitialRangeLoaded?: () => void
+      carryEdits?: (into: EditJournal) => number
+    },
   ): Promise<boolean> {
-    if (!(await commitActiveEditor())) return false
+    // A save's reopen: the saved file is open in the main process and the old
+    // session gone, so the swap goes on; a cell that did not commit is opened
+    // again once the reopened workbook shows (open-cell.ts).
+    // another workbook replaces the one the cell was waiting to be reopened in
+    if (reopenedCell.loading(opts?.continueChat === true)) {
+      showToast(t('appChangeWhileSavingLost'), 'error')
+    }
+    // a cell still waiting from an earlier reopen goes along with this one
+    if (opts?.continueChat) await commitOrKeepOpenCell()
+    else if (!(await commitActiveEditor())) return false
     // the bundled faces this workbook names, before its first skeleton measures
     // (the Normal font's digit width sizes every column); bounded like boot fonts
     await Promise.all([
@@ -5056,9 +5211,15 @@ export function App({
       ]),
       untilCellFontsLoaded(registerCellFontAliases(workbookFontFamilies(opened))),
     ])
-    if (opts?.continueChat) chatContinuesRef.current = true
-    // another workbook: the marks named this one's cells (a save's reopen keeps them)
-    else aiMarksRef.current?.clear()
+    if (opts?.continueChat) {
+      chatContinuesRef.current = true
+      // a cell opened while the fonts loaded: its text must be in the journal that is carried
+      await commitOrKeepOpenCell()
+    } else {
+      documentRef.current = {}
+      // another workbook: the marks named this one's cells (a save's reopen keeps them)
+      aiMarksRef.current?.clear()
+    }
     const selected: WorkbookFile = {
       ...opened,
       visuals: opened.visuals.map((visual) =>
@@ -5162,6 +5323,7 @@ export function App({
         }
       }
     }
+    const carried = opts?.carryEdits?.(state.editJournal) ?? 0
     lazyWorkbookRef.current = state
     void loadRowOutlines(state, lazyWorkbookRef)
     // Pivot definitions load eagerly so refresh (a synchronous apply step)
@@ -5224,7 +5386,7 @@ export function App({
     setRevision(0)
     setPreview(null)
     lazyPreviewRef.current = null
-    setPendingEdits(0)
+    setPendingEdits(journalSize(state.editJournal))
     // Slicers/timelines belong to the previous workbook's session only;
     // switching files invalidates them.
     setSlicers([])
@@ -5233,6 +5395,13 @@ export function App({
     setTimelinePicker(null)
     disposeVisuals(visualDisposablesRef.current)
     loadWorkbookSkeleton(univerRef.current, selected)
+    if (carried > 0 && univerRef.current) {
+      showJournalBeyondData(univerRef.current, state)
+      // the charts that read the carried cells follow them again
+      for (const [sheetId, entries] of state.editJournal.cells) {
+        queueChartDataSync(sheetId, journalEntryBounds(entries.values()))
+      }
+    }
     applyWorkbookNotes(univerRef.current, selected)
     threadStore.load(selected)
     // a save reopens the same workbook: the user goes on with the comment they were on
@@ -5358,13 +5527,28 @@ export function App({
           restore && restoredSheet
             ? { row: restore.viewRow, column: restore.viewColumn }
             : undefined,
-        ).then(
-          () => opts?.onInitialRangeLoaded?.(),
-          (error: unknown) => {
-            setMessage(error instanceof Error ? error.message : t('appLoadRangeFailed'))
-            opts?.onInitialRangeLoaded?.()
-          },
         )
+          .then(
+            () => opts?.onInitialRangeLoaded?.(),
+            (error: unknown) => {
+              setMessage(error instanceof Error ? error.message : t('appLoadRangeFailed'))
+              opts?.onInitialRangeLoaded?.()
+            },
+          )
+          .then(() => {
+            // with the cell's own format installed, so its commit converts as typing does
+            // a newer load (another save's reopen) opens it on its own workbook
+            const kept = reopenedCell.take(lazyWorkbookRef.current === state)
+            if (!kept) return
+            if (!reopenCell(cellEditorHost(runtime), kept)) {
+              showToast(t('appChangeWhileSavingLost'), 'error')
+              return
+            }
+            // after the save's "saved": what is in the editor is not
+            const notice = t('appTypedWhileSaving')
+            setMessage(notice)
+            showToast(notice, 'info')
+          })
         if (state.formulaMode) {
           void startFullLoad(runtime, lazyWorkbookRef, setMessage)
         } else {
@@ -5452,14 +5636,37 @@ export function App({
     // written beside a real save would outlive it as a phantom Restore prompt.
     const gate = saveGateRef.current
     if (mode === 'recovery' && gate.busy) return { ok: false }
+    const otherWorkbook = (): SaveOutcome => {
+      const error = t('appSaveOtherWorkbook')
+      if (mode !== 'recovery' && mode !== 'template' && mode !== 'ods') setMessage(error)
+      return { ok: false, error }
+    }
     // A Save As that ends on the ODS format exports after the gate has let
     // the save go (see saveThenExportOds).
     return saveThenExportOds(
       () =>
-        gate.run(async (): Promise<SaveOutcome> => {
-          if (!(await commitActiveEditor())) return { ok: false }
-          return handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
-        }),
+        gate.run(
+          // a save queued behind another must still be this document's
+          forDocument(
+            () => documentRef.current,
+            otherWorkbook,
+            async (stillAsked): Promise<SaveOutcome> => {
+              if (mode !== 'save' && mode !== 'save-as') {
+                if (!(await commitActiveEditor())) return { ok: false }
+                if (!stillAsked()) return otherWorkbook()
+                return handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
+              }
+              // These reopen the file they wrote (see save-hold.ts)
+              return saveUnderHold(
+                saveHold,
+                stillAsked,
+                otherWorkbook,
+                () => ({ ok: false }),
+                () => handleSaveImpl(saveContext(), mode, quiet, explicitTarget),
+              )
+            },
+          ),
+        ),
       (targetPath) => handleExportOdsImpl(odsExportContext(), targetPath),
     )
   }
@@ -5473,12 +5680,17 @@ export function App({
       window.desktopApi?.reportCloseSaveResult?.(true)
       return
     }
-    await handleSave('save')
-    // handleSave swallows errors into the status bar; a drained journal
-    // (fresh state after openLazyWorkbook) is the success signal.
+    const document = documentRef.current
+    const outcome = await handleSave('save')
+    // the save wrote this document and left nothing unsaved (cells typed
+    // while it was written stay pending)
     const after = lazyWorkbookRef.current
     window.desktopApi?.reportCloseSaveResult?.(
-      after === null || journalSize(after.editJournal) === 0,
+      closeSaveSucceeded(
+        outcome,
+        documentRef.current === document,
+        (after ? journalSize(after.editJournal) : 0) + (reopenedCell.pending() ? 1 : 0),
+      ),
     )
   }
   function sortColumnOptions(): { label: string; colIndex: number }[] {
@@ -5606,7 +5818,7 @@ export function App({
           return { ok: false, reason: error instanceof Error ? error.message : String(error) }
         }
       }
-      const outcome = await runUiOps(ops)
+      const outcome = await runOpsUnlessSaving(ops)
       if (!outcome.ok) return outcome
       // A formula's text lands synchronously but its result is computed
       // asynchronously, so an immediate read of the cells this batch targeted
@@ -5625,6 +5837,7 @@ export function App({
       }
       return { ...outcome, formulaValues: values }
     },
+    editable: () => (saveHold.held() ? saveHold.free() : undefined),
     saveTo: async (path, overwrite) => handleSave('save-as', true, { path, overwrite }),
   }
   useEffect(() => {
@@ -5637,6 +5850,7 @@ export function App({
       focusSheet: (sheetId, address) => handlers.current?.focusSheet(sheetId, address),
       applyOps: async (ops, dryRun) =>
         (await handlers.current?.applyOps(ops, dryRun)) ?? { ok: false, reason: 'not ready' },
+      editable: () => handlers.current?.editable?.(),
       saveTo: async (path, overwrite) =>
         (await handlers.current?.saveTo(path, overwrite)) ?? {
           ok: false,
@@ -5678,11 +5892,12 @@ export function App({
     queueChartDataSyncImpl(visualSyncContext(), sheetId, bounds)
   }
 
-  chartEditRef.current = (editKey, edit) => applyChartEditImpl(visualSyncContext(), editKey, edit)
+  chartEditRef.current = (editKey, edit) =>
+    unlessSaving(() => applyChartEditImpl(visualSyncContext(), editKey, edit))
   chartVectorRef.current = (editKey, rangeText) =>
     readChartVectorImpl(visualSyncContext(), editKey, rangeText)
   shapeEditRef.current = (visualId, changes) =>
-    applyShapeEditImpl(visualSyncContext(), visualId, changes)
+    unlessSaving(() => applyShapeEditImpl(visualSyncContext(), visualId, changes))
 
   // Ribbon echo of the selected chart; a live lookup so deletion, file
   // switches, and pending type edits reflect without extra bookkeeping.
@@ -6090,12 +6305,22 @@ export function App({
         onDefinedNameAction={handleDefinedNameAction}
         onGetPivotFields={(sourceRange) => pivotFieldOptionsImpl(pivotContext(), sourceRange)}
         onGetSourceRange={() => getSourceRangeImpl(pivotContext())}
-        onCreatePivot={(request) => handleCreatePivotImpl(pivotContext(), request)}
+        onCreatePivot={(request) =>
+          refuseWhileSaving()
+            ? t('appEditWhileSaving')
+            : handleCreatePivotImpl(pivotContext(), request)
+        }
         onGetPivotEditSeed={() => pivotEditInitialImpl(pivotContext())}
-        onEditPivot={(config) => handleEditPivotApplyImpl(pivotContext(), config)}
+        onEditPivot={(config) =>
+          refuseWhileSaving()
+            ? t('appEditWhileSaving')
+            : handleEditPivotApplyImpl(pivotContext(), config)
+        }
         onGetPivotFieldMembers={(fieldIndex) => pivotFieldMembersImpl(pivotContext(), fieldIndex)}
         pivotSelectionKey={pivotSelectionKey}
-        onRefreshPivot={() => handleRefreshPivotImpl(pivotContext())}
+        onRefreshPivot={() =>
+          refuseWhileSaving() ? t('appEditWhileSaving') : handleRefreshPivotImpl(pivotContext())
+        }
         onIsSelectionInPivot={() => isSelectionInPivotImpl(pivotContext())}
         onGetActiveCell={() => activeCellLabelImpl(dataToolsContext())}
         onGetAnchorValue={anchorCellValue}
@@ -6114,10 +6339,22 @@ export function App({
           const runtime = univerRef.current
           return runtime ? readLiveFunctionInfos(runtime) : []
         }}
-        onCreateSubtotal={(config) => handleCreateSubtotalImpl(dataToolsContext(), config)}
-        onCreateConsolidate={(config) => handleCreateConsolidateImpl(dataToolsContext(), config)}
+        onCreateSubtotal={(config) =>
+          refuseWhileSaving()
+            ? t('appEditWhileSaving')
+            : handleCreateSubtotalImpl(dataToolsContext(), config)
+        }
+        onCreateConsolidate={(config) =>
+          refuseWhileSaving()
+            ? t('appEditWhileSaving')
+            : handleCreateConsolidateImpl(dataToolsContext(), config)
+        }
         onGetConsolidateDefault={() => consolidateDefaultReferenceImpl(dataToolsContext())}
-        onApplyHeaderFooter={(result) => handleApplyHeaderFooterImpl(pageLayoutContext(), result)}
+        onApplyHeaderFooter={(result) =>
+          refuseWhileSaving()
+            ? t('appEditWhileSaving')
+            : handleApplyHeaderFooterImpl(pageLayoutContext(), result)
+        }
       />
       {openingWorkbook && (
         <div className="workbook-opening-screen" role="status" aria-live="polite">
@@ -6129,7 +6366,7 @@ export function App({
         file={workbookFile}
         pending={pendingNotePictures()}
         onRemove={(sheetId, row, column) =>
-          handleRemoveNotePicture(ribbonContext(), sheetId, row, column)
+          unlessSaving(() => handleRemoveNotePicture(ribbonContext(), sheetId, row, column))
         }
         getRuntime={getRuntime}
       />
@@ -6138,6 +6375,7 @@ export function App({
         card={notePopupCard}
         sessionId={workbookFile?.sessionId}
         onRemove={(sheetId, row, column) => {
+          if (refuseWhileSaving()) return
           handleRemoveNotePicture(ribbonContext(), sheetId, row, column)
           setNotePopupCard(null)
         }}
@@ -6202,7 +6440,11 @@ export function App({
       {advancedFilterColumns !== null && (
         <AdvancedFilterDialog
           columns={advancedFilterColumns}
-          onApply={(criteria) => handleApplyAdvancedFilterImpl(dataToolsContext(), criteria)}
+          onApply={(criteria) =>
+            refuseWhileSaving()
+              ? t('appEditWhileSaving')
+              : handleApplyAdvancedFilterImpl(dataToolsContext(), criteria)
+          }
           onClose={() => setAdvancedFilterColumns(null)}
         />
       )}
@@ -6215,7 +6457,7 @@ export function App({
       {screenshotDialogOpen && (
         <ScreenshotDialog
           onInsert={(dataUrl, width, height) =>
-            handleInsertScreenshot(visualContext(), dataUrl, width, height)
+            unlessSaving(() => handleInsertScreenshot(visualContext(), dataUrl, width, height))
           }
           onClose={() => setScreenshotDialogOpen(false)}
         />
@@ -6223,7 +6465,7 @@ export function App({
       {iconsDialogOpen && (
         <IconsDialog
           onInsert={(dataUrl, size, name) =>
-            handleInsertIconImpl(visualContext(), dataUrl, size, name)
+            unlessSaving(() => handleInsertIconImpl(visualContext(), dataUrl, size, name))
           }
           onClose={() => setIconsDialogOpen(false)}
         />
@@ -6231,7 +6473,7 @@ export function App({
       {equationDialogOpen && (
         <EquationDialog
           onInsert={(dataUrl, width, height) =>
-            handleInsertEquationImpl(visualContext(), dataUrl, width, height)
+            unlessSaving(() => handleInsertEquationImpl(visualContext(), dataUrl, width, height))
           }
           onClose={() => setEquationDialogOpen(false)}
         />
@@ -6246,30 +6488,48 @@ export function App({
       {slicerPicker !== null && (
         <SlicerFieldPicker
           fields={slicerPicker.fields}
-          onPick={(field) => handleCreateSlicerImpl(pivotContext(), field)}
+          onPick={(field) =>
+            refuseWhileSaving()
+              ? t('appEditWhileSaving')
+              : handleCreateSlicerImpl(pivotContext(), field)
+          }
           onClose={() => setSlicerPicker(null)}
         />
       )}
       <SlicerPanels
         slicers={slicers}
-        onToggle={(slicerId, member) => handleSlicerToggleImpl(pivotContext(), slicerId, member)}
-        onSelectAll={(slicerId) => handleSlicerSelectAllImpl(pivotContext(), slicerId)}
-        onRemove={(slicerId) => handleRemoveSlicerImpl(pivotContext(), slicerId)}
+        onToggle={(slicerId, member) =>
+          unlessSaving(() => handleSlicerToggleImpl(pivotContext(), slicerId, member))
+        }
+        onSelectAll={(slicerId) =>
+          unlessSaving(() => handleSlicerSelectAllImpl(pivotContext(), slicerId))
+        }
+        onRemove={(slicerId) =>
+          unlessSaving(() => handleRemoveSlicerImpl(pivotContext(), slicerId))
+        }
       />
       {timelinePicker !== null && (
         <TimelineFieldPicker
           fields={timelinePicker.fields}
-          onPick={(field) => handleCreateTimelineImpl(pivotContext(), field)}
+          onPick={(field) =>
+            refuseWhileSaving()
+              ? t('appEditWhileSaving')
+              : handleCreateTimelineImpl(pivotContext(), field)
+          }
           onClose={() => setTimelinePicker(null)}
         />
       )}
       <TimelinePanels
         timelines={timelines}
         onRange={(timelineId, start, end) =>
-          handleTimelineRangeImpl(pivotContext(), timelineId, { start, end })
+          unlessSaving(() => handleTimelineRangeImpl(pivotContext(), timelineId, { start, end }))
         }
-        onClear={(timelineId) => handleTimelineRangeImpl(pivotContext(), timelineId, null)}
-        onRemove={(timelineId) => handleRemoveTimelineImpl(pivotContext(), timelineId)}
+        onClear={(timelineId) =>
+          unlessSaving(() => handleTimelineRangeImpl(pivotContext(), timelineId, null))
+        }
+        onRemove={(timelineId) =>
+          unlessSaving(() => handleRemoveTimelineImpl(pivotContext(), timelineId))
+        }
       />
       {watchOpen && (
         <WatchWindowPanel
@@ -6315,6 +6575,7 @@ export function App({
     if (!workbook || !lazyWorkbookRef.current) {
       return t('appNamesNeedFile')
     }
+    if (refuseWhileSaving()) return t('appEditWhileSaving')
     try {
       if (action.kind === 'add') {
         const wb = workbook as unknown as {
@@ -6372,7 +6633,7 @@ export function App({
   }): Promise<string | null> {
     const sheetId = univerRef.current?.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getSheetId()
     if (!sheetId) return t('appProtectionNeedsFile')
-    const outcome = await runUiOps(
+    const outcome = await runOpsUnlessSaving(
       [
         {
           op: 'protect_sheet',
@@ -6390,7 +6651,7 @@ export function App({
   async function unprotectActiveSheet(password: string): Promise<string | null> {
     const sheetId = univerRef.current?.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getSheetId()
     if (!sheetId) return t('appProtectionNeedsFile')
-    const outcome = await runUiOps(
+    const outcome = await runOpsUnlessSaving(
       [{ op: 'protect_sheet', sheetId, protected: false, password }],
       t('appProtectionWillRemove'),
     )
@@ -6460,6 +6721,7 @@ export function App({
         return { name: range.name, sqref: range.sqref, hasPassword: false }
       }),
     )
+    if (refuseWhileSaving()) return t('appEditWhileSaving')
     state.sheetProtectedRanges.set(sheetId, hashed)
     recordProtectedRangesChange(state.editJournal, sheetId)
     setPendingEdits(journalSize(state.editJournal))

@@ -37,4 +37,9 @@ export const de = {
   sheetsSheetNameTaken: 'Ein Blatt mit diesem Namen gibt es bereits.',
   sheetsNameBox: 'Namenfeld',
   sheetsNameBoxDropdown: 'Namenfeld-Auswahl',
+  sheetsValidationRefused: 'Dieser Wert entspricht nicht der Datenüberprüfungsregel der Zelle.',
+  sheetsValidationChecking: 'Datenüberprüfung der Zelle läuft…',
+  sheetsValidationStopWaiting: 'Abbrechen',
+  sheetsValidationPendingEdit:
+    'Die Datenüberprüfung der Zelle läuft noch. Bearbeiten Sie weiter, wenn sie fertig ist, oder wählen Sie Speichern und dann Abbrechen.',
 } as const satisfies Record<keyof typeof zh, string>

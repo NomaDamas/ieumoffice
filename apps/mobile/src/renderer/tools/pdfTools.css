@@ -204,6 +204,24 @@
   gap: var(--m-space-2);
 }
 
+.pdf-tools-overlay-slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-5);
+}
+
+.pdf-tools-overlay-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-2);
+}
+
+.pdf-tools-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-space-2);
+}
+
 /* ── Options sheet ─────────────────────────────────────────────────────── */
 
 /* The sheet's own scroll area must not move the form when an error appears

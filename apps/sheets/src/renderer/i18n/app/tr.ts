@@ -575,6 +575,13 @@ export const tr = {
   appSavingEdits: '{count} düzenleme kaydediliyor…',
   appSaveCanceled: 'Kaydetme iptal edildi.',
   appSaved: 'Kaydedildi.',
+  appEditWhileSaving: 'Kaydetme sürüyor. Bitince yeniden deneyin.',
+  appTypedWhileSaving: 'Kaydetme sırasında yazılan hücreler henüz kaydedilmedi.',
+  appChangeWhileSavingLost:
+    'Kaydetme sırasında yapılan bir değişiklik korunamadı. Lütfen yeniden yapın.',
+  appSaveOtherWorkbook:
+    'Bu kaydetme artık açık olmayan bir çalışma kitabına aitti, bu yüzden iptal edildi.',
+  appPictureSheetGone: 'Resmin bırakıldığı sayfa artık yok.',
   appSaveFailed: 'Çalışma kitabı kaydedilemedi.',
   appCfRuleUnsaveable:
     'Bu koşullu biçimlendirme kuralı xlsx biçimine kaydedilemiyor — başka bir kural türüne geçin.',
