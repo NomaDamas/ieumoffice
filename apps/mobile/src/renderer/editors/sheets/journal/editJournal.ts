@@ -69,6 +69,10 @@ import {
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { netAxisDelta } from '../../../../../../sheets/src/renderer/view-transform'
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
+import {
+  cfRuleUnsaveableReason,
+  iconSetSaveable,
+} from '@genoffice/xlsx-gateway/gateway/xlsx-cf'
 import { pcLoadBudget, pcUniverSync } from '../grid/pcGridModules'
 import {
   pcAppConstants,
@@ -617,6 +621,39 @@ function installEditGate(
         ) {
           event.cancel = true
           setMessage(t('appFormulaTooExpensive'))
+        }
+      }
+      return
+    }
+    if (
+      C.CF_RULE_COMMAND_PATTERN.test(event.id) ||
+      /^sheet\.command\.(delete|move|clear-range|clear-worksheet)-conditional-rule$/.test(event.id)
+    ) {
+      const subUnitId = subUnitIdOf()
+      const isAddedSheet = subUnitId !== undefined && state.editJournal.sheets.added.has(subUnitId)
+      // Do not rewrite a sheet's CF list before the file's own decorations have loaded.
+      if (!isAddedSheet && subUnitId !== undefined && state.decorationsPendingSheets.has(subUnitId)) {
+        event.cancel = true
+        setMessage(t('appProtectionNeedsIndexed'))
+        return
+      }
+      if (C.CF_RULE_COMMAND_PATTERN.test(event.id)) {
+        // Same saveability gate as PC App.tsx: reject rules base OOXML cannot serialize.
+        const rule = (
+          event.params as
+            | {
+                rule?: { rule?: Record<string, unknown> & { type?: string; config?: unknown } }
+              }
+            | undefined
+        )?.rule?.rule
+        if (rule?.type === 'iconSet' && !iconSetSaveable(rule.config)) {
+          event.cancel = true
+          setMessage(t('appIconSetUnsupported'))
+          return
+        }
+        if (rule && cfRuleUnsaveableReason(rule) !== null) {
+          event.cancel = true
+          setMessage(t('appCfRuleUnsaveable'))
         }
       }
       return

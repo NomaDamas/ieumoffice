@@ -32,7 +32,7 @@ import {
   SwitchRow,
   type ChoiceOption,
 } from '../../../ds'
-import type { MobileStringKey } from '../../../i18n'
+import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { EditorHost } from '../../editorKind'
 import { tFor, type StringKey } from '../../../../../../sheets/src/renderer/i18n/locale'
 import {
@@ -47,6 +47,8 @@ import {
 import type { MobileGrid } from '../grid/mobileGrid'
 import { toastUnlessStatus } from '../journal/statusLines'
 import type { SheetsGridAccess } from '../workspace/slots'
+import { countSelectionCfRules } from './cfModel'
+import { ConditionalFormatSheet } from './ConditionalFormatSheet'
 import {
   findInWorkbook,
   replaceable,
@@ -146,15 +148,43 @@ export default function ToolbarSheets(props: ToolbarSheetsProps) {
               host.contentChanged()
             },
             onFullLoadPrompt: setPrompt,
-            held: live.edits.held,
-            onHeld: () =>
-              host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' }),
+            held: live.isBusy ?? live.edits.held,
+            onHeld: () => {
+              if (live.refuseBusy) live.refuseBusy()
+              else host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' })
+            },
           })
         : null,
     [live, host],
   )
   const format = useSelectionFormat(live)
   const groups = useMemo(() => toolbarGroups(lang), [lang])
+  const [cfRuleCount, setCfRuleCount] = useState(0)
+  useEffect(() => {
+    if (!live) return
+    const readCount = () => {
+      try {
+        const workbook = live.runtime.univerAPI.getActiveWorkbook()
+        const sheet = workbook?.getActiveSheet()
+        const range = workbook?.getActiveRange()?.getRange() ?? null
+        setCfRuleCount(sheet ? countSelectionCfRules(live.runtime, sheet.getSheetId(), range) : 0)
+      } catch {
+        setCfRuleCount(0)
+      }
+    }
+    readCount()
+    const api = live.runtime.univerAPI
+    const sel = api.Event.SelectionChanged
+      ? api.addEvent(api.Event.SelectionChanged, readCount)
+      : null
+    const cmd = api.Event.CommandExecuted
+      ? api.addEvent(api.Event.CommandExecuted, readCount)
+      : null
+    return () => {
+      sel?.dispose()
+      cmd?.dispose()
+    }
+  }, [live])
   if (!live || !commands) return null
   const pcT = (key: StringKey, params?: Record<string, string | number>) => tFor(lang, key, params)
 
@@ -169,12 +199,15 @@ export default function ToolbarSheets(props: ToolbarSheetsProps) {
           t={t}
           onClose={props.onClose}
         />
+      ) : props.panel === 'conditionalFormat' ? (
+        <ConditionalFormatSheet grid={live} lang={lang} onClose={props.onClose} />
       ) : (
         <GroupSheet
           key={props.panel}
           group={groups.find((candidate) => candidate.id === props.panel) ?? groups[0]!}
           commands={commands}
           format={format}
+          cfRuleCount={cfRuleCount}
           lang={lang}
           pcT={pcT}
           t={t}
@@ -221,6 +254,7 @@ function GroupSheet({
   group,
   commands,
   format,
+  cfRuleCount,
   lang,
   pcT,
   t,
@@ -230,6 +264,7 @@ function GroupSheet({
   readonly group: ToolbarGroup
   readonly commands: ToolbarCommands
   readonly format: SelectionFormat | null
+  readonly cfRuleCount: number
   readonly lang: Lang
   readonly pcT: PcT
   readonly t: (key: MobileStringKey) => string
@@ -262,12 +297,14 @@ function GroupSheet({
             key={section.id}
             section={section}
             format={format}
+            cfRuleCount={cfRuleCount}
             lang={lang}
             pcT={pcT}
             t={t}
             run={run}
             onPicker={(next) => {
               if (next === 'find' || next === 'replace') onOpen('find')
+              else if (next === 'conditionalFormat') onOpen('conditionalFormat')
               else setPicker(next)
             }}
           />
@@ -294,13 +331,22 @@ function GroupSheet({
   )
 }
 
-function pickerValue(picker: ToolbarPicker, format: SelectionFormat | null, pcT: PcT): string {
+function pickerValue(
+  picker: ToolbarPicker,
+  format: SelectionFormat | null,
+  cfRuleCount: number,
+  lang: Lang,
+  pcT: PcT,
+): string {
   if (picker === 'fontFamily') return format?.fontFamily ?? 'Aptos'
   if (picker === 'fontSize') return String(format?.fontSize ?? 11)
   if (picker === 'numberFormat') {
     const current = categoryOptionForPattern(format?.numberFormat ?? '')
     const key = NUMBER_FORMAT_LABEL[current]
     return key ? pcT(key) : current
+  }
+  if (picker === 'conditionalFormat') {
+    return cfRuleCount > 0 ? translateMobile(lang, 'sheetsCfRuleCount', { count: cfRuleCount }) : ''
   }
   return ''
 }
@@ -309,6 +355,7 @@ const PICKER_LABEL: Record<ToolbarPicker, StringKey> = {
   fontFamily: 'appFontFamilyTip',
   fontSize: 'appFontSizeTip',
   numberFormat: 'appGroupNumber',
+  conditionalFormat: 'appConditionalFormatting',
   find: 'appFind',
   replace: 'appReplace',
 }
@@ -316,6 +363,8 @@ const PICKER_LABEL: Record<ToolbarPicker, StringKey> = {
 function SectionView({
   section,
   format,
+  cfRuleCount,
+  lang,
   pcT,
   t,
   run,
@@ -323,6 +372,7 @@ function SectionView({
 }: {
   readonly section: ToolbarSection
   readonly format: SelectionFormat | null
+  readonly cfRuleCount: number
   readonly lang: Lang
   readonly pcT: PcT
   readonly t: (key: MobileStringKey) => string
@@ -342,7 +392,9 @@ function SectionView({
           title={pcT(PICKER_LABEL[picker])}
           trailing={
             <>
-              <span className="m-sheets-tb-picker-value">{pickerValue(picker, format, pcT)}</span>
+              <span className="m-sheets-tb-picker-value">
+                {pickerValue(picker, format, cfRuleCount, lang, pcT)}
+              </span>
               <IconChevronNext size={iconPx('m')} className="m-sheets-tb-chevron" />
             </>
           }
@@ -588,12 +640,14 @@ function FindSheet({
     if (hit) revealHit(grid.runtime, grid.lazyWorkbookRef, hit, setMessage)
   }
 
-  /** Nothing is replaced while a save runs (editHold.ts). */
+  /** Nothing is replaced while a save or validation check runs (editHold.ts / PR #734). */
   const saveRuns = () => {
-    if (grid.edits.held()) {
-      host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' })
+    const busy = grid.isBusy ? grid.isBusy() : grid.edits.held()
+    if (busy) {
+      if (grid.refuseBusy) grid.refuseBusy()
+      else host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' })
     }
-    return grid.edits.held()
+    return busy
   }
 
   const submit = (event: FormEvent) => {

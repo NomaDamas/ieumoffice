@@ -93,6 +93,7 @@ describe('the desktop code behind the phone edit journal', () => {
       'STRUCTURE_LOCK_COMMANDS',
       'STRUCTURAL_EDIT_COMMAND_PATTERN',
       'RANGE_SHIFT_COMMAND_PATTERN',
+      'CF_RULE_COMMAND_PATTERN',
       'SORT_COMMAND_PATTERN',
       'FILTER_COMMAND_PATTERN',
       'DV_EDIT_COMMAND_PATTERN',
