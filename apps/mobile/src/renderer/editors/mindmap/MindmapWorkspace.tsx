@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react'
+import { themeLook } from '@genoffice/xmind-engine'
 import {
   IconEdit,
   IconFileText,
@@ -32,6 +41,7 @@ import {
   type ActionTile,
   type EditBarItem,
 } from '../../ds'
+import { useKeepScreenOn } from '../../home/keepScreenOn'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import { EditorShell, type EditorQuickActionItem } from '../../shell/EditorShell'
@@ -40,7 +50,9 @@ import type { EditorWorkspaceProps } from '../editorKind'
 import type { MindmapDocumentController } from './document'
 import { FormatSheet } from './FormatSheet'
 import { MindmapCanvas } from './MindmapCanvas'
+import { MindmapPresentChrome } from './MindmapPresent'
 import { QuickAddBar } from './QuickAddBar'
+import { ShareExportSheet } from './ShareExportSheet'
 import { MindmapSheetSwitcher } from './SheetSwitcher'
 import { ThemeLayoutSheet } from './ThemeLayoutSheet'
 import { attachPictureToTopic, TopicFieldSheets } from './TopicFieldSheets'
@@ -67,19 +79,77 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
   const [noticeDismissed, setNoticeDismissed] = useState(false)
   const [panel, setPanel] = useState<SidePanelKind>('none')
   const [insertOpen, setInsertOpen] = useState(false)
+  const [presentOpen, setPresentOpen] = useState(false)
+  const [presentChromeVisible, setPresentChromeVisible] = useState(true)
+  const presentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const isEdit = mode === 'edit' && canEdit
+  const canvasEditable = isEdit && !presentOpen
   const dockedPanel = isTablet || (height > 0 && height < 480)
   const tabs = doc.session.tabs()
   const activeKey = tabs.some((tab) => tab.key === state.activeSheetKey)
     ? state.activeSheetKey
     : (tabs[0]?.key ?? '')
+  const activeSheetIndex = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.key === activeKey),
+  )
   const activeController = doc.getController(activeKey)
   const selectedIds = activeController?.selectedTopicIds() ?? []
   const selectedTopicId = selectedIds[0] ?? null
   const selectedTopic = selectedTopicId && activeController ? activeController.topic(selectedTopicId) : null
   const selection = activeController?.selection() ?? { kind: 'none' as const }
-  const painterActive = Boolean(isEdit && activeController?.formatPainter.active)
+  const painterActive = Boolean(canvasEditable && activeController?.formatPainter.active)
+  const presentGround = activeController ? themeLook(activeController.themeId).ground : undefined
+
+  useKeepScreenOn(doc.host.client, presentOpen)
+
+  const schedulePresentChromeHide = useCallback(() => {
+    if (presentTimerRef.current) clearTimeout(presentTimerRef.current)
+    presentTimerRef.current = setTimeout(() => {
+      setPresentChromeVisible(false)
+    }, 3000)
+  }, [])
+
+  const enterPresent = useCallback(() => {
+    activeController?.commitEdit()
+    setInsertOpen(false)
+    setPanel('none')
+    setPresentOpen(true)
+    setPresentChromeVisible(true)
+    schedulePresentChromeHide()
+    requestAnimationFrame(() => {
+      doc.getActiveController()?.zoomFit()
+    })
+  }, [activeController, doc, schedulePresentChromeHide])
+
+  const exitPresent = useCallback(() => {
+    if (presentTimerRef.current) {
+      clearTimeout(presentTimerRef.current)
+      presentTimerRef.current = null
+    }
+    setPresentOpen(false)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (presentTimerRef.current) clearTimeout(presentTimerRef.current)
+    }
+  }, [])
+
+  const stepPresentSheet = useCallback(
+    (delta: -1 | 1) => {
+      const next = tabs[activeSheetIndex + delta]
+      if (!next) return
+      doc.setActiveSheet(next.key)
+      setPresentChromeVisible(true)
+      schedulePresentChromeHide()
+      requestAnimationFrame(() => {
+        doc.getController(next.key)?.zoomFit()
+      })
+    },
+    [tabs, activeSheetIndex, doc, schedulePresentChromeHide],
+  )
 
   // Close edit-only panels when leaving edit mode.
   useEffect(() => {
@@ -377,7 +447,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       shortLabel: t('mindmapPresent'),
       icon: <IconMindmapPresent size={iconPx('s')} />,
       showLabel: true,
-      onPress: () => {},
+      onPress: enterPresent,
       testId: 'mindmap-view-present',
     },
   ]
@@ -403,6 +473,13 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       icon: <IconMindmapUnfoldAll size={iconPx('m')} />,
       section: 'document',
       onPress: () => activeController?.setAllFolded(false),
+    },
+    {
+      id: 'mindmap-present-start',
+      label: t('mindmapPresentStart'),
+      icon: <IconMindmapPresent size={iconPx('m')} />,
+      section: 'document',
+      onPress: enterPresent,
     },
     {
       id: 'mindmap-save-png',
@@ -473,22 +550,65 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
         )}
 
         <div className="mindmap-body-row">
-          <div ref={canvasColRef} className="mindmap-canvas-column">
-            <MindmapCanvas doc={doc} activeSheetKey={activeKey} editable={isEdit} />
+          <div
+            ref={canvasColRef}
+            className={presentOpen ? 'mindmap-present-overlay' : 'mindmap-canvas-column'}
+            role={presentOpen ? 'dialog' : undefined}
+            aria-modal={presentOpen ? true : undefined}
+            aria-label={presentOpen ? t('mindmapPresent') : undefined}
+            style={
+              presentOpen && presentGround
+                ? ({ '--mm-ground': presentGround } as CSSProperties)
+                : undefined
+            }
+            data-testid={presentOpen ? 'mindmap-present-overlay' : undefined}
+          >
+            <MindmapCanvas
+              doc={doc}
+              activeSheetKey={activeKey}
+              editable={canvasEditable}
+              onCanvasTap={
+                presentOpen
+                  ? () => {
+                      setPresentChromeVisible((prev) => {
+                        const next = !prev
+                        if (next) schedulePresentChromeHide()
+                        return next
+                      })
+                    }
+                  : undefined
+              }
+            />
             <QuickAddBar
               controller={activeController}
               containerRef={canvasColRef}
               version={state.version}
-              visible={isEdit}
+              visible={canvasEditable}
             />
-            <MindmapSheetSwitcher
-              tabs={tabs}
-              activeKey={activeKey}
-              editable={isEdit}
-              onSelect={(key) => doc.setActiveSheet(key)}
-              onAdd={handleAddSheet}
-              onRename={handleRenameSheet}
-              onDelete={handleDeleteSheet}
+            {!presentOpen && (
+              <MindmapSheetSwitcher
+                tabs={tabs}
+                activeKey={activeKey}
+                editable={isEdit}
+                onSelect={(key) => doc.setActiveSheet(key)}
+                onAdd={handleAddSheet}
+                onRename={handleRenameSheet}
+                onDelete={handleDeleteSheet}
+              />
+            )}
+            <MindmapPresentChrome
+              open={presentOpen}
+              visible={presentChromeVisible}
+              overlayRef={canvasColRef}
+              sheetIndex={activeSheetIndex}
+              sheetCount={tabs.length}
+              onPrevSheet={() => stepPresentSheet(-1)}
+              onNextSheet={() => stepPresentSheet(1)}
+              onFit={() => {
+                handleFit()
+                schedulePresentChromeHide()
+              }}
+              onClose={exitPresent}
             />
           </div>
 
@@ -558,6 +678,12 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       >
         <ActionTiles items={insertTiles} />
       </Sheet>
+
+      <ShareExportSheet
+        open={state.shareSheetOpen}
+        doc={doc}
+        onClose={() => doc.closeShareSheet()}
+      />
 
       <TopicFieldSheets
         doc={doc}
