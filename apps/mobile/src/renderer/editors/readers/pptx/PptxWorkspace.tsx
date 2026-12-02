@@ -1,7 +1,8 @@
 /**
- * The PowerPoint reading screen: one slide at a time inside the shared EditorShell, the
- * notes panel, the slide list and search sheets, and the full-screen show. All deck state
- * lives in the controller (the EditorDocument closure); this component only draws it.
+ * The PowerPoint reading and speaker-notes editing screen: one slide at a time inside the
+ * shared EditorShell, the collapsible/editable notes panel, the slide list and search sheets,
+ * and the full-screen show. All deck and draft state lives in the controller (the EditorDocument
+ * closure); this component only draws it.
  */
 import { isRtlLang } from '@genoffice/i18n'
 import {
@@ -13,14 +14,21 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { IconChevronDown } from '../../../components/MobileIcons'
+import { IconChevronDown, IconKeyboardHide } from '../../../components/MobileIcons'
 import {
   IconReaderGrid,
   IconReaderNotes,
   IconReaderPresent,
   IconReaderSearch,
 } from '../../../components/icons/readers'
-import { EmptyState, iconPx, PageIndicator, useFloatingReporter } from '../../../ds'
+import {
+  Button,
+  EmptyState,
+  IconButton,
+  iconPx,
+  PageIndicator,
+  useFloatingReporter,
+} from '../../../ds'
 import { translateMobile } from '../../../i18n'
 import { useEditorKeys } from '../../../shell/EditorLayer'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
@@ -36,6 +44,9 @@ import { PptxSlideListSheet } from './PptxSlideListSheet'
 import type { PptxTranslate } from './pptxTypes'
 import { arrowKeyStep, useSlideGestures } from './slideGestures'
 import './pptxReader.css'
+
+/** Max wait for OS IME compositionend after blur before reading textarea.value directly. */
+const IME_FLUSH_TIMEOUT_MS = 150
 
 export interface PptxWorkspaceProps extends EditorWorkspaceProps {
   readonly controller: PptxController
@@ -100,40 +111,190 @@ function SlideStage({
   )
 }
 
-/** Speaker notes of the current slide, collapsible; the open state is remembered. */
+/** Speaker notes of the current slide: collapsible in view mode, plain-text editor in edit mode. */
 function NotesPanel({
   controller,
   current,
+  isEdit,
+  canEdit,
+  onEnterEdit,
+  keyboardOpen,
   t,
 }: {
   readonly controller: PptxController
   readonly current: number
+  readonly isEdit: boolean
+  readonly canEdit: boolean
+  readonly onEnterEdit: () => void
+  readonly keyboardOpen: boolean
   readonly t: PptxTranslate
 }) {
   const bodyId = useId()
-  const open = controller.notesOpen()
+  const open = isEdit || controller.notesOpen()
   const notes = controller.slideNotes(current)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const composingRef = useRef(false)
+  const waitersRef = useRef<Array<() => void>>([])
+  const [localValue, setLocalValue] = useState(notes)
+
+  const resolveWaiters = useCallback(() => {
+    if (waitersRef.current.length === 0) return
+    const pending = waitersRef.current.splice(0, waitersRef.current.length)
+    for (const finish of pending) finish()
+  }, [])
+
+  // Keep textarea value synced with controller state (slide changes, undo/redo) except mid-IME
+  useEffect(() => {
+    if (!composingRef.current) {
+      setLocalValue(notes)
+    }
+  }, [current, isEdit, notes])
+
+  // Register IME-safe draft flusher while editing so slide switches, undo/redo, and save never drop Hangul
+  useEffect(() => {
+    if (!isEdit) {
+      composingRef.current = false
+      resolveWaiters()
+      return
+    }
+    const flushSync = () => {
+      const el = textareaRef.current
+      if (!el) return
+      if (composingRef.current) {
+        el.blur()
+        composingRef.current = false
+        resolveWaiters()
+      }
+      const value = el.value
+      setLocalValue(value)
+      controller.editNotes(value, { composing: false, commitUndo: true })
+    }
+    const flushAsync = async () => {
+      const el = textareaRef.current
+      if (!el) return
+      if (composingRef.current) {
+        await new Promise<void>((resolve) => {
+          let settled = false
+          const finish = () => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            resolve()
+          }
+          const timer = setTimeout(finish, IME_FLUSH_TIMEOUT_MS)
+          waitersRef.current.push(finish)
+          el.blur()
+        })
+        composingRef.current = false
+      }
+      const value = el.value
+      setLocalValue(value)
+      controller.editNotes(value, { composing: false, commitUndo: true })
+    }
+    const unregister = controller.registerDraftFlusher({ flushAsync, flushSync })
+    return () => {
+      unregister()
+      composingRef.current = false
+      resolveWaiters()
+    }
+  }, [controller, isEdit, resolveWaiters])
+
   return (
-    <section className="mobile-pptx-notes" data-open={open ? 'true' : undefined}>
-      <button
-        type="button"
-        className="mobile-pptx-notes-toggle"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        aria-label={t('readersA11yNotes')}
-        onClick={() => controller.setNotesOpen(!open)}
-        data-testid="pptx-notes-toggle"
-      >
-        <IconReaderNotes size={iconPx('m')} />
-        <span className="mobile-pptx-notes-title">{t('readersPptxNotes')}</span>
-        <span className="mobile-pptx-notes-chevron" aria-hidden="true">
-          <IconChevronDown size={iconPx('m')} />
-        </span>
-      </button>
+    <section
+      className="mobile-pptx-notes"
+      data-open={open ? 'true' : undefined}
+      data-editing={isEdit ? 'true' : undefined}
+    >
+      {isEdit ? (
+        <div className="mobile-pptx-notes-head">
+          <div className="mobile-pptx-notes-head-info">
+            <IconReaderNotes size={iconPx('m')} />
+            <span className="mobile-pptx-notes-title">{t('readersPptxNotes')}</span>
+            <span className="mobile-pptx-notes-hint" data-testid="pptx-notes-only-hint">
+              {t('readersPptxNotesOnlyHint')}
+            </span>
+          </div>
+          {keyboardOpen && (
+            <IconButton
+              label={t('hideKeyboard')}
+              icon={<IconKeyboardHide size={iconPx('m')} />}
+              onClick={() => textareaRef.current?.blur()}
+              data-testid="pptx-notes-hide-kb"
+            />
+          )}
+        </div>
+      ) : (
+        <div className="mobile-pptx-notes-head">
+          <button
+            type="button"
+            className="mobile-pptx-notes-toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            aria-label={t('readersA11yNotes')}
+            onClick={() => controller.setNotesOpen(!open)}
+            data-testid="pptx-notes-toggle"
+          >
+            <IconReaderNotes size={iconPx('m')} />
+            <span className="mobile-pptx-notes-title">{t('readersPptxNotes')}</span>
+            <span className="mobile-pptx-notes-chevron" aria-hidden="true">
+              <IconChevronDown size={iconPx('m')} />
+            </span>
+          </button>
+          {open && canEdit && (
+            <Button
+              variant="ghost"
+              className="mobile-pptx-notes-edit-btn"
+              onClick={onEnterEdit}
+              data-testid="pptx-notes-edit-btn"
+            >
+              {t('readersPptxNotesEdit')}
+            </Button>
+          )}
+        </div>
+      )}
       {open && (
         <div id={bodyId} className="mobile-pptx-notes-body" data-testid="pptx-notes-body">
-          {notes ? (
+          {isEdit ? (
+            <textarea
+              ref={textareaRef}
+              className="mobile-pptx-notes-input"
+              value={localValue}
+              placeholder={t('readersPptxNotesPlaceholder')}
+              aria-label={t('readersA11yNotes')}
+              onCompositionStart={() => {
+                composingRef.current = true
+              }}
+              onCompositionEnd={(e) => {
+                composingRef.current = false
+                const finalValue = e.currentTarget.value
+                setLocalValue(finalValue)
+                controller.editNotes(finalValue, { composing: false, commitUndo: true })
+                resolveWaiters()
+              }}
+              onChange={(e) => {
+                const next = e.target.value
+                setLocalValue(next)
+                controller.editNotes(next, { composing: composingRef.current })
+              }}
+              onBlur={(e) => {
+                if (!composingRef.current) {
+                  const finalValue = e.currentTarget.value
+                  controller.editNotes(finalValue, { composing: false, commitUndo: true })
+                }
+              }}
+              data-testid="pptx-notes-input"
+            />
+          ) : notes ? (
             <p className="mobile-pptx-notes-text">{notes}</p>
+          ) : canEdit ? (
+            <button
+              type="button"
+              className="mobile-pptx-notes-empty-btn"
+              onClick={onEnterEdit}
+              data-testid="pptx-notes-empty-edit"
+            >
+              {t('readersPptxNotesEmpty')}
+            </button>
           ) : (
             <p className="mobile-pptx-notes-empty">{t('readersPptxNotesEmpty')}</p>
           )}
@@ -145,21 +306,36 @@ function NotesPanel({
 
 export function PptxWorkspace({
   frame,
+  mode,
+  canEdit,
   lang,
   controller,
   host,
   openingDelayMs,
 }: PptxWorkspaceProps) {
-  useSyncExternalStore(controller.subscribe, controller.version)
+  const version = useSyncExternalStore(controller.subscribe, controller.version)
   const t = useCallback<PptxTranslate>((key, params) => translateMobile(lang, key, params), [lang])
   const rtl = isRtlLang(lang)
-  const { isTablet } = useViewportLayout()
+  const { isTablet, keyboardInsetPx } = useViewportLayout()
   const status = controller.status()
   const count = controller.slideCount()
   const current = controller.current()
+  const canEditDeck = frame.canEdit && canEdit && status === 'ready' && count > 0
+  const isEdit = mode === 'edit' && canEditDeck
   const [listOpen, setListOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [show, setShow] = useState<{ sequence: number[]; start: number } | null>(null)
+
+  // Auto-open the notes panel on entering edit mode; commit pending draft when leaving edit mode
+  const prevEditRef = useRef(isEdit)
+  useEffect(() => {
+    if (isEdit && !prevEditRef.current) {
+      controller.setNotesOpen(true)
+    } else if (!isEdit && prevEditRef.current) {
+      controller.commitDraft(true)
+    }
+    prevEditRef.current = isEdit
+  }, [controller, isEdit])
 
   // The engine refused the file: say so and leave the screen (spec 3.1)
   const onBackRef = useRef(frame.onBack)
@@ -221,6 +397,26 @@ export function PptxWorkspace({
     [controller],
   )
 
+  const quickActions = useMemo((): EditorQuickActionItem[] => {
+    if (!isEdit) return []
+    return [
+      {
+        id: 'undo',
+        label: t('undo'),
+        disabled: !controller.canUndo(),
+        onPress: () => controller.undo(),
+      },
+      {
+        id: 'redo',
+        label: t('redo'),
+        disabled: !controller.canRedo(),
+        onPress: () => controller.redo(),
+      },
+    ]
+    // version refreshes disabled state as drafts/undo stacks change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controller, isEdit, t, version])
+
   const viewTools = useMemo((): EditorQuickActionItem[] => {
     if (status !== 'ready') return []
     const size = iconPx(isTablet ? 'm' : 'l')
@@ -277,7 +473,11 @@ export function PptxWorkspace({
     )
   } else {
     body = (
-      <div className="mobile-pptx" data-notes={isTablet ? 'side' : 'below'}>
+      <div
+        className="mobile-pptx"
+        data-notes={isTablet ? 'side' : 'below'}
+        data-editing={isEdit ? 'true' : undefined}
+      >
         <div className="mobile-pptx-main">
           <SlideStage controller={controller} current={current} rtl={rtl} t={t} />
           <nav className="mobile-pptx-nav">
@@ -304,7 +504,15 @@ export function PptxWorkspace({
             />
           </nav>
         </div>
-        <NotesPanel controller={controller} current={current} t={t} />
+        <NotesPanel
+          controller={controller}
+          current={current}
+          isEdit={isEdit}
+          canEdit={canEditDeck}
+          onEnterEdit={frame.onEnterEdit}
+          keyboardOpen={keyboardInsetPx > 0}
+          t={t}
+        />
       </div>
     )
   }
@@ -313,7 +521,9 @@ export function PptxWorkspace({
     <>
       <EditorShell
         {...frame}
-        quickActions={[]}
+        canEdit={canEditDeck}
+        quickActions={quickActions}
+        showDefaultEditToolbar={false}
         viewTools={viewTools}
         moreItems={moreItems}
         onFitToWidth={() => {}}
