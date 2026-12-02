@@ -113,8 +113,11 @@ function SheetCanvas({
       }
     }
     const container = controller.mind.container
-    const isInputBoxTarget = (target: EventTarget | null): boolean =>
-      target instanceof Element && target.closest('#input-box') !== null
+    const isInputBoxTarget = (target: EventTarget | null): boolean => {
+      const el =
+        target instanceof Element ? target : target instanceof Node ? target.parentElement : null
+      return el?.closest('#input-box') !== null
+    }
     const onCompositionStart = (event: Event) => {
       if (isInputBoxTarget(event.target)) doc.setComposing(controller, true)
     }

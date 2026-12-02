@@ -550,4 +550,117 @@ describe('V1 mindmap M2 touch editing, format, theme/layout, fields, and sheets'
       blurSpy.mockRestore()
     }
   })
+
+  it('preserves multi-syllable Hangul composition across inter-syllable recovery writes and saves the full topic title', async () => {
+    const { el, doc } = await renderWorkspace('edit')
+    const controller = doc.getActiveController()!
+    const t1 = controller.mind.findEle('t-1')
+
+    act(() => {
+      controller.mind.selectNode(t1)
+      doc.notifyMapState()
+    })
+
+    await click(el.querySelector('[data-testid="mindmap-quick-child-btn"]'))
+    const inputBox = controller.mind.nodes.querySelector<HTMLElement>('#input-box')!
+    expect(inputBox).not.toBeNull()
+    expect(document.activeElement).toBe(inputBox)
+
+    const removeAllRangesSpy = vi.spyOn(Selection.prototype, 'removeAllRanges')
+    const addRangeSpy = vi.spyOn(Selection.prototype, 'addRange')
+    const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus')
+    const blurSpy = vi.spyOn(HTMLElement.prototype, 'blur')
+    const observedChildListMutations: MutationRecord[] = []
+    const mo = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'childList') observedChildListMutations.push(r)
+      }
+    })
+    mo.observe(inputBox, { childList: true, subtree: true })
+
+    // Replace initial placeholder text once like a real IME starting on selected text.
+    inputBox.textContent = ''
+    const textNode = document.createTextNode('')
+    inputBox.appendChild(textNode)
+    await Promise.resolve()
+    observedChildListMutations.length = 0
+    removeAllRangesSpy.mockClear()
+    addRangeSpy.mockClear()
+    focusSpy.mockClear()
+    blurSpy.mockClear()
+
+    const activeState = {
+      session: doc.mobileSession,
+      dirty: true,
+      isUntitled: false,
+      encrypted: false,
+      distribution: false,
+      trackingDropped: false,
+    }
+
+    const composeSyllable = (prefix: string, steps: readonly string[], commit: string) => {
+      act(() => {
+        // Dispatch compositionstart on the text node to verify Node->parentElement targeting too.
+        textNode.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+        for (const s of steps) {
+          textNode.nodeValue = prefix + s
+          inputBox.dispatchEvent(new Event('compositionupdate', { bubbles: true }))
+          inputBox.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+        textNode.nodeValue = prefix + commit
+        inputBox.dispatchEvent(new Event('compositionend', { bubbles: true }))
+        inputBox.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    try {
+      composeSyllable('', ['ㄱ', '가', '감'], '감')
+      composeSyllable('감', ['ㅅ', '사'], '사')
+
+      // Inter-syllable idle recovery write while #input-box is still open must not steal focus,
+      // mutate selection, or close/rewrite #input-box.
+      await act(async () => {
+        await doc.writeRecovery(activeState)
+      })
+      expect(controller.mind.nodes.querySelector('#input-box')).toBe(inputBox)
+      expect(document.activeElement).toBe(inputBox)
+      expect(inputBox.textContent).toBe('감사')
+
+      composeSyllable('감사', ['ㅎ', '하', '합'], '합')
+      composeSyllable('감사합', ['ㄴ', '니'], '니')
+      composeSyllable('감사합니', ['ㄷ', '다'], '다')
+      await Promise.resolve()
+
+      expect(controller.mind.nodes.querySelector('#input-box')).toBe(inputBox)
+      expect(document.activeElement).toBe(inputBox)
+      expect(inputBox.textContent).toBe('감사합니다')
+      expect(observedChildListMutations).toHaveLength(0)
+      expect(removeAllRangesSpy).not.toHaveBeenCalled()
+      expect(addRangeSpy).not.toHaveBeenCalled()
+      expect(focusSpy).not.toHaveBeenCalled()
+      expect(blurSpy).not.toHaveBeenCalled()
+
+      // Commit via settleForWrite and verify the persisted .xmind bytes contain '감사합니다'.
+      await act(async () => {
+        await doc.settleForWrite()
+      })
+      expect(controller.editingText).toBe(false)
+      const bytes = await doc.session.produceBytes()
+      const reopened = await import('@genoffice/xmind-engine').then((m) => m.openXmind(bytes))
+      expect(reopened.status).toBe('ok')
+      if (reopened.status === 'ok') {
+        const t1Topic = reopened.document.sheets[0]!.rootTopic.children?.attached?.find(
+          (t) => t.id === 't-1',
+        )
+        const childTitles = (t1Topic?.children?.attached ?? []).map((t) => t.title)
+        expect(childTitles).toContain('감사합니다')
+      }
+    } finally {
+      mo.disconnect()
+      removeAllRangesSpy.mockRestore()
+      addRangeSpy.mockRestore()
+      focusSpy.mockRestore()
+      blurSpy.mockRestore()
+    }
+  })
 })
