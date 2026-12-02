@@ -13,11 +13,7 @@ import {
   type ViewTopic,
 } from '@genoffice/xmind-engine'
 import type { ActiveDocState } from '@genoffice/mobile-bridge/session-state'
-import {
-  isMobileCommandError,
-  MobileCommandError,
-  type MobileDocSession,
-} from '@genoffice/mobile-bridge/transport'
+import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import {
   MINDMAP_EXPORT_MIME,
   saveMindmapExport,
@@ -63,47 +59,13 @@ export interface MindmapUiState {
 }
 
 export const MINDMAP_SETTLE_COMPOSE_WAIT_MS = 120
-export const MINDMAP_SAVE_PRODUCE_TIMEOUT_MS = 15_000
-export const MINDMAP_SAVE_WRITE_TIMEOUT_MS = 15_000
-export const MINDMAP_SAVE_AS_TIMEOUT_MS = 30_000
-
-export interface MindmapDocumentTimeouts {
-  readonly settleComposeMs?: number
-  readonly produceMs?: number
-  readonly writeMs?: number
-  readonly saveAsMs?: number
-}
 
 export interface MindmapDocumentOptions {
   readonly session: DocumentSession
   readonly notices: OpenNotices
   readonly mobileSession: MobileDocSession
   readonly recovered: boolean
-  readonly timeouts?: MindmapDocumentTimeouts
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number, detail: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(
-        new MobileCommandError({
-          code: 'INTERNAL_ERROR',
-          messageKey: 'saveStateFailed',
-          detail,
-        }),
-      )
-    }, ms)
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (err) => {
-        clearTimeout(timer)
-        reject(err)
-      },
-    )
-  })
+  readonly settleComposeMs?: number
 }
 
 type DraftEdit =
@@ -218,7 +180,8 @@ export class MindmapDocumentController {
   #disposed = false
   #unsubscribeSession: () => void
   #inflightWrites = new Set<Promise<unknown>>()
-  #timeouts: Required<MindmapDocumentTimeouts>
+  #settleAbort = new Set<() => void>()
+  #settleComposeMs: number
 
   constructor(host: EditorHost, options: MindmapDocumentOptions) {
     this.host = host
@@ -226,12 +189,7 @@ export class MindmapDocumentController {
     this.notices = options.notices
     this.recovered = options.recovered
     this.#mobileSession = options.mobileSession
-    this.#timeouts = {
-      settleComposeMs: options.timeouts?.settleComposeMs ?? MINDMAP_SETTLE_COMPOSE_WAIT_MS,
-      produceMs: options.timeouts?.produceMs ?? MINDMAP_SAVE_PRODUCE_TIMEOUT_MS,
-      writeMs: options.timeouts?.writeMs ?? MINDMAP_SAVE_WRITE_TIMEOUT_MS,
-      saveAsMs: options.timeouts?.saveAsMs ?? MINDMAP_SAVE_AS_TIMEOUT_MS,
-    }
+    this.#settleComposeMs = options.settleComposeMs ?? MINDMAP_SETTLE_COMPOSE_WAIT_MS
     const firstKey = this.session.tabs()[0]?.key ?? ''
     this.#state = {
       activeSheetKey: firstKey,
@@ -374,9 +332,9 @@ export class MindmapDocumentController {
   }
 
   /**
-   * Commits any open title edit before saving/exporting. When an IME composition is active or its
-   * state drifted (e.g. a dropped `compositionend` on Android WebView), give the IME a bounded
-   * chance to finish via blur and then force-commit so writing can never stall indefinitely.
+   * Commits any open title edit before saving/exporting. When an IME composition is active, wait
+   * for `compositionend` so live syllables are never cut off; only fall back after a short grace
+   * period when no composition events arrive (desynced IME flag, e.g. a dropped `compositionend`).
    */
   async settleForWrite(): Promise<boolean> {
     const active = this.getActiveController()
@@ -386,22 +344,73 @@ export class MindmapDocumentController {
         const box = active.mind.nodes.querySelector<HTMLElement>('#input-box')
         await new Promise<void>((resolve) => {
           let done = false
+          let sawCompositionActivity = false
+          let endTimer: ReturnType<typeof setTimeout> | null = null
+          let desyncTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+            desyncTimer = null
+            if (!sawCompositionActivity) finish()
+          }, this.#settleComposeMs)
+
+          const clearDesyncTimer = () => {
+            if (desyncTimer !== null) {
+              clearTimeout(desyncTimer)
+              desyncTimer = null
+            }
+          }
+
           const finish = () => {
             if (done) return
             done = true
-            clearTimeout(timer)
-            container.removeEventListener('compositionend', finish, true)
-            box?.removeEventListener('blur', finish)
+            clearDesyncTimer()
+            if (endTimer !== null) {
+              clearTimeout(endTimer)
+              endTimer = null
+            }
+            container.removeEventListener('compositionend', onCompositionEnd, true)
+            container.removeEventListener('compositionupdate', onCompositionActivity, true)
+            container.removeEventListener('beforeinput', onInputActivity, true)
+            container.removeEventListener('input', onInputActivity, true)
+            box?.removeEventListener('blur', onBoxBlur)
+            this.#settleAbort.delete(finish)
             resolve()
           }
-          const timer = setTimeout(finish, this.#timeouts.settleComposeMs)
-          container.addEventListener('compositionend', finish, true)
-          box?.addEventListener('blur', finish)
-          if (box && document.activeElement === box) {
-            box.blur()
+
+          const onCompositionEnd = () => {
+            clearDesyncTimer()
+            // Allow compositionend bubble listeners and any trailing input event to settle.
+            if (endTimer === null) {
+              endTimer = setTimeout(finish, 0)
+            }
           }
+
+          const onCompositionActivity = () => {
+            sawCompositionActivity = true
+            clearDesyncTimer()
+          }
+
+          const onInputActivity = (event: Event) => {
+            if ((event as InputEvent).isComposing) {
+              sawCompositionActivity = true
+              clearDesyncTimer()
+            }
+          }
+
+          const onBoxBlur = () => {
+            // If mind-elixir's blur handler already closed #input-box, do not wait forever.
+            queueMicrotask(() => {
+              if (!box?.isConnected || !active.editingText) finish()
+            })
+          }
+
+          this.#settleAbort.add(finish)
+          container.addEventListener('compositionend', onCompositionEnd, true)
+          container.addEventListener('compositionupdate', onCompositionActivity, true)
+          container.addEventListener('beforeinput', onInputActivity, true)
+          container.addEventListener('input', onInputActivity, true)
+          box?.addEventListener('blur', onBoxBlur)
         })
       }
+      if (this.#disposed) return false
       this.setComposing(active, false)
       active.commitEdit()
       if (active.editingText) {
@@ -417,6 +426,7 @@ export class MindmapDocumentController {
 
   async #requireSettledForWrite(): Promise<boolean> {
     if (await this.settleForWrite()) return true
+    if (this.#disposed) return false
     this.host.showToast({
       message: this.host.translate('mindmapFinishInputFirst'),
       tone: 'error',
@@ -443,11 +453,7 @@ export class MindmapDocumentController {
         const thumbnail = this.session.document.changed
           ? await buildSaveThumbnail(this.session, this.getFirstController())
           : null
-        const bytes = await withTimeout(
-          this.session.produceBytes({ thumbnail }),
-          this.#timeouts.produceMs,
-          'mindmap produceBytes timed out',
-        )
+        const bytes = await this.session.produceBytes({ thumbnail })
         const bytesBase64 = bytesToBase64(bytes)
 
         const writeSaveAs = async (): Promise<boolean> => {
@@ -455,16 +461,12 @@ export class MindmapDocumentController {
             const suggestedName = doc.session.name.toLowerCase().endsWith('.xmind')
               ? doc.session.name
               : `${exportBaseName(doc.session.name)}.xmind`
-            const saved = await withTimeout(
-              this.host.client.saveAsFileBytes({
-                sessionId: doc.session.sessionId,
-                suggestedName,
-                format: 'xmind',
-                bytesBase64,
-              }),
-              this.#timeouts.saveAsMs,
-              'mindmap saveAsFileBytes timed out',
-            )
+            const saved = await this.host.client.saveAsFileBytes({
+              sessionId: doc.session.sessionId,
+              suggestedName,
+              format: 'xmind',
+              bytesBase64,
+            })
             this.#mobileSession = saved
             const stillClean = this.#revision === revAtStart
             if (stillClean) this.session.markWritten()
@@ -490,11 +492,7 @@ export class MindmapDocumentController {
         }
 
         try {
-          await withTimeout(
-            this.host.client.saveFileBytes(doc.session.sessionId, bytesBase64),
-            this.#timeouts.writeMs,
-            'mindmap saveFileBytes timed out',
-          )
+          await this.host.client.saveFileBytes(doc.session.sessionId, bytesBase64)
           const stillClean = this.#revision === revAtStart
           if (stillClean) {
             this.session.markWritten()
@@ -687,6 +685,8 @@ export class MindmapDocumentController {
     if (this.#state.deleteConfirm) {
       this.#state.deleteConfirm.resolve(false)
     }
+    for (const abort of [...this.#settleAbort]) abort()
+    this.#settleAbort.clear()
     for (const c of this.#controllers.values()) c.destroy()
     this.#controllers.clear()
     this.#composingControllers.clear()
