@@ -1,6 +1,6 @@
 # 모바일 2판 V3 — PDF 도구 다섯 (인쇄 준비 넷과 배경 겹치기)
 
-상태: **설계 초안 (구현 전, 주인 시안 확인 대기)** · 갈래: `V3` · 가지: `feat/mobile-v2-pdf-tools` · 바탕: `docs/plans/mobile-scope.md` A-1, `docs/plans/mobile-v2/README.md`, `docs/plans/mobile-v1/T3.md`, `docs/plans/mobile-v1/DSN.md`, 결정 0180·0193·0194.
+상태: **확정 (주인 승인 2026-12-02, 2단계 구현 진행)** · 갈래: `V3` · 가지: `feat/mobile-v2-pdf-tools` · 바탕: `docs/plans/mobile-scope.md` A-1, `docs/plans/mobile-v2/README.md`, `docs/plans/mobile-v1/T3.md`, `docs/plans/mobile-v1/DSN.md`, 결정 0180·0193·0194.
 
 ---
 
@@ -148,7 +148,7 @@
 | `pageSize`   | `apps/pdf/src/main/save-pdf.ts` `setPageSizeBytes`                                         | `packages/pdf-ops/src/mirror-pages.ts` 거울 함수 `setPdfPageSize` → `mirrorPageEngine.setPageSizeBytes` | 같은 `mirror-pages.test.ts`에서 PC `save-pdf.ts`와 바이트 비교. A3·A4·A5·Letter·Legal, 이미 같은 크기(건너뜀), 회전 90°/270°(가로·세로 뒤집기), 주석·양식 포함 문서 대조                                                                                                 |
 | `splitPages` | `apps/pdf/src/main/save-pdf.ts` `splitPagesBytes` (+ `mergeGrid`, `displayFracToUserRect`) | `packages/pdf-ops/src/mirror-pages.ts` 거울 함수 `splitPdfPages` → `mirrorPageEngine.splitPagesBytes`   | 같은 `mirror-pages.test.ts`에서 PC `save-pdf.ts`와 바이트 비교. 2·4·9, 회전 0°/90°/180°/270°, MediaBox와 CropBox가 다른 페이지 대조                                                                                                                                      |
 
-- **엔진 파일(`apps/pdf/src/main/save-pdf.ts`)은 고치지 않는다.** 1판 T3(결정 후보 1)과 같이 원본 GenOffice와 공유하는 파일은 그대로 두고, `packages/pdf-ops/src/mirror-pages.ts`에 거울 함수를 두어 `mirror-pages.test.ts`가 원본 변경을 즉시 잡아내게 한다.
+- **거울 함수를 쓰는 까닭(최후 수단)**: `duplex`와 `overlay`는 이미 `@genoffice/pdf-ops`의 공용 함수(`print-prep.ts`·`overlay.ts`)라 PC와 완전히 같은 코드를 그대로 부른다. 반면 `nup`·`pageSize`·`splitPages`의 원본 함수는 `apps/pdf/src/main/save-pdf.ts` 안에 들어 있고, 그 파일은 맨 위에서 `node:fs/promises`와 PC 메인 모듈(`atomic-write`·`pdf-crypt`·`redaction` 등)을 끌어오며 원본 GenOffice와 공유한다. `apps/pdf` PC 코드를 고치거나 분리할 수 없고, 모바일 엔진은 `apps/pdf/src/main`·`node:*`를 가져올 수 없다(`apps/mobile/tests/pdf-tools-engine.test.ts` import 검사). 그래서 1판 T3(결정 후보 1, `mergePdfInOrder`·`extractPdfPages`·`rotateAllPdfPages`·`removePdfPages`)와 같은 방식으로 `packages/pdf-ops/src/mirror-pages.ts`에 세 거울 함수를 두고, `packages/pdf-ops/tests/mirror-pages.test.ts`가 PC `save-pdf.ts` 원래 함수와 같은 입력으로 바이트 단위(`Buffer.equals`) 비교를 매번 수행한다.
 - **기존 `core.ts`의 두 가지 한계 해결**:
   1. 현재 `core.ts` 315줄은 `toolTakesMany(tool) ? files : files.slice(0, 1)`이라 `overlay`(2개 파일: 문서+배경)의 두 번째 파일이 잘리고, 326줄 `checkOptions(tool, raw, pages)`에 `backgroundPages`를 넘기지 않는다. → `overlay`는 `files.slice(0, 2)`를 쓰고, 두 번째 파일도 `inspectToolInput`으로 검사해 `backgroundPages`를 `checkOptions('overlay', raw, pages, backgroundPages)`에 넘긴 뒤 `runPdfTool('overlay', [first(), bgBytes], ...)`를 부른다.
   2. 현재 `core.ts` 280줄의 `default` 분기는 `[bytes]` 한 파일만 `runPdfTool`에 넘겨 `duplex`가 여러 파일을 합치지 못한다. → `case 'duplex'` 분기를 추가해 `duplexMergeFrom(oneAtATime(...), 2 * (options.sheetPages ?? 1))`으로 한 파일씩 읽고 진행률을 알린다.
@@ -246,22 +246,14 @@
 
 ---
 
-## 8. 주인에게 물을 것
+## 8. 주인 결정 (2026-12-02 확정)
 
-구현 전에 아래 네 가지를 정해 주세요.
+네 가지 모두 권장안으로 확정되었다.
 
-1. **도구 목록에서 "인쇄 준비"·"꾸미기" 묶음의 위치**
-   - **권장안**: 기존 1판 네 묶음(`페이지 정리` → `변환` → `용량·보안` → `정리하기`) 아래, `PDF 편집기에서` 위에 둔다(`mobile-scope.md` A-1 순서. 휴대폰에서 자주 쓰는 사진→PDF·용량 줄이기·암호가 아래로 밀리지 않음).
-   - 대안: PC 도구 창 순서와 같게 `페이지 정리` 바로 아래에 둔다.
-2. **배경 겹치기(`overlay`)의 "배경으로 쓸 페이지" 조작 방식** (배경 PDF가 2쪽 이상일 때만 표시)
-   - **권장안**: `SplitForm`과 같은 숫자 `TextField`(`inputMode="numeric"`, 아래에 `N페이지` 힌트). 페이지가 많은 PDF에서도 바로 숫자를 입력할 수 있고 새 22개 언어 문구가 늘지 않는다.
-   - 대안: `ds/`의 `Stepper`(`−` / 값 / `+`)로 1쪽씩 바꾼다(양식 모음이 1~5쪽이면 편하지만 페이지가 많으면 번거롭고 감소·증가 낭독 라벨 2개를 22개 언어로 추가해야 함).
-3. **양면 인쇄 맞추기(`duplex`)의 "모아찍을 페이지 수" 7개 선택지 배치**
-   - **권장안**: 첫 항목 `"모아찍지 않음"`은 2열 전체 폭 1줄, 나머지 `2, 4, 6, 8, 9, 16`은 2열 × 3줄로 놓는다(빈 칸이 남지 않고 긴 번역 문구도 줄 바꿈이 적음).
-   - 대안: 7개 모두 기본 2열 반폭으로 둔다(마지막 줄에 `16` 하나가 남음).
-4. **결과 시트에 "다른 도구로 이어쓰기"를 이번에 넣을지** (예: 양면 인쇄 맞추기 → 페이지 모아찍기)
-   - **권장안**: V3에서는 1판 결과 시트(`[열기][공유][다른 곳에 저장]`)를 그대로 유지한다. 이어쓰기는 18개 도구 전체 흐름 변경이라 별도 보강으로 나눈다.
-   - 대안: 결과 시트에 `[다른 도구로 계속]`을 함께 더한다.
+1. **도구 목록에서 "인쇄 준비"·"꾸미기" 묶음의 위치**: **확정(권장안)** — 기존 1판 네 묶음(`페이지 정리` → `변환` → `용량·보안` → `정리하기`) 아래, `PDF 편집기에서` 위에 둔다.
+2. **배경 겹치기(`overlay`)의 "배경으로 쓸 페이지" 조작 방식**: **확정(권장안)** — 배경 PDF가 2쪽 이상일 때 `SplitForm`과 같은 숫자 `TextField`(`inputMode="numeric"`, 아래에 `N페이지` 힌트)를 쓴다.
+3. **양면 인쇄 맞추기(`duplex`)의 "모아찍을 페이지 수" 7개 선택지 배치**: **확정(권장안)** — `"모아찍지 않음"` 한 줄 전체 폭 + `2, 4, 6, 8, 9, 16` 2열 × 3줄로 놓는다.
+4. **결과 시트 "다른 도구로 이어쓰기"**: **확정(권장안)** — V3에서는 1판 결과 시트(`[열기][공유][다른 곳에 저장]`)를 그대로 유지한다.
 
 ---
 
