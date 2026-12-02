@@ -5,14 +5,15 @@
  * startup bundle size stays unchanged.
  */
 import { createElement, lazy, Suspense } from 'react'
-import type { ScanFlowProps } from './ScanFlow'
+import type { ScanFlowProps } from './scanEnv'
 
 export {
   SCAN_MLKIT_NOTICE_TIP_ID,
   ScanEnvProvider,
   type ScanEnv,
   type ScanFlowProps,
-} from './ScanFlow'
+  type ScanPhase,
+} from './scanEnv'
 
 const LazyScanFlow = lazy(() => import('./ScanFlow'))
 

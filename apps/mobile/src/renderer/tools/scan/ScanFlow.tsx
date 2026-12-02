@@ -18,24 +18,10 @@ import {
   saveScanResultCopy,
   shareScanResult,
   type ScanCapability,
-  type ScanImportImagePayload,
-  type ScanImportImageResult,
-  type ScanLaunchResult,
-  type ScanOcrLine,
-  type ScanResultPayload,
 } from '@genoffice/mobile-bridge/scan'
 import { bytesToBase64 } from '@genoffice/mobile-bridge/pdf-tools'
 import { isMobileCommandError, type MobileDocFormat } from '@genoffice/mobile-bridge/transport'
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { IconBack } from '../../components/MobileIcons'
 import { Button, IconButton, LinearProgress, Spinner, iconPx } from '../../ds'
 import type { HomeHost } from '../../home/homeHost'
@@ -53,17 +39,13 @@ import {
   buildScanOutput,
   defaultScanBaseName,
   zipScanFiles,
-  type ScanBuildOptions,
-  type ScanBuildOutcome,
   type ScanOutputFormat,
   type ScanResultFile,
   type ScanReviewPage,
   type ScanRotation,
 } from './scanEngine'
+import { SCAN_MLKIT_NOTICE_TIP_ID, useScanEnv, type ScanFlowProps, type ScanPhase } from './scanEnv'
 import './scan.css'
-
-/** Recorded in `prefs.tipsSeen` once the user accepts Android's first-use ML Kit notice. */
-export const SCAN_MLKIT_NOTICE_TIP_ID = 'scanMlKitNotice:v1'
 
 type HostWithCopy = HomeHost & {
   openUntitledCopy?(params: {
@@ -73,65 +55,11 @@ type HostWithCopy = HomeHost & {
   }): Promise<boolean | void>
 }
 
-/** Test / preview dependency injection hooks for ScanFlow. */
-export interface ScanEnv {
-  readonly checkCapability?: (host: HomeHost) => Promise<ScanCapability>
-  readonly launchScanner?: (
-    host: HomeHost,
-    options?: { readonly sessionId?: string; readonly maxPages?: number },
-  ) => Promise<ScanLaunchResult>
-  readonly importImage?: (
-    host: HomeHost,
-    payload: ScanImportImagePayload,
-  ) => Promise<ScanImportImageResult>
-  readonly readPage?: (host: HomeHost, sessionId: string, pageId: string) => Promise<Uint8Array>
-  readonly recognizePage?: (
-    host: HomeHost,
-    sessionId: string,
-    pageId: string,
-    preferredLangs?: readonly string[],
-  ) => Promise<ScanOcrLine[]>
-  readonly discardSession?: (host: HomeHost, sessionId: string) => Promise<{ ok: boolean }>
-  readonly saveCopy?: (host: HomeHost, payload: ScanResultPayload) => Promise<{ name: string }>
-  readonly share?: (host: HomeHost, payload: ScanResultPayload) => Promise<{ ok: boolean }>
-  readonly buildOutput?: (options: ScanBuildOptions) => Promise<ScanBuildOutcome>
-  readonly pickPhotos?: () => Promise<readonly File[] | null>
-  readonly initialPhase?: Phase
-  readonly initialCapability?: ScanCapability
-  readonly initialPages?: readonly ScanReviewPage[]
-  readonly initialResults?: readonly ScanResultFile[]
-  readonly initialFallback?: ScanFallbackKind
-  readonly initialProgress?: {
-    readonly stage: 'ocr' | 'build'
-    readonly done: number
-    readonly total: number
-  }
-}
-
-const ScanEnvContext = createContext<ScanEnv>({})
-
-export function ScanEnvProvider({
-  value,
-  children,
-}: {
-  readonly value: ScanEnv
-  readonly children: ReactNode
-}) {
-  return <ScanEnvContext.Provider value={value}>{children}</ScanEnvContext.Provider>
-}
-
-type Phase = 'checking' | 'notice' | 'scanning' | 'unavailable' | 'review' | 'processing' | 'result'
-
 type ConfirmState =
   | { readonly kind: 'stop' }
   | { readonly kind: 'discard-close' }
   | { readonly kind: 'discard-open'; readonly index: number }
   | { readonly kind: 'offline-ocr' }
-
-export interface ScanFlowProps {
-  readonly host: HomeHost
-  readonly onClose: () => void
-}
 
 const isCancelled = (err: unknown) => isMobileCommandError(err) && err.code === 'USER_CANCELLED'
 const isPermissionDenied = (err: unknown) =>
@@ -232,7 +160,7 @@ function formatOfResultFile(file: ScanResultFile): MobileDocFormat | null {
 
 export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const { t, lang } = useMobileLocale()
-  const env = useContext(ScanEnvContext)
+  const env = useScanEnv()
   const editorOpens = useEditorOpens()
   const copyHost = host as HostWithCopy
 
@@ -244,7 +172,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const pendingPhotoModeRef = useRef<{ bypassMlKit: boolean } | null>(null)
   const zipRef = useRef<ScanResultFile | null>(null)
 
-  const [phase, setPhase] = useState<Phase>(env.initialPhase ?? 'checking')
+  const [phase, setPhase] = useState<ScanPhase>(env.initialPhase ?? 'checking')
   const [capability, setCapability] = useState<ScanCapability | null>(env.initialCapability ?? null)
   const [fallbackReason, setFallbackReason] = useState<ScanFallbackKind>(
     env.initialFallback ?? 'unsupportedPlatform',
@@ -486,7 +414,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         input.click()
       }
     },
-    [closeCleanly, env.pickPhotos, ingestPickedPhotos, phase],
+    [closeCleanly, env, ingestPickedPhotos, phase],
   )
 
   const handlePhotoInputChange = (event: ChangeEvent<HTMLInputElement>) => {
