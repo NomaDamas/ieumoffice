@@ -117,10 +117,18 @@ function ImageStyleSections({
   const { t } = useMobileLocale()
   const [lockRatio, setLockRatio] = useState(true)
   const [altDraft, setAltDraft] = useState(snapshot.image?.alt ?? '')
+  const [widthDraft, setWidthDraft] = useState(snapshot.width)
+  const [heightDraft, setHeightDraft] = useState(snapshot.height)
 
   useEffect(() => {
     setAltDraft(snapshot.image?.alt ?? '')
   }, [snapshot.image?.alt])
+  useEffect(() => {
+    setWidthDraft(snapshot.width)
+  }, [snapshot.width])
+  useEffect(() => {
+    setHeightDraft(snapshot.height)
+  }, [snapshot.height])
 
   const currentTransform = parseImageTransform(snapshot.transform)
   const currentAlign = imageAlignOf(snapshot.marginLeft, snapshot.marginRight)
@@ -129,22 +137,30 @@ function ImageStyleSections({
     : 'fill'
   const wNum = parsePxNumber(snapshot.width, 0)
   const hNum = parsePxNumber(snapshot.height, 0)
+  const natural = snapshot.image
+  const ratioW = natural && natural.naturalWidth > 0 ? natural.naturalWidth : wNum
+  const ratioH = natural && natural.naturalHeight > 0 ? natural.naturalHeight : hNum
 
   const applyDimension = (axis: 'width' | 'height', raw: string) => {
+    if (axis === 'width') setWidthDraft(raw)
+    else setHeightDraft(raw)
     const n = Number(raw)
     if (raw === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return
-    if (lockRatio && wNum > 0 && hNum > 0) {
+    if (lockRatio && ratioW > 0 && ratioH > 0) {
       if (axis === 'width') {
-        onStyle({ width: `${Math.round(n)}px`, height: `${Math.round((n * hNum) / wNum)}px` })
+        const nextH = Math.round((n * ratioH) / ratioW)
+        setHeightDraft(String(nextH))
+        onStyle({ width: `${Math.round(n)}px`, height: `${nextH}px` })
       } else {
-        onStyle({ height: `${Math.round(n)}px`, width: `${Math.round((n * wNum) / hNum)}px` })
+        const nextW = Math.round((n * ratioW) / ratioH)
+        setWidthDraft(String(nextW))
+        onStyle({ height: `${Math.round(n)}px`, width: `${nextW}px` })
       }
       return
     }
     onStyle({ [axis]: `${Math.round(n)}px` })
   }
 
-  const natural = snapshot.image
   const sizeHeading =
     natural && natural.naturalWidth > 0
       ? `${t('webHtmlStyleSizeSection')} (${t('webHtmlStyleImageNatural', {
@@ -267,8 +283,11 @@ function ImageStyleSections({
                 className="web-html-input"
                 min={0}
                 max={MAX_DIMENSION_PX}
-                value={snapshot.width}
+                value={widthDraft}
                 onChange={(e) => applyDimension('width', e.target.value)}
+                onBlur={() => {
+                  if (widthDraft.trim() === '') setWidthDraft(snapshot.width)
+                }}
                 data-testid="web-html-size-width"
               />
               <span className="web-html-input-unit">px</span>
@@ -282,8 +301,11 @@ function ImageStyleSections({
                 className="web-html-input"
                 min={0}
                 max={MAX_DIMENSION_PX}
-                value={snapshot.height}
+                value={heightDraft}
                 onChange={(e) => applyDimension('height', e.target.value)}
+                onBlur={() => {
+                  if (heightDraft.trim() === '') setHeightDraft(snapshot.height)
+                }}
                 data-testid="web-html-size-height"
               />
               <span className="web-html-input-unit">px</span>
@@ -331,6 +353,15 @@ function TextBoxStyleSections({
   const { t, lang } = useMobileLocale()
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [cssDraft, setCssDraft] = useState('')
+  const [widthDraft, setWidthDraft] = useState(snapshot.width)
+  const [heightDraft, setHeightDraft] = useState(snapshot.height)
+
+  useEffect(() => {
+    setWidthDraft(snapshot.width)
+  }, [snapshot.width])
+  useEffect(() => {
+    setHeightDraft(snapshot.height)
+  }, [snapshot.height])
 
   const bold = Number(snapshot.fontWeight) >= 600
   const italic = snapshot.fontStyle === 'italic'
@@ -346,6 +377,8 @@ function TextBoxStyleSections({
     : 'left'
 
   const applyDimension = (axis: 'width' | 'height', raw: string) => {
+    if (axis === 'width') setWidthDraft(raw)
+    else setHeightDraft(raw)
     const n = Number(raw)
     if (raw === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return
     onStyle({ [axis]: `${Math.round(n)}px` })
@@ -397,7 +430,6 @@ function TextBoxStyleSections({
 
         <ChoiceGroup
           label={t('webHtmlStyleAlign')}
-          layout="row"
           activation="manual"
           value={align}
           options={[
@@ -420,6 +452,17 @@ function TextBoxStyleSections({
         <div className="web-html-field">
           <span className="web-html-field-label">{t('webHtmlStyleColor')}</span>
           <div className="web-html-swatch-row">
+            <button
+              type="button"
+              className="ds-swatch"
+              aria-label={t('webHtmlStyleColorNone')}
+              title={t('webHtmlStyleColorNone')}
+              aria-pressed={snapshot.color === ''}
+              onClick={() => onStyle({ color: null })}
+              data-testid="web-html-color-none"
+            >
+              <span className="ds-swatch-face web-html-swatch-none" aria-hidden="true" />
+            </button>
             {TEXT_SWATCHES.map((swatch) => {
               const hex = swatchHex(swatch)
               return (
@@ -556,8 +599,11 @@ function TextBoxStyleSections({
                 className="web-html-input"
                 min={0}
                 max={MAX_DIMENSION_PX}
-                value={snapshot.width}
+                value={widthDraft}
                 onChange={(e) => applyDimension('width', e.target.value)}
+                onBlur={() => {
+                  if (widthDraft.trim() === '') setWidthDraft(snapshot.width)
+                }}
                 data-testid="web-html-size-width"
               />
               <span className="web-html-input-unit">px</span>
@@ -571,8 +617,11 @@ function TextBoxStyleSections({
                 className="web-html-input"
                 min={0}
                 max={MAX_DIMENSION_PX}
-                value={snapshot.height}
+                value={heightDraft}
                 onChange={(e) => applyDimension('height', e.target.value)}
+                onBlur={() => {
+                  if (heightDraft.trim() === '') setHeightDraft(snapshot.height)
+                }}
                 data-testid="web-html-size-height"
               />
               <span className="web-html-input-unit">px</span>

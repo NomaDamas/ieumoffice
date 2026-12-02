@@ -19,6 +19,7 @@ import type {
 } from '../src/renderer/editors/editorKind'
 import { htmlEditorKind } from '../src/renderer/editors/html/kind'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
+import { BackStackProvider } from '../src/renderer/shell/backStack'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -154,9 +155,11 @@ async function setup(text = PAGE, width = 390, aiEnabled = false): Promise<Harne
   }
   act(() =>
     root.render(
-      <MobileLocaleProvider lang="ko">
-        <doc.Workspace frame={frame} mode={mode} canEdit lang="ko" theme="light" />
-      </MobileLocaleProvider>,
+      <BackStackProvider>
+        <MobileLocaleProvider lang="ko">
+          <doc.Workspace frame={frame} mode={mode} canEdit lang="ko" theme="light" />
+        </MobileLocaleProvider>
+      </BackStackProvider>,
     ),
   )
   cleanups.push(() => {
@@ -477,5 +480,53 @@ describe('V6 HTML style editing, in-place sync and undo coalescing', () => {
     const afterReset = await h.source()
     expect(afterReset).not.toContain('width: 200px')
     expect(afterReset).not.toContain('height: 100px')
+  })
+
+  it('supports resetting text color, clearing/typing width input, and BackStack order (sheet -> selection)', async () => {
+    const h = await setup()
+    const doc = await loadFrame(h)
+    await pressInFrame(doc, 'h2.hero-title')
+    await click(toolbarBtn(h, 'webHtmlStyle'))
+
+    // Pick red text color, then reset via default/none swatch
+    await click(document.querySelector('[data-testid="web-html-color-c00000"]'))
+    expect(await h.source()).toContain('color: #c00000')
+    await click(document.querySelector('[data-testid="web-html-color-none"]'))
+    expect(await h.source()).not.toContain('color:')
+
+    // Clear width input to empty string without snapping back, then type a new pixel width
+    const widthInput = document.querySelector<HTMLInputElement>(
+      '[data-testid="web-html-size-width"]',
+    )!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(widthInput, '')
+      widthInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(widthInput.value).toBe('')
+    act(() => {
+      setter.call(widthInput, '240')
+      widthInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(await h.source()).toContain('width: 240px')
+
+    // Back order: first popstate closes style sheet while keeping selection;
+    // second popstate clears the element selection.
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(document.querySelector('[data-testid="web-html-style-sheet"]')).toBeNull()
+    expect(h.el.querySelector('[data-testid="web-html-selection"]')).not.toBeNull()
+
+    // Flush the synthetic history.back() popstate caused by removing the sheet layer
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    // Now user presses Back again -> clears selection
+    await act(async () => {
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(h.el.querySelector('[data-testid="web-html-selection"]')).toBeNull()
+    expect(h.el.querySelector('[data-testid="web-html-breadcrumb"]')).toBeNull()
   })
 })
