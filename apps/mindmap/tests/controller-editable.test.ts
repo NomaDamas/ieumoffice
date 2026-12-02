@@ -139,4 +139,39 @@ describe('MapController optional editable and desktop-only interaction flags', (
     expect(controller.editingText).toBe(false)
     expect(controller.formatPainter.active).toBe(false)
   })
+
+  it('keeps view-mode fold/unfold screen-only and resyncs from document on entering edit mode', async () => {
+    const { doc, session, controller, key } = await mount({
+      editable: false,
+      contextMenu: false,
+      topicResize: false,
+      multiSelect: false,
+    })
+    const baseline = await doc.save()
+    expect(session.dirty).toBe(false)
+
+    // Folding a branch with mind-elixir expandNode and setAllFolded in view mode stays screen-only.
+    const branchEl = controller.mind.findEle(IDS.a)
+    controller.mind.expandNode(branchEl, false)
+    expect(controller.mind.getObjById(IDS.a, controller.mind.nodeData)?.expanded).toBe(false)
+    expect(session.dirty).toBe(false)
+
+    controller.setAllFolded(true)
+    expect(session.dirty).toBe(false)
+
+    // Quiet sync timer and explicit flush must not push view-mode folds into the document.
+    await new Promise((r) => setTimeout(r, 360))
+    controller.flush()
+    expect(session.dirty).toBe(false)
+    const savedInView = await session.produceBytes()
+    expect(Buffer.compare(Buffer.from(savedInView), Buffer.from(baseline))).toBe(0)
+
+    // Entering edit mode redraws from the document so view-only folds do not leak into the file.
+    controller.setEditable(true)
+    expect(session.dirty).toBe(false)
+    expect(controller.mind.getObjById(IDS.a, controller.mind.nodeData)?.expanded).not.toBe(false)
+    expect(session.view(key).root.children[0]?.folded).toBe(false)
+    const savedAfterEnterEdit = await session.produceBytes()
+    expect(Buffer.compare(Buffer.from(savedAfterEnterEdit), Buffer.from(baseline))).toBe(0)
+  })
 })

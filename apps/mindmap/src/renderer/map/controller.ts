@@ -578,13 +578,25 @@ export class MapController {
   /** Switches interactive canvas editing on or off without recreating the map. */
   setEditable(on: boolean): void {
     if (this.#destroyed || this.#editable === on) return
-    this.#editable = on
-    this.mind.editable = on
     if (!on) {
       this.commitEdit()
+      this.#sync({ step: false })
+      this.#editable = false
+      this.mind.editable = false
+      if (this.#quietTimer) {
+        clearTimeout(this.#quietTimer)
+        this.#quietTimer = null
+      }
       this.cancelRelationshipPick()
       this.endFormatPainter()
       this.#hideMenu()
+    } else {
+      this.#editable = true
+      this.mind.editable = true
+      if (this.mind.getDataString() !== this.#syncedData) {
+        this.#draw(this.#session.view(this.#key))
+        if (this.mind.nodes.offsetWidth === 0) this.#relinkWhenShown = true
+      }
     }
     this.#host.onStateChange()
   }
@@ -1053,7 +1065,7 @@ export class MapController {
     }
     visit(this.mind.nodeData, true)
     this.mind.refresh()
-    this.#sync({ step: false })
+    if (this.#editable) this.#sync({ step: false })
   }
 
   /**
@@ -1813,9 +1825,11 @@ export class MapController {
   /**
    * Brings the source tree in line with whatever the screen shows right now.
    * Called before the map is saved or read, so a change nobody reported is
-   * not lost.
+   * not lost. No-op while locked (view/present mode), so screen-only folds
+   * never write into the file.
    */
   flush(): void {
+    if (!this.#editable) return
     this.#sync({ step: false })
   }
 
@@ -2482,6 +2496,7 @@ export class MapController {
   }
 
   #onQuietChange = (): void => {
+    if (!this.#editable) return
     this.#sync({ step: false })
   }
 
@@ -2504,11 +2519,11 @@ export class MapController {
 
   /** The library drew something. Most of the time that was reported; when it was not (fold levels), this finds it. */
   #scheduleQuietSync = (): void => {
-    if (this.#destroyed) return
+    if (this.#destroyed || !this.#editable) return
     if (this.#quietTimer) clearTimeout(this.#quietTimer)
     this.#quietTimer = setTimeout(() => {
       this.#quietTimer = null
-      if (!this.#destroyed && !this.editingText) this.#sync({ step: false })
+      if (!this.#destroyed && this.#editable && !this.editingText) this.#sync({ step: false })
     }, QUIET_SYNC_DELAY_MS)
   }
 
