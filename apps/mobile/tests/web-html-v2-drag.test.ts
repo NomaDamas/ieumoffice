@@ -182,6 +182,22 @@ describe('htmlDragDrop geometry, edge guard and drop target rules', () => {
     ).elementsFromPoint = () => [p2, section, document.body]
     expect(resolveDropTarget(document, section, 100, 110)).toBeNull()
 
+    // Dragging over a latex formula's inner <svg> resolves to the outer formula element
+    const formula = document.createElement('span')
+    formula.setAttribute('data-latex', 'x^2')
+    formula.setAttribute(SID_ATTR, '40')
+    formula.innerHTML = `<svg ${SID_ATTR}="41"><path ${SID_ATTR}="42"/></svg>`
+    root.appendChild(formula)
+    vi.spyOn(formula, 'getBoundingClientRect').mockReturnValue(rect(20, 400, 100, 30))
+    const formulaPath = formula.querySelector(`[${SID_ATTR}="42"]`)!
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [formulaPath, formula, root, document.body]
+    expect(resolveDropTarget(document, p1, 30, 405)).toMatchObject({
+      refSid: 40,
+      position: 'before',
+    })
+
     root.remove()
   })
 })

@@ -157,6 +157,59 @@ describe('V6 HTML element operations (duplicate, move, style, attr)', () => {
     expect(moved!.startTag[0]).toBeGreaterThan(entry(nextMap, 'div').range[1])
   })
 
+  it('refuses editing, moving, duplicating or targeting descendants inside atomic elements (svg, math, canvas)', () => {
+    const atomicHtml = [
+      '<!DOCTYPE html>',
+      '<html><body>',
+      '<p>a</p>',
+      '<svg><rect width="1"/><g><path d="M0 0"/></g></svg>',
+      '<math><mrow><mi>x</mi></mrow></math>',
+      '<canvas><span>fallback</span></canvas>',
+      '</body></html>',
+    ].join('\n')
+    const atomicMap = mapDocument(atomicHtml, 0, null)
+    const p = entry(atomicMap, 'p')
+    const svg = entry(atomicMap, 'svg')
+    const rect = entry(atomicMap, 'rect')
+    const path = entry(atomicMap, 'path')
+    const mi = entry(atomicMap, 'mi')
+    const canvasSpan = entry(atomicMap, 'span')
+
+    for (const child of [rect, path, mi, canvasSpan]) {
+      expect(canMoveStep(atomicMap, child.sid, -1)).toBe(false)
+      expect(canMoveStep(atomicMap, child.sid, 1)).toBe(false)
+      expect(compileMoveStep(atomicHtml, atomicMap, child.sid, -1)).toEqual({
+        ok: false,
+        reason: 'invalid',
+      })
+      expect(compileMoveTo(atomicHtml, atomicMap, child.sid, 'after', p.sid)).toEqual({
+        ok: false,
+        reason: 'invalid',
+      })
+      expect(compileMoveTo(atomicHtml, atomicMap, p.sid, 'after', child.sid)).toEqual({
+        ok: false,
+        reason: 'invalid',
+      })
+      expect(compileDuplicate(atomicHtml, atomicMap, child.sid)).toEqual({
+        ok: false,
+        reason: 'invalid',
+      })
+      expect(compileStyleEdit(atomicHtml, atomicMap, child.sid, { opacity: '0.5' })).toEqual({
+        ok: false,
+        reason: 'invalid',
+      })
+      expect(compileAttrEdit(atomicHtml, atomicMap, child.sid, 'id', 'x')).toEqual({
+        ok: false,
+        reason: 'invalid',
+      })
+    }
+
+    // The outer <svg> itself remains movable and duplicatable as a whole
+    expect(canMoveStep(atomicMap, svg.sid, -1)).toBe(true)
+    expect(compileMoveStep(atomicHtml, atomicMap, svg.sid, -1).ok).toBe(true)
+    expect(compileDuplicate(atomicHtml, atomicMap, svg.sid).ok).toBe(true)
+  })
+
   it('extracts decoded start-tag attributes for in-place DOM sync', () => {
     const img = entry(map, 'img')
     expect(extractStartTagAttr(SAMPLE_HTML, img, 'style')).toBe('width: 200px')

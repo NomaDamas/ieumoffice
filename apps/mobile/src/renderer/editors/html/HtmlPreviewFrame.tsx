@@ -17,6 +17,7 @@ import {
   computeAutoScrollDelta,
   computeDragGripPosition,
   resolveDropTarget,
+  resolveSelectableTarget,
   type DropTarget,
 } from './htmlDragDrop'
 import { PREVIEW_SANDBOX, SID_ATTR } from './htmlPreview'
@@ -66,7 +67,8 @@ export function attachFrameGuards(
         : ((target as Node | null)?.parentElement ?? null)
     if (element && hasNavigationTarget(element)) event.preventDefault()
     if (event.type === 'click' && onElementPress) {
-      const owner = element?.closest(`[${SID_ATTR}]`)
+      const targetEl = resolveSelectableTarget(element, frameDocument)
+      const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
       const tag = owner?.localName.toLowerCase() ?? ''
       if (!owner || STRUCTURAL_TAGS.has(tag)) {
         onElementPress(null)

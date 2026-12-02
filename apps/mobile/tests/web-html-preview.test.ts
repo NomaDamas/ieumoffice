@@ -164,6 +164,30 @@ describe('the frame guards', () => {
     doc.querySelector('span')!.dispatchEvent(after)
     expect(pressed).toEqual([7])
   })
+
+  it('selects the outermost atomic element or latex formula when pressing inside it', () => {
+    const doc = frameDoc(
+      [
+        `<svg ${SID_ATTR}="10"><g ${SID_ATTR}="11"><rect ${SID_ATTR}="12" width="10" height="10"/></g></svg>`,
+        `<svg ${SID_ATTR}="15"><svg ${SID_ATTR}="16"><path ${SID_ATTR}="17"/></svg></svg>`,
+        `<math ${SID_ATTR}="20"><mrow ${SID_ATTR}="21"><mi ${SID_ATTR}="22">x</mi></mrow></math>`,
+        `<canvas ${SID_ATTR}="30"><span ${SID_ATTR}="31">fallback</span></canvas>`,
+        `<span data-latex="x^2" ${SID_ATTR}="40"><span ${SID_ATTR}="41"><svg ${SID_ATTR}="42"><path ${SID_ATTR}="43"/></svg></span></span>`,
+        `<div data-latex="\\frac{1}{2}" ${SID_ATTR}="50"><math ${SID_ATTR}="51"><mi ${SID_ATTR}="52">a</mi></math></div>`,
+      ].join(''),
+    )
+    const pressed: Array<number | null> = []
+    attachFrameGuards(doc, (sid) => pressed.push(sid))
+
+    doc.querySelector('rect')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc.querySelector(`[${SID_ATTR}="17"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc.querySelector(`[${SID_ATTR}="22"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc.querySelector(`[${SID_ATTR}="31"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc.querySelector(`[${SID_ATTR}="43"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc.querySelector(`[${SID_ATTR}="52"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    expect(pressed).toEqual([10, 15, 20, 30, 40, 50])
+  })
 })
 
 it('keeps the preview and source at the full available width', () => {

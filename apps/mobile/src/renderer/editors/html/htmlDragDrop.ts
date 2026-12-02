@@ -2,6 +2,7 @@
 // Mirrors the drop target rules of `apps/html/src/renderer/preview/inspector.js` using the
 // desktop `TABLE_LIST_PARTS` set, while respecting the 48px touch target and 24px edge guard.
 import { TABLE_LIST_PARTS } from '../../../../../html/src/renderer/document/insert-presets'
+import { ATOMIC_TAGS } from './htmlElementEdit'
 import { SID_ATTR } from './htmlPreview'
 
 /** Minimum pointer travel (px) from the grip before a drag starts. */
@@ -22,16 +23,7 @@ export const AUTO_SCROLL_ZONE_PX = 48
 /** Scroll step (px) per animation frame while holding near the stage edge. */
 export const AUTO_SCROLL_STEP_PX = 14
 
-const ATOMIC_TAGS = new Set([
-  'svg',
-  'canvas',
-  'iframe',
-  'video',
-  'audio',
-  'object',
-  'embed',
-  'math',
-])
+const FORMULA_SELECTOR = 'span[data-latex],div[data-latex]'
 
 export interface RectBox {
   readonly left: number
@@ -98,11 +90,18 @@ function sidOf(el: Element | null): number | null {
   return Number.isInteger(n) ? n : null
 }
 
-function nearestSelectable(node: Element | null, doc: Document): Element | null {
-  let el = node
-  if (!el) return null
+/**
+ * Nearest selectable element matching desktop `inspector.js` `targetOf`:
+ * LaTeX formula wrappers (`span[data-latex],div[data-latex]`) with a sid and
+ * atomic subtrees (`svg`, `math`, `canvas`, etc.) select as a whole.
+ */
+export function resolveSelectableTarget(node: Element | null, doc: Document): Element | null {
+  if (!node) return null
+  const formula = node.closest(FORMULA_SELECTOR)
+  if (formula && sidOf(formula) !== null) return formula
+  let el: Element = node
   for (let cur: Element | null = el; cur && cur !== doc.documentElement; cur = cur.parentElement) {
-    if (ATOMIC_TAGS.has(cur.tagName.toLowerCase())) el = cur
+    if (ATOMIC_TAGS.has(cur.localName.toLowerCase())) el = cur
   }
   if (el === doc.documentElement || el === doc.body) return null
   return el
@@ -129,7 +128,7 @@ export function resolveDropTarget(
   for (const cand of candidates) {
     if (cand === frameDoc.body || cand === frameDoc.documentElement) continue
     if (dragEl === cand || dragEl.contains(cand)) continue
-    let el = nearestSelectable(cand, frameDoc)
+    let el = resolveSelectableTarget(cand, frameDoc)
     if (!el) continue
     if (TABLE_LIST_PARTS.has(dragTag)) {
       if (el.tagName.toLowerCase() !== dragTag) continue

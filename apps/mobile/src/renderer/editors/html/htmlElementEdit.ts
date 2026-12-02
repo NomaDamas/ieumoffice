@@ -20,6 +20,18 @@ import type { Patch } from '../../../../../html/src/renderer/document/patch'
 /** The document's frame: never removed from the phone (spec 5.4). */
 export const STRUCTURAL_TAGS: ReadonlySet<string> = new Set(['html', 'head', 'body'])
 
+/** Subtrees treated as a single atomic unit (matches desktop `inspector.js` `ATOMIC`). */
+export const ATOMIC_TAGS: ReadonlySet<string> = new Set([
+  'svg',
+  'canvas',
+  'iframe',
+  'video',
+  'audio',
+  'object',
+  'embed',
+  'math',
+])
+
 /** Elements without content of their own (the desktop ops refuse text on them). */
 const VOID_TAGS: ReadonlySet<string> = new Set([
   'area',
@@ -246,10 +258,13 @@ function nonStructuralEntry(
   sid: number,
 ):
   | { readonly ok: true; readonly entry: ElementEntry }
-  | { readonly ok: false; readonly reason: 'structural' | 'missing' } {
+  | { readonly ok: false; readonly reason: 'structural' | 'missing' | 'invalid' } {
   const entry = map.bySid.get(sid)
   if (!entry) return { ok: false, reason: 'missing' }
   if (STRUCTURAL_TAGS.has(entry.tag)) return { ok: false, reason: 'structural' }
+  if (ancestorsOf(map, sid).some((ancestor) => ATOMIC_TAGS.has(ancestor.tag.toLowerCase()))) {
+    return { ok: false, reason: 'invalid' }
+  }
   return { ok: true, entry }
 }
 
