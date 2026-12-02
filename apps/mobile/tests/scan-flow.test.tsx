@@ -8,7 +8,8 @@ import type { HomeHost } from '../src/renderer/home/homeHost'
 import { resetHomePrefsForTest, updateHomePrefs } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { SCAN_MLKIT_NOTICE_TIP_ID, ScanEnvProvider, type ScanEnv } from '../src/renderer/tools/scan'
-import ScanFlowScreen from '../src/renderer/tools/scan/ScanFlow'
+import ScanFlowScreen, { prepareImportedPhoto } from '../src/renderer/tools/scan/ScanFlow'
+import { readScanImageInfo } from '../src/renderer/tools/engine/scanOps'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -477,5 +478,295 @@ describe('V2 ScanFlow UI and flows', () => {
     expect(launchScanner).toHaveBeenCalledTimes(1)
     expect(discardSession).not.toHaveBeenCalled()
     expect(byTestId('scan-review-step')).not.toBeNull()
+  })
+
+  it('ignores stale cancelled or completed build results after Stop and immediate rebuild', async () => {
+    const { host } = makeFakeHost()
+    type DeferredOutcome = {
+      resolve: (v: {
+        ok: true
+        files: { name: string; mime: 'application/pdf'; bytes: Uint8Array }[]
+      } | { ok: false; reason: 'cancelled' }) => void
+      onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
+      signal?: AbortSignal
+    }
+    const runs: DeferredOutcome[] = []
+    const buildOutput = vi.fn(
+      (opts: {
+        onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
+        signal?: AbortSignal
+      }) =>
+        new Promise<{
+          ok: true
+          files: { name: string; mime: 'application/pdf'; bytes: Uint8Array }[]
+        } | { ok: false; reason: 'cancelled' }>((resolve) => {
+          runs.push({ resolve, onProgress: opts.onProgress, signal: opts.signal })
+        }),
+    )
+
+    mountScan(host, {
+      checkCapability: async () => IOS16_CAP,
+      launchScanner: async () => ({
+        sessionId: 'sess-race',
+        pages: [{ pageId: 'page-001.jpg', width: 1000, height: 1400, thumbBase64: '' }],
+      }),
+      buildOutput,
+    })
+    await flush()
+
+    // Start first build.
+    clickEl(byTestId('scan-review-create'))
+    await flush()
+    expect(runs).toHaveLength(1)
+    expect(byTestId('scan-processing')).not.toBeNull()
+
+    // Stop first build and return to review while run #1 promise is still pending.
+    clickEl(byTestId('scan-stop-btn'))
+    await flush()
+    const confirmStop = byTestId('scan-stop-confirm')?.querySelectorAll('button')[1] ?? null
+    clickEl(confirmStop)
+    await flush()
+    expect(runs[0]!.signal?.aborted).toBe(true)
+    expect(byTestId('scan-review-step')).not.toBeNull()
+
+    // Immediately start second build.
+    clickEl(byTestId('scan-review-create'))
+    await flush()
+    expect(runs).toHaveLength(2)
+    expect(runs[1]!.signal?.aborted).toBe(false)
+    expect(byTestId('scan-processing')).not.toBeNull()
+
+    // Stale run #1 settles late with cancelled (and tries to report progress): must NOT overwrite run #2.
+    act(() => {
+      runs[0]!.onProgress?.('build', 1, 1)
+      runs[0]!.resolve({ ok: false, reason: 'cancelled' })
+    })
+    await flush()
+    expect(byTestId('scan-processing')).not.toBeNull()
+    expect(byTestId('scan-review-step')).toBeNull()
+
+    // Run #2 finishes cleanly -> result sheet opens with run #2's file.
+    act(() => {
+      runs[1]!.resolve({
+        ok: true,
+        files: [
+          { name: 'second-run.pdf', mime: 'application/pdf', bytes: new Uint8Array([0x25, 0x50]) },
+        ],
+      })
+    })
+    await flush()
+    expect(byTestId('scan-result-sheet')?.textContent).toContain('second-run.pdf')
+  })
+
+  it('discards orphaned native session when ScanFlow closes before first photo import resolves', async () => {
+    const { host } = makeFakeHost()
+    let resolveImport!: (res: {
+      sessionId: string
+      page: { pageId: string; width: number; height: number; thumbBase64: string }
+    }) => void
+    const importImage = vi.fn(
+      () =>
+        new Promise<{
+          sessionId: string
+          page: { pageId: string; width: number; height: number; thumbBase64: string }
+        }>((resolve) => {
+          resolveImport = resolve
+        }),
+    )
+    const discardSession = vi.fn(async () => ({ ok: true }))
+    const photo1 = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'p1.jpg', {
+      type: 'image/jpeg',
+    })
+    const photo2 = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'p2.jpg', {
+      type: 'image/jpeg',
+    })
+
+    mountScan(host, {
+      checkCapability: async () => ({
+        ...IOS16_CAP,
+        scannerSupported: false,
+        unavailableReason: 'permissionDenied',
+      }),
+      importImage,
+      discardSession,
+      pickPhotos: async () => [photo1, photo2],
+    })
+    await flush()
+
+    clickEl(byTestId('scan-fallback-import'))
+    await flush()
+    expect(importImage).toHaveBeenCalledTimes(1)
+
+    // Unmount ScanFlow before the first importImage response returns.
+    const mounted = roots.pop()!
+    act(() => mounted.root.unmount())
+    mounted.container.remove()
+
+    // Now the late first response arrives with a brand-new session id.
+    act(() => {
+      resolveImport({
+        sessionId: 'sess-orphan-import',
+        page: { pageId: 'page-001.jpg', width: 800, height: 1200, thumbBase64: '' },
+      })
+    })
+    await flush()
+
+    expect(discardSession).toHaveBeenCalledWith(host, 'sess-orphan-import')
+    expect(importImage).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-encodes small imported JPEGs via canvas when EXIF orientation is not 1', async () => {
+    const makeExifJpeg = (width: number, height: number, orientation: number): Uint8Array =>
+      Uint8Array.from([
+        0xff, 0xd8,
+        // APP1 Exif segment (34 bytes including length)
+        0xff, 0xe1, 0x00, 0x22,
+        0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+        // TIFF header (II, 42, offset 8)
+        0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+        // 1 IFD entry: tag 0x0112 (Orientation), SHORT (3), count 1, value = orientation
+        0x01, 0x00,
+        0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, orientation & 0xff, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+        // SOF0
+        0xff, 0xc0, 0x00, 0x11, 8,
+        (height >> 8) & 0xff, height & 0xff,
+        (width >> 8) & 0xff, width & 0xff,
+        3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0,
+        0xff, 0xd9,
+      ])
+
+    const rotatedRaw = makeExifJpeg(400, 300, 6)
+    const uprightRaw = makeExifJpeg(400, 300, 1)
+    expect(readScanImageInfo(rotatedRaw)?.orientation).toBe(6)
+    expect(readScanImageInfo(uprightRaw)?.orientation).toBe(1)
+
+    const bakedBytes = Uint8Array.from([0xff, 0xd8, 0xaa, 0xbb, 0xff, 0xd9])
+    const origCreateImageBitmap = (globalThis as { createImageBitmap?: unknown }).createImageBitmap
+    const origGetContext = HTMLCanvasElement.prototype.getContext
+    const origToBlob = HTMLCanvasElement.prototype.toBlob
+    const drawImage = vi.fn()
+    const toBlob = vi.fn((cb: BlobCallback, type?: string, quality?: number) => {
+      cb(new Blob([quality === 0.88 ? bakedBytes : new Uint8Array([1, 2])], { type: type ?? 'image/jpeg' }))
+    })
+    ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = vi.fn(async () => ({
+      width: 300,
+      height: 400,
+      close: vi.fn(),
+    }))
+    HTMLCanvasElement.prototype.getContext = vi.fn(
+      () => ({ drawImage }) as unknown as CanvasRenderingContext2D,
+    ) as unknown as typeof HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.toBlob = toBlob
+
+    try {
+      const rotatedRes = await prepareImportedPhoto(
+        new File([rotatedRaw], 'rotated.jpg', { type: 'image/jpeg' }),
+      )
+      expect(rotatedRes.bytes).toEqual(bakedBytes)
+      expect(rotatedRes.width).toBe(300)
+      expect(rotatedRes.height).toBe(400)
+
+      const uprightRes = await prepareImportedPhoto(
+        new File([uprightRaw], 'upright.jpg', { type: 'image/jpeg' }),
+      )
+      expect(uprightRes.bytes).toEqual(uprightRaw)
+    } finally {
+      ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = origCreateImageBitmap
+      HTMLCanvasElement.prototype.getContext = origGetContext
+      HTMLCanvasElement.prototype.toBlob = origToBlob
+    }
+  })
+
+  it('asks for confirmation on review Back when pages exist, and closes immediately when empty', async () => {
+    const { host } = makeFakeHost()
+    const discardSession = vi.fn(async () => ({ ok: true }))
+    const onClose = vi.fn()
+
+    mountScan(
+      host,
+      {
+        checkCapability: async () => IOS16_CAP,
+        launchScanner: async () => ({
+          sessionId: 'sess-review-back',
+          pages: [{ pageId: 'page-001.jpg', width: 1000, height: 1400, thumbBase64: '' }],
+        }),
+        discardSession,
+      },
+      onClose,
+    )
+    await flush()
+
+    // Pressing Back in review with 1 captured page opens discard confirm.
+    clickEl(byTestId('scan-back-btn'))
+    await flush()
+    expect(byTestId('scan-discard-confirm')).not.toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(discardSession).not.toHaveBeenCalled()
+
+    // Cancel keeps user in review.
+    const cancelBtn = byTestId('scan-discard-confirm')?.querySelectorAll('button')[0] ?? null
+    clickEl(cancelBtn)
+    await flush()
+    expect(byTestId('scan-discard-confirm')).toBeNull()
+    expect(byTestId('scan-review-step')).not.toBeNull()
+
+    // Confirming discard closes and cleans up session.
+    clickEl(byTestId('scan-back-btn'))
+    await flush()
+    const discardBtn = byTestId('scan-discard-confirm')?.querySelectorAll('button')[1] ?? null
+    clickEl(discardBtn)
+    await flush()
+    expect(discardSession).toHaveBeenCalledWith(host, 'sess-review-back')
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    // Unmount first instance before mounting the 0-page instance.
+    const firstMounted = roots.pop()!
+    act(() => firstMounted.root.unmount())
+    firstMounted.container.remove()
+
+    // When 0 pages remain, Back closes immediately without a confirmation dialog.
+    const onCloseEmpty = vi.fn()
+    mountScan(
+      host,
+      {
+        initialPhase: 'review',
+        initialCapability: IOS16_CAP,
+        initialPages: [],
+      },
+      onCloseEmpty,
+    )
+    await flush()
+    clickEl(byTestId('scan-back-btn'))
+    await flush()
+    expect(byTestId('scan-discard-confirm')).toBeNull()
+    expect(onCloseEmpty).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows offline OCR model guidance instead of generic failure for .txt and .md formats', async () => {
+    const { host } = makeFakeHost()
+    const buildOutput = vi.fn(async () => ({ ok: false as const, reason: 'offline-ocr' as const }))
+
+    mountScan(host, {
+      checkCapability: async () => IOS16_CAP,
+      launchScanner: async () => ({
+        sessionId: 'sess-txt-offline',
+        pages: [{ pageId: 'page-001.jpg', width: 1000, height: 1400, thumbBase64: '' }],
+      }),
+      buildOutput,
+    })
+    await flush()
+
+    for (const fmtId of ['scan-format-txt', 'scan-format-md'] as const) {
+      clickEl(byTestId(fmtId))
+      await flush()
+      clickEl(byTestId('scan-review-create'))
+      await flush()
+
+      expect(byTestId('scan-offline-ocr-confirm')).toBeNull()
+      const errText = byTestId('scan-review-error')?.textContent ?? ''
+      expect(errText).toContain('글자 인식 모델을 내려받기 위해 인터넷이 필요')
+      expect(errText).not.toContain('스캔 파일을 만들지 못했습니다')
+    }
   })
 })

@@ -30,6 +30,7 @@ import { getHomePrefs, updateHomePrefs } from '../../home/prefsStore'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import { useEditorOpens } from '../env'
+import { readScanImageInfo } from '../engine/scanOps'
 import { ConfirmDialog } from '../flow/ConfirmDialog'
 import { ScanNoticeSheet } from './ScanNoticeSheet'
 import { ScanResultSheet } from './ScanResultSheet'
@@ -89,7 +90,7 @@ function preferredOcrLangsFor(uiLang: string): string[] {
   return langs
 }
 
-async function prepareImportedPhoto(
+export async function prepareImportedPhoto(
   file: File,
 ): Promise<{ bytes: Uint8Array; width: number; height: number; thumbBase64: string }> {
   const raw = new Uint8Array(await file.arrayBuffer())
@@ -108,7 +109,9 @@ async function prepareImportedPhoto(
       let jpegBytes = raw
       const isJpeg =
         file.type === 'image/jpeg' || (raw.length >= 2 && raw[0] === 0xff && raw[1] === 0xd8)
-      if (!isJpeg || scale < 1) {
+      const imageInfo = isJpeg ? readScanImageInfo(raw) : null
+      const needsExifBake = (imageInfo?.orientation ?? 1) !== 1
+      if (!isJpeg || scale < 1 || needsExifBake) {
         const canvas = document.createElement('canvas')
         canvas.width = w
         canvas.height = h
@@ -165,6 +168,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const copyHost = host as HostWithCopy
 
   const mountedRef = useRef(true)
+  const closedRef = useRef(false)
   const hostRef = useRef(host)
   hostRef.current = host
   const envRef = useRef(env)
@@ -218,14 +222,17 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
 
   useEffect(() => {
     mountedRef.current = true
+    closedRef.current = false
     return () => {
       mountedRef.current = false
+      closedRef.current = true
       abortRef.current?.abort()
       cleanupSession()
     }
   }, [cleanupSession])
 
   const closeCleanly = useCallback(() => {
+    closedRef.current = true
     abortRef.current?.abort()
     cleanupSession()
     onCloseRef.current()
@@ -249,7 +256,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         const res = await launch(curHost, {
           ...(append && sessionIdRef.current ? { sessionId: sessionIdRef.current } : {}),
         })
-        if (!mountedRef.current) {
+        if (!mountedRef.current || closedRef.current) {
           const discard =
             envRef.current.discardSession ?? ((h, id) => discardScanSession(h.client, id))
           void discard(hostRef.current, res.sessionId).catch(() => undefined)
@@ -359,7 +366,9 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
       const added: ScanReviewPage[] = []
       try {
         for (const file of files) {
+          if (!mountedRef.current || closedRef.current) return
           const prepared = await prepareImportedPhoto(file)
+          if (!mountedRef.current || closedRef.current) return
           if (canUseNativeSession) {
             const imported = await importFn(host, {
               ...(sessionIdRef.current ? { sessionId: sessionIdRef.current } : {}),
@@ -368,6 +377,12 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
               height: prepared.height,
               thumbBase64: prepared.thumbBase64,
             })
+            if (!mountedRef.current || closedRef.current) {
+              const discard =
+                envRef.current.discardSession ?? ((h, id) => discardScanSession(h.client, id))
+              void discard(hostRef.current, imported.sessionId).catch(() => undefined)
+              return
+            }
             sessionIdRef.current = imported.sessionId
             added.push({
               id: `scan-p-${nextPageKeyRef.current++}`,
@@ -391,12 +406,12 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
           }
         }
       } catch {
-        if (mountedRef.current) {
+        if (mountedRef.current && !closedRef.current) {
           host.showToast({ message: t('scanErrImportFailed'), tone: 'error' })
         }
         return
       }
-      if (!mountedRef.current || added.length === 0) return
+      if (!mountedRef.current || closedRef.current || added.length === 0) return
       const prevLen = pagesRef.current.length
       setPages((prev) => [...prev, ...added])
       setSelectedIndex(prevLen)
@@ -460,6 +475,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const runBuild = useCallback(
     async (overrideOcrEnabled?: boolean) => {
       if (pages.length === 0) return
+      if (abortRef.current && !abortRef.current.signal.aborted) return
       const controller = new AbortController()
       abortRef.current = controller
       setReviewError(null)
@@ -502,13 +518,21 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         },
         isOfflineOcrError: isScanOfflineModelError,
         onProgress: (stage, done, total) => {
-          if (mountedRef.current) setProgress({ stage, done, total })
+          if (
+            mountedRef.current &&
+            !closedRef.current &&
+            !controller.signal.aborted &&
+            abortRef.current === controller
+          ) {
+            setProgress({ stage, done, total })
+          }
         },
         signal: controller.signal,
       })
 
+      const isStale = controller.signal.aborted || abortRef.current !== controller
       if (abortRef.current === controller) abortRef.current = null
-      if (!mountedRef.current) return
+      if (!mountedRef.current || closedRef.current || isStale) return
 
       if (outcome.ok) {
         setResults(outcome.files)
@@ -526,9 +550,13 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         setPhase('review')
         return
       }
-      if (outcome.reason === 'offline-ocr' && format === 'pdf') {
+      if (outcome.reason === 'offline-ocr') {
         setPhase('review')
-        setConfirm({ kind: 'offline-ocr' })
+        if (format === 'pdf') {
+          setConfirm({ kind: 'offline-ocr' })
+        } else {
+          setReviewError('scanOfflineOcrMessage')
+        }
         return
       }
       setReviewError(outcome.reason === 'too-large' ? 'scanErrTooLarge' : 'scanErrFailed')
@@ -635,6 +663,10 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
     }
     if (phase === 'result') {
       requestCloseResult()
+      return
+    }
+    if (phase === 'review' && pagesRef.current.length > 0) {
+      setConfirm({ kind: 'discard-close' })
       return
     }
     closeCleanly()
@@ -804,7 +836,9 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
           danger
           onCancel={() => setConfirm(null)}
           onAction={() => {
-            abortRef.current?.abort()
+            const active = abortRef.current
+            abortRef.current = null
+            active?.abort()
             setConfirm(null)
             setPhase('review')
           }}
@@ -820,6 +854,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
           danger
           onCancel={() => setConfirm(null)}
           onAction={() => {
+            setConfirm(null)
             if (confirm.kind === 'discard-open') void openResult(confirm.index)
             else closeCleanly()
           }}
