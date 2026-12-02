@@ -31,6 +31,7 @@ import { createLazyWorkbookState } from '../src/renderer/editors/sheets/grid/laz
 import { pcUniverSync } from '../src/renderer/editors/sheets/grid/pcGridModules'
 import type { MobileGrid } from '../src/renderer/editors/sheets/grid/mobileGrid'
 import { installEditJournal } from '../src/renderer/editors/sheets/journal/editJournal'
+import { markX14CfRuleId } from '../src/renderer/editors/sheets/journal/x14Cf'
 import { readSheetCfRules } from '../src/renderer/editors/sheets/toolbar/cfModel'
 import { ConditionalFormatSheet } from '../src/renderer/editors/sheets/toolbar/ConditionalFormatSheet'
 
@@ -290,6 +291,61 @@ describe('ConditionalFormatSheet UI', () => {
     // Delete button still removes it.
     await act(async () => {
       el.querySelector<HTMLButtonElement>('[data-testid^="sheets-cf-delete-"]')!.click()
+    })
+    expect(readSheetCfRules(runtime, sheet.getSheetId())).toHaveLength(0)
+  })
+
+  it('marks x14-linked dataBar rules as delete-only and blocks overlapping clear-selection', async () => {
+    const { grid, runtime, workbook, sheet } = bootUiGrid()
+    const { journalSuppression } = await import('../../sheets/src/renderer/univer-state')
+    journalSuppression.active = true
+    try {
+      await runtime.univerAPI.executeCommand(AddCfCommand.id, {
+        unitId: workbook.getId(),
+        subUnitId: sheet.getSheetId(),
+        rule: {
+          ranges: [{ startRow: 0, endRow: 3, startColumn: 0, endColumn: 0 }],
+          stopIfTrue: false,
+          rule: {
+            type: CFRuleType.dataBar,
+            isShowValue: true,
+            config: {
+              min: { type: 'min' },
+              max: { type: 'max' },
+              isGradient: false,
+              positiveColor: '#638EC6',
+              nativeColor: '#FF0000',
+            },
+          },
+        },
+      })
+    } finally {
+      journalSuppression.active = false
+    }
+    const [barRule] = readSheetCfRules(runtime, sheet.getSheetId())
+    markX14CfRuleId(grid.lazyWorkbookRef.current!, sheet.getSheetId(), barRule!.cfId)
+    workbook.setActiveRange(sheet.getRange('A1'))
+    const el = mountSheet(grid)
+    expect(el.textContent).toContain('Extended rule')
+    const cardBody = el.querySelector<HTMLButtonElement>(
+      `[data-testid="sheets-cf-card-body-${barRule!.cfId}"]`,
+    )!
+    expect(cardBody.disabled).toBe(true)
+
+    // Overlapping "Clear rules from selected cells" is blocked and keeps the x14 rule intact.
+    act(() => {
+      el.querySelector<HTMLButtonElement>('[data-testid="sheets-cf-clear"]')!.click()
+    })
+    await act(async () => {
+      el.querySelector<HTMLButtonElement>('[data-testid="sheets-cf-clear-selection"]')!.click()
+    })
+    expect(readSheetCfRules(runtime, sheet.getSheetId())).toHaveLength(1)
+
+    // Whole-rule delete still removes the x14 rule.
+    await act(async () => {
+      el.querySelector<HTMLButtonElement>(
+        `[data-testid="sheets-cf-delete-${barRule!.cfId}"]`,
+      )!.click()
     })
     expect(readSheetCfRules(runtime, sheet.getSheetId())).toHaveLength(0)
   })

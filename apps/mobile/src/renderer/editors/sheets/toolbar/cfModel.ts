@@ -512,7 +512,11 @@ export function buildRuleFromDraft(
 }
 
 /** Whether an existing rule can be edited and saved back to base OOXML. */
-export function isRuleEditable(rule: IConditionFormattingRule): boolean {
+export function isRuleEditable(
+  rule: IConditionFormattingRule,
+  x14CfIds?: ReadonlySet<string>,
+): boolean {
+  if (x14CfIds?.has(rule.cfId)) return false
   const raw = rule.rule as unknown as Record<string, unknown>
   if (raw.type === CFRuleType.iconSet && !iconSetSaveable(raw.config)) return false
   return cfRuleUnsaveableReason(raw) === null

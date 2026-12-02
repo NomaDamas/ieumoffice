@@ -41,6 +41,7 @@ import { createLazyWorkbookState } from '../src/renderer/editors/sheets/grid/laz
 import { pcUniverSync } from '../src/renderer/editors/sheets/grid/pcGridModules'
 import { installProtectionGuard } from '../src/renderer/editors/sheets/grid/protectionGuard'
 import { installEditJournal } from '../src/renderer/editors/sheets/journal/editJournal'
+import { isX14FileRule, markX14CfRuleId } from '../src/renderer/editors/sheets/journal/x14Cf'
 import {
   CF_COLOR_SCALE_PRESETS,
   CF_HIGHLIGHT_PRESETS,
@@ -467,6 +468,39 @@ describe('edit journal CF gate, protection guard, and Univer CF commands', () =>
         },
       }),
     ).toBe(false)
+
+    // 4. x14-linked dataBar rule is detected from engine metadata and marked non-editable.
+    const plainBarRule = {
+      ranges,
+      ruleType: 'dataBar',
+      formulas: [],
+      priority: 1,
+      percent: false,
+      bottom: false,
+      cfvos: [{ kind: 'min' }, { kind: 'max' }],
+      colors: ['#638EC6'],
+      iconReverse: false,
+      showValue: true,
+      minLength: 10,
+      maxLength: 90,
+    }
+    expect(isX14FileRule(plainBarRule)).toBe(false)
+    expect(isX14FileRule({ ...plainBarRule, negativeSameAsPositive: false })).toBe(true)
+    expect(isX14FileRule({ ...plainBarRule, negativeColor: '#FF0000' })).toBe(true)
+    expect(isX14FileRule({ ...plainBarRule, gradient: false })).toBe(true)
+    expect(isX14FileRule({ ...plainBarRule, axisPosition: 'middle' })).toBe(true)
+    expect(
+      isX14FileRule({ ...plainBarRule, cfvos: [{ kind: 'autoMin' }, { kind: 'autoMax' }] }),
+    ).toBe(true)
+
+    const barBuilt = buildRuleFromDraft(
+      { ...createDefaultDraft('A1:A5'), type: CFRuleType.dataBar },
+      30,
+      10,
+    )!
+    expect(isRuleEditable({ ...barBuilt, cfId: 'bar-1' })).toBe(true)
+    expect(isRuleEditable({ ...barBuilt, cfId: 'bar-1' }, new Set(['bar-1']))).toBe(false)
+    markX14CfRuleId(bootCf().state, 'sheet-1', 'bar-1')
   })
 
   it('blocks CF mutations while decorationsPendingSheets includes the sheet', async () => {

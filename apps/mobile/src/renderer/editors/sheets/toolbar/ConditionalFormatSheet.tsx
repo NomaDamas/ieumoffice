@@ -47,6 +47,7 @@ import {
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import { tFor, type StringKey } from '../../../../../../sheets/src/renderer/i18n/locale'
 import type { MobileGrid } from '../grid/mobileGrid'
+import { getX14CfIds } from '../journal/x14Cf'
 import { TOOLBAR_SWATCHES } from './groups'
 import {
   CF_COLOR_SCALE_PRESETS,
@@ -288,10 +289,13 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
       selection = null
     }
     const allRules = subUnitId ? readSheetCfRules(grid.runtime, subUnitId) : []
-    return { subUnitId, maxRows, maxCols, selection, allRules }
+    const x14CfIds = subUnitId
+      ? getX14CfIds(grid.lazyWorkbookRef.current, subUnitId)
+      : new Set<string>()
+    return { subUnitId, maxRows, maxCols, selection, allRules, x14CfIds }
   }, [grid, version])
 
-  const { subUnitId, maxRows, maxCols, selection, allRules } = snapshot
+  const { subUnitId, maxRows, maxCols, selection, allRules, x14CfIds } = snapshot
   const visibleRules = useMemo(() => {
     if (scope === 'sheet' || !selection) return allRules
     return allRules.filter((rule) => rule.ranges.some((range) => rangesIntersect(range, selection)))
@@ -311,7 +315,7 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
   }
 
   const openEdit = (rule: IConditionFormattingRule) => {
-    if (!isRuleEditable(rule)) return
+    if (!isRuleEditable(rule, x14CfIds)) return
     setDraft(draftFromRule(rule))
     setView({ kind: 'edit', cfId: rule.cfId })
   }
@@ -421,7 +425,7 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
                 <ul className="m-sheets-cf-list" data-testid="sheets-cf-list">
                   {visibleRules.map((rule) => {
                     const fullIndex = allRules.findIndex((r) => r.cfId === rule.cfId)
-                    const editable = isRuleEditable(rule)
+                    const editable = isRuleEditable(rule, x14CfIds)
                     const meta = [
                       formatCfRanges(rule.ranges),
                       ...(rule.stopIfTrue ? [t('sheetsCfStopIfTrue')] : []),
