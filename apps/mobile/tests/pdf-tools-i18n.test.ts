@@ -81,7 +81,6 @@ const REUSED_PC_KEYS: readonly PcKey[] = [
   'remove',
   'errNoInput',
   'errNeedTwo',
-  'errNeedBackground',
   'rejectEncrypted',
   'rejectUnreadable',
   'rejectNotEncrypted',

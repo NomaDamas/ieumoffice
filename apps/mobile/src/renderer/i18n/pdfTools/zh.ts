@@ -73,7 +73,6 @@ export const zh = {
   pdfToolsRemove: pc.remove,
   pdfToolsErrNoInput: pc.errNoInput,
   pdfToolsErrNeedTwo: pc.errNeedTwo,
-  pdfToolsErrNeedBackground: pc.errNeedBackground,
   pdfToolsRejectEncrypted: pc.rejectEncrypted,
   pdfToolsRejectUnreadable: pc.rejectUnreadable,
   pdfToolsRejectNotEncrypted: pc.rejectNotEncrypted,
