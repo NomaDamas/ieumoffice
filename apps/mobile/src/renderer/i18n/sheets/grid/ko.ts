@@ -37,4 +37,9 @@ export const ko = {
   sheetsSheetNameTaken: '같은 이름의 시트가 이미 있습니다.',
   sheetsNameBox: '이름 상자',
   sheetsNameBoxDropdown: '이름 상자 목록',
+  sheetsValidationRefused: '이 값은 셀의 데이터 유효성 검사 규칙에 맞지 않습니다.',
+  sheetsValidationChecking: '셀의 데이터 유효성 검사를 확인하는 중…',
+  sheetsValidationStopWaiting: '그만',
+  sheetsValidationPendingEdit:
+    '셀의 데이터 유효성 검사를 아직 확인하는 중입니다. 확인이 끝난 뒤에 고치거나, 저장을 누른 뒤 [그만]을 누르세요.',
 } as const satisfies Record<keyof typeof zh, string>

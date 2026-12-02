@@ -77,6 +77,7 @@ import {
   pcReorderGate,
   pcUniverSyncJournal,
 } from './pcJournalModules'
+import { installUndoRestore } from './undoRestore'
 
 export interface EditJournalOptions {
   /** After each recorded edit, with the journal's size (`journalSize`). */
@@ -101,7 +102,11 @@ export function installEditJournal(
 ): () => void {
   const recorded = installJournalListener(runtime, lazyWorkbookRef, options)
   const gate = installEditGate(runtime, lazyWorkbookRef, options)
+  const undo = installUndoRestore(runtime, lazyWorkbookRef, (pending) =>
+    options.onRecorded?.(pending),
+  )
   return () => {
+    undo()
     recorded()
     gate()
   }

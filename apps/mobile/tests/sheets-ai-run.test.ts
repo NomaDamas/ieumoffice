@@ -120,6 +120,7 @@ function boot() {
     runtime,
     lazyWorkbookRef,
     edits: createEditHold(async () => true),
+    takeNotice: () => null,
   } as unknown as MobileGrid
   return { univer, runtime, state, lazyWorkbookRef, recorded, sheet, grid }
 }

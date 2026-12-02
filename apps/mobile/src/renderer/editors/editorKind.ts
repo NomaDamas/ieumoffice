@@ -135,6 +135,8 @@ export interface EditorHost {
   setNotice(text: string | null): void
   /** What Toast.tsx's showToast takes. */
   showToast(input: ToastRequest | string): void
+  /** Takes down the toast shown with this id, if it is still shown. */
+  dismissToast?(id: string): void
   /** Content changed (every keystroke, AI edit, undo): App restarts the 2 s recovery timer. */
   contentChanged(): void
   refreshHome(): Promise<void>

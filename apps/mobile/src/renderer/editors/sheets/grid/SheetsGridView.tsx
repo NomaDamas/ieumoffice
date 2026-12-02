@@ -22,6 +22,7 @@ import { applyFreeze } from './ViewMenuSheet'
 import { installFloatingReports } from './floatingReports'
 import { selectHeaderLine, type HeaderAxis } from './headerMenu'
 import { createMobileGrid, type MobileGrid } from './mobileGrid'
+import { showRuleWait } from './ruleWaitToast'
 import { toastUnlessStatus } from '../journal/statusLines'
 import '../sheets.css'
 import './grid.css'
@@ -81,6 +82,8 @@ export default function SheetsGridView({
           host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' }),
         // Gate refusals; a desktop status line that comes this way stays out of the toasts.
         onNotice: toastUnlessStatus((message) => host.showToast(message)),
+        // kept on the screen while the save waits, with the way out; gone when the wait ends
+        onRuleWait: (message, stop) => showRuleWait(host, message, stop),
         onHeaderLongPress: (axis, index, wasSelected) => {
           const live = access.grid
           if (!live) return

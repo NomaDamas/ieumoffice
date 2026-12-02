@@ -37,4 +37,9 @@ export const pt = {
   sheetsSheetNameTaken: 'Já existe uma planilha com este nome.',
   sheetsNameBox: 'Caixa de nome',
   sheetsNameBoxDropdown: 'Lista da caixa de nome',
+  sheetsValidationRefused: 'Este valor não atende à regra de validação de dados da célula.',
+  sheetsValidationChecking: 'Verificando a validação de dados da célula…',
+  sheetsValidationStopWaiting: 'Parar',
+  sheetsValidationPendingEdit:
+    'A validação de dados da célula ainda está sendo verificada. Edite novamente quando terminar, ou escolha Salvar e depois Parar.',
 } as const satisfies Record<keyof typeof zh, string>

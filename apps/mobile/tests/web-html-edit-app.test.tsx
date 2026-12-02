@@ -363,14 +363,15 @@ describe('deleting an element', () => {
     expect(await readSource(div)).toBe(expected)
   })
 
-  it('refuses the document body', async () => {
+  it('clears the selection when tapping the document body (V6 Q5)', async () => {
     const div = await openInApp()
     await click(q(div, 'editor-mode-toggle'))
     const doc = await loadFrame(div)
+    await press(doc, '#last')
+    expect(selectionBox(div)).not.toBeNull()
     await press(doc, 'body')
-    expect(selectionBox(div)?.getAttribute('data-sid')).toBe(doc.body.getAttribute('data-gx-sid'))
-    await click(toolbarButton(div, 'webHtmlDelete'))
-    expect(toastText()).toContain(ko('webHtmlCannotDelete'))
+    expect(selectionBox(div)).toBeNull()
+    expect(toolbarButton(div, 'webHtmlDelete')).toBeNull()
     expect(await readSource(div)).toBe(PAGE)
   })
 })
