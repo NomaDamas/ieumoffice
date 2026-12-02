@@ -326,7 +326,7 @@ export function createMobileSheetsAgent(
     }
     const state = lazyWorkbookRef.current
     if (!state) return { ok: false, reason: t('appNoWorkbookOpen') }
-    const validation = await validatePlan(plan, runtime)
+    const validation = await validatePlan(plan, runtime, state)
     if (validation.refusal) return { ok: false, reason: validation.refusal }
     const opCount =
       plan.cellChanges.length +
