@@ -5,6 +5,7 @@ import type { EditSnapshot } from '../../../../../../pdf/src/renderer/edit-state
 import type {
   AnnotDeleteInput,
   NoteEditInput,
+  RedactionInput,
   SavePdfRequest,
   StaticFormFillRecord,
 } from '../../../../../../pdf/src/shared/ipc'
@@ -118,8 +119,52 @@ export function assertAnnotationChoice(input: {
   }
 }
 
+/**
+ * Builds a redaction-only SavePdfRequest (PC App.tsx redaction payload): ordinary
+ * edit arrays are empty, saved staticFormFills are forwarded so save-pdf.ts drops
+ * intersecting cache records, and encrypted documents keep their original /Encrypt.
+ */
+export function buildRedactionSaveRequest(
+  redactions: readonly RedactionInput[],
+  model: Pick<PdfOpenedDocument, 'encrypted' | 'password'>,
+  extras: PdfRequestExtras = {},
+): SavePdfRequest {
+  return {
+    path: '',
+    markups: [],
+    annotDeletes: [],
+    noteEdits: [],
+    drawings: [],
+    textEdits: [],
+    textInserts: [],
+    imageEdits: [],
+    ...(extras.savedStaticFormFills !== undefined
+      ? { staticFormFills: [...extras.savedStaticFormFills] }
+      : {}),
+    stamps: [],
+    formValues: [],
+    formFields: [],
+    blankPages: [],
+    formWidgetEdits: [],
+    rotations: [],
+    deletedPages: [],
+    redactions: redactions.map((region) => ({
+      pageIndex: region.pageIndex,
+      rect: [region.rect[0], region.rect[1], region.rect[2], region.rect[3]],
+    })),
+    protectionDirty: false,
+    ...(model.encrypted ? { decryption: { userPassword: model.password ?? '' } } : {}),
+  }
+}
+
 /** The name a saved copy is offered under: always ending in .pdf. */
 export function pdfFileName(name: string): string {
   const trimmed = name.trim() || 'document'
   return /\.pdf$/i.test(trimmed) ? trimmed : `${trimmed.replace(/\.[^./\\]*$/, '')}.pdf`
+}
+
+/** Suggested name of a newly redacted copy: {stem}-redacted.pdf (matches PC pdf-main.ts). */
+export function redactedPdfFileName(name: string): string {
+  const stem = pdfFileName(name).replace(/\.pdf$/i, '')
+  return `${stem}-redacted.pdf`
 }

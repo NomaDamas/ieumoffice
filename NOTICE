@@ -279,6 +279,18 @@ CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
 ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
+Google ML Kit (IeumOffice Mobile for Android)
+
+The Android build of IeumOffice Mobile includes Google ML Kit Document Scanner
+(`com.google.android.gms:play-services-mlkit-document-scanner:16.0.0`) and
+Google ML Kit Text Recognition v2 Korean
+(`com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2`).
+These are proprietary Google SDK binaries distributed via Google Maven, not
+open-source software under the Apache License 2.0, and their use is governed by
+the Google APIs Terms of Service and Google ML Kit Terms & Privacy
+(https://developers.google.com/ml-kit/terms). They are not included in the
+desktop or iOS builds.
+
 Trademarks
 
 IeumOffice is not affiliated with, sponsored by or endorsed by Microsoft

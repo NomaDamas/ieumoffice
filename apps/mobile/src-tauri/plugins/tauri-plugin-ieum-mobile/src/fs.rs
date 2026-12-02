@@ -846,16 +846,16 @@ impl NativeFileBridge for HostFileBridge {
             .take()
             .unwrap_or_else(|| format!("host://saved/{suggested_name}"));
         guard.revoked_uris.remove(&uri);
-        guard.files.insert(
-            uri.clone(),
-            MockPickedDoc {
+        guard
+            .files
+            .entry(uri.clone())
+            .or_insert_with(|| MockPickedDoc {
                 uri: uri.clone(),
                 name: suggested_name.to_string(),
                 bytes: Vec::new(),
                 writable: true,
                 ephemeral: false,
-            },
-        );
+            });
         Ok(PickedFile {
             uri,
             name: suggested_name.to_string(),

@@ -50,6 +50,7 @@ import { ensureLoaded, PDF_TOOLS_ID, useHomePrefs } from '../home/prefsStore'
 import { useMobileLocale } from '../i18n'
 import { useBackLayer } from '../shell/backStack'
 import { useViewportLayout } from '../shell/useViewportLayout'
+import { ScanFlow } from '../tools/scan'
 import { HomeActGroupIcon, HomeActStarIcon } from './icons/home'
 import { DocTypeIcon, IconSettings, IeumAppIcon } from './MobileIcons'
 
@@ -134,6 +135,7 @@ export function HomeScreen({
   const pdfToolsReady = host !== undefined && link !== null && isEditorOn(PDF_TOOLS_ID)
   const [createOpen, setCreateOpen] = useState(false)
   const [flowStart, setFlowStart] = useState<PdfToolStart | null>(null)
+  const [scanOpen, setScanOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const activeFolderPath = useActiveFolderPath()
   const listPrefs = useHomeListPrefs()
@@ -495,6 +497,7 @@ export function HomeScreen({
         onCreate={onCreateNew}
         onOpenFile={onOpenFile}
         onOpenPdfTools={() => setFlowStart({ kind: 'menu' })}
+        onOpenScan={pdfToolsReady ? () => setScanOpen(true) : undefined}
         onAddFolder={client ? () => void addLinkedFolder() : undefined}
       />
 
@@ -506,6 +509,8 @@ export function HomeScreen({
           onClose={() => setFlowStart(null)}
         />
       )}
+
+      {scanOpen && host && <ScanFlow host={host} onClose={() => setScanOpen(false)} />}
     </div>
   )
 }

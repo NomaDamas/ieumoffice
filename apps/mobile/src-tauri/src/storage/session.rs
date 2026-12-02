@@ -18,6 +18,7 @@ pub enum MobileDocFormat {
     Epub,
     Pptx,
     Docx,
+    Xmind,
 }
 
 impl MobileDocFormat {
@@ -51,6 +52,8 @@ impl MobileDocFormat {
             Some(Self::Pptx)
         } else if lower.ends_with(".docx") {
             Some(Self::Docx)
+        } else if lower.ends_with(".xmind") {
+            Some(Self::Xmind)
         } else {
             None
         }
@@ -75,6 +78,7 @@ impl MobileDocFormat {
             Self::Epub => "epub",
             Self::Pptx => "pptx",
             Self::Docx => "docx",
+            Self::Xmind => "xmind",
         }
     }
 
@@ -95,6 +99,7 @@ impl MobileDocFormat {
             Self::Pptx => {
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation"
             }
+            Self::Xmind => "application/vnd.xmind.workbook",
         }
     }
 
