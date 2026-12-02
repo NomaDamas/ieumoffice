@@ -7,15 +7,6 @@
  * render mode 3) so searchable scanned PDFs match the PC OCR layer byte-for-byte
  * in structure and behavior.
  */
-import {
-  MARGIN_POINTS,
-  PAPER_POINTS,
-  composeRotationWithExif,
-  imagesToPdfFrom,
-  readImageInfo,
-  type ImageInfo,
-  type ImageRotation,
-} from '@genoffice/pdf-ops'
 import type { SavePdfRequest, TextInsertInput } from '../../../../../pdf/src/shared/ipc'
 import {
   buildOcrBakeInserts,
@@ -24,6 +15,16 @@ import {
 } from '../../../../../pdf/src/shared/ocr-bake'
 import type { PageGeom } from '../../../../../pdf/src/shared/page-geom'
 import { getPdfEngine } from '../../editors/pdf/engine'
+import {
+  buildScanImagePdf,
+  computeA4ImagePlacement,
+  readScanImageInfo,
+  zipScanResultBytes,
+  type ImageRotation,
+  type PageImagePlacement,
+} from '../engine/scanOps'
+
+export { computeA4ImagePlacement, type PageImagePlacement }
 
 export type ScanOutputFormat = 'pdf' | 'jpeg' | 'txt' | 'md'
 export type ScanRotation = ImageRotation
@@ -53,15 +54,6 @@ export type ScanBuildOutcome =
       readonly reason: 'cancelled' | 'no-text' | 'offline-ocr' | 'too-large' | 'failed'
     }
 
-export interface PageImagePlacement {
-  readonly pageW: number
-  readonly pageH: number
-  readonly boxX: number
-  readonly boxY: number
-  readonly boxW: number
-  readonly boxH: number
-}
-
 export interface ScanBuildOptions {
   readonly baseName: string
   readonly format: ScanOutputFormat
@@ -79,9 +71,6 @@ export interface ScanBuildOptions {
   readonly onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
   readonly signal?: AbortSignal
 }
-
-const SCAN_PAPER = PAPER_POINTS.A4
-const SCAN_MARGIN_PT = MARGIN_POINTS.none
 
 export function defaultScanBaseName(prefix: string, now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -131,32 +120,6 @@ export function rotateOcrLineClockwise(
     box,
     ...(line.confidence !== undefined ? { confidence: line.confidence } : {}),
   }
-}
-
-/**
- * Computes the exact A4 page size and centered image box that `@genoffice/pdf-ops`
- * `imagesToPdfFrom` produces for `paper: PAPER_POINTS.A4, marginPt: 0, orientation: 'auto'`.
- */
-export function computeA4ImagePlacement(
-  info: ImageInfo,
-  extraRotation: ScanRotation,
-): PageImagePlacement {
-  const effectiveOrientation = composeRotationWithExif(info.orientation, extraRotation)
-  const quarter = effectiveOrientation >= 5
-  const shownW = quarter ? info.height : info.width
-  const shownH = quarter ? info.width : info.height
-  const useLandscape = shownW > shownH
-  const pageW = useLandscape ? SCAN_PAPER.h : SCAN_PAPER.w
-  const pageH = useLandscape ? SCAN_PAPER.w : SCAN_PAPER.h
-  const margin = Math.max(0, Math.min(SCAN_MARGIN_PT, pageW / 4, pageH / 4))
-  const roomW = pageW - margin * 2
-  const roomH = pageH - margin * 2
-  const scale = Math.min(roomW / shownW, roomH / shownH)
-  const boxW = shownW * scale
-  const boxH = shownH * scale
-  const boxX = (pageW - boxW) / 2
-  const boxY = (pageH - boxH) / 2
-  return { pageW, pageH, boxX, boxY, boxW, boxH }
 }
 
 /** Maps a normalized image-space bottom-left box onto the A4 PDF page [0..1] box. */
@@ -307,24 +270,7 @@ export async function zipScanFiles(
   files: readonly ScanResultFile[],
   baseName: string,
 ): Promise<ScanResultFile> {
-  const { default: JSZip } = await import('jszip')
-  const zip = new JSZip()
-  const taken = new Set<string>()
-  for (const file of files) {
-    let candidate = file.name
-    for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
-      const dot = file.name.lastIndexOf('.')
-      candidate =
-        dot > 0 ? `${file.name.slice(0, dot)} (${n})${file.name.slice(dot)}` : `${file.name} (${n})`
-    }
-    taken.add(candidate.toLowerCase())
-    zip.file(candidate, file.bytes, { binary: true })
-  }
-  const bytes = await zip.generateAsync({
-    type: 'uint8array',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 },
-  })
+  const bytes = await zipScanResultBytes(files)
   return {
     name: `${sanitizeBaseName(baseName, 'Scan')}.zip`,
     mime: 'application/zip',
@@ -417,7 +363,7 @@ export async function buildScanOutput(options: ScanBuildOptions): Promise<ScanBu
       for (let i = 0; i < pages.length; i++) {
         if (checkCancelled()) return
         const bytes = await options.readPageBytes(pages[i]!)
-        const info = readImageInfo(bytes) ?? {
+        const info = readScanImageInfo(bytes) ?? {
           kind: 'jpg' as const,
           width: pages[i]!.width || 1240,
           height: pages[i]!.height || 1754,
@@ -429,12 +375,7 @@ export async function buildScanOutput(options: ScanBuildOptions): Promise<ScanBu
       }
     }
 
-    const imagePdf = await imagesToPdfFrom(streamImages(), {
-      paper: SCAN_PAPER,
-      marginPt: SCAN_MARGIN_PT,
-      orientation: 'auto',
-      rotations,
-    })
+    const imagePdf = await buildScanImagePdf(streamImages(), rotations)
 
     if (checkCancelled()) return { ok: false, reason: 'cancelled' }
 
