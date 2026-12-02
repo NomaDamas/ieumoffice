@@ -1,6 +1,6 @@
 # IeumOffice Privacy
 
-Last updated: November 28, 2026
+Last updated: December 2, 2026
 
 IeumOffice opens, edits and saves documents on your own PC. The project runs
 no server of its own: nothing is sent to IeumOffice or to its maintainers, and
@@ -618,9 +618,13 @@ IeumOffice Mobile opens, edits, and saves documents (`.hwp`, `.hwpx`, `.docx`,
 `.epub` and `.pptx` files locally on your phone or tablet. Built-in PDF tools (merge, split,
 extract pages, reverse, rotate, remove blank pages, images to PDF, text export,
 compress, encrypt, decrypt, repair, and remove annotations) also run entirely on
-the device. The mobile app has no accounts, no ads, no analytics, no telemetry,
-and no tracking, and sends nothing to IeumOffice or its maintainers, except a
-report of an AI answer that you choose to send (see the table below).
+the device. The mobile app has no accounts, no ads, and no IeumOffice-operated analytics or
+telemetry, and sends nothing to IeumOffice or its maintainers, except a report
+of an AI answer that you choose to send (see the table below). On **Android**,
+the built-in Document Scan feature uses Google ML Kit, which runs image scanning
+and text recognition on your device but sends SDK diagnostic and usage metrics
+directly to Google (see the table below). On **iOS**, Document Scan uses Apple's
+built-in VisionKit and Vision frameworks and sends nothing.
 
 - **File access.** The app accesses only the files and folders you explicitly
   select through the operating system picker (Android Storage Access Framework
@@ -647,6 +651,7 @@ report of an AI answer that you choose to send (see the table below).
 | You tap **Send feedback** under **Settings → Help**                                                                                                         | Nothing is sent by the app itself. The dialog shows the app version, OS version, and UI language, copies that block if you choose, and opens the feedback form in your system browser                                                                                                                        | **Google** (the survey form), in your browser under your own browser session                                                                                                                                                                                    |
 | You tap **Privacy policy** under **Settings → Help**                                                                                                        | Nothing is sent by the app itself. It opens the policy page in your system browser                                                                                                                                                                                                                           | **ieumoffice.com**, in your browser                                                                                                                                                                                                                             |
 | You tap **Print** or **Share as PDF** in any mobile editor                                                                                                  | A locally generated PDF copy of the document (current sheet for spreadsheets; current chapter for EPUB) handed to your device's operating system print service or share sheet. Password-protected and distribution documents are refused                                                                     | The printer, PDF save target, or app you choose in the Android or iOS system sheet                                                                                                                                                                              |
+| You use **Document Scan** (or on-device text recognition) on **Android**                                                                                    | Your scanned photos, PDFs, and recognized text stay on your device and are never uploaded. However, the **Google ML Kit** Android SDKs (`play-services-mlkit-document-scanner` and `play-services-mlkit-text-recognition-korean`) automatically send diagnostic and usage metrics: device information (manufacturer, model, OS version/build, ML hardware accelerators), app package name and version, a per-installation identifier used for thin-feature diagnostics, API configuration (such as image format and resolution), feature version, event types, input/output sizes, performance metrics, and error codes; and may contact Google Play services to download or update on-device models. ML Kit provides no switch to turn off these metrics | **Google** (Google ML Kit / Google Play services), encrypted in transit over HTTPS. Governed by Google's ML Kit Terms & Privacy (`developers.google.com/ml-kit/terms`). Not used on iOS                                                                        |
 
 Every network request goes directly from your device to the destination listed
 above, so that service sees your public IP address.
@@ -668,8 +673,10 @@ Nothing in this list is uploaded by the app.
   (`ai-results/`), and any API keys you entered (`secrets/`), encrypted with
   AES-256-GCM using a device master key stored in Android Keystore or iOS
   Keychain. API keys are never exposed to the WebView.
-- **Temporary working files, print staging, share copies, and thumbnail cache**
-  (`ieum-tmp/` and `shared/` in the app's cache directory): temporary print PDFs
+- **Temporary working files, scan sessions, print staging, share copies, and thumbnail cache**
+  (`ieum-tmp/` and `shared/` in the app's cache directory): temporary scanned
+  pages (`ieum-tmp/scan/<session>/`, removed immediately when you close Document
+  Scan and cleaned on launch), temporary print PDFs
   (`ieum-tmp/print/`, removed when the print job finishes and on launch),
   temporary PDF share copies (`shared/pdf-<id>/`, cleaned on error or via
   **Settings → Storage**), and local document preview thumbnails

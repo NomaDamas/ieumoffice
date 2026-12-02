@@ -470,7 +470,9 @@ folder, and the same numbers are written when the PC or the app runs short of
 memory. When the app itself stops an AI run that was editing a document, one
 line holds why, as fixed words and counts. To tell when the whole app went down, the running app also writes its
 memory numbers to `crash-heartbeat.json` every 30 seconds; no document text, file names or paths, and it is never sent
-anywhere. The full list is in [PRIVACY.md](PRIVACY.md).
+anywhere.
+
+Document Scan in the mobile app processes scanned photos and recognized text strictly on your device and never uploads them. On Android, Document Scan uses Google ML Kit, whose SDK sends diagnostic and usage metrics (device info, app version, per-installation diagnostic identifier, performance, API configuration, input/output sizes, and error codes) directly to Google with no opt-out switch. On iOS, Document Scan uses Apple's built-in frameworks and sends no metrics. The full list is in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing and reporting problems
 
