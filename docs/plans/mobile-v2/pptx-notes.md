@@ -94,12 +94,12 @@
   ```xml
   <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="zh-CN" dirty="0"/><a:t>Line 1</a:t></a:r></a:p><a:p><a:r><a:rPr lang="zh-CN" dirty="0"/><a:t>Line 2 edited</a:t></a:r></a:p></p:txBody>
   ```
-  → 원래 `lang="en-US"`와 `<a:endParaRPr lang="en-US" dirty="0"/>`가 사라지고 `lang="zh-CN"`으로 덮어씌워짐.
+- 결과: 원래 `lang="en-US"`와 `<a:endParaRPr lang="en-US" dirty="0"/>`가 사라지고 `lang="zh-CN"`으로 덮어씌워짐.
 - **고친 뒤 (PC·모바일 공통 결과)**:
   ```xml
   <p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>Line 1</a:t></a:r><a:endParaRPr lang="en-US" dirty="0"/></a:p><a:p><a:r><a:rPr lang="en-US" dirty="0"/><a:t>Line 2 edited</a:t></a:r><a:endParaRPr lang="en-US" dirty="0"/></a:p></p:txBody>
   ```
-  → `lang="en-US"`와 `<a:endParaRPr>` 유지.
+- 결과: `lang="en-US"`와 `<a:endParaRPr>` 유지.
 
 #### 견본 2 — 합성 서식 견본(`01-formatted-notes.pptx`): 글머리표 + 굵은 빨강 강조 + 속성 있는 `<a:p …>`
 
