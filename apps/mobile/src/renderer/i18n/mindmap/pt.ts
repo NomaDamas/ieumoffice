@@ -222,4 +222,5 @@ export const pt: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Opções da aba',
   mindmapPrevSheet: 'Aba anterior',
   mindmapNextSheet: 'Próxima aba',
+  mindmapFinishInputFirst: 'Conclua a digitação antes de tentar novamente.',
 }

@@ -222,4 +222,5 @@ export const ja: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'シート管理',
   mindmapPrevSheet: '前のシート',
   mindmapNextSheet: '次のシート',
+  mindmapFinishInputFirst: '文字入力を確定してからもう一度お試しください。',
 }

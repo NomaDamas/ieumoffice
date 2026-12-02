@@ -223,4 +223,5 @@ export const vi: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Tùy chọn trang',
   mindmapPrevSheet: 'Trang trước',
   mindmapNextSheet: 'Trang sau',
+  mindmapFinishInputFirst: 'Vui lòng hoàn tất nhập văn bản rồi thử lại.',
 }

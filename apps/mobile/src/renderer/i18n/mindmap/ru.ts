@@ -221,4 +221,5 @@ export const ru: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Действия с листом',
   mindmapPrevSheet: 'Предыдущий лист',
   mindmapNextSheet: 'Следующий лист',
+  mindmapFinishInputFirst: 'Завершите ввод текста и попробуйте снова.',
 }

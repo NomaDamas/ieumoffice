@@ -221,4 +221,5 @@ export const ms: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Pilihan helaian',
   mindmapPrevSheet: 'Helaian sebelumnya',
   mindmapNextSheet: 'Helaian seterusnya',
+  mindmapFinishInputFirst: 'Selesaikan menaip teks terlebih dahulu sebelum mencuba lagi.',
 }

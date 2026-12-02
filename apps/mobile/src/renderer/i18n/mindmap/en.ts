@@ -222,4 +222,5 @@ export const en: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Sheet options',
   mindmapPrevSheet: 'Previous sheet',
   mindmapNextSheet: 'Next sheet',
+  mindmapFinishInputFirst: 'Finish typing before trying again.',
 }

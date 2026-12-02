@@ -222,4 +222,5 @@ export const tr: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Sayfa seçenekleri',
   mindmapPrevSheet: 'Önceki sayfa',
   mindmapNextSheet: 'Sonraki sayfa',
+  mindmapFinishInputFirst: 'Tekrar denemeden önce metin girişini tamamlayın.',
 }

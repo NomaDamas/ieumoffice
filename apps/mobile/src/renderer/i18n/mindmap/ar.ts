@@ -218,4 +218,5 @@ export const ar: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'خيارات الورقة',
   mindmapPrevSheet: 'الورقة السابقة',
   mindmapNextSheet: 'الورقة التالية',
+  mindmapFinishInputFirst: 'أنهِ إدخال النص أولاً ثم حاول مرة أخرى.',
 }

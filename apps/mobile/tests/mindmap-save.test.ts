@@ -546,7 +546,7 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       doc.dispose()
     }
 
-    // 4. Composing (settleForWrite false): returns false and informs user.
+    // 4. Composing (settleForWrite false): returns false and informs user to finish typing first.
     {
       const opened = await openXmind(original)
       if (opened.status !== 'ok') throw new Error('open failed')
@@ -563,7 +563,7 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       await expect(doc.save(docState(session), false)).resolves.toBe(false)
       expect(host.showToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: translateMobile('ko', 'saveStateFailed'),
+          message: translateMobile('ko', 'mindmapFinishInputFirst'),
           tone: 'error',
         }),
       )
@@ -614,9 +614,36 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       )
       doc.dispose()
     }
+    // Composing (settleForWrite false): stops sharing without invoking native share and informs user.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original)
+      const shareSpy = vi.spyOn(client, 'shareFile')
+      const invokeSpy = vi.spyOn(client.transport, 'invoke')
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: makeSession(),
+        recovered: false,
+      })
+      vi.spyOn(doc, 'settleForWrite').mockResolvedValue(false)
+      await expect(doc.shareOriginal()).resolves.toBeUndefined()
+      expect(shareSpy).not.toHaveBeenCalled()
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'mindmapFinishInputFirst'),
+          tone: 'error',
+        }),
+      )
+      await expect(doc.exportArtifact('md', 'share')).resolves.toBeUndefined()
+      expect(invokeSpy).not.toHaveBeenCalled()
+      doc.dispose()
+    }
   })
 
-  it('commits open non-composing title edit before writing recovery copy, and skips while composing', async () => {
+  it('keeps the title input box open on timer recovery copies while including the draft text, and commits on visibility hidden', async () => {
     const original = await makeRichXmindBytes()
     const opened = await openXmind(original)
     if (opened.status !== 'ok') throw new Error('open failed')
@@ -652,15 +679,23 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     })
     doc.registerController(key, mapCtrl)
 
+    const setVisibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => state,
+      })
+    }
+
     try {
+      setVisibility('visible')
       const topicEl = mapCtrl.mind.findEle('topic-a')
       mapCtrl.mind.selectNode(topicEl)
       mapCtrl.beginEdit()
       const inputBox = mapCtrl.mind.nodes.querySelector<HTMLElement>('#input-box')!
       expect(inputBox).not.toBeNull()
-      inputBox.textContent = 'Recovered Title'
+      inputBox.textContent = 'Draft In Progress'
 
-      // While composing: skip without committing.
+      // 1. While composing: skip without committing or closing the input box.
       mapCtrl.mind.container.dispatchEvent(new Event('compositionstart', { bubbles: true }))
       expect(mapCtrl.composing).toBe(true)
       await doc.writeRecovery({
@@ -673,8 +708,10 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       })
       expect(recoveryWrites).toHaveLength(0)
       expect(mapCtrl.editingText).toBe(true)
+      expect(mapCtrl.mind.nodes.querySelector('#input-box')).toBe(inputBox)
 
-      // Composition ended, still editing text: writeRecovery commits title and writes recovery copy.
+      // 2. Timer recovery while visible (not composing): MUST NOT close #input-box or mutate live
+      //    session, and MUST include the draft text in the written recovery copy.
       mapCtrl.mind.container.dispatchEvent(new Event('compositionend', { bubbles: true }))
       expect(mapCtrl.composing).toBe(false)
       expect(mapCtrl.editingText).toBe(true)
@@ -686,15 +723,44 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
         distribution: false,
         trackingDropped: false,
       })
+      expect(mapCtrl.editingText).toBe(true)
+      expect(mapCtrl.mind.nodes.querySelector('#input-box')).toBe(inputBox)
+      // Live document session remains untouched until explicit commit/blur.
+      expect(pcSession.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe('Alpha')
       expect(recoveryWrites).toHaveLength(1)
-      const check = await openXmind(recoveryWrites[0]!)
-      expect(check.status).toBe('ok')
-      if (check.status === 'ok') {
-        expect(check.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe(
-          'Recovered Title',
+      const draftCheck = await openXmind(recoveryWrites[0]!)
+      expect(draftCheck.status).toBe('ok')
+      if (draftCheck.status === 'ok') {
+        expect(draftCheck.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe(
+          'Draft In Progress',
+        )
+      }
+
+      // 3. Backgrounding (visibilityState === 'hidden'): commits the open edit and writes recovery copy.
+      inputBox.textContent = 'Committed On Hide'
+      setVisibility('hidden')
+      await doc.writeRecovery({
+        session,
+        dirty: true,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      })
+      expect(mapCtrl.editingText).toBe(false)
+      expect(pcSession.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe(
+        'Committed On Hide',
+      )
+      expect(recoveryWrites).toHaveLength(2)
+      const hiddenCheck = await openXmind(recoveryWrites[1]!)
+      expect(hiddenCheck.status).toBe('ok')
+      if (hiddenCheck.status === 'ok') {
+        expect(hiddenCheck.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe(
+          'Committed On Hide',
         )
       }
     } finally {
+      setVisibility('visible')
       doc.dispose()
       el.remove()
     }

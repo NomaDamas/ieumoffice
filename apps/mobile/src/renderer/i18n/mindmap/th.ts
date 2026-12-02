@@ -219,4 +219,5 @@ export const th: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'จัดการแผ่นงาน',
   mindmapPrevSheet: 'แผ่นงานก่อนหน้า',
   mindmapNextSheet: 'แผ่นงานถัดไป',
+  mindmapFinishInputFirst: 'กรุณาพิมพ์ข้อความให้เสร็จก่อนแล้วลองอีกครั้ง',
 }

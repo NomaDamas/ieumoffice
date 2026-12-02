@@ -30,8 +30,11 @@ const PX_TO_PT = 72 / 96
 export const PDF_DPI_SCALE = 300 / 96
 
 /** Raster scale for embedding a sheet into landscape A4 PDF (~300 dpi), capped by PC `pictureScale`. */
-export function pdfRenderScale(width: number, height: number): number {
-  const fit = pageFit(width, height)
+export function pdfRenderScale(
+  width: number,
+  height: number,
+  fit: { readonly scale: number } = pageFit(width, height),
+): number {
   return pictureScale(width, height, fit.scale * PDF_DPI_SCALE)
 }
 
@@ -83,7 +86,7 @@ export async function buildPdfFromSnapshot(
   pngBytes?: Uint8Array,
 ): Promise<Uint8Array> {
   const fit = pageFit(snapshot.width, snapshot.height)
-  const scale = pictureScale(snapshot.width, snapshot.height, fit.scale * PDF_DPI_SCALE)
+  const scale = pdfRenderScale(snapshot.width, snapshot.height, fit)
   const png = pngBytes ?? (await snapshotPng(snapshot, scale))
   const pdf = await PDFDocument.create()
   const page = pdf.addPage([LANDSCAPE_A4_WIDTH_PT, LANDSCAPE_A4_HEIGHT_PT])

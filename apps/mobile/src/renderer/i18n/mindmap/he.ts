@@ -219,4 +219,5 @@ export const he: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'אפשרויות גיליון',
   mindmapPrevSheet: 'גיליון קודם',
   mindmapNextSheet: 'גיליון הבא',
+  mindmapFinishInputFirst: 'יש לסיים את הקלדת הטקסט לפני הניסיון הבא.',
 }

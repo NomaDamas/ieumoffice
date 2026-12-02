@@ -226,4 +226,5 @@ export const de: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Blattoptionen',
   mindmapPrevSheet: 'Vorheriges Blatt',
   mindmapNextSheet: 'Nächstes Blatt',
+  mindmapFinishInputFirst: 'Bitte beenden Sie zuerst die Texteingabe und versuchen Sie es erneut.',
 }

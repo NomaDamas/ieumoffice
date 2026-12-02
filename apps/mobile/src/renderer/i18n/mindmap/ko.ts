@@ -219,4 +219,5 @@ export const ko: Record<keyof typeof zh, string> = {
   mindmapSheetActions: '시트 관리',
   mindmapPrevSheet: '이전 시트',
   mindmapNextSheet: '다음 시트',
+  mindmapFinishInputFirst: '글자 입력을 마친 뒤 다시 시도해 주세요.',
 }

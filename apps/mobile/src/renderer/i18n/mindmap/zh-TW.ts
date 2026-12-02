@@ -217,4 +217,5 @@ export const zhTW: Record<keyof typeof zh, string> = {
   mindmapSheetActions: '管理工作表',
   mindmapPrevSheet: '上一張工作表',
   mindmapNextSheet: '下一張工作表',
+  mindmapFinishInputFirst: '請先完成文字輸入後再試。',
 }

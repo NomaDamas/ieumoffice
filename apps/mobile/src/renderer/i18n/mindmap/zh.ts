@@ -215,4 +215,5 @@ export const zh = {
   mindmapSheetActions: '管理工作表',
   mindmapPrevSheet: '上一张工作表',
   mindmapNextSheet: '下一张工作表',
+  mindmapFinishInputFirst: '请先完成文字输入后再试。',
 } as const

@@ -225,4 +225,5 @@ export const it: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Opzioni foglio',
   mindmapPrevSheet: 'Foglio precedente',
   mindmapNextSheet: 'Foglio successivo',
+  mindmapFinishInputFirst: 'Completa l’inserimento del testo prima di riprovare.',
 }

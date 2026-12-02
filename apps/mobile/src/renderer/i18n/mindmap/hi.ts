@@ -221,4 +221,5 @@ export const hi: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'शीट विकल्प',
   mindmapPrevSheet: 'पिछली शीट',
   mindmapNextSheet: 'अगली शीट',
+  mindmapFinishInputFirst: 'कृपया पहले टेक्स्ट लिखना पूरा करें और फिर प्रयास करें।',
 }

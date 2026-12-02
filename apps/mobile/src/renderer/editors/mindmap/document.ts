@@ -5,6 +5,13 @@
  * Reuses PC's `DocumentSession` directly so untouched saves and undone edits write back the exact
  * original archive bytes, and recovery copies never mutate the baseline or dirty state.
  */
+import {
+  openXmind,
+  reconcileSheet,
+  sheetToView,
+  type ViewSummary,
+  type ViewTopic,
+} from '@genoffice/xmind-engine'
 import type { ActiveDocState } from '@genoffice/mobile-bridge/session-state'
 import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import {
@@ -56,6 +63,102 @@ export interface MindmapDocumentOptions {
   readonly notices: OpenNotices
   readonly mobileSession: MobileDocSession
   readonly recovered: boolean
+}
+
+type DraftEdit =
+  | { readonly kind: 'topic'; readonly id: string; readonly text: string }
+  | { readonly kind: 'summary'; readonly id: string; readonly text: string }
+  | { readonly kind: 'relationship'; readonly id: string; readonly text: string }
+  | { readonly kind: 'boundary'; readonly id: string; readonly text: string }
+
+/** Reads the in-progress text from an open `#input-box` without closing or mutating it. */
+function readDraftEdit(controller: MapController): DraftEdit | null {
+  const box = controller.mind.nodes.querySelector<HTMLElement>('#input-box')
+  if (!box) return null
+  const raw = box.innerText ?? box.textContent ?? ''
+  if (box.dataset.type === 'boundary') {
+    const id = controller.selectedBoundaryId
+    if (!id) return null
+    return { kind: 'boundary', id, text: raw.replace(/\s*[\r\n]+\s*/g, ' ').trim() }
+  }
+  const text = raw.trim()
+  if (text === '') return null
+  const sel = controller.selection()
+  if (box.classList.contains('svg-label')) {
+    if (sel.kind === 'summary') return { kind: 'summary', id: sel.id, text }
+    if (sel.kind === 'relationship') return { kind: 'relationship', id: sel.id, text }
+    return null
+  }
+  const topicId =
+    controller.mind.currentNode?.nodeObj.id ?? (sel.kind === 'topics' ? sel.ids[0] : null)
+  return topicId ? { kind: 'topic', id: topicId, text } : null
+}
+
+function findViewTopic(topic: ViewTopic, id: string): ViewTopic | null {
+  if (topic.id === id) return topic
+  for (const child of topic.children) {
+    const hit = findViewTopic(child, id)
+    if (hit) return hit
+  }
+  return null
+}
+
+function findViewSummary(topic: ViewTopic, id: string): ViewSummary | null {
+  for (const summary of topic.summaries) {
+    if (summary.topicId === id || summary.id === id) return summary
+  }
+  for (const child of topic.children) {
+    const hit = findViewSummary(child, id)
+    if (hit) return hit
+  }
+  return null
+}
+
+/**
+ * Patches a recovery snapshot with an uncommitted edit-box draft in an isolated shadow document
+ * so the live session, baseline bytes, and open input box stay untouched.
+ */
+async function applyDraftToRecoveryBytes(
+  baseBytes: Uint8Array,
+  sheetIndex: number,
+  draft: DraftEdit,
+): Promise<Uint8Array> {
+  const shadow = await openXmind(baseBytes)
+  if (shadow.status !== 'ok') return baseBytes
+  const sheet = shadow.document.sheets[sheetIndex]
+  if (!sheet) return baseBytes
+  const view = sheetToView(sheet, sheetIndex)
+  let changed = false
+  if (draft.kind === 'topic') {
+    const target = findViewTopic(view.root, draft.id)
+    if (target && target.title !== draft.text) {
+      target.title = draft.text
+      target.titleRuns = null
+      changed = true
+    }
+  } else if (draft.kind === 'summary') {
+    const target = findViewSummary(view.root, draft.id)
+    if (target && target.title !== draft.text) {
+      target.title = draft.text
+      changed = true
+    }
+  } else if (draft.kind === 'relationship') {
+    const target = view.relationships.find((r) => r.id === draft.id)
+    if (target && target.title !== draft.text) {
+      target.title = draft.text
+      changed = true
+    }
+  } else if (draft.kind === 'boundary') {
+    const target = view.boundaries?.find((b) => b.id === draft.id)
+    if (target && target.title !== draft.text) {
+      target.title = draft.text
+      changed = true
+    }
+  }
+  if (!changed) return baseBytes
+  const result = reconcileSheet(shadow.document, sheetIndex, view)
+  if (!result.ok || !result.changed) return baseBytes
+  return shadow.document.save()
 }
 
 export class MindmapDocumentController {
@@ -196,6 +299,15 @@ export class MindmapDocumentController {
     return true
   }
 
+  async #requireSettledForWrite(): Promise<boolean> {
+    if (await this.settleForWrite()) return true
+    this.host.showToast({
+      message: this.host.translate('mindmapFinishInputFirst'),
+      tone: 'error',
+    })
+    return false
+  }
+
   #trackWrite<T>(promise: Promise<T>): Promise<T> {
     this.#inflightWrites.add(promise)
     const cleanup = () => {
@@ -207,13 +319,7 @@ export class MindmapDocumentController {
 
   async save(doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean> {
     if (this.#disposed) return false
-    if (!(await this.settleForWrite())) {
-      this.host.showToast({
-        message: this.host.translate('saveStateFailed'),
-        tone: 'error',
-      })
-      return false
-    }
+    if (!(await this.#requireSettledForWrite())) return false
 
     const task = (async (): Promise<boolean> => {
       try {
@@ -293,11 +399,29 @@ export class MindmapDocumentController {
     if (this.#disposed || this.#recoveryDropped) return
     const active = this.getActiveController()
     if (active?.composing) return
-    if (active?.editingText) active.commitEdit()
-    for (const c of this.#controllers.values()) c.flush()
+    const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+    let draft: DraftEdit | null = null
+    let draftSheetIndex = -1
+    if (active?.editingText) {
+      if (hidden) {
+        active.commitEdit()
+      } else {
+        // Timer-triggered recovery while visible must never close the edit box or drop the
+        // keyboard; capture the live draft text into an isolated shadow copy instead.
+        draft = readDraftEdit(active)
+        draftSheetIndex = this.session.indexOf(this.#state.activeSheetKey)
+      }
+    }
+    for (const c of this.#controllers.values()) {
+      if (!c.editingText) c.flush()
+    }
 
     const task = (async () => {
-      const bytes = await this.session.recoveryBytes()
+      const baseBytes = await this.session.recoveryBytes()
+      const bytes =
+        draft && draftSheetIndex >= 0
+          ? await applyDraftToRecoveryBytes(baseBytes, draftSheetIndex, draft)
+          : baseBytes
       if (this.#disposed || this.#recoveryDropped) return
       await this.host.client.recoveryWrite({
         docKey: doc.session.docKey,
@@ -326,7 +450,7 @@ export class MindmapDocumentController {
 
   async exportPdf(doc: ActiveDocState): Promise<EditorPdfExportResult | null> {
     if (this.#disposed) return null
-    await this.settleForWrite()
+    if (!(await this.#requireSettledForWrite())) return null
     const active = this.getActiveController()
     if (!active) return null
     const snapshot = await captureSheetSnapshot(this.session, active)
@@ -341,8 +465,8 @@ export class MindmapDocumentController {
 
   async shareOriginal(): Promise<void> {
     if (this.#disposed) return
+    if (!(await this.#requireSettledForWrite())) return
     try {
-      await this.settleForWrite()
       const bytes = await this.session.recoveryBytes()
       const suggestedName = this.#mobileSession.name.toLowerCase().endsWith('.xmind')
         ? this.#mobileSession.name
@@ -367,7 +491,7 @@ export class MindmapDocumentController {
     action: 'save' | 'share',
   ): Promise<void> {
     if (this.#disposed || this.#state.exporting) return
-    await this.settleForWrite()
+    if (!(await this.#requireSettledForWrite())) return
     this.#setState({ exporting: true })
     try {
       const base = exportBaseName(this.#mobileSession.name)

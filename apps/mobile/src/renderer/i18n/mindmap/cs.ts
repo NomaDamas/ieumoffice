@@ -220,4 +220,5 @@ export const cs: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Možnosti listu',
   mindmapPrevSheet: 'Předchozí list',
   mindmapNextSheet: 'Další list',
+  mindmapFinishInputFirst: 'Nejprve dokončete zadávání textu a zkuste to znovu.',
 }

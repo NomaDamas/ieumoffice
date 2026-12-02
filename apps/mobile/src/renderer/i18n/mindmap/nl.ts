@@ -224,4 +224,5 @@ export const nl: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Bladopties',
   mindmapPrevSheet: 'Vorig blad',
   mindmapNextSheet: 'Volgend blad',
+  mindmapFinishInputFirst: 'Rond eerst de tekstinvoer af en probeer het opnieuw.',
 }

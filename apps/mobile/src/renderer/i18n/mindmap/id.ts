@@ -222,4 +222,5 @@ export const id: Record<keyof typeof zh, string> = {
   mindmapSheetActions: 'Kelola lembar',
   mindmapPrevSheet: 'Lembar sebelumnya',
   mindmapNextSheet: 'Lembar berikutnya',
+  mindmapFinishInputFirst: 'Selesaikan pengetikan teks terlebih dahulu lalu coba lagi.',
 }
