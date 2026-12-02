@@ -26,6 +26,7 @@ import { UniverSheetsFormulaPlugin } from '@univerjs/sheets-formula'
 import { UniverSheetsFormulaUIPlugin } from '@univerjs/sheets-formula-ui'
 import { UniverSheetsNotePlugin } from '@univerjs/sheets-note'
 import { UniverSheetsNumfmtPlugin } from '@univerjs/sheets-numfmt'
+import { UniverSheetsNumfmtUIPlugin } from '@univerjs/sheets-numfmt-ui'
 import { UniverSheetsSortPlugin } from '@univerjs/sheets-sort'
 import { FormulaBar, UniverSheetsMobileUIPlugin } from '@univerjs/sheets-ui'
 import { BuiltInUIPart, IUIPartsService, UniverMobileUIPlugin } from '@univerjs/ui'
@@ -68,6 +69,7 @@ export const MOBILE_UNIVER_PLUGINS = [
   'UniverSheetsPlugin',
   'UniverSheetsMobileUIPlugin',
   'UniverSheetsNumfmtPlugin',
+  'UniverSheetsNumfmtUIPlugin (desktop: what a typed text becomes)',
   'UniverSheetsFormulaPlugin',
   'UniverSheetsFormulaUIPlugin (desktop: the cell editor component)',
   'UniverSheetsFilterPlugin',
@@ -127,7 +129,12 @@ export function createMobileUniver(options: MobileUniverOptions): UniverRuntime 
       // OOXML resolves style defaults as cell over row over column (as on the desktop).
       [UniverSheetsPlugin, { isRowStylePrecedeColumnStyle: true }],
       [UniverSheetsMobileUIPlugin, { formulaBar: true, footer: false }],
-      UniverSheetsNumfmtPlugin,
+      // The desktop's "number stored as text" popup opens on a hover, on a phone on every tap.
+      [UniverSheetsNumfmtPlugin, { disableTextFormatAlert: true }],
+      // Desktop plugin: it turns the typed text into a number, date or time and its format (and
+      // shows the number, not its format, in the editor). Without it the sheet shows a number
+      // but the edit, and so the saved file, keeps the text.
+      UniverSheetsNumfmtUIPlugin,
       UniverSheetsFormulaPlugin,
       // Desktop plugin: Univer's cell editor (EditorContainer) draws the
       // formula editor component this plugin registers; the mobile sheets UI

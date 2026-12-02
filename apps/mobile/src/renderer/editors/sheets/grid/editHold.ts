@@ -15,13 +15,20 @@ export interface EditHold {
   hold(): Promise<(() => void) | null>
 }
 
-export function createEditHold(commitOpenCell: () => Promise<boolean>): EditHold {
+export function createEditHold(
+  commitOpenCell: () => Promise<boolean>,
+  /** Edits wait for this too (a data-validation rule's answer, validationStop.ts). */
+  idle: () => Promise<unknown> = async () => undefined,
+): EditHold {
   let held: Promise<void> | null = null
   const running = new Set<Promise<unknown>>()
   return {
     held: () => held !== null,
     async run(edits) {
-      while (held) await held
+      do {
+        while (held) await held
+        await idle()
+      } while (held)
       const work = edits()
       running.add(work)
       try {

@@ -37,4 +37,9 @@ export const th = {
   sheetsSheetNameTaken: 'มีแผ่นงานชื่อนี้อยู่แล้ว',
   sheetsNameBox: 'กล่องชื่อ',
   sheetsNameBoxDropdown: 'รายการกล่องชื่อ',
+  sheetsValidationRefused: 'ค่านี้ไม่ตรงตามกฎการตรวจสอบข้อมูลของเซลล์',
+  sheetsValidationChecking: 'กำลังตรวจสอบข้อมูลของเซลล์…',
+  sheetsValidationStopWaiting: 'หยุด',
+  sheetsValidationPendingEdit:
+    'ยังตรวจสอบข้อมูลของเซลล์อยู่ แก้ไขอีกครั้งเมื่อตรวจเสร็จ หรือเลือกบันทึกแล้วแตะหยุด',
 } as const satisfies Record<keyof typeof zh, string>
