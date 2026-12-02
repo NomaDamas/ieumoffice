@@ -24,8 +24,12 @@ export interface SlideGestureOptions {
    * third back, the rest on — the show)
    */
   readonly tapZones: 'edges' | 'anywhere'
+  /** The screen language runs from the right: left and right swap. */
+  readonly rtl: boolean
   readonly onNext: () => void
   readonly onPrev: () => void
+  /** Two fingers are zooming / no longer are. */
+  readonly onZooming?: (on: boolean) => void
   /** Size of the slide on screen, to keep a pan inside it */
   readonly slideWidth: number
   readonly slideHeight: number
@@ -50,6 +54,13 @@ interface Point {
 
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
 
+/** What a left or right arrow key does to the slides; 0 for another key. */
+export function arrowKeyStep(key: string, rtl: boolean): 1 | -1 | 0 {
+  if (key === 'ArrowRight') return rtl ? -1 : 1
+  if (key === 'ArrowLeft') return rtl ? 1 : -1
+  return 0
+}
+
 /**
  * Swipe and tap to turn slides; pinch to zoom, and while zoomed a one-finger drag pans
  * instead of turning. Back at 1× swipes turn again.
@@ -66,6 +77,18 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
   const gesture = useRef<{ start: Point; moved: boolean; multi: boolean } | null>(null)
   const pinch = useRef<{ dist: number; zoom: number } | null>(null)
   const pan = useRef<{ from: Point; x: number; y: number } | null>(null)
+
+  const setPinch = (next: { dist: number; zoom: number } | null) => {
+    if (!!next !== !!pinch.current) optionsRef.current.onZooming?.(next !== null)
+    pinch.current = next
+  }
+  useEffect(
+    () => () => {
+      if (pinch.current) optionsRef.current.onZooming?.(false)
+      pinch.current = null
+    },
+    [],
+  )
 
   useEffect(() => {
     setView(UNZOOMED)
@@ -94,27 +117,29 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     const left = [...pointers.current.values()]
     if (left.length === 1) {
       // a pinch ended with one finger still down: that finger pans from here
-      pinch.current = null
+      setPinch(null)
       startPan(left[0]!)
       return
     }
     if (left.length > 0) return
     const g = gesture.current
     gesture.current = null
-    pinch.current = null
+    setPinch(null)
     pan.current = null
     if (!g || cancelled || g.multi || viewRef.current.zoom > ZOOM_SNAP) return
-    const { onNext, onPrev, tapZones } = optionsRef.current
+    const { onNext, onPrev, tapZones, rtl } = optionsRef.current
     const dx = e.clientX - g.start.x
     const dy = e.clientY - g.start.y
     if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
-      if (dx < 0) onNext()
+      if (dx < 0 !== rtl) onNext()
       else onPrev()
       return
     }
     if (g.moved) return
     const rect = e.currentTarget.getBoundingClientRect()
-    const rel = rect.width > 0 ? (g.start.x - rect.left) / rect.width : 0.5
+    const fromLeft = rect.width > 0 ? (g.start.x - rect.left) / rect.width : 0.5
+    // from the side the slides start on
+    const rel = rtl ? 1 - fromLeft : fromLeft
     if (tapZones === 'anywhere') {
       if (rel < 1 / 3) onPrev()
       else onNext()
@@ -137,7 +162,7 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
         if (gesture.current) gesture.current.multi = true
         if (pointers.current.size === 2 && optionsRef.current.zoomable) {
           const [a, b] = [...pointers.current.values()]
-          pinch.current = { dist: Math.max(1, distance(a!, b!)), zoom: viewRef.current.zoom }
+          setPinch({ dist: Math.max(1, distance(a!, b!)), zoom: viewRef.current.zoom })
           pan.current = null
         }
       },

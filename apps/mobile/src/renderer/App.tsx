@@ -28,14 +28,18 @@ import { ToastHost, useToast } from './components/Toast'
 import { UnsavedModal } from './components/UnsavedModal'
 import type { EditorDocument, EditorHost, EditorKind } from './editors/editorKind'
 import { findEditorKind, openableExtensions } from './editors/registry'
+import { homeActErrorKeyOf } from './home/actions'
 import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
 import { receiveIncomingDocument } from './home/incoming'
 import { MobileLocaleProvider, translateMobile } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
-import { SettingsScreen } from './settings/SettingsScreen'
+import { SettingsContent, SettingsScreen } from './settings/SettingsScreen'
+import { documentClient, type DocumentLease } from './documentClient'
+import { orderRecovery } from './recoveryOrder'
 import { BackStackProvider } from './shell/backStack'
+import { EditorLayer } from './shell/EditorLayer'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
 import { documentOpenErrorKey } from './editors/docx/read/errors'
@@ -46,6 +50,24 @@ function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
   return dirty ? 'dirty' : 'saved'
 }
 
+/** How long the end of a save is waited for after its file was written. */
+export const SAVE_RESULT_MS = 2000
+/**
+ * How long leaving a document waits for its Save As. The system's file picker may never answer: on
+ * iOS one that cannot be presented says nothing, on Android one that another request came after.
+ */
+export const SAVE_AS_WAIT_MS = 10_000
+
+/** Whether `work` ended within `ms`. */
+const endsWithin = (work: Promise<unknown>, ms: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms)
+    const done = () => {
+      clearTimeout(timer)
+      resolve(true)
+    }
+    work.then(done, done)
+  })
 const RECOVERY_IDLE_MS = 2000
 const RECOVERY_PERIODIC_MS = 30000
 
@@ -56,6 +78,7 @@ interface OpenedDocument {
   readonly kind: EditorKind
   readonly doc: EditorDocument
   readonly seq: number
+  readonly lease: DocumentLease
 }
 
 export interface MobileAppProps {
@@ -63,8 +86,12 @@ export interface MobileAppProps {
 }
 
 export function MobileApp({ client: injectedClient }: MobileAppProps) {
-  const client = useMemo(
-    () => injectedClient ?? createMobileClient(createTauriMobileTransport()),
+  const {
+    client,
+    copy: copyForRecovery,
+    know: knowSession,
+  } = useMemo(
+    () => orderRecovery(injectedClient ?? createMobileClient(createTauriMobileTransport())),
     [injectedClient],
   )
   // Publishes data-window and --m-kb on <html> for every screen, not only the editor.
@@ -73,6 +100,10 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   windowClassRef.current = viewport.windowClass
 
   const [screen, setScreen] = useState<ScreenView>('home')
+  // The home's [Settings] tab. 'settings' of ScreenView is the Back screen over an open document.
+  const [settingsTabOpen, setSettingsTabOpen] = useState(false)
+  // The open document was restored in the settings tab: closing it goes back there, once.
+  const returnToSettingsTabRef = useRef(false)
   const [prefs, setPrefs] = useState<MobileAppPrefs>(() => ({
     ...DEFAULT_PREFS,
     lang: detectSystemLang(),
@@ -87,11 +118,14 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const [openedDoc, setOpenedDoc] = useState<OpenedDocument | null>(null)
   const openedDocRef = useRef<OpenedDocument | null>(null)
   const openSeqRef = useRef(0)
+  /** The opening whose [Done] is saving. */
+  const doneRef = useRef<number | null>(null)
   // Bumped on every content change the document reports: restarts the recovery idle timer.
   const [contentVersion, setContentVersion] = useState(0)
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
   const { toast, showToast, dismissToast } = useToast()
-  const [saving, setSaving] = useState(false)
+  /** The opening whose save is under way. */
+  const [savingSeq, setSavingSeq] = useState<number | null>(null)
   const saveAsNoticeFor = useRef<number | null>(null)
 
   const [unsavedPromptDoc, setUnsavedPromptDoc] = useState<string | null>(null)
@@ -182,22 +216,43 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     resolver?.(choice)
   }, [])
 
+  const savesRef = useRef(new Set<Promise<unknown>>())
+  const savesAsRef = useRef(new Set<Promise<unknown>>())
+  /** Of those, what was waited for in vain. */
+  const gaveUpRef = useRef(new WeakSet<Promise<unknown>>())
+  const writeRecoveryRef = useRef<() => Promise<void>>(async () => {})
   const saveDocumentInternal = useCallback(
     async (doc: ActiveDocState, forceSaveAs = false): Promise<boolean> => {
       // a kind without saving does not save
-      return (await openedDocRef.current?.doc.save?.(doc, forceSaveAs)) ?? false
+      const opening = openSeqRef.current
+      const run = openedDocRef.current?.doc.save?.(doc, forceSaveAs)
+      if (!run) return false
+      savesRef.current.add(run)
+      let saved: boolean
+      try {
+        saved = await run
+      } finally {
+        savesRef.current.delete(run)
+      }
+      const now = sessionControllerRef.current?.getActive()
+      // a copy begun while the save was ending would stay behind a document that has it all
+      if (saved && openSeqRef.current === opening && now && !now.dirty) {
+        void client.recoveryDiscard(doc.session.docKey).catch(() => {})
+      }
+      return saved
     },
-    [],
+    [client],
   )
 
   /** Saves the active document and keeps the app bar's save state in step. */
   const runSave = useCallback(
     async (doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean> => {
-      setSaving(true)
+      const opening = openSeqRef.current
+      setSavingSeq(opening)
       try {
         return await saveDocumentInternal(doc, forceSaveAs)
       } finally {
-        setSaving(false)
+        setSavingSeq((seq) => (seq === opening ? null : seq))
       }
     },
     [saveDocumentInternal],
@@ -206,22 +261,89 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   /** [완료]: write the original only when there are changes, then go back to view mode. */
   const handleDone = useCallback(async () => {
     const doc = activeDocRef.current
+    const opening = openSeqRef.current
     if (doc?.dirty) {
-      const ok = await runSave(doc, false)
-      if (!ok) return
+      // pressed again while its save is written: not another save
+      if (doneRef.current === opening) return
+      doneRef.current = opening
+      try {
+        const ok = await runSave(doc, false)
+        if (!ok) return
+      } finally {
+        if (doneRef.current === opening) doneRef.current = null
+      }
     }
+    // the save may have ended after another document was opened
+    if (openSeqRef.current !== opening) return
     setMode('view')
   }, [runSave])
 
   const saveDocumentRef = useRef(saveDocumentInternal)
   saveDocumentRef.current = saveDocumentInternal
 
+  /**
+   * What a document is not left before: the writes a lost one has begun, and a Save As, whose end
+   * would put the new file in the place of the document that opened meanwhile.
+   */
+  const settleWrites = useCallback(async () => {
+    const awaited = () => [...savesAsRef.current].filter((work) => !gaveUpRef.current.has(work))
+    if (awaited().length > 0) showToast(translateMobile(langRef.current, 'saveStateSaving'))
+    for (let works = awaited(); works.length > 0; works = awaited()) {
+      if (!(await endsWithin(Promise.allSettled(works), SAVE_AS_WAIT_MS))) {
+        for (const work of works) gaveUpRef.current.add(work)
+        continue
+      }
+      // and its editor has taken the result over, unless that does not come
+      await endsWithin(Promise.allSettled([...savesRef.current]), SAVE_RESULT_MS)
+    }
+    const doc = openedDocRef.current?.doc
+    if (!doc?.lost?.()) return
+    const settled = Promise.resolve(doc.settled?.())
+    if (savesAsRef.current.size > 0) await endsWithin(settled, SAVE_RESULT_MS)
+    else await settled
+  }, [showToast])
+
+  /**
+   * Once no Save As is under way. A late one still takes the active place on the native side; until
+   * then the document that was left stays in it, and the one that is open in the other place.
+   */
+  const afterSavesAs = useCallback(
+    (run: () => void) => {
+      const late = [...savesAsRef.current]
+      if (late.length === 0) {
+        run()
+        return
+      }
+      void Promise.allSettled(late).then((results) => {
+        run()
+        const open = sessionControllerRef.current?.getActive()?.session.sessionId
+        for (const result of results) {
+          const saved = result.status === 'fulfilled' ? (result.value as MobileDocSession) : null
+          if (!saved?.sessionId || saved.sessionId === open) continue
+          void discardMobileSession(client, saved.sessionId).catch(() => {})
+        }
+        // it deleted the copy of its document, which may be open again
+        void writeRecoveryRef.current()
+      })
+    },
+    [client],
+  )
+
   const sessionControllerRef = useRef<ReturnType<typeof createMobileSessionController> | null>(null)
   if (!sessionControllerRef.current) {
     sessionControllerRef.current = createMobileSessionController({
-      confirmUnsavedSwitch: (current) => requestUnsavedChoice(current),
+      confirmUnsavedSwitch: async (current) => {
+        const doc = openedDocRef.current?.doc
+        // nothing of a lost one can be saved, and its recovery copy stays (below)
+        const choice = doc?.lost?.() ? 'discard' : await requestUnsavedChoice(current)
+        await settleWrites()
+        return choice
+      },
       saveCurrentDocument: (current) => saveDocumentRef.current(current, false),
       discardRecovery: async (docKey) => {
+        const doc = openedDocRef.current?.doc
+        if (doc?.lost?.()) return
+        doc?.dropRecovery?.()
         await client.recoveryDiscard(docKey).catch(() => {})
       },
       onResetAiMemory: (_prev, nextDocKey) => {
@@ -246,32 +368,60 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     async () => false,
   )
 
-  /** What App lends the open document (stable; reads the latest state through refs). */
-  const editorHost = useMemo<EditorHost>(
-    () => ({
+  const reopenLostRef = useRef<() => Promise<void>>(async () => {})
+
+  /**
+   * What App lends an open document (reads the latest state through refs). What it says about itself
+   * counts only while it is the open one: a save may end after another document was opened.
+   */
+  const editorHostOf = useCallback(
+    (opening: number, client: MobileClient): EditorHost => ({
       client,
-      markDirty: (dirty) => sessionControllerRef.current?.markDirty(dirty),
-      updateSession: (meta) => sessionControllerRef.current?.updateSessionMetadata(meta),
-      setNotice: (text) => setNoticeBanner(text),
+      markDirty: (dirty) => {
+        if (openSeqRef.current === opening) sessionControllerRef.current?.markDirty(dirty)
+      },
+      updateSession: (meta) => {
+        knowSession(meta.session)
+        if (openSeqRef.current === opening)
+          sessionControllerRef.current?.updateSessionMetadata(meta)
+      },
+      setNotice: (text) => {
+        if (openSeqRef.current === opening) setNoticeBanner(text)
+      },
       showToast: (input) => showToast(input),
-      contentChanged: () => setContentVersion((version) => version + 1),
+      contentChanged: () => {
+        if (openSeqRef.current === opening) setContentVersion((version) => version + 1)
+      },
       refreshHome: () => refreshHomeData(),
       openSession: async (session) => {
         await openLoadedSessionRef.current(session)
       },
+      reopen: () => reopenLostRef.current(),
       translate: (key, params) => translateMobile(langRef.current, key, params),
       windowClass: () => windowClassRef.current,
     }),
-    [client, refreshHomeData, showToast],
+    [knowSession, refreshHomeData, showToast],
   )
 
   const openLoadedSession = useCallback(
     async (
       session: MobileDocSession,
-      options?: { isUntitled?: boolean; recoveryBytesBase64?: string },
+      options?: {
+        isUntitled?: boolean
+        recoveryBytesBase64?: string
+        returnToSettingsTab?: boolean
+        /** Only in place of this opening (a lost document opened again). */
+        replaces?: number
+      },
     ): Promise<boolean> => {
+      const gone = () =>
+        options?.replaces !== undefined &&
+        (openSeqRef.current !== options.replaces || !openedDocRef.current)
+      knowSession(session)
       const controller = sessionControllerRef.current!
       const discardStaged = () => {
+        // a lost document is opened again in its own session, which it keeps when that fails
+        if (session.sessionId === activeDocRef.current?.session.sessionId) return
         void discardMobileSession(client, session.sessionId).catch(() => {})
       }
       const kind = findEditorKind(session.format)
@@ -287,11 +437,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const isUntitled =
         options?.isUntitled ?? (!session.writable && !session.ephemeral && !session.uriHint)
 
+      const lease: DocumentLease = { ended: false }
+      const docClient = documentClient(client, lease, savesAsRef.current)
       let opened: Awaited<ReturnType<EditorKind['open']>>
       try {
         opened = await kind.open({
           session,
-          client,
+          client: docClient,
           isUntitled,
           lang: langRef.current,
           recoveryBytesBase64: options?.recoveryBytesBase64,
@@ -303,25 +455,41 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         throw err
       }
 
-      const outcome = await controller.switchTo(async () => ({
-        session,
-        encrypted: opened.encrypted,
-        distribution: opened.distribution,
-        trackingDropped: opened.trackingDropped,
-        isUntitled,
-      }))
+      await openedDocRef.current?.doc.changesKnown?.()
+      await settleWrites()
+      const outcome = gone()
+        ? { switched: false }
+        : await controller.switchTo(async () => {
+            await settleWrites()
+            if (gone()) return null
+            // from here on the document before this one has nothing more to say
+            openSeqRef.current += 1
+            if (openedDocRef.current) openedDocRef.current.lease.ended = true
+            return {
+              session,
+              encrypted: opened.encrypted,
+              distribution: opened.distribution,
+              trackingDropped: opened.trackingDropped,
+              isUntitled,
+            }
+          })
       if (!outcome.switched) {
         opened.discard?.()
         discardStaged()
         return false
       }
-      void commitMobileSession(client, session.sessionId).catch(() => {})
+      const seq = openSeqRef.current
+      afterSavesAs(() => {
+        const now = controller.getActive()
+        if (openSeqRef.current !== seq || !now) return
+        void commitMobileSession(client, now.session.sessionId).catch(() => {})
+      })
       openedDocRef.current?.doc.dispose?.()
-      openSeqRef.current += 1
       const next: OpenedDocument = {
         kind,
-        doc: opened.start(editorHost),
-        seq: openSeqRef.current,
+        doc: opened.start(editorHostOf(seq, docClient)),
+        seq,
+        lease,
       }
       openedDocRef.current = next
       setOpenedDoc(next)
@@ -331,10 +499,20 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       )
       setNoticeBanner(opened.noticeKey ? translateMobile(langRef.current, opened.noticeKey) : null)
       setScreen('editor')
+      setSettingsTabOpen(false)
+      returnToSettingsTabRef.current = options?.returnToSettingsTab ?? false
       await refreshHomeData()
       return true
     },
-    [client, editorHost, notifyNotOpenable, refreshHomeData],
+    [
+      afterSavesAs,
+      client,
+      editorHostOf,
+      knowSession,
+      notifyNotOpenable,
+      refreshHomeData,
+      settleWrites,
+    ],
   )
   openLoadedSessionRef.current = openLoadedSession
 
@@ -370,9 +548,17 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const writeRecoveryNow = useCallback(async () => {
     const doc = activeDocRef.current
     if (!doc || !doc.dirty || doc.encrypted || doc.distribution) return
+    const opened = openedDocRef.current
     // a kind without a recovery copy writes none
-    await openedDocRef.current?.doc.writeRecovery?.(doc)
-  }, [])
+    if (!opened?.doc.writeRecovery) return
+    await copyForRecovery(opened.seq, doc.session.docKey, async () => {
+      const now = sessionControllerRef.current?.getActive()
+      // still the document, and still changed, when it is made once more
+      if (openedDocRef.current !== opened || !now?.dirty) return
+      await opened.doc.writeRecovery?.(now)
+    })
+  }, [copyForRecovery])
+  writeRecoveryRef.current = writeRecoveryNow
 
   useEffect(() => {
     if (!activeDoc?.dirty) return
@@ -412,6 +598,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     void refreshAiState()
     void refreshHomeData()
     setScreen('settings')
+  }, [refreshAiState, refreshHomeData])
+
+  const openSettingsTab = useCallback(() => {
+    void refreshAiState()
+    void refreshHomeData()
+    setSettingsTabOpen(true)
   }, [refreshAiState, refreshHomeData])
 
   /** What the home's tabs and sheets (T6, T3) may ask of the app. */
@@ -527,21 +719,69 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     [client, refreshHomeData],
   )
 
-  const handleBackFromEditor = useCallback(async () => {
-    const closingSessionId = activeDocRef.current?.session.sessionId ?? null
-    const outcome = await sessionControllerRef.current!.closeActive()
-    if (outcome.switched) {
-      if (closingSessionId) {
-        void discardMobileSession(client, closingSessionId).catch(() => {})
+  const handleBackFromEditor = useCallback(
+    async (opening = openedDocRef.current?.seq) => {
+      // what is asked and waited for on the way may end after another document was opened
+      const stillOpen = () =>
+        openedDocRef.current?.seq === opening && openSeqRef.current === opening
+      await settleWrites()
+      if (!stillOpen()) return
+      const closingSessionId = sessionControllerRef.current!.getActive()?.session.sessionId ?? null
+      const outcome = await sessionControllerRef.current!.closeActive(stillOpen)
+      if (outcome.switched) {
+        if (closingSessionId) {
+          afterSavesAs(() => {
+            void discardMobileSession(client, closingSessionId).catch(() => {})
+          })
+        }
+        if (openedDocRef.current) openedDocRef.current.lease.ended = true
+        openedDocRef.current?.doc.dispose?.()
+        openedDocRef.current = null
+        setOpenedDoc(null)
+        setScreen('home')
+        setNoticeBanner(null)
+        if (returnToSettingsTabRef.current) {
+          returnToSettingsTabRef.current = false
+          openSettingsTab()
+        } else {
+          await refreshHomeData()
+        }
       }
-      openedDocRef.current?.doc.dispose?.()
-      openedDocRef.current = null
-      setOpenedDoc(null)
-      setScreen('home')
-      setNoticeBanner(null)
-      await refreshHomeData()
+    },
+    [afterSavesAs, client, openSettingsTab, refreshHomeData, settleWrites],
+  )
+
+  reopenLostRef.current = async () => {
+    const lost = openedDocRef.current
+    if (!lost?.doc.lost?.()) return
+    await settleWrites()
+    const doc = sessionControllerRef.current!.getActive()
+    if (!doc || openedDocRef.current !== lost) return
+    const { docKey } = doc.session
+    const atHome =
+      doc.isUntitled ||
+      (doc.dirty &&
+        (await client
+          .recoveryList()
+          .then((entries) => entries.some((entry) => entry.docKey === docKey))
+          .catch(() => true)))
+    if (openedDocRef.current !== lost) return
+    if (atHome) {
+      // the home asks what is to become of a recovery copy
+      await handleBackFromEditor(lost.seq)
+      return
     }
-  }, [client, refreshHomeData])
+    try {
+      await openLoadedSession(doc.session, {
+        isUntitled: false,
+        replaces: lost.seq,
+        // the same document: closing it goes where it would have gone
+        returnToSettingsTab: returnToSettingsTabRef.current,
+      })
+    } catch {
+      showToast({ message: translateMobile(langRef.current, 'incomingOpenFailed'), tone: 'error' })
+    }
+  }
 
   const handleShare = useCallback(async () => {
     const doc = activeDocRef.current
@@ -635,6 +875,44 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     [client],
   )
 
+  /** A backup action that failed; a cancelled file picker says nothing. */
+  const notifyBackupError = (err: unknown) => {
+    const key = homeActErrorKeyOf(err)
+    if (key) showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+  }
+
+  const handleRestoreBackup = async (
+    backupId: string,
+    target: MobileRestoreTarget,
+    returnToSettingsTab: boolean,
+  ) => {
+    try {
+      const res = await client.hwpBackupRestore(backupId, target)
+      await refreshHomeData()
+      if (res.session) {
+        await openLoadedSession(res.session, { isUntitled: false, returnToSettingsTab })
+      }
+    } catch (err) {
+      notifyBackupError(err)
+    }
+  }
+
+  const settingsProps = {
+    prefs,
+    ...ai.settingsProps,
+    backups,
+    onUpdatePrefs: (patch: MobileAppPrefsPatch) => void handleUpdatePrefs(patch),
+    onDeleteBackup: async (backupId: string) => {
+      try {
+        await client.hwpBackupDelete(backupId)
+        await refreshHomeData()
+      } catch (err) {
+        notifyBackupError(err)
+      }
+    },
+    aiSlot: ai.settingsSlot,
+  }
+
   const ActiveWorkspace = openedDoc?.doc.Workspace ?? null
 
   return (
@@ -653,81 +931,78 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
             onRestoreRecovery={(entry) => void handleRestoreRecovery(entry)}
             onDiscardRecovery={(docKey) => void handleDiscardRecovery(docKey)}
             onOpenSettings={openSettingsFromHome}
+            settingsTab={{
+              open: settingsTabOpen,
+              onOpen: openSettingsTab,
+              onClose: () => setSettingsTabOpen(false),
+              render: (goToRecent) => (
+                <SettingsContent
+                  {...settingsProps}
+                  onReplayGuide={goToRecent}
+                  onRestoreBackup={(backupId, target) =>
+                    handleRestoreBackup(backupId, target, true)
+                  }
+                />
+              ),
+            }}
             host={homeHost}
           />
         )}
 
         {screen === 'settings' && (
           <SettingsScreen
-            prefs={prefs}
-            {...ai.settingsProps}
-            backups={backups}
+            {...settingsProps}
             onBack={() => setScreen(activeDoc ? 'editor' : 'home')}
-            onUpdatePrefs={(patch) => void handleUpdatePrefs(patch)}
-            onRestoreBackup={async (backupId, target: MobileRestoreTarget) => {
-              try {
-                const res = await client.hwpBackupRestore(backupId, target)
-                await refreshHomeData()
-                if (res.session) {
-                  await openLoadedSession(res.session, { isUntitled: false })
-                }
-              } catch (err) {
-                if (!documentOpenErrorKey(err)) throw err
-                notifyNotOpenable(err)
-              }
-            }}
-            onDeleteBackup={async (backupId) => {
-              await client.hwpBackupDelete(backupId)
-              await refreshHomeData()
-            }}
-            aiSlot={ai.settingsSlot}
+            onRestoreBackup={(backupId, target) => handleRestoreBackup(backupId, target, false)}
           />
         )}
 
-        {screen === 'editor' && activeDoc && openedDoc && ActiveWorkspace && (
-          <ActiveWorkspace
-            key={openedDoc.seq}
-            frame={{
-              docTitle: activeDoc.session.name,
-              docFormat: activeDoc.session.format,
-              saveState: editorSaveState(saving, activeDoc.dirty),
-              mode,
-              canEdit: canEditActive,
-              aiEnabled:
-                prefs.aiEnabled && openedDoc.kind.hasAi && openedDoc.doc.aiAvailable !== false,
-              noticeBanner,
-              onDismissNotice: () => setNoticeBanner(null),
-              onBack: () => void handleBackFromEditor(),
-              onEnterEdit: enterEdit,
-              onDone: () => void handleDone(),
-              onExitEdit: () => setMode('view'),
-              onSave: () => void runSave(activeDoc, false),
-              ...(openedDoc.kind.editable && typeof openedDoc.doc.save === 'function'
-                ? { onSaveAs: () => void runSave(activeDoc, true) }
-                : {}),
-              onShare: () => void handleShare(),
-              ...(typeof openedDoc.doc.exportPdf === 'function'
-                ? {
-                    onPrint: () => void runPdfAction('print'),
-                    ...(activeDoc.session.format !== 'pdf'
-                      ? { onSharePdf: () => void runPdfAction('share') }
-                      : {}),
-                    ...(openedDoc.doc.exportPdfScope
-                      ? { printScope: openedDoc.doc.exportPdfScope }
-                      : {}),
-                  }
-                : {}),
-              onOpenBackups: () => {
-                void refreshHomeData()
-                setScreen('settings')
-              },
-              aiPanelContent: ai.panel,
-            }}
-            mode={mode}
-            canEdit={canEditActive}
-            lang={lang}
-            theme={prefs.theme}
-          />
+        {screen !== 'home' && activeDoc && openedDoc && ActiveWorkspace && (
+          <EditorLayer key={openedDoc.seq} covered={screen === 'settings'}>
+            <ActiveWorkspace
+              frame={{
+                client,
+                docTitle: activeDoc.session.name,
+                docFormat: activeDoc.session.format,
+                saveState: editorSaveState(savingSeq === openedDoc.seq, activeDoc.dirty),
+                mode,
+                canEdit: canEditActive,
+                aiEnabled:
+                  prefs.aiEnabled && openedDoc.kind.hasAi && openedDoc.doc.aiAvailable !== false,
+                noticeBanner,
+                onDismissNotice: () => setNoticeBanner(null),
+                onBack: () => void handleBackFromEditor(),
+                onEnterEdit: enterEdit,
+                onDone: () => void handleDone(),
+                onExitEdit: () => setMode('view'),
+                onSave: () => void runSave(activeDoc, false),
+                ...(openedDoc.kind.editable && typeof openedDoc.doc.save === 'function'
+                  ? { onSaveAs: () => void runSave(activeDoc, true) }
+                  : {}),
+                onShare: () => void handleShare(),
+                ...(typeof openedDoc.doc.exportPdf === 'function'
+                  ? {
+                      onPrint: () => void runPdfAction('print'),
+                      ...(activeDoc.session.format !== 'pdf'
+                        ? { onSharePdf: () => void runPdfAction('share') }
+                        : {}),
+                      ...(openedDoc.doc.exportPdfScope
+                        ? { printScope: openedDoc.doc.exportPdfScope }
+                        : {}),
+                    }
+                  : {}),
+                onOpenBackups: () => {
+                  void refreshHomeData()
+                  setScreen('settings')
+                },
+                aiPanelContent: ai.panel,
+              }}
+              mode={mode}
+              canEdit={canEditActive}
+              lang={lang}
+              theme={prefs.theme}
+            />
+          </EditorLayer>
         )}
 
         <UnsavedModal
@@ -735,7 +1010,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           docTitle={unsavedPromptDoc ?? ''}
           onChoice={resolveUnsavedChoice}
         />
-        <HomeAppLayer host={homeHost} screen={screen} activeDoc={activeDoc} mode={mode} />
+        <HomeAppLayer
+          host={homeHost}
+          screen={screen}
+          settingsTabOpen={settingsTabOpen}
+          activeDoc={activeDoc}
+          mode={mode}
+        />
         <ToastHost toast={toast} onDismiss={dismissToast} />
       </BackStackProvider>
     </MobileLocaleProvider>

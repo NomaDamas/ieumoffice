@@ -25,9 +25,11 @@ describe('mobile Word page view', () => {
     expect(width).toBeCloseTo(374 / 816)
     expect(clampPageScale(0.2, width)).toBe(width)
     expect(clampPageScale(8, width)).toBe(3)
-    expect(closestPageIndex([8, 500, 1150], 490)).toBe(1)
-    expect(closestPageIndex([8, 500, 1150], 1200)).toBe(2)
-    expect(closestPageIndex([8, 500], 231, 231)).toBe(1)
+    expect(closestPageIndex([8, 500, 1150], 299, 1200, 600)).toBe(0)
+    expect(closestPageIndex([8, 500, 1150], 300, 1200, 600)).toBe(1)
+    expect(closestPageIndex([8, 100], 0, 30, 600)).toBe(0)
+    expect(closestPageIndex([8, 500, 1150], 1200, 1400, 600)).toBe(2)
+    expect(closestPageIndex([8, 500], 231, 231, 600)).toBe(1)
   })
 
   it('scopes desktop selectors without splitting selector functions or pseudo-elements', () => {

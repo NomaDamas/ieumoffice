@@ -673,6 +673,7 @@ export function AiPanel({
     settings: aiSettings,
     statuses: subscription.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => {
       send(held.text, held.displayText, held.queueRun, held.attachments, held.scope, held.skillUse)
     },

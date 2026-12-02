@@ -1,3 +1,4 @@
+import { Button } from '../ds'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -117,23 +118,17 @@ export function AiReportSheet({
             </p>
           )}
           <div className="ai-report-actions">
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
-              onClick={onClose}
-              data-testid="ai-report-cancel"
-            >
+            <Button variant="secondary" onClick={onClose} data-testid="ai-report-cancel">
               {t('cancel')}
-            </button>
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-primary"
+            </Button>
+            <Button
+              variant="primary"
               disabled={state === 'sending'}
               onClick={() => void send()}
               data-testid="ai-report-send"
             >
               {t('aiReportSend')}
-            </button>
+            </Button>
           </div>
         </div>
       )}

@@ -1,5 +1,7 @@
 // One opened HTML document (spec 5): its source, the preview copy shown in a script-less frame,
 // the source view, undo and redo, and the file side. Loaded only when an HTML document opens.
+import { iconPx } from '../../ds'
+import { IconFileText } from '../../components/MobileIcons'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { WEB_EXPORT_MIME, saveNewFile, type MobileHtmlApi } from '@genoffice/mobile-bridge/html'
 import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
@@ -364,6 +366,13 @@ export function startHtmlDocument(
     writeSource(next)
   }
 
+  /** The file holds `text`; what was changed since is unsaved, and gets a recovery copy again. */
+  const changedSince = (text: string): boolean => {
+    const changed = readSource() !== text
+    if (changed) host.contentChanged()
+    return changed
+  }
+
   // ---- the file side, the same flow as the Markdown editor ----
   const saveDocumentInternal: NonNullable<EditorDocument['save']> = async (
     doc,
@@ -376,7 +385,11 @@ export function startHtmlDocument(
       try {
         const nextSession = await htmlApi.saveAsDocument(session, session.name, source)
         currentSession = nextSession
-        host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
+        host.updateSession({
+          session: nextSession,
+          dirty: changedSince(source),
+          isUntitled: false,
+        })
         showToast(tNow('savedNotice'))
         await refreshHomeData()
         return true
@@ -388,7 +401,7 @@ export function startHtmlDocument(
     }
     try {
       await htmlApi.saveDocument(session, source)
-      host.markDirty(false)
+      host.markDirty(changedSince(source))
       showToast(tNow('savedNotice'))
       await refreshHomeData()
       return true
@@ -525,13 +538,13 @@ export function startHtmlDocument(
         ? {
             id: 'webHtmlShowPreview',
             label: t('webHtmlShowPreview'),
-            icon: <IconWebPreview size={19} />,
+            icon: <IconWebPreview size={iconPx('m')} />,
             onPress: () => setView('preview'),
           }
         : {
             id: 'webHtmlShowSource',
             label: t(mode === 'edit' ? 'webHtmlShowSource' : 'webHtmlViewSource'),
-            icon: <IconWebSource size={19} />,
+            icon: <IconWebSource size={iconPx('m')} />,
             onPress: () => setView('source'),
           }
     }, [showSource, mode, t])
@@ -549,13 +562,13 @@ export function startHtmlDocument(
           {
             id: 'webHtmlEditText',
             label: t('webHtmlEditText'),
-            icon: <IconWebEditText size={19} />,
+            icon: <IconWebEditText size={iconPx('m')} />,
             onPress: () => setTextPlan(planForSelection()),
           },
           {
             id: 'webHtmlDelete',
             label: t('webHtmlDelete'),
-            icon: <IconWebDelete size={19} />,
+            icon: <IconWebDelete size={iconPx('m')} />,
             onPress: () => {
               deleteSelected()
             },
@@ -567,7 +580,7 @@ export function startHtmlDocument(
               ? {
                   id: 'webUnhide',
                   label: t('webUnhide'),
-                  icon: <IconWebUnhide size={19} />,
+                  icon: <IconWebUnhide size={iconPx('m')} />,
                   onPress: () => {
                     unhideSelected()
                   },
@@ -575,7 +588,7 @@ export function startHtmlDocument(
               : {
                   id: 'webHideFromAi',
                   label: t('webHideFromAi'),
-                  icon: <IconWebHide size={19} />,
+                  icon: <IconWebHide size={iconPx('m')} />,
                   onPress: () => setHideLabel(prepareHide()),
                 },
           )
@@ -590,12 +603,14 @@ export function startHtmlDocument(
         {
           id: 'webExportDocx',
           label: t('webExportDocx'),
+          icon: <IconFileText size={iconPx('m')} />,
           section: 'file',
           onPress: () => void exportHtml('docx'),
         },
         {
           id: 'webExportOdt',
           label: t('webExportOdt'),
+          icon: <IconFileText size={iconPx('m')} />,
           section: 'file',
           onPress: () => void exportHtml('odt'),
         },

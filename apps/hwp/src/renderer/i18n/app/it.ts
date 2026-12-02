@@ -338,4 +338,21 @@ export const it = {
     'I caratteri sono contati spazi inclusi. Senza spazi: intero documento {totalNoSpace}. Come nelle informazioni sul documento, intestazioni, piè di pagina, note a piè di pagina e note di chiusura non vengono contati.',
   charCountHintSelected:
     'Spazi inclusi: selezione {selected} / intero documento {total}. Senza spazi: selezione {selectedNoSpace} / intero documento {totalNoSpace}. Come nelle informazioni sul documento, intestazioni, piè di pagina, note a piè di pagina e note di chiusura non vengono contati.',
+  checkRuleSetLabel: 'Set di regole',
+  checkPageFitTitle: 'Adattamento pagine',
+  checkPageFitMinimal: 'Minimo',
+  checkPageFitReadable: 'Leggibile',
+  checkPageFitGongmun: 'Ufficiale compatto',
+  checkPageFitRun: 'Sistema pagine',
+  checkPageFitDone: '{applied} modifiche applicate ({before} → {after} pag.)',
+  checkPageFitNoChange: 'Nessuna modifica necessaria.',
+  checkFormGuard: 'Controlla segnaposto',
+  checkFormGuardOk: 'Nessun segnaposto rimasto.',
+  checkFormGuardHits: '{count} segnaposto rimasti',
+  aiPrivacyOff: 'Pseudonimizzazione: No',
+  aiPrivacyStandard: 'Pseudonimizzazione: Standard',
+  aiPrivacyStrict: 'Pseudonimizzazione: Rigorosa',
+  aiPrivacyTip:
+    "Sostituisce localmente i dati personali rilevati con tag prima dell'invio all'IA e li ripristina in scrittura (basato su regole).",
+  aiPrivacyCount: 'Protetti: {count}',
 } satisfies Record<keyof typeof zh, string>

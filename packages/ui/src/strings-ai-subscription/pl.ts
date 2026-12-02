@@ -48,6 +48,8 @@ export const pl = {
   connectBody:
     'AI działa na Twojej istniejącej subskrypcji Claude, ChatGPT lub Google Antigravity. Klucz API nie jest potrzebny.',
   connectProviderTitle: 'Połączenie {provider} jest teraz niedostępne',
+  connectRequestHeld:
+    'Prośba zostanie wysłana, gdy połączenie zacznie działać. Jeśli zmienisz tekst, nie zostanie wysłana automatycznie.',
   connectKeyBody:
     'Konfiguracja dostawcy {provider} nie została ukończona. Dokończ ją w Ustawieniach lub wybierz inne AI.',
   errNotConnected:

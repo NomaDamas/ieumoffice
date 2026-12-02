@@ -1,3 +1,4 @@
+import { iconPx } from '../ds'
 import { createPortal } from 'react-dom'
 import { Sheet } from '../components/Sheet'
 import { IconCheck } from '../components/MobileIcons'
@@ -65,7 +66,7 @@ export function ModelPickerSheet({
                         <span className="mobile-ai-model-name" dir="auto">
                           {model}
                         </span>
-                        {selected && <IconCheck size={18} />}
+                        {selected && <IconCheck size={iconPx('m')} />}
                       </button>
                     </li>
                   )

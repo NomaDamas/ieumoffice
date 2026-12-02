@@ -4,6 +4,7 @@
  * platforms (7), Back answers "cancel". Focus moves to the safe button and
  * returns to the opener when the dialog closes.
  */
+import { Button } from '../../ds'
 import { useEffect, useRef } from 'react'
 import { useBackLayer } from '../../shell/backStack'
 
@@ -47,21 +48,12 @@ export function ConfirmDialog({
       >
         <p className="pdf-tools-confirm-text">{message}</p>
         <div className="pdf-tools-confirm-actions">
-          <button
-            ref={cancelRef}
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
-            onClick={onCancel}
-          >
+          <Button ref={cancelRef} onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className={`mobile-touch-btn ${danger ? 'mobile-btn-secondary mobile-btn-danger-text' : 'mobile-btn-primary'}`}
-            onClick={onAction}
-          >
+          </Button>
+          <Button variant={danger ? 'danger' : 'primary'} onClick={onAction}>
             {actionLabel}
-          </button>
+          </Button>
         </div>
       </section>
     </div>

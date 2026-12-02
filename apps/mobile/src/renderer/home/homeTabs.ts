@@ -13,7 +13,7 @@ export interface HomeTabProps {
 
 export interface HomeTabDef {
   readonly id: HomeTabId
-  /** null: the tab's content is drawn by the home screen itself (recent list, settings entry). */
+  /** null: the tab's content is drawn by the home screen itself (recent list, settings). */
   readonly Component: ComponentType<HomeTabProps> | null
 }
 

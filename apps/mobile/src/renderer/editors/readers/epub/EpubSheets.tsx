@@ -1,18 +1,18 @@
 // The sheets of the EPUB reading screen: contents, search, reading settings and the outside-link
 // confirmation. Each is a design-system Sheet, so Android Back closes the top one first.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
 import type { ReaderSettings } from '@genoffice/mobile-bridge/readers'
 import type { MobileClient } from '@genoffice/mobile-bridge/transport'
 import { Sheet } from '../../../components/Sheet'
 import type { ToastRequest } from '../../../components/Toast'
+import { Button, ChoiceGroup, ListRow, Stepper } from '../../../ds'
 import type { MobileStringKey } from '../../../i18n/strings'
 import { copyText, isOpenableExternalUrl, readerExternalUrlOpener } from '../shared/externalUrl'
 import type { ReaderTocEntry } from './book'
 import type { EpubSearchState } from './epubReader'
 import { FONT_SCALES, LINE_HEIGHTS, READER_LAYOUTS, READER_THEMES } from './epubView'
 import { SEARCH_LIMIT, type BookSearchHit } from './search'
-import { stepFontScale } from '../../../../../../epub/src/renderer/reader/view-prefs'
 
 export type Translate = (key: MobileStringKey, params?: Params) => string
 
@@ -40,24 +40,19 @@ export function EpubTocSheet({
       testId="epub-toc-sheet"
     >
       {entries.length === 0 ? (
-        <p className="epub-sheet-note">{t('readersEpubTocEmpty')}</p>
+        <p className="mobile-muted">{t('readersEpubTocEmpty')}</p>
       ) : (
         <ul className="epub-toc-list">
           {entries.map((entry, i) => (
-            <li key={i}>
-              <button
-                type="button"
-                className="epub-toc-entry"
-                data-depth={Math.min(entry.depth, 6)}
-                style={{
-                  paddingInlineStart: `calc(var(--m-space-3) + var(--m-space-4) * ${Math.min(Math.max(entry.depth, 1), 6) - 1})`,
-                }}
-                aria-current={i === currentIndex ? 'true' : undefined}
+            <li key={i} data-depth={Math.min(entry.depth, 6)}>
+              <ListRow
+                title={entry.title}
+                indent={Math.min(Math.max(entry.depth, 1), 6) - 1}
+                current={i === currentIndex}
                 disabled={entry.spineIndex === null}
-                onClick={() => onPick(entry)}
-              >
-                {entry.title}
-              </button>
+                onPress={() => onPick(entry)}
+                testId="epub-toc-entry"
+              />
             </li>
           ))}
         </ul>
@@ -108,7 +103,7 @@ export function EpubSearchSheet({
           onChange={(e) => onQuery(e.target.value)}
           data-testid="epub-search-input"
         />
-        <p className="epub-sheet-note" aria-live="polite" data-testid="epub-search-status">
+        <p className="mobile-muted" aria-live="polite" data-testid="epub-search-status">
           {search.running
             ? t('readersSearching')
             : result
@@ -123,19 +118,18 @@ export function EpubSearchSheet({
           <ul className="epub-search-list">
             {result.hits.map((hit, i) => (
               <li key={i}>
-                <button
-                  type="button"
-                  className="epub-search-hit"
-                  onClick={() => onPick(hit)}
-                  data-testid="epub-search-hit"
-                >
-                  <span className="epub-search-chapter">{chapterName(hit.spineIndex)}</span>
-                  <span className="epub-search-snippet">
-                    {hit.before}
-                    <mark>{hit.match}</mark>
-                    {hit.after}
-                  </span>
-                </button>
+                <ListRow
+                  title={chapterName(hit.spineIndex)}
+                  subtitle={
+                    <span className="epub-search-snippet">
+                      {hit.before}
+                      <mark>{hit.match}</mark>
+                      {hit.after}
+                    </span>
+                  }
+                  onPress={() => onPick(hit)}
+                  testId="epub-search-hit"
+                />
               </li>
             ))}
           </ul>
@@ -157,44 +151,20 @@ const LAYOUT_TEXT: Record<ReaderSettings['layout'], MobileStringKey> = {
   scroll: 'readersEpubFlowScrolled',
 }
 
-function ChoiceGroup<T>({
-  label,
-  values,
-  current,
-  text,
-  disabled = false,
-  onPick,
-  testId,
-}: {
-  readonly label: string
-  readonly values: readonly T[]
-  readonly current: T
-  readonly text: (value: T) => string
-  readonly disabled?: boolean
-  readonly onPick: (value: T) => void
-  readonly testId: string
-}) {
+/** A titled setting: the title is drawn, the control inside carries it as its spoken name. */
+function Setting({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
-    <section className="epub-settings-group" aria-label={label}>
-      <h3 className="epub-settings-title">{label}</h3>
-      <div className="mobile-choice-grid" role="radiogroup" aria-label={label} data-testid={testId}>
-        {values.map((value, i) => (
-          <button
-            key={i}
-            type="button"
-            role="radio"
-            className="mobile-choice-btn"
-            aria-checked={value === current}
-            disabled={disabled}
-            onClick={() => onPick(value)}
-          >
-            {text(value)}
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="epub-settings-group">
+      <h3 className="epub-settings-title" aria-hidden="true">
+        {label}
+      </h3>
+      {children}
+    </div>
   )
 }
+
+/** "As in the book" beside the PC steps of the line height. */
+const BOOK_LINE_HEIGHT = 'book'
 
 export function EpubSettingsSheet({
   open,
@@ -212,7 +182,11 @@ export function EpubSettingsSheet({
   readonly onClose: () => void
   readonly t: Translate
 }) {
-  const scale = settings.fontScale
+  // the steps are not evenly apart: the stepper walks their places
+  const fontStep = Math.max(
+    0,
+    FONT_SCALES.findIndex((scale) => scale === settings.fontScale),
+  )
   return (
     <Sheet
       open={open}
@@ -223,62 +197,66 @@ export function EpubSettingsSheet({
     >
       <div className="epub-settings">
         {fixedLayout && (
-          <p className="epub-sheet-note" data-testid="epub-fixed-note">
+          <p className="mobile-muted" data-testid="epub-fixed-note">
             {t('readersEpubFixedLayoutNote')}
           </p>
         )}
-        <section className="epub-settings-group" aria-label={t('readersEpubFontSize')}>
-          <h3 className="epub-settings-title">{t('readersEpubFontSize')}</h3>
-          <div className="epub-font-row">
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
-              disabled={fixedLayout || scale <= FONT_SCALES[0]}
-              onClick={() => onChange({ fontScale: stepFontScale(scale, -1) })}
-              data-testid="epub-font-smaller"
-            >
-              {t('readersEpubFontSmaller')}
-            </button>
-            <span className="epub-font-value" aria-live="polite" data-testid="epub-font-value">
-              {t('readersEpubFontPercent', { percent: Math.round(scale * 100) })}
-            </span>
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
-              disabled={fixedLayout || scale >= FONT_SCALES[FONT_SCALES.length - 1]!}
-              onClick={() => onChange({ fontScale: stepFontScale(scale, 1) })}
-              data-testid="epub-font-larger"
-            >
-              {t('readersEpubFontLarger')}
-            </button>
-          </div>
-        </section>
-        <ChoiceGroup
-          label={t('readersEpubLineHeight')}
-          values={LINE_HEIGHTS}
-          current={settings.lineHeight}
-          text={(value) => (value === null ? t('readersEpubLineHeightBook') : String(value))}
-          disabled={fixedLayout}
-          onPick={(lineHeight) => onChange({ lineHeight })}
-          testId="epub-line-height"
-        />
-        <ChoiceGroup
-          label={t('readersEpubTheme')}
-          values={READER_THEMES}
-          current={settings.theme}
-          text={(value) => t(THEME_TEXT[value])}
-          onPick={(theme) => onChange({ theme })}
-          testId="epub-theme"
-        />
-        <ChoiceGroup
-          label={t('readersEpubFlow')}
-          values={READER_LAYOUTS}
-          current={settings.layout}
-          text={(value) => t(LAYOUT_TEXT[value])}
-          disabled={fixedLayout}
-          onPick={(layout) => onChange({ layout })}
-          testId="epub-layout"
-        />
+        <Setting label={t('readersEpubFontSize')}>
+          <Stepper
+            label={t('readersEpubFontSize')}
+            value={fontStep}
+            min={0}
+            max={FONT_SCALES.length - 1}
+            disabled={fixedLayout}
+            onChange={(step) => onChange({ fontScale: FONT_SCALES[step]! })}
+            decreaseLabel={t('readersEpubFontSmaller')}
+            increaseLabel={t('readersEpubFontLarger')}
+            formatValue={(step) => (
+              <span data-testid="epub-font-value">
+                {t('readersEpubFontPercent', { percent: Math.round(FONT_SCALES[step]! * 100) })}
+              </span>
+            )}
+            decreaseTestId="epub-font-smaller"
+            increaseTestId="epub-font-larger"
+          />
+        </Setting>
+        <Setting label={t('readersEpubLineHeight')}>
+          <ChoiceGroup
+            label={t('readersEpubLineHeight')}
+            options={LINE_HEIGHTS.map((value) => ({
+              value: value === null ? BOOK_LINE_HEIGHT : String(value),
+              label: value === null ? t('readersEpubLineHeightBook') : String(value),
+              disabled: fixedLayout,
+            }))}
+            value={settings.lineHeight === null ? BOOK_LINE_HEIGHT : String(settings.lineHeight)}
+            onChange={(value) =>
+              onChange({ lineHeight: value === BOOK_LINE_HEIGHT ? null : Number(value) })
+            }
+            testId="epub-line-height"
+          />
+        </Setting>
+        <Setting label={t('readersEpubTheme')}>
+          <ChoiceGroup
+            label={t('readersEpubTheme')}
+            options={READER_THEMES.map((value) => ({ value, label: t(THEME_TEXT[value]) }))}
+            value={settings.theme}
+            onChange={(theme) => onChange({ theme })}
+            testId="epub-theme"
+          />
+        </Setting>
+        <Setting label={t('readersEpubFlow')}>
+          <ChoiceGroup
+            label={t('readersEpubFlow')}
+            options={READER_LAYOUTS.map((value) => ({
+              value,
+              label: t(LAYOUT_TEXT[value]),
+              disabled: fixedLayout,
+            }))}
+            value={settings.layout}
+            onChange={(layout) => onChange({ layout })}
+            testId="epub-layout"
+          />
+        </Setting>
       </div>
     </Sheet>
   )
@@ -315,9 +293,7 @@ export function EpubLinkSheet({
           {url}
         </p>
         <div className="epub-link-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          <Button
             onClick={() => {
               if (url === null) return
               void copyText(url).then((ok) => {
@@ -328,11 +304,10 @@ export function EpubLinkSheet({
             data-testid="epub-link-copy"
           >
             {t('readersLinkCopy')}
-          </button>
+          </Button>
           {canOpen && (
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-primary"
+            <Button
+              variant="primary"
               onClick={() => {
                 // opening refused: keep the sheet and offer the copy only
                 opener(client, url).then(onClose, () => setOpenFailed(true))
@@ -340,7 +315,7 @@ export function EpubLinkSheet({
               data-testid="epub-link-open"
             >
               {t('readersLinkOpen')}
-            </button>
+            </Button>
           )}
         </div>
       </div>

@@ -16,6 +16,9 @@ export interface PinchZoomOptions {
   readonly onPreview?: (scale: number, ratio: number) => void
   /** Called once when the pinch ends if the scale changed. */
   readonly onCommit: (scale: number) => void
+  /** Two fingers are down / no longer are (also when the listeners go away). */
+  readonly onGestureStart?: () => void
+  readonly onGestureEnd?: () => void
 }
 
 /** Clamped zoom factor for a two-finger spread from `startDistance` to `distance`. */
@@ -68,6 +71,7 @@ export function attachPinchZoom(
     const dist = touchDistance(touchEvent.touches)
     if (dist <= 0) return
     const startScale = options.getScale()
+    if (!pinch) options.onGestureStart?.()
     pinch = { startScale, startDistance: dist, currentScale: startScale }
   }
 
@@ -108,6 +112,7 @@ export function attachPinchZoom(
     } else {
       options.onPreview?.(finished.startScale, 1)
     }
+    options.onGestureEnd?.()
   }
 
   const onGesture = (event: Event) => {
@@ -126,6 +131,7 @@ export function attachPinchZoom(
       cancelAnimationFrame(rafId)
       rafId = 0
     }
+    if (pinch) options.onGestureEnd?.()
     pinch = null
     target.removeEventListener('touchstart', onStart)
     target.removeEventListener('touchmove', onMove)

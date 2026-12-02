@@ -17,7 +17,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Params } from '@genoffice/i18n'
 import type { EpubRefusalReason } from '@genoffice/epub-engine/core'
-import { IconChevronRight } from '../../../components/MobileIcons'
 import {
   IconReaderSearch,
   IconReaderSettings,
@@ -25,7 +24,11 @@ import {
 } from '../../../components/icons/readers'
 import { translateMobile } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
+import { Button, EmptyState, iconPx, type FloatingReporter, type PageStep } from '../../../ds'
+import { useEditorKeys } from '../../../shell/EditorLayer'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
+import { useInputAccess } from '../../../shell/useInputAccess'
+import { useViewportLayout, type MobileWindowClass } from '../../../shell/useViewportLayout'
 import { readNativeSystemDark, subscribeNativeSystemDark } from '../../../theme'
 import type { EditorWorkspaceProps } from '../../editorKind'
 import { attachPinchZoom } from '../../pinchZoom'
@@ -34,9 +37,7 @@ import {
   applyViewCss,
   blockElement,
   clearHit,
-  frameEdges,
   fragmentElement,
-  topBlockId,
 } from '../../../../../../epub/src/renderer/reader/frame-dom'
 import {
   OVERSCROLL_IDLE,
@@ -58,6 +59,7 @@ import {
 import { FIND_HIGHLIGHT, frameColors } from '../../../../../../epub/src/renderer/reader/view-prefs'
 import { nextChapter } from './book'
 import { BLOCK_ATTR, VIEW_STYLE_ID } from './chapterView'
+import { EpubFloating, EpubPositionLine } from './EpubFloating'
 import { EpubOpening } from './EpubOpening'
 import { createEpubReader, type EpubReader, type LoadedChapter } from './epubReader'
 import { EpubLinkSheet, EpubSearchSheet, EpubSettingsSheet, EpubTocSheet } from './EpubSheets'
@@ -76,8 +78,24 @@ import {
   turnWithin,
   type GestureSample,
   type ReadingTheme,
+  type ScreenSide,
 } from './epubView'
 import { routeBookLink } from './links'
+import {
+  boxStart,
+  chapterAxis,
+  chapterScroller,
+  pushAlong,
+  scrolledBlockId,
+  scrollEdges,
+  scrollLength,
+  scrollOffset,
+  scrollProgress,
+  scrollViewSize,
+  setEndRoom,
+  setScrollOffset,
+  type ScrollAxis,
+} from './scrollAxis'
 import { buildTextIndex, rangeOf, type BookSearchHit } from './search'
 
 export { createEpubReader }
@@ -112,6 +130,12 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink'
 function linkHref(anchor: Element): string | null {
   return anchor.getAttribute('href') ?? anchor.getAttributeNS(XLINK_NS, 'href')
 }
+
+const samePlace = (a: Range, b: Range): boolean =>
+  a.startContainer === b.startContainer &&
+  a.startOffset === b.startOffset &&
+  a.endContainer === b.endContainer &&
+  a.endOffset === b.endOffset
 
 type Target =
   | { kind: 'start' }
@@ -157,10 +181,6 @@ function screenOf(stage: Size, capSingleColumn = false): Size {
       ? Math.min(stage.width, WIDE_SINGLE_COL_MAX)
       : stage.width
   return { width: Math.max(2, Math.floor(capped / 2) * 2), height: Math.floor(stage.height) }
-}
-
-function scroller(doc: Document): Element {
-  return doc.scrollingElement ?? doc.documentElement
 }
 
 function hasSelection(doc: Document): boolean {
@@ -247,6 +267,18 @@ export function EpubWorkspace(props: EpubWorkspaceProps) {
 
 type SheetName = 'toc' | 'search' | 'settings'
 
+/**
+ * The most the position pill takes in the paged mode. On phones just the two arrows and
+ * "123 / 456", so that it stays beside the three view tools from 390px; wider windows have
+ * room for the chapter name.
+ */
+const PILL_MAX: Record<MobileWindowClass, string> = {
+  compact: 'calc(5.75rem + 2 * var(--m-hit))',
+  medium: '20rem',
+  expanded: '28rem',
+  large: '28rem',
+}
+
 function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const book = reader.book!
   const facts = book.facts
@@ -258,7 +290,17 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
 
   const [sheet, setSheet] = useState<SheetName | null>(null)
   const [linkUrl, setLinkUrl] = useState<string | null>(null)
+  const { windowClass, isTablet } = useViewportLayout()
+  // from 840px the view tools are in the header and the middle tap hides the pill alone
   const [lineHidden, setLineHidden] = useState(false)
+  const access = useInputAccess(reader.client)
+  const assisted = access.screenReader === true || access.hardwareKeyboard === true
+  useEffect(() => {
+    if (assisted) setLineHidden(false)
+  }, [assisted])
+  const [chapterDoc, setChapterDoc] = useState<Document | null>(null)
+  const [axis, setAxis] = useState<ScrollAxis>('down')
+  const [endRoomPx, setEndRoomPx] = useState(0)
   const [stage, setStage] = useState<Size>(FALLBACK_STAGE)
   const [flow, setFlow] = useState<PageFlow>(() => readingFlow(facts))
   const [shown, setShown] = useState<Shown | null>(null)
@@ -271,6 +313,16 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const docRef = useRef<Document | null>(null)
   const pinchDisposeRef = useRef<(() => void) | null>(null)
+  const floatingRef = useRef<FloatingReporter | null>(null)
+  const wideRef = useRef(isTablet)
+  wideRef.current = isTablet
+  const assistedRef = useRef(assisted)
+  assistedRef.current = assisted
+  const axisRef = useRef(axis)
+  const endRoomRef = useRef(endRoomPx)
+  endRoomRef.current = endRoomPx
+  /** the search hit, which may have to be marked as a selection the reader did not make */
+  const hitRef = useRef<Range | null>(null)
   const fixedPinchZoomRef = useRef(fixedPinchZoom)
   fixedPinchZoomRef.current = fixedPinchZoom
   const settingsRef = useRef(settings)
@@ -295,6 +347,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     relayout: null,
     scroll: null,
   })
+  const keysAreMine = useEditorKeys()
   const blockingRef = useRef(false)
   blockingRef.current = sheet !== null || linkUrl !== null
 
@@ -344,7 +397,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const blockInView = (): string | null => {
     const doc = docRef.current
     if (!doc) return null
-    if (laidModeRef.current !== 'paged') return topBlockId(doc)
+    if (laidModeRef.current !== 'paged') return scrolledBlockId(doc, axisRef.current)
     const g = currentGeometry()
     const first = layoutRef.current.view * g.columns
     let last: string | null = null
@@ -365,9 +418,9 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const updateProgress = () => {
     const doc = docRef.current
     if (!doc) return
-    const el = scroller(doc)
-    const max = el.scrollHeight - el.clientHeight
-    setProgress(max <= 0 ? 100 : Math.min(100, Math.max(0, Math.round((el.scrollTop / max) * 100))))
+    const read = scrollProgress(chapterScroller(doc), axisRef.current, endRoomRef.current)
+    const share = read.max <= 0 ? 1 : Math.min(1, Math.max(0, read.offset / read.max))
+    setProgress(Math.round(share * 100))
   }
 
   /** Counts the pages (or scrolls) and puts the reader at `target`. */
@@ -377,26 +430,33 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     if (!doc || !current) return
     clearHit(doc)
     const hit = target.kind === 'hit' ? markHit(doc, target.start, target.length) : null
+    hitRef.current = hit
     const mode = modeFor(current.chapter.fixed)
     laidModeRef.current = mode
+    // before anything is measured: places near the end need the room to scroll to
+    const room = mode === 'scroll' ? endRoomRef.current : 0
+    setEndRoom(doc, axisRef.current, room, settingsRef.current.fontScale)
     if (mode === 'fixed') {
       setLayoutNow({ pages: 1, views: 1, view: 0 })
       recordNow()
       return
     }
-    const el = scroller(doc)
+    const el = chapterScroller(doc)
     if (mode === 'scroll') {
       doc.body?.style.removeProperty('transform')
       offsetRef.current = { left: 0, top: 0 }
-      if (target.kind === 'start') el.scrollTop = 0
-      else if (target.kind === 'end') el.scrollTop = el.scrollHeight
+      floatingRef.current?.programScroll()
+      const way = axisRef.current
+      const moveBy = (px: number) => setScrollOffset(el, way, scrollOffset(el, way) + px)
+      if (target.kind === 'start') setScrollOffset(el, way, 0)
+      else if (target.kind === 'end') setScrollOffset(el, way, scrollLength(el, way))
       else if (target.kind === 'block' || target.kind === 'fragment') {
         const found =
           target.kind === 'block' ? blockElement(doc, target.id) : fragmentElement(doc, target.id)
-        if (found) el.scrollTop += found.getBoundingClientRect().top
-        else el.scrollTop = 0
+        if (found) moveBy(boxStart(found.getBoundingClientRect(), el, way))
+        else setScrollOffset(el, way, 0)
       } else if (hit) {
-        el.scrollTop += boxOf(hit).top - el.clientHeight / 3
+        moveBy(boxStart(boxOf(hit), el, way) - scrollViewSize(el, way) / 3)
       }
       setLayoutNow({ pages: 1, views: 1, view: 0 })
       updateProgress()
@@ -456,6 +516,10 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
       docRef.current = null
       shownRef.current = null
       setShown(null)
+      setChapterDoc(null)
+      // without a chapter there is nothing to tap: the arrows must be seen
+      floatingRef.current?.reset()
+      setLineHidden(false)
       reader.clearShown()
       failedRef.current = spineIndex
       setFailed(spineIndex)
@@ -464,6 +528,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     }
     targetRef.current = target
     docRef.current = null
+    setChapterDoc(null)
     failedRef.current = null
     setFailed(null)
     const next = { chapter, key: token }
@@ -519,6 +584,19 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const frameWidth = (): number =>
     shownRef.current?.chapter.fixed?.width ?? screenOf(stageSizeRef.current).width
 
+  /** The middle tap. The scroll mode hides by scrolling; there a tap only shows. */
+  const onMiddleTap = () => {
+    if (wideRef.current) setLineHidden((hidden) => !hidden && !assistedRef.current)
+    else if (laidModeRef.current !== 'scroll') floatingRef.current?.toggle()
+  }
+
+  const onSelection = (doc: Document) => {
+    const selection = doc.getSelection()
+    const range = hasSelection(doc) && selection?.rangeCount ? selection.getRangeAt(0) : null
+    const marked = range !== null && hitRef.current !== null && samePlace(range, hitRef.current)
+    floatingRef.current?.selecting(range !== null && !marked)
+  }
+
   const onGesture = (
     sample: GestureSample,
     x: number,
@@ -526,24 +604,25 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   ) => {
     const doc = docRef.current
     const scrollMode = laidModeRef.current === 'scroll'
+    const push = pushAlong(sample, axisRef.current)
     if (
       scrollMode &&
       doc &&
       !sample.onLink &&
       !sample.selectedAfter &&
-      Math.abs(sample.dy) > OVERSCROLL_DRAG &&
-      Math.abs(sample.dy) > Math.abs(sample.dx)
+      Math.abs(push.on) > OVERSCROLL_DRAG &&
+      Math.abs(push.on) > Math.abs(push.across)
     ) {
       // pushed on past an edge the chapter had already reached
-      const now = frameEdges(doc)
-      if (sample.dy < 0 && edges.atEnd && now.atEnd) turn(1)
-      else if (sample.dy > 0 && edges.atStart && now.atStart) turn(-1)
+      const now = scrollEdges(chapterScroller(doc), axisRef.current)
+      if (push.on > 0 && edges.atEnd && now.atEnd) turn(1)
+      else if (push.on < 0 && edges.atStart && now.atStart) turn(-1)
       return
     }
     const gesture = classifyGesture(sample)
     if (gesture === 'tap') {
       const zone = tapZone(x, frameWidth())
-      if (zone === 'middle') setLineHidden((hidden) => !hidden)
+      if (zone === 'middle') onMiddleTap()
       else if (!scrollMode) turn(sideStep(zone, flowRef.current.rtl))
     } else if (gesture === 'swipe' && !scrollMode) {
       turn(swipeStep(sample.dx, flowRef.current.rtl))
@@ -551,6 +630,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   }
 
   const onKey = (e: KeyboardEvent) => {
+    if (!keysAreMine()) return
     if (blockingRef.current || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
     const field = (e.target as Element | null)?.closest?.('input, textarea, select, button')
     if (field || laidModeRef.current === 'scroll') return
@@ -582,9 +662,11 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     if (!doc) return
     const now = performance.now()
     if (laidModeRef.current === 'scroll') {
-      const edges = frameEdges(doc)
+      const edges = scrollEdges(chapterScroller(doc), axisRef.current)
+      // a wheel goes the other way than a finger; one that only turns up and down reads on too
+      const { on } = pushAlong({ dx: -e.deltaX, dy: -e.deltaY }, axisRef.current)
       const step = overscroll(overscrollRef.current, {
-        deltaY: e.deltaY,
+        deltaY: on || e.deltaY,
         atStart: edges.atStart,
         atEnd: edges.atEnd,
         time: now,
@@ -612,7 +694,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     if (!doc) return
     if (laidModeRef.current !== 'scroll') {
       // a selection dragged past the page edge must not carry the page away
-      const el = scroller(doc)
+      const el = chapterScroller(doc)
       if (el.scrollLeft !== 0) el.scrollLeft = 0
       if (el.scrollTop !== 0) el.scrollTop = 0
       return
@@ -655,6 +737,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     doc.addEventListener('keydown', (e) => api().onKey(e))
     doc.addEventListener('wheel', (e) => api().onWheel(e), { passive: false })
     doc.addEventListener('scroll', () => api().onFrameScroll(), { passive: true })
+    doc.addEventListener('selectionchange', () => api().onSelection(doc))
     doc.addEventListener('load', () => api().relayoutSoon(), true)
     void doc.fonts?.ready.then(() => api().relayoutSoon())
 
@@ -674,7 +757,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
         at: Date.now(),
         selected: hasSelection(doc),
         onLink: !!targetElement(target)?.closest?.('a, area'),
-        edges: frameEdges(doc),
+        edges: scrollEdges(chapterScroller(doc), axisRef.current),
       }
     }
     const finish = (x: number, y: number) => {
@@ -744,6 +827,8 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
       getScale: () => (isFixed ? fixedPinchZoomRef.current : settingsRef.current.fontScale),
       min: isFixed ? 1 : minFont,
       max: isFixed ? 4 : maxFont,
+      onGestureStart: () => floatingRef.current?.zooming(true),
+      onGestureEnd: () => floatingRef.current?.zooming(false),
       onPreview: (scale) => {
         if (isFixed) {
           setFixedPinchZoom(scale)
@@ -779,9 +864,12 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     const before = flowRef.current
     flowRef.current = found
     if (found.axis !== before.axis || found.rtl !== before.rtl) setFlow(found)
+    axisRef.current = chapterAxis(doc)
+    setAxis(axisRef.current)
     // a chapter kept from before (the screen was away) may carry older settings
     applyViewCss(doc, cssFor(current.chapter.fixed, currentGeometry()))
     lay(targetRef.current)
+    setChapterDoc(doc)
   }
 
   const apiRef = useRef({
@@ -792,6 +880,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     onWheel,
     onFrameScroll,
     onGesture,
+    onSelection,
     onFrameLoad,
   })
   apiRef.current = {
@@ -802,6 +891,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     onWheel,
     onFrameScroll,
     onGesture,
+    onSelection,
     onFrameLoad,
   }
 
@@ -839,6 +929,8 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     setFixedPinchZoom(1)
     const frameEl = frameRef.current
     if (!frameEl || !shown) return
+    // the same one for the life of the screen
+    const floating = floatingRef.current
     const handler = () => apiRef.current.onFrameLoad()
     frameEl.addEventListener('load', handler)
     handler()
@@ -846,6 +938,9 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
       frameEl.removeEventListener('load', handler)
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
+      // the document with the selection is gone
+      hitRef.current = null
+      floating?.selecting(false)
     }
   }, [shown])
 
@@ -869,6 +964,11 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [])
+
+  // the floating row took another height: laying out again sets the room
+  useEffect(() => {
+    if (docRef.current && laidModeRef.current === 'scroll') apiRef.current.relayout()
+  }, [endRoomPx])
 
   // settings and the screen size lay the chapter out again, keeping the block on screen
   useEffect(() => {
@@ -905,23 +1005,30 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     : 1
   const failedNext = failed !== null ? nextChapter(book, failed, 1) : null
 
+  const toolIcon = iconPx(isTablet ? 'm' : 'l')
+  const turnStep = (side: ScreenSide, step: 1 | -1): PageStep => ({
+    label: stepLabel(step),
+    onPress: () => turn(step),
+    testId: `epub-turn-${side}`,
+  })
+
   const viewTools: EditorQuickActionItem[] = [
     {
       id: 'epubToc',
       label: t('readersA11yToc'),
-      icon: <IconReaderToc size={19} />,
+      icon: <IconReaderToc size={toolIcon} />,
       onPress: () => setSheet('toc'),
     },
     {
       id: 'epubSearch',
       label: t('readersA11ySearch'),
-      icon: <IconReaderSearch size={19} />,
+      icon: <IconReaderSearch size={toolIcon} />,
       onPress: () => setSheet('search'),
     },
     {
       id: 'epubSettings',
       label: t('readersA11ySettings'),
-      icon: <IconReaderSettings size={19} />,
+      icon: <IconReaderSettings size={toolIcon} />,
       onPress: () => setSheet('settings'),
     },
   ]
@@ -966,54 +1073,40 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
             />
           ) : failed !== null ? (
             <div className="epub-reader-failed" role="alert" data-testid="epub-chapter-failed">
-              <p>{t('readersEpubChapterFailed')}</p>
-              {failedNext !== null && (
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-secondary"
-                  onClick={() => void load(failedNext, { kind: 'start' })}
-                  data-testid="epub-next-chapter"
-                >
-                  {t('readersEpubNextChapter')}
-                </button>
-              )}
+              <EmptyState
+                plain
+                icon={<IconReaderToc size={iconPx('xl')} />}
+                title={t('readersEpubChapterFailed')}
+                action={
+                  failedNext !== null && (
+                    <Button
+                      onClick={() => void load(failedNext, { kind: 'start' })}
+                      data-testid="epub-next-chapter"
+                    >
+                      {t('readersEpubNextChapter')}
+                    </Button>
+                  )
+                }
+              />
             </div>
           ) : null}
         </div>
-        <div
-          className="epub-reader-line"
-          data-hidden={lineHidden ? 'true' : undefined}
-          data-testid="epub-position-line"
-        >
-          <button
-            type="button"
-            className="mobile-icon-btn epub-reader-turn"
-            data-side="left"
-            aria-label={stepLabel(leftStep)}
-            title={stepLabel(leftStep)}
-            onClick={() => turn(leftStep)}
-            data-testid="epub-turn-left"
-          >
-            <IconChevronRight size={20} />
-          </button>
-          <span className="epub-reader-chapter" data-testid="epub-chapter-name">
-            {chapterName}
-          </span>
-          <span className="epub-reader-where" aria-live="polite" data-testid="epub-where">
-            {where}
-          </span>
-          <button
-            type="button"
-            className="mobile-icon-btn epub-reader-turn"
-            data-side="right"
-            aria-label={stepLabel(rightStep)}
-            title={stepLabel(rightStep)}
-            onClick={() => turn(rightStep)}
-            data-testid="epub-turn-right"
-          >
-            <IconChevronRight size={20} />
-          </button>
-        </div>
+        <EpubFloating
+          reporterRef={floatingRef}
+          scrolled={scrollMode ? chapterDoc : null}
+          axis={axis}
+          onEndRoom={setEndRoomPx}
+        />
+        <EpubPositionLine
+          tappedAway={isTablet && lineHidden && !assisted}
+          chapterName={chapterName}
+          chapterShown={windowClass !== 'compact'}
+          where={where}
+          maxInlineSize={scrollMode && !isTablet ? undefined : PILL_MAX[windowClass]}
+          left={turnStep('left', leftStep)}
+          right={turnStep('right', rightStep)}
+          onContents={() => setSheet('toc')}
+        />
       </div>
 
       <EpubTocSheet

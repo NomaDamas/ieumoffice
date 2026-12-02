@@ -333,4 +333,21 @@ export const id = {
     'Karakter dihitung termasuk spasi. Tanpa spasi: seluruh dokumen {totalNoSpace}. Seperti di Informasi Dokumen, header, footer, catatan kaki, dan catatan akhir tidak dihitung.',
   charCountHintSelected:
     'Dengan spasi: dipilih {selected} / seluruh dokumen {total}. Tanpa spasi: dipilih {selectedNoSpace} / seluruh dokumen {totalNoSpace}. Seperti di Informasi Dokumen, header, footer, catatan kaki, dan catatan akhir tidak dihitung.',
+  checkRuleSetLabel: 'Kumpulan aturan',
+  checkPageFitTitle: 'Penyesuaian halaman',
+  checkPageFitMinimal: 'Minimal',
+  checkPageFitReadable: 'Mudah dibaca',
+  checkPageFitGongmun: 'Resmi padat',
+  checkPageFitRun: 'Rapikan halaman',
+  checkPageFitDone: '{applied} penyesuaian ({before} → {after} hal.)',
+  checkPageFitNoChange: 'Tidak ada yang perlu disesuaikan.',
+  checkFormGuard: 'Periksa placeholder',
+  checkFormGuardOk: 'Tidak ada placeholder yang tersisa.',
+  checkFormGuardHits: '{count} placeholder tersisa',
+  aiPrivacyOff: 'Pseudonim privasi: Mati',
+  aiPrivacyStandard: 'Pseudonim privasi: Standar',
+  aiPrivacyStrict: 'Pseudonim privasi: Ketat',
+  aiPrivacyTip:
+    'Mengganti data pribadi yang terdeteksi secara lokal dengan tag samaran sebelum dikirim ke AI dan memulihkannya saat menulis (berbasis aturan).',
+  aiPrivacyCount: 'Disamarkan: {count}',
 } satisfies Record<keyof typeof zh, string>

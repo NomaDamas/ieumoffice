@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const hi = {
+  homeSetGeneralTitle: 'सामान्य',
   homeSetEditorsTitle: 'एडिटर',
   homeSetEditorsHint:
     'बंद किए गए एडिटर नए दस्तावेज़ की सूची में नहीं दिखते। सभी बंद करने पर सभी चालू माने जाते हैं।',

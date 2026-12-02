@@ -129,6 +129,7 @@ public final class IeumFilePlugin: Plugin {
     private var appTheme: String = "system"
     private var liveUrlsByToken: [String: URL] = [:]
     private var liveUrlOrder: [String] = []
+    private let inputAccessMonitor = InputAccessMonitor()
 
     /// Pins the root WKWebView scroll view so iOS keyboard focus does not scroll the
     /// fixed app header into the status bar or Dynamic Island; inner CSS containers scroll instead.
@@ -138,6 +139,7 @@ public final class IeumFilePlugin: Plugin {
         self.applyAppTheme(self.appTheme)
         DispatchQueue.main.async { [weak self, weak webview] in
             guard let self, let webview else { return }
+            self.inputAccessMonitor.start(webview)
             let scrollView = webview.scrollView
             scrollView.contentInsetAdjustmentBehavior = .never
             scrollView.isScrollEnabled = false
@@ -875,6 +877,17 @@ public final class IeumFilePlugin: Plugin {
         self.appTheme = normalized
         self.applyAppTheme(normalized)
         invoke.resolve(["ok": true])
+    }
+
+    /// Read-only: is a screen reader on, is an external keyboard attached (a missing key is unknown).
+    @objc public func inputAccess(_ invoke: Invoke) {
+        DispatchQueue.main.async {
+            var payload: JsonObject = ["screenReader": InputAccessMonitor.screenReaderOn()]
+            if let attached = InputAccessMonitor.externalKeyboardAttached() {
+                payload["hardwareKeyboard"] = attached
+            }
+            invoke.resolve(payload)
+        }
     }
 
     @objc public func openExternalUrl(_ invoke: Invoke) throws {

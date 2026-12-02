@@ -3,9 +3,6 @@ import type { zh } from './zh'
 export const en = {
   appTitle: 'GenOffice',
   newDoc: 'New document',
-  newHwp: 'New HWP',
-  newHwpx: 'New HWPX',
-  newMarkdown: 'New Markdown',
   openFile: 'Open file',
   recentDocs: 'Recent documents',
   recentEmpty: 'No recent documents yet.',
@@ -104,6 +101,8 @@ export const en = {
   fitToWidth: 'Fit to width',
   flowView: 'Reading view',
   pageView: 'Page view',
+  flowViewShort: 'Reading',
+  pageViewShort: 'Page',
   unsavedTitle: 'Unsaved changes',
   unsavedPrompt: 'Save your changes before switching documents?',
   unsavedSave: 'Save',
@@ -123,6 +122,9 @@ export const en = {
   hwpVerifyFailedPrompt: 'HWP save verification failed. Save as HWPX instead.',
   hwpBackupFailedError:
     'Pre-overwrite backup failed; save was aborted to protect the original file.',
+  hwpLostNotice:
+    'The editor restarted, so this document can no longer be edited or saved here. Please open it again. If there is a recovery copy of unsaved changes, you can restore it on the home screen.',
+  hwpLostReopen: 'Open again',
   imageTooLargeError: 'Image exceeds the 5 MiB size limit.',
   imageUnsupportedTypeError: 'Only PNG, JPG, GIF, and WebP images are supported.',
   aiTitle: 'AI Assistant',
@@ -182,6 +184,8 @@ export const en = {
   insertPanel: 'Insert',
   keyboardLock: 'Lock keyboard',
   keyboardUnlock: 'Unlock keyboard',
+  viewToolsGroup: 'View tools',
+  editToolsGroup: 'Editing tools',
   moreSectionDocument: 'Document',
   moreSectionFile: 'File',
   viewModeLabel: 'View',

@@ -11,6 +11,7 @@ import { Sheet } from '../../components/Sheet'
 import type { ToastRequest } from '../../components/Toast'
 import { HomeActRemoveIcon } from '../../components/icons/home'
 import { IconChevronRight, IconFolderOpen, IconMore } from '../../components/MobileIcons'
+import { Button, EmptyState, IconButton, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { HomeConfirmDialog } from '../actions'
 import type { HomeHost } from '../homeHost'
@@ -177,14 +178,9 @@ export function FoldersView({ host }: { readonly host: HomeHost }) {
   }
 
   const linkButton = (
-    <button
-      type="button"
-      className="mobile-touch-btn mobile-btn-secondary"
-      data-testid="home-folders-link"
-      onClick={() => link()}
-    >
+    <Button data-testid="home-folders-link" onClick={() => link()}>
       {t('homeFolderLink')}
-    </button>
+    </Button>
   )
 
   return (
@@ -195,14 +191,13 @@ export function FoldersView({ host }: { readonly host: HomeHost }) {
     >
       {folders.length === 0 ? (
         (loaded || !client) && (
-          <div className="mobile-empty-state" data-testid="home-folders-empty">
-            <span className="mobile-empty-icon" aria-hidden="true">
-              <IconFolderOpen size={26} />
-            </span>
-            <p className="home-folders-empty-title">{t('homeFolderEmptyTitle')}</p>
-            <p className="mobile-muted">{t('homeFolderEmptyBody')}</p>
-            {linkButton}
-          </div>
+          <EmptyState
+            testId="home-folders-empty"
+            icon={<IconFolderOpen size={iconPx('xl')} />}
+            title={t('homeFolderEmptyTitle')}
+            body={t('homeFolderEmptyBody')}
+            action={linkButton}
+          />
         )
       ) : (
         <>
@@ -239,7 +234,7 @@ export function FoldersView({ host }: { readonly host: HomeHost }) {
               if (folder) askRemove(folder)
             }}
           >
-            <HomeActRemoveIcon size={19} />
+            <HomeActRemoveIcon size={iconPx('m')} />
             <span>{t('homeFolderRemove')}</span>
           </button>
         </div>
@@ -274,14 +269,14 @@ function FolderRow({ folder, onEnter, onRelink, onMenu }: FolderRowProps) {
   const main = (
     <>
       <span className="home-act-row-glyph" aria-hidden="true">
-        <IconFolderOpen size={20} />
+        <IconFolderOpen size={iconPx('m')} />
       </span>
       <span className="mobile-doc-row-main">
         <span className="mobile-doc-row-info">
           <span className="mobile-list-name">{folder.name}</span>
           {!lost && <span className="mobile-doc-row-meta">{t('homeFolderOk')}</span>}
         </span>
-        {!lost && <IconChevronRight size={17} className="mobile-chevron" />}
+        {!lost && <IconChevronRight size={iconPx('s')} className="mobile-chevron" />}
       </span>
     </>
   )
@@ -303,31 +298,25 @@ function FolderRow({ folder, onEnter, onRelink, onMenu }: FolderRowProps) {
             {main}
           </button>
         )}
-        <button
-          type="button"
-          className="mobile-icon-btn"
+        <IconButton
+          label={t('homeFolderMenu', { name: folder.name })}
+          icon={<IconMore size={iconPx('m')} />}
           data-testid={`home-folders-more-${folder.id}`}
           aria-haspopup="dialog"
-          aria-label={t('homeFolderMenu', { name: folder.name })}
-          title={t('homeFolderMenu', { name: folder.name })}
           onClick={onMenu}
-        >
-          <IconMore size={20} />
-        </button>
+        />
       </div>
       {lost && (
         <div className="mobile-inline-alert mobile-doc-inline-alert">
           <p className="mobile-alert-text">{t(lostReasonKey(folder))}</p>
           <div className="mobile-row-actions">
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
+            <Button
               data-testid={`home-folders-relink-${folder.id}`}
               aria-label={t('homeFolderRelinkNamed', { name: folder.name })}
               onClick={onRelink}
             >
               {t('homeFolderRelink')}
-            </button>
+            </Button>
           </div>
         </div>
       )}

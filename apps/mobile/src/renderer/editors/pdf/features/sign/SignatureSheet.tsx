@@ -2,6 +2,7 @@
 // new one drawn on the pad (finger and pen both draw inside the pad) or taken from a
 // picture. Colors are the PC signature swatches. A new signature is remembered on the
 // device unless the switch is turned off (PC "Save signature for reuse").
+import { IconButton, Button, Swatch, ChoiceGroup, iconPx } from '../../../../ds'
 import {
   useCallback,
   useEffect,
@@ -230,50 +231,40 @@ export function SignatureSheet({
                       <StrokesThumb sig={s.data} color={color} />
                     )}
                   </button>
-                  <button
-                    type="button"
-                    className="mobile-icon-btn m-pdf-sign-saved-forget"
-                    aria-label={t('pdfSignForget')}
+                  <IconButton
+                    className="m-pdf-sign-saved-forget"
+                    label={t('pdfSignForget')}
                     onClick={() => setSaved(forgetSignature(s.id))}
                     data-testid="pdf-sign-saved-forget"
-                  >
-                    <IconClose size={16} />
-                  </button>
+                    icon={<IconClose size={iconPx('s')} />}
+                  />
                 </div>
               ))}
             </div>
           </section>
         )}
-        <div className="m-pdf-sign-tabs" role="tablist">
-          {(['draw', 'picture'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              className="mobile-choice-btn m-pdf-sign-tab"
-              onClick={() => setMode(m)}
-              data-testid={`pdf-sign-tab-${m}`}
-            >
-              {t(m === 'draw' ? 'pdfSignDraw' : 'pdfSignPicture')}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup<'draw' | 'picture'>
+          layout="row"
+          label={t('pdfSignTitle')}
+          value={mode}
+          onChange={setMode}
+          options={(['draw', 'picture'] as const).map((value) => ({
+            value,
+            label: t(value === 'draw' ? 'pdfSignDraw' : 'pdfSignPicture'),
+            testId: `pdf-sign-tab-${value}`,
+          }))}
+        />
         {mode === 'draw' ? (
           <>
             <div className="m-pdf-sign-colors" role="group" aria-label={t('pdfSignColor')}>
               {SIGN_COLORS.map(({ name, rgb }) => (
-                <button
+                <Swatch
                   key={name}
-                  type="button"
-                  className="m-pdf-sign-swatch"
-                  aria-label={t(COLOR_LABEL[name])}
-                  aria-pressed={colorName === name}
-                  onClick={() => onColorChange([...rgb])}
-                  data-testid={`pdf-sign-color-${name}`}
-                >
-                  <span style={{ background: cssRgb(rgb) }} />
-                </button>
+                  color={cssRgb(rgb)}
+                  label={t(COLOR_LABEL[name])}
+                  selected={colorName === name}
+                  onSelect={() => onColorChange([...rgb])}
+                />
               ))}
             </div>
             <canvas
@@ -330,38 +321,39 @@ export function SignatureSheet({
         </label>
         <div className="mobile-row-actions">
           {mode === 'draw' ? (
-            <button
+            <Button
               type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
+              variant="secondary"
               onClick={clearPad}
               disabled={!hasInk}
               data-testid="pdf-sign-clear"
             >
               {t('pdfSignClear')}
-            </button>
+            </Button>
           ) : (
             picture && (
-              <button
+              <Button
                 type="button"
-                className="mobile-touch-btn mobile-btn-secondary"
+                variant="secondary"
                 onClick={() => {
                   setPicture(null)
                   setBw(false)
                 }}
               >
                 {t('pdfSignClear')}
-              </button>
+              </Button>
             )
           )}
-          <button
+          <Button
             type="button"
-            className="mobile-touch-btn mobile-btn-primary m-pdf-sign-confirm"
+            variant="primary"
+            className="m-pdf-sign-confirm"
             onClick={confirm}
             disabled={!canConfirm}
             data-testid="pdf-sign-confirm"
           >
             {t('pdfSignPlace')}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>

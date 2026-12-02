@@ -88,6 +88,7 @@ import {
   turnWithin,
 } from '../src/renderer/editors/readers/epub/epubView'
 import { translateMobile } from '../src/renderer/i18n'
+import { EditorLayer } from '../src/renderer/shell/EditorLayer'
 import type { MobileStringKey } from '../src/renderer/i18n/strings'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -413,8 +414,12 @@ async function loadFrame(
 }
 
 const where = (el: HTMLElement) => el.querySelector('[data-testid="epub-where"]')?.textContent
+/** On phones the pill only speaks the chapter: "Chapter One, 1 / 3". */
 const chapterName = (el: HTMLElement) =>
-  el.querySelector('[data-testid="epub-chapter-name"]')?.textContent
+  el
+    .querySelector('[data-testid="epub-position"]')
+    ?.getAttribute('aria-label')
+    ?.replace(/, [^,]*$/, '')
 
 function press(doc: Document, type: 'mousedown' | 'mouseup', x: number) {
   const win = doc.defaultView as Window & typeof globalThis
@@ -650,7 +655,7 @@ describe('reading a book', () => {
     expect(where(view.el)).toBe(en('readersPosition', { current: 2, total: 3 }))
     click(byTestId('epub-turn-right'))
     expect(where(view.el)).toBe(en('readersPosition', { current: 3, total: 3 }))
-    // tapping the middle hides only the position line
+    // tapping the middle hides the position line (and the view tools with it)
     tap(frameDoc, 195)
     expect(byTestId('epub-position-line')?.getAttribute('data-hidden')).toBe('true')
     tap(frameDoc, 195)
@@ -669,6 +674,58 @@ describe('reading a book', () => {
     expect(where(view.el)).toBe(en('readersPosition', { current: 3, total: 3 }))
     // the chapter left behind released its URLs
     expect(revoked.length).toBeGreaterThan(0)
+    doc.dispose?.()
+  })
+
+  it('does not turn by keys meant for what is open over it', async () => {
+    const env = makeEnv(await buildBook(), newStore())
+    const opened = await epubEditorKind.open({
+      session: env.session,
+      client: env.client,
+      isUntitled: false,
+    })
+    const doc = opened.start(env.host)
+    const frame = makeFrame(env)
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const root = createRoot(el)
+    roots.push({ root, el })
+    const Workspace = doc.Workspace
+    const render = (covered: boolean) =>
+      act(() =>
+        root.render(
+          <EditorLayer covered={covered}>
+            <Workspace frame={frame} mode="view" canEdit={false} lang="en" theme="light" />
+          </EditorLayer>,
+        ),
+      )
+    render(false)
+    const frameDoc = await loadFrame(el)
+    const at = (current: number) => en('readersPosition', { current, total: 3 })
+    const keys = () => {
+      const event = () => new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+      act(() => {
+        document.body.dispatchEvent(event())
+        frameDoc.body.dispatchEvent(event())
+      })
+    }
+    render(true)
+    keys()
+    expect(where(el)).toBe(at(1))
+    render(false)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+    keys()
+    expect(where(el)).toBe(at(1))
+    dialog.remove()
+    act(
+      () =>
+        void document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        ),
+    )
+    expect(where(el)).toBe(at(2))
     doc.dispose?.()
   })
 
@@ -692,7 +749,9 @@ describe('reading a book', () => {
     const { view, doc } = await openDocument(env)
     await loadFrame(view.el)
     click(byTestId('view-tool-epubToc'))
-    const entries = Array.from(document.querySelectorAll<HTMLButtonElement>('.epub-toc-entry'))
+    const entries = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-testid="epub-toc-entry"]'),
+    )
     expect(entries.map((e) => e.textContent)).toEqual([
       'Chapter One',
       'Chapter Two',

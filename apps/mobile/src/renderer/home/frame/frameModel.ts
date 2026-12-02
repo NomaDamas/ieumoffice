@@ -13,10 +13,10 @@ import type { HomeTabId } from '../homeTabs'
 
 // ── Last tab ────────────────────────────────────────────────────────────────
 
-/** A tab the home can show in place; [Settings] leaves the home, so it is never remembered. */
+/** A tab the home comes back to; [Settings] is never remembered as the last tab. */
 export type HomeContentTabId = Exclude<HomeTabId, 'settings'>
 
-// Lives as long as the app runs, so coming back from settings or a document shows the same tab.
+// Lives as long as the app runs, so coming back from a document or [Settings] shows the same tab.
 let lastTab: HomeContentTabId = 'recent'
 
 export function getLastHomeTab(): HomeContentTabId {

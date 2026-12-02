@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const it = {
+  homeSetGeneralTitle: 'Generali',
   homeSetEditorsTitle: 'Editor',
   homeSetEditorsHint:
     "Gli editor disattivati spariscono dall'elenco dei nuovi documenti. Disattivarli tutti equivale ad averli tutti attivi.",

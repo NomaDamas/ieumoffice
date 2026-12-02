@@ -3,6 +3,7 @@ import { useId } from 'react'
 import type { EditorKind } from '../../editors/editorKind'
 import { EDITOR_KINDS } from '../../editors/registry'
 import { IconChevronDown } from '../../components/MobileIcons'
+import { IconButton, iconPx, Switch } from '../../ds'
 import { useHomeRuntime } from '../../home/homeRuntime'
 import { updateHomePrefs } from '../../home/prefsStore'
 import { useMobileLocale } from '../../i18n'
@@ -57,41 +58,26 @@ export function HomeKindsRows({ kinds = EDITOR_KINDS }: HomeKindsRowsProps) {
         if (!item) return null
         const name = cardLabel(item, t)
         return (
-          <div
-            key={id}
-            className="mobile-set-row home-set-subrow"
-            data-testid={`home-set-card-row-${id}`}
-          >
+          <div key={id} className="mobile-set-row" data-testid={`home-set-card-row-${id}`}>
             <span className="home-set-name">{name}</span>
             <span className="home-set-row-controls">
-              <button
-                type="button"
-                className="mobile-icon-btn"
-                aria-label={t('homeSetCardUp', { name })}
-                title={t('homeSetCardUp', { name })}
+              <IconButton
+                label={t('homeSetCardUp', { name })}
+                icon={<IconChevronDown size={iconPx('m')} className="home-set-icon-up" />}
                 disabled={index === 0}
                 onClick={() => move(id, -1)}
-              >
-                <IconChevronDown size={18} className="home-set-icon-up" />
-              </button>
-              <button
-                type="button"
-                className="mobile-icon-btn"
-                aria-label={t('homeSetCardDown', { name })}
-                title={t('homeSetCardDown', { name })}
+              />
+              <IconButton
+                label={t('homeSetCardDown', { name })}
+                icon={<IconChevronDown size={iconPx('m')} />}
                 disabled={index === order.length - 1}
                 onClick={() => move(id, 1)}
-              >
-                <IconChevronDown size={18} />
-              </button>
-              <input
-                type="checkbox"
-                role="switch"
-                className="mobile-switch"
-                aria-label={t('homeSetCardShow', { name })}
+              />
+              <Switch
+                label={t('homeSetCardShow', { name })}
                 checked={!prefs.homeKindsHidden.includes(id)}
-                onChange={(e) => show(id, e.target.checked)}
-                data-testid={`home-set-card-show-${id}`}
+                onChange={(on) => show(id, on)}
+                testId={`home-set-card-show-${id}`}
               />
             </span>
           </div>

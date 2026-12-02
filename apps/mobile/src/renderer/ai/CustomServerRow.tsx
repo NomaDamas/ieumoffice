@@ -1,3 +1,4 @@
+import { Button, iconPx } from '../ds'
 import { useEffect, useState } from 'react'
 import {
   clearMobileAiCustomEndpoint,
@@ -210,15 +211,14 @@ export function CustomServerRow({
           data-testid="ai-custom-key"
         />
       </label>
-      <button
-        type="button"
-        className="mobile-touch-btn mobile-btn-primary"
+      <Button
+        variant="primary"
         disabled={busy || !draft.url.trim()}
         onClick={() => void save()}
         data-testid="ai-custom-save"
       >
         {t('aiCustomSave')}
-      </button>
+      </Button>
     </div>
   )
 
@@ -268,36 +268,34 @@ export function CustomServerRow({
               data-testid="ai-custom-model-input"
             />
           </label>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          <Button
+            variant="secondary"
             disabled={busy || !draft.model.trim()}
             onClick={() => void saveModel(draft.model, true)}
             data-testid="ai-custom-model-save"
           >
             {t('aiCustomModelSave')}
-          </button>
+          </Button>
         </>
       )}
       <div className="mobile-row-actions">
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
+        <Button
+          variant="secondary"
           disabled={busy || inUse || !endpoint.model}
           onClick={() => void use()}
           data-testid="ai-custom-use"
         >
           {t('aiCustomUse')}
-        </button>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-ghost mobile-btn-danger-text"
+        </Button>
+        <Button
+          variant="ghost"
+          className="mobile-btn-danger-text"
           disabled={busy}
           onClick={() => void clear()}
           data-testid="ai-custom-clear"
         >
           {t('aiClear')}
-        </button>
+        </Button>
       </div>
     </div>
   ) : null
@@ -321,9 +319,9 @@ export function CustomServerRow({
         <span className="mobile-accordion-right">
           {inUse && <span className="mobile-badge mobile-badge-ok">{t('aiCustomInUse')}</span>}
           {expanded ? (
-            <IconChevronDown size={17} className="mobile-chevron" />
+            <IconChevronDown size={iconPx('m')} className="mobile-chevron" />
           ) : (
-            <IconChevronRight size={17} className="mobile-chevron" />
+            <IconChevronRight size={iconPx('m')} className="mobile-chevron" />
           )}
         </span>
       </button>

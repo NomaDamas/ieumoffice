@@ -1,4 +1,6 @@
+import { watchPreviewEnd } from './previewEnd'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFloatingReporter, useFloatingRow } from '../../ds'
 import { attachPinchZoom } from '../pinchZoom'
 import { PREVIEW_SANDBOX, SID_ATTR } from './htmlPreview'
 
@@ -132,6 +134,9 @@ export function HtmlPreviewFrame({
   selectedSid = null,
   hiddenSids = NO_SIDS,
 }: HtmlPreviewFrameProps) {
+  const reporter = useFloatingReporter()
+  const { reservedPx } = useFloatingRow()
+  const [frameDoc, setFrameDoc] = useState<Document | null>(null)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const layerRef = useRef<HTMLDivElement | null>(null)
   const detachRef = useRef<(() => void) | null>(null)
@@ -160,6 +165,27 @@ export function HtmlPreviewFrame({
     setHiddenBoxes((prev) => (sameBoxes(prev, hidden) ? prev : hidden))
   }, [])
 
+  useEffect(() => {
+    if (!frameDoc || onElementPress) return
+    const end = reservedPx ? watchPreviewEnd(frameDoc, reservedPx, measure) : null
+    const detach = reporter.attach(frameDoc, {
+      nested: true,
+      isBlank: (el) => !hasNavigationTarget(el),
+      progress: (scroller) => ({
+        offset: scroller.scrollTop,
+        max:
+          scroller === (frameDoc.scrollingElement ?? frameDoc.documentElement) &&
+          end?.originalMax() === 0
+            ? 0
+            : Math.max(0, scroller.scrollHeight - scroller.clientHeight),
+      }),
+    })
+    return () => {
+      detach()
+      end?.dispose()
+    }
+  }, [frameDoc, measure, onElementPress, reporter, reservedPx])
+
   const attachedDocRef = useRef<Document | null>(null)
   const htmlZoomRef = useRef(1)
 
@@ -167,6 +193,9 @@ export function HtmlPreviewFrame({
     const frame = frameRef.current
     const frameDocument = frame?.contentDocument
     if (!frameDocument) {
+      detachRef.current?.()
+      detachRef.current = null
+      setFrameDoc(null)
       measure()
       return
     }
@@ -177,6 +206,7 @@ export function HtmlPreviewFrame({
     detachRef.current?.()
     detachRef.current = null
     attachedDocRef.current = frameDocument
+    setFrameDoc(frameDocument)
     frameDocument.documentElement.style.touchAction = 'pan-x pan-y'
     const applyHtmlZoom = (scale: number) => {
       htmlZoomRef.current = scale
@@ -193,6 +223,8 @@ export function HtmlPreviewFrame({
       max: 3,
       onPreview: applyHtmlZoom,
       onCommit: applyHtmlZoom,
+      onGestureStart: () => reporter.zooming(true),
+      onGestureEnd: () => reporter.zooming(false),
     })
     // scrolling of the page or of any box in it, and the frame's own size, move the element
     const frameWindow = frameDocument.defaultView
@@ -206,7 +238,7 @@ export function HtmlPreviewFrame({
       if (attachedDocRef.current === frameDocument) attachedDocRef.current = null
     }
     measure()
-  }, [measure])
+  }, [measure, reporter])
 
   const onLoad = useCallback(() => {
     attachCurrentDocument()

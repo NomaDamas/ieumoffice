@@ -11,7 +11,7 @@
   color: var(--surface);
   font-size: var(--m-text-body-s);
   line-height: var(--m-line-tight);
-  box-shadow: var(--shadow-modal-strong);
+  box-shadow: var(--m-elev-2);
   pointer-events: none;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -70,24 +70,6 @@
 
 .home-run-receive-tool {
   align-self: flex-start;
-}
-
-.home-run-receive-off {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--m-space-2);
-  padding: var(--m-space-3);
-  border-radius: var(--m-radius-card);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text-primary);
-  font-size: var(--m-text-body-s);
-}
-
-.home-run-receive-off > span {
-  flex: 1;
-  min-width: 0;
 }
 
 .home-run-receive-row-actions {

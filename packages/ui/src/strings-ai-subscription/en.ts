@@ -46,6 +46,8 @@ export const en = {
   connectBody:
     'AI runs on the Claude, ChatGPT, or Google Antigravity subscription you already have. No API key is needed.',
   connectProviderTitle: 'The {provider} connection cannot be used right now',
+  connectRequestHeld:
+    'Your request will be sent once the connection works. If you change the text, it will not be sent automatically.',
   connectKeyBody:
     'The {provider} setup is not finished. Complete it in Settings, or choose another AI.',
   errNotConnected:

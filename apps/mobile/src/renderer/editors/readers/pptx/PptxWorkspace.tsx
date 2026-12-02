@@ -3,6 +3,7 @@
  * notes panel, the slide list and search sheets, and the full-screen show. All deck state
  * lives in the controller (the EditorDocument closure); this component only draws it.
  */
+import { isRtlLang } from '@genoffice/i18n'
 import {
   useCallback,
   useEffect,
@@ -12,14 +13,16 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { IconBack, IconChevronDown, IconChevronRight } from '../../../components/MobileIcons'
+import { IconChevronDown } from '../../../components/MobileIcons'
 import {
   IconReaderGrid,
   IconReaderNotes,
   IconReaderPresent,
   IconReaderSearch,
 } from '../../../components/icons/readers'
+import { EmptyState, iconPx, PageIndicator, useFloatingReporter } from '../../../ds'
 import { translateMobile } from '../../../i18n'
+import { useEditorKeys } from '../../../shell/EditorLayer'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import { useViewportLayout } from '../../../shell/useViewportLayout'
 import type { EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -31,7 +34,7 @@ import { PptxShow, showStartStep, visibleSlides } from './PptxShow'
 import { fittedSlideWidth, PptxSlide, useElementSize } from './PptxSlide'
 import { PptxSlideListSheet } from './PptxSlideListSheet'
 import type { PptxTranslate } from './pptxTypes'
-import { useSlideGestures } from './slideGestures'
+import { arrowKeyStep, useSlideGestures } from './slideGestures'
 import './pptxReader.css'
 
 export interface PptxWorkspaceProps extends EditorWorkspaceProps {
@@ -44,10 +47,12 @@ export interface PptxWorkspaceProps extends EditorWorkspaceProps {
 function SlideStage({
   controller,
   current,
+  rtl,
   t,
 }: {
   readonly controller: PptxController
   readonly current: number
+  readonly rtl: boolean
   readonly t: PptxTranslate
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null)
@@ -55,11 +60,15 @@ function SlideStage({
   const aspect = controller.aspect()
   const width = fittedSlideWidth(box, aspect)
   const total = controller.slideCount()
+  // slides do not scroll: the pill and the view tools are away only while two fingers zoom
+  const floating = useFloatingReporter()
   const gestures = useSlideGestures({
     zoomable: true,
     tapZones: 'edges',
+    rtl,
     onNext: () => controller.goTo(controller.current() + 1),
     onPrev: () => controller.goTo(controller.current() - 1),
+    onZooming: floating.zooming,
     slideWidth: width,
     slideHeight: width * aspect,
     resetKey: current,
@@ -115,10 +124,10 @@ function NotesPanel({
         onClick={() => controller.setNotesOpen(!open)}
         data-testid="pptx-notes-toggle"
       >
-        <IconReaderNotes size={18} />
+        <IconReaderNotes size={iconPx('m')} />
         <span className="mobile-pptx-notes-title">{t('readersPptxNotes')}</span>
         <span className="mobile-pptx-notes-chevron" aria-hidden="true">
-          <IconChevronDown size={18} />
+          <IconChevronDown size={iconPx('m')} />
         </span>
       </button>
       {open && (
@@ -143,6 +152,7 @@ export function PptxWorkspace({
 }: PptxWorkspaceProps) {
   useSyncExternalStore(controller.subscribe, controller.version)
   const t = useCallback<PptxTranslate>((key, params) => translateMobile(lang, key, params), [lang])
+  const rtl = isRtlLang(lang)
   const { isTablet } = useViewportLayout()
   const status = controller.status()
   const count = controller.slideCount()
@@ -188,18 +198,19 @@ export function PptxWorkspace({
   )
 
   // Arrow keys turn slides when a keyboard is attached (tablets, DeX); not under a sheet or the show
+  const keysAreMine = useEditorKeys()
   const overlayOpen = listOpen || searchOpen || showing
   useEffect(() => {
     if (status !== 'ready' || overlayOpen) return
     const onKey = (e: KeyboardEvent) => {
+      if (!keysAreMine()) return
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') controller.goTo(controller.current() + 1)
-      else if (e.key === 'ArrowLeft' || e.key === 'PageUp')
-        controller.goTo(controller.current() - 1)
+      const step = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : arrowKeyStep(e.key, rtl)
+      if (step !== 0) controller.goTo(controller.current() + step)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [controller, overlayOpen, status])
+  }, [controller, keysAreMine, overlayOpen, rtl, status])
 
   const goFromSheet = useCallback(
     (index: number) => {
@@ -212,10 +223,11 @@ export function PptxWorkspace({
 
   const viewTools = useMemo((): EditorQuickActionItem[] => {
     if (status !== 'ready') return []
+    const size = iconPx(isTablet ? 'm' : 'l')
     const search: EditorQuickActionItem = {
       id: 'pptxSearch',
       label: t('readersA11ySearch'),
-      icon: <IconReaderSearch size={19} />,
+      icon: <IconReaderSearch size={size} />,
       onPress: () => setSearchOpen(true),
     }
     // A deck without slides has nothing to list or show
@@ -224,62 +236,72 @@ export function PptxWorkspace({
       {
         id: 'pptxSlideList',
         label: t('readersA11ySlideList'),
-        icon: <IconReaderGrid size={19} />,
+        icon: <IconReaderGrid size={size} />,
         onPress: () => setListOpen(true),
+        // on phones the pill opens it, and a row in [⋯]
+        only: 'wide',
       },
       search,
       {
         id: 'pptxPresent',
         label: t('readersA11yPresent'),
-        icon: <IconReaderPresent size={19} />,
+        icon: <IconReaderPresent size={size} />,
         onPress: openShow,
       },
     ]
-  }, [count, openShow, status, t])
+  }, [count, isTablet, openShow, status, t])
+
+  const moreItems = useMemo((): EditorQuickActionItem[] => {
+    if (status !== 'ready' || count === 0) return []
+    return [
+      {
+        id: 'pptxSlideList',
+        label: t('readersPptxSlideList'),
+        icon: <IconReaderGrid size={iconPx('m')} />,
+        onPress: () => setListOpen(true),
+        only: 'narrow',
+      },
+    ]
+  }, [count, status, t])
 
   let body
   if (status !== 'ready') {
     body = <PptxOpening lang={lang} since={controller.startedAt} delayMs={openingDelayMs} />
   } else if (count === 0) {
     body = (
-      <div className="mobile-empty-state" data-testid="pptx-no-slides">
-        <span className="mobile-empty-icon" aria-hidden="true">
-          <IconReaderGrid size={22} />
-        </span>
-        <p>{t('readersPptxNoSlides')}</p>
-      </div>
+      <EmptyState
+        icon={<IconReaderGrid size={iconPx('xl')} />}
+        title={t('readersPptxNoSlides')}
+        testId="pptx-no-slides"
+      />
     )
   } else {
     body = (
       <div className="mobile-pptx" data-notes={isTablet ? 'side' : 'below'}>
         <div className="mobile-pptx-main">
-          <SlideStage controller={controller} current={current} t={t} />
+          <SlideStage controller={controller} current={current} rtl={rtl} t={t} />
           <nav className="mobile-pptx-nav">
-            <button
-              type="button"
-              className="mobile-icon-btn"
-              onClick={() => controller.goTo(current - 1)}
-              disabled={current === 0}
-              aria-label={t('readersA11yPrevSlide')}
-              title={t('readersA11yPrevSlide')}
-              data-testid="pptx-prev"
-            >
-              <IconBack size={20} />
-            </button>
-            <span className="mobile-pptx-position" aria-live="polite" data-testid="pptx-position">
-              {t('readersPosition', { current: current + 1, total: count })}
-            </span>
-            <button
-              type="button"
-              className="mobile-icon-btn"
-              onClick={() => controller.goTo(current + 1)}
-              disabled={current >= count - 1}
-              aria-label={t('readersA11yNextSlide')}
-              title={t('readersA11yNextSlide')}
-              data-testid="pptx-next"
-            >
-              <IconChevronRight size={20} />
-            </button>
+            <PageIndicator
+              row="own"
+              icon={<IconReaderGrid size={iconPx('s')} />}
+              text={t('readersPosition', { current: current + 1, total: count })}
+              label={t('readersPptxSlideA11y', { current: current + 1, total: count })}
+              onPress={() => setListOpen(true)}
+              previous={{
+                label: t('readersA11yPrevSlide'),
+                onPress: () => controller.goTo(current - 1),
+                disabled: current === 0,
+                testId: 'pptx-prev',
+              }}
+              next={{
+                label: t('readersA11yNextSlide'),
+                onPress: () => controller.goTo(current + 1),
+                disabled: current >= count - 1,
+                testId: 'pptx-next',
+              }}
+              live
+              testId="pptx-position"
+            />
           </nav>
         </div>
         <NotesPanel controller={controller} current={current} t={t} />
@@ -289,7 +311,13 @@ export function PptxWorkspace({
 
   return (
     <>
-      <EditorShell {...frame} quickActions={[]} viewTools={viewTools} onFitToWidth={() => {}}>
+      <EditorShell
+        {...frame}
+        quickActions={[]}
+        viewTools={viewTools}
+        moreItems={moreItems}
+        onFitToWidth={() => {}}
+      >
         {body}
       </EditorShell>
       {status === 'ready' && count > 0 && (
@@ -307,6 +335,7 @@ export function PptxWorkspace({
               controller={controller}
               sequence={show.sequence}
               startStep={show.start}
+              rtl={rtl}
               t={t}
               onClose={closeShow}
             />

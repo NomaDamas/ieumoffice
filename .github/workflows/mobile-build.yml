@@ -6,7 +6,7 @@ name: Mobile Build
 
 on:
   push:
-    branches: [main, 'dryforge/mobile-*']
+    branches: [main, 'dryforge/mobile-*', feat/mobile-v2-base]
     paths:
       - 'apps/mobile/**'
       - 'packages/mobile-bridge/**'
@@ -19,7 +19,7 @@ on:
       - 'apps/hwp/scripts/build-studio.mjs'
       - '.github/workflows/mobile-build.yml'
   pull_request:
-    branches: [main]
+    branches: [main, feat/mobile-v2-base]
     paths:
       - 'apps/mobile/**'
       - 'packages/mobile-bridge/**'
@@ -128,6 +128,9 @@ jobs:
     needs: mobile-checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # v2 branches, and pull requests from or into them, never get the release signing key or an AAB.
+      IEUM_MOBILE_V2_REF: ${{ startsWith(github.ref_name, 'feat/mobile-v2') || startsWith(github.head_ref, 'feat/mobile-v2') || startsWith(github.base_ref, 'feat/mobile-v2') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,11 +175,11 @@ jobs:
         id: android_build
         working-directory: apps/mobile
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          ANDROID_KEYSTORE_BASE64: ${{ env.IEUM_MOBILE_V2_REF == 'false' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ env.IEUM_MOBILE_V2_REF == 'false' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ env.IEUM_MOBILE_V2_REF == 'false' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ env.IEUM_MOBILE_V2_REF == 'false' && secrets.ANDROID_KEY_PASSWORD || '' }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ env.IEUM_MOBILE_V2_REF == 'false' && secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || '' }}
         run: |
           set -euo pipefail
           export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -194,7 +197,7 @@ jobs:
           }
           trap cleanup EXIT
 
-          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+          if [ "${IEUM_MOBILE_V2_REF:-}" = "false" ] && [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
             echo "Fixed release keystore secrets detected: building signed APK and AAB."
             KEYSTORE="$RUNNER_TEMP/ieum-release.keystore"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
@@ -219,7 +222,7 @@ jobs:
             echo "has_aab=true" >> "$GITHUB_OUTPUT"
             echo "signing_mode=release" >> "$GITHUB_OUTPUT"
           else
-            echo "Release keystore secrets not set (e.g. fork PR): building test-signed APK only."
+            echo "Release keystore secrets not available (e.g. fork PR or v2 branch): building test-signed APK only."
             npx --yes @tauri-apps/cli@2 android build --apk --target aarch64 --ci
             APK_SRC=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
             if [ -z "$APK_SRC" ]; then
@@ -255,19 +258,56 @@ jobs:
           retention-days: 14
 
       - name: Upload Play-ready signed Android AAB
-        if: steps.android_build.outputs.has_aab == 'true'
+        if: env.IEUM_MOBILE_V2_REF == 'false' && steps.android_build.outputs.has_aab == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ieumoffice-mobile-android-aab
           path: apps/mobile/dist-aab/ieumoffice-mobile-arm64.aab
           retention-days: 14
 
-      - name: Upload signed AAB to Google Play Internal Testing
+      # An AAB keeps its manifest as protobuf under base/manifest. Repacked at the archive root with
+      # resources.pb it is the proto APK layout that aapt2 from the build-tools reads directly.
+      - name: Verify AAB application identifier
+        id: aab_identifier
         if: >-
           github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/main' &&
+          env.IEUM_MOBILE_V2_REF == 'false' &&
           inputs.publish_play_internal == true &&
           steps.android_build.outputs.has_aab == 'true' &&
           steps.android_build.outputs.has_play_sa == 'true'
+        env:
+          AAB: apps/mobile/dist-aab/ieumoffice-mobile-arm64.aab
+        run: |
+          set -euo pipefail
+          # Actions compares strings without case, so repeat the branch check exactly.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Play uploads run only from refs/heads/main, not $GITHUB_REF" >&2
+            exit 1
+          fi
+          ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          WORK=$(mktemp -d "$RUNNER_TEMP/ieum-aab.XXXXXX")
+          unzip -p "$AAB" base/manifest/AndroidManifest.xml > "$WORK/AndroidManifest.xml"
+          unzip -p "$AAB" base/resources.pb > "$WORK/resources.pb"
+          (cd "$WORK" && zip -q -0 proto.apk AndroidManifest.xml resources.pb)
+          IDENTIFIER=$("$BUILD_TOOLS/aapt2" dump packagename "$WORK/proto.apk")
+          rm -rf "$WORK"
+          if [ "$IDENTIFIER" != "com.ieumoffice.mobile" ]; then
+            echo "Refusing to upload: AAB identifier is '$IDENTIFIER', expected com.ieumoffice.mobile" >&2
+            exit 1
+          fi
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload signed AAB to Google Play Internal Testing
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/main' &&
+          env.IEUM_MOBILE_V2_REF == 'false' &&
+          inputs.publish_play_internal == true &&
+          steps.android_build.outputs.has_aab == 'true' &&
+          steps.android_build.outputs.has_play_sa == 'true' &&
+          steps.aab_identifier.outputs.verified == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}

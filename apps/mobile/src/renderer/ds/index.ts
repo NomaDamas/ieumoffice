@@ -39,14 +39,65 @@ export {
   EmptyState,
   StickyActions,
   InlineNotice,
-  FloatingTools,
-  PageIndicator,
   type ScreenHeaderProps,
   type EmptyStateProps,
   type InlineNoticeProps,
-  type FloatingToolsProps,
-  type PageIndicatorProps,
 } from './Layout'
+export {
+  FloatingRow,
+  useFloatingRow,
+  type FloatingRowProps,
+  type FloatingRowState,
+  type FloatingVisibility,
+} from './FloatingRow'
+export {
+  fitsWidth,
+  FLOATING_TUNING,
+  floatingHideReducer,
+  floatingVisibility,
+  INITIAL_FLOATING_HIDE,
+  type FloatingEnvironment,
+  type FloatingHideEvent,
+  type FloatingHideState,
+} from './floatingVisibility'
+export {
+  FloatingFreeze,
+  FloatingSurface,
+  FloatingVisibilityProvider,
+  useFloatingReporter,
+  useFloatingSurface,
+  type FloatingReporter,
+  type FloatingVisibilityProviderProps,
+} from './FloatingHide'
+export type { FloatingProgress, FloatingSurfaceOptions } from './floatingSurface'
+export {
+  floatingRowLayout,
+  type FloatingRowDecision,
+  type FloatingRowInput,
+} from './floatingRowLayout'
+export { FloatingTools, type FloatingToolItem, type FloatingToolsProps } from './FloatingTools'
+export { PageIndicator, type PageIndicatorProps, type PageStep } from './PageIndicator'
+export {
+  ActionTiles,
+  EditBar,
+  EditBarButton,
+  type ActionTile,
+  type EditBarButtonItem,
+  type EditBarItem,
+  type EditBarProps,
+} from './EditBar'
+export {
+  SelectionHandles,
+  SelectionLayer,
+  SelectionMenu,
+  type SelectionEdgeName,
+  type SelectionHandle,
+  type SelectionHandlesProps,
+  type SelectionMenuAction,
+  type SelectionMenuProps,
+} from './Selection'
+export { Stepper, type StepperProps } from './Stepper'
+export { PageThumbGrid, type PageThumbGridProps } from './PageThumbGrid'
 export {
   Spinner,
   LinearProgress,
@@ -55,5 +106,6 @@ export {
   type SpinnerProps,
   type LinearProgressProps,
   type DocSkeletonProps,
+  type WaitStart,
 } from './Progress'
 export { canShowTip, boxesOverlap, pickTipBox, type TipScreenState, type Box } from './tips'

@@ -1,6 +1,7 @@
 // Owner: track T6. Confirm dialog of the settings sections (design system 5.8, 7, 8).
 import { useEffect, useId, useRef } from 'react'
 import type { AppPlatform } from '@genoffice/mobile-bridge/home'
+import { Button } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import './homeSettings.css'
@@ -66,22 +67,12 @@ export function SettingsConfirm({
           {body}
         </p>
         <div className={`home-set-confirm-actions${platform === 'ios' ? ' is-ios' : ''}`}>
-          <button
-            ref={cancelRef}
-            type="button"
-            className="mobile-touch-btn mobile-btn-ghost"
-            onClick={onCancel}
-          >
+          <Button ref={cancelRef} variant="ghost" onClick={onCancel}>
             {t('cancel')}
-          </button>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary mobile-btn-danger-text"
-            onClick={onConfirm}
-            disabled={busy}
-          >
+          </Button>
+          <Button variant="danger" onClick={onConfirm} disabled={busy}>
             {actionLabel}
-          </button>
+          </Button>
         </div>
       </section>
     </div>

@@ -43,7 +43,7 @@ export function HomeRowMenu({ item, listKind, onClose, onAction }: HomeRowMenuPr
                 onAction(action, item)
               }}
             >
-              {actionIcon(action, 19)}
+              {actionIcon(action)}
               <span>{t(actionLabelKey(action))}</span>
             </button>
           ))}

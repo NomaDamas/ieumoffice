@@ -34,6 +34,7 @@ import { createLazyWorkbookState } from '../src/renderer/editors/sheets/grid/laz
 import { pcUniverSync } from '../src/renderer/editors/sheets/grid/pcGridModules'
 import { pcSaveActions } from '../src/renderer/editors/sheets/save/documentSlot'
 import { createSheetsAiRun } from '../src/renderer/editors/sheets/ai/documentSlot'
+import { createEditHold } from '../src/renderer/editors/sheets/grid/editHold'
 import type { MobileGrid } from '../src/renderer/editors/sheets/grid/mobileGrid'
 import { installViewModeGuard } from '../src/renderer/editors/sheets/grid/viewModeGuard'
 import type { SheetsDocumentContext } from '../src/renderer/editors/sheets/workspace/slots'
@@ -115,7 +116,11 @@ function boot() {
   installEditJournal(runtime, lazyWorkbookRef, { onRecorded: (pending) => recorded.push(pending) })
   const workbook = univerAPI.getActiveWorkbook()!
   const sheet = workbook.getActiveSheet()
-  const grid = { runtime, lazyWorkbookRef } as unknown as MobileGrid
+  const grid = {
+    runtime,
+    lazyWorkbookRef,
+    edits: createEditHold(async () => true),
+  } as unknown as MobileGrid
   return { univer, runtime, state, lazyWorkbookRef, recorded, sheet, grid }
 }
 

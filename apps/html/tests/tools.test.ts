@@ -532,6 +532,7 @@ describe('write_page on a connection without a page writer (decision 0192)', () 
     const format = await plan({ mode: 'new' })
     expect(format.isError).toBeFalsy()
     expect(format.output).toContain('## The brief')
+    expect(format.summary).not.toContain('{n}')
     expect(confirmBrief).not.toHaveBeenCalled()
 
     const confirmed = await plan({

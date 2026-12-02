@@ -3,13 +3,23 @@
 //   (a) line icons take a size name, never a literal number
 //   (b) z-index and box-shadow come from tokens (rings without blur are allowed)
 //   (c) selected-state rules only use the selected/current/primary tokens
-// Files that broke a rule before the design system existed are listed one by one in
-// ALLOWED below, so any new file (for example a later track's screens) is checked from
-// its first line. The back phase of the design system work empties these lists.
+// Every file is clean: no hit is pinned any more, and a pin file (ds-guard/<group>.ts) must not
+// come back. The pin comparison below stays as the way the hits are reported.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import {
+  GROUPS,
+  KINDS,
+  groupOf,
+  misplacedPins,
+  missingFiles,
+  pinFile,
+  unpinnedHits,
+  type GroupPins,
+  type Kind,
+} from './ds-guard/lib/pins'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const renderer = resolve(here, '../src/renderer')
@@ -155,191 +165,128 @@ export function offTokenSelected(css: string): string[] {
   return found
 }
 
-// Files that broke a rule before the design system layer (2026-11-26). Fix a file in
-// the back phase and remove it here; never add a new file to these lists.
-const ALLOWED: Record<'icons' | 'layering' | 'selected', ReadonlySet<string>> = {
-  icons: new Set<string>([
-    'ai/CustomServerRow.tsx',
-    'ai/ModelPickerSheet.tsx',
-    'ai/QueueStrip.tsx',
-    'components/AiSheetPanel.tsx',
-    'components/HomeScreen.tsx',
-    'components/Sheet.tsx',
-    'components/Toast.tsx',
-    'editors/html/htmlDocument.tsx',
-    'editors/markdownFindSheet.tsx',
-    'editors/markdownKind.tsx',
-    'editors/pdf/edit/usePdfEditChrome.tsx',
-    'editors/pdf/features/annot/useAnnotFeature.tsx',
-    'editors/pdf/features/draw/DrawSheet.tsx',
-    'editors/pdf/features/draw/useDrawFeature.tsx',
-    'editors/pdf/features/form/useFormFeature.tsx',
-    'editors/pdf/features/pages/PagesSheet.tsx',
-    'editors/pdf/features/sign/SignOverlay.tsx',
-    'editors/pdf/features/sign/SignatureSheet.tsx',
-    'editors/pdf/features/text/TextStyleBar.tsx',
-    'editors/pdf/view/PdfPasswordSheet.tsx',
-    'editors/pdf/view/PdfSearchBar.tsx',
-    'editors/pdf/view/startPdfDocument.tsx',
-    'editors/readers/epub/EpubWorkspace.tsx',
-    'editors/readers/pptx/PptxShow.tsx',
-    'editors/readers/pptx/PptxWorkspace.tsx',
-    'home/actions/HomeFileRow.tsx',
-    'home/actions/HomeGroupSheet.tsx',
-    'home/actions/HomeSelection.tsx',
-    'home/folders/FolderBrowser.tsx',
-    'home/folders/FoldersView.tsx',
-    'home/frame/HomeCards.tsx',
-    'home/frame/HomeChips.tsx',
-    'home/frame/HomeCreateSheet.tsx',
-    'home/frame/HomeEmpty.tsx',
-    'home/frame/HomeTabBar.tsx',
-    'home/layer/ReceiveScreen.tsx',
-    'settings/SettingsScreen.tsx',
-    'settings/sections/AiSection.tsx',
-    'settings/sections/GeneralSection.tsx',
-    'settings/sections/HelpSection.tsx',
-    'settings/sections/HomeKindsRows.tsx',
-    'shell/EditorShell.tsx',
-    'tools/ToolsList.tsx',
-    'tools/flow/FilesStep.tsx',
-    'tools/flow/Flow.tsx',
-    'tools/flow/ResultSheet.tsx',
-  ]),
-  layering: new Set<string>([
-    'editors/pdf/features/annot/annot.css',
-    'editors/pdf/features/draw/draw.css',
-    'editors/pdf/features/form/form.css',
-    'editors/pdf/features/link/link.css',
-    'editors/pdf/features/pages/pages.css',
-    'editors/pdf/features/sign/sign.css',
-    'editors/pdf/features/text/text.css',
-    'editors/pdf/view/pdfView.css',
-    'editors/readers/pptx/pptxOpening.css',
-    'editors/readers/pptx/pptxReader.css',
-    'home/frame/homeFrame.css',
-    'home/layer/layer.css',
-    'shell/editors.css',
-    'shell/shell.css',
-    'styles/m-ai.css',
-    'styles/m-home.css',
-    'styles/m-settings.css',
-    'styles/m-sheet.css',
-    'tools/pdfTools.css',
-  ]),
-  selected: new Set<string>([
-    'ai/aiPanelParts.css',
-    'editors/pdf/features/annot/annot.css',
-    'editors/pdf/features/draw/draw.css',
-    'editors/pdf/features/form/form.css',
-    'editors/pdf/features/sign/sign.css',
-    'editors/pdf/features/text/text.css',
-    'editors/readers/epub/epubReader.css',
-    'home/frame/homeFrame.css',
-    'shell/appbar.css',
-    'shell/hwp-sheets.css',
-    'styles/m-home.css',
-  ]),
-}
-
-function violations(
-  files: readonly string[],
-  check: (source: string) => string[],
-  allowed: ReadonlySet<string>,
-): string[] {
-  const out: string[] = []
-  for (const file of files) {
-    const name = rel(file)
-    if (allowed.has(name)) continue
-    for (const hit of check(readFileSync(file, 'utf8'))) out.push(`${name}: ${hit}`)
-  }
-  return out
+function violations(files: readonly string[], check: (source: string) => string[]): string[] {
+  return files.flatMap((file) =>
+    check(readFileSync(file, 'utf8')).map((hit) => `${rel(file)}: ${hit}`),
+  )
 }
 
 const tsxFiles = walk(renderer, '.tsx')
 const cssFiles = walk(renderer, '.css').filter((f) => !rel(f).startsWith('assets/fonts/'))
 
-// The CSS split landed after other mobile tracks. Pin each pre-existing hit from
-// the integration branch so this merge cannot hide new hits in the same files.
-const INTEGRATION_BASELINE = {
-  icons: [
-    'editors/docx/read/Workspace.tsx: HomePageGridIcon size=19',
-    'editors/docx/ui/DocxToolbar.tsx: IconBold size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconItalic size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconKeyboardHide size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconList size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconNumberedList size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconPlus size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconRedo size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconTable size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconTextFormat size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconUnderline size=20',
-    'editors/docx/ui/DocxToolbar.tsx: IconUndo size=20',
-    'editors/docx/ui/DocxToolbarPanels.tsx: IconImage size=20',
-    'editors/docx/ui/DocxToolbarPanels.tsx: IconTable size=20',
-    'editors/hwpKind.tsx: HomePageGridIcon size=19',
-    'editors/hwpKind.tsx: HomePageGridIcon size=19',
-    'editors/hwpKind.tsx: IconFlowView size=16',
-    'editors/hwpKind.tsx: IconPageView size=16',
-    'editors/sheets/grid/SheetSwitcher.tsx: SvgIcon size=20',
-    'editors/sheets/grid/ViewMenuSheet.tsx: IconFreezeColumn size=19',
-    'editors/sheets/grid/ViewMenuSheet.tsx: IconFreezeRow size=19',
-    'editors/sheets/grid/ViewMenuSheet.tsx: IconUnfreeze size=19',
-    'editors/sheets/grid/workspaceSlot.tsx: IconFreezeRow size=19',
-    'editors/sheets/toolbar/ToolbarSheets.tsx: IconChevronNext size=18',
-    'editors/sheets/toolbar/ToolbarSheets.tsx: IconChevronPrevious size=18',
-    'editors/sheets/toolbar/workspaceSlot.tsx: Icon size=20',
-    'editors/sheets/toolbar/workspaceSlot.tsx: IconFindCells size=19',
-    'home/frame/HomeListToolbar.tsx: HomeFrameGridViewIcon size=20',
-    'home/frame/HomeListToolbar.tsx: HomeFrameListViewIcon size=20',
-    'home/frame/HomeListToolbar.tsx: HomeFrameSortAscIcon size=16',
-    'home/frame/HomeListToolbar.tsx: HomeFrameSortDescIcon size=16',
-  ],
-  layering: [
-    'editors/sheets/grid/grid.css: .m-sheets-grid-host .m-sheets-filter-value > div > span, .m-sheets-grid-host .m-sheets-filter-value a z-index: 1',
-  ],
-  selected: [
-    "editors/docx/ui/docxToolbar.css: .docx-toolbar button[aria-pressed='true'] background: var(--active-bg)",
-    "editors/sheets/grid/grid.css: .m-sheets-tab[aria-selected='true'] background: var(--surface)",
-    "editors/sheets/grid/grid.css: .m-sheets-tab[aria-selected='true'] box-shadow: inset 0 0 0 1px var(--border-subtle)",
-    "editors/sheets/grid/grid.css: .m-sheets-tab[aria-selected='true'] color: var(--text-primary)",
-    "editors/sheets/grid/grid.css: .m-sheets-view-row[aria-checked='true'] background: var(--bg-hover-subtle)",
-    "editors/sheets/sheets.css: .m-sheets-kbbar-key[aria-pressed='true'] background: var(--bg-hover-subtle)",
-    "editors/sheets/toolbar/toolbar.css: .m-sheets-tb-key[aria-pressed='true'], .m-sheets-tb-row[aria-pressed='true'], .m-sheets-tb-choice[aria-checked='true'], .m-sheets-tb-swatch-clear[aria-pressed='true'] background: var(--active-bg)",
-    "styles/m-sheet.css: .mobile-menu-pair-btn[aria-pressed='true'] background: var(--active-bg)",
-    "styles/m-sheet.css: .mobile-menu-pair-btn[aria-pressed='true'] border-color: var(--border-strong)",
-  ],
+// A directory scan, so a pin file that comes back is seen.
+const groupDir = join(here, 'ds-guard')
+const groups: Record<string, GroupPins> = {}
+for (const name of readdirSync(groupDir)) {
+  if (!name.endsWith('.ts')) continue
+  const url = pathToFileURL(join(groupDir, name)).href
+  const module = (await import(/* @vite-ignore */ url)) as { default: GroupPins }
+  groups[name.slice(0, -'.ts'.length)] = module.default
 }
+const pinsOf = (kind: Kind): string[] => Object.values(groups).flatMap((pins) => pins[kind] ?? [])
 
-function sortedHits(hits: string[]): string[] {
-  return hits.map((hit) => hit.replace(/\s+/g, ' ')).sort()
+function expectPinned(kind: Kind, hits: readonly string[]): void {
+  const extra = unpinnedHits(hits, pinsOf(kind))
+  expect(extra, `unpinned ${kind} hits:\n${extra.join('\n')}`).toEqual([])
 }
 
 describe('design system guard', () => {
+  it('pins nothing: every screen group is clean', () => {
+    expect(Object.keys(groups)).toEqual([])
+  })
+
   it('(a) line icons use a size name, not a literal number', () => {
-    expect(sortedHits(violations(tsxFiles, literalIconSizes, ALLOWED.icons))).toEqual(
-      INTEGRATION_BASELINE.icons,
-    )
+    expectPinned('icons', violations(tsxFiles, literalIconSizes))
   })
 
   it('(b) z-index and shadows come from tokens', () => {
-    expect(sortedHits(violations(cssFiles, rawLayering, ALLOWED.layering))).toEqual(
-      INTEGRATION_BASELINE.layering,
-    )
+    expectPinned('layering', violations(cssFiles, rawLayering))
   })
 
   it('(c) selected states use the selected, current or primary tokens', () => {
-    expect(sortedHits(violations(cssFiles, offTokenSelected, ALLOWED.selected))).toEqual(
-      INTEGRATION_BASELINE.selected,
-    )
+    expectPinned('selected', violations(cssFiles, offTokenSelected))
   })
 
-  it('every allowed file still exists', () => {
-    const names = new Set([...tsxFiles, ...cssFiles].map(rel))
-    const missing = [...ALLOWED.icons, ...ALLOWED.layering, ...ALLOWED.selected].filter(
-      (n) => !names.has(n),
-    )
-    expect(missing).toEqual([])
+  it('every pinned file still exists', () => {
+    expect(missingFiles(groups, new Set([...tsxFiles, ...cssFiles].map(rel)))).toEqual([])
+  })
+
+  it('every pin sits in the group that owns its file', () => {
+    const known: readonly string[] = GROUPS
+    expect(Object.keys(groups).filter((name) => !known.includes(name))).toEqual([])
+    expect(misplacedPins(groups)).toEqual([])
+  })
+})
+
+describe('pin comparison', () => {
+  const pins = ['ai/A.tsx: Icon size=1', 'ai/A.tsx: Icon size=1', 'ai/B.tsx: Icon size=2']
+
+  it('passes when the hits match the pins, in any order and spacing', () => {
+    expect(unpinnedHits([...pins].reverse(), pins)).toEqual([])
+    expect(unpinnedHits(['a.css: .x,\n  .y z-index: 1'], ['a.css: .x, .y z-index: 1'])).toEqual([])
+  })
+
+  it('passes when a pinned hit disappears', () => {
+    expect(unpinnedHits(pins.slice(1), pins)).toEqual([])
+    expect(unpinnedHits([], pins)).toEqual([])
+  })
+
+  it('reports a new hit with its file', () => {
+    expect(unpinnedHits([...pins, 'ai/A.tsx: Icon size=3'], pins)).toEqual([
+      'ai/A.tsx: Icon size=3',
+    ])
+    expect(() => expectPinned('icons', ['home/New.tsx: Icon size=1'])).toThrow('home/New.tsx')
+  })
+
+  it('reports copies beyond the pinned count, even when another pin is unused', () => {
+    expect(unpinnedHits([...pins, pins[0]], pins)).toEqual([pins[0]])
+    expect(unpinnedHits([pins[2], pins[2]], pins)).toEqual([pins[2]])
+  })
+
+  it('finds pins in the wrong group and pins of missing files', () => {
+    const bad: Record<string, GroupPins> = { ai: { icons: pins }, home: { selected: [pins[2]] } }
+    expect(misplacedPins(bad)).toEqual([`home: ${pins[2]}`])
+    expect(missingFiles(bad, new Set(['ai/A.tsx']))).toEqual(['ai/B.tsx'])
+    expect(missingFiles({ ai: {} }, new Set())).toEqual([])
+  })
+
+  it('reads a pin as a scanned file and a hit', () => {
+    for (const pin of KINDS.flatMap(pinsOf)) expect(pinFile(pin)).toMatch(/\.(?:tsx|css)$/)
+  })
+
+  it('maps each path to its screen group', () => {
+    const expected = {
+      'shell/EditorShell.tsx': 'shell',
+      'shell/hwp-sheets.css': 'hwp',
+      'editors/hwpKind.tsx': 'hwp',
+      'editors/HwpFlowView.tsx': 'hwp',
+      'components/HwpPageThumbSheet.tsx': 'hwp',
+      'components/hwpPageThumbSheet.css': 'hwp',
+      'editors/docx/ui/DocxToolbar.tsx': 'docx',
+      'editors/pdf/view/pdfView.css': 'pdf',
+      'tools/flow/Flow.tsx': 'pdfTools',
+      'home/ToolsTab.tsx': 'pdfTools',
+      'editors/html/htmlDocument.tsx': 'web',
+      'editors/markdownKind.tsx': 'web',
+      'editors/MarkdownMobileEditor.tsx': 'web',
+      'editors/readers/epub/epubReader.css': 'readers',
+      'editors/sheets/sheets.css': 'sheets',
+      'ai/QueueStrip.tsx': 'ai',
+      'components/AiSheetPanel.css': 'ai',
+      'settings/sections/AiSection.tsx': 'ai',
+      'styles/m-ai.css': 'ai',
+      'home/frame/homeFrame.css': 'home',
+      'components/HomeScreen.tsx': 'home',
+      'styles/m-home.css': 'home',
+      'settings/SettingsScreen.tsx': 'settings',
+      'styles/m-settings.css': 'settings',
+      'components/Sheet.tsx': 'shared',
+      'components/Toast.tsx': 'shared',
+      'components/UnsavedModal.tsx': 'shared',
+      'styles/m-sheet.css': 'shared',
+      'styles/m-tokens.css': 'shared',
+    }
+    expect(Object.fromEntries(Object.keys(expected).map((f) => [f, groupOf(f)]))).toEqual(expected)
   })
 })
 

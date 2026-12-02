@@ -336,4 +336,21 @@ export const pt = {
     'Os caracteres são contados com espaços. Sem espaços: documento inteiro {totalNoSpace}. Como nas informações do documento, cabeçalhos, rodapés, notas de rodapé e notas de fim não são contados.',
   charCountHintSelected:
     'Com espaços: seleção {selected} / documento inteiro {total}. Sem espaços: seleção {selectedNoSpace} / documento inteiro {totalNoSpace}. Como nas informações do documento, cabeçalhos, rodapés, notas de rodapé e notas de fim não são contados.',
+  checkRuleSetLabel: 'Conjunto de regras',
+  checkPageFitTitle: 'Ajuste de páginas',
+  checkPageFitMinimal: 'Mínimo',
+  checkPageFitReadable: 'Legível',
+  checkPageFitGongmun: 'Oficial compacto',
+  checkPageFitRun: 'Ajustar páginas',
+  checkPageFitDone: '{applied} ajustes aplicados ({before} → {after} pág.)',
+  checkPageFitNoChange: 'Nenhum ajuste necessário.',
+  checkFormGuard: 'Verificar marcadores',
+  checkFormGuardOk: 'Nenhum marcador pendente encontrado.',
+  checkFormGuardHits: '{count} marcadores pendentes',
+  aiPrivacyOff: 'Pseudonimização: Desligada',
+  aiPrivacyStandard: 'Pseudonimização: Padrão',
+  aiPrivacyStrict: 'Pseudonimização: Rigorosa',
+  aiPrivacyTip:
+    'Substitui localmente dados pessoais detectados por marcadores antes de enviar à IA e restaura os valores reais ao gravar (baseado em regras).',
+  aiPrivacyCount: 'Mascarados: {count}',
 } satisfies Record<keyof typeof zh, string>

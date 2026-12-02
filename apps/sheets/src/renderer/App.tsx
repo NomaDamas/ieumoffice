@@ -1464,6 +1464,7 @@ export function App({
     settings: aiSettings,
     statuses: subscription.statuses,
     store: AI_SETTINGS_STORE,
+    holdOnCheckFailure: true,
     start: (held) =>
       handleSend(
         held.instruction,

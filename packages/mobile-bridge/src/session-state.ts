@@ -35,6 +35,8 @@ export interface OpenLoadedSession {
 
 export class MobileSessionController {
   private current: ActiveDocState | null = null
+  /** Counts the documents opened and closed; a copy saved under another name is the same one. */
+  private opening = 0
   private readonly hooks: MobileSessionControllerHooks
 
   constructor(hooks: MobileSessionControllerHooks) {
@@ -70,16 +72,30 @@ export class MobileSessionController {
   }
 
   private async resolveUnsavedBeforeRelease(): Promise<'proceed' | 'cancelled' | 'save-failed'> {
-    if (!this.current || !this.current.dirty) return 'proceed'
-    const choice = await this.hooks.confirmUnsavedSwitch(this.current)
-    if (choice === 'cancel') return 'cancelled'
+    const { opening } = this
+    const begun = this.current
+    if (!begun || !begun.dirty) return 'proceed'
+    // Another document may have come in its place by the end of any wait: that one was not asked
+    // about, and its recovery copy is its own.
+    const replaced = () => this.opening !== opening
+    const choice = await this.hooks.confirmUnsavedSwitch(begun)
+    if (choice === 'cancel' || replaced()) return 'cancelled'
     if (choice === 'save') {
-      const saved = await this.hooks.saveCurrentDocument(this.current)
-      if (!saved) return 'save-failed'
-      await this.hooks.discardRecovery?.(this.current.session.docKey)
-      return 'proceed'
+      const saved = await this.hooks.saveCurrentDocument(this.current ?? begun)
+      if (replaced()) return 'cancelled'
+      // not saved, or changed while it was written: that is not in the file
+      if (!saved || this.current?.dirty) return 'save-failed'
     }
-    await this.hooks.discardRecovery?.(this.current.session.docKey)
+    await this.hooks.discardRecovery?.(begun.session.docKey)
+    if (replaced()) return 'cancelled'
+    // saved as a copy: the same document under another key
+    const savedKey = this.current?.session.docKey ?? begun.session.docKey
+    if (savedKey !== begun.session.docKey) {
+      await this.hooks.discardRecovery?.(savedKey)
+      if (replaced()) return 'cancelled'
+    }
+    // or changed while its recovery copy was removed; the change gets a new copy
+    if (choice === 'save' && this.current?.dirty) return 'save-failed'
     return 'proceed'
   }
 
@@ -107,6 +123,7 @@ export class MobileSessionController {
         (!loaded.session.writable && !loaded.session.ephemeral && !loaded.session.uriHint),
     }
     this.current = next
+    this.opening += 1
     this.hooks.onResetAiMemory?.(prev?.session.docKey ?? null, next.session.docKey)
     this.hooks.onSessionChanged?.(next, prev)
     return { switched: true, next }
@@ -117,15 +134,22 @@ export class MobileSessionController {
     return this.switchTo(async () => incoming)
   }
 
-  /** Closes the active document back to Home after resolving unsaved edits. */
-  async closeActive(): Promise<SwitchOutcome> {
+  /**
+   * Closes the active document back to Home after resolving unsaved edits. `mayClose` is asked last,
+   * right before the document is let go: another one may have become the active one meanwhile.
+   */
+  async closeActive(mayClose?: () => boolean): Promise<SwitchOutcome> {
     if (!this.current) return { switched: true, next: null }
     const gate = await this.resolveUnsavedBeforeRelease()
+    // closed while it was asked about
+    const prev = this.current
+    if (!prev) return { switched: true, next: null }
     if (gate === 'cancelled') return { switched: false, reason: 'cancelled' }
     if (gate === 'save-failed') return { switched: false, reason: 'save-failed' }
+    if (mayClose && !mayClose()) return { switched: false, reason: 'cancelled' }
 
-    const prev = this.current
     this.current = null
+    this.opening += 1
     this.hooks.onResetAiMemory?.(prev.session.docKey, null)
     this.hooks.onSessionChanged?.(null, prev)
     return { switched: true, next: null }

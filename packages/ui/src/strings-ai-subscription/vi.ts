@@ -47,6 +47,8 @@ export const vi = {
   connectBody:
     'AI chạy bằng gói đăng ký Claude, ChatGPT hoặc Google Antigravity mà bạn đã có. Không cần khóa API.',
   connectProviderTitle: 'Kết nối {provider} hiện chưa dùng được',
+  connectRequestHeld:
+    'Yêu cầu của bạn sẽ được gửi khi kết nối hoạt động. Nếu bạn sửa nội dung, yêu cầu sẽ không được gửi tự động.',
   connectKeyBody:
     'Thiết lập {provider} chưa hoàn tất. Hãy hoàn tất trong Cài đặt hoặc chọn AI khác.',
   errNotConnected:

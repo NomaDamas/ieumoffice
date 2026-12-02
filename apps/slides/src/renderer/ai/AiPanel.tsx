@@ -860,6 +860,7 @@ export function AiPanel({
     settings,
     statuses: connection.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => runWith(held.instruction, held.displayText, held.opts, held.skillUse),
     onNotConnected: connection.refresh,
     onSettingsSaved: (next) => {

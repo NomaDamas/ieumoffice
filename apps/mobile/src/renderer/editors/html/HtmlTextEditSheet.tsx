@@ -1,3 +1,4 @@
+import { Button } from '../../ds'
 import { useEffect, useRef, useState } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { useMobileLocale } from '../../i18n'
@@ -77,14 +78,9 @@ function TextEditForm({
           {t('webHtmlEditInSource')}
         </p>
         <div className="web-html-text-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-primary"
-            data-testid="web-html-text-to-source"
-            onClick={onEditInSource}
-          >
+          <Button variant="primary" data-testid="web-html-text-to-source" onClick={onEditInSource}>
             {t('webHtmlGoToSource')}
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -117,22 +113,12 @@ function TextEditForm({
         </label>
       ))}
       <div className="web-html-text-actions">
-        <button
-          type="button"
-          className="mobile-pill-btn mobile-btn-ghost"
-          data-testid="web-html-text-cancel"
-          onClick={onCancel}
-        >
+        <Button variant="ghost" data-testid="web-html-text-cancel" onClick={onCancel}>
           {t('webHtmlEditTextCancel')}
-        </button>
-        <button
-          type="button"
-          className="mobile-pill-btn mobile-btn-primary"
-          data-testid="web-html-text-apply"
-          onClick={() => onApply(values)}
-        >
+        </Button>
+        <Button variant="primary" data-testid="web-html-text-apply" onClick={() => onApply(values)}>
           {t('webHtmlEditTextApply')}
-        </button>
+        </Button>
       </div>
     </div>
   )
