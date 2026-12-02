@@ -141,4 +141,7 @@ export const de = {
   webHtmlStyleImageLockRatio: 'Seitenverhältnis sperren',
   webHtmlStyleImageResetSize: 'Größe zurücksetzen',
   webHtmlStyleImageAlt: 'Alternativtext',
+  webHtmlStyleClear: 'Zurücksetzen',
+  webHtmlStyleClearProp: '{prop} zurücksetzen',
+  webHtmlStyleAppliedList: 'Angewendete Stile',
 } as const satisfies Record<keyof typeof zh, string>

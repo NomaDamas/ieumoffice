@@ -137,4 +137,7 @@ export const hi = {
   webHtmlStyleImageLockRatio: 'अनुपात लॉक करें',
   webHtmlStyleImageResetSize: 'आकार रीसेट करें',
   webHtmlStyleImageAlt: 'वैकल्पिक पाठ',
+  webHtmlStyleClear: 'हटाएँ',
+  webHtmlStyleClearProp: '{prop} हटाएँ',
+  webHtmlStyleAppliedList: 'लागू की गई शैलियाँ',
 } as const satisfies Record<keyof typeof zh, string>

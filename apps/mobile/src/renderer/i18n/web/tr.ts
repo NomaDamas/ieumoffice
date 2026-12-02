@@ -136,4 +136,7 @@ export const tr = {
   webHtmlStyleImageLockRatio: 'En-boy oranını kilitle',
   webHtmlStyleImageResetSize: 'Boyutu sıfırla',
   webHtmlStyleImageAlt: 'Alternatif metin',
+  webHtmlStyleClear: 'Temizle',
+  webHtmlStyleClearProp: '{prop} temizle',
+  webHtmlStyleAppliedList: 'Uygulanan stiller',
 } as const satisfies Record<keyof typeof zh, string>

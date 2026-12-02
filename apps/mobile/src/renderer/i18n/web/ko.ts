@@ -135,4 +135,7 @@ export const ko = {
   webHtmlStyleImageLockRatio: '가로세로 비율 고정',
   webHtmlStyleImageResetSize: '크기 다시 설정',
   webHtmlStyleImageAlt: '대체 텍스트',
+  webHtmlStyleClear: '지우기',
+  webHtmlStyleClearProp: '{prop} 지우기',
+  webHtmlStyleAppliedList: '적용된 스타일',
 } as const satisfies Record<keyof typeof zh, string>

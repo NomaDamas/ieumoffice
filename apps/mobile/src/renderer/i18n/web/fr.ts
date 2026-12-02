@@ -140,4 +140,7 @@ export const fr = {
   webHtmlStyleImageLockRatio: 'Verrouiller les proportions',
   webHtmlStyleImageResetSize: 'Rétablir la taille',
   webHtmlStyleImageAlt: 'Texte alternatif',
+  webHtmlStyleClear: 'Effacer',
+  webHtmlStyleClearProp: 'Effacer {prop}',
+  webHtmlStyleAppliedList: 'Styles appliqués',
 } as const satisfies Record<keyof typeof zh, string>

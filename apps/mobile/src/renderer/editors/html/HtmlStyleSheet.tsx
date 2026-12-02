@@ -107,9 +107,46 @@ export interface HtmlStyleSheetProps {
   readonly tag: string
   readonly tagLabel: string
   readonly snapshot: ComputedSnapshot
+  /** Raw decoded inline `style` attribute from the selected element, or null when absent. */
+  readonly inlineStyle?: string | null
   readonly onStyle: (styles: Record<string, string | null>) => void
   readonly onAttr: (name: string, value: string | null) => void
   readonly onClose: () => void
+}
+
+/** Splits an inline `style` attribute into `[property, value]` pairs (matches desktop `ops.ts`). */
+export function parseInlineStyleList(
+  inlineStyle: string | null | undefined,
+): Array<readonly [string, string]> {
+  if (!inlineStyle) return []
+  const out: Array<readonly [string, string]> = []
+  for (const part of inlineStyle.split(';')) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const i = trimmed.indexOf(':')
+    if (i <= 0) continue
+    const prop = trimmed.slice(0, i).trim()
+    const val = trimmed.slice(i + 1).trim()
+    if (prop) out.push([prop, val])
+  }
+  return out
+}
+
+/**
+ * Parses custom CSS input into a `set_style` map: `prop: value` sets a property
+ * (matching desktop `parseDeclarations`), while `prop:` with an empty value maps to `null`
+ * so the declaration can be removed via `set_style`.
+ */
+export function parseCustomCssStyles(css: string): Record<string, string | null> {
+  const out: Record<string, string | null> = { ...parseDeclarations(css) }
+  for (const part of css.split(';')) {
+    const i = part.indexOf(':')
+    if (i < 0) continue
+    const prop = part.slice(0, i).trim().toLowerCase()
+    const val = part.slice(i + 1).trim()
+    if (/^-?[a-z][a-z0-9-]*$/.test(prop) && !val) out[prop] = null
+  }
+  return out
 }
 
 function ColorCustomButton({
@@ -141,9 +178,10 @@ function ColorCustomButton({
 
 function ImageStyleSections({
   snapshot,
+  inlineStyle,
   onStyle,
   onAttr,
-}: Pick<HtmlStyleSheetProps, 'snapshot' | 'onStyle' | 'onAttr'>) {
+}: Pick<HtmlStyleSheetProps, 'snapshot' | 'inlineStyle' | 'onStyle' | 'onAttr'>) {
   const { t } = useMobileLocale()
   const [lockRatio, setLockRatio] = useState(true)
   const [altDraft, setAltDraft] = useState(snapshot.image?.alt ?? '')
@@ -159,6 +197,17 @@ function ImageStyleSections({
   useEffect(() => {
     setHeightDraft(snapshot.height)
   }, [snapshot.height])
+
+  const inlineDecls = parseInlineStyleList(inlineStyle)
+  const inlineMap = new Map(inlineDecls.map(([k, v]) => [k.toLowerCase(), v]))
+  const hasInlineProp = (prop: string) => inlineStyle === undefined || inlineMap.has(prop)
+  const hasAlignInline =
+    inlineStyle === undefined || inlineMap.has('margin-left') || inlineMap.has('margin-right')
+  const clearImageAlign = () => {
+    const styles: Record<string, null> = { 'margin-left': null, 'margin-right': null }
+    if (inlineStyle === undefined || inlineMap.get('display') === 'block') styles.display = null
+    onStyle(styles)
+  }
 
   const currentTransform = parseImageTransform(snapshot.transform)
   const currentAlign = imageAlignOf(snapshot.marginLeft, snapshot.marginRight)
@@ -229,7 +278,17 @@ function ImageStyleSections({
       </section>
 
       <section className="web-html-style-section" aria-label={t('webHtmlStyleImageAlign')}>
-        <h3 className="web-html-style-heading">{t('webHtmlStyleImageAlign')}</h3>
+        <div className="web-html-style-row">
+          <h3 className="web-html-style-heading">{t('webHtmlStyleImageAlign')}</h3>
+          <Button
+            variant="ghost"
+            disabled={!hasAlignInline}
+            onClick={clearImageAlign}
+            data-testid="web-html-clear-img-align"
+          >
+            {t('webHtmlStyleClear')}
+          </Button>
+        </div>
         <ChoiceGroup
           label={t('webHtmlStyleImageAlign')}
           layout="row"
@@ -257,7 +316,17 @@ function ImageStyleSections({
       </section>
 
       <section className="web-html-style-section" aria-label={t('webHtmlStyleImageFit')}>
-        <h3 className="web-html-style-heading">{t('webHtmlStyleImageFit')}</h3>
+        <div className="web-html-style-row">
+          <h3 className="web-html-style-heading">{t('webHtmlStyleImageFit')}</h3>
+          <Button
+            variant="ghost"
+            disabled={!hasInlineProp('object-fit')}
+            onClick={() => onStyle({ 'object-fit': null })}
+            data-testid="web-html-clear-fit"
+          >
+            {t('webHtmlStyleClear')}
+          </Button>
+        </div>
         <ChoiceGroup
           label={t('webHtmlStyleImageFit')}
           activation="manual"
@@ -369,8 +438,9 @@ function ImageStyleSections({
 
 function TextBoxStyleSections({
   snapshot,
+  inlineStyle,
   onStyle,
-}: Pick<HtmlStyleSheetProps, 'snapshot' | 'onStyle'>) {
+}: Pick<HtmlStyleSheetProps, 'snapshot' | 'inlineStyle' | 'onStyle'>) {
   const { t, lang } = useMobileLocale()
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [cssDraft, setCssDraft] = useState('')
@@ -383,6 +453,10 @@ function TextBoxStyleSections({
   useEffect(() => {
     setHeightDraft(snapshot.height)
   }, [snapshot.height])
+
+  const inlineDecls = parseInlineStyleList(inlineStyle)
+  const inlineMap = new Map(inlineDecls.map(([k, v]) => [k.toLowerCase(), v]))
+  const hasInlineProp = (prop: string) => inlineStyle === undefined || inlineMap.has(prop)
 
   const bold = Number(snapshot.fontWeight) >= 600
   const italic = snapshot.fontStyle === 'italic'
@@ -411,7 +485,7 @@ function TextBoxStyleSections({
   }
 
   const applyCustomCss = () => {
-    const decls = parseDeclarations(cssDraft.trim())
+    const decls = parseCustomCssStyles(cssDraft.trim())
     if (Object.keys(decls).length === 0) return
     onStyle(decls)
     setCssDraft('')
@@ -421,59 +495,87 @@ function TextBoxStyleSections({
     <div className="web-html-style-panel">
       <section className="web-html-style-section" aria-label={t('webHtmlStyleTextSection')}>
         <h3 className="web-html-style-heading">{t('webHtmlStyleTextSection')}</h3>
-        <div className="web-html-style-row">
-          <div className="web-html-toggle-pair">
-            <Button
-              pressed={bold}
-              onClick={() => onStyle({ 'font-weight': bold ? '400' : '700' })}
-              data-testid="web-html-style-bold"
-            >
-              <b>{t('webHtmlStyleBold')}</b>
-            </Button>
-            <Button
-              pressed={italic}
-              onClick={() => onStyle({ 'font-style': italic ? 'normal' : 'italic' })}
-              data-testid="web-html-style-italic"
-            >
-              <i>{t('webHtmlStyleItalic')}</i>
-            </Button>
-          </div>
-          <Stepper
-            label={t('webHtmlStyleFontSize')}
-            value={fontSize}
-            min={MIN_FONT_PX}
-            max={MAX_FONT_PX}
-            step={FONT_STEP_PX}
-            formatValue={(v) => `${v}px`}
-            decreaseLabel={t('webHtmlStyleFontSizeDec')}
-            increaseLabel={t('webHtmlStyleFontSizeInc')}
-            onChange={(v) => onStyle({ 'font-size': `${v}px` })}
-            testId="web-html-style-fontsize"
-            decreaseTestId="web-html-style-fontsize-dec"
-            increaseTestId="web-html-style-fontsize-inc"
-          />
+        <div className="web-html-toggle-pair">
+          <Button
+            pressed={bold}
+            onClick={() => onStyle({ 'font-weight': bold ? '400' : '700' })}
+            data-testid="web-html-style-bold"
+          >
+            <b>{t('webHtmlStyleBold')}</b>
+          </Button>
+          <Button
+            pressed={italic}
+            onClick={() => onStyle({ 'font-style': italic ? 'normal' : 'italic' })}
+            data-testid="web-html-style-italic"
+          >
+            <i>{t('webHtmlStyleItalic')}</i>
+          </Button>
         </div>
 
-        <ChoiceGroup
-          label={t('webHtmlStyleAlign')}
-          activation="manual"
-          value={align}
-          options={[
-            { value: 'left', label: t('webHtmlStyleAlignLeft'), testId: 'web-html-align-left' },
-            {
-              value: 'center',
-              label: t('webHtmlStyleAlignCenter'),
-              testId: 'web-html-align-center',
-            },
-            { value: 'right', label: t('webHtmlStyleAlignRight'), testId: 'web-html-align-right' },
-            {
-              value: 'justify',
-              label: t('webHtmlStyleAlignJustify'),
-              testId: 'web-html-align-justify',
-            },
-          ]}
-          onChange={(val) => onStyle({ 'text-align': val })}
-        />
+        <div className="web-html-style-row">
+          <span className="web-html-row-label">{t('webHtmlStyleFontSize')}</span>
+          <div className="web-html-control-group">
+            <Stepper
+              label={t('webHtmlStyleFontSize')}
+              value={fontSize}
+              min={MIN_FONT_PX}
+              max={MAX_FONT_PX}
+              step={FONT_STEP_PX}
+              formatValue={(v) => `${v}px`}
+              decreaseLabel={t('webHtmlStyleFontSizeDec')}
+              increaseLabel={t('webHtmlStyleFontSizeInc')}
+              onChange={(v) => onStyle({ 'font-size': `${v}px` })}
+              testId="web-html-style-fontsize"
+              decreaseTestId="web-html-style-fontsize-dec"
+              increaseTestId="web-html-style-fontsize-inc"
+            />
+            <IconButton
+              label={t('webHtmlStyleClearProp', { prop: t('webHtmlStyleFontSize') })}
+              icon={<IconClose size={iconPx('s')} />}
+              disabled={!hasInlineProp('font-size')}
+              onClick={() => onStyle({ 'font-size': null })}
+              data-testid="web-html-clear-fontsize"
+            />
+          </div>
+        </div>
+
+        <div className="web-html-field">
+          <div className="web-html-style-row">
+            <span className="web-html-field-label">{t('webHtmlStyleAlign')}</span>
+            <Button
+              variant="ghost"
+              disabled={!hasInlineProp('text-align')}
+              onClick={() => onStyle({ 'text-align': null })}
+              data-testid="web-html-clear-align"
+            >
+              {t('webHtmlStyleClear')}
+            </Button>
+          </div>
+          <ChoiceGroup
+            label={t('webHtmlStyleAlign')}
+            activation="manual"
+            value={align}
+            options={[
+              { value: 'left', label: t('webHtmlStyleAlignLeft'), testId: 'web-html-align-left' },
+              {
+                value: 'center',
+                label: t('webHtmlStyleAlignCenter'),
+                testId: 'web-html-align-center',
+              },
+              {
+                value: 'right',
+                label: t('webHtmlStyleAlignRight'),
+                testId: 'web-html-align-right',
+              },
+              {
+                value: 'justify',
+                label: t('webHtmlStyleAlignJustify'),
+                testId: 'web-html-align-justify',
+              },
+            ]}
+            onChange={(val) => onStyle({ 'text-align': val })}
+          />
+        </div>
 
         <div className="web-html-field">
           <span className="web-html-field-label">{t('webHtmlStyleColor')}</span>
@@ -552,56 +654,83 @@ function TextBoxStyleSections({
 
         <div className="web-html-style-row">
           <span className="web-html-row-label">{t('webHtmlStylePadding')}</span>
-          <Stepper
-            label={t('webHtmlStylePadding')}
-            value={padding}
-            min={0}
-            max={200}
-            step={4}
-            formatValue={(v) => `${v}px`}
-            decreaseLabel={`${t('webHtmlStylePadding')} ${t('webHtmlStyleDecrease')}`}
-            increaseLabel={`${t('webHtmlStylePadding')} ${t('webHtmlStyleIncrease')}`}
-            onChange={(v) => onStyle({ padding: `${v}px` })}
-            testId="web-html-style-padding"
-            decreaseTestId="web-html-style-padding-dec"
-            increaseTestId="web-html-style-padding-inc"
-          />
+          <div className="web-html-control-group">
+            <Stepper
+              label={t('webHtmlStylePadding')}
+              value={padding}
+              min={0}
+              max={200}
+              step={4}
+              formatValue={(v) => `${v}px`}
+              decreaseLabel={`${t('webHtmlStylePadding')} ${t('webHtmlStyleDecrease')}`}
+              increaseLabel={`${t('webHtmlStylePadding')} ${t('webHtmlStyleIncrease')}`}
+              onChange={(v) => onStyle({ padding: `${v}px` })}
+              testId="web-html-style-padding"
+              decreaseTestId="web-html-style-padding-dec"
+              increaseTestId="web-html-style-padding-inc"
+            />
+            <IconButton
+              label={t('webHtmlStyleClearProp', { prop: t('webHtmlStylePadding') })}
+              icon={<IconClose size={iconPx('s')} />}
+              disabled={!hasInlineProp('padding')}
+              onClick={() => onStyle({ padding: null })}
+              data-testid="web-html-clear-padding"
+            />
+          </div>
         </div>
 
         <div className="web-html-style-row">
           <span className="web-html-row-label">{t('webHtmlStyleRadius')}</span>
-          <Stepper
-            label={t('webHtmlStyleRadius')}
-            value={radius}
-            min={0}
-            max={100}
-            step={2}
-            formatValue={(v) => `${v}px`}
-            decreaseLabel={`${t('webHtmlStyleRadius')} ${t('webHtmlStyleDecrease')}`}
-            increaseLabel={`${t('webHtmlStyleRadius')} ${t('webHtmlStyleIncrease')}`}
-            onChange={(v) => onStyle({ 'border-radius': `${v}px` })}
-            testId="web-html-style-radius"
-            decreaseTestId="web-html-style-radius-dec"
-            increaseTestId="web-html-style-radius-inc"
-          />
+          <div className="web-html-control-group">
+            <Stepper
+              label={t('webHtmlStyleRadius')}
+              value={radius}
+              min={0}
+              max={100}
+              step={2}
+              formatValue={(v) => `${v}px`}
+              decreaseLabel={`${t('webHtmlStyleRadius')} ${t('webHtmlStyleDecrease')}`}
+              increaseLabel={`${t('webHtmlStyleRadius')} ${t('webHtmlStyleIncrease')}`}
+              onChange={(v) => onStyle({ 'border-radius': `${v}px` })}
+              testId="web-html-style-radius"
+              decreaseTestId="web-html-style-radius-dec"
+              increaseTestId="web-html-style-radius-inc"
+            />
+            <IconButton
+              label={t('webHtmlStyleClearProp', { prop: t('webHtmlStyleRadius') })}
+              icon={<IconClose size={iconPx('s')} />}
+              disabled={!hasInlineProp('border-radius')}
+              onClick={() => onStyle({ 'border-radius': null })}
+              data-testid="web-html-clear-radius"
+            />
+          </div>
         </div>
 
         <div className="web-html-style-row">
           <span className="web-html-row-label">{t('webHtmlStyleOpacity')}</span>
-          <Stepper
-            label={t('webHtmlStyleOpacity')}
-            value={opacityPct}
-            min={0}
-            max={100}
-            step={10}
-            formatValue={(v) => `${v}%`}
-            decreaseLabel={`${t('webHtmlStyleOpacity')} ${t('webHtmlStyleDecrease')}`}
-            increaseLabel={`${t('webHtmlStyleOpacity')} ${t('webHtmlStyleIncrease')}`}
-            onChange={(v) => onStyle({ opacity: String(Number((v / 100).toFixed(2))) })}
-            testId="web-html-style-opacity"
-            decreaseTestId="web-html-style-opacity-dec"
-            increaseTestId="web-html-style-opacity-inc"
-          />
+          <div className="web-html-control-group">
+            <Stepper
+              label={t('webHtmlStyleOpacity')}
+              value={opacityPct}
+              min={0}
+              max={100}
+              step={10}
+              formatValue={(v) => `${v}%`}
+              decreaseLabel={`${t('webHtmlStyleOpacity')} ${t('webHtmlStyleDecrease')}`}
+              increaseLabel={`${t('webHtmlStyleOpacity')} ${t('webHtmlStyleIncrease')}`}
+              onChange={(v) => onStyle({ opacity: String(Number((v / 100).toFixed(2))) })}
+              testId="web-html-style-opacity"
+              decreaseTestId="web-html-style-opacity-dec"
+              increaseTestId="web-html-style-opacity-inc"
+            />
+            <IconButton
+              label={t('webHtmlStyleClearProp', { prop: t('webHtmlStyleOpacity') })}
+              icon={<IconClose size={iconPx('s')} />}
+              disabled={!hasInlineProp('opacity')}
+              onClick={() => onStyle({ opacity: null })}
+              data-testid="web-html-clear-opacity"
+            />
+          </div>
         </div>
       </section>
 
@@ -668,32 +797,55 @@ function TextBoxStyleSections({
           <IconWebChevronDown size={iconPx('s')} />
         </button>
         {advancedOpen && (
-          <div className="web-html-css-row">
-            <span className="web-html-input-wrap">
-              <input
-                type="text"
-                className="web-html-input"
-                placeholder="letter-spacing: 1px; border: 1px solid #cbd5e1"
-                value={cssDraft}
-                onChange={(e) => setCssDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    applyCustomCss()
-                  }
-                }}
-                aria-label={t('webHtmlStyleCustomCss')}
-                data-testid="web-html-custom-css-input"
-              />
-            </span>
-            <Button
-              variant="primary"
-              onClick={applyCustomCss}
-              data-testid="web-html-custom-css-apply"
-            >
-              {t('webHtmlStyleCustomCssApply')}
-            </Button>
-          </div>
+          <>
+            <div className="web-html-css-row">
+              <span className="web-html-input-wrap">
+                <input
+                  type="text"
+                  className="web-html-input"
+                  placeholder="letter-spacing: 1px; border: 1px solid #cbd5e1"
+                  value={cssDraft}
+                  onChange={(e) => setCssDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      applyCustomCss()
+                    }
+                  }}
+                  aria-label={t('webHtmlStyleCustomCss')}
+                  data-testid="web-html-custom-css-input"
+                />
+              </span>
+              <Button
+                variant="primary"
+                onClick={applyCustomCss}
+                data-testid="web-html-custom-css-apply"
+              >
+                {t('webHtmlStyleCustomCssApply')}
+              </Button>
+            </div>
+            {inlineDecls.length > 0 && (
+              <ul
+                className="web-html-inline-list"
+                aria-label={t('webHtmlStyleAppliedList')}
+                data-testid="web-html-inline-style-list"
+              >
+                {inlineDecls.map(([prop, val], idx) => (
+                  <li key={`${prop.toLowerCase()}-${idx}`} className="web-html-inline-item">
+                    <code className="web-html-inline-decl">
+                      {prop}: {val}
+                    </code>
+                    <IconButton
+                      label={t('webHtmlStyleClearProp', { prop })}
+                      icon={<IconClose size={iconPx('s')} />}
+                      onClick={() => onStyle({ [prop]: null })}
+                      data-testid={`web-html-clear-prop-${prop.toLowerCase()}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </section>
     </div>
@@ -706,6 +858,7 @@ export function HtmlStyleSheet({
   tag,
   tagLabel,
   snapshot,
+  inlineStyle,
   onStyle,
   onAttr,
   onClose,
@@ -717,9 +870,14 @@ export function HtmlStyleSheet({
 
   const body =
     tag === 'img' ? (
-      <ImageStyleSections snapshot={snapshot} onStyle={onStyle} onAttr={onAttr} />
+      <ImageStyleSections
+        snapshot={snapshot}
+        inlineStyle={inlineStyle}
+        onStyle={onStyle}
+        onAttr={onAttr}
+      />
     ) : (
-      <TextBoxStyleSections snapshot={snapshot} onStyle={onStyle} />
+      <TextBoxStyleSections snapshot={snapshot} inlineStyle={inlineStyle} onStyle={onStyle} />
     )
 
   if (isTablet) {

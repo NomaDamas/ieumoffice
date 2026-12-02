@@ -135,4 +135,7 @@ export const zhTW = {
   webHtmlStyleImageLockRatio: '鎖定長寬比',
   webHtmlStyleImageResetSize: '重設大小',
   webHtmlStyleImageAlt: '替代文字',
+  webHtmlStyleClear: '清除',
+  webHtmlStyleClearProp: '清除{prop}',
+  webHtmlStyleAppliedList: '已套用的樣式',
 } as const satisfies Record<keyof typeof zh, string>

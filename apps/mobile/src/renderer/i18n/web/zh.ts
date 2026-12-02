@@ -133,4 +133,7 @@ export const zh = {
   webHtmlStyleImageLockRatio: '锁定宽高比',
   webHtmlStyleImageResetSize: '重置大小',
   webHtmlStyleImageAlt: '替代文字',
+  webHtmlStyleClear: '清除',
+  webHtmlStyleClearProp: '清除{prop}',
+  webHtmlStyleAppliedList: '已应用的样式',
 } as const

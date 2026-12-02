@@ -136,4 +136,7 @@ export const ar = {
   webHtmlStyleImageLockRatio: 'قفل نسبة الأبعاد',
   webHtmlStyleImageResetSize: 'إعادة تعيين الحجم',
   webHtmlStyleImageAlt: 'نص بديل',
+  webHtmlStyleClear: 'مسح',
+  webHtmlStyleClearProp: 'مسح {prop}',
+  webHtmlStyleAppliedList: 'الأنماط المطبّقة',
 } as const satisfies Record<keyof typeof zh, string>

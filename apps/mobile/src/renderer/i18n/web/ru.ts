@@ -137,4 +137,7 @@ export const ru = {
   webHtmlStyleImageLockRatio: 'Сохранять пропорции',
   webHtmlStyleImageResetSize: 'Сбросить размер',
   webHtmlStyleImageAlt: 'Альтернативный текст',
+  webHtmlStyleClear: 'Сбросить',
+  webHtmlStyleClearProp: 'Сбросить {prop}',
+  webHtmlStyleAppliedList: 'Применённые стили',
 } as const satisfies Record<keyof typeof zh, string>

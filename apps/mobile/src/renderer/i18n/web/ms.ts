@@ -140,4 +140,7 @@ export const ms = {
   webHtmlStyleImageLockRatio: 'Kunci nisbah aspek',
   webHtmlStyleImageResetSize: 'Set Semula Saiz',
   webHtmlStyleImageAlt: 'Teks alternatif',
+  webHtmlStyleClear: 'Kosongkan',
+  webHtmlStyleClearProp: 'Kosongkan {prop}',
+  webHtmlStyleAppliedList: 'Gaya digunakan',
 } as const satisfies Record<keyof typeof zh, string>

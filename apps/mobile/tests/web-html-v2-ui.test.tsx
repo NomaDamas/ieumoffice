@@ -663,4 +663,74 @@ describe('V6 HTML style editing, in-place sync and undo coalescing', () => {
 
     expect(mobileBytes).toEqual(desktopBytes)
   })
+
+  it('clears padding, border-radius, opacity, font-size, text-align, image align, object-fit and custom CSS via set_style null', async () => {
+    const h = await setup()
+    const doc = await loadFrame(h)
+    await pressInFrame(doc, 'h2.hero-title')
+    await click(toolbarBtn(h, 'webHtmlStyle'))
+
+    // Set text-align, padding, radius, opacity and two custom CSS declarations
+    await click(document.querySelector('[data-testid="web-html-align-center"]'))
+    await click(document.querySelector('[data-testid="web-html-style-padding-inc"]'))
+    await click(document.querySelector('[data-testid="web-html-style-radius-inc"]'))
+    await click(document.querySelector('[data-testid="web-html-style-opacity-dec"]'))
+    await click(document.querySelector('[data-testid="web-html-custom-css-toggle"]'))
+    const cssInput = document.querySelector<HTMLInputElement>(
+      '[data-testid="web-html-custom-css-input"]',
+    )!
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(cssInput, 'letter-spacing: 1px; border: 1px solid #ccc')
+      cssInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(document.querySelector('[data-testid="web-html-custom-css-apply"]'))
+
+    const styledSrc = await h.source()
+    expect(styledSrc).toContain('font-size: 20px')
+    expect(styledSrc).toContain('text-align: center')
+    expect(styledSrc).toContain('padding: 4px')
+    expect(styledSrc).toContain('border-radius: 2px')
+    expect(styledSrc).toContain('opacity: 0.9')
+    expect(styledSrc).toContain('letter-spacing: 1px')
+    expect(styledSrc).toContain('border: 1px solid #ccc')
+
+    // Clear each named property individually
+    await click(document.querySelector('[data-testid="web-html-clear-fontsize"]'))
+    await click(document.querySelector('[data-testid="web-html-clear-align"]'))
+    await click(document.querySelector('[data-testid="web-html-clear-padding"]'))
+    await click(document.querySelector('[data-testid="web-html-clear-radius"]'))
+    await click(document.querySelector('[data-testid="web-html-clear-opacity"]'))
+
+    // Clear one custom CSS declaration via the inline property list button
+    await click(document.querySelector('[data-testid="web-html-clear-prop-letter-spacing"]'))
+
+    // Clear the remaining custom CSS declaration via empty-value syntax (`border:`)
+    act(() => {
+      setter.call(cssInput, 'border:')
+      cssInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(document.querySelector('[data-testid="web-html-custom-css-apply"]'))
+
+    const clearedTextSrc = await h.source()
+    expect(clearedTextSrc).toContain('<h2 class="hero-title">워크숍 안내</h2>')
+
+    // Now test image alignment and object-fit clear
+    await pressInFrame(doc, '#banner')
+    await click(document.querySelector('[data-testid="web-html-img-align-center"]'))
+    await click(document.querySelector('[data-testid="web-html-fit-cover"]'))
+    const styledImgSrc = await h.source()
+    expect(styledImgSrc).toContain('display: block')
+    expect(styledImgSrc).toContain('margin-left: auto')
+    expect(styledImgSrc).toContain('margin-right: auto')
+    expect(styledImgSrc).toContain('object-fit: cover')
+
+    await click(document.querySelector('[data-testid="web-html-clear-img-align"]'))
+    await click(document.querySelector('[data-testid="web-html-clear-fit"]'))
+    const clearedImgSrc = await h.source()
+    expect(clearedImgSrc).not.toContain('display: block')
+    expect(clearedImgSrc).not.toContain('margin-left:')
+    expect(clearedImgSrc).not.toContain('margin-right:')
+    expect(clearedImgSrc).not.toContain('object-fit:')
+  })
 })

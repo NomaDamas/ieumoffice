@@ -136,4 +136,7 @@ export const cs = {
   webHtmlStyleImageLockRatio: 'Zamknout poměr stran',
   webHtmlStyleImageResetSize: 'Obnovit velikost',
   webHtmlStyleImageAlt: 'Alternativní text',
+  webHtmlStyleClear: 'Vymazat',
+  webHtmlStyleClearProp: 'Vymazat {prop}',
+  webHtmlStyleAppliedList: 'Použité styly',
 } as const satisfies Record<keyof typeof zh, string>

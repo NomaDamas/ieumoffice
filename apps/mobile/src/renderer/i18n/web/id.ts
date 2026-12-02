@@ -138,4 +138,7 @@ export const id = {
   webHtmlStyleImageLockRatio: 'Kunci rasio aspek',
   webHtmlStyleImageResetSize: 'Atur Ulang Ukuran',
   webHtmlStyleImageAlt: 'Teks alternatif',
+  webHtmlStyleClear: 'Hapus',
+  webHtmlStyleClearProp: 'Hapus {prop}',
+  webHtmlStyleAppliedList: 'Gaya yang diterapkan',
 } as const satisfies Record<keyof typeof zh, string>

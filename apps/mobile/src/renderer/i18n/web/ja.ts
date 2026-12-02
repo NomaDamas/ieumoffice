@@ -137,4 +137,7 @@ export const ja = {
   webHtmlStyleImageLockRatio: '縦横比を固定',
   webHtmlStyleImageResetSize: 'サイズのリセット',
   webHtmlStyleImageAlt: '代替テキスト',
+  webHtmlStyleClear: '解除',
+  webHtmlStyleClearProp: '{prop}を解除',
+  webHtmlStyleAppliedList: '適用中のスタイル',
 } as const satisfies Record<keyof typeof zh, string>

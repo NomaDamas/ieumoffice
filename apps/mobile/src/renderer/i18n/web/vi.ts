@@ -137,4 +137,7 @@ export const vi = {
   webHtmlStyleImageLockRatio: 'Khóa tỷ lệ khung hình',
   webHtmlStyleImageResetSize: 'Đặt lại kích thước',
   webHtmlStyleImageAlt: 'Văn bản thay thế',
+  webHtmlStyleClear: 'Xóa',
+  webHtmlStyleClearProp: 'Xóa {prop}',
+  webHtmlStyleAppliedList: 'Kiểu đã áp dụng',
 } as const satisfies Record<keyof typeof zh, string>

@@ -140,4 +140,7 @@ export const nl = {
   webHtmlStyleImageLockRatio: 'Verhouding vergrendelen',
   webHtmlStyleImageResetSize: 'Grootte opnieuw instellen',
   webHtmlStyleImageAlt: 'Alternatieve tekst',
+  webHtmlStyleClear: 'Wissen',
+  webHtmlStyleClearProp: '{prop} wissen',
+  webHtmlStyleAppliedList: 'Toegepaste stijlen',
 } as const satisfies Record<keyof typeof zh, string>

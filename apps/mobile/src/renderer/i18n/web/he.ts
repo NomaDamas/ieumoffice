@@ -136,4 +136,7 @@ export const he = {
   webHtmlStyleImageLockRatio: 'נעילת יחס גובה-רוחב',
   webHtmlStyleImageResetSize: 'איפוס גודל',
   webHtmlStyleImageAlt: 'טקסט חלופי',
+  webHtmlStyleClear: 'נקה',
+  webHtmlStyleClearProp: 'נקה {prop}',
+  webHtmlStyleAppliedList: 'סגנונות שהוחלו',
 } as const satisfies Record<keyof typeof zh, string>

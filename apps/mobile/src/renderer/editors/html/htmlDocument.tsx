@@ -910,6 +910,9 @@ export function startHtmlDocument(
     const activeTagLabel = currentSelectedEntry
       ? elementBreadcrumbLabel(source, currentSelectedEntry)
       : activeTag
+    const activeInlineStyle = currentSelectedEntry
+      ? extractStartTagAttr(source, currentSelectedEntry, 'style')
+      : null
 
     return (
       <EditorShell
@@ -969,6 +972,7 @@ export function startHtmlDocument(
               tag={activeTag}
               tagLabel={activeTagLabel}
               snapshot={snapshot ?? EMPTY_SNAPSHOT}
+              inlineStyle={activeInlineStyle}
               onStyle={applyStyleEdit}
               onAttr={applyAttrEdit}
               onClose={() => setStyleOpen(false)}
@@ -982,6 +986,7 @@ export function startHtmlDocument(
             tag={activeTag}
             tagLabel={activeTagLabel}
             snapshot={snapshot ?? EMPTY_SNAPSHOT}
+            inlineStyle={activeInlineStyle}
             onStyle={applyStyleEdit}
             onAttr={applyAttrEdit}
             onClose={() => setStyleOpen(false)}

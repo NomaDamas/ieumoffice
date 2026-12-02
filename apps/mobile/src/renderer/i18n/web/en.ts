@@ -136,4 +136,7 @@ export const en = {
   webHtmlStyleImageLockRatio: 'Lock aspect ratio',
   webHtmlStyleImageResetSize: 'Reset Size',
   webHtmlStyleImageAlt: 'Alt text',
+  webHtmlStyleClear: 'Clear',
+  webHtmlStyleClearProp: 'Clear {prop}',
+  webHtmlStyleAppliedList: 'Applied styles',
 } as const satisfies Record<keyof typeof zh, string>

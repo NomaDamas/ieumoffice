@@ -138,4 +138,7 @@ export const pt = {
   webHtmlStyleImageLockRatio: 'Bloquear proporção',
   webHtmlStyleImageResetSize: 'Redefinir Tamanho',
   webHtmlStyleImageAlt: 'Texto alternativo',
+  webHtmlStyleClear: 'Limpar',
+  webHtmlStyleClearProp: 'Limpar {prop}',
+  webHtmlStyleAppliedList: 'Estilos aplicados',
 } as const satisfies Record<keyof typeof zh, string>

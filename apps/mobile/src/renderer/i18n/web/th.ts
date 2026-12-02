@@ -135,4 +135,7 @@ export const th = {
   webHtmlStyleImageLockRatio: 'ล็อกสัดส่วน',
   webHtmlStyleImageResetSize: 'รีเซ็ตขนาด',
   webHtmlStyleImageAlt: 'ข้อความแทน',
+  webHtmlStyleClear: 'ล้าง',
+  webHtmlStyleClearProp: 'ล้าง {prop}',
+  webHtmlStyleAppliedList: 'สไตล์ที่ใช้',
 } as const satisfies Record<keyof typeof zh, string>
