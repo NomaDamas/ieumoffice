@@ -10,13 +10,16 @@
 use crate::commands::files::OkResult;
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
-use serde::Serialize;
-use std::collections::HashMap;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Runtime, State};
-use tauri_plugin_ieum_mobile::fs::{NativeFileBridge, NativeFsError, NativeFsErrorKind};
+use tauri_plugin_ieum_mobile::fs::{
+    NativeFileBridge, NativeFsError, NativeFsErrorKind, write_new_uri_from_file,
+};
 use tauri_plugin_ieum_mobile::scan::{
     NativeOcrLine, NativeScanBridge, NativeScanError, NativeScanErrorKind, ScanCapability,
     ScannedPageFile,
@@ -199,6 +202,20 @@ pub struct ScanOcrResult {
 #[serde(rename_all = "camelCase")]
 pub struct ScanSaveCopyResult {
     pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanStagedPageResult {
+    pub page_id: String,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanZipPageEntry {
+    pub page_id: String,
+    pub entry_name: String,
 }
 
 fn validate_opaque_id(value: &str, field: &str) -> MobileResult<()> {
@@ -479,6 +496,300 @@ pub fn share_scan_result(
         .map_err(map_fs_error)
 }
 
+/// Stages a JPEG output inside an active scan session so multi-page JPEG results stay on disk.
+/// When `bytes_base64` is `None`, stats the existing `source_page_id` in place with zero copying.
+pub fn stage_scan_jpeg_output_impl(
+    state: &MobileScanState,
+    session_id: &str,
+    source_page_id: Option<&str>,
+    bytes_base64: Option<&str>,
+) -> MobileResult<ScanStagedPageResult> {
+    if let Some(encoded) = bytes_base64 {
+        let bytes = B64.decode(encoded).map_err(|e| {
+            MobileError::with_detail(
+                MobileErrorCode::InvalidArgument,
+                "mobile.decode.base64",
+                e.to_string(),
+            )
+        })?;
+        if bytes.is_empty() {
+            return Err(MobileError::with_detail(
+                MobileErrorCode::InvalidArgument,
+                "mobile.scan.emptyImage",
+                "staged JPEG is empty",
+            ));
+        }
+        let (_id, dir, _idx) = state.ensure_session(Some(session_id))?;
+        let file_name = format!("out-{}.jpg", Uuid::new_v4().simple());
+        let dest = dir.join(&file_name);
+        fs::write(&dest, &bytes).map_err(|e| {
+            MobileError::with_detail(
+                MobileErrorCode::InternalError,
+                "mobile.scan.ioError",
+                e.to_string(),
+            )
+        })?;
+        if !state.has_session(session_id) {
+            let _ = fs::remove_dir_all(&dir);
+            return Err(MobileError::with_detail(
+                MobileErrorCode::UserCancelled,
+                "mobile.scan.cancelled",
+                "scan session was discarded",
+            ));
+        }
+        return Ok(ScanStagedPageResult {
+            page_id: file_name,
+            size_bytes: bytes.len() as u64,
+        });
+    }
+
+    let page_id = source_page_id.ok_or_else(|| {
+        MobileError::with_detail(
+            MobileErrorCode::InvalidArgument,
+            "mobile.scan.invalidPageId",
+            "sourcePageId or bytesBase64 is required",
+        )
+    })?;
+    let path = state.resolve_page_path(session_id, page_id)?;
+    let meta = fs::metadata(&path).map_err(|e| {
+        MobileError::with_detail(
+            MobileErrorCode::InternalError,
+            "mobile.scan.ioError",
+            e.to_string(),
+        )
+    })?;
+    Ok(ScanStagedPageResult {
+        page_id: page_id.to_string(),
+        size_bytes: meta.len(),
+    })
+}
+
+/// Saves a disk-backed scan session JPEG page directly via T6's file-path streaming helper.
+pub fn save_scan_page_copy(
+    state: &MobileScanState,
+    bridge: &dyn NativeFileBridge,
+    session_id: &str,
+    page_id: &str,
+    suggested_name: &str,
+) -> MobileResult<ScanSaveCopyResult> {
+    let name = sanitize_scan_file_name(suggested_name)?;
+    let src_path = state.resolve_page_path(session_id, page_id)?;
+    let picked = bridge
+        .create_save_file(&name, "image/jpeg")
+        .map_err(map_fs_error)?;
+    let work_dir = state.temp_root.join("_work");
+    write_new_uri_from_file(bridge, &picked.uri, &src_path, &work_dir).map_err(map_fs_error)?;
+    let saved_name = if picked.name.trim().is_empty() {
+        name
+    } else {
+        picked.name
+    };
+    Ok(ScanSaveCopyResult { name: saved_name })
+}
+
+/// Shares a disk-backed scan session JPEG page directly via T6's file-path share helper.
+pub fn share_scan_page(
+    state: &MobileScanState,
+    bridge: &dyn NativeFileBridge,
+    session_id: &str,
+    page_id: &str,
+    suggested_name: &str,
+) -> MobileResult<()> {
+    let name = sanitize_scan_file_name(suggested_name)?;
+    let src_path = state.resolve_page_path(session_id, page_id)?;
+    let dirs = bridge.native_dirs().map_err(|e| {
+        MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.detail)
+    })?;
+    let share_dir = dirs
+        .share_temp_dir
+        .join(format!("scan-{}", Uuid::new_v4().simple()));
+    fs::create_dir_all(&share_dir).map_err(|e| {
+        MobileError::with_detail(
+            MobileErrorCode::InternalError,
+            "mobile.scan.ioError",
+            e.to_string(),
+        )
+    })?;
+    let share_path = share_dir.join(&name);
+    if let Err(e) = fs::copy(&src_path, &share_path) {
+        let _ = fs::remove_dir_all(&share_dir);
+        return Err(MobileError::with_detail(
+            MobileErrorCode::InternalError,
+            "mobile.scan.ioError",
+            e.to_string(),
+        ));
+    }
+    let result = bridge
+        .share_file_from_path(&share_path, &name, "image/jpeg")
+        .map_err(map_fs_error);
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&share_dir);
+    }
+    result
+}
+
+fn unique_zip_entry_name(raw: &str, taken: &mut HashSet<String>) -> MobileResult<String> {
+    let base = sanitize_scan_file_name(raw)?;
+    let mut candidate = base.clone();
+    let mut n = 2u32;
+    while taken.contains(&candidate.to_ascii_lowercase()) {
+        candidate = match base.rfind('.') {
+            Some(dot) if dot > 0 => format!("{} ({n}){}", &base[..dot], &base[dot..]),
+            _ => format!("{base} ({n})"),
+        };
+        n += 1;
+    }
+    taken.insert(candidate.to_ascii_lowercase());
+    Ok(candidate)
+}
+
+fn write_pages_zip_file(
+    state: &MobileScanState,
+    session_id: &str,
+    entries: &[ScanZipPageEntry],
+    dest_zip: &std::path::Path,
+) -> MobileResult<()> {
+    if entries.is_empty() {
+        return Err(MobileError::with_detail(
+            MobileErrorCode::InvalidArgument,
+            "mobile.scan.emptyZip",
+            "at least one page entry is required",
+        ));
+    }
+    let mut resolved = Vec::with_capacity(entries.len());
+    let mut taken = HashSet::new();
+    for entry in entries {
+        let path = state.resolve_page_path(session_id, &entry.page_id)?;
+        let name = unique_zip_entry_name(&entry.entry_name, &mut taken)?;
+        resolved.push((path, name));
+    }
+    let file = fs::File::create(dest_zip).map_err(|e| {
+        MobileError::with_detail(
+            MobileErrorCode::InternalError,
+            "mobile.scan.ioError",
+            e.to_string(),
+        )
+    })?;
+    let mut writer = zip::ZipWriter::new(file);
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for (src_path, entry_name) in resolved {
+        writer.start_file(&entry_name, options).map_err(|e| {
+            MobileError::with_detail(
+                MobileErrorCode::InternalError,
+                "mobile.scan.ioError",
+                e.to_string(),
+            )
+        })?;
+        let mut src = fs::File::open(&src_path).map_err(|e| {
+            MobileError::with_detail(
+                MobileErrorCode::InternalError,
+                "mobile.scan.ioError",
+                e.to_string(),
+            )
+        })?;
+        io::copy(&mut src, &mut writer).map_err(|e| {
+            MobileError::with_detail(
+                MobileErrorCode::InternalError,
+                "mobile.scan.ioError",
+                e.to_string(),
+            )
+        })?;
+    }
+    writer.finish().map_err(|e| {
+        MobileError::with_detail(
+            MobileErrorCode::InternalError,
+            "mobile.scan.ioError",
+            e.to_string(),
+        )
+    })?;
+    Ok(())
+}
+
+/// Streams disk-backed scan session pages into a ZIP archive on disk and saves or shares it via
+/// T6's file-path helpers without loading all JPEGs, the ZIP, or base64 into memory at once.
+pub fn export_scan_pages_zip(
+    state: &MobileScanState,
+    bridge: &dyn NativeFileBridge,
+    session_id: &str,
+    entries: &[ScanZipPageEntry],
+    suggested_name: &str,
+    mode: &str,
+) -> MobileResult<ScanSaveCopyResult> {
+    let zip_name = sanitize_scan_file_name(suggested_name)?;
+    match mode {
+        "save" => {
+            if entries.is_empty() {
+                return Err(MobileError::with_detail(
+                    MobileErrorCode::InvalidArgument,
+                    "mobile.scan.emptyZip",
+                    "at least one page entry is required",
+                ));
+            }
+            let picked = bridge
+                .create_save_file(&zip_name, "application/zip")
+                .map_err(map_fs_error)?;
+            let work_dir = state.temp_root.join("_work");
+            fs::create_dir_all(&work_dir).map_err(|e| {
+                MobileError::with_detail(
+                    MobileErrorCode::InternalError,
+                    "mobile.scan.ioError",
+                    e.to_string(),
+                )
+            })?;
+            let zip_path = work_dir.join(format!("export-{}.zip", Uuid::new_v4().simple()));
+            let write_res = write_pages_zip_file(state, session_id, entries, &zip_path)
+                .and_then(|()| {
+                    write_new_uri_from_file(bridge, &picked.uri, &zip_path, &work_dir)
+                        .map_err(map_fs_error)
+                });
+            let _ = fs::remove_file(&zip_path);
+            write_res?;
+            let saved_name = if picked.name.trim().is_empty() {
+                zip_name
+            } else {
+                picked.name
+            };
+            Ok(ScanSaveCopyResult { name: saved_name })
+        }
+        "share" => {
+            let dirs = bridge.native_dirs().map_err(|e| {
+                MobileError::with_detail(
+                    MobileErrorCode::InternalError,
+                    "mobile.fs.ioError",
+                    e.detail,
+                )
+            })?;
+            let share_dir = dirs
+                .share_temp_dir
+                .join(format!("scan-{}", Uuid::new_v4().simple()));
+            fs::create_dir_all(&share_dir).map_err(|e| {
+                MobileError::with_detail(
+                    MobileErrorCode::InternalError,
+                    "mobile.scan.ioError",
+                    e.to_string(),
+                )
+            })?;
+            let share_path = share_dir.join(&zip_name);
+            let res = write_pages_zip_file(state, session_id, entries, &share_path).and_then(|()| {
+                bridge
+                    .share_file_from_path(&share_path, &zip_name, "application/zip")
+                    .map_err(map_fs_error)
+            });
+            if res.is_err() {
+                let _ = fs::remove_dir_all(&share_dir);
+            }
+            res?;
+            Ok(ScanSaveCopyResult { name: zip_name })
+        }
+        _ => Err(MobileError::with_detail(
+            MobileErrorCode::InvalidArgument,
+            "mobile.scan.invalidMode",
+            mode.to_string(),
+        )),
+    }
+}
+
 async fn run_blocking<T, F>(op: F) -> MobileResult<T>
 where
     T: Send + 'static,
@@ -610,6 +921,94 @@ pub async fn mobile_scan_share<R: Runtime>(
     run_blocking(move || {
         share_scan_result(bridge.as_ref(), &suggested_name, &mime, &bytes_base64)?;
         Ok(OkResult { ok: true })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mobile_scan_stage_jpeg_output(
+    state: State<'_, std::sync::Arc<MobileScanState>>,
+    session_id: String,
+    source_page_id: Option<String>,
+    bytes_base64: Option<String>,
+) -> MobileResult<ScanStagedPageResult> {
+    let state = state.inner().clone();
+    run_blocking(move || {
+        stage_scan_jpeg_output_impl(
+            state.as_ref(),
+            &session_id,
+            source_page_id.as_deref(),
+            bytes_base64.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mobile_scan_save_page_copy<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, std::sync::Arc<MobileScanState>>,
+    session_id: String,
+    page_id: String,
+    suggested_name: String,
+) -> MobileResult<ScanSaveCopyResult> {
+    let bridge = resolve_file_bridge(&app);
+    let state = state.inner().clone();
+    run_blocking(move || {
+        save_scan_page_copy(
+            state.as_ref(),
+            bridge.as_ref(),
+            &session_id,
+            &page_id,
+            &suggested_name,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mobile_scan_share_page<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, std::sync::Arc<MobileScanState>>,
+    session_id: String,
+    page_id: String,
+    suggested_name: String,
+) -> MobileResult<OkResult> {
+    let bridge = resolve_file_bridge(&app);
+    let state = state.inner().clone();
+    run_blocking(move || {
+        share_scan_page(
+            state.as_ref(),
+            bridge.as_ref(),
+            &session_id,
+            &page_id,
+            &suggested_name,
+        )?;
+        Ok(OkResult { ok: true })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn mobile_scan_export_pages_zip<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, std::sync::Arc<MobileScanState>>,
+    session_id: String,
+    entries: Vec<ScanZipPageEntry>,
+    suggested_name: String,
+    mode: String,
+) -> MobileResult<ScanSaveCopyResult> {
+    let bridge = resolve_file_bridge(&app);
+    let state = state.inner().clone();
+    run_blocking(move || {
+        export_scan_pages_zip(
+            state.as_ref(),
+            bridge.as_ref(),
+            &session_id,
+            &entries,
+            &suggested_name,
+            &mode,
+        )
     })
     .await
 }
@@ -855,5 +1254,116 @@ mod tests {
         fs::write(session_dir.join("page-003.jpg"), b"\xFF\xD8\xFF\xD9").unwrap();
         state.discard_session(&first.session_id).unwrap();
         assert!(!session_dir.exists());
+    }
+
+    #[test]
+    fn disk_staged_jpeg_page_save_share_and_streaming_zip_export() {
+        use std::io::Read;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("ieum-tmp/scan");
+        let state = MobileScanState::new(root.clone());
+        let file_bridge = HostFileBridge::new();
+        let scan_bridge = HostScanBridge::new();
+        let page1_bytes = vec![0xFF, 0xD8, 0x11, 0x22, 0xFF, 0xD9];
+        let page2_rotated_bytes = vec![0xFF, 0xD8, 0x33, 0x44, 0x55, 0xFF, 0xD9];
+        scan_bridge.push_scanner_result(Ok(vec![MockScannedPage {
+            bytes: page1_bytes.clone(),
+            width: 1000,
+            height: 1400,
+            thumb_base64: "AQ==".into(),
+        }]));
+
+        let launched = launch_scan_impl(&state, &scan_bridge, None, Some(10)).unwrap();
+
+        // Unrotated page stays in place with zero copy.
+        let staged1 = stage_scan_jpeg_output_impl(
+            &state,
+            &launched.session_id,
+            Some("page-001.jpg"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(staged1.page_id, "page-001.jpg");
+        assert_eq!(staged1.size_bytes, page1_bytes.len() as u64);
+
+        // Rotated page is written once into the session folder.
+        let staged2 = stage_scan_jpeg_output_impl(
+            &state,
+            &launched.session_id,
+            None,
+            Some(&B64.encode(&page2_rotated_bytes)),
+        )
+        .unwrap();
+        assert_eq!(staged2.size_bytes, page2_rotated_bytes.len() as u64);
+
+        // Individual save & share stream from disk.
+        let saved_page = save_scan_page_copy(
+            &state,
+            &file_bridge,
+            &launched.session_id,
+            &staged1.page_id,
+            "receipt-01.jpg",
+        )
+        .unwrap();
+        assert_eq!(saved_page.name, "receipt-01.jpg");
+        share_scan_page(
+            &state,
+            &file_bridge,
+            &launched.session_id,
+            &staged2.page_id,
+            "receipt-02.jpg",
+        )
+        .unwrap();
+        let shared_single = file_bridge.last_shared_meta().unwrap();
+        assert_eq!(shared_single.0, "receipt-02.jpg");
+        assert_eq!(shared_single.1, "image/jpeg");
+        assert_eq!(shared_single.2, page2_rotated_bytes);
+
+        // Streaming ZIP export for both save and share.
+        let entries = vec![
+            ScanZipPageEntry {
+                page_id: staged1.page_id.clone(),
+                entry_name: "receipt-01.jpg".into(),
+            },
+            ScanZipPageEntry {
+                page_id: staged2.page_id.clone(),
+                entry_name: "receipt-02.jpg".into(),
+            },
+        ];
+        let saved_zip = export_scan_pages_zip(
+            &state,
+            &file_bridge,
+            &launched.session_id,
+            &entries,
+            "receipt.zip",
+            "save",
+        )
+        .unwrap();
+        assert_eq!(saved_zip.name, "receipt.zip");
+        // Temp export zip in _work must be deleted after save.
+        let work_files: Vec<_> = fs::read_dir(root.join("_work")).unwrap().collect();
+        assert!(work_files.is_empty());
+
+        export_scan_pages_zip(
+            &state,
+            &file_bridge,
+            &launched.session_id,
+            &entries,
+            "receipt.zip",
+            "share",
+        )
+        .unwrap();
+        let shared_zip = file_bridge.last_shared_meta().unwrap();
+        assert_eq!(shared_zip.0, "receipt.zip");
+        assert_eq!(shared_zip.1, "application/zip");
+        let mut archive = zip::ZipArchive::new(io::Cursor::new(&shared_zip.2)).unwrap();
+        assert_eq!(archive.len(), 2);
+        let mut got1 = Vec::new();
+        archive.by_name("receipt-01.jpg").unwrap().read_to_end(&mut got1).unwrap();
+        assert_eq!(got1, page1_bytes);
+        let mut got2 = Vec::new();
+        archive.by_name("receipt-02.jpg").unwrap().read_to_end(&mut got2).unwrap();
+        assert_eq!(got2, page2_rotated_bytes);
     }
 }

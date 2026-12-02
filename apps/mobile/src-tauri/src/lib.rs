@@ -202,6 +202,10 @@ pub fn run() {
             commands::scan::mobile_scan_discard_session,
             commands::scan::mobile_scan_save_copy,
             commands::scan::mobile_scan_share,
+            commands::scan::mobile_scan_stage_jpeg_output,
+            commands::scan::mobile_scan_save_page_copy,
+            commands::scan::mobile_scan_share_page,
+            commands::scan::mobile_scan_export_pages_zip,
         ])
         .run(tauri::generate_context!())
         .expect("error while running IeumOffice mobile application");

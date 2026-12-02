@@ -45,6 +45,10 @@ export interface ScanResultFile {
   readonly mime:
     'application/pdf' | 'image/jpeg' | 'text/plain' | 'text/markdown' | 'application/zip'
   readonly bytes: Uint8Array
+  /** Byte size for display when bytes live on disk (`stagedPageId`) instead of WebView RAM. */
+  readonly sizeBytes?: number
+  /** Active scan session page id holding this file on disk. */
+  readonly stagedPageId?: string
 }
 
 export type ScanBuildOutcome =
@@ -67,6 +71,11 @@ export interface ScanBuildOptions {
   ) => Promise<readonly NormalizedOcrLine[]>
   readonly bakePdfText?: (pdfBytes: Uint8Array, inserts: TextInsertInput[]) => Promise<Uint8Array>
   readonly rotateJpeg?: (bytes: Uint8Array, rotation: ScanRotation) => Promise<Uint8Array>
+  /** Stages a JPEG page on disk so multi-page JPEG exports avoid keeping all JPEGs in RAM. */
+  readonly stageJpeg?: (
+    page: ScanReviewPage,
+    rotatedBytes?: Uint8Array,
+  ) => Promise<{ readonly pageId: string; readonly sizeBytes: number }>
   readonly isOfflineOcrError?: (err: unknown) => boolean
   readonly onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
   readonly signal?: AbortSignal
@@ -342,13 +351,31 @@ export async function buildScanOutput(options: ScanBuildOptions): Promise<ScanBu
       for (let i = 0; i < pages.length; i++) {
         if (checkCancelled()) return { ok: false, reason: 'cancelled' }
         options.onProgress?.('build', i, pages.length)
-        const raw = await options.readPageBytes(pages[i]!)
-        const bytes = pages[i]!.rotation === 0 ? raw : await rotate(raw, pages[i]!.rotation)
+        const page = pages[i]!
         const name =
           pages.length === 1
             ? `${baseName}.jpg`
             : `${baseName}-${String(i + 1).padStart(padWidth, '0')}.jpg`
-        files.push({ name, mime: 'image/jpeg', bytes })
+        if (options.stageJpeg && !page.inlineBytes) {
+          const staged =
+            page.rotation === 0
+              ? await options.stageJpeg(page)
+              : await options.stageJpeg(
+                  page,
+                  await rotate(await options.readPageBytes(page), page.rotation),
+                )
+          files.push({
+            name,
+            mime: 'image/jpeg',
+            bytes: new Uint8Array(0),
+            sizeBytes: staged.sizeBytes,
+            stagedPageId: staged.pageId,
+          })
+        } else {
+          const raw = await options.readPageBytes(page)
+          const bytes = page.rotation === 0 ? raw : await rotate(raw, page.rotation)
+          files.push({ name, mime: 'image/jpeg', bytes })
+        }
         options.onProgress?.('build', i + 1, pages.length)
       }
       return { ok: true, files }

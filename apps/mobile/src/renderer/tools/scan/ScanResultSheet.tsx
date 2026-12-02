@@ -61,7 +61,7 @@ export function ScanResultSheet({
         {single ? (
           <>
             <p className="pdf-tools-result-size" data-testid="scan-result-size">
-              {formatBytes(files[0]!.bytes.length, lang)}
+              {formatBytes(files[0]!.sizeBytes ?? files[0]!.bytes.length, lang)}
             </p>
             <div className="pdf-tools-step-actions">
               {canOpen(files[0]!) && (
@@ -126,7 +126,7 @@ export function ScanResultSheet({
                         {file.name}
                       </span>
                       <span className="pdf-tools-file-meta">
-                        {formatBytes(file.bytes.length, lang)}
+                        {formatBytes(file.sizeBytes ?? file.bytes.length, lang)}
                       </span>
                     </div>
                     <div className="pdf-tools-file-actions">

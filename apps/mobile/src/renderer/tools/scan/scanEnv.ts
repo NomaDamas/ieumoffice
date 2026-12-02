@@ -9,6 +9,8 @@ import type {
   ScanLaunchResult,
   ScanOcrLine,
   ScanResultPayload,
+  ScanStagedPageResult,
+  ScanZipPageEntry,
 } from '@genoffice/mobile-bridge/scan'
 import { createContext, createElement, useContext, type ReactNode } from 'react'
 import type { HomeHost } from '../../home/homeHost'
@@ -47,6 +49,31 @@ export interface ScanEnv {
   readonly discardSession?: (host: HomeHost, sessionId: string) => Promise<{ ok: boolean }>
   readonly saveCopy?: (host: HomeHost, payload: ScanResultPayload) => Promise<{ name: string }>
   readonly share?: (host: HomeHost, payload: ScanResultPayload) => Promise<{ ok: boolean }>
+  readonly stageJpegOutput?: (
+    host: HomeHost,
+    payload: {
+      readonly sessionId: string
+      readonly sourcePageId?: string
+      readonly bytes?: Uint8Array
+    },
+  ) => Promise<ScanStagedPageResult>
+  readonly savePageCopy?: (
+    host: HomeHost,
+    payload: { readonly sessionId: string; readonly pageId: string; readonly name: string },
+  ) => Promise<{ name: string }>
+  readonly sharePage?: (
+    host: HomeHost,
+    payload: { readonly sessionId: string; readonly pageId: string; readonly name: string },
+  ) => Promise<{ ok: boolean }>
+  readonly exportPagesZip?: (
+    host: HomeHost,
+    payload: {
+      readonly sessionId: string
+      readonly entries: readonly ScanZipPageEntry[]
+      readonly name: string
+      readonly mode: 'save' | 'share'
+    },
+  ) => Promise<{ name: string }>
   readonly buildOutput?: (options: ScanBuildOptions) => Promise<ScanBuildOutcome>
   readonly pickPhotos?: () => Promise<readonly File[] | null>
   readonly initialPhase?: ScanPhase

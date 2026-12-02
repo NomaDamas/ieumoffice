@@ -72,6 +72,16 @@ export interface ScanImportImagePayload {
   readonly thumbBase64: string
 }
 
+export interface ScanStagedPageResult {
+  readonly pageId: string
+  readonly sizeBytes: number
+}
+
+export interface ScanZipPageEntry {
+  readonly pageId: string
+  readonly entryName: string
+}
+
 /** Decodes standard base64 into a Uint8Array without Node `Buffer`. */
 export function base64ToBytes(b64: string): Uint8Array {
   if (!b64) return new Uint8Array(0)
@@ -196,5 +206,66 @@ export function shareScanResult(
     suggestedName: payload.name,
     mime: payload.mime,
     bytesBase64: bytesToBase64(payload.bytes),
+  })
+}
+
+/** Stages a JPEG result inside the scan session on disk (stats existing page when unrotated). */
+export function stageScanJpegOutput(
+  client: MobileClient,
+  payload: {
+    readonly sessionId: string
+    readonly sourcePageId?: string
+    readonly bytes?: Uint8Array
+  },
+): Promise<ScanStagedPageResult> {
+  const args: Record<string, unknown> = { sessionId: payload.sessionId }
+  if (payload.sourcePageId !== undefined) args.sourcePageId = payload.sourcePageId
+  if (payload.bytes !== undefined) args.bytesBase64 = bytesToBase64(payload.bytes)
+  return invokeMobileCommand<ScanStagedPageResult>(
+    client.transport,
+    'mobile_scan_stage_jpeg_output',
+    args,
+  )
+}
+
+/** Saves a disk-staged scan JPEG page directly via file-path streaming (no base64 IPC). */
+export function saveScanPageCopy(
+  client: MobileClient,
+  payload: { readonly sessionId: string; readonly pageId: string; readonly name: string },
+): Promise<{ name: string }> {
+  return invokeMobileCommand<{ name: string }>(client.transport, 'mobile_scan_save_page_copy', {
+    sessionId: payload.sessionId,
+    pageId: payload.pageId,
+    suggestedName: payload.name,
+  })
+}
+
+/** Shares a disk-staged scan JPEG page directly via file-path sharing (no base64 IPC). */
+export function shareScanPage(
+  client: MobileClient,
+  payload: { readonly sessionId: string; readonly pageId: string; readonly name: string },
+): Promise<{ ok: boolean }> {
+  return invokeMobileCommand<{ ok: boolean }>(client.transport, 'mobile_scan_share_page', {
+    sessionId: payload.sessionId,
+    pageId: payload.pageId,
+    suggestedName: payload.name,
+  })
+}
+
+/** Streams disk-staged JPEG pages into a ZIP on disk and saves or shares it via file-path APIs. */
+export function exportScanPagesZip(
+  client: MobileClient,
+  payload: {
+    readonly sessionId: string
+    readonly entries: readonly ScanZipPageEntry[]
+    readonly name: string
+    readonly mode: 'save' | 'share'
+  },
+): Promise<{ name: string }> {
+  return invokeMobileCommand<{ name: string }>(client.transport, 'mobile_scan_export_pages_zip', {
+    sessionId: payload.sessionId,
+    entries: payload.entries,
+    suggestedName: payload.name,
+    mode: payload.mode,
   })
 }

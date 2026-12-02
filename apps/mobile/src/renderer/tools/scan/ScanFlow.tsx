@@ -9,14 +9,18 @@
 import {
   checkScanCapability,
   discardScanSession,
+  exportScanPagesZip,
   importScanImage,
   isScanOfflineModelError,
   isScanUnsupportedError,
   launchDocumentScanner,
   readScanPage,
   recognizeScanPageText,
+  saveScanPageCopy,
   saveScanResultCopy,
+  shareScanPage,
   shareScanResult,
+  stageScanJpegOutput,
   type ScanCapability,
 } from '@genoffice/mobile-bridge/scan'
 import { bytesToBase64 } from '@genoffice/mobile-bridge/pdf-tools'
@@ -39,6 +43,7 @@ import { ScanUnavailableView, type ScanFallbackKind } from './ScanUnavailableVie
 import {
   buildScanOutput,
   defaultScanBaseName,
+  sanitizeBaseName,
   zipScanFiles,
   type ScanOutputFormat,
   type ScanResultFile,
@@ -183,7 +188,6 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const abortRef = useRef<AbortController | null>(null)
   const photoInputRef = useRef<HTMLInputElement | null>(null)
   const pendingPhotoModeRef = useRef<{ bypassMlKit: boolean } | null>(null)
-  const zipRef = useRef<ScanResultFile | null>(null)
 
   const [phase, setPhase] = useState<ScanPhase>(env.initialPhase ?? 'checking')
   const [capability, setCapability] = useState<ScanCapability | null>(env.initialCapability ?? null)
@@ -280,7 +284,6 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         setSelectedIndex(append ? pagesRef.current.length : 0)
         setReviewError(null)
         setResults(null)
-        zipRef.current = null
         setPhase('review')
       } catch (err) {
         if (!mountedRef.current) return
@@ -417,7 +420,6 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
       setSelectedIndex(prevLen)
       setReviewError(null)
       setResults(null)
-      zipRef.current = null
       setPhase('review')
     },
     [capability?.ocrSupported, closeCleanly, env.importImage, host, mlKitBypassed, phase, t],
@@ -498,6 +500,13 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         ((h, sid, pid, langs) => recognizeScanPageText(h.client, sid, pid, langs))
       const builder = envBuildOutput ?? buildScanOutput
 
+      const stageJpegFn =
+        env.stageJpegOutput ?? ((h, payload) => stageScanJpegOutput(h.client, payload))
+      const canStageJpeg =
+        format === 'jpeg' &&
+        Boolean(sessionIdRef.current) &&
+        (Boolean(env.stageJpegOutput) || (!env.saveCopy && !env.share))
+
       const outcome = await builder({
         baseName: fileName,
         format,
@@ -516,6 +525,18 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
           if (!sid) return []
           return ocrFn(host, sid, page.pageId, preferredLangs)
         },
+        ...(canStageJpeg
+          ? {
+              stageJpeg: async (page, rotatedBytes) => {
+                const sid = sessionIdRef.current
+                if (!sid) throw new Error('missing scan session')
+                return stageJpegFn(host, {
+                  sessionId: sid,
+                  ...(rotatedBytes ? { bytes: rotatedBytes } : { sourcePageId: page.pageId }),
+                })
+              },
+            }
+          : {}),
         isOfflineOcrError: isScanOfflineModelError,
         onProgress: (stage, done, total) => {
           if (
@@ -537,7 +558,6 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
       if (outcome.ok) {
         setResults(outcome.files)
         setHandled(new Set())
-        zipRef.current = null
         setPhase('result')
         return
       }
@@ -609,9 +629,20 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const handleShare = async (file: ScanResultFile, indices: readonly number[]) => {
     setBusy(true)
     try {
-      const shareFn = env.share ?? ((h, payload) => shareScanResult(h.client, payload))
-      const res = await shareFn(host, file)
-      if (res.ok !== false) markHandled(indices)
+      const sid = sessionIdRef.current
+      if (file.stagedPageId && sid) {
+        const sharePageFn = env.sharePage ?? ((h, payload) => shareScanPage(h.client, payload))
+        const res = await sharePageFn(host, {
+          sessionId: sid,
+          pageId: file.stagedPageId,
+          name: file.name,
+        })
+        if (res.ok !== false) markHandled(indices)
+      } else {
+        const shareFn = env.share ?? ((h, payload) => shareScanResult(h.client, payload))
+        const res = await shareFn(host, file)
+        if (res.ok !== false) markHandled(indices)
+      }
     } catch (err) {
       if (!isCancelled(err)) host.showToast({ message: t('scanErrShareFailed'), tone: 'error' })
     } finally {
@@ -622,8 +653,18 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const handleSave = async (file: ScanResultFile, indices: readonly number[]) => {
     setBusy(true)
     try {
-      const saveFn = env.saveCopy ?? ((h, payload) => saveScanResultCopy(h.client, payload))
-      await saveFn(host, file)
+      const sid = sessionIdRef.current
+      if (file.stagedPageId && sid) {
+        const savePageFn = env.savePageCopy ?? ((h, payload) => saveScanPageCopy(h.client, payload))
+        await savePageFn(host, {
+          sessionId: sid,
+          pageId: file.stagedPageId,
+          name: file.name,
+        })
+      } else {
+        const saveFn = env.saveCopy ?? ((h, payload) => saveScanResultCopy(h.client, payload))
+        await saveFn(host, file)
+      }
       markHandled(indices)
       host.showToast(t('scanSavedToast'))
     } catch (err) {
@@ -635,18 +676,50 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
 
   const makeZip = async (): Promise<ScanResultFile | null> => {
     if (!results) return null
-    if (zipRef.current) return zipRef.current
     setBusy(true)
     try {
-      const zip = await zipScanFiles(results, fileName)
-      zipRef.current = zip
-      return zip
+      return await zipScanFiles(results, fileName)
     } catch {
       host.showToast({ message: t('scanErrFailed'), tone: 'error' })
       return null
     } finally {
       if (mountedRef.current) setBusy(false)
     }
+  }
+
+  const handleZipExport = async (mode: 'save' | 'share') => {
+    if (!results || results.length === 0) return
+    const sid = sessionIdRef.current
+    if (sid && results.every((f) => Boolean(f.stagedPageId))) {
+      setBusy(true)
+      try {
+        const exportZipFn =
+          env.exportPagesZip ?? ((h, payload) => exportScanPagesZip(h.client, payload))
+        const zipName = `${sanitizeBaseName(fileName, 'Scan')}.zip`
+        await exportZipFn(host, {
+          sessionId: sid,
+          entries: results.map((f) => ({ pageId: f.stagedPageId!, entryName: f.name })),
+          name: zipName,
+          mode,
+        })
+        markHandled(allIndices())
+        if (mode === 'save') host.showToast(t('scanSavedToast'))
+      } catch (err) {
+        if (!isCancelled(err)) {
+          host.showToast({
+            message: t(mode === 'save' ? 'scanErrSaveFailed' : 'scanErrShareFailed'),
+            tone: 'error',
+          })
+        }
+      } finally {
+        if (mountedRef.current) setBusy(false)
+      }
+      return
+    }
+    const zip = await makeZip()
+    if (!zip) return
+    if (mode === 'save') await handleSave(zip, allIndices())
+    else await handleShare(zip, allIndices())
   }
 
   const allIndices = () => (results ? results.map((_, idx) => idx) : [])
@@ -811,14 +884,8 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
           onOpen={askOpenResult}
           onShare={(index) => void handleShare(results[index]!, [index])}
           onSave={(index) => void handleSave(results[index]!, [index])}
-          onZipShare={async () => {
-            const zip = await makeZip()
-            if (zip) await handleShare(zip, allIndices())
-          }}
-          onZipSave={async () => {
-            const zip = await makeZip()
-            if (zip) await handleSave(zip, allIndices())
-          }}
+          onZipShare={() => void handleZipExport('share')}
+          onZipSave={() => void handleZipExport('save')}
           onScanMore={() => {
             setResults(null)
             if (capability) void startNativeScan(capability, true)

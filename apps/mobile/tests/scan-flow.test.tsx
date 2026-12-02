@@ -483,10 +483,14 @@ describe('V2 ScanFlow UI and flows', () => {
   it('ignores stale cancelled or completed build results after Stop and immediate rebuild', async () => {
     const { host } = makeFakeHost()
     type DeferredOutcome = {
-      resolve: (v: {
-        ok: true
-        files: { name: string; mime: 'application/pdf'; bytes: Uint8Array }[]
-      } | { ok: false; reason: 'cancelled' }) => void
+      resolve: (
+        v:
+          | {
+              ok: true
+              files: { name: string; mime: 'application/pdf'; bytes: Uint8Array }[]
+            }
+          | { ok: false; reason: 'cancelled' },
+      ) => void
       onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
       signal?: AbortSignal
     }
@@ -496,10 +500,13 @@ describe('V2 ScanFlow UI and flows', () => {
         onProgress?: (stage: 'ocr' | 'build', done: number, total: number) => void
         signal?: AbortSignal
       }) =>
-        new Promise<{
-          ok: true
-          files: { name: string; mime: 'application/pdf'; bytes: Uint8Array }[]
-        } | { ok: false; reason: 'cancelled' }>((resolve) => {
+        new Promise<
+          | {
+              ok: true
+              files: { name: string; mime: 'application/pdf'; bytes: Uint8Array }[]
+            }
+          | { ok: false; reason: 'cancelled' }
+        >((resolve) => {
           runs.push({ resolve, onProgress: opts.onProgress, signal: opts.signal })
         }),
     )
@@ -618,22 +625,69 @@ describe('V2 ScanFlow UI and flows', () => {
   it('re-encodes small imported JPEGs via canvas when EXIF orientation is not 1', async () => {
     const makeExifJpeg = (width: number, height: number, orientation: number): Uint8Array =>
       Uint8Array.from([
-        0xff, 0xd8,
+        0xff,
+        0xd8,
         // APP1 Exif segment (34 bytes including length)
-        0xff, 0xe1, 0x00, 0x22,
-        0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+        0xff,
+        0xe1,
+        0x00,
+        0x22,
+        0x45,
+        0x78,
+        0x69,
+        0x66,
+        0x00,
+        0x00,
         // TIFF header (II, 42, offset 8)
-        0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00,
+        0x49,
+        0x49,
+        0x2a,
+        0x00,
+        0x08,
+        0x00,
+        0x00,
+        0x00,
         // 1 IFD entry: tag 0x0112 (Orientation), SHORT (3), count 1, value = orientation
-        0x01, 0x00,
-        0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, orientation & 0xff, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00,
+        0x01,
+        0x00,
+        0x12,
+        0x01,
+        0x03,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        orientation & 0xff,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
         // SOF0
-        0xff, 0xc0, 0x00, 0x11, 8,
-        (height >> 8) & 0xff, height & 0xff,
-        (width >> 8) & 0xff, width & 0xff,
-        3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0,
-        0xff, 0xd9,
+        0xff,
+        0xc0,
+        0x00,
+        0x11,
+        8,
+        (height >> 8) & 0xff,
+        height & 0xff,
+        (width >> 8) & 0xff,
+        width & 0xff,
+        3,
+        1,
+        0x11,
+        0,
+        2,
+        0x11,
+        0,
+        3,
+        0x11,
+        0,
+        0xff,
+        0xd9,
       ])
 
     const rotatedRaw = makeExifJpeg(400, 300, 6)
@@ -647,7 +701,11 @@ describe('V2 ScanFlow UI and flows', () => {
     const origToBlob = HTMLCanvasElement.prototype.toBlob
     const drawImage = vi.fn()
     const toBlob = vi.fn((cb: BlobCallback, type?: string, quality?: number) => {
-      cb(new Blob([quality === 0.88 ? bakedBytes : new Uint8Array([1, 2])], { type: type ?? 'image/jpeg' }))
+      cb(
+        new Blob([quality === 0.88 ? bakedBytes : new Uint8Array([1, 2])], {
+          type: type ?? 'image/jpeg',
+        }),
+      )
     })
     ;(globalThis as { createImageBitmap?: unknown }).createImageBitmap = vi.fn(async () => ({
       width: 300,
@@ -768,5 +826,68 @@ describe('V2 ScanFlow UI and flows', () => {
       expect(errText).toContain('글자 인식 모델을 내려받기 위해 인터넷이 필요')
       expect(errText).not.toContain('스캔 파일을 만들지 못했습니다')
     }
+  })
+
+  it('streams multi-page JPEG exports and ZIP from disk without loading unrotated JPEGs or JSZip', async () => {
+    const { host, toasts } = makeFakeHost()
+    const readPage = vi.fn(async () => new Uint8Array([0xff, 0xd8, 0xff, 0xd9]))
+    const stageJpegOutput = vi.fn(async (_h, payload: { sourcePageId?: string }) => ({
+      pageId: payload.sourcePageId ?? 'out-rot.jpg',
+      sizeBytes: 2048,
+    }))
+    const exportPagesZip = vi.fn(async () => ({ name: 'scan.zip' }))
+    const saveCopy = vi.fn()
+    const share = vi.fn()
+
+    mountScan(host, {
+      checkCapability: async () => IOS16_CAP,
+      launchScanner: async () => ({
+        sessionId: 'sess-zip-disk',
+        pages: [
+          { pageId: 'page-001.jpg', width: 1000, height: 1400, thumbBase64: '' },
+          { pageId: 'page-002.jpg', width: 1000, height: 1400, thumbBase64: '' },
+        ],
+      }),
+      readPage,
+      stageJpegOutput,
+      exportPagesZip,
+      saveCopy,
+      share,
+    })
+    await flush()
+
+    clickEl(byTestId('scan-format-jpeg'))
+    await flush()
+    clickEl(byTestId('scan-review-create'))
+    await flush()
+
+    // Unrotated pages stay on disk without reading bytes into WebView memory.
+    expect(readPage).not.toHaveBeenCalled()
+    expect(stageJpegOutput).toHaveBeenCalledTimes(2)
+    expect(byTestId('scan-result-sheet')).not.toBeNull()
+
+    clickEl(byTestId('scan-result-zip-save'))
+    await flush()
+    expect(exportPagesZip).toHaveBeenCalledWith(
+      host,
+      expect.objectContaining({
+        sessionId: 'sess-zip-disk',
+        mode: 'save',
+        entries: [
+          expect.objectContaining({ pageId: 'page-001.jpg' }),
+          expect.objectContaining({ pageId: 'page-002.jpg' }),
+        ],
+      }),
+    )
+    expect(saveCopy).not.toHaveBeenCalled()
+    expect(toasts).toContain('저장했습니다.')
+
+    clickEl(byTestId('scan-result-zip-share'))
+    await flush()
+    expect(exportPagesZip).toHaveBeenCalledWith(
+      host,
+      expect.objectContaining({ sessionId: 'sess-zip-disk', mode: 'share' }),
+    )
+    expect(share).not.toHaveBeenCalled()
   })
 })

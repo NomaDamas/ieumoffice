@@ -164,9 +164,7 @@ async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage
         for (let c = 0; c < chars; c++) {
           const code = m._FPDFText_GetUnicode(tp, c)
           const ch = String.fromCharCode(code)
-          if (
-            m._FPDFText_GetCharBox(tp, c, f64Buf, f64Buf + 8, f64Buf + 16, f64Buf + 24)
-          ) {
+          if (m._FPDFText_GetCharBox(tp, c, f64Buf, f64Buf + 8, f64Buf + 16, f64Buf + 24)) {
             const base = f64Buf >> 3
             charBoxes.push({
               ch,

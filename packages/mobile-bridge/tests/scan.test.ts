@@ -3,14 +3,18 @@ import {
   base64ToBytes,
   checkScanCapability,
   discardScanSession,
+  exportScanPagesZip,
   importScanImage,
   isScanOfflineModelError,
   isScanUnsupportedError,
   launchDocumentScanner,
   readScanPage,
   recognizeScanPageText,
+  saveScanPageCopy,
   saveScanResultCopy,
+  shareScanPage,
   shareScanResult,
+  stageScanJpegOutput,
 } from '../src/scan'
 import { MobileCommandError, createMobileClient, type MobileTransport } from '../src/transport'
 
@@ -167,5 +171,60 @@ describe('mobile-bridge scan module', () => {
   it('decodes empty and non-empty base64', () => {
     expect(base64ToBytes('')).toEqual(new Uint8Array(0))
     expect(base64ToBytes('AQID')).toEqual(new Uint8Array([1, 2, 3]))
+  })
+
+  it('stages JPEG outputs and exports disk-backed pages and ZIP without base64 ZIP IPC', async () => {
+    const { client, invoke } = fakeClient(async (cmd) => {
+      if (cmd === 'mobile_scan_stage_jpeg_output') return { pageId: 'page-001.jpg', sizeBytes: 512 }
+      if (cmd === 'mobile_scan_save_page_copy') return { name: 'scan-01.jpg' }
+      if (cmd === 'mobile_scan_export_pages_zip') return { name: 'scan.zip' }
+      return { ok: true }
+    })
+
+    const staged = await stageScanJpegOutput(client, {
+      sessionId: 'sess-1',
+      sourcePageId: 'page-001.jpg',
+    })
+    expect(staged).toEqual({ pageId: 'page-001.jpg', sizeBytes: 512 })
+    expect(invoke).toHaveBeenCalledWith('mobile_scan_stage_jpeg_output', {
+      sessionId: 'sess-1',
+      sourcePageId: 'page-001.jpg',
+    })
+
+    await saveScanPageCopy(client, {
+      sessionId: 'sess-1',
+      pageId: 'page-001.jpg',
+      name: 'scan-01.jpg',
+    })
+    expect(invoke).toHaveBeenCalledWith('mobile_scan_save_page_copy', {
+      sessionId: 'sess-1',
+      pageId: 'page-001.jpg',
+      suggestedName: 'scan-01.jpg',
+    })
+
+    await shareScanPage(client, {
+      sessionId: 'sess-1',
+      pageId: 'page-001.jpg',
+      name: 'scan-01.jpg',
+    })
+    expect(invoke).toHaveBeenCalledWith('mobile_scan_share_page', {
+      sessionId: 'sess-1',
+      pageId: 'page-001.jpg',
+      suggestedName: 'scan-01.jpg',
+    })
+
+    const zipped = await exportScanPagesZip(client, {
+      sessionId: 'sess-1',
+      entries: [{ pageId: 'page-001.jpg', entryName: 'scan-01.jpg' }],
+      name: 'scan.zip',
+      mode: 'save',
+    })
+    expect(zipped.name).toBe('scan.zip')
+    expect(invoke).toHaveBeenCalledWith('mobile_scan_export_pages_zip', {
+      sessionId: 'sess-1',
+      entries: [{ pageId: 'page-001.jpg', entryName: 'scan-01.jpg' }],
+      suggestedName: 'scan.zip',
+      mode: 'save',
+    })
   })
 })
