@@ -47,6 +47,8 @@ export const cs = {
   connectBody:
     'AI běží na předplatném Claude, ChatGPT nebo Google Antigravity, které už máte. Klíč API není potřeba.',
   connectProviderTitle: 'Připojení {provider} teď nelze použít',
+  connectRequestHeld:
+    'Požadavek se odešle, jakmile bude připojení fungovat. Pokud text změníte, automaticky se neodešle.',
   connectKeyBody:
     'Nastavení poskytovatele {provider} není dokončeno. Dokončete ho v Nastavení, nebo zvolte jinou AI.',
   errNotConnected:

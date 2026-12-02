@@ -46,6 +46,8 @@ export const ko = {
   connectBody:
     '이미 쓰고 있는 Claude, ChatGPT 또는 Google Antigravity 구독으로 AI를 씁니다. API 키는 필요 없습니다.',
   connectProviderTitle: '{provider} 연결을 지금 쓸 수 없습니다',
+  connectRequestHeld:
+    '연결되면 방금 보낸 요청을 이어서 보냅니다. 입력한 글을 고치면 저절로 보내지 않습니다.',
   connectKeyBody:
     '{provider} 설정이 아직 끝나지 않았습니다. 설정에서 마무리하거나 다른 AI를 선택하세요.',
   errNotConnected:

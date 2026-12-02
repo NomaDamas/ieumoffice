@@ -11,7 +11,7 @@
  * - ACP `logout` (with `auth/logout` fallback) when requested by the user.
  */
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { PRODUCT_NAME } from '@genoffice/i18n'
@@ -252,6 +252,64 @@ export interface AcpClient {
   kill(): void
 }
 
+/** A loopback MCP server of this app, with the tools the session may call on it */
+export interface AntigravityMcpServer {
+  name: string
+  url: string
+  token: string
+  tools: readonly string[]
+}
+
+/**
+ * Servers of a session as the program's own MCP configuration. An entry of ACP's
+ * `session/new` has no time limit of its own, and the program gives up on a tool
+ * after 180 seconds: a card the person answers later than that ended the run, and
+ * their answer reached nobody (seen live on 1.5.21, decision 0192). `eager` keeps
+ * the tool names the permission check knows (`mcp_<server>_<tool>`), and
+ * `enabledTools` offers no other tool of the server.
+ */
+export function antigravityMcpConfig(
+  servers: readonly AntigravityMcpServer[],
+  timeoutMs: number,
+): Record<string, unknown> {
+  return {
+    mcpServers: Object.fromEntries(
+      servers.map((server) => [
+        server.name,
+        {
+          serverUrl: server.url,
+          headers: { Authorization: `Bearer ${server.token}` },
+          timeoutSeconds: Math.ceil(timeoutMs / 1000),
+          enabledTools: [...server.tools],
+          tools: Object.fromEntries(
+            server.tools.map((tool) => [tool, { eager: true, background: 'off' }]),
+          ),
+        },
+      ]),
+    ),
+  }
+}
+
+/** The folder under a session's private `--gemini-dir` that holds the server tokens */
+export function antigravityMcpConfigDir(geminiDir: string): string {
+  return join(geminiDir, 'config')
+}
+
+/** Write `config/mcp_config.json`, which the program reads when it starts */
+export async function writeAntigravityMcpConfig(
+  geminiDir: string,
+  servers: readonly AntigravityMcpServer[],
+  timeoutMs: number,
+): Promise<void> {
+  const dir = antigravityMcpConfigDir(geminiDir)
+  await mkdir(dir, { recursive: true })
+  await writeFile(
+    join(dir, 'mcp_config.json'),
+    JSON.stringify(antigravityMcpConfig(servers, timeoutMs)),
+    { encoding: 'utf8', mode: 0o600 },
+  )
+}
+
 /**
  * Wrap a spawned `agy acp` child process with bounded NDJSON JSON-RPC framing.
  * Lines exceeding `MAX_ACP_LINE_BYTES` fail the client and terminate the tree.
@@ -346,6 +404,10 @@ export function attachAcpClient(
       nl = buffer.indexOf('\n')
     }
   })
+
+  // A program that ends before it reads breaks the pipe, and the write fails later, as an
+  // event: without a listener that takes the whole app down. 'close' reports the end.
+  child.stdin.on('error', () => undefined)
 
   // drain stderr so the child never blocks on a full pipe; never copy text to status
   child.stderr.on('data', () => undefined)

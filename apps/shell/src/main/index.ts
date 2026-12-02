@@ -495,6 +495,7 @@ import {
   SUBSCRIPTION_CHATGPT_USAGE_URL,
   SUBSCRIPTION_INSTALL_URLS,
   initSubscriptionChildTracking,
+  removeTrackedTempDirsSync,
   sharedSubscriptionStatuses,
   shutdownSubscriptionChildren,
   subscriptionConnectHelpUrl,
@@ -11907,6 +11908,8 @@ function releaseAppResources(): void {
   stopQuickLookRuntime()
   cleanupPdfToolsOnQuit()
   shutdownSubscriptionChildren()
+  // after the programs were told to end: their folders hold conversation records
+  removeTrackedTempDirsSync()
 }
 
 // app.exit() and process.exit() skip before-quit / will-quit (the headless

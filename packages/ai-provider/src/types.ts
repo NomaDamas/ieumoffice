@@ -127,6 +127,12 @@ export interface AiSubscriptionStatus {
   /** a login the app started is under way; absent otherwise */
   signingIn?: AiSubscriptionSigningIn | undefined
   /**
+   * The first check came back with nothing (`error`) and the program is being
+   * asked once more: what is shown is the failure, and a request held for the
+   * check waits for the second answer. In memory only.
+   */
+  rechecking?: boolean | undefined
+  /**
    * A login the app started has ended without signing the CLI in: it exited,
    * or ran past the limit for a browser sign-in nobody finished. `signed-out`
    * only, in memory only. The card uses it to offer the CLI's window (where a
