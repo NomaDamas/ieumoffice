@@ -566,6 +566,7 @@ import {
 import { applyUniverLocale, insertRowsBelowLocale, numberAsTextAlertLocale } from './univer-locales'
 import { installRuleDetail } from './univer-rule-detail'
 import { installActiveCellDataValidationChrome } from './data-validation-dropdown'
+import { installDataValidationEntry } from './data-validation-entry'
 import { installInvalidDataMarkerSuppression } from './data-validation-marker'
 import { installThreadedCommentAffordances, type ThreadHover } from './threaded-comment-marker'
 import { threadPane, threadStore } from './threaded-comments'
@@ -2659,6 +2660,8 @@ export function App({
     const dataValidationChromeDisposable = installActiveCellDataValidationChrome(runtime)
     // Excel shows no invalid-data marker until Circle Invalid Data is run.
     const dataValidationMarkerDisposable = installInvalidDataMarkerSuppression(runtime)
+    // Entries Excel accepts under a "stop" rule that Univer's check refuses.
+    const dataValidationEntryDisposable = installDataValidationEntry(runtime, lazyWorkbookRef)
     const threadedCommentDisposable = installThreadedCommentAffordances(runtime, {
       theme: () => (isDarkTheme() ? 'dark' : 'light'),
       onHover: setThreadHover,
@@ -3968,6 +3971,7 @@ export function App({
       statusBarStatsFilterRef.current = null
       dataValidationChromeDisposable.dispose()
       dataValidationMarkerDisposable.dispose()
+      dataValidationEntryDisposable.dispose()
       threadedCommentDisposable.dispose()
       notePopupCardDisposable.dispose()
       threadStore.onChange = null

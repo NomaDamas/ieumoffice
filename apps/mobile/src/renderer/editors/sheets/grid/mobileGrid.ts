@@ -1,6 +1,7 @@
 import type { Lang } from '@genoffice/i18n'
 import { DeviceInputEventType } from '@univerjs/engine-render'
 import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
+import { installDataValidationEntry } from '../../../../../../sheets/src/renderer/data-validation-entry'
 import { disposeFormulaStreamHold } from '../../../../../../sheets/src/renderer/formula-stream-hold'
 import { setModuleLang } from '../../../../../../sheets/src/renderer/i18n/locale'
 import { applyUniverLocale } from '../../../../../../sheets/src/renderer/univer-locales'
@@ -111,6 +112,11 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   const disposeNameBoxA11y = installNameBoxA11y(element, options.lang)
   const lazyWorkbookRef: { current: LazyWorkbookState | null } = { current: null }
   const disposeCompat = installExcelCompat(runtime, lazyWorkbookRef)
+  // The phone's validation UI plugin has no reject step; this one refuses an
+  // entry a "stop" rule rejects, with the rule's message as a notice.
+  const dataValidationEntry = installDataValidationEntry(runtime, lazyWorkbookRef, {
+    onReject: (message) => options.onNotice?.(message),
+  })
   void applyUniverLocale(runtime, options.lang)
   const disposeStreaming = installViewportStreaming(runtime, lazyWorkbookRef, options.onMessage)
   const disposePinch = installPinchZoom(element, runtime)
@@ -197,6 +203,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       formulaBar.dispose()
       formulaBarSync.dispose()
       disposeStreaming()
+      dataValidationEntry.dispose()
       disposeCompat()
       pcUniverSync.clearLazyState(lazyWorkbookRef.current)
       lazyWorkbookRef.current = null
