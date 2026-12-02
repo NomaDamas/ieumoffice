@@ -84,6 +84,8 @@ export interface EditorQuickActionItem {
   readonly pressed?: boolean
   /** A tool that opens and closes a panel (edit bar and tiles). */
   readonly expanded?: boolean
+  /** Disables the action in the edit bar, app bar and format/insert tiles. */
+  readonly disabled?: boolean
   /** Replaces the shell's own test id of the place it is drawn in. */
   readonly testId?: string
   /** Text of the floating pill when it is shorter than `label`, which stays the spoken name. */
@@ -275,6 +277,7 @@ function barItem(item: EditorQuickActionItem): EditBarButtonItem {
     icon: item.icon ?? actionIcon(item.id),
     showLabel: item.showLabel,
     onPress: item.onPress,
+    disabled: item.disabled,
     testId: item.testId,
   }
   if (item.expanded !== undefined) return { ...base, kind: 'disclosure', expanded: item.expanded }
@@ -291,6 +294,7 @@ function sheetTile(item: EditorQuickActionItem): ActionTile {
     onPress: item.onPress,
     pressed: item.pressed,
     expanded: item.expanded,
+    disabled: item.disabled,
     testId: item.testId,
   }
 }
@@ -702,6 +706,7 @@ export function EditorShell({
                 key={item.id}
                 label={item.label}
                 icon={item.icon ?? actionIcon(item.id)}
+                disabled={item.disabled}
                 onClick={item.onPress}
               />
             ))}
