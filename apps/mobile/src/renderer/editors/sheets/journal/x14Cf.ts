@@ -86,11 +86,9 @@ export function recordFileX14CfRules(
   }
   let bySheet = sessionX14Signatures.get(sessionId)
   if (!bySheet) {
+    // No cap: evicting an open session would silently drop the delete-only
+    // guard; closeWorkbook clears each session's entry instead.
     if (signatures.length === 0) return
-    if (sessionX14Signatures.size >= 32) {
-      const oldest = sessionX14Signatures.keys().next().value
-      if (oldest !== undefined) sessionX14Signatures.delete(oldest)
-    }
     bySheet = new Map()
     sessionX14Signatures.set(sessionId, bySheet)
   }
