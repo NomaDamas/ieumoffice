@@ -28,12 +28,14 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
   const [pos, setPos] = useState<PillPos | null>(null)
 
   const selectedIds =
-    visible && controller && !controller.editingText ? controller.selectedTopicIds() : []
+    visible && controller && !controller.editingText && !controller.composing
+      ? controller.selectedTopicIds()
+      : []
   const topicId = selectedIds.length === 1 ? selectedIds[0]! : null
   const topic = topicId && controller ? controller.topic(topicId) : null
 
   useEffect(() => {
-    if (!visible || !controller || !topicId || controller.editingText) {
+    if (!visible || !controller || !topicId || controller.editingText || controller.composing) {
       setPos(null)
       return
     }
@@ -42,7 +44,9 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
       setPos(null)
       return
     }
+    let composing = false
     const measure = () => {
+      if (composing || controller.editingText || controller.composing) return
       let topicEl: HTMLElement | null
       try {
         topicEl = controller.mind.findEle(topicId)
@@ -89,12 +93,20 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
     const bus = mind.bus
     const mapEl = mind.map
     const containerEl = mind.container
+    const onCompositionStart = () => {
+      composing = true
+    }
+    const onCompositionEnd = () => {
+      composing = false
+    }
     bus?.addListener('move', measure)
     bus?.addListener('scale', measure)
     bus?.addListener('linkDiv', measure)
     bus?.addListener('expandNode', measure)
     mapEl?.addEventListener('transitionend', measure)
     containerEl?.addEventListener('scroll', measure, { passive: true })
+    containerEl?.addEventListener('compositionstart', onCompositionStart, true)
+    containerEl?.addEventListener('compositionend', onCompositionEnd, true)
     window.addEventListener('resize', measure)
     let observer: MutationObserver | null = null
     if (typeof MutationObserver !== 'undefined' && mapEl) {
@@ -108,6 +120,8 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
       bus?.removeListener('expandNode', measure)
       mapEl?.removeEventListener('transitionend', measure)
       containerEl?.removeEventListener('scroll', measure)
+      containerEl?.removeEventListener('compositionstart', onCompositionStart, true)
+      containerEl?.removeEventListener('compositionend', onCompositionEnd, true)
       window.removeEventListener('resize', measure)
       observer?.disconnect()
     }

@@ -496,12 +496,39 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       doc.dispose()
     }
 
-    // 2. Write failure: returns false without rejecting and notifies the user with error toast.
+    // 2. Direct write failure: notifies user with error toast and falls back to Save As.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client, getSavedAsBytes } = makeMockClient(original, {
+        saveError: new Error('disk full'),
+      })
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(true)
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'saveStateFailed'),
+          tone: 'error',
+        }),
+      )
+      expect(getSavedAsBytes()).not.toBeNull()
+      doc.dispose()
+    }
+
+    // 2b. Direct write failure when Save As also fails: returns false without rejecting and notifies.
     {
       const opened = await openXmind(original)
       if (opened.status !== 'ok') throw new Error('open failed')
       const { client } = makeMockClient(original, {
         saveError: new Error('disk full'),
+        saveAsError: new Error('picker failed'),
       })
       const session = makeSession()
       const host = makeHost(client)
@@ -837,6 +864,204 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     } finally {
       doc.dispose()
       el.remove()
+    }
+  })
+
+  it('settles and saves even when IME composition state is stuck/desynced without hanging', async () => {
+    const original = await makeRichXmindBytes()
+    const opened = await openXmind(original)
+    if (opened.status !== 'ok') throw new Error('open failed')
+    const { client, getSavedBytes } = makeMockClient(original)
+    const session = makeSession()
+    const host = makeHost(client)
+    const pcSession = new PcDocumentSession(opened.document, original)
+    const doc = new MindmapDocumentController(host, {
+      session: pcSession,
+      notices: { preserved: 0, unknownTheme: false },
+      mobileSession: session,
+      recovered: false,
+      timeouts: { settleComposeMs: 30, writeMs: 200, saveAsMs: 200 },
+    })
+
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const key = pcSession.tabs()[0]!.key
+    const mapCtrl = new MapController({
+      el,
+      session: pcSession,
+      sheetKey: key,
+      strings: buildMapStrings((k, p) => translateMobile('ko', k, p)),
+      host: {
+        confirmDelete: async () => true,
+        openLink: () => {},
+        onRequest: () => {},
+        onStateChange: () => {},
+      },
+      editable: true,
+      contextMenu: false,
+      topicResize: false,
+      multiSelect: false,
+    })
+    doc.registerController(key, mapCtrl)
+
+    try {
+      const topicEl = mapCtrl.mind.findEle('topic-a')
+      mapCtrl.mind.selectNode(topicEl)
+      mapCtrl.beginEdit()
+      const inputBox = mapCtrl.mind.nodes.querySelector<HTMLElement>('#input-box')!
+      expect(inputBox).not.toBeNull()
+      inputBox.focus()
+      inputBox.textContent = '감사'
+      // Simulate desynced IME: compositionstart fired, compositionend never arrives.
+      mapCtrl.mind.container.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+      expect(mapCtrl.composing).toBe(true)
+
+      const ok = await doc.save(
+        {
+          session,
+          dirty: true,
+          isUntitled: false,
+          encrypted: false,
+          distribution: false,
+          trackingDropped: false,
+        },
+        false,
+      )
+      expect(ok).toBe(true)
+      expect(mapCtrl.editingText).toBe(false)
+      expect(mapCtrl.composing).toBe(false)
+      const saved = getSavedBytes()
+      expect(saved).not.toBeNull()
+      const reopened = await openXmind(saved!)
+      expect(reopened.status).toBe('ok')
+      if (reopened.status === 'ok') {
+        expect(reopened.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe('감사')
+      }
+    } finally {
+      doc.dispose()
+      el.remove()
+    }
+  })
+
+  it('bounds hung direct-write, Save As, and refreshHome promises, notifies on failure, and falls back to Save As on permission/write errors', async () => {
+    const original = await makeRichXmindBytes()
+    const docState = (session: MobileDocSession) => {
+      return {
+        session,
+        dirty: true,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      }
+    }
+
+    // 1. Hung direct saveFileBytes times out, shows error toast, and falls back to Save As.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client, getSavedAsBytes } = makeMockClient(original, {
+        saveGate: () => new Promise<void>(() => {}),
+      })
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+        timeouts: { writeMs: 40, saveAsMs: 200 },
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(true)
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'saveStateFailed'),
+          tone: 'error',
+        }),
+      )
+      expect(getSavedAsBytes()).not.toBeNull()
+      doc.dispose()
+    }
+
+    // 2. PERMISSION_DENIED on direct write sets readonly notice and falls back to Save As.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client, getSavedAsBytes } = makeMockClient(original, {
+        saveError: new MobileCommandError({
+          code: 'PERMISSION_DENIED',
+          messageKey: 'permissionDenied',
+        }),
+      })
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+        timeouts: { writeMs: 200, saveAsMs: 200 },
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(true)
+      expect(host.setNotice).toHaveBeenCalledWith(translateMobile('ko', 'readonlyShareNotice'))
+      expect(getSavedAsBytes()).not.toBeNull()
+      doc.dispose()
+    }
+
+    // 3. Hung Save As promise (e.g. unresponsive picker) times out cleanly instead of stalling Saving… forever.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const session = makeSession({ writable: false, ephemeral: true })
+      const transport: MobileTransport = {
+        async invoke<T>(command: string): Promise<T> {
+          if (command === 'mobile_save_as_file_bytes') {
+            return new Promise<T>(() => {})
+          }
+          return { ok: true } as T
+        },
+        async listen() {
+          return () => {}
+        },
+      }
+      const client = createMobileClient(transport)
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+        timeouts: { writeMs: 40, saveAsMs: 40 },
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(false)
+      expect(host.setNotice).toHaveBeenCalledWith(translateMobile('ko', 'readonlyShareNotice'))
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'saveStateFailed'),
+          tone: 'error',
+        }),
+      )
+      doc.dispose()
+    }
+
+    // 4. Hung refreshHome does not keep save() / Saving… pending indefinitely.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original)
+      const session = makeSession()
+      const host = makeHost(client)
+      host.refreshHome = vi.fn(() => new Promise<void>(() => {}))
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+        timeouts: { writeMs: 200, saveAsMs: 200 },
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(true)
+      expect(host.refreshHome).toHaveBeenCalledTimes(1)
+      doc.dispose()
     }
   })
 })

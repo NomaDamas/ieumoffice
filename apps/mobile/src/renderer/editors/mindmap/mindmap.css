@@ -57,6 +57,29 @@
   display: none;
 }
 
+/* Keep #input-box selectable and editable inside mind-elixir's user-select:none / pointer-events:none
+   canvas so Android WebView IME composition keeps its selection and does not prematurely fire
+   compositionend on each jamo. */
+.mindmap-stage .map-container:has(#input-box) .map-canvas,
+.mindmap-stage .map-container:has(#input-box) me-nodes {
+  user-select: text;
+  -webkit-user-select: text;
+  pointer-events: auto;
+}
+
+.mindmap-stage .map-container:has(#input-box) me-tpc {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mindmap-stage .map-container #input-box {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
 /* Sheet switcher bar (48px height, 24px edge padding to guard Android system back gestures) */
 .mindmap-sheet-bar {
   flex: none;

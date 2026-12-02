@@ -434,4 +434,120 @@ describe('V1 mindmap M2 touch editing, format, theme/layout, fields, and sheets'
     })
     expect(el.querySelector('[data-testid="mindmap-quick-add"]')).not.toBeNull()
   })
+
+  it('focuses #input-box on quick-add and never mutates #input-box node, selection, focus, or React state during IME composition', async () => {
+    const { el, doc } = await renderWorkspace('edit')
+    const controller = doc.getActiveController()!
+    const t1 = controller.mind.findEle('t-1')
+
+    // Open FormatSheet first so format buttons are mounted while editing a title.
+    act(() => {
+      controller.mind.selectNode(t1)
+      doc.notifyMapState()
+    })
+    await click(el.querySelector('[data-testid="mindmap-bar-format"]'))
+    expect(el.querySelector('[data-testid="mindmap-format-sheet"]')).not.toBeNull()
+
+    // Tap [+ Child] on QuickAddBar: opens #input-box on the new child and focuses it explicitly.
+    await click(el.querySelector('[data-testid="mindmap-quick-child-btn"]'))
+    const inputBox = controller.mind.nodes.querySelector<HTMLElement>('#input-box')
+    expect(inputBox).not.toBeNull()
+    expect(document.activeElement).toBe(inputBox)
+
+    // Spy on selection/focus mutations and React state bumps during active IME composition.
+    const removeAllRangesSpy = vi.spyOn(Selection.prototype, 'removeAllRanges')
+    const addRangeSpy = vi.spyOn(Selection.prototype, 'addRange')
+    const focusSpy = vi.spyOn(HTMLElement.prototype, 'focus')
+    const blurSpy = vi.spyOn(HTMLElement.prototype, 'blur')
+    const observedChildListMutations: MutationRecord[] = []
+    const mo = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.type === 'childList') observedChildListMutations.push(r)
+      }
+    })
+    mo.observe(inputBox!, { childList: true, subtree: true })
+
+    let stateBumpsDuringCompose = 0
+    const unsub = doc.subscribe(() => {
+      stateBumpsDuringCompose += 1
+    })
+
+    try {
+      // Begin Hangul composition inside #input-box.
+      act(() => {
+        inputBox!.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+        inputBox!.textContent = 'ㄱ'
+        inputBox!.dispatchEvent(new Event('compositionupdate', { bubbles: true }))
+        inputBox!.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      // Clear records caused by our own test assignment `inputBox.textContent = 'ㄱ'`.
+      await Promise.resolve()
+      observedChildListMutations.length = 0
+      removeAllRangesSpy.mockClear()
+      addRangeSpy.mockClear()
+      focusSpy.mockClear()
+      blurSpy.mockClear()
+      stateBumpsDuringCompose = 0
+
+      // Trigger map state notification, map transform mutation (QuickAddBar observer),
+      // recovery copy, and a FormatSheet bold toggle while composing.
+      act(() => {
+        doc.notifyMapState()
+        controller.mind.map.style.transform = 'translate3d(12px, 24px, 0px)'
+        controller.mind.bus.fire('move', { dx: 12, dy: 24 })
+        controller.mind.bus.fire('scale', 1.1)
+      })
+      await act(async () => {
+        await doc.writeRecovery({
+          session: doc.mobileSession,
+          dirty: true,
+          isUntitled: false,
+          encrypted: false,
+          distribution: false,
+          trackingDropped: false,
+        })
+      })
+      await click(el.querySelector('[data-testid="mindmap-fmt-bold"]'))
+
+      // Continue syllable composition: ㄱ -> 가 -> 감.
+      act(() => {
+        const textNode = inputBox!.firstChild
+        if (textNode && textNode.nodeType === Node.TEXT_NODE) {
+          textNode.nodeValue = '가'
+          inputBox!.dispatchEvent(new Event('compositionupdate', { bubbles: true }))
+          inputBox!.dispatchEvent(new Event('input', { bubbles: true }))
+          textNode.nodeValue = '감'
+          inputBox!.dispatchEvent(new Event('compositionupdate', { bubbles: true }))
+          inputBox!.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+      await Promise.resolve()
+
+      // Nothing may have replaced #input-box, mutated its child list, changed selection,
+      // moved focus, or pushed React state updates while composing.
+      expect(controller.mind.nodes.querySelector('#input-box')).toBe(inputBox)
+      expect(document.activeElement).toBe(inputBox)
+      expect(inputBox!.textContent).toBe('감')
+      expect(observedChildListMutations).toHaveLength(0)
+      expect(removeAllRangesSpy).not.toHaveBeenCalled()
+      expect(addRangeSpy).not.toHaveBeenCalled()
+      expect(focusSpy).not.toHaveBeenCalled()
+      expect(blurSpy).not.toHaveBeenCalled()
+      expect(stateBumpsDuringCompose).toBe(0)
+      expect(el.querySelector('[data-testid="mindmap-quick-add"]')).toBeNull()
+
+      // Ending composition flushes any deferred state update cleanly.
+      act(() => {
+        inputBox!.dispatchEvent(new Event('compositionend', { bubbles: true }))
+      })
+      expect(stateBumpsDuringCompose).toBeGreaterThan(0)
+    } finally {
+      unsub()
+      mo.disconnect()
+      removeAllRangesSpy.mockRestore()
+      addRangeSpy.mockRestore()
+      focusSpy.mockRestore()
+      blurSpy.mockRestore()
+    }
+  })
 })

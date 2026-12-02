@@ -48,6 +48,9 @@ function SheetCanvas({
   const controllerRef = useRef<MapController | null>(null)
   const editableRef = useRef(editable)
   const callbacksRef = useRef({ onNotice, onOpenLink, onTapBlank, onZoomGesture })
+  const initialStringsRef = useRef(strings)
+  const pendingStringsRef = useRef<MapStrings | null>(null)
+  const pendingShownRef = useRef(false)
   editableRef.current = editable
   callbacksRef.current = { onNotice, onOpenLink, onTapBlank, onZoomGesture }
 
@@ -66,7 +69,7 @@ function SheetCanvas({
       el,
       session: doc.session,
       sheetKey,
-      strings,
+      strings: initialStringsRef.current,
       host,
       editable: editableRef.current,
       contextMenu: false,
@@ -76,7 +79,20 @@ function SheetCanvas({
     controllerRef.current = controller
     doc.registerController(sheetKey, controller)
     let scaleTimer: ReturnType<typeof setTimeout> | null = null
+    const flushDeferred = (force = false) => {
+      if (!force && (doc.isComposing(controller) || controller.composing)) return
+      if (pendingStringsRef.current) {
+        const nextStrings = pendingStringsRef.current
+        pendingStringsRef.current = null
+        controller.setStrings(nextStrings)
+      }
+      if (pendingShownRef.current) {
+        pendingShownRef.current = false
+        controller.onShown()
+      }
+    }
     const onScale = () => {
+      if (doc.isComposing(controller) || controller.composing) return
       callbacksRef.current.onZoomGesture(true)
       if (scaleTimer) clearTimeout(scaleTimer)
       scaleTimer = setTimeout(() => {
@@ -84,19 +100,55 @@ function SheetCanvas({
         callbacksRef.current.onZoomGesture(false)
       }, 180)
     }
+    const onOperation = (op: { name?: string }) => {
+      if (op.name !== 'beginEdit') return
+      doc.setComposing(controller, false)
+      const box = controller.mind.nodes.querySelector<HTMLElement>('#input-box')
+      if (!box) return
+      // mind-elixir selects #input-box contents via Selection.addRange without calling focus();
+      // explicitly focus once on open so Android WebView attaches its InputConnection reliably.
+      if (box.getAttribute('tabindex') === null) box.tabIndex = -1
+      if (document.activeElement !== box) {
+        box.focus({ preventScroll: true })
+      }
+    }
+    const container = controller.mind.container
+    const isInputBoxTarget = (target: EventTarget | null): boolean =>
+      target instanceof Element && target.closest('#input-box') !== null
+    const onCompositionStart = (event: Event) => {
+      if (isInputBoxTarget(event.target)) doc.setComposing(controller, true)
+    }
+    const onCompositionEnd = (event: Event) => {
+      if (!isInputBoxTarget(event.target)) return
+      doc.setComposing(controller, false)
+      flushDeferred(true)
+    }
+    const onInputBlur = (event: Event) => {
+      if (!isInputBoxTarget(event.target)) return
+      doc.setComposing(controller, false)
+      flushDeferred(true)
+    }
     controller.mind.bus.addListener('scale', onScale)
+    controller.mind.bus.addListener('operation', onOperation)
+    container.addEventListener('compositionstart', onCompositionStart, true)
+    container.addEventListener('compositionend', onCompositionEnd)
+    container.addEventListener('blur', onInputBlur, true)
     return () => {
       if (scaleTimer) {
         clearTimeout(scaleTimer)
         scaleTimer = null
       }
       controller.mind.bus.removeListener('scale', onScale)
+      controller.mind.bus.removeListener('operation', onOperation)
+      container.removeEventListener('compositionstart', onCompositionStart, true)
+      container.removeEventListener('compositionend', onCompositionEnd)
+      container.removeEventListener('blur', onInputBlur, true)
+      doc.setComposing(controller, false)
       doc.unregisterController(sheetKey, controller)
       controller.destroy()
       controllerRef.current = null
     }
     // Intentionally keyed only by doc and sheetKey; editable/strings sync in effects below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, sheetKey])
 
   useEffect(() => {
@@ -104,12 +156,27 @@ function SheetCanvas({
   }, [editable])
 
   useEffect(() => {
-    controllerRef.current?.setStrings(strings)
-  }, [strings])
+    if (strings === initialStringsRef.current) return
+    initialStringsRef.current = strings
+    const controller = controllerRef.current
+    if (!controller) return
+    if (doc.isComposing(controller) || controller.composing) {
+      pendingStringsRef.current = strings
+      return
+    }
+    controller.setStrings(strings)
+  }, [doc, strings])
 
   useEffect(() => {
-    if (active) controllerRef.current?.onShown()
-  }, [active])
+    if (!active) return
+    const controller = controllerRef.current
+    if (!controller) return
+    if (doc.isComposing(controller) || controller.composing) {
+      pendingShownRef.current = true
+      return
+    }
+    controller.onShown()
+  }, [doc, active])
 
   // Detect single tap on blank canvas to toggle floating tools in view mode (or controls in present).
   useEffect(() => {

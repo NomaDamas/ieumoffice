@@ -13,7 +13,11 @@ import {
   type ViewTopic,
 } from '@genoffice/xmind-engine'
 import type { ActiveDocState } from '@genoffice/mobile-bridge/session-state'
-import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import {
+  isMobileCommandError,
+  MobileCommandError,
+  type MobileDocSession,
+} from '@genoffice/mobile-bridge/transport'
 import {
   MINDMAP_EXPORT_MIME,
   saveMindmapExport,
@@ -58,11 +62,48 @@ export interface MindmapUiState {
   readonly exporting: boolean
 }
 
+export const MINDMAP_SETTLE_COMPOSE_WAIT_MS = 120
+export const MINDMAP_SAVE_PRODUCE_TIMEOUT_MS = 15_000
+export const MINDMAP_SAVE_WRITE_TIMEOUT_MS = 15_000
+export const MINDMAP_SAVE_AS_TIMEOUT_MS = 30_000
+
+export interface MindmapDocumentTimeouts {
+  readonly settleComposeMs?: number
+  readonly produceMs?: number
+  readonly writeMs?: number
+  readonly saveAsMs?: number
+}
+
 export interface MindmapDocumentOptions {
   readonly session: DocumentSession
   readonly notices: OpenNotices
   readonly mobileSession: MobileDocSession
   readonly recovered: boolean
+  readonly timeouts?: MindmapDocumentTimeouts
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, detail: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(
+        new MobileCommandError({
+          code: 'INTERNAL_ERROR',
+          messageKey: 'saveStateFailed',
+          detail,
+        }),
+      )
+    }, ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      },
+    )
+  })
 }
 
 type DraftEdit =
@@ -168,6 +209,8 @@ export class MindmapDocumentController {
   readonly recovered: boolean
   #mobileSession: MobileDocSession
   #controllers = new Map<string, MapController>()
+  #composingControllers = new Set<MapController>()
+  #deferredNotify = false
   #listeners = new Set<() => void>()
   #state: MindmapUiState
   #revision = 0
@@ -175,6 +218,7 @@ export class MindmapDocumentController {
   #disposed = false
   #unsubscribeSession: () => void
   #inflightWrites = new Set<Promise<unknown>>()
+  #timeouts: Required<MindmapDocumentTimeouts>
 
   constructor(host: EditorHost, options: MindmapDocumentOptions) {
     this.host = host
@@ -182,6 +226,12 @@ export class MindmapDocumentController {
     this.notices = options.notices
     this.recovered = options.recovered
     this.#mobileSession = options.mobileSession
+    this.#timeouts = {
+      settleComposeMs: options.timeouts?.settleComposeMs ?? MINDMAP_SETTLE_COMPOSE_WAIT_MS,
+      produceMs: options.timeouts?.produceMs ?? MINDMAP_SAVE_PRODUCE_TIMEOUT_MS,
+      writeMs: options.timeouts?.writeMs ?? MINDMAP_SAVE_WRITE_TIMEOUT_MS,
+      saveAsMs: options.timeouts?.saveAsMs ?? MINDMAP_SAVE_AS_TIMEOUT_MS,
+    }
     const firstKey = this.session.tabs()[0]?.key ?? ''
     this.#state = {
       activeSheetKey: firstKey,
@@ -196,6 +246,10 @@ export class MindmapDocumentController {
       this.#revision += 1
       this.host.markDirty(this.session.dirty)
       if (this.session.dirty) this.host.contentChanged()
+      if (this.isComposing()) {
+        this.#deferredNotify = true
+        return
+      }
       this.#bump()
     })
   }
@@ -222,8 +276,39 @@ export class MindmapDocumentController {
     this.#setState({ version: this.#state.version + 1 })
   }
 
+  setComposing(controller: MapController, active: boolean): void {
+    if (active) {
+      this.#composingControllers.add(controller)
+      return
+    }
+    this.#composingControllers.delete(controller)
+    for (const c of [...this.#composingControllers]) {
+      if (!c.editingText) this.#composingControllers.delete(c)
+    }
+    if (!this.#disposed && this.#deferredNotify && this.#composingControllers.size === 0) {
+      this.#deferredNotify = false
+      this.#bump()
+    }
+  }
+
+  isComposing(controller: MapController | null = this.getActiveController()): boolean {
+    for (const c of [...this.#composingControllers]) {
+      if (!c.editingText) this.#composingControllers.delete(c)
+    }
+    if (!controller) return this.#composingControllers.size > 0
+    if (!controller.editingText) {
+      this.#composingControllers.delete(controller)
+      return false
+    }
+    return this.#composingControllers.has(controller) || controller.composing
+  }
+
   notifyMapState(): void {
     if (this.#disposed) return
+    if (this.isComposing()) {
+      this.#deferredNotify = true
+      return
+    }
     this.#bump()
   }
 
@@ -239,6 +324,7 @@ export class MindmapDocumentController {
   }
 
   unregisterController(sheetKey: string, controller: MapController): void {
+    this.#composingControllers.delete(controller)
     if (this.#controllers.get(sheetKey) === controller) {
       this.#controllers.delete(sheetKey)
     }
@@ -287,14 +373,44 @@ export class MindmapDocumentController {
     })
   }
 
-  /** Commits any open title edit unless an IME composition is still active. */
+  /**
+   * Commits any open title edit before saving/exporting. When an IME composition is active or its
+   * state drifted (e.g. a dropped `compositionend` on Android WebView), give the IME a bounded
+   * chance to finish via blur and then force-commit so writing can never stall indefinitely.
+   */
   async settleForWrite(): Promise<boolean> {
     const active = this.getActiveController()
-    if (active?.composing) {
-      await new Promise((r) => setTimeout(r, 80))
-      if (active.composing) return false
+    if (active?.editingText) {
+      if (this.isComposing(active)) {
+        const container = active.mind.container
+        const box = active.mind.nodes.querySelector<HTMLElement>('#input-box')
+        await new Promise<void>((resolve) => {
+          let done = false
+          const finish = () => {
+            if (done) return
+            done = true
+            clearTimeout(timer)
+            container.removeEventListener('compositionend', finish, true)
+            box?.removeEventListener('blur', finish)
+            resolve()
+          }
+          const timer = setTimeout(finish, this.#timeouts.settleComposeMs)
+          container.addEventListener('compositionend', finish, true)
+          box?.addEventListener('blur', finish)
+          if (box && document.activeElement === box) {
+            box.blur()
+          }
+        })
+      }
+      this.setComposing(active, false)
+      active.commitEdit()
+      if (active.editingText) {
+        const remaining = active.mind.nodes.querySelector<HTMLElement>('#input-box')
+        if (remaining) {
+          remaining.dispatchEvent(new FocusEvent('blur'))
+        }
+      }
     }
-    active?.commitEdit()
     for (const c of this.#controllers.values()) c.flush()
     return true
   }
@@ -327,7 +443,11 @@ export class MindmapDocumentController {
         const thumbnail = this.session.document.changed
           ? await buildSaveThumbnail(this.session, this.getFirstController())
           : null
-        const bytes = await this.session.produceBytes({ thumbnail })
+        const bytes = await withTimeout(
+          this.session.produceBytes({ thumbnail }),
+          this.#timeouts.produceMs,
+          'mindmap produceBytes timed out',
+        )
         const bytesBase64 = bytesToBase64(bytes)
 
         const writeSaveAs = async (): Promise<boolean> => {
@@ -335,18 +455,22 @@ export class MindmapDocumentController {
             const suggestedName = doc.session.name.toLowerCase().endsWith('.xmind')
               ? doc.session.name
               : `${exportBaseName(doc.session.name)}.xmind`
-            const saved = await this.host.client.saveAsFileBytes({
-              sessionId: doc.session.sessionId,
-              suggestedName,
-              format: 'xmind',
-              bytesBase64,
-            })
+            const saved = await withTimeout(
+              this.host.client.saveAsFileBytes({
+                sessionId: doc.session.sessionId,
+                suggestedName,
+                format: 'xmind',
+                bytesBase64,
+              }),
+              this.#timeouts.saveAsMs,
+              'mindmap saveAsFileBytes timed out',
+            )
             this.#mobileSession = saved
             const stillClean = this.#revision === revAtStart
             if (stillClean) this.session.markWritten()
             this.host.updateSession({ session: saved, dirty: !stillClean, isUntitled: false })
             this.host.showToast(this.host.translate('savedNotice'))
-            await this.host.refreshHome().catch(() => {})
+            void this.host.refreshHome().catch(() => {})
             return true
           } catch (err) {
             if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return false
@@ -359,21 +483,31 @@ export class MindmapDocumentController {
         }
 
         if (forceSaveAs || doc.isUntitled || !doc.session.writable || doc.session.ephemeral) {
+          if (!forceSaveAs && !doc.isUntitled && (!doc.session.writable || doc.session.ephemeral)) {
+            this.host.setNotice(this.host.translate('readonlyShareNotice'))
+          }
           return await writeSaveAs()
         }
 
         try {
-          await this.host.client.saveFileBytes(doc.session.sessionId, bytesBase64)
+          await withTimeout(
+            this.host.client.saveFileBytes(doc.session.sessionId, bytesBase64),
+            this.#timeouts.writeMs,
+            'mindmap saveFileBytes timed out',
+          )
           const stillClean = this.#revision === revAtStart
           if (stillClean) {
             this.session.markWritten()
             this.host.markDirty(false)
           }
           this.host.showToast(this.host.translate('savedNotice'))
-          await this.host.refreshHome().catch(() => {})
+          void this.host.refreshHome().catch(() => {})
           return true
         } catch (err) {
-          if (isMobileCommandError(err) && err.code === 'READ_ONLY_URI') {
+          if (
+            isMobileCommandError(err) &&
+            (err.code === 'READ_ONLY_URI' || err.code === 'PERMISSION_DENIED')
+          ) {
             this.host.setNotice(this.host.translate('readonlyShareNotice'))
             return await writeSaveAs()
           }
@@ -381,7 +515,7 @@ export class MindmapDocumentController {
             message: this.host.translate('saveStateFailed'),
             tone: 'error',
           })
-          return false
+          return await writeSaveAs()
         }
       } catch {
         this.host.showToast({
@@ -398,7 +532,7 @@ export class MindmapDocumentController {
   async writeRecovery(doc: ActiveDocState): Promise<void> {
     if (this.#disposed || this.#recoveryDropped) return
     const active = this.getActiveController()
-    if (active?.composing) return
+    if (this.isComposing(active)) return
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
     let draft: DraftEdit | null = null
     let draftSheetIndex = -1
@@ -555,6 +689,7 @@ export class MindmapDocumentController {
     }
     for (const c of this.#controllers.values()) c.destroy()
     this.#controllers.clear()
+    this.#composingControllers.clear()
     this.#listeners.clear()
   }
 

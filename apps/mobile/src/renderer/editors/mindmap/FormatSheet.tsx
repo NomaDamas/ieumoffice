@@ -185,6 +185,18 @@ export function FormatSheet({
     new Set([...themeSwatches.map((c) => c.toLowerCase()), ...STANDARD_DOC_COLORS]),
   )
 
+  const safeFormatText = (format: Parameters<MapController['formatText']>[0]) => {
+    if (controller.composing) return
+    controller.formatText(format)
+    onChanged()
+  }
+
+  const safeToggleTextFormat = (key: Parameters<MapController['toggleTextFormat']>[0]) => {
+    if (controller.composing) return
+    controller.toggleTextFormat(key)
+    onChanged()
+  }
+
   const body = (
     <div
       className="mindmap-panel-stack"
@@ -249,10 +261,7 @@ export function FormatSheet({
               decreaseLabel={t('mindmapFormatSizeDown')}
               increaseLabel={t('mindmapFormatSizeUp')}
               formatValue={(v) => t('mindmapLineWidthPoints', { n: v })}
-              onChange={(val) => {
-                controller.formatText({ fontSize: val })
-                onChanged()
-              }}
+              onChange={(val) => safeFormatText({ fontSize: val })}
               testId="mindmap-font-size-stepper"
             />
           </div>
@@ -266,10 +275,7 @@ export function FormatSheet({
                 aria-label={t('mindmapBold')}
                 aria-pressed={textFmt.bold}
                 data-testid="mindmap-fmt-bold"
-                onClick={() => {
-                  controller.toggleTextFormat('bold')
-                  onChanged()
-                }}
+                onClick={() => safeToggleTextFormat('bold')}
               >
                 <IconBold size={iconPx('m')} />
               </button>
@@ -279,10 +285,7 @@ export function FormatSheet({
                 aria-label={t('mindmapItalic')}
                 aria-pressed={textFmt.italic}
                 data-testid="mindmap-fmt-italic"
-                onClick={() => {
-                  controller.toggleTextFormat('italic')
-                  onChanged()
-                }}
+                onClick={() => safeToggleTextFormat('italic')}
               >
                 <IconItalic size={iconPx('m')} />
               </button>
@@ -292,10 +295,7 @@ export function FormatSheet({
                 aria-label={t('mindmapUnderline')}
                 aria-pressed={textFmt.underline}
                 data-testid="mindmap-fmt-underline"
-                onClick={() => {
-                  controller.toggleTextFormat('underline')
-                  onChanged()
-                }}
+                onClick={() => safeToggleTextFormat('underline')}
               >
                 <IconUnderline size={iconPx('m')} />
               </button>
@@ -305,10 +305,7 @@ export function FormatSheet({
                 aria-label={t('mindmapStrike')}
                 aria-pressed={textFmt.strike}
                 data-testid="mindmap-fmt-strike"
-                onClick={() => {
-                  controller.toggleTextFormat('strike')
-                  onChanged()
-                }}
+                onClick={() => safeToggleTextFormat('strike')}
               >
                 <IconMindmapStrike size={iconPx('m')} />
               </button>
@@ -322,10 +319,7 @@ export function FormatSheet({
               layout="row"
               activation="manual"
               value={textFmt.align}
-              onChange={(align) => {
-                controller.formatText({ align })
-                onChanged()
-              }}
+              onChange={(align) => safeFormatText({ align })}
               options={[
                 {
                   value: 'left',
@@ -351,10 +345,7 @@ export function FormatSheet({
             <div className="mindmap-swatch-grid" onPointerDown={(e) => e.preventDefault()}>
               <Button
                 variant={textFmt.color === null ? 'primary' : 'secondary'}
-                onClick={() => {
-                  controller.formatText({ color: null })
-                  onChanged()
-                }}
+                onClick={() => safeFormatText({ color: null })}
               >
                 {t('mindmapFormatColorAuto')}
               </Button>
@@ -364,10 +355,7 @@ export function FormatSheet({
                   label={hex}
                   color={hex}
                   selected={textFmt.color?.toLowerCase() === hex}
-                  onSelect={() => {
-                    controller.formatText({ color: hex as `#${string}` })
-                    onChanged()
-                  }}
+                  onSelect={() => safeFormatText({ color: hex as `#${string}` })}
                 />
               ))}
             </div>
@@ -380,10 +368,9 @@ export function FormatSheet({
               tiles="normal"
               activation="manual"
               value={textFmt.textCase}
-              onChange={(textCase) => {
-                controller.formatText({ textCase: textCase === 'none' ? null : textCase })
-                onChanged()
-              }}
+              onChange={(textCase) =>
+                safeFormatText({ textCase: textCase === 'none' ? null : textCase })
+              }
               options={[
                 { value: 'none', label: t('mindmapCaseNone') },
                 { value: 'uppercase', label: t('mindmapCaseUpper') },
