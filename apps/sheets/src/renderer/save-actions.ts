@@ -98,6 +98,8 @@ export interface SaveOutcome {
   ok: boolean
   /** absolute path of the written file when ok */
   path?: string
+  /** written, but a change made while it was written could not be kept (the user was told) */
+  lostChanges?: true
   /** mode 'template': the workbook's bytes as edited */
   bytes?: Uint8Array
   /** the main-process refusal, verbatim, when the save request itself failed */
@@ -576,7 +578,11 @@ export async function handleSave(
       )
       if (!reopened) return { ok: false }
       reportSaved(ctx, t('appSaved'), reopened, quiet)
-      return { ok: true, ...(result.file.path !== undefined ? { path: result.file.path } : {}) }
+      return {
+        ok: true,
+        ...(result.file.path !== undefined ? { path: result.file.path } : {}),
+        ...(reopened === 'lost' ? { lostChanges: true as const } : {}),
+      }
     }
     // Two-phase saves reopen twice with structural entanglement; v1 does not
     // carry undo history across them (and clears any stale stash).
@@ -629,7 +635,11 @@ export async function handleSave(
       const reopened = await reopenCarryingLateEdits(ctx, state, cellsAtSave, second.file)
       if (!reopened) return { ok: false }
       reportSaved(ctx, t('appSavedTwoPhase'), reopened, quiet)
-      return { ok: true, ...(second.file.path !== undefined ? { path: second.file.path } : {}) }
+      return {
+        ok: true,
+        ...(second.file.path !== undefined ? { path: second.file.path } : {}),
+        ...(reopened === 'lost' ? { lostChanges: true as const } : {}),
+      }
     } catch (error: unknown) {
       if (ctx.lazyWorkbookRef.current !== state) return { ok: false }
       ctx.stashViewRestore(viewAtSave)

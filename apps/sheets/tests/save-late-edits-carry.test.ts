@@ -183,7 +183,8 @@ describe('handleSave keeps edits made while the save IPC is pending', () => {
       recordPageSetup(journal, 'sheet-1', { orientation: 'landscape' }),
     )
     stashUndoCarry({ unitId: 'file-b', items: [{}], redoItems: [] })
-    await handleSave(ctx, 'save', true)
+    const outcome = await handleSave(ctx, 'save', true)
+    expect(outcome).toMatchObject({ ok: true, lostChanges: true })
     expect(toasts).toContain(t('appChangeWhileSavingLost'))
     expect(hasPendingUndoCarry()).toBe(false)
     setToastEmitter(null)

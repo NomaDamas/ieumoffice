@@ -104,8 +104,8 @@ import {
   cellEditorHost,
   commitOrTakeOpenCell,
   readOpenCell,
+  createReopenedCell,
   reopenCell,
-  type OpenCell,
 } from './open-cell'
 import { createSaveGate, shouldRunSaveTick } from './save-scheduler'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -531,9 +531,9 @@ import { installExcelFilterButton } from './filter-button-excel-style'
 import {
   extendLargeFilterRange,
   filterModelFor,
-  setLargeFilterCriteria,
+  setLargeFilterCriteria as setLargeFilterCriteriaNow,
   isLargeFilterSheet,
-  largeFilterAction,
+  largeFilterAction as largeFilterActionNow,
 } from './large-filter'
 import { resetLargeFilter } from './large-filter-state'
 import { prepareLargeFilterPanel, streamedFilterTarget } from './LargeFilterPanel'
@@ -877,12 +877,14 @@ export function App({
   useEffect(() => {
     recomputeSheetContent()
   }, [workbookFile, recomputeSheetContent])
+  /** A cell whose commit failed during a save's reopen: opened again on the reopened workbook. */
+  const [reopenedCell] = useState(createReopenedCell)
   // The close guard lives in the main process; keep it fed with the badge count.
   useEffect(() => {
     window.desktopApi?.notifyPendingEdits?.(
-      pendingEditsForClose(pendingEdits, editingCellRef.current),
+      pendingEditsForClose(pendingEdits, editingCellRef.current || reopenedCell.pending()),
     )
-  }, [pendingEdits])
+  }, [pendingEdits, reopenedCell])
   const [autoSave, setAutoSave] = useAutoSavePref('ai-sheets-auto-save', window.desktopApi)
   // Ref mirror for callbacks captured when an AI run starts
   const autoSaveRef = useRef(autoSave)
@@ -1164,20 +1166,42 @@ export function App({
   function unlessSaving(edit: () => void): void {
     if (!refuseWhileSaving()) edit()
   }
+  // The large-file filter cancels its command and applies the filter itself
+  // once the sidecar answers (App's filter gate): that is one edit a save
+  // waits for, and its panel, which applies without a command, is refused
+  // during a save like the command (save-edit-gate.ts).
+  function largeFilterAction(
+    ...request: Parameters<typeof largeFilterActionNow>
+  ): ReturnType<typeof largeFilterActionNow> {
+    const action = largeFilterActionNow(...request)
+    return action && ((...run) => saveHold.run(() => action(...run)))
+  }
+  async function setLargeFilterCriteria(
+    ...request: Parameters<typeof setLargeFilterCriteriaNow>
+  ): Promise<void> {
+    if (refuseWhileSaving()) return
+    await saveHold.run(() => setLargeFilterCriteriaNow(...request))
+  }
   /** An edit that awaits before it records, as one step a save waits for; refused while one runs. */
   function runEditUnlessSaving(edit: () => Promise<void>): Promise<void> {
     if (refuseWhileSaving()) return Promise.resolve()
     return saveHold.run(edit)
   }
-  /** A cell whose commit failed during a save's reopen: opened again on the reopened workbook. */
-  const reopenedCellRef = useRef<OpenCell | null>(null)
-  /** Commits the open cell; false when that failed (the cell is kept in reopenedCellRef). */
+  /** Commits the open cell; false when that failed (the cell waits in reopenedCell). */
   async function commitOrKeepOpenCell(): Promise<boolean> {
     const kept = await commitOrTakeOpenCell({
       commit: commitActiveEditor,
       read: () => readOpenCell(univerRef.current),
     })
-    if (kept) reopenedCellRef.current = kept
+    if (kept) {
+      reopenedCell.keep(kept)
+      window.desktopApi?.notifyPendingEdits?.(
+        pendingEditsForClose(
+          lazyWorkbookRef.current ? journalSize(lazyWorkbookRef.current.editJournal) : 0,
+          true,
+        ),
+      )
+    }
     return kept === null
   }
   const refreshSelectionFormatRef = useRef<() => void>(() => {})
@@ -2854,7 +2878,10 @@ export function App({
     const syncCellEditorPending = (): void => {
       const state = lazyWorkbookRef.current
       window.desktopApi?.notifyPendingEdits?.(
-        pendingEditsForClose(state ? journalSize(state.editJournal) : 0, editingCellRef.current),
+        pendingEditsForClose(
+          state ? journalSize(state.editJournal) : 0,
+          editingCellRef.current || reopenedCell.pending(),
+        ),
       )
     }
     const editStartDisposable = runtime.univerAPI.addEvent(
@@ -5167,7 +5194,11 @@ export function App({
     // A save's reopen: the saved file is open in the main process and the old
     // session gone, so the swap goes on; a cell that did not commit is opened
     // again once the reopened workbook shows (open-cell.ts).
-    reopenedCellRef.current = null
+    // another workbook replaces the one the cell was waiting to be reopened in
+    if (reopenedCell.loading(opts?.continueChat === true)) {
+      showToast(t('appChangeWhileSavingLost'), 'error')
+    }
+    // a cell still waiting from an earlier reopen goes along with this one
     if (opts?.continueChat) await commitOrKeepOpenCell()
     else if (!(await commitActiveEditor())) return false
     // the bundled faces this workbook names, before its first skeleton measures
@@ -5505,12 +5536,17 @@ export function App({
           )
           .then(() => {
             // with the cell's own format installed, so its commit converts as typing does
-            const kept = reopenedCellRef.current
-            reopenedCellRef.current = null
-            if (!kept || lazyWorkbookRef.current !== state) return
+            // a newer load (another save's reopen) opens it on its own workbook
+            const kept = reopenedCell.take(lazyWorkbookRef.current === state)
+            if (!kept) return
             if (!reopenCell(cellEditorHost(runtime), kept)) {
               showToast(t('appChangeWhileSavingLost'), 'error')
+              return
             }
+            // after the save's "saved": what is in the editor is not
+            const notice = t('appTypedWhileSaving')
+            setMessage(notice)
+            showToast(notice, 'info')
           })
         if (state.formulaMode) {
           void startFullLoad(runtime, lazyWorkbookRef, setMessage)
@@ -5652,7 +5688,7 @@ export function App({
       closeSaveSucceeded(
         outcome,
         documentRef.current === document,
-        after ? journalSize(after.editJournal) : 0,
+        (after ? journalSize(after.editJournal) : 0) + (reopenedCell.pending() ? 1 : 0),
       ),
     )
   }
@@ -6403,7 +6439,11 @@ export function App({
       {advancedFilterColumns !== null && (
         <AdvancedFilterDialog
           columns={advancedFilterColumns}
-          onApply={(criteria) => handleApplyAdvancedFilterImpl(dataToolsContext(), criteria)}
+          onApply={(criteria) =>
+            refuseWhileSaving()
+              ? t('appEditWhileSaving')
+              : handleApplyAdvancedFilterImpl(dataToolsContext(), criteria)
+          }
           onClose={() => setAdvancedFilterColumns(null)}
         />
       )}

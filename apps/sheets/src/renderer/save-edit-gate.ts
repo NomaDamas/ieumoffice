@@ -150,10 +150,28 @@ export function installSaveEditGate(
 ): { dispose(): void } {
   const commands = runtime.univer.__getInjector().get(ICommandService)
   // not the facade's BeforeCommandExecute: that one leaves out undo and redo
-  return commands.beforeCommandExecuted((command, options) => {
+  const listener: Parameters<typeof commands.beforeCommandExecuted>[0] = (command, options) => {
     if (!deps.held() || journalSuppression.active || options?.fromFormula) return
     if (!refusedWhileSaving(command.id, command.params, deps)) return
     deps.onRefused()
     throw new CanceledError()
-  })
+  }
+  const disposable = commands.beforeCommandExecuted(listener)
+  runFirst(commands, listener)
+  return disposable
+}
+
+/// Listeners run in the order they came, and some of the app's own (the large
+/// filter, protected sheets) cancel a command and do the work themselves —
+/// after a save started, that work would be dropped. The gate goes first.
+/// Private, like the undo stacks undo-carry.ts reads; without it the gate
+/// still refuses everything nothing else takes over.
+function runFirst(commands: unknown, listener: unknown): void {
+  const listeners = (commands as { _beforeCommandExecutionListeners?: unknown[] })
+    ._beforeCommandExecutionListeners
+  if (!Array.isArray(listeners)) return
+  const at = listeners.indexOf(listener)
+  if (at <= 0) return
+  listeners.splice(at, 1)
+  listeners.unshift(listener)
 }

@@ -353,6 +353,48 @@ describe('a workbook edit during a save', () => {
     expect(refusedWhileSaving('sheet.command.clear-selection-content', {}, deps)).toBe(true)
   })
 
+  it('runs before a handler that cancels a command and does the work itself', async () => {
+    const univer = new Univer({
+      logLevel: LogLevel.SILENT,
+      locale: LocaleType.EN_US,
+      locales: { [LocaleType.EN_US]: sheetsEnUS },
+    })
+    units.push(univer)
+    univer.registerPlugin(UniverRenderEnginePlugin)
+    univer.registerPlugin(UniverFormulaEnginePlugin)
+    univer.registerPlugin(UniverSheetsPlugin)
+    const univerAPI = FUniver.newAPI(univer)
+    const runtime = { univer, univerAPI } as unknown as UniverRuntime
+    const log: string[] = []
+    // like the large-filter takeover in App.tsx, installed before the gate
+    univerAPI.addEvent(univerAPI.Event.BeforeCommandExecute, (event) => {
+      if (event.id !== 'sheet.command.set-filter-criteria') return
+      event.cancel = true
+      log.push('took over')
+    })
+    let refusals = 0
+    installSaveEditGate(runtime, {
+      held: () => true,
+      isAddedSheet: () => false,
+      activeSheetId: () => 's1',
+      isCellEditing: () => false,
+      onRefused: () => {
+        refusals += 1
+      },
+    })
+    const commands = univer.__getInjector().get(ICommandService)
+    commands.registerCommand({
+      id: 'sheet.command.set-filter-criteria',
+      type: CommandType.COMMAND,
+      handler: () => true,
+    })
+    expect(
+      await commands.executeCommand('sheet.command.set-filter-criteria', {}).catch(() => false),
+    ).toBe(false)
+    expect(refusals).toBe(1)
+    expect(log).toEqual([])
+  })
+
   it('pasting text into an open cell is typing', () => {
     const deps = {
       isAddedSheet: () => false,

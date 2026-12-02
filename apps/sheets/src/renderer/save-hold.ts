@@ -56,6 +56,8 @@ export function createSaveHold(deps: {
     async run(edits) {
       // Nothing held: at once. This is also every run inside a running edit
       // (a save does not begin while edits run), so nesting cannot wait on itself.
+      // The edits a save released go in order among themselves; one that comes
+      // after the release runs at once, as it would with no save at all.
       if (!held) return start(edits)
       const document = deps.document()
       const turn = queue
@@ -142,9 +144,10 @@ export async function saveUnderHold<T>(
 
 /** A save on close succeeded when it wrote this document and left nothing unsaved. */
 export function closeSaveSucceeded(
-  outcome: { ok: boolean },
+  outcome: { ok: boolean; lostChanges?: true },
   sameDocument: boolean,
   pendingEdits: number,
 ): boolean {
-  return outcome.ok && sameDocument && pendingEdits === 0
+  // a change the save could not keep was announced: the tab stays so it can be seen
+  return outcome.ok && outcome.lostChanges !== true && sameDocument && pendingEdits === 0
 }

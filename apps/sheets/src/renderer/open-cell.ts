@@ -100,3 +100,39 @@ export function cellEditorHost(runtime: UniverRuntime): CellEditorHost {
     },
   }
 }
+
+/**
+ * The cell waiting to be opened again. It stays across later reopens (a second
+ * save before it was opened) until the workbook it belongs to shows; another
+ * workbook drops it, and the caller tells the user. While it waits it counts
+ * as an unsaved edit.
+ */
+export interface ReopenedCell {
+  keep(cell: OpenCell): void
+  pending(): boolean
+  /** A load starts. True when it dropped the cell (another workbook, not a save's reopen). */
+  loading(continuesSave: boolean): boolean
+  /** The loaded workbook shows: the cell to open, if this load is still the current one. */
+  take(currentLoad: boolean): OpenCell | null
+}
+
+export function createReopenedCell(): ReopenedCell {
+  let kept: OpenCell | null = null
+  return {
+    keep(cell) {
+      kept = cell
+    },
+    pending: () => kept !== null,
+    loading(continuesSave) {
+      if (continuesSave || !kept) return false
+      kept = null
+      return true
+    },
+    take(currentLoad) {
+      if (!kept || !currentLoad) return null
+      const cell = kept
+      kept = null
+      return cell
+    },
+  }
+}

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   commitOrTakeOpenCell,
+  createReopenedCell,
   reopenCell,
   type CellEditorHost,
   type OpenCell,
@@ -84,5 +85,28 @@ describe('reopenCell', () => {
   it('says so when the sheet is gone or the editor does not open', () => {
     expect(reopenCell(host(false).fake, cell('x'))).toBe(false)
     expect(reopenCell(host(true, false).fake, cell('x'))).toBe(false)
+  })
+})
+
+describe('createReopenedCell', () => {
+  it('waits through a second save before the first one showed, and counts as unsaved', () => {
+    const waiting = createReopenedCell()
+    waiting.keep(cell('12%'))
+    expect(waiting.pending()).toBe(true)
+    // the first reopen's workbook is replaced by the second save's before it showed
+    expect(waiting.loading(true)).toBe(false)
+    expect(waiting.take(false)).toBeNull()
+    expect(waiting.pending()).toBe(true)
+    // the second one shows
+    expect(waiting.take(true)).toEqual(cell('12%'))
+    expect(waiting.pending()).toBe(false)
+  })
+
+  it('is dropped, and says so, when another workbook is opened', () => {
+    const waiting = createReopenedCell()
+    waiting.keep(cell('x'))
+    expect(waiting.loading(false)).toBe(true)
+    expect(waiting.pending()).toBe(false)
+    expect(waiting.loading(false)).toBe(false)
   })
 })

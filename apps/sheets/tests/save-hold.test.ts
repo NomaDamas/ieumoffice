@@ -265,5 +265,7 @@ describe('closeSaveSucceeded', () => {
     expect(closeSaveSucceeded({ ok: false }, true, 0)).toBe(false)
     expect(closeSaveSucceeded({ ok: true }, false, 0)).toBe(false)
     expect(closeSaveSucceeded({ ok: true }, true, 2)).toBe(false)
+    // written, but a change made meanwhile was lost: the tab stays open with the notice
+    expect(closeSaveSucceeded({ ok: true, lostChanges: true }, true, 0)).toBe(false)
   })
 })
