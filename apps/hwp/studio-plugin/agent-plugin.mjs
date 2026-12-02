@@ -30,6 +30,8 @@ import {
 } from './doc-marks.mjs'
 import { installDialogTheme } from './dialog-theme.mjs'
 import { createMobileTextSelection } from './mobile-text-selection.mjs'
+import { checkFormGuard, snapshotFormStructure } from './form-guard.mjs'
+import { applyPageFit, inspectPageFit, PAGEFIT_PROFILES } from './pagefit.mjs'
 import {
   BORDER_LINES,
   BREAK_KINDS,
@@ -6424,6 +6426,54 @@ function profileOf(doc) {
     }
   }
 
+  // One lightweight layout pass to attach page numbers and table page spans for readability rules
+  const paraPage = new Map()
+  const tablePages = new Map()
+  const picPage = new Map()
+  const pageColWidths = new Map()
+  try {
+    const totalPages = doc.pageCount()
+    for (let p = 0; p < totalPages; p++) {
+      const info = parse(doc.getPageInfo(p))
+      const colW =
+        Array.isArray(info?.columns) && info.columns[0]?.width
+          ? Number(info.columns[0].width)
+          : Math.max(0, Number(info?.bodyRight ?? 0) - Number(info?.bodyLeft ?? 0))
+      pageColWidths.set(p + 1, colW)
+      try {
+        const tl = parse(doc.getPageTextLayout(p))
+        for (const r of Array.isArray(tl?.runs) ? tl.runs : []) {
+          if (r.cellPath || !Number.isInteger(r.secIdx) || !Number.isInteger(r.paraIdx)) continue
+          const k = `${r.secIdx}:${r.paraIdx}`
+          if (!paraPage.has(k)) paraPage.set(k, p + 1)
+        }
+      } catch {}
+      try {
+        const cl = parse(doc.getPageControlLayout(p))
+        for (const c of Array.isArray(cl?.controls) ? cl.controls : []) {
+          if (c.headerFooter || !Number.isInteger(c.secIdx) || !Number.isInteger(c.paraIdx))
+            continue
+          if (c.type === 'table' && Number.isInteger(c.controlIdx)) {
+            const k = `${c.secIdx}:${c.paraIdx}:${c.controlIdx}`
+            let entry = tablePages.get(k)
+            if (!entry) {
+              entry = { start: p + 1, end: p + 1, maxW: Number(c.w ?? 0) }
+              tablePages.set(k, entry)
+            } else {
+              entry.end = p + 1
+              if (Number(c.w ?? 0) > entry.maxW) entry.maxW = Number(c.w ?? 0)
+            }
+          } else if (c.type === 'picture' && Number.isInteger(c.controlIdx)) {
+            const k = `${c.secIdx}:${c.paraIdx}:${c.controlIdx}`
+            if (!picPage.has(k)) picPage.set(k, p + 1)
+          }
+        }
+      } catch {}
+    }
+  } catch {
+    // layout fields are optional for doc-rules
+  }
+
   const sections = doc.getSectionCount()
   for (let sec = 0; sec < sections; sec++) {
     const count = doc.getParagraphCount(sec)
@@ -6432,7 +6482,22 @@ function profileOf(doc) {
         truncated = true
         break
       }
-      paragraphs.push({ index: para, section: sec, text: textAt(sec, para) })
+      const pEntry = { index: para, section: sec, text: textAt(sec, para) }
+      try {
+        const pp = parse(doc.getParaPropertiesAt(sec, para))
+        if (typeof pp?.alignment === 'string') pEntry.alignment = pp.alignment
+        if (pp?.lineSpacingType === 'Percent' && typeof pp?.lineSpacing === 'number') {
+          pEntry.lineSpacing = pp.lineSpacing
+        }
+        if (typeof pp?.koreanBreakUnit === 'number') pEntry.koreanBreakUnit = pp.koreanBreakUnit
+      } catch {}
+      try {
+        const li = parse(doc.getLineInfo(sec, para, 0))
+        if (li && Number.isInteger(li.lineCount)) pEntry.lineCount = li.lineCount
+      } catch {}
+      const pageNum = paraPage.get(`${sec}:${para}`)
+      if (pageNum !== undefined) pEntry.page = pageNum
+      paragraphs.push(pEntry)
       let length
       try {
         length = doc.getParagraphLength(sec, para)
@@ -6476,6 +6541,21 @@ function profileOf(doc) {
       titleAbove: table.parent === null ? textAbove(doc, table.sec, table.para, textAt) : '',
       nested: table.parent !== null,
       cells,
+    }
+    if (table.parent === null && table.path.length === 1) {
+      const ci = table.path[0].controlIndex
+      try {
+        const tp = parse(doc.getTableProperties(table.sec, table.para, ci))
+        if (typeof tp?.repeatHeader === 'boolean') info.repeatHeader = tp.repeatHeader
+      } catch {}
+      const span = tablePages.get(`${table.sec}:${table.para}:${ci}`)
+      if (span) {
+        info.startPage = span.start
+        info.endPage = span.end
+        info.spansPages = span.end > span.start
+        const colW = pageColWidths.get(span.start) ?? 0
+        if (colW > 0 && span.maxW > colW + 4) info.overflowsContainer = true
+      }
     }
     // a one-cell table may be a title box: its text is what the check reports
     if (table.rows === 1 && table.cols === 1 && cells[0]) {
@@ -11690,6 +11770,65 @@ export const agentPlugin = {
           }
         }),
       ),
+
+      /**
+       * Read-only page-fit diagnosis (orphan headings, split reading units, unrepeated
+       * multi-page table headers, reading-order risks, bottom-border gaps, short trailing
+       * lines, low page fill). Uses print widths so the report matches export.
+       */
+      inspectPageFit: guarded((options) => {
+        const given = options && typeof options === 'object' ? options : {}
+        const profile = given.profile ?? 'readable'
+        if (typeof profile !== 'string' || !(profile in PAGEFIT_PROFILES)) {
+          throw fail('BAD_ARGUMENT', 'profile must be minimal, readable or gongmun')
+        }
+        return host.read((doc) =>
+          withPrintWidths(doc, screenFonts(), () => inspectPageFit(doc, given)),
+        )
+      }),
+
+      /**
+       * Deterministically fit pages and tidy readability (reading units, keep chains,
+       * multi-page table headers, big-table row splits, bottom-border gaps, short trailing
+       * line tracking) in one undoable transaction without changing text, fonts or sizes.
+       */
+      fitPages: guarded((options, changeOptions) => {
+        const given = options && typeof options === 'object' ? options : {}
+        const profile = given.profile ?? 'readable'
+        if (typeof profile !== 'string' || !(profile in PAGEFIT_PROFILES)) {
+          throw fail('BAD_ARGUMENT', 'profile must be minimal, readable or gongmun')
+        }
+        if (given.dryRun === true) {
+          return host.read((doc) =>
+            withPrintWidths(doc, screenFonts(), () => applyPageFit(doc, given)),
+          )
+        }
+        return keepingObjects((mustKeep) =>
+          change(
+            'fit-pages',
+            (doc) => {
+              const before = objectsOf(doc)
+              const result = applyPageFit(doc, given)
+              mustKeep(before, objectsOf(doc))
+              return result
+            },
+            changeOptions,
+          ),
+        )
+      }),
+
+      /** Capture a structural fingerprint of tables and page count before filling a form. */
+      snapshotForm: guarded(() => host.read((doc) => snapshotFormStructure(doc, tablesOf, gridOf))),
+
+      /**
+       * Check form integrity and residue after filling: table structure diffs, page growth,
+       * and unfilled placeholder tokens (`○○`, `(예시)`, etc.) or forbidden words across
+       * body, cells, click-here fields and document metadata. Reads only.
+       */
+      checkFormGuard: guarded((options) => {
+        const given = options && typeof options === 'object' ? options : {}
+        return host.read((doc) => checkFormGuard(doc, { tablesOf, gridOf, cellAt }, given))
+      }),
 
       /**
        * Lay the body text out in columns (Hangul's 다단): `spec.count` columns of one width

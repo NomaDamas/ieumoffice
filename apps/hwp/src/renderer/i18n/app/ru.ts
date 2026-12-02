@@ -333,4 +333,21 @@ export const ru = {
     'Символы считаются с пробелами. Без пробелов: весь документ {totalNoSpace}. Как и в сведениях о документе, колонтитулы, сноски и концевые сноски не учитываются.',
   charCountHintSelected:
     'С пробелами: выделено {selected} / весь документ {total}. Без пробелов: выделено {selectedNoSpace} / весь документ {totalNoSpace}. Как и в сведениях о документе, колонтитулы, сноски и концевые сноски не учитываются.',
+  checkRuleSetLabel: 'Набор правил',
+  checkPageFitTitle: 'Подгонка страниц',
+  checkPageFitMinimal: 'Минимум',
+  checkPageFitReadable: 'Читаемый',
+  checkPageFitGongmun: 'Плотный отчёт',
+  checkPageFitRun: 'Выровнять страницы',
+  checkPageFitDone: 'Исправлено {applied} ({before} → {after} стр.)',
+  checkPageFitNoChange: 'Правки не требуются.',
+  checkFormGuard: 'Проверить заполнители',
+  checkFormGuardOk: 'Незаполненных меток не найдено.',
+  checkFormGuardHits: 'Осталось меток: {count}',
+  aiPrivacyOff: 'Псевдонимизация: Выкл',
+  aiPrivacyStandard: 'Псевдонимизация: Стандарт',
+  aiPrivacyStrict: 'Псевдонимизация: Строгая',
+  aiPrivacyTip:
+    'Локально заменяет найденные персональные данные на теги перед отправкой в ИИ и восстанавливает их при записи (на основе правил).',
+  aiPrivacyCount: 'Скрыто: {count}',
 } satisfies Record<keyof typeof zh, string>

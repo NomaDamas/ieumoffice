@@ -2,7 +2,7 @@
 
 ## 맡은 범위
 
-문서의 형식 규칙을 **자료**로 두고, 편집기가 읽어 온 문서 프로필을 **판정**하는 순수 함수다. 지금 들어 있는 규칙 묶음은 행안부 「행정문서 작성 가이드라인 2.0」(`rules/administration-ko.ts`) 하나다.
+문서의 형식 규칙을 **자료**로 두고, 편집기가 읽어 온 문서 프로필을 **판정**하는 순수 함수다. 규칙 묶음은 행안부 「행정문서 작성 가이드라인 2.0」(`rules/administration-ko.ts`), 일반 한글 가독성 점검(`rules/readability-ko.ts`), 공문 문체·표기 점검(`rules/official-style-ko.ts`) 셋이며 `rules/registry.ts`가 묶어 내보낸다.
 
 - `profile.ts`: 편집기가 넘기는 것. 문단·표·칸·그림·글자 모양을 번호와 함께 적은 사실뿐이고, 판단은 없다.
 - `audit.ts`: `audit(profile, ruleSet, options)` → `Finding[]`. 같은 프로필이면 늘 같은 답이 나온다.

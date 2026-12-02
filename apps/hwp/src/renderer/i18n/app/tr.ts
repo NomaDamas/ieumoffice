@@ -331,4 +331,21 @@ export const tr = {
     'Karakterler boşluklarla birlikte sayılır. Boşluksuz: tüm belge {totalNoSpace}. Belge Bilgileri’nde olduğu gibi üst bilgiler, alt bilgiler, dipnotlar ve sonnotlar sayılmaz.',
   charCountHintSelected:
     'Boşluklu: seçili {selected} / tüm belge {total}. Boşluksuz: seçili {selectedNoSpace} / tüm belge {totalNoSpace}. Belge Bilgileri’nde olduğu gibi üst bilgiler, alt bilgiler, dipnotlar ve sonnotlar sayılmaz.',
+  checkRuleSetLabel: 'Kural seti',
+  checkPageFitTitle: 'Sayfa düzenleme',
+  checkPageFitMinimal: 'Asgari',
+  checkPageFitReadable: 'Okunabilir',
+  checkPageFitGongmun: 'Resmi yoğun',
+  checkPageFitRun: 'Sayfaları düzenle',
+  checkPageFitDone: '{applied} öğe düzenlendi ({before} → {after} syf.)',
+  checkPageFitNoChange: 'Düzeltilecek öğe yok.',
+  checkFormGuard: 'Yer tutucuları denetle',
+  checkFormGuardOk: 'Doldurulmamış yer tutucu kalmadı.',
+  checkFormGuardHits: '{count} yer tutucu kaldı',
+  aiPrivacyOff: 'Gizlilik takma adı: Kapalı',
+  aiPrivacyStandard: 'Gizlilik takma adı: Standart',
+  aiPrivacyStrict: 'Gizlilik takma adı: Sıkı',
+  aiPrivacyTip:
+    'Algılanan kişisel verileri AI gönderiminden önce yerel olarak takma ad etiketleriyle değiştirir ve yazarken geri yükler (kural tabanlı).',
+  aiPrivacyCount: 'Maskelenen: {count}',
 } satisfies Record<keyof typeof zh, string>

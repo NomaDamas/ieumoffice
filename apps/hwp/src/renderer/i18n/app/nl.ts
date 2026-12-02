@@ -339,4 +339,21 @@ export const nl = {
     'Tekens worden met spaties geteld. Zonder spaties: heel document {totalNoSpace}. Net als bij Documentinformatie worden kop- en voetteksten, voetnoten en eindnoten niet geteld.',
   charCountHintSelected:
     'Met spaties: selectie {selected} / heel document {total}. Zonder spaties: selectie {selectedNoSpace} / heel document {totalNoSpace}. Net als bij Documentinformatie worden kop- en voetteksten, voetnoten en eindnoten niet geteld.',
+  checkRuleSetLabel: 'Regelset',
+  checkPageFitTitle: 'Pagina-indeling verbeteren',
+  checkPageFitMinimal: 'Minimaal',
+  checkPageFitReadable: 'Leesbaar',
+  checkPageFitGongmun: 'Compact officieel',
+  checkPageFitRun: "Pagina's netjes maken",
+  checkPageFitDone: '{applied} aanpassingen ({before} → {after} pag.)',
+  checkPageFitNoChange: 'Geen aanpassingen nodig.',
+  checkFormGuard: 'Tijdelijke tekens controleren',
+  checkFormGuardOk: 'Geen oningevulde markeringen gevonden.',
+  checkFormGuardHits: '{count} oningevulde markeringen',
+  aiPrivacyOff: 'Pseudonimisering: Uit',
+  aiPrivacyStandard: 'Pseudonimisering: Standaard',
+  aiPrivacyStrict: 'Pseudonimisering: Strikt',
+  aiPrivacyTip:
+    'Vervangt gedetecteerde persoonsgegevens lokaal door pseudoniemtags vóór verzending naar AI en herstelt ze bij schrijven (op basis van regels).',
+  aiPrivacyCount: 'Gemaskeerd: {count}',
 } satisfies Record<keyof typeof zh, string>
