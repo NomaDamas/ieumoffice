@@ -29,6 +29,8 @@ import { workbookRangeResultSchema } from '../src/shared/desktop-api'
 export type RangeResult = z.infer<typeof workbookRangeResultSchema>
 
 export function sidecarBinaryPath(): string {
+  const fromEnv = process.env.IEUM_XLSX_SIDECAR_EXE
+  if (fromEnv) return fromEnv
   const executable = process.platform === 'win32' ? 'xlsx-sidecar.exe' : 'xlsx-sidecar'
   // jsdom gives this module an http: import.meta.url; vitest still defines __dirname.
   return join(__dirname, '..', 'native', 'xlsx-engine', 'target', 'release', executable)
