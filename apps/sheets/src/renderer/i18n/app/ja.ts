@@ -609,6 +609,7 @@ export const ja = {
   appEditWhileSaving: '保存中です。終わってからもう一度お試しください。',
   appTypedWhileSaving: '保存中に入力したセルはまだ保存されていません。',
   appChangeWhileSavingLost: '保存中に行った変更を残せませんでした。もう一度行ってください。',
+  appSaveOtherWorkbook: 'この保存はもう開いていないブックのものなので、取り消しました。',
   appSaveFailed: 'ブックを保存できません。',
   appCfRuleUnsaveable:
     'この条件付き書式ルールは xlsx に保存できません — 別のルールの種類をお使いください。',

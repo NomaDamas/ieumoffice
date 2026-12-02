@@ -560,13 +560,20 @@ export async function handleSave(
       // mutations could address the wrong sheet after the reopen. A still
       // pending stash means the previous reopen has not finished its undo
       // bookkeeping, so the stack is not capturable yet either.
-      stashUndoCarry(
-        sheetStructureOps.length === 0 && !hasPendingUndoCarry()
-          ? captureUndoCarry(ctx.univerRef.current, result.file.sha256)
-          : null,
-      )
+      const carryUndo = sheetStructureOps.length === 0 && !hasPendingUndoCarry()
+      const captureUndo = (): void =>
+        stashUndoCarry(
+          carryUndo ? captureUndoCarry(ctx.univerRef.current, result.file.sha256) : null,
+        )
+      captureUndo()
       ctx.stashViewRestore(viewAtSave)
-      const reopened = await reopenCarryingLateEdits(ctx, state, cellsAtSave, result.file)
+      const reopened = await reopenCarryingLateEdits(
+        ctx,
+        state,
+        cellsAtSave,
+        result.file,
+        captureUndo,
+      )
       if (!reopened) return { ok: false }
       reportSaved(ctx, t('appSaved'), reopened, quiet)
       return { ok: true, ...(result.file.path !== undefined ? { path: result.file.path } : {}) }
@@ -659,11 +666,17 @@ async function reopenCarryingLateEdits(
   state: LazyWorkbookState,
   cellsAtSave: JournalCellSnapshot,
   file: WorkbookFile,
+  /** Takes the undo history again: the opener commits the open cell first. */
+  captureUndo?: () => void,
 ): Promise<false | 'clean' | 'pending' | 'lost'> {
   const chartPaths = new Set(
     file.visuals?.flatMap((visual) => (visual.chartPath ? [visual.chartPath] : [])),
   )
+  let opened = false
   const carryEdits = (into: EditJournal): number => {
+    // still the edited workbook's history, with the last commit's entry in it
+    if (!opened) captureUndo?.()
+    opened = true
     if (hasUncarriedChanges(state.editJournal, cellsAtSave)) stashUndoCarry(null)
     return (
       carryLateJournalCells(state.editJournal, cellsAtSave, into) +

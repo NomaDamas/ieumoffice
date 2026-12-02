@@ -32,24 +32,46 @@ export function createSaveHold(deps: {
 }): SaveHold {
   let held: Promise<void> | null = null
   const running = new Set<Promise<unknown>>()
+  /** The edits that waited for a save go one after another, in the order they came. */
+  let queue: Promise<void> = Promise.resolve()
+  let queued = 0
   const free = async (): Promise<void> => {
     if (!held) return
     const document = deps.document()
     while (held) await held
     if (deps.document() !== document) throw new Error(deps.replacedMessage())
   }
+  const start = <T>(edits: () => T | Promise<T>): Promise<T> => {
+    let work: Promise<T>
+    try {
+      work = Promise.resolve(edits())
+    } catch (error) {
+      work = Promise.reject(error)
+    }
+    running.add(work)
+    return work.finally(() => running.delete(work))
+  }
   return {
     held: () => held !== null,
     free,
     async run(edits) {
-      // nothing may begin between this and the line that counts the edits in
-      while (held) await free()
-      const work = Promise.resolve(edits())
-      running.add(work)
+      if (!held && queued === 0) return start(edits)
+      const document = deps.document()
+      const turn = queue
+      let done = (): void => {}
+      queue = new Promise<void>((resolve) => {
+        done = resolve
+      })
+      queued += 1
       try {
-        return await work
+        await turn
+        // nothing may begin between this and the line that counts the edits in
+        while (held) await held
+        if (deps.document() !== document) throw new Error(deps.replacedMessage())
+        return await start(edits)
       } finally {
-        running.delete(work)
+        queued -= 1
+        done()
       }
     },
     async hold() {
@@ -83,4 +105,18 @@ export function editsWaitForSave(
         ? hold.run(() => skill.executeTool(call, signal))
         : skill.executeTool(call, signal),
   }
+}
+
+/**
+ * A save request that may wait behind another one: it runs only for the
+ * document it was asked for. Saving later reads the open workbook, which may be
+ * another one by then.
+ */
+export function forDocument<T>(
+  document: () => unknown,
+  refused: () => T,
+  task: () => Promise<T>,
+): () => Promise<T> {
+  const asked = document()
+  return () => (document() === asked ? task() : Promise.resolve(refused()))
 }

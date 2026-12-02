@@ -576,6 +576,8 @@ export const id = {
   appTypedWhileSaving: 'Sel yang diketik saat menyimpan belum tersimpan.',
   appChangeWhileSavingLost:
     'Perubahan yang dibuat saat menyimpan tidak dipertahankan. Silakan lakukan lagi.',
+  appSaveOtherWorkbook:
+    'Penyimpanan ini untuk buku kerja yang tidak lagi terbuka, jadi dibatalkan.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Aturan pemformatan bersyarat ini tidak dapat disimpan ke xlsx — gunakan jenis aturan lain.',

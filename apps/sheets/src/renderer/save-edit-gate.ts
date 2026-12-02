@@ -52,6 +52,8 @@ const REFUSED_MUTATIONS: ReadonlySet<string> = new Set([
   SET_FROZEN_MUTATION,
   TOGGLE_GRIDLINES_MUTATION,
   SET_RIGHT_TO_LEFT_MUTATION,
+  // Zoom is the sheet's stored view (sheetView/@zoomScale): the reopen would
+  // show the file's zoom again and drop the new one.
   SET_ZOOM_OPERATION,
 ])
 

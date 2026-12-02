@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentSkill } from '@genoffice/agent-core'
 
-import { createSaveHold, editsWaitForSave } from '../src/renderer/save-hold'
+import { createSaveGate } from '../src/renderer/save-scheduler'
+import { createSaveHold, editsWaitForSave, forDocument } from '../src/renderer/save-hold'
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
@@ -41,6 +42,31 @@ describe('createSaveHold', () => {
     release()
     await Promise.all([first, second])
     expect(log).toEqual(['first', 'second'])
+  })
+
+  it('runs the edits that waited one after another, also when they await', async () => {
+    const { hold } = setup()
+    const release = (await hold.hold())!
+    const log: string[] = []
+    const batch = (name: string) => async () => {
+      log.push(`${name} begins`)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      log.push(`${name} ends`)
+    }
+    const first = hold.run(batch('first'))
+    const second = hold.run(batch('second'))
+    release()
+    // an edit that comes after the save, before the queue is through, keeps its place too
+    const third = hold.run(batch('third'))
+    await Promise.all([first, second, third])
+    expect(log).toEqual([
+      'first begins',
+      'first ends',
+      'second begins',
+      'second ends',
+      'third begins',
+      'third ends',
+    ])
   })
 
   it('a save waits for the edits under way, nested ones included', async () => {
@@ -130,5 +156,36 @@ describe('editsWaitForSave', () => {
     release()
     await edit
     expect(log).toEqual(['read_range', 'propose_operations'])
+  })
+})
+
+describe('forDocument', () => {
+  it('a save that waited behind another runs only for the document it was asked for', async () => {
+    const gate = createSaveGate()
+    let document: object = {}
+    let finish = (): void => {}
+    const first = gate.run(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('first saved')
+        }),
+    )
+    const wrote: string[] = []
+    const second = gate.run(
+      forDocument(
+        () => document,
+        () => 'refused',
+        async () => {
+          wrote.push('second')
+          return 'second saved'
+        },
+      ),
+    )
+    await settle()
+    document = {}
+    finish()
+    expect(await first).toBe('first saved')
+    expect(await second).toBe('refused')
+    expect(wrote).toEqual([])
   })
 })

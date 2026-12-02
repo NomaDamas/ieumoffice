@@ -93,7 +93,8 @@ import {
   type AiRunReceipt,
 } from './ai/ai-run-receipt'
 import { installSaveEditGate, READING_COMMANDS } from './save-edit-gate'
-import { createSaveHold, editsWaitForSave } from './save-hold'
+import { createSaveHold, editsWaitForSave, forDocument } from './save-hold'
+import { commitOrKeepOpenCell, readOpenCell } from './open-cell'
 import { createSaveGate, shouldRunSaveTick } from './save-scheduler'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -1151,6 +1152,26 @@ export function App({
   function unlessSaving(edit: () => void): void {
     if (!refuseWhileSaving()) edit()
   }
+  /** An edit that awaits before it records, as one step a save waits for; refused while one runs. */
+  function runEditUnlessSaving(edit: () => Promise<void>): Promise<void> {
+    if (refuseWhileSaving()) return Promise.resolve()
+    return saveHold.run(edit)
+  }
+  /** Commits the open cell into `journal`, or writes its text there when committing fails. */
+  function commitOpenCellInto(journal: EditJournal | undefined): Promise<boolean> {
+    return commitOrKeepOpenCell(
+      {
+        commit: commitActiveEditor,
+        read: () => readOpenCell(univerRef.current),
+        discard: async () => {
+          const workbook = univerRef.current?.univerAPI.getActiveWorkbook() as
+            ActiveCellEditor | null | undefined
+          await workbook?.endEditingAsync(false)
+        },
+      },
+      journal,
+    )
+  }
   const refreshSelectionFormatRef = useRef<() => void>(() => {})
   const chartEditRef = useRef<(chartPath: string, edit: ChartEditData) => void>(() => {})
   const chartVectorRef = useRef<(chartPath: string, range: string) => Promise<ChartVectorRead>>(
@@ -1209,6 +1230,7 @@ export function App({
       pivotContext,
       queueDemoVisualInstall,
       refreshLazyVisuals,
+      runEdit: runEditUnlessSaving,
     }
   }
 
@@ -1225,6 +1247,7 @@ export function App({
       setPendingEdits,
       refreshSelection: () => refreshSelectionFormatRef.current(),
       onTableCreated: () => setTableCreatedSeq((seq) => seq + 1),
+      runEdit: runEditUnlessSaving,
     }
   }
 
@@ -3900,8 +3923,7 @@ export function App({
       ? installPictureTransfer(gridHost, {
           isCellEditing: () => editingCellRef.current,
           cellAtPoint: (x, y) => cellAtClientPoint(runtime, x, y),
-          insert: (file, anchor) =>
-            unlessSaving(() => handleInsertPictureFile(visualContext(), file, anchor)),
+          insert: (file, anchor) => handleInsertPictureFile(visualContext(), file, anchor),
         })
       : () => undefined
     const disposeWheelZoom = gridHost
@@ -5134,10 +5156,11 @@ export function App({
       carryEdits?: (into: EditJournal) => number
     },
   ): Promise<boolean> {
-    if (!(await commitActiveEditor())) {
+    // A save's reopen: the saved file is open in the main process and the old
+    // session gone, so the swap goes on; the open cell is carried either way.
+    const editing = opts?.continueChat ? lazyWorkbookRef.current?.editJournal : undefined
+    if (!(await commitOpenCellInto(editing))) {
       if (!opts?.continueChat) return false
-      // The saved file is open in the main process and the old session gone:
-      // staying on it would fail every later save.
       showToast(t('appChangeWhileSavingLost'), 'error')
     }
     // the bundled faces this workbook names, before its first skeleton measures
@@ -5152,7 +5175,9 @@ export function App({
     if (opts?.continueChat) {
       chatContinuesRef.current = true
       // a cell opened while the fonts loaded: its text must be in the journal that is carried
-      await commitActiveEditor()
+      if (!(await commitOpenCellInto(lazyWorkbookRef.current?.editJournal))) {
+        showToast(t('appChangeWhileSavingLost'), 'error')
+      }
     } else {
       documentRef.current = {}
       // another workbook: the marks named this one's cells (a save's reopen keeps them)
@@ -5563,20 +5588,31 @@ export function App({
     // the save go (see saveThenExportOds).
     return saveThenExportOds(
       () =>
-        gate.run(async (): Promise<SaveOutcome> => {
-          if (mode !== 'save' && mode !== 'save-as') {
-            if (!(await commitActiveEditor())) return { ok: false }
-            return handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
-          }
-          // These reopen the file they wrote (see save-hold.ts)
-          const release = await saveHold.hold()
-          if (!release) return { ok: false }
-          try {
-            return await handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
-          } finally {
-            release()
-          }
-        }),
+        gate.run(
+          // a save queued behind another must still be this document's
+          forDocument(
+            () => documentRef.current,
+            (): SaveOutcome => {
+              const error = t('appSaveOtherWorkbook')
+              if (mode !== 'recovery' && mode !== 'template' && mode !== 'ods') setMessage(error)
+              return { ok: false, error }
+            },
+            async (): Promise<SaveOutcome> => {
+              if (mode !== 'save' && mode !== 'save-as') {
+                if (!(await commitActiveEditor())) return { ok: false }
+                return handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
+              }
+              // These reopen the file they wrote (see save-hold.ts)
+              const release = await saveHold.hold()
+              if (!release) return { ok: false }
+              try {
+                return await handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
+              } finally {
+                release()
+              }
+            },
+          ),
+        ),
       (targetPath) => handleExportOdsImpl(odsExportContext(), targetPath),
     )
   }
@@ -6382,7 +6418,7 @@ export function App({
       {recommendedCharts !== null && (
         <RecommendedChartsDialog
           recommendations={recommendedCharts}
-          onPick={(kind) => unlessSaving(() => void handleInsertChartImpl(visualContext(), kind))}
+          onPick={(kind) => void handleInsertChartImpl(visualContext(), kind)}
           onClose={() => setRecommendedCharts(null)}
         />
       )}

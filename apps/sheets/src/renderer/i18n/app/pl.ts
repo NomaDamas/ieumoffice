@@ -599,6 +599,8 @@ export const pl = {
   appTypedWhileSaving: 'Komórki wpisane podczas zapisywania nie są jeszcze zapisane.',
   appChangeWhileSavingLost:
     'Zmiana wprowadzona podczas zapisywania nie została zachowana. Wprowadź ją ponownie.',
+  appSaveOtherWorkbook:
+    'Ten zapis dotyczył skoroszytu, który nie jest już otwarty, więc został anulowany.',
   appSaveFailed: 'Nie można zapisać skoroszytu.',
   appCfRuleUnsaveable:
     'Tej reguły formatowania warunkowego nie można zapisać w xlsx — użyj innego typu reguły.',

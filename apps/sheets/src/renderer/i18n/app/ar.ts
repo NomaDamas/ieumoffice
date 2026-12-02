@@ -549,6 +549,7 @@ export const ar = {
   appEditWhileSaving: 'الحفظ جارٍ. أعد المحاولة بعد انتهائه.',
   appTypedWhileSaving: 'الخلايا المكتوبة أثناء الحفظ لم تُحفظ بعد.',
   appChangeWhileSavingLost: 'لم يُحتفظ بتغيير أُجري أثناء الحفظ. يُرجى إجراؤه مجددًا.',
+  appSaveOtherWorkbook: 'كان هذا الحفظ لمصنف لم يعد مفتوحًا، لذا أُلغي.',
   appSaveFailed: 'يتعذر حفظ المصنف.',
   appCfRuleUnsaveable: 'لا يمكن حفظ قاعدة التنسيق الشرطي هذه في xlsx — استخدم نوع قاعدة آخر.',
   appSaveErrMultiSelectList:

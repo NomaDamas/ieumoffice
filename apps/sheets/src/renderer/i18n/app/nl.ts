@@ -610,6 +610,7 @@ export const nl = {
   appTypedWhileSaving: 'Cellen die tijdens het opslaan zijn ingevuld, zijn nog niet opgeslagen.',
   appChangeWhileSavingLost:
     'Een wijziging tijdens het opslaan is niet behouden. Voer deze opnieuw uit.',
+  appSaveOtherWorkbook: 'Deze opslag was voor een werkmap die niet meer open is en is geannuleerd.',
   appSaveFailed: 'Kan de werkmap niet opslaan.',
   appCfRuleUnsaveable:
     'Deze regel voor voorwaardelijke opmaak kan niet in xlsx worden opgeslagen — gebruik een ander regeltype.',

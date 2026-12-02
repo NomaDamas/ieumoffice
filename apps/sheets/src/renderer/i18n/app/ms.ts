@@ -576,6 +576,7 @@ export const ms = {
   appTypedWhileSaving: 'Sel yang ditaip semasa menyimpan belum disimpan.',
   appChangeWhileSavingLost:
     'Perubahan yang dibuat semasa menyimpan tidak dikekalkan. Sila buat semula.',
+  appSaveOtherWorkbook: 'Simpanan ini untuk buku kerja yang tidak lagi dibuka, jadi ia dibatalkan.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Peraturan pemformatan bersyarat ini tidak boleh disimpan ke xlsx — gunakan jenis peraturan lain.',

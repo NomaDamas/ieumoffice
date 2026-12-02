@@ -624,6 +624,8 @@ export const de = {
   appTypedWhileSaving: 'Während des Speicherns eingegebene Zellen sind noch nicht gespeichert.',
   appChangeWhileSavingLost:
     'Eine Änderung während des Speicherns wurde nicht übernommen. Bitte nehmen Sie sie erneut vor.',
+  appSaveOtherWorkbook:
+    'Dieses Speichern galt einer Arbeitsmappe, die nicht mehr geöffnet ist, und wurde abgebrochen.',
   appSaveFailed: 'Die Arbeitsmappe kann nicht gespeichert werden.',
   appCfRuleUnsaveable:
     'Diese Regel für bedingte Formatierung kann nicht in xlsx gespeichert werden — verwenden Sie einen anderen Regeltyp.',

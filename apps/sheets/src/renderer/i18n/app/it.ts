@@ -611,6 +611,8 @@ export const it = {
   appTypedWhileSaving: 'Le celle inserite durante il salvataggio non sono ancora salvate.',
   appChangeWhileSavingLost:
     'Una modifica fatta durante il salvataggio non è stata mantenuta. Ripetila.',
+  appSaveOtherWorkbook:
+    'Questo salvataggio riguardava una cartella di lavoro non più aperta ed è stato annullato.',
   appSaveFailed: 'Impossibile salvare la cartella di lavoro.',
   appCfRuleUnsaveable:
     'Questa regola di formattazione condizionale non può essere salvata in xlsx — usa un altro tipo di regola.',

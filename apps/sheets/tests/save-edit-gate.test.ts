@@ -155,6 +155,7 @@ function boot() {
     desktopApi: { saveWorkbookEdits: save },
   }
   const pending: number[] = []
+  let beforeSwap: () => Promise<unknown> = async () => {}
   const ctx: SaveContext = {
     univerRef: { current: runtime },
     lazyWorkbookRef: ref,
@@ -162,6 +163,8 @@ function boot() {
     setPendingEdits: (count) => pending.push(count),
     stashViewRestore: () => {},
     openLazyWorkbook: async (file, opts) => {
+      // as App.tsx: the open cell is committed into the edited workbook first
+      await beforeSwap()
       const next = stateOf(file)
       opts?.carryEdits?.(next.editJournal)
       ref.current = next
@@ -204,6 +207,9 @@ function boot() {
     written: () =>
       answer({ canceled: false, file: { ...structuredClone(FILE), sha256: 'second' } }),
     fails: () => answer(new Error('no room')),
+    onSwap: (step: () => Promise<unknown>) => {
+      beforeSwap = step
+    },
     undos: () =>
       (
         univer.__getInjector().get(IUndoRedoService) as unknown as {
@@ -290,6 +296,22 @@ describe('a workbook edit during a save', () => {
     const journal = app.ref.current!.editJournal
     expect(journal.structuralOps.size).toBe(0)
     expect(journal.cells.get('sheet-1')?.get('1:0')?.value).toBeNull()
+  })
+
+  it('the cell committed by the reopen itself can be undone after the save', async () => {
+    const app = boot()
+    await app.type(0, 'ONE')
+    const save = app.begin()
+    await save.taken
+    app.onSwap(() => app.type(2, 'LAST'))
+    app.written()
+    await save.done
+    await settle()
+    expect(app.ref.current!.editJournal.cells.get('sheet-1')?.get('2:0')?.value).toBe('LAST')
+    expect(app.undos()).toBe(2)
+    await app.command(UndoCommand.id)
+    await settle()
+    expect(app.ref.current!.editJournal.cells.get('sheet-1')?.get('2:0')?.value).toBeNull()
   })
 
   it('a structural edit that got through loses the undo history with it', async () => {

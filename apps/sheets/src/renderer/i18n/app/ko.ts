@@ -579,6 +579,7 @@ export const ko = {
   appEditWhileSaving: '저장하는 중입니다. 끝난 뒤 다시 해 주세요.',
   appTypedWhileSaving: '저장하는 동안 입력한 칸은 아직 저장되지 않았습니다.',
   appChangeWhileSavingLost: '저장하는 동안 한 변경을 남기지 못했습니다. 다시 해 주세요.',
+  appSaveOtherWorkbook: '이 저장은 더 이상 열려 있지 않은 통합 문서의 것이라 취소했습니다.',
   appSaveFailed: '통합 문서를 저장할 수 없습니다.',
   appCfRuleUnsaveable:
     '이 조건부 서식 규칙은 xlsx로 저장할 수 없습니다. 다른 규칙 유형을 사용하세요.',
