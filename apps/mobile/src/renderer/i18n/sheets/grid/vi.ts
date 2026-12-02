@@ -42,4 +42,9 @@ export const vi = {
   sheetsValidationStopWaiting: 'Dừng',
   sheetsValidationPendingEdit:
     'Vẫn đang kiểm tra xác thực dữ liệu của ô. Hãy chỉnh sửa lại khi hoàn tất, hoặc chọn Lưu rồi Dừng.',
+  sheetsCellMenuCut: "Cắt",
+  sheetsCellMenuCopy: "Sao chép",
+  sheetsCellMenuInsertDelete: "Chèn & Xóa",
+  sheetsCellMenuFormat: "Định dạng ô",
+  sheetsCellMenuFilterNoMatch: "Không thể lọc theo ô đã chọn.",
 } as const satisfies Record<keyof typeof zh, string>

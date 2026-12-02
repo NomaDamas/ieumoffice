@@ -10,18 +10,24 @@ import { ThemeService } from '@univerjs/core'
 import type { Lang } from '@genoffice/i18n'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { MobileTheme } from '@genoffice/mobile-bridge/transport'
-import { useFloatingReporter } from '../../../ds'
+import { Sheet } from '../../../components/Sheet'
+import { Button, useFloatingReporter } from '../../../ds'
 import { isResolvedThemeDark, useNativeSystemDark } from '../../../theme'
+import { tFor } from '../../../../../../sheets/src/renderer/i18n/locale'
 import type { EditorHost } from '../../editorKind'
 import type { OpenedSheetsWorkbook } from '../session'
 import type { SheetsGridAccess } from '../workspace/slots'
+import type { FullLoadPrompt } from '../toolbar/runRibbon'
+import { CellMenuSheet } from './CellMenuSheet'
 import { FormulaKeyboardBar } from './FormulaKeyboardBar'
 import { HeaderMenuSheet } from './HeaderMenuSheet'
 import { SheetSwitcher } from './SheetSwitcher'
 import { applyFreeze } from './ViewMenuSheet'
+import { selectCellForMenu } from './cellMenu'
 import { installFloatingReports } from './floatingReports'
 import { selectHeaderLine, type HeaderAxis } from './headerMenu'
 import { createMobileGrid, type MobileGrid } from './mobileGrid'
+import { pcFullLoad } from './pcGridModules'
 import { showRuleWait } from './ruleWaitToast'
 import { toastUnlessStatus } from '../journal/statusLines'
 import '../sheets.css'
@@ -56,6 +62,8 @@ export default function SheetsGridView({
   const slotRef = useRef<HTMLDivElement | null>(null)
   const [editing, setEditing] = useState(false)
   const [headerMenu, setHeaderMenu] = useState<HeaderAxis | null>(null)
+  const [cellMenuOpen, setCellMenuOpen] = useState(false)
+  const [fullLoadPrompt, setFullLoadPrompt] = useState<FullLoadPrompt | null>(null)
   // The grid is built in the effect below; this re-renders the bars around it once it is.
   const [grid, setGrid] = useState<MobileGrid | null>(access.grid)
   const onEnterEditRef = useRef(onEnterEdit)
@@ -87,8 +95,16 @@ export default function SheetsGridView({
         onHeaderLongPress: (axis, index, wasSelected) => {
           const live = access.grid
           if (!live) return
+          setCellMenuOpen(false)
           selectHeaderLine(live.runtime, axis, index, wasSelected)
           setHeaderMenu(axis)
+        },
+        onCellMenu: (row, column, wasSelected) => {
+          const live = access.grid
+          if (!live) return
+          setHeaderMenu(null)
+          selectCellForMenu(live.runtime, row, column, wasSelected)
+          setCellMenuOpen(true)
         },
       })
       access.grid = grid
@@ -153,6 +169,63 @@ export default function SheetsGridView({
           lang={lang}
           onClose={() => setHeaderMenu(null)}
         />
+      )}
+      {grid && (
+        <CellMenuSheet
+          open={cellMenuOpen}
+          grid={grid}
+          mode={mode}
+          lang={lang}
+          onClose={() => setCellMenuOpen(false)}
+          onOpenPanel={(panel) => access.openPanel?.(panel)}
+          onFullLoadPrompt={setFullLoadPrompt}
+          onMessage={toastUnlessStatus((message) => host.showToast(message))}
+        />
+      )}
+      {grid && fullLoadPrompt && (
+        <Sheet
+          open
+          title={tFor(lang, 'appFullLoadFilterTitle')}
+          closeLabel={tFor(lang, 'appDialogCancel')}
+          onClose={() => setFullLoadPrompt(null)}
+          testId="sheets-cell-full-load-sheet"
+        >
+          <div className="m-sheets-cell-full-load">
+            <p className="m-sheets-cell-full-load-body">
+              {tFor(
+                lang,
+                fullLoadPrompt === 'ask' ? 'appFullLoadFilterBody' : 'appFullLoadTooLarge',
+              )}
+            </p>
+            <div className="m-sheets-cell-full-load-actions">
+              <Button variant="ghost" onClick={() => setFullLoadPrompt(null)}>
+                {tFor(lang, 'appDialogCancel')}
+              </Button>
+              {fullLoadPrompt === 'ask' && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setFullLoadPrompt(null)
+                    let announced = false
+                    void pcFullLoad
+                      .startFullLoad(grid.runtime, grid.lazyWorkbookRef, (message) => {
+                        if (announced) return
+                        announced = true
+                        host.showToast(message)
+                      })
+                      .then(() => host.showToast(host.translate('sheetsToolbarFullLoaded')))
+                      .catch((error: unknown) =>
+                        host.showToast({ message: String(error), tone: 'error' }),
+                      )
+                  }}
+                  data-testid="sheets-cell-full-load-start"
+                >
+                  {tFor(lang, 'appFullLoadStart')}
+                </Button>
+              )}
+            </div>
+          </div>
+        </Sheet>
       )}
     </div>
   )

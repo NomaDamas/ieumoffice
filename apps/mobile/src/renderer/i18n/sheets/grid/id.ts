@@ -42,4 +42,9 @@ export const id = {
   sheetsValidationStopWaiting: 'Hentikan',
   sheetsValidationPendingEdit:
     'Validasi data sel masih diperiksa. Edit lagi setelah selesai, atau pilih Simpan lalu Hentikan.',
+  sheetsCellMenuCut: "Potong",
+  sheetsCellMenuCopy: "Salin",
+  sheetsCellMenuInsertDelete: "Sisipkan & Hapus",
+  sheetsCellMenuFormat: "Format sel",
+  sheetsCellMenuFilterNoMatch: "Tidak dapat memfilter berdasarkan sel yang dipilih.",
 } as const satisfies Record<keyof typeof zh, string>

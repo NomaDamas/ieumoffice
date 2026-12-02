@@ -23,6 +23,7 @@ import type { EditorHost } from '../../editorKind'
 import type { SheetsGridHandle } from '../grid/SheetsGridView'
 import type { MobileGrid } from '../grid/mobileGrid'
 import type { OpenedSheetsWorkbook } from '../session'
+import type { ToolbarPanel } from '../toolbar/panels'
 
 /**
  * The open document's grid, once the lazy grid chunk built it. `grid` lives
@@ -32,6 +33,8 @@ import type { OpenedSheetsWorkbook } from '../session'
 export interface SheetsGridAccess {
   grid: MobileGrid | null
   handle: SheetsGridHandle | null
+  /** Opens a toolbar sheet (e.g. Cell format or Conditional formatting) from the grid's cell menu. */
+  openPanel?: ((panel: ToolbarPanel) => void) | null
 }
 
 /** What every document-level slot gets (save, share, recovery, AI run). */

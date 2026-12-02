@@ -42,4 +42,9 @@ export const de = {
   sheetsValidationStopWaiting: 'Abbrechen',
   sheetsValidationPendingEdit:
     'Die Datenüberprüfung der Zelle läuft noch. Bearbeiten Sie weiter, wenn sie fertig ist, oder wählen Sie Speichern und dann Abbrechen.',
+  sheetsCellMenuCut: "Ausschneiden",
+  sheetsCellMenuCopy: "Kopieren",
+  sheetsCellMenuInsertDelete: "Einfügen & Löschen",
+  sheetsCellMenuFormat: "Zellen formatieren",
+  sheetsCellMenuFilterNoMatch: "Nach der ausgewählten Zelle kann nicht gefiltert werden.",
 } as const satisfies Record<keyof typeof zh, string>

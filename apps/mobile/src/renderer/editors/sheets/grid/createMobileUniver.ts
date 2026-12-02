@@ -118,7 +118,8 @@ export function createMobileUniver(options: MobileUniverOptions): UniverRuntime 
           // The sheet switcher is ours (grid/SheetSwitcher.tsx: 48 px tabs,
           // add and rename in edit mode); Univer's mobile sheet bar is not shown.
           footer: false,
-          contextMenu: true,
+          // Our CellMenuSheet and HeaderMenuSheet replace Univer's built-in context menu.
+          contextMenu: false,
           // Univer focuses its hidden cell input at start, which raises the
           // virtual keyboard on open (seen on Android); the grid opens to read.
           disableAutoFocus: true,

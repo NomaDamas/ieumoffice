@@ -42,4 +42,9 @@ export const ru = {
   sheetsValidationStopWaiting: 'Остановить',
   sheetsValidationPendingEdit:
     'Проверка данных ячейки ещё идёт. Продолжите, когда она завершится, или выберите «Сохранить», а затем «Остановить».',
+  sheetsCellMenuCut: "Вырезать",
+  sheetsCellMenuCopy: "Копировать",
+  sheetsCellMenuInsertDelete: "Вставить и удалить",
+  sheetsCellMenuFormat: "Формат ячеек",
+  sheetsCellMenuFilterNoMatch: "Невозможно применить фильтр по выбранной ячейке.",
 } as const satisfies Record<keyof typeof zh, string>

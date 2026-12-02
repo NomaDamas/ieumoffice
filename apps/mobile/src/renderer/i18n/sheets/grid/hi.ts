@@ -42,4 +42,9 @@ export const hi = {
   sheetsValidationStopWaiting: 'रोकें',
   sheetsValidationPendingEdit:
     'सेल का डेटा सत्यापन अभी जाँचा जा रहा है। पूरा होने पर फिर से संपादित करें, या सहेजें चुनकर रोकें दबाएँ।',
+  sheetsCellMenuCut: "काटें",
+  sheetsCellMenuCopy: "कॉपी करें",
+  sheetsCellMenuInsertDelete: "सम्मिलित करें और हटाएँ",
+  sheetsCellMenuFormat: "सेल फ़ॉर्मैट",
+  sheetsCellMenuFilterNoMatch: "चयनित सेल के अनुसार फ़िल्टर नहीं किया जा सकता।",
 } as const satisfies Record<keyof typeof zh, string>

@@ -42,4 +42,9 @@ export const tr = {
   sheetsValidationStopWaiting: 'Durdur',
   sheetsValidationPendingEdit:
     "Hücrenin veri doğrulaması hâlâ denetleniyor. Bittiğinde yeniden düzenleyin ya da Kaydet'i seçip Durdur'a dokunun.",
+  sheetsCellMenuCut: "Kes",
+  sheetsCellMenuCopy: "Kopyala",
+  sheetsCellMenuInsertDelete: "Ekle ve Sil",
+  sheetsCellMenuFormat: "Hücre biçimi",
+  sheetsCellMenuFilterNoMatch: "Seçili hücreye göre filtreleme yapılamıyor.",
 } as const satisfies Record<keyof typeof zh, string>
