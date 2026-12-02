@@ -6,20 +6,29 @@
 import { ListRow, iconPx } from '../ds'
 import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
 import { pdfToolsIcons } from '../components/icons/pdfTools'
+import { ScanDocumentIcon } from '../components/icons/scan'
 import type { HomeHost } from '../home/homeHost'
 import { useMobileLocale } from '../i18n'
-import { TOOL_GROUPS, toolDescKey, toolNameKey, type MobilePdfToolId } from './catalog'
+import {
+  SCAN_TOOL_CARD,
+  TOOL_GROUPS,
+  toolDescKey,
+  toolNameKey,
+  type MobilePdfToolId,
+} from './catalog'
 import { useEditorOpens } from './env'
 import './pdfTools.css'
 
 export interface ToolsListProps {
   readonly host: HomeHost
   onPickTool(tool: MobilePdfToolId): void
+  /** Opens the mobile-only Document Scan flow (v2 track V2) when shown at the top of the list. */
+  onPickScan?(): void
   /** Called once the edit card opened a PDF in the editor (the tools layer closes) */
   onLeave?(): void
 }
 
-export function ToolsList({ host, onPickTool, onLeave }: ToolsListProps) {
+export function ToolsList({ host, onPickTool, onPickScan, onLeave }: ToolsListProps) {
   const { t } = useMobileLocale()
   const editorOpens = useEditorOpens()
   const EditIcon = pdfToolsIcons.edit
@@ -41,6 +50,22 @@ export function ToolsList({ host, onPickTool, onLeave }: ToolsListProps) {
         <p className="mobile-muted">{t('pdfToolsIntro')}</p>
         <p className="mobile-muted">{t('pdfToolsDeviceNote')}</p>
       </div>
+      {onPickScan && (
+        <section className="pdf-tools-group" data-testid="pdf-tools-scan-group">
+          <h2 className="mobile-section-title">{t(SCAN_TOOL_CARD.groupTitleKey)}</h2>
+          <ul className="pdf-tools-cards">
+            <li>
+              <ListRow
+                testId="pdf-tool-scan"
+                onPress={onPickScan}
+                leading={<ScanDocumentIcon size={iconPx('m')} />}
+                title={t(SCAN_TOOL_CARD.titleKey)}
+                subtitle={t(SCAN_TOOL_CARD.descKey)}
+              />
+            </li>
+          </ul>
+        </section>
+      )}
       {TOOL_GROUPS.map((group) => (
         <section key={group.titleKey} className="pdf-tools-group">
           <h2 className="mobile-section-title">{t(group.titleKey)}</h2>

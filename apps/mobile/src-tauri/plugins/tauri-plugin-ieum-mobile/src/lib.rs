@@ -1,9 +1,11 @@
 pub mod auth;
 pub mod fs;
 pub mod input_access;
+pub mod scan;
 
 use crate::auth::{HostAuthBridge, NativeAuthBridge};
 use crate::fs::{HostFileBridge, NativeFileBridge};
+use crate::scan::{HostScanBridge, NativeScanBridge};
 use std::sync::Arc;
 use tauri::{
     AppHandle, Manager, Runtime,
@@ -20,6 +22,10 @@ mod mobile_bridge {
         write_uri_from_file,
     };
     use crate::input_access::InputAccess;
+    use crate::scan::{
+        NativeOcrLine, NativeScanBridge, NativeScanError, NativeScanErrorKind, ScanCapability,
+        ScannedPageFile,
+    };
     use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
     use serde::{Deserialize, Serialize};
     use std::path::{Path, PathBuf};
@@ -582,6 +588,116 @@ mod mobile_bridge {
             Ok(())
         }
     }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct LaunchScannerArgs<'a> {
+        dest_dir: &'a str,
+        start_index: u32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        max_pages: Option<u32>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct LaunchScannerResp {
+        #[serde(default)]
+        pages: Vec<ScannedPageFile>,
+    }
+
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct RecognizeTextArgs<'a> {
+        image_path: &'a str,
+        preferred_langs: &'a [String],
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct RecognizeTextResp {
+        #[serde(default)]
+        lines: Vec<NativeOcrLine>,
+    }
+
+    fn map_scan_invoke_err(err: impl std::fmt::Display) -> NativeScanError {
+        let msg = err.to_string();
+        let kind = if msg.contains("USER_CANCELLED") || msg.contains("cancelled") {
+            NativeScanErrorKind::UserCancelled
+        } else if msg.contains("PERMISSION_DENIED") || msg.contains("SecurityException") {
+            NativeScanErrorKind::PermissionDenied
+        } else if msg.contains("OFFLINE_MODEL_REQUIRED") {
+            NativeScanErrorKind::OfflineModelRequired
+        } else if msg.contains("UNSUPPORTED") {
+            NativeScanErrorKind::Unsupported
+        } else if msg.contains("IO_ERROR") {
+            NativeScanErrorKind::IoError
+        } else {
+            NativeScanErrorKind::InternalError
+        };
+        NativeScanError::new(kind, msg)
+    }
+
+    pub struct MobilePluginScanBridge<R: Runtime> {
+        handle: PluginHandle<R>,
+    }
+
+    impl<R: Runtime> MobilePluginScanBridge<R> {
+        pub fn new(handle: PluginHandle<R>) -> Self {
+            Self { handle }
+        }
+    }
+
+    impl<R: Runtime> NativeScanBridge for MobilePluginScanBridge<R> {
+        fn check_capability(&self) -> Result<ScanCapability, NativeScanError> {
+            self.handle
+                .run_mobile_plugin("checkCapability", ())
+                .map_err(map_scan_invoke_err)
+        }
+
+        fn launch_scanner(
+            &self,
+            dest_dir: &Path,
+            start_index: u32,
+            max_pages: Option<u32>,
+        ) -> Result<Vec<ScannedPageFile>, NativeScanError> {
+            let dest_dir = dest_dir.to_str().ok_or_else(|| {
+                NativeScanError::new(NativeScanErrorKind::IoError, "non-UTF-8 scan directory path")
+            })?;
+            let resp: LaunchScannerResp = self
+                .handle
+                .run_mobile_plugin(
+                    "launchScanner",
+                    LaunchScannerArgs {
+                        dest_dir,
+                        start_index,
+                        max_pages,
+                    },
+                )
+                .map_err(map_scan_invoke_err)?;
+            Ok(resp.pages)
+        }
+
+        fn recognize_text(
+            &self,
+            image_path: &Path,
+            preferred_langs: &[String],
+        ) -> Result<Vec<NativeOcrLine>, NativeScanError> {
+            let image_path = image_path.to_str().ok_or_else(|| {
+                NativeScanError::new(NativeScanErrorKind::IoError, "non-UTF-8 scan image path")
+            })?;
+            let resp: RecognizeTextResp = self
+                .handle
+                .run_mobile_plugin(
+                    "recognizeText",
+                    RecognizeTextArgs {
+                        image_path,
+                        preferred_langs,
+                    },
+                )
+                .map_err(map_scan_invoke_err)?;
+            Ok(resp.lines)
+        }
+    }
 }
 
 /// Managed wrapper holding the platform-selected native file bridge.
@@ -592,6 +708,11 @@ pub struct MobileFileBridgeHandle {
 /// Managed wrapper holding the platform-selected native auth/keystore bridge.
 pub struct MobileAuthBridgeHandle {
     pub auth_bridge: Arc<dyn NativeAuthBridge>,
+}
+
+/// Managed wrapper holding the platform-selected native document scan and OCR bridge.
+pub struct MobileScanBridgeHandle {
+    pub scan_bridge: Arc<dyn NativeScanBridge>,
 }
 
 /// Returns the active file/share bridge registered by `init_file()`, or a host stub in tests.
@@ -608,10 +729,19 @@ pub fn resolve_auth_bridge<R: Runtime>(app: &AppHandle<R>) -> Arc<dyn NativeAuth
         .unwrap_or_else(|| Arc::new(HostAuthBridge::default()))
 }
 
+/// Returns the active document scan/OCR bridge registered by `init_scan()`, or a host stub in tests.
+pub fn resolve_scan_bridge<R: Runtime>(app: &AppHandle<R>) -> Arc<dyn NativeScanBridge> {
+    app.try_state::<MobileScanBridgeHandle>()
+        .map(|s| s.scan_bridge.clone())
+        .unwrap_or_else(|| Arc::new(HostScanBridge::new()))
+}
+
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_ieum_file);
 #[cfg(target_os = "ios")]
 tauri::ios_plugin_binding!(init_plugin_ieum_auth);
+#[cfg(target_os = "ios")]
+tauri::ios_plugin_binding!(init_plugin_ieum_scan);
 
 /// Initializes the native OS file/SAF/FileProvider bridge plugin (`ieum-file`).
 /// Must be registered under its own plugin name so Android/iOS `PluginManager`
@@ -662,6 +792,32 @@ pub fn init_auth<R: Runtime>() -> TauriPlugin<R> {
                 Arc::new(HostAuthBridge::default())
             };
             app.manage(MobileAuthBridgeHandle { auth_bridge });
+            Ok(())
+        })
+        .build()
+}
+
+/// Initializes the native document scanner and on-device OCR plugin (`ieum-scan`).
+pub fn init_scan<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("ieum-scan")
+        .setup(|app, api| {
+            #[cfg(target_os = "android")]
+            let scan_bridge: Arc<dyn NativeScanBridge> = {
+                let scan_handle =
+                    api.register_android_plugin("com.ieumoffice.mobile.plugin", "IeumScanPlugin")?;
+                Arc::new(mobile_bridge::MobilePluginScanBridge::new(scan_handle))
+            };
+            #[cfg(target_os = "ios")]
+            let scan_bridge: Arc<dyn NativeScanBridge> = {
+                let scan_handle = api.register_ios_plugin(init_plugin_ieum_scan)?;
+                Arc::new(mobile_bridge::MobilePluginScanBridge::new(scan_handle))
+            };
+            #[cfg(not(mobile))]
+            let scan_bridge: Arc<dyn NativeScanBridge> = {
+                let _ = api;
+                Arc::new(HostScanBridge::new())
+            };
+            app.manage(MobileScanBridgeHandle { scan_bridge });
             Ok(())
         })
         .build()
