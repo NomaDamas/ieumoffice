@@ -38,6 +38,13 @@
   pointer-events: none;
 }
 
+.web-html-hit-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+
 .web-html-selection {
   position: absolute;
   left: 0;

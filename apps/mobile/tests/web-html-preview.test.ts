@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { attachFrameGuards } from '../src/renderer/editors/html/HtmlPreviewFrame'
+import {
+  attachFrameGuards,
+  frameDocumentFiresEvents,
+  resolveElementAtFramePoint,
+} from '../src/renderer/editors/html/HtmlPreviewFrame'
 import {
   PREVIEW_CSP,
   PREVIEW_SANDBOX,
@@ -238,6 +242,29 @@ describe('the frame guards', () => {
     p.dispatchEvent(touch('touchstart', 40, 80, 2))
     p.dispatchEvent(touch('touchend', 40, 80))
     expect(pressed).toEqual([11, 12])
+  })
+
+  it('detects when a sandboxed iframe document suppresses event listeners (iOS WebKit) and resolves hits from parent coordinates', () => {
+    const normalDoc = frameDoc(`<p ${SID_ATTR}="21"><span>hello</span></p>`)
+    expect(frameDocumentFiresEvents(normalDoc)).toBe(true)
+
+    // Simulate WebKit silently ignoring listeners on a sandboxed iframe document without allow-scripts.
+    const blockedDoc = frameDoc(`<p ${SID_ATTR}="21"><span>hello</span></p>`)
+    blockedDoc.dispatchEvent = () => true
+    expect(frameDocumentFiresEvents(blockedDoc)).toBe(false)
+
+    const span = normalDoc.querySelector('span')!
+    const fakeFrame = {
+      contentDocument: Object.assign(normalDoc, {
+        elementFromPoint: (x: number, y: number) => (x === 40 && y === 60 ? span : normalDoc.body),
+      }),
+      clientLeft: 0,
+      clientTop: 0,
+      getBoundingClientRect: () => ({ left: 10, top: 100, width: 300, height: 500 }),
+    } as unknown as HTMLIFrameElement
+
+    expect(resolveElementAtFramePoint(fakeFrame, 50, 160)).toBe(21)
+    expect(resolveElementAtFramePoint(fakeFrame, 200, 300)).toBeNull()
   })
 })
 

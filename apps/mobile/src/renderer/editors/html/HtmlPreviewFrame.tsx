@@ -181,6 +181,51 @@ export function attachFrameGuards(
   }
 }
 
+/**
+ * Probes whether the browser actually invokes parent-attached DOM listeners on
+ * a sandboxed iframe document without scripts. Chromium/Android returns true;
+ * Apple WebKit (iOS WKWebView) silently suppresses listeners on script-disabled
+ * documents, so edit-mode selection falls back to a parent-document hit layer.
+ */
+export function frameDocumentFiresEvents(frameDocument: Document): boolean {
+  let fired = false
+  const probe = () => {
+    fired = true
+  }
+  frameDocument.addEventListener('ieum-event-probe', probe, { once: true })
+  try {
+    frameDocument.dispatchEvent(new Event('ieum-event-probe'))
+  } catch {
+    return false
+  } finally {
+    frameDocument.removeEventListener('ieum-event-probe', probe)
+  }
+  return fired
+}
+
+/**
+ * Resolves the selectable element id inside `frame` beneath a parent-viewport
+ * point `(clientX, clientY)` using synchronous same-origin hit testing.
+ */
+export function resolveElementAtFramePoint(
+  frame: HTMLIFrameElement,
+  clientX: number,
+  clientY: number,
+): number | null {
+  const frameDocument = frame.contentDocument
+  if (!frameDocument || typeof frameDocument.elementFromPoint !== 'function') return null
+  const frameRect = frame.getBoundingClientRect()
+  const fx = clientX - frameRect.left - frame.clientLeft
+  const fy = clientY - frameRect.top - frame.clientTop
+  const raw = frameDocument.elementFromPoint(fx, fy)
+  const targetEl = resolveSelectableTarget(raw, frameDocument)
+  const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
+  const tag = owner?.localName.toLowerCase() ?? ''
+  if (!owner || STRUCTURAL_TAGS.has(tag)) return null
+  const sid = Number(owner.getAttribute(SID_ATTR))
+  return Number.isFinite(sid) ? sid : null
+}
+
 /** Where the selection box goes, in the overlay layer's coordinates (px). */
 export interface SelectionBox {
   readonly left: number
@@ -474,6 +519,18 @@ export function HtmlPreviewFrame({
 
   const attachedDocRef = useRef<Document | null>(null)
   const htmlZoomRef = useRef(1)
+  const hitLayerRef = useRef<HTMLDivElement | null>(null)
+  const [needsParentHitLayer, setNeedsParentHitLayer] = useState(false)
+  const hitGestureRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    lastX: number
+    lastY: number
+    moved: boolean
+    multiTouch: boolean
+  } | null>(null)
+  const activeHitPointersRef = useRef(new Set<number>())
 
   const attachCurrentDocument = useCallback(() => {
     const frame = frameRef.current
@@ -482,6 +539,7 @@ export function HtmlPreviewFrame({
       detachRef.current?.()
       detachRef.current = null
       setFrameDoc(null)
+      setNeedsParentHitLayer(false)
       measure()
       emitSnapshot()
       return
@@ -495,6 +553,7 @@ export function HtmlPreviewFrame({
     detachRef.current = null
     attachedDocRef.current = frameDocument
     setFrameDoc(frameDocument)
+    setNeedsParentHitLayer(!frameDocumentFiresEvents(frameDocument))
     frameDocument.documentElement.style.touchAction = 'pan-x pan-y'
     const applyHtmlZoom = (scale: number) => {
       htmlZoomRef.current = scale
@@ -701,6 +760,84 @@ export function HtmlPreviewFrame({
     finishDrag(false)
   }
 
+  const showParentHitLayer = needsParentHitLayer && Boolean(onElementPress)
+
+  useEffect(() => {
+    const hitLayer = hitLayerRef.current
+    if (!showParentHitLayer || !hitLayer) return
+    const applyHtmlZoom = (scale: number) => {
+      htmlZoomRef.current = scale
+      const doc = frameRef.current?.contentDocument
+      if (doc) doc.documentElement.style.zoom = scale === 1 ? '' : String(scale)
+      measure()
+    }
+    return attachPinchZoom(hitLayer, {
+      getScale: () => htmlZoomRef.current,
+      min: 0.5,
+      max: 3,
+      onPreview: applyHtmlZoom,
+      onCommit: applyHtmlZoom,
+      onGestureStart: () => reporter.zooming(true),
+      onGestureEnd: () => reporter.zooming(false),
+    })
+  }, [showParentHitLayer, measure, reporter])
+
+  const onHitLayerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!onElementPressRef.current) return
+    activeHitPointersRef.current.add(event.pointerId)
+    if (activeHitPointersRef.current.size > 1) {
+      if (hitGestureRef.current) hitGestureRef.current.multiTouch = true
+      return
+    }
+    hitGestureRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      moved: false,
+      multiTouch: false,
+    }
+  }
+
+  const onHitLayerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = hitGestureRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.multiTouch) return
+    const dist = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY)
+    if (!gesture.moved && dist > TOUCH_TAP_SLOP_PX) {
+      gesture.moved = true
+    }
+    if (gesture.moved) {
+      const doc = frameRef.current?.contentDocument
+      const scroller = doc?.scrollingElement ?? doc?.documentElement
+      if (scroller) {
+        scroller.scrollLeft += gesture.lastX - event.clientX
+        scroller.scrollTop += gesture.lastY - event.clientY
+        measure()
+      }
+    }
+    gesture.lastX = event.clientX
+    gesture.lastY = event.clientY
+  }
+
+  const onHitLayerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    activeHitPointersRef.current.delete(event.pointerId)
+    const gesture = hitGestureRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId) return
+    hitGestureRef.current = null
+    if (gesture.moved || gesture.multiTouch) return
+    const frame = frameRef.current
+    if (!frame || !onElementPressRef.current) return
+    onElementPressRef.current(resolveElementAtFramePoint(frame, event.clientX, event.clientY))
+  }
+
+  const onHitLayerPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    activeHitPointersRef.current.delete(event.pointerId)
+    if (hitGestureRef.current?.pointerId === event.pointerId) {
+      hitGestureRef.current = null
+    }
+  }
+
   const gripBox =
     (showDragGrip || dragging) && selectedSid !== null && box
       ? computeDragGripPosition(box, {
@@ -721,6 +858,18 @@ export function HtmlPreviewFrame({
         data-testid="web-html-preview"
       />
       <div ref={layerRef} className="web-html-overlay">
+        {showParentHitLayer && (
+          <div
+            ref={hitLayerRef}
+            className="web-html-hit-layer"
+            data-testid="web-html-hit-layer"
+            aria-hidden="true"
+            onPointerDown={onHitLayerPointerDown}
+            onPointerMove={onHitLayerPointerMove}
+            onPointerUp={onHitLayerPointerUp}
+            onPointerCancel={onHitLayerPointerCancel}
+          />
+        )}
         {hiddenBoxes.map((hidden) => (
           <div
             key={hidden.sid}
