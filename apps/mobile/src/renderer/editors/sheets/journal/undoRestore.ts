@@ -10,7 +10,6 @@
  * other edit touched the entry since. Anything else stays as the desktop records it.
  */
 import { ICommandService, IUndoRedoService, UndoCommand } from '@univerjs/core'
-import { SetRangeValuesMutation } from '@univerjs/sheets'
 import { journalSize, type EditJournal } from '../../../../../../sheets/src/renderer/edit-journal'
 import { undoStackItems } from '../../../../../../sheets/src/renderer/undo-carry'
 import {
@@ -94,11 +93,20 @@ interface UndoItem {
   readonly redoMutations: readonly { readonly params?: unknown }[]
 }
 
-const takenBack = new WeakMap<UniverRuntime, () => void>()
+const merging = new WeakMap<UniverRuntime, (newer: object, older: object) => void>()
 
-/** The edit on top of the undo stack is about to be rolled back (Univer's answer to a refused value). */
-export function editTakenBack(runtime: UniverRuntime): void {
-  takenBack.get(runtime)?.()
+/** `older`'s undo is now done by `newer`'s: so are its journal entries. */
+export function mergeUndoEntries(runtime: UniverRuntime, newer: object, older: object): void {
+  merging.get(runtime)?.(newer, older)
+}
+
+const taking = new WeakMap<UniverRuntime, (item: object, undo: () => void) => void>()
+
+/** Runs `undo`, the undo mutations of `item`, and puts the journal's entries back as an undo does. */
+export function takeBackEdit(runtime: UniverRuntime, item: object, undo: () => void): void {
+  const take = taking.get(runtime)
+  if (take) take(item, undo)
+  else undo()
 }
 
 export function installUndoRestore(
@@ -123,7 +131,7 @@ export function installUndoRestore(
     tooMany = false
   }
   let undoing: { item: UndoItem; keys: string[] } | null = null
-  let rolling: { item: UndoItem; keys: string[] } | null = null
+  let takingBack = false
 
   /** What an undo of `item` may restore: the entries nothing else has touched. */
   function restorable(item: UndoItem | undefined) {
@@ -162,7 +170,7 @@ export function installUndoRestore(
       return
     }
     const live = journal()
-    if (!live || undoing || rolling || journalSuppression.active || tooMany) return
+    if (!live || undoing || takingBack || journalSuppression.active || tooMany) return
     if ((options as { fromFormula?: boolean } | undefined)?.fromFormula) return
     const keys = cellsOf(info.id, (info.params ?? {}) as Record<string, unknown>)
     if (before.size === 0 && mutations.size === 0) queueMicrotask(forget)
@@ -176,11 +184,6 @@ export function installUndoRestore(
 
   const executed = commands.onCommandExecuted((info) => {
     if (info.id === UndoCommand.id) undoing = null
-    if (!rolling || info.id !== SetRangeValuesMutation.id) return
-    // the rollback runs in one go; this is after it
-    const taken = rolling
-    rolling = null
-    queueMicrotask(() => restore(taken))
   })
 
   const status = injector.get(IUndoRedoService).undoRedoStatus$.subscribe(() => {
@@ -218,17 +221,39 @@ export function installUndoRestore(
     forget()
   })
 
-  takenBack.set(runtime, () => {
-    const taken = (rolling = restorable(stack().at(-1)))
-    setTimeout(() => {
-      if (rolling === taken) rolling = null
-    })
+  merging.set(runtime, (newer, older) => {
+    const later = snapshots.get(newer)
+    const earlier = snapshots.get(older)
+    snapshots.delete(older)
+    if (!later) return
+    if (!earlier || earlier.journal !== later.journal) {
+      snapshots.delete(newer)
+      return
+    }
+    for (const [key, cell] of earlier.cells) {
+      const next = later.cells.get(key)
+      // the undo of both goes back to before the older one
+      if (next && next.before === cell.after) later.cells.set(key, { ...next, before: cell.before })
+      else if (!next) later.cells.set(key, cell)
+      else later.cells.delete(key)
+    }
+  })
+  taking.set(runtime, (item, undo) => {
+    const entries = restorable(item as UndoItem)
+    takingBack = true
+    try {
+      undo()
+    } finally {
+      takingBack = false
+    }
+    if (entries) restore(entries)
   })
 
   return () => {
     beforeCommand.dispose()
     executed.dispose()
     status.unsubscribe()
-    takenBack.delete(runtime)
+    taking.delete(runtime)
+    merging.delete(runtime)
   }
 }

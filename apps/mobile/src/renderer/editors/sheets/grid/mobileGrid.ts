@@ -145,7 +145,18 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   const api = runtime.univerAPI
   const composition = createCompositionTracker()
   const openCell = univerCellEditing(runtime)
-  const edits = createEditHold(() => commitOpenCell(openCell, composition))
+  const validation = installValidationStop(runtime, {
+    notify: notice,
+    // languages Univer ships no texts for read English there
+    fallback: () =>
+      options.lang === 'en' || univerLocaleFor(options.lang)
+        ? null
+        : translateMobile(options.lang, 'sheetsValidationRefused'),
+    keepTyped: (place, take) => openCell.keepTyped(place, take, composition),
+  })
+  const edits = createEditHold(
+    async () => (await commitOpenCell(openCell, composition)) && (await validation.settled()),
+  )
   const viewGuard = installViewModeGuard(runtime, {
     initialView: viewMode,
     held: edits.held,
@@ -162,12 +173,6 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     isViewMode: () => viewMode,
     notify: notice,
   })
-  const validation = installValidationStop(runtime, notice, () =>
-    // languages Univer ships no texts for read English there
-    options.lang === 'en' || univerLocaleFor(options.lang)
-      ? null
-      : translateMobile(options.lang, 'sheetsValidationRefused'),
-  )
   const beforeEdit = api.addEvent(api.Event.BeforeSheetEditStart, (params) => {
     // Univer reads two quick presses as a double click even when the first
     // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
@@ -224,9 +229,11 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
         return
       }
       // The open cell edit is kept (as before); the guard closes after it lands.
-      void Promise.resolve(api.getActiveWorkbook()?.endEditingAsync(true)).finally(() => {
-        if (viewMode) viewGuard.setViewMode(true)
-      })
+      void Promise.resolve(api.getActiveWorkbook()?.endEditingAsync(true))
+        .finally(() => validation.settled())
+        .finally(() => {
+          if (viewMode) viewGuard.setViewMode(true)
+        })
     },
     relayout() {
       window.dispatchEvent(new Event('resize'))
@@ -240,6 +247,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       beforeEdit.dispose()
       protection.dispose()
       validation.dispose()
+      openCell.dispose()
       viewGuard.dispose()
       gestures.dispose()
       disposeReveal()
