@@ -132,14 +132,23 @@ export async function bootGrid(
 
   /** The cell editor's own end of an edit (Enter), with `text` in the editor. */
   async function type(row: number, column: number, text: string): Promise<boolean> {
+    const live = runtime.univerAPI.getActiveWorkbook()!
+    // a workbook opened anew has its grid drawn a little later
+    const render = await vi.waitFor(() => {
+      const found = injector.get(IRenderManagerService).getRenderById(live.getId())
+      if (!found) throw new Error('no render')
+      return found
+    })
     const bridge = injector.get(IEditorBridgeService)
     const spy = vi.spyOn(Object.getPrototypeOf(bridge) as typeof bridge, 'getEditCellState')
-    spy.mockReturnValueOnce({ unitId: workbook.getId(), sheetId, row, column } as never)
+    spy.mockReturnValueOnce({
+      unitId: live.getId(),
+      sheetId: live.getActiveSheet().getSheetId(),
+      row,
+      column,
+    } as never)
     try {
-      const controller = injector
-        .get(IRenderManagerService)
-        .getRenderById(workbook.getId())!
-        .with(EditingRenderController)
+      const controller = render.with(EditingRenderController)
       const body = {
         dataStream: `${text}\r\n`,
         textRuns: [],

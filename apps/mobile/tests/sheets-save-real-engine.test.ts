@@ -20,6 +20,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
+import { IUndoRedoService } from '@univerjs/core'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { MobileDocSession, MobileTransport } from '@genoffice/mobile-bridge/transport'
 import { saveWorkbookViaSidecar } from '@genoffice/xlsx-gateway/gateway/xlsx-package-io'
@@ -372,7 +373,7 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
         isViewMode: () => false,
         notify,
       })
-      const validation = installValidationStop(grid.runtime, notify)
+      const validation = installValidationStop(grid.runtime, { notify })
       try {
         for (const [row, column, text] of edits) await grid.type(row, column, text)
         const { edits: sent } = await saveRequest(grid.runtime, grid.lazyWorkbookRef)
@@ -447,7 +448,7 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
         isViewMode: () => false,
         notify,
       })
-      const validation = installValidationStop(grid.runtime, notify)
+      const validation = installValidationStop(grid.runtime, { notify })
       const shown = () =>
         places.map(([, row, column]) => [
           grid.sheet.getRange(row, column).getDisplayValue(),
@@ -502,6 +503,81 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
       Reflect.deleteProperty(window, 'desktopApi')
     }
   }, 300_000)
+
+  it('saves what the screen shows when edits are undone after a save', async () => {
+    const part = 'xl/worksheets/sheet1.xml'
+    const zip = await JSZip.loadAsync(await buildEditFixture())
+    zip.file(
+      part,
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="2" max="2" width="12" style="1"/></cols><sheetData><row r="1"><c r="A1"><v>5</v></c><c r="D1" s="1"><v>4</v></c></row></sheetData></worksheet>`,
+    )
+    originals.set('doc-1', await zip.generateAsync({ type: 'uint8array' }))
+    const sessions = new MobileWorkbookSessions()
+    installMobileDesktopApi(createMobileDesktopApi(client, sessions))
+    const open = () =>
+      openMobileWorkbook(client, sessions, { session: document('xlsx'), locale: 'en' })
+    const grid = await bootGrid('phone', await open(), { stream: true })
+    const reload = async (file: Awaited<ReturnType<typeof open>>) => {
+      // as the phone does after a save: the saved file in place of the edited one
+      pcUniverSync.clearLazyState(grid.lazyWorkbookRef.current)
+      const state = createLazyWorkbookState(file)
+      grid.lazyWorkbookRef.current = state
+      pcUniverSync.loadWorkbookSkeleton(grid.runtime, file)
+      const sheet = grid.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet()
+      await pcUniverSync.loadVisibleRange(grid.runtime, grid.lazyWorkbookRef, sheet, () => {})
+      state.flags.preloadComplete = true
+      return sheet
+    }
+    const look = (sheet: ReturnType<typeof grid.workbook.getActiveSheet>) =>
+      [0, 1, 2, 3].flatMap((row) =>
+        [0, 1, 2, 3].map((column) => [
+          sheet.getRange(row, column).getDisplayValue(),
+          sheet.getRange(row, column).getNumberFormat(),
+        ]),
+      )
+    const save = async () => {
+      const request = await saveRequest(grid.runtime, grid.lazyWorkbookRef)
+      const outcome = await saveMobileWorkbook({ client, sessions, locale: 'en' }, request)
+      return reload(outcome.file)
+    }
+    const undo = async (times: number) => {
+      for (let i = 0; i < times; i += 1) await grid.runtime.univerAPI.undo()
+    }
+    try {
+      let sheet = grid.workbook.getActiveSheet()
+      const typeAt = async (row: number, column: number, text: string) => {
+        const live = grid.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet()
+        live.setActiveRange(live.getRange(row, column))
+        await grid.type(row, column, text)
+      }
+      await typeAt(0, 0, '12%')
+      await typeAt(0, 3, '50%')
+      await typeAt(1, 1, '1,234')
+      sheet.getRange('A3:B3').merge()
+      sheet.insertRowBefore(2)
+      // an AI batch
+      const service = grid.injector.get(IUndoRedoService)
+      const batch = service.__tempBatchingUndoRedo(grid.workbook.getId())
+      sheet.getRange('C1:C2').setValues([[7], ['x']])
+      batch.dispose()
+      sheet = await save()
+      const afterFirst = look(sheet)
+      await undo(6)
+      const shown = look(grid.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet())
+      sheet = await save()
+      await undo(2)
+      await typeAt(0, 0, '25%')
+      await undo(1)
+      const shownLast = look(grid.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet())
+      sheet = await save()
+      const reopened = await reload(await open())
+      expect(look(reopened)).toEqual(shownLast)
+      expect(shown).toEqual(afterFirst)
+    } finally {
+      Reflect.deleteProperty(window, 'desktopApi')
+      grid.dispose()
+    }
+  }, 180_000)
 
   it('why the unchanged save skips the engine: an empty plan through save_archive rewrites the zip directory', async () => {
     const source = `${root}/empty-source.xlsx`
