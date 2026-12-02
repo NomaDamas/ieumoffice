@@ -78,6 +78,7 @@ export function CellMenuSheet({
     }
     onClose()
     void runCellMenuAction(grid, action, {
+      lang,
       ...(onFullLoadPrompt ? { onFullLoadPrompt } : {}),
       ...(onMessage ? { onMessage } : {}),
     })

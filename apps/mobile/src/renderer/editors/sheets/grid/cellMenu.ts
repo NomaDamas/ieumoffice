@@ -29,8 +29,10 @@ import {
   type IFilterColumn,
 } from '@univerjs/sheets-filter'
 import { CopyCommand, CutCommand, PasteCommand } from '@univerjs/ui'
+import type { Lang } from '@genoffice/i18n'
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
-import { t } from '../../../../../../sheets/src/renderer/i18n/locale'
+import { getLang, t } from '../../../../../../sheets/src/renderer/i18n/locale'
+import { translateMobile } from '../../../i18n'
 import {
   DELETE_RANGE_LEFT_COMMAND,
   DELETE_RANGE_UP_COMMAND,
@@ -98,6 +100,8 @@ export const CELL_MENU_COMMANDS: Readonly<Record<CellMenuCommandAction, string>>
 }
 
 export interface RunCellMenuOptions {
+  /** UI language for mobile-specific notices (defaults to active module language). */
+  readonly lang?: Lang
   /** Called when a filter action needs the streamed workbook loaded first. */
   readonly onFullLoadPrompt?: (prompt: FullLoadPrompt) => void
   /** Called for user-facing notices (such as "loading..." or filter unavailable). */
@@ -212,13 +216,18 @@ function fullLoadFilterVerdict(grid: MobileGrid): FullLoadPrompt | 'loading' | n
 }
 
 async function runFilterByCell(
-  runtime: UniverRuntime,
+  grid: MobileGrid,
   by: 'value' | 'fill' | 'font',
+  onNoMatch: () => void,
 ): Promise<boolean> {
+  const { runtime } = grid
   const injector = runtime.univer.__getInjector()
   const target = getSheetCommandTarget(injector.get(IUniverInstanceService))
   const selection = injector.get(SheetsSelectionsService).getCurrentLastSelection()
-  if (!target || !selection) return false
+  if (!target || !selection) {
+    onNoMatch()
+    return false
+  }
   const row = selection.primary?.actualRow ?? selection.range.startRow
   const col = selection.primary?.actualColumn ?? selection.range.startColumn
   const { unitId, subUnitId, worksheet } = target
@@ -226,12 +235,21 @@ async function runFilterByCell(
   const commandService = injector.get(ICommandService)
   let model = filterService.getFilterModel(unitId, subUnitId)
   if (!model) {
+    // Clear any stale notice before toggling so a protection/view guard refusal
+    // is not doubled by the "cannot filter by the selected cell" message.
+    grid.takeNotice?.()
     await commandService.executeCommand(SmartToggleSheetsFilterCommand.id)
     model = filterService.getFilterModel(unitId, subUnitId)
+    if (!model) {
+      if (!grid.takeNotice?.()) onNoMatch()
+      return false
+    }
   }
-  if (!model) return false
   const range = model.getRange()
-  if (col < range.startColumn || col > range.endColumn) return false
+  if (col < range.startColumn || col > range.endColumn) {
+    onNoMatch()
+    return false
+  }
   let criteria: IFilterColumn
   if (by === 'value') {
     criteria = {
@@ -301,7 +319,10 @@ export async function runCellMenuAction(
         )
       }
       const by = action === 'filterByValue' ? 'value' : action === 'filterByFill' ? 'fill' : 'font'
-      return await runFilterByCell(runtime, by)
+      const lang = options.lang ?? getLang()
+      return await runFilterByCell(grid, by, () =>
+        options.onMessage?.(translateMobile(lang, 'sheetsCellMenuFilterNoMatch')),
+      )
     } catch {
       return false
     }

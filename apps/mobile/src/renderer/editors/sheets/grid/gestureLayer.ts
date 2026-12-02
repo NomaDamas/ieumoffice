@@ -203,6 +203,16 @@ export function installGestureLayer(
   // The menu opened under the finger: its lift must not reach the page as a
   // click (it would land on the new sheet's backdrop and close it at once).
   let longPressFired = false
+  // Per-press guards shared between the long-press timer and Android WebView's
+  // native `contextmenu` event so one press never opens the menu twice and a
+  // fill/selection handle grab never triggers the menu.
+  let menuOpenedInPress = false
+  let handleGrabbedInPress = false
+  let longPressBlockedInPress = false
+  // Android WebView can emit `pointercancel` right before `contextmenu` for a
+  // long press; keep suppressing that trailing `contextmenu` if the press was
+  // already handled or blocked.
+  let cancelledSuppressContextMenu = false
 
   const clearLongPress = () => {
     if (longPressTimer) clearTimeout(longPressTimer)
@@ -218,24 +228,32 @@ export function installGestureLayer(
       // A second finger (pinch): the first press is no tap.
       tracker.cancel()
       clearLongPress()
+      longPressBlockedInPress = true
       return
     }
     // Secondary mouse clicks open the menu via contextmenu, not pointerdown long-press.
-    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      cancelledSuppressContextMenu = false
+      return
+    }
     pointerId = event.pointerId
     longPressFired = false
+    menuOpenedInPress = false
+    handleGrabbedInPress = false
+    longPressBlockedInPress = false
+    cancelledSuppressContextMenu = false
     tracker.down(event.clientX, event.clientY, now())
     clearLongPress()
     restore()
-    let handleGrabbed = false
     try {
       const guarded = guardPress(runtime, event.clientX, event.clientY)
       switchedOff = guarded.switchedOff
-      handleGrabbed = guarded.handleGrabbed
+      handleGrabbedInPress = guarded.handleGrabbed
     } catch {
       switchedOff = []
+      handleGrabbedInPress = false
     }
-    if (handleGrabbed || options.isCellEditing?.()) return
+    if (handleGrabbedInPress || options.isCellEditing?.()) return
 
     if (!options.isViewMode()) {
       let foundHeader: ReturnType<typeof headerLineAt>
@@ -264,6 +282,7 @@ export function installGestureLayer(
             return
           }
           longPressFired = true
+          menuOpenedInPress = true
           options.onHeaderLongPress(line.axis, line.index, wasSelected)
         }, LONG_PRESS_MS)
         return
@@ -290,12 +309,25 @@ export function installGestureLayer(
       const press = tracker.press
       if (!press || !isLongPress(press, now()) || options.isCellEditing?.()) return
       longPressFired = true
+      menuOpenedInPress = true
       options.onCellLongPress?.(cell.row, cell.column, wasSelected)
     }, LONG_PRESS_MS)
   }
 
   const onContextMenu = (event: MouseEvent) => {
     if (options.isCellEditing?.()) return
+    const pointerType = (event as MouseEvent & { pointerType?: string }).pointerType
+    if (
+      (pointerId !== null &&
+        (menuOpenedInPress || handleGrabbedInPress || longPressBlockedInPress)) ||
+      cancelledSuppressContextMenu ||
+      (longPressFired && pointerType === 'touch')
+    ) {
+      cancelledSuppressContextMenu = false
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     let foundHeader: ReturnType<typeof headerLineAt>
     try {
       foundHeader = headerLineAt(runtime, event.clientX, event.clientY)
@@ -305,7 +337,12 @@ export function installGestureLayer(
     if (foundHeader) {
       event.preventDefault()
       event.stopPropagation()
+      clearLongPress()
       if (options.isViewMode()) return
+      if (pointerId !== null) {
+        longPressFired = true
+        menuOpenedInPress = true
+      }
       let wasSelected: boolean
       try {
         wasSelected = isHeaderLineSelected(runtime, foundHeader.axis, foundHeader.index)
@@ -325,6 +362,11 @@ export function installGestureLayer(
     if (!foundCell) return
     event.preventDefault()
     event.stopPropagation()
+    clearLongPress()
+    if (pointerId !== null) {
+      longPressFired = true
+      menuOpenedInPress = true
+    }
     let wasSelected: boolean
     try {
       wasSelected = isCellInSelection(runtime, foundCell.row, foundCell.column)
@@ -338,7 +380,10 @@ export function installGestureLayer(
     if (event.pointerId !== pointerId) return
     tracker.move(event.clientX, event.clientY)
     const press = tracker.press
-    if (press && press.travel > TAP_SLOP_PX) clearLongPress()
+    if (press && press.travel > TAP_SLOP_PX) {
+      clearLongPress()
+      longPressBlockedInPress = true
+    }
   }
   const onUp = (event: PointerEvent) => {
     if (event.pointerId !== pointerId) return
@@ -346,16 +391,25 @@ export function installGestureLayer(
     clearLongPress()
     restore()
     pointerId = null
+    menuOpenedInPress = false
+    handleGrabbedInPress = false
+    longPressBlockedInPress = false
   }
   const onCancel = (event: PointerEvent) => {
     if (event.pointerId !== pointerId) return
+    cancelledSuppressContextMenu =
+      menuOpenedInPress || handleGrabbedInPress || longPressBlockedInPress
     tracker.cancel()
     clearLongPress()
     restore()
     pointerId = null
+    menuOpenedInPress = false
+    handleGrabbedInPress = false
+    longPressBlockedInPress = false
   }
 
   const onTouchEnd = (event: TouchEvent) => {
+    cancelledSuppressContextMenu = false
     if (!longPressFired) return
     longPressFired = false
     if (event.cancelable) event.preventDefault()

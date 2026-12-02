@@ -34,7 +34,7 @@ import { ISheetClipboardService } from '@univerjs/sheets-ui'
 import type { WorkbookFile } from '../../sheets/src/shared/desktop-api'
 import type { LazyWorkbookState, UniverRuntime } from '../../sheets/src/renderer/univer-state'
 import { fileSheetProtection } from '../../sheets/src/renderer/sheet-protection'
-import { MobileLocaleProvider } from '../src/renderer/i18n'
+import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { createLazyWorkbookState } from '../src/renderer/editors/sheets/grid/lazyWorkbook'
 import { pcUniverSync } from '../src/renderer/editors/sheets/grid/pcGridModules'
 import { installEditJournal } from '../src/renderer/editors/sheets/journal/editJournal'
@@ -325,6 +325,41 @@ describe('cell menu selection and commands', () => {
     expect(prompts).toEqual(['ask'])
   })
 
+  it('reports sheetsCellMenuFilterNoMatch when filter cannot be created or selection is outside filter columns', async () => {
+    // 1. Empty sheet: SmartToggleSheetsFilterCommand produces no filter model.
+    const empty = bootHeadless()
+    empty.workbook.setActiveRange(empty.sheet.getRange('C3'))
+    const emptyMessages: string[] = []
+    expect(
+      await runCellMenuAction(empty.grid, 'filterByValue', {
+        lang: 'en',
+        onMessage: (message) => emptyMessages.push(message),
+      }),
+    ).toBe(false)
+    expect(emptyMessages).toEqual([translateMobile('en', 'sheetsCellMenuFilterNoMatch')])
+
+    // 2. Existing filter on A1:B4, active cell D2 outside the filter column span.
+    const outside = bootHeadless()
+    outside.sheet.getRange('A1:B4').setValues([
+      ['Team', 'Score'],
+      ['Blue', 10],
+      ['Red', 20],
+      ['Blue', 30],
+    ])
+    outside.workbook.setActiveRange(outside.sheet.getRange('A2'))
+    expect(await runCellMenuAction(outside.grid, 'filterByValue', { lang: 'en' })).toBe(true)
+
+    outside.workbook.setActiveRange(outside.sheet.getRange('D2'))
+    const outsideMessages: string[] = []
+    expect(
+      await runCellMenuAction(outside.grid, 'filterByFill', {
+        lang: 'ko',
+        onMessage: (message) => outsideMessages.push(message),
+      }),
+    ).toBe(false)
+    expect(outsideMessages).toEqual([translateMobile('ko', 'sheetsCellMenuFilterNoMatch')])
+  })
+
   it('blocks edits while busy (save hold or validation waiting) and blocks protected sheet edits while allowing copy', async () => {
     // 1. Busy state refuses edit actions and invokes refuseBusy(), while Copy still works.
     const busy = bootHeadless()
@@ -487,6 +522,7 @@ describe('gesture layer cell long-press and right-click', () => {
   function mockRuntimeForCell(
     cell: { row: number; column: number } | null,
     viewportKey = 'viewMain',
+    opts: { fillHandleHit?: boolean } = {},
   ) {
     const canvas = document.createElement('canvas')
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
@@ -500,14 +536,15 @@ describe('gesture layer cell long-press and right-click', () => {
       y: 0,
       toJSON: () => ({}),
     })
+    const handleObj = { oKey: '__SpreadsheetSelectionFillControl_0', evented: true }
     const scene = {
       getActiveViewportByCoord: () => (cell ? { viewportKey, scrollX: 0, scrollY: 0 } : null),
       getCoordRelativeToViewport: (v: { x: number; y: number }) => v,
       getScrollXYInfoByViewport: () => ({ x: 0, y: 0 }),
       getAncestorScale: () => ({ scaleX: 1, scaleY: 1 }),
       getObject: () => null,
-      getAllObjects: () => [],
-      pick: () => null,
+      getAllObjects: () => (opts.fillHandleHit ? [handleObj] : []),
+      pick: () => (opts.fillHandleHit ? handleObj : null),
       scaleX: 1,
       scaleY: 1,
     }
@@ -609,6 +646,121 @@ describe('gesture layer cell long-press and right-click', () => {
       expect(onCellLongPress).toHaveBeenCalledTimes(2)
 
       layer.dispose()
+      element.remove()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('opens the menu only once when Android WebView fires contextmenu alongside the long-press timer, and stays closed while grabbing the fill handle', () => {
+    vi.useFakeTimers()
+    try {
+      const element = document.createElement('div')
+      const target = document.createElement('canvas')
+      element.appendChild(target)
+      document.body.appendChild(element)
+      let clock = 0
+      const onCellLongPress = vi.fn()
+      const layer = installGestureLayer(element, mockRuntimeForCell({ row: 2, column: 3 }), {
+        isViewMode: () => false,
+        onHeaderLongPress: () => undefined,
+        onCellLongPress,
+        now: () => clock,
+      })
+
+      // 1. Timer fires at 500ms, then Android WebView dispatches contextmenu while finger is down.
+      target.dispatchEvent(pointer('pointerdown', 100, 100))
+      clock += LONG_PRESS_MS + 10
+      vi.advanceTimersByTime(LONG_PRESS_MS + 10)
+      const afterTimerCtx = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 100,
+        clientY: 100,
+      })
+      target.dispatchEvent(afterTimerCtx)
+      target.dispatchEvent(pointer('pointerup', 100, 100))
+      expect(afterTimerCtx.defaultPrevented).toBe(true)
+      expect(onCellLongPress).toHaveBeenCalledTimes(1)
+
+      // 2. Android WebView dispatches contextmenu BEFORE the 500ms timer fires.
+      onCellLongPress.mockClear()
+      target.dispatchEvent(pointer('pointerdown', 100, 100))
+      clock += 350
+      vi.advanceTimersByTime(350)
+      const earlyCtx = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 100,
+        clientY: 100,
+      })
+      target.dispatchEvent(earlyCtx)
+      clock += LONG_PRESS_MS
+      vi.advanceTimersByTime(LONG_PRESS_MS)
+      target.dispatchEvent(pointer('pointerup', 100, 100))
+      expect(earlyCtx.defaultPrevented).toBe(true)
+      expect(onCellLongPress).toHaveBeenCalledTimes(1)
+
+      // 3. Timer fires, Android emits pointercancel, then contextmenu.
+      onCellLongPress.mockClear()
+      target.dispatchEvent(pointer('pointerdown', 100, 100))
+      clock += LONG_PRESS_MS + 10
+      vi.advanceTimersByTime(LONG_PRESS_MS + 10)
+      target.dispatchEvent(pointer('pointercancel', 100, 100))
+      const afterCancelCtx = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 100,
+        clientY: 100,
+      })
+      target.dispatchEvent(afterCancelCtx)
+      expect(afterCancelCtx.defaultPrevented).toBe(true)
+      expect(onCellLongPress).toHaveBeenCalledTimes(1)
+
+      // 4. Movement > TAP_SLOP_PX blocks trailing contextmenu too.
+      onCellLongPress.mockClear()
+      target.dispatchEvent(pointer('pointerdown', 100, 100))
+      target.dispatchEvent(pointer('pointermove', 100 + TAP_SLOP_PX + 8, 100))
+      const afterMoveCtx = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 100 + TAP_SLOP_PX + 8,
+        clientY: 100,
+      })
+      target.dispatchEvent(afterMoveCtx)
+      target.dispatchEvent(pointer('pointerup', 100 + TAP_SLOP_PX + 8, 100))
+      expect(afterMoveCtx.defaultPrevented).toBe(true)
+      expect(onCellLongPress).not.toHaveBeenCalled()
+
+      layer.dispose()
+
+      // 5. Fill handle grabbed (handleGrabbed === true): neither timer nor contextmenu opens the menu.
+      const onHandlePress = vi.fn()
+      const handleLayer = installGestureLayer(
+        element,
+        mockRuntimeForCell({ row: 2, column: 3 }, 'viewMain', { fillHandleHit: true }),
+        {
+          isViewMode: () => false,
+          onHeaderLongPress: () => undefined,
+          onCellLongPress: onHandlePress,
+          now: () => clock,
+        },
+      )
+      target.dispatchEvent(pointer('pointerdown', 180, 100))
+      clock += LONG_PRESS_MS + 10
+      vi.advanceTimersByTime(LONG_PRESS_MS + 10)
+      const handleCtx = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 180,
+        clientY: 100,
+      })
+      target.dispatchEvent(handleCtx)
+      target.dispatchEvent(pointer('pointerup', 180, 100))
+      expect(handleCtx.defaultPrevented).toBe(true)
+      expect(onHandlePress).not.toHaveBeenCalled()
+
+      handleLayer.dispose()
       element.remove()
     } finally {
       vi.useRealTimers()
