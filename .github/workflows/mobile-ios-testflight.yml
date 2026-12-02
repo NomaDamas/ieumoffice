@@ -29,6 +29,13 @@ jobs:
       # The mobile Vite bundle exceeds Node's default heap cap on macOS runners.
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
+      # Other branches may carry another edition of the app under the same bundle id.
+      - name: Uploads come from main only
+        if: inputs.upload_testflight == true && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::TestFlight uploads run from main only. Turn the upload off to build an IPA from this branch."
+          exit 1
+
       - name: Check that every secret this run needs is set
         env:
           IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
@@ -144,7 +151,7 @@ jobs:
           retention-days: 7
 
       - name: Upload to TestFlight
-        if: inputs.upload_testflight == true
+        if: inputs.upload_testflight == true && github.ref == 'refs/heads/main'
         working-directory: apps/mobile
         env:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}

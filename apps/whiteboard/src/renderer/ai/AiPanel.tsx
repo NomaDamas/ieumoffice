@@ -729,6 +729,7 @@ export function AiPanel({
       getSettings: MODEL_BRIDGE.getSettings,
       setSettings: MODEL_BRIDGE.setSettings,
     },
+    holdOnCheckFailure: true,
     start: (held) => {
       sendRef.current(held.text, held.attachments, held.skillUse)
     },

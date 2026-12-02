@@ -46,6 +46,7 @@ export const he = {
   connectBody:
     'הבינה המלאכותית פועלת עם מינוי Claude, ChatGPT או Google Antigravity שכבר יש לכם. אין צורך במפתח API.',
   connectProviderTitle: 'החיבור {provider} אינו זמין לשימוש כרגע',
+  connectRequestHeld: 'הבקשה תישלח ברגע שהחיבור יפעל. אם תשנו את הטקסט, היא לא תישלח אוטומטית.',
   connectKeyBody:
     'ההגדרה של {provider} עדיין לא הושלמה. השלימו אותה בהגדרות או בחרו בינה מלאכותית אחרת.',
   errNotConnected:
