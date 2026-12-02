@@ -504,7 +504,7 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
     }
   }, 300_000)
 
-  it('saves what the screen shows when edits are undone after a save', async () => {
+  it('saves what the screen shows, and undo after a save changes nothing (the phone keeps no undo across a save)', async () => {
     const part = 'xl/worksheets/sheet1.xml'
     const zip = await JSZip.loadAsync(await buildEditFixture())
     zip.file(
@@ -572,6 +572,7 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
       sheet = await save()
       const reopened = await reload(await open())
       expect(look(reopened)).toEqual(shownLast)
+      // undo after a save does nothing on the phone
       expect(shown).toEqual(afterFirst)
     } finally {
       Reflect.deleteProperty(window, 'desktopApi')

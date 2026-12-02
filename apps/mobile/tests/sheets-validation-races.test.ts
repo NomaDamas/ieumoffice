@@ -1,29 +1,41 @@
 // A rule's answer comes later than the write it judges: what is typed, opened, undone or saved meanwhile
 // is never lost, and a refused value never stays in the sheet or the save.
-import { DataValidationStatus, IUndoRedoService } from '@univerjs/core'
-import { SheetsDataValidationValidatorService } from '@univerjs/sheets-data-validation'
+import { IUndoRedoService } from '@univerjs/core'
+import { DataValidatorRegistryService } from '@univerjs/data-validation'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../sheets/src/renderer/i18n/locale'
+import { ASKED_ON_WRITE } from '../src/renderer/editors/sheets/grid/validationStop'
 import { closeEditors, startEditor } from './helpers/sheetsPhoneEditor'
 
 const TIMEOUT = 120_000
 afterEach(closeEditors)
 
+/** The last question, to be failed. */
+const failing: { reject: (error: Error) => void } = { reject: () => {} }
 const tick = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** The editor, with the rule's answers given by hand (`answer(false)`: refused), oldest first. */
 async function start() {
   const app = await startEditor()
-  const asked: Array<(status: DataValidationStatus) => void> = []
-  vi.spyOn(SheetsDataValidationValidatorService.prototype, 'validatorCell').mockImplementation(
-    () => new Promise((resolve) => asked.push(resolve)),
+  const asked: Array<(valid: boolean) => void> = []
+  // the rule of A1:A5, from 1 to 10
+  const { type } = app.sheet.getRange('A1').getDataValidation()!.rule
+  const validator = app.injector.get(DataValidatorRegistryService).getValidatorItem(type)!
+  const own = validator.validator.bind(validator)
+  vi.spyOn(validator, 'validator').mockImplementation((info, rule) =>
+    !(ASKED_ON_WRITE in info)
+      ? own(info, rule)
+      : new Promise((resolve, reject) => {
+          asked.push(resolve)
+          failing.reject = reject
+        }),
   )
   return {
     ...app,
     asked,
     async answer(valid: boolean) {
       await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0))
-      asked.shift()!(valid ? DataValidationStatus.VALID : DataValidationStatus.INVALID)
+      asked.shift()!(valid)
       await tick()
     },
     sent: () => app.edits().map(({ row, value }) => [row, value]),
@@ -62,13 +74,35 @@ describe('while a rule has not answered', () => {
   )
 
   it(
-    'a save does not wait for ever',
+    'a save waits as long as the answer takes',
     async () => {
       const app = await start()
-      app.typing(0, '7')
-      void app.enter()
+      app.typing(0, '999')
+      const entered = app.enter()
+      const saving = app.save()
+      await tick(6_000)
+      expect(app.requests).toEqual([])
+      await app.answer(false)
+      expect([await entered, await saving]).toEqual([false, false])
+      expect([app.requests, app.value(0, 0) ?? null]).toEqual([[], null])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'a rule that fails is no refusal, as on the desktop, and holds nothing up',
+    async () => {
+      const app = await start()
+      app.typing(0, '999')
+      const entered = app.enter()
+      await vi.waitFor(() => expect(app.asked.length).toBe(1))
+      app.asked.length = 0
+      failing.reject(new Error('no answer'))
+      await entered.catch(() => false)
+      expect(app.value(0, 0)).toBe(999)
+      app.sheet.insertRowBefore(3)
+      expect(app.state.editJournal.structuralOps.size).toBe(1)
       expect(await app.save()).toBe(true)
-      expect(app.requests).toHaveLength(1)
     },
     TIMEOUT,
   )
@@ -118,9 +152,9 @@ describe('while a rule has not answered', () => {
       const second = app.enter()
       await vi.waitFor(() => expect(app.asked).toHaveLength(2))
       const [answerFirst, answerSecond] = app.asked.splice(0)
-      answerSecond!(DataValidationStatus.INVALID)
+      answerSecond!(false)
       expect(await second).toBe(false)
-      answerFirst!(DataValidationStatus.VALID)
+      answerFirst!(true)
       expect(await first).toBe(true)
       await tick()
       expect([app.value(0, 0), app.value(1, 0) ?? null]).toEqual([5, null])
@@ -212,28 +246,34 @@ describe('while a rule has not answered', () => {
     TIMEOUT,
   )
 
-  it(
-    'it was one step of a batch (AI): the cell goes back, the batch stays',
-    async () => {
+  it.each(['first', 'in the middle'])(
+    'it was a step of a batch (AI), %s: the cell goes back, the batch stays, and undo does not bring it',
+    async (where) => {
       const app = await start()
       const service = app.injector.get(IUndoRedoService)
       const batch = service.__tempBatchingUndoRedo(app.workbook.getId())
-      app.sheet.getRange(6, 0).setValue('ai')
+      if (where !== 'first') app.sheet.getRange(6, 0).setValue('keep')
       app.typing(0, '999')
       const refused = app.enter()
-      app.sheet.getRange(7, 0).setValue('ai too')
+      // written by now
+      await vi.waitFor(() => expect(app.asked).toHaveLength(1))
+      if (where === 'first') app.sheet.getRange(6, 0).setValue('keep')
+      app.sheet.getRange(7, 0).setValue('keep too')
       batch.dispose()
       await app.answer(false)
       expect(await refused).toBe(false)
-      expect([app.value(0, 0) ?? null, app.value(6, 0), app.value(7, 0)]).toEqual([
-        null,
-        'ai',
-        'ai too',
+      const cells = () => [0, 6, 7].map((row) => app.value(row, 0) ?? null)
+      expect(cells()).toEqual([null, 'keep', 'keep too'])
+      expect(app.sent()).toEqual([
+        [6, 'keep'],
+        [7, 'keep too'],
       ])
-      expect(app.sent().filter(([, value]) => value !== null)).toEqual([
-        [6, 'ai'],
-        [7, 'ai too'],
-      ])
+      await app.undo()
+      await tick()
+      expect(cells()).toEqual([null, null, null])
+      await app.grid.runtime.univerAPI.redo()
+      await tick()
+      expect(cells()).toEqual([null, 'keep', 'keep too'])
     },
     TIMEOUT,
   )

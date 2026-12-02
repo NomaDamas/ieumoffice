@@ -93,19 +93,36 @@ interface UndoItem {
   readonly redoMutations: readonly { readonly params?: unknown }[]
 }
 
-const merging = new WeakMap<UniverRuntime, (newer: object, older: object) => void>()
-
-/** `older`'s undo is now done by `newer`'s: so are its journal entries. */
-export function mergeUndoEntries(runtime: UniverRuntime, newer: object, older: object): void {
-  merging.get(runtime)?.(newer, older)
+/** A cell, as the journal keys it. */
+export interface CellKey {
+  readonly sheetId: string
+  readonly row: number
+  readonly column: number
 }
 
-const taking = new WeakMap<UniverRuntime, (item: object, undo: () => void) => void>()
+const merging = new WeakMap<UniverRuntime, (newer: object, older: object, key: string) => void>()
 
-/** Runs `undo`, the undo mutations of `item`, and puts the journal's entries back as an undo does. */
-export function takeBackEdit(runtime: UniverRuntime, item: object, undo: () => void): void {
+/** The undo of `place` in `older` is now done by `newer`: so is its journal entry. */
+export function mergeUndoEntries(
+  runtime: UniverRuntime,
+  newer: object,
+  older: object,
+  place: CellKey,
+): void {
+  merging.get(runtime)?.(newer, older, keyOf(place.sheetId, place.row, place.column))
+}
+
+const taking = new WeakMap<UniverRuntime, (item: object, key: string, undo: () => void) => void>()
+
+/** Runs `undo`, the part of `item` that undoes `place`, and puts the cell's journal entry back. */
+export function takeBackEdit(
+  runtime: UniverRuntime,
+  item: object,
+  place: CellKey,
+  undo: () => void,
+): void {
   const take = taking.get(runtime)
-  if (take) take(item, undo)
+  if (take) take(item, keyOf(place.sheetId, place.row, place.column), undo)
   else undo()
 }
 
@@ -221,32 +238,38 @@ export function installUndoRestore(
     forget()
   })
 
-  merging.set(runtime, (newer, older) => {
+  /** Moves the entry of `key` from `older`'s snapshot to the result. */
+  const takeKey = (older: object, key: string) => {
+    const snapshot = snapshots.get(older)
+    const cell = snapshot?.cells.get(key)
+    snapshot?.cells.delete(key)
+    return snapshot && cell ? { journal: snapshot.journal, cell } : null
+  }
+  merging.set(runtime, (newer, older, key) => {
+    const taken = takeKey(older, key)
     const later = snapshots.get(newer)
-    const earlier = snapshots.get(older)
-    snapshots.delete(older)
     if (!later) return
-    if (!earlier || earlier.journal !== later.journal) {
-      snapshots.delete(newer)
-      return
-    }
-    for (const [key, cell] of earlier.cells) {
-      const next = later.cells.get(key)
-      // the undo of both goes back to before the older one
-      if (next && next.before === cell.after) later.cells.set(key, { ...next, before: cell.before })
-      else if (!next) later.cells.set(key, cell)
-      else later.cells.delete(key)
-    }
+    const next = later.cells.get(key)
+    // the undo of both goes back to before the older one
+    if (next && taken && taken.journal === later.journal && next.before === taken.cell.after) {
+      later.cells.set(key, { ...next, before: taken.cell.before })
+    } else later.cells.delete(key)
   })
-  taking.set(runtime, (item, undo) => {
-    const entries = restorable(item as UndoItem)
+  taking.set(runtime, (item, key, undo) => {
+    const live = journal()
+    const taken = takeKey(item, key)
+    const restorable =
+      taken && live && taken.journal === live && entryAt(live, key) === taken.cell.after
     takingBack = true
     try {
       undo()
     } finally {
       takingBack = false
     }
-    if (entries) restore(entries)
+    if (restorable && live) {
+      putEntry(live, key, taken.cell.before)
+      onRestored(journalSize(live))
+    }
   })
 
   return () => {
