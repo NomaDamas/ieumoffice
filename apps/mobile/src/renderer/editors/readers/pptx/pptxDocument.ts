@@ -137,14 +137,16 @@ export interface PptxControllerOptions {
 
 interface NoteHistoryEntry {
   readonly slideIndex: number
-  readonly before: string
-  readonly after: string
+  readonly before: ReadonlyMap<string, Uint8Array | null>
+  readonly after: ReadonlyMap<string, Uint8Array | null>
 }
 
 interface NoteDraft {
   readonly slideIndex: number
   readonly baseText: string
   text: string
+  /** Pre-draft archive entry values if background recovery synced an intermediate draft. */
+  preDraftBefore?: Map<string, Uint8Array | null>
 }
 
 interface LiveEntry {
@@ -334,13 +336,14 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
   const commitDraft = (recordUndo = true) => {
     clearUndoTimer()
     if (!draft || !deck) return
-    const { slideIndex, baseText, text } = draft
+    const { slideIndex, text, preDraftBefore } = draft
     draft = null
-    if (deck.slideNotes(slideIndex) !== text) {
-      deck.setSlideNotes(slideIndex, text)
+    if (preDraftBefore) {
+      deck.applyArchiveSnapshot(preDraftBefore)
     }
-    if (recordUndo && baseText !== text) {
-      pushUndo({ slideIndex, before: baseText, after: text })
+    const patch = deck.editSlideNotes(slideIndex, text)
+    if (recordUndo && patch !== null) {
+      pushUndo({ slideIndex, before: patch.before, after: patch.after })
     }
     notify()
   }
@@ -445,7 +448,7 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       commitDraft(true)
       const entry = undoStack.pop()
       if (!entry) return
-      deck.setSlideNotes(entry.slideIndex, entry.before)
+      deck.applyArchiveSnapshot(entry.before)
       redoStack.push(entry)
       editRevision += 1
       onNotesChanged?.()
@@ -458,7 +461,7 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       commitDraft(true)
       const entry = redoStack.pop()
       if (!entry) return
-      deck.setSlideNotes(entry.slideIndex, entry.after)
+      deck.applyArchiveSnapshot(entry.after)
       undoStack.push(entry)
       editRevision += 1
       onNotesChanged?.()
@@ -476,7 +479,13 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
           } else if (draft !== null) {
             // Sync draft bytes into the archive for background recovery without stealing focus or breaking undo grouping
             if (deck.slideNotes(draft.slideIndex) !== draft.text) {
-              deck.setSlideNotes(draft.slideIndex, draft.text)
+              const patch = deck.editSlideNotes(draft.slideIndex, draft.text)
+              if (patch) {
+                draft.preDraftBefore ??= new Map()
+                for (const [path, bytes] of patch.before) {
+                  if (!draft.preDraftBefore.has(path)) draft.preDraftBefore.set(path, bytes)
+                }
+              }
             }
           }
           return deck.saveBytes()

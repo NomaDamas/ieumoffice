@@ -702,13 +702,13 @@ describe('PPTX speaker notes save parity with PC (Node engine)', () => {
     readonly edits: ReadonlyArray<{ readonly slideIndex: number; readonly text: string }>
   }> = [
     {
-      label: 'formatted PowerPoint notes (in-place single-paragraph edit + attributed <a:p>)',
-      file: '01-powerpoint-formatted-notes.pptx',
+      label: 'formatted notes (in-place single-paragraph edit + attributed <a:p>)',
+      file: '01-formatted-notes.pptx',
       edits: [{ slideIndex: 0, text: '인사말\n핵심 수치: 45%\n질의응답 5분' }],
     },
     {
-      label: 'Hancom notes (append line + create new note on second slide)',
-      file: '02-hancom-empty-br-notes.pptx',
+      label: 'empty/br notes (append line + create new note on second slide)',
+      file: '02-empty-br-notes.pptx',
       edits: [
         {
           slideIndex: 0,

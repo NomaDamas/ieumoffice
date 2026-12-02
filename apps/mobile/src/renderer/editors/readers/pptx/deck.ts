@@ -38,6 +38,12 @@ export class PptxOpenError extends Error {
   }
 }
 
+/** Diff of package archive entries changed by one speaker-note write (null = absent part). */
+export interface PptxArchivePatch {
+  readonly before: ReadonlyMap<string, Uint8Array | null>
+  readonly after: ReadonlyMap<string, Uint8Array | null>
+}
+
 export interface PptxDeck {
   readonly slideCount: number
   /** Slide size in EMU */
@@ -54,6 +60,10 @@ export interface PptxDeck {
   slideNotes(index: number): string
   /** Writes speaker notes for one slide (plain text, lines separated by LF) */
   setSlideNotes(index: number, text: string): boolean
+  /** Writes speaker notes and returns the exact archive entry diff (null if unchanged or failed) */
+  editSlideNotes(index: number, text: string): PptxArchivePatch | null
+  /** Applies a previously captured archive entry snapshot (null deletes a created part) */
+  applyArchiveSnapshot(snapshot: ReadonlyMap<string, Uint8Array | null>): void
   /** Serializes the deck to .pptx bytes with the PC engine */
   saveBytes(): Promise<Uint8Array>
   /** Hidden in slide shows (<p:sld show="0">) */
@@ -137,6 +147,35 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
     setSlideNotes(index, text) {
       slideAt(index)
       return setSlideNotes(live().opened, index, text)
+    },
+    editSlideNotes(index, text) {
+      slideAt(index)
+      const { opened } = live()
+      const prev = new Map(opened.archive.entries)
+      if (!setSlideNotes(opened, index, text)) return null
+      const before = new Map<string, Uint8Array | null>()
+      const after = new Map<string, Uint8Array | null>()
+      for (const [path, nextBytes] of opened.archive.entries) {
+        const prevBytes = prev.get(path)
+        if (prevBytes !== nextBytes) {
+          before.set(path, prevBytes ?? null)
+          after.set(path, nextBytes)
+        }
+      }
+      for (const [path, prevBytes] of prev) {
+        if (!opened.archive.entries.has(path)) {
+          before.set(path, prevBytes)
+          after.set(path, null)
+        }
+      }
+      return before.size > 0 ? { before, after } : null
+    },
+    applyArchiveSnapshot(snapshot) {
+      const { entries } = live().opened.archive
+      for (const [path, bytes] of snapshot) {
+        if (bytes === null) entries.delete(path)
+        else entries.set(path, bytes)
+      }
     },
     saveBytes() {
       return savePptx(live().opened)

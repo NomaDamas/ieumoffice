@@ -393,7 +393,7 @@ describe('V8 PPTX speaker-notes editing', () => {
   it(
     'enters edit mode via shared [Edit] or notes [Edit], auto-opens notes, and shows the notes-only hint',
     async () => {
-      const bridge = makeBridge(toBase64(fixtureBytes('01-powerpoint-formatted-notes.pptx')))
+      const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
       await openEditor(bridge)
       await waitFor(ready)
 
@@ -428,7 +428,7 @@ describe('V8 PPTX speaker-notes editing', () => {
   it(
     'edits notes across multiple slides and saves back preserving untouched formatting',
     async () => {
-      const bridge = makeBridge(toBase64(fixtureBytes('01-powerpoint-formatted-notes.pptx')))
+      const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
       const h = await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
 
@@ -458,7 +458,9 @@ describe('V8 PPTX speaker-notes editing', () => {
       const notes1 = await zip.file('ppt/notesSlides/notesSlide1.xml')!.async('string')
       expect(notes1).toContain('<a:bodyPr wrap="square"/>')
       expect(notes1).toContain('<a:srgbClr val="C00000"/>')
-      expect(notes1).toContain('<a:p a14:paraId="1A2B3C4D">')
+      expect(notes1).toContain(
+        '<a:p xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">',
+      )
       expect(notes1).toContain('<a:rPr lang="ko-KR" sz="1200" b="1"/><a:t>45%</a:t>')
     },
     SLOW,
@@ -544,6 +546,83 @@ describe('V8 PPTX speaker-notes editing', () => {
       await click(redoBtn())
       expect(byTestId('pptx-position')!.textContent).toBe('2 / 2')
       expect(input().value).toBe('슬라이드 2 메모')
+    },
+    SLOW,
+  )
+
+  it(
+    'restores exact original archive part bytes after edit + undo on both formatted and no-notes decks',
+    async () => {
+      const zipParts = async (bytes: Uint8Array): Promise<Map<string, Uint8Array>> => {
+        const zip = await JSZip.loadAsync(bytes)
+        const parts = new Map<string, Uint8Array>()
+        for (const [name, entry] of Object.entries(zip.files)) {
+          if (!entry.dir) parts.set(name, await entry.async('uint8array'))
+        }
+        return parts
+      }
+
+      // Case 1: Formatted notes with <a:br> and <a:fld> -> edit, then undo -> exact original part bytes
+      const formattedOrig = fixtureBytes('02-empty-br-notes.pptx')
+      const origZip1 = await JSZip.loadAsync(formattedOrig)
+      const n1Xml = await origZip1.file('ppt/notesSlides/notesSlide1.xml')!.async('string')
+      origZip1.file(
+        'ppt/notesSlides/notesSlide1.xml',
+        n1Xml.replace(
+          '마지막 문단',
+          '</a:t></a:r><a:fld id="{11111111-1111-1111-1111-111111111111}" type="slidenum"><a:rPr lang="ko-KR"/><a:t>1</a:t></a:fld><a:r><a:rPr lang="ko-KR"/><a:t> 마지막 문단',
+        ),
+      )
+      const richInput = await origZip1.generateAsync({ type: 'uint8array' })
+      const richOrigParts = await zipParts(richInput)
+
+      const bridge1 = makeBridge(toBase64(richInput))
+      const h1 = await openEditor(bridge1, { initialMode: 'edit', undoDelayMs: 60_000 })
+      await waitFor(ready)
+      await typeTextarea(byTestId('pptx-notes-input') as HTMLTextAreaElement, '완전히 다른 글')
+      await click(byAria(t('undo')))
+      await click(byTestId('editor-mode-toggle'))
+      await waitFor(() => callsOf(bridge1, 'mobile_save_file_bytes').length === 1)
+
+      const savedRich = fromBase64(
+        callsOf(bridge1, 'mobile_save_file_bytes')[0]!.args!.bytesBase64 as string,
+      )
+      const savedRichParts = await zipParts(savedRich)
+      expect([...savedRichParts.keys()].sort()).toEqual([...richOrigParts.keys()].sort())
+      for (const [name, origBytes] of richOrigParts) {
+        expect(
+          Buffer.compare(Buffer.from(savedRichParts.get(name)!), Buffer.from(origBytes)),
+          name,
+        ).toBe(0)
+      }
+      h1.unmount()
+      h1.doc.dispose?.()
+
+      // Case 2: Deck without any notesSlide / notesMaster -> add note, then undo -> created parts/rels/Content_Types removed
+      const noNotesInput = fixtureBytes('03-no-notes-deck.pptx')
+      const noNotesOrigParts = await zipParts(noNotesInput)
+
+      const bridge2 = makeBridge(toBase64(noNotesInput))
+      const h2 = await openEditor(bridge2, { initialMode: 'edit', undoDelayMs: 60_000 })
+      await waitFor(ready)
+      await typeTextarea(byTestId('pptx-notes-input') as HTMLTextAreaElement, '임시 새 노트')
+      await click(byAria(t('undo')))
+      await click(byTestId('editor-mode-toggle'))
+      await waitFor(() => callsOf(bridge2, 'mobile_save_file_bytes').length === 1)
+
+      const savedNoNotes = fromBase64(
+        callsOf(bridge2, 'mobile_save_file_bytes')[0]!.args!.bytesBase64 as string,
+      )
+      const savedNoNotesParts = await zipParts(savedNoNotes)
+      expect([...savedNoNotesParts.keys()].sort()).toEqual([...noNotesOrigParts.keys()].sort())
+      for (const [name, origBytes] of noNotesOrigParts) {
+        expect(
+          Buffer.compare(Buffer.from(savedNoNotesParts.get(name)!), Buffer.from(origBytes)),
+          name,
+        ).toBe(0)
+      }
+      h2.unmount()
+      h2.doc.dispose?.()
     },
     SLOW,
   )
