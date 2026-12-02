@@ -198,6 +198,47 @@ describe('the frame guards', () => {
 
     expect(pressed).toEqual([10, 15, 20, 30, 40, 50])
   })
+
+  it('selects non-interactive elements on a single-finger touch tap even without a click event (iOS WKWebView)', () => {
+    const doc = frameDoc(
+      `<p ${SID_ATTR}="11">첫 문단</p><a href="https://example.com/" ${SID_ATTR}="12">링크</a>`,
+    )
+    const pressed: Array<number | null> = []
+    attachFrameGuards(doc, (sid) => pressed.push(sid))
+
+    const p = doc.querySelector('p')!
+    const touch = (type: string, x: number, y: number, count = 1) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true })
+      const point = { identifier: 1, clientX: x, clientY: y }
+      const list = count === 2 ? [point, { identifier: 2, clientX: x + 20, clientY: y }] : [point]
+      Object.defineProperty(ev, 'touches', { value: type === 'touchend' ? [] : list })
+      Object.defineProperty(ev, 'changedTouches', { value: [point] })
+      return ev
+    }
+
+    // Single tap with no trailing click (iOS WebKit on non-clickable <p>).
+    p.dispatchEvent(touch('touchstart', 40, 80))
+    p.dispatchEvent(touch('touchend', 42, 81))
+    expect(pressed).toEqual([11])
+
+    // A trailing synthetic click right after touchend does not double-report,
+    // while link navigation is still prevented.
+    const link = doc.querySelector('a')!
+    link.dispatchEvent(touch('touchstart', 50, 120))
+    link.dispatchEvent(touch('touchend', 50, 120))
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    link.dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(pressed).toEqual([11, 12])
+
+    // Dragging (>10px) or pinching (2 fingers) does not select an element.
+    p.dispatchEvent(touch('touchstart', 40, 80))
+    p.dispatchEvent(touch('touchmove', 40, 110))
+    p.dispatchEvent(touch('touchend', 40, 110))
+    p.dispatchEvent(touch('touchstart', 40, 80, 2))
+    p.dispatchEvent(touch('touchend', 40, 80))
+    expect(pressed).toEqual([11, 12])
+  })
 })
 
 it('keeps the preview and source at the full available width', () => {

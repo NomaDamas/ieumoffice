@@ -55,37 +55,129 @@ function hasNavigationTarget(element: Element): boolean {
  * `onElementPress` gets the element id under a press; tapping `html`/`head`/`body` background
  * clears the selection (null). Returns the function that removes the guards.
  */
+const TOUCH_TAP_SLOP_PX = 10
+const TOUCH_TAP_MAX_MS = 500
+const TOUCH_CLICK_DEDUPE_MS = 500
+
 export function attachFrameGuards(
   frameDocument: Document,
   onElementPress?: (sid: number | null) => void,
 ): () => void {
+  let activeTap: {
+    readonly id: number
+    readonly x: number
+    readonly y: number
+    readonly startAt: number
+    readonly target: EventTarget | null
+  } | null = null
+  let lastTouchSelectAt = 0
+
+  const elementFromTarget = (target: EventTarget | null): Element | null =>
+    target && (target as Node).nodeType === 1
+      ? (target as Element)
+      : ((target as Node | null)?.parentElement ?? null)
+
+  const reportPress = (element: Element | null) => {
+    if (!onElementPress) return
+    const targetEl = resolveSelectableTarget(element, frameDocument)
+    const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
+    const tag = owner?.localName.toLowerCase() ?? ''
+    if (!owner || STRUCTURAL_TAGS.has(tag)) {
+      onElementPress(null)
+      return
+    }
+    const sid = Number(owner.getAttribute(SID_ATTR))
+    onElementPress(Number.isFinite(sid) ? sid : null)
+  }
+
   const onClick = (event: MouseEvent) => {
-    const target = event.target
-    const element =
-      target && (target as Node).nodeType === 1
-        ? (target as Element)
-        : ((target as Node | null)?.parentElement ?? null)
+    const element = elementFromTarget(event.target)
     if (element && hasNavigationTarget(element)) event.preventDefault()
     if (event.type === 'click' && onElementPress) {
-      const targetEl = resolveSelectableTarget(element, frameDocument)
-      const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
-      const tag = owner?.localName.toLowerCase() ?? ''
-      if (!owner || STRUCTURAL_TAGS.has(tag)) {
-        onElementPress(null)
+      if (lastTouchSelectAt && Date.now() - lastTouchSelectAt <= TOUCH_CLICK_DEDUPE_MS) {
+        lastTouchSelectAt = 0
         return
       }
-      const sid = Number(owner.getAttribute(SID_ATTR))
-      onElementPress(Number.isFinite(sid) ? sid : null)
+      reportPress(element)
     }
   }
+
+  // On iOS WKWebView, tapping non-interactive elements (e.g. <p>, <h1>) inside a
+  // sandboxed iframe often skips synthetic `click` synthesis when the listener is
+  // attached only to `document`. Track clean single-finger taps directly.
+  const onTouchStart = (event: Event) => {
+    const touchEvent = event as TouchEvent
+    if (!onElementPress || !touchEvent.touches || touchEvent.touches.length !== 1) {
+      activeTap = null
+      return
+    }
+    const touch = touchEvent.touches[0]
+    if (!touch) {
+      activeTap = null
+      return
+    }
+    activeTap = {
+      id: touch.identifier,
+      x: touch.clientX,
+      y: touch.clientY,
+      startAt: Date.now(),
+      target: event.target,
+    }
+  }
+
+  const onTouchMove = (event: Event) => {
+    if (!activeTap) return
+    const touchEvent = event as TouchEvent
+    const list = touchEvent.touches
+    if (!list || list.length !== 1) {
+      activeTap = null
+      return
+    }
+    const touch = Array.from(list).find((t) => t.identifier === activeTap?.id)
+    if (
+      !touch ||
+      Math.hypot(touch.clientX - activeTap.x, touch.clientY - activeTap.y) > TOUCH_TAP_SLOP_PX
+    ) {
+      activeTap = null
+    }
+  }
+
+  const onTouchEnd = (event: Event) => {
+    const tap = activeTap
+    activeTap = null
+    if (!tap || !onElementPress) return
+    const touchEvent = event as TouchEvent
+    if (touchEvent.touches && touchEvent.touches.length > 0) return
+    const changed = touchEvent.changedTouches
+      ? Array.from(touchEvent.changedTouches).find((t) => t.identifier === tap.id)
+      : undefined
+    if (!changed) return
+    if (Math.hypot(changed.clientX - tap.x, changed.clientY - tap.y) > TOUCH_TAP_SLOP_PX) return
+    if (Date.now() - tap.startAt > TOUCH_TAP_MAX_MS) return
+    lastTouchSelectAt = Date.now()
+    reportPress(elementFromTarget(tap.target))
+  }
+
+  const onTouchCancel = () => {
+    activeTap = null
+  }
+
   const onSubmit = (event: Event) => event.preventDefault()
   frameDocument.addEventListener('click', onClick, true)
   frameDocument.addEventListener('auxclick', onClick, true)
   frameDocument.addEventListener('submit', onSubmit, true)
+  frameDocument.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
+  frameDocument.addEventListener('touchmove', onTouchMove, { capture: true, passive: true })
+  frameDocument.addEventListener('touchend', onTouchEnd, { capture: true, passive: true })
+  frameDocument.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: true })
   return () => {
     frameDocument.removeEventListener('click', onClick, true)
     frameDocument.removeEventListener('auxclick', onClick, true)
     frameDocument.removeEventListener('submit', onSubmit, true)
+    frameDocument.removeEventListener('touchstart', onTouchStart, true)
+    frameDocument.removeEventListener('touchmove', onTouchMove, true)
+    frameDocument.removeEventListener('touchend', onTouchEnd, true)
+    frameDocument.removeEventListener('touchcancel', onTouchCancel, true)
   }
 }
 
