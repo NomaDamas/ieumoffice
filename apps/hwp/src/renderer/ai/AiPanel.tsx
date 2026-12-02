@@ -976,10 +976,9 @@ export function AiPanel({
   // The loop is built once; every mutable value goes through a ref getter
   const loopRef = useRef<AgentLoop | null>(null)
   if (!loopRef.current) {
-    const hwpSkill = skillRef.current.skill
-    const buildSkill = () =>
+    const composedSkill = wrapSkillWithPseudonym(
       composeWithDrive('hwp+files', '', () => loopRef.current?.messages ?? [], [
-        hwpSkill,
+        skillRef.current.skill,
         createFilesSkill(() => availableAttachmentsRef.current()),
         inlineQuestions.askQuestionsSkill,
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
@@ -1000,18 +999,17 @@ export function AiPanel({
         }),
         // the chosen project folder: its context and its four app-run tools (spec 5.4, 5.5)
         ...panelProjectSkill({ run: project.chat.run, lang: () => langRef.current }),
-      ])
+      ]),
+      () => privacyModeRef.current,
+      privacyVaultRef.current,
+      () => setPrivacyCount(privacyVaultRef.current?.size() ?? 0),
+    )
     loopRef.current = new AgentLoop({
       transport: transportRef.current,
       // a local model that reported no tool support answers in text only
       toolsAllowed: () =>
         settingsRef.current ? localModelCapabilities(settingsRef.current).tools !== false : true,
-      skill: wrapSkillWithPseudonym(
-        buildSkill(),
-        () => privacyModeRef.current,
-        privacyVaultRef.current,
-        () => setPrivacyCount(privacyVaultRef.current?.size() ?? 0),
-      ),
+      skill: composedSkill,
       systemSuffix: () => aiLangDirective(langRef.current),
       events: {
         onText: (text) => patchLast({ text }),
