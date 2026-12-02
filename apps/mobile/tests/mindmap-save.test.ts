@@ -5,13 +5,16 @@ import { createXmindDocument, openXmind } from '@genoffice/xmind-engine'
 import {
   createMobileClient,
   isMobileCommandError,
+  MobileCommandError,
   type MobileDocSession,
   type MobileTransport,
 } from '@genoffice/mobile-bridge/transport'
 import { DocumentSession as PcDocumentSession } from '../../mindmap/src/renderer/document/session'
+import { MapController } from '../../mindmap/src/renderer/map/controller'
 import { MindmapDocumentController } from '../src/renderer/editors/mindmap/document'
 import { mindmapEditorKind } from '../src/renderer/editors/mindmap/kind'
 import { base64ToBytes, bytesToBase64 } from '../src/renderer/editors/mindmap/bytes'
+import { buildMapStrings } from '../src/renderer/editors/mindmap/strings'
 import type { EditorHost } from '../src/renderer/editors/editorKind'
 import { translateMobile } from '../src/renderer/i18n'
 
@@ -46,7 +49,12 @@ function makeSession(overrides: Partial<MobileDocSession> = {}): MobileDocSessio
 
 function makeMockClient(
   initialBytes: Uint8Array,
-  options: { saveGate?: () => Promise<void> } = {},
+  options: {
+    saveGate?: () => Promise<void>
+    saveError?: Error
+    saveAsError?: Error
+    shareError?: Error
+  } = {},
 ) {
   let savedBytes: Uint8Array | null = null
   let savedAsBytes: Uint8Array | null = null
@@ -58,15 +66,20 @@ function makeMockClient(
           return { bytesBase64: bytesToBase64(initialBytes) } as T
         case 'mobile_save_file_bytes':
           if (options.saveGate) await options.saveGate()
+          if (options.saveError) throw options.saveError
           savedBytes = base64ToBytes(String(args?.bytesBase64 ?? ''))
           return { ok: true } as T
         case 'mobile_save_as_file_bytes':
+          if (options.saveAsError) throw options.saveAsError
           savedAsBytes = base64ToBytes(String(args?.bytesBase64 ?? ''))
           return makeSession({
             sessionId: 'sess-2',
             name: String(args?.suggestedName ?? 'plan.xmind'),
             writable: true,
           }) as T
+        case 'mobile_share_file':
+          if (options.shareError) throw options.shareError
+          return { ok: true } as T
         case 'mobile_recovery_write':
           recoveryWrites.push(base64ToBytes(String(args?.bytesBase64 ?? '')))
           return { ok: true } as T
@@ -153,55 +166,81 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     doc.dispose?.()
   })
 
-  it('produces identical saved bytes to PC DocumentSession and preserves unknown/hidden elements', async () => {
+  it('produces identical saved bytes to PC DocumentSession after edits and preserves unknown/hidden elements', async () => {
     const original = await makeRichXmindBytes()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-02T00:00:00Z'))
+    try {
+      const mobileOpen = await openXmind(original)
+      const pcOpen = await openXmind(original)
+      expect(mobileOpen.status).toBe('ok')
+      expect(pcOpen.status).toBe('ok')
+      if (mobileOpen.status !== 'ok' || pcOpen.status !== 'ok') return
 
-    // Mobile path: open, rename sheet, save.
-    const { client, getSavedBytes } = makeMockClient(original)
-    const session = makeSession()
-    const opened = await mindmapEditorKind.open({
-      session,
-      client,
-      isUntitled: false,
-      lang: 'ko',
-    })
-    const host = makeHost(client)
-    const mobileDoc = opened.start(host)
+      const { client, getSavedBytes } = makeMockClient(original)
+      const session = makeSession()
+      const host = makeHost(client)
+      const mobileSession = new PcDocumentSession(mobileOpen.document, original)
+      const mobileDoc = new MindmapDocumentController(host, {
+        session: mobileSession,
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+      })
 
-    // PC path: open the exact same bytes and perform the same untouched save check + outline check.
-    const pcOpen = await openXmind(original)
-    expect(pcOpen.status).toBe('ok')
-    const pcSession = new PcDocumentSession(
-      pcOpen.status === 'ok' ? pcOpen.document : (null as never),
-      original,
-    )
-    const pcBytes = await pcSession.produceBytes()
+      const pcSession = new PcDocumentSession(pcOpen.document, original)
 
-    await mobileDoc.save!(
-      {
-        session,
-        dirty: false,
-        isUntitled: false,
-        encrypted: false,
-        distribution: false,
-        trackingDropped: false,
-      },
-      false,
-    )
-    expect(Buffer.compare(Buffer.from(getSavedBytes()!), Buffer.from(pcBytes))).toBe(0)
+      // Apply the exact same edits on both mobile and PC sessions.
+      const applySameEdits = (target: PcDocumentSession) => {
+        const key = target.tabs()[0]!.key
+        target.renameSheet(key, 'Edited Roadmap')
+        const view = target.view(key)
+        view.root.children[0]!.title = 'Alpha Updated'
+        view.root.children[0]!.note = 'Shared note text'
+        view.root.children[0]!.labels = ['priority', 'v2']
+        const applied = target.apply(key, view, { step: true })
+        expect(applied.ok).toBe(true)
+      }
 
-    // Re-opening saved bytes preserves floating topic, callout, and custom unknown property.
-    const reopened = await openXmind(getSavedBytes()!)
-    expect(reopened.status).toBe('ok')
-    if (reopened.status === 'ok') {
-      const root = reopened.document.sheets[0]!.rootTopic
-      expect(root.children?.detached?.[0]?.title).toBe('Floating Note')
-      expect(root.children?.callout?.[0]?.title).toBe('Callout')
-      expect((root.children?.attached?.[1] as Record<string, unknown>)?.customUnknownProp).toBe(
-        'preserve-me',
+      applySameEdits(mobileSession)
+      applySameEdits(pcSession)
+
+      const pcBytes = await pcSession.produceBytes()
+      const ok = await mobileDoc.save(
+        {
+          session,
+          dirty: true,
+          isUntitled: false,
+          encrypted: false,
+          distribution: false,
+          trackingDropped: false,
+        },
+        false,
       )
+      expect(ok).toBe(true)
+      const saved = getSavedBytes()!
+      expect(saved).not.toBeNull()
+      // Must differ from the untouched original bytes, and match PC edited bytes bit-for-bit.
+      expect(Buffer.compare(Buffer.from(saved), Buffer.from(original))).not.toBe(0)
+      expect(Buffer.compare(Buffer.from(saved), Buffer.from(pcBytes))).toBe(0)
+
+      // Re-opening saved bytes preserves floating topic, callout, custom unknown property, and edits.
+      const reopened = await openXmind(saved)
+      expect(reopened.status).toBe('ok')
+      if (reopened.status === 'ok') {
+        expect(reopened.document.sheets[0]!.title).toBe('Edited Roadmap')
+        const root = reopened.document.sheets[0]!.rootTopic
+        expect(root.children?.attached?.[0]?.title).toBe('Alpha Updated')
+        expect(root.children?.detached?.[0]?.title).toBe('Floating Note')
+        expect(root.children?.callout?.[0]?.title).toBe('Callout')
+        expect((root.children?.attached?.[1] as Record<string, unknown>)?.customUnknownProp).toBe(
+          'preserve-me',
+        )
+      }
+      mobileDoc.dispose()
+    } finally {
+      vi.useRealTimers()
     }
-    mobileDoc.dispose?.()
   })
 
   it('refuses legacy, encrypted, unreadable, and corrupt files without modifying anything', async () => {
@@ -419,5 +458,319 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     // Dirty must NOT be cleared to false after save finishes because a newer edit happened.
     expect(host.dirtyCalls[host.dirtyCalls.length - 1]).toBe(true)
     controller.dispose()
+  })
+
+  it('handles Save As cancel, write failure, READ_ONLY_URI fallback, saved toast, and composing block without rejecting', async () => {
+    const original = await makeRichXmindBytes()
+    const docState = (session: MobileDocSession) => {
+      return {
+        session,
+        dirty: true,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      }
+    }
+
+    // 1. Save As USER_CANCELLED: returns false silently without rejecting or error toast.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original, {
+        saveAsError: new MobileCommandError({
+          code: 'USER_CANCELLED',
+          messageKey: 'cancelled',
+        }),
+      })
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+      })
+      await expect(doc.save(docState(session), true)).resolves.toBe(false)
+      expect(host.showToast).not.toHaveBeenCalled()
+      doc.dispose()
+    }
+
+    // 2. Write failure: returns false without rejecting and notifies the user with error toast.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original, {
+        saveError: new Error('disk full'),
+      })
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(false)
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'saveStateFailed'),
+          tone: 'error',
+        }),
+      )
+      doc.dispose()
+    }
+
+    // 3. READ_ONLY_URI on direct save: sets notice and falls back to Save As, showing saved toast.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client, getSavedAsBytes } = makeMockClient(original, {
+        saveError: new MobileCommandError({
+          code: 'READ_ONLY_URI',
+          messageKey: 'readonly',
+        }),
+      })
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+      })
+      await expect(doc.save(docState(session), false)).resolves.toBe(true)
+      expect(host.setNotice).toHaveBeenCalledWith(translateMobile('ko', 'readonlyShareNotice'))
+      expect(getSavedAsBytes()).not.toBeNull()
+      expect(host.showToast).toHaveBeenCalledWith(translateMobile('ko', 'savedNotice'))
+      doc.dispose()
+    }
+
+    // 4. Composing (settleForWrite false): returns false and informs user.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original)
+      const session = makeSession()
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: session,
+        recovered: false,
+      })
+      vi.spyOn(doc, 'settleForWrite').mockResolvedValue(false)
+      await expect(doc.save(docState(session), false)).resolves.toBe(false)
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'saveStateFailed'),
+          tone: 'error',
+        }),
+      )
+      doc.dispose()
+    }
+  })
+
+  it('handles shareOriginal cancel silently and shows error toast on failure without rejecting', async () => {
+    const original = await makeRichXmindBytes()
+    // Cancelled share: silent, resolves cleanly.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original, {
+        shareError: new MobileCommandError({ code: 'USER_CANCELLED', messageKey: 'cancelled' }),
+      })
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: makeSession(),
+        recovered: false,
+      })
+      await expect(doc.shareOriginal()).resolves.toBeUndefined()
+      expect(host.showToast).not.toHaveBeenCalled()
+      doc.dispose()
+    }
+    // Real failure: error toast, resolves cleanly.
+    {
+      const opened = await openXmind(original)
+      if (opened.status !== 'ok') throw new Error('open failed')
+      const { client } = makeMockClient(original, {
+        shareError: new Error('share provider crashed'),
+      })
+      const host = makeHost(client)
+      const doc = new MindmapDocumentController(host, {
+        session: new PcDocumentSession(opened.document, original),
+        notices: { preserved: 0, unknownTheme: false },
+        mobileSession: makeSession(),
+        recovered: false,
+      })
+      await expect(doc.shareOriginal()).resolves.toBeUndefined()
+      expect(host.showToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: translateMobile('ko', 'mindmapExportFailed'),
+          tone: 'error',
+        }),
+      )
+      doc.dispose()
+    }
+  })
+
+  it('commits open non-composing title edit before writing recovery copy, and skips while composing', async () => {
+    const original = await makeRichXmindBytes()
+    const opened = await openXmind(original)
+    if (opened.status !== 'ok') throw new Error('open failed')
+    const { client, recoveryWrites } = makeMockClient(original)
+    const session = makeSession()
+    const host = makeHost(client)
+    const pcSession = new PcDocumentSession(opened.document, original)
+    const doc = new MindmapDocumentController(host, {
+      session: pcSession,
+      notices: { preserved: 0, unknownTheme: false },
+      mobileSession: session,
+      recovered: false,
+    })
+
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const key = pcSession.tabs()[0]!.key
+    const mapCtrl = new MapController({
+      el,
+      session: pcSession,
+      sheetKey: key,
+      strings: buildMapStrings((k, p) => translateMobile('ko', k, p)),
+      host: {
+        confirmDelete: async () => true,
+        openLink: () => {},
+        onRequest: () => {},
+        onStateChange: () => {},
+      },
+      editable: true,
+      contextMenu: false,
+      topicResize: false,
+      multiSelect: false,
+    })
+    doc.registerController(key, mapCtrl)
+
+    try {
+      const topicEl = mapCtrl.mind.findEle('topic-a')
+      mapCtrl.mind.selectNode(topicEl)
+      mapCtrl.beginEdit()
+      const inputBox = mapCtrl.mind.nodes.querySelector<HTMLElement>('#input-box')!
+      expect(inputBox).not.toBeNull()
+      inputBox.textContent = 'Recovered Title'
+
+      // While composing: skip without committing.
+      mapCtrl.mind.container.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+      expect(mapCtrl.composing).toBe(true)
+      await doc.writeRecovery({
+        session,
+        dirty: true,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      })
+      expect(recoveryWrites).toHaveLength(0)
+      expect(mapCtrl.editingText).toBe(true)
+
+      // Composition ended, still editing text: writeRecovery commits title and writes recovery copy.
+      mapCtrl.mind.container.dispatchEvent(new Event('compositionend', { bubbles: true }))
+      expect(mapCtrl.composing).toBe(false)
+      expect(mapCtrl.editingText).toBe(true)
+      await doc.writeRecovery({
+        session,
+        dirty: true,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      })
+      expect(recoveryWrites).toHaveLength(1)
+      const check = await openXmind(recoveryWrites[0]!)
+      expect(check.status).toBe('ok')
+      if (check.status === 'ok') {
+        expect(check.document.sheets[0]!.rootTopic.children?.attached?.[0]?.title).toBe(
+          'Recovered Title',
+        )
+      }
+    } finally {
+      doc.dispose()
+      el.remove()
+    }
+  })
+
+  it('keeps view-mode folding completely immutable (not dirty and original bytes preserved)', async () => {
+    const doc0 = await createXmindDocument({ sheetTitle: 'Sheet 1', rootTitle: 'Central' })
+    doc0.sheets[0]!.rootTopic.children = {
+      attached: [
+        {
+          id: 'branch-1',
+          title: 'Branch 1',
+          children: { attached: [{ id: 'leaf-1', title: 'Leaf 1' }] },
+        },
+      ],
+    }
+    doc0.markChanged()
+    const original = await doc0.save()
+    const opened = await openXmind(original)
+    if (opened.status !== 'ok') throw new Error('open failed')
+
+    const { client, getSavedBytes } = makeMockClient(original)
+    const session = makeSession()
+    const host = makeHost(client)
+    const pcSession = new PcDocumentSession(opened.document, original)
+    const doc = new MindmapDocumentController(host, {
+      session: pcSession,
+      notices: { preserved: 0, unknownTheme: false },
+      mobileSession: session,
+      recovered: false,
+    })
+
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const key = pcSession.tabs()[0]!.key
+    const mapCtrl = new MapController({
+      el,
+      session: pcSession,
+      sheetKey: key,
+      strings: buildMapStrings((k, p) => translateMobile('ko', k, p)),
+      host: {
+        confirmDelete: async () => true,
+        openLink: () => {},
+        onRequest: () => {},
+        onStateChange: () => {},
+      },
+      editable: false,
+      contextMenu: false,
+      topicResize: false,
+      multiSelect: false,
+    })
+    doc.registerController(key, mapCtrl)
+
+    try {
+      const branchEl = mapCtrl.mind.findEle('branch-1')
+      mapCtrl.mind.expandNode(branchEl, false)
+      mapCtrl.setAllFolded(true)
+      await new Promise((r) => setTimeout(r, 360))
+      expect(pcSession.dirty).toBe(false)
+      expect(host.dirtyCalls).toEqual([])
+
+      await doc.save(
+        {
+          session,
+          dirty: false,
+          isUntitled: false,
+          encrypted: false,
+          distribution: false,
+          trackingDropped: false,
+        },
+        false,
+      )
+      expect(Buffer.compare(Buffer.from(getSavedBytes()!), Buffer.from(original))).toBe(0)
+    } finally {
+      doc.dispose()
+      el.remove()
+    }
   })
 })

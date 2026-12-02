@@ -198,49 +198,92 @@ export class MindmapDocumentController {
 
   #trackWrite<T>(promise: Promise<T>): Promise<T> {
     this.#inflightWrites.add(promise)
-    promise.finally(() => {
+    const cleanup = () => {
       this.#inflightWrites.delete(promise)
-    })
+    }
+    promise.then(cleanup, cleanup)
     return promise
   }
 
   async save(doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean> {
     if (this.#disposed) return false
-    if (!(await this.settleForWrite())) return false
+    if (!(await this.settleForWrite())) {
+      this.host.showToast({
+        message: this.host.translate('saveStateFailed'),
+        tone: 'error',
+      })
+      return false
+    }
 
     const task = (async (): Promise<boolean> => {
-      const revAtStart = this.#revision
-      const thumbnail = this.session.document.changed
-        ? await buildSaveThumbnail(this.session, this.getFirstController())
-        : null
-      const bytes = await this.session.produceBytes({ thumbnail })
-      const bytesBase64 = bytesToBase64(bytes)
+      try {
+        const revAtStart = this.#revision
+        const thumbnail = this.session.document.changed
+          ? await buildSaveThumbnail(this.session, this.getFirstController())
+          : null
+        const bytes = await this.session.produceBytes({ thumbnail })
+        const bytesBase64 = bytesToBase64(bytes)
 
-      if (forceSaveAs || doc.isUntitled || !doc.session.writable) {
-        const suggestedName = doc.session.name.toLowerCase().endsWith('.xmind')
-          ? doc.session.name
-          : `${exportBaseName(doc.session.name)}.xmind`
-        const saved = await this.host.client.saveAsFileBytes({
-          sessionId: doc.session.sessionId,
-          suggestedName,
-          format: 'xmind',
-          bytesBase64,
+        const writeSaveAs = async (): Promise<boolean> => {
+          try {
+            const suggestedName = doc.session.name.toLowerCase().endsWith('.xmind')
+              ? doc.session.name
+              : `${exportBaseName(doc.session.name)}.xmind`
+            const saved = await this.host.client.saveAsFileBytes({
+              sessionId: doc.session.sessionId,
+              suggestedName,
+              format: 'xmind',
+              bytesBase64,
+            })
+            this.#mobileSession = saved
+            const stillClean = this.#revision === revAtStart
+            if (stillClean) this.session.markWritten()
+            this.host.updateSession({ session: saved, dirty: !stillClean, isUntitled: false })
+            this.host.showToast(this.host.translate('savedNotice'))
+            await this.host.refreshHome().catch(() => {})
+            return true
+          } catch (err) {
+            if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return false
+            this.host.showToast({
+              message: this.host.translate('saveStateFailed'),
+              tone: 'error',
+            })
+            return false
+          }
+        }
+
+        if (forceSaveAs || doc.isUntitled || !doc.session.writable || doc.session.ephemeral) {
+          return await writeSaveAs()
+        }
+
+        try {
+          await this.host.client.saveFileBytes(doc.session.sessionId, bytesBase64)
+          const stillClean = this.#revision === revAtStart
+          if (stillClean) {
+            this.session.markWritten()
+            this.host.markDirty(false)
+          }
+          this.host.showToast(this.host.translate('savedNotice'))
+          await this.host.refreshHome().catch(() => {})
+          return true
+        } catch (err) {
+          if (isMobileCommandError(err) && err.code === 'READ_ONLY_URI') {
+            this.host.setNotice(this.host.translate('readonlyShareNotice'))
+            return await writeSaveAs()
+          }
+          this.host.showToast({
+            message: this.host.translate('saveStateFailed'),
+            tone: 'error',
+          })
+          return false
+        }
+      } catch {
+        this.host.showToast({
+          message: this.host.translate('saveStateFailed'),
+          tone: 'error',
         })
-        this.#mobileSession = saved
-        const stillClean = this.#revision === revAtStart
-        if (stillClean) this.session.markWritten()
-        this.host.updateSession({ session: saved, dirty: !stillClean, isUntitled: false })
-        await this.host.refreshHome().catch(() => {})
-        return true
+        return false
       }
-
-      await this.host.client.saveFileBytes(doc.session.sessionId, bytesBase64)
-      const stillClean = this.#revision === revAtStart
-      if (stillClean) {
-        this.session.markWritten()
-        this.host.markDirty(false)
-      }
-      return true
     })()
 
     return this.#trackWrite(task)
@@ -249,7 +292,8 @@ export class MindmapDocumentController {
   async writeRecovery(doc: ActiveDocState): Promise<void> {
     if (this.#disposed || this.#recoveryDropped) return
     const active = this.getActiveController()
-    if (active?.editingText || active?.composing) return
+    if (active?.composing) return
+    if (active?.editingText) active.commitEdit()
     for (const c of this.#controllers.values()) c.flush()
 
     const task = (async () => {
@@ -297,17 +341,25 @@ export class MindmapDocumentController {
 
   async shareOriginal(): Promise<void> {
     if (this.#disposed) return
-    await this.settleForWrite()
-    const bytes = await this.session.recoveryBytes()
-    const suggestedName = this.#mobileSession.name.toLowerCase().endsWith('.xmind')
-      ? this.#mobileSession.name
-      : `${exportBaseName(this.#mobileSession.name)}.xmind`
-    await this.host.client.shareFile({
-      sessionId: this.#mobileSession.sessionId,
-      suggestedName,
-      mode: this.session.dirty ? 'edited' : 'original',
-      bytesBase64: bytesToBase64(bytes),
-    })
+    try {
+      await this.settleForWrite()
+      const bytes = await this.session.recoveryBytes()
+      const suggestedName = this.#mobileSession.name.toLowerCase().endsWith('.xmind')
+        ? this.#mobileSession.name
+        : `${exportBaseName(this.#mobileSession.name)}.xmind`
+      await this.host.client.shareFile({
+        sessionId: this.#mobileSession.sessionId,
+        suggestedName,
+        mode: this.session.dirty ? 'edited' : 'original',
+        bytesBase64: bytesToBase64(bytes),
+      })
+    } catch (err) {
+      if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
+      this.host.showToast({
+        message: this.host.translate('mindmapExportFailed'),
+        tone: 'error',
+      })
+    }
   }
 
   async exportArtifact(

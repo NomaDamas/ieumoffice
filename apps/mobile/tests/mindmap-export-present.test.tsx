@@ -13,6 +13,7 @@ import {
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { DocumentSession } from '../../mindmap/src/renderer/document/session'
 import { copyDrawing } from '../../mindmap/src/renderer/export/snapshot'
+import * as pcRender from '../../mindmap/src/renderer/export/render'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 import { MindmapDocumentController } from '../src/renderer/editors/mindmap/document'
@@ -255,5 +256,73 @@ describe('V1 mindmap M3 exports (PC equivalence), share sheet, and presentation 
     })
     expect(el.querySelector('[data-testid="mindmap-present-overlay"]')).toBeNull()
     expect(doc.getActiveController()?.editable).toBe(true)
+  })
+
+  it('renders raster PDF PNG at pageFit.scale * 300dpi capped by PC pictureScale', async () => {
+    const { doc } = await renderTwoSheetWorkspace()
+    const controller = doc.getActiveController()!
+    const snapshot = await copyDrawing(
+      {
+        mind: controller.mind,
+        readEntry: (name) => doc.session.document.readEntry(name),
+      },
+      { left: 0, top: 0, width: 400, height: 200 },
+    )
+    const pngSpy = vi.spyOn(pcRender, 'snapshotPng').mockResolvedValue(SAMPLE_PNG_1X1)
+    try {
+      await buildPdfFromSnapshot(snapshot)
+      const expectedFit = pcRender.pageFit(400, 200)
+      const expectedScale = pcRender.pictureScale(400, 200, expectedFit.scale * (300 / 96))
+      expect(pngSpy).toHaveBeenCalledWith(snapshot, expectedScale)
+      // Must be ~6.25 (2x pageFit * 3.125 dpi), not the flat 2x PICTURE_SCALE.
+      expect(expectedScale).toBeGreaterThan(5)
+    } finally {
+      pngSpy.mockRestore()
+    }
+  })
+
+  it('keeps presentation-mode folding screen-only without dirtying the document', async () => {
+    const { el, doc } = await renderTwoSheetWorkspace()
+    // Add a child under t-1, then mark baseline clean so folding t-1 would dirty if synced.
+    const ctrl = doc.getActiveController()!
+    const key = doc.session.tabs()[0]!.key
+    const view = doc.session.view(key)
+    view.root.children[0]!.children.push({
+      id: 't-1-child',
+      title: '하위 항목',
+      folded: false,
+      labels: [],
+      note: null,
+      link: null,
+      image: null,
+      markers: [],
+      style: {},
+      titleRuns: null,
+      line: {},
+      summaries: [],
+      children: [],
+    })
+    const applied = doc.session.apply(key, view, { step: false })
+    expect(applied.ok).toBe(true)
+    act(() => {
+      ctrl.redraw()
+    })
+    const cleanBytes = await doc.session.produceBytes()
+    doc.session.markWritten()
+    expect(doc.session.dirty).toBe(false)
+
+    await click(el.querySelector('[data-testid="mindmap-view-present"]'))
+    expect(el.querySelector('[data-testid="mindmap-present-overlay"]')).not.toBeNull()
+    expect(ctrl.editable).toBe(false)
+
+    const branchEl = ctrl.mind.findEle('t-1')
+    act(() => {
+      ctrl.mind.expandNode(branchEl, false)
+      ctrl.setAllFolded(true)
+    })
+    await new Promise((r) => setTimeout(r, 360))
+    expect(doc.session.dirty).toBe(false)
+    const afterBytes = await doc.session.produceBytes()
+    expect(Buffer.compare(Buffer.from(afterBytes), Buffer.from(cleanBytes))).toBe(0)
   })
 })

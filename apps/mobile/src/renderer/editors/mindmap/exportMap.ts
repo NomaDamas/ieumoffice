@@ -26,6 +26,14 @@ const MM_TO_PT = 72 / 25.4
 export const LANDSCAPE_A4_WIDTH_PT = 297 * MM_TO_PT
 export const LANDSCAPE_A4_HEIGHT_PT = 209.5 * MM_TO_PT
 const PX_TO_PT = 72 / 96
+/** CSS px (96 dpi) to 300 dpi raster multiplier for mobile raster PDF export. */
+export const PDF_DPI_SCALE = 300 / 96
+
+/** Raster scale for embedding a sheet into landscape A4 PDF (~300 dpi), capped by PC `pictureScale`. */
+export function pdfRenderScale(width: number, height: number): number {
+  const fit = pageFit(width, height)
+  return pictureScale(width, height, fit.scale * PDF_DPI_SCALE)
+}
 
 function parseHexColor(hex: string): { r: number; g: number; b: number } | null {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex.trim())
@@ -66,14 +74,17 @@ export function buildMarkdownOutlineBytes(session: DocumentSession): Uint8Array 
 }
 
 /**
- * Wraps the rendered PNG into a single landscape A4 PDF page with the map's ground colour and
- * PC `pageFit` margins/scale.
+ * Builds a single-page landscape A4 raster image PDF with the map's ground colour and PC `pageFit`
+ * margins/scale. The sheet is rasterised at `pageFit.scale * (300 / 96)` (~300 dpi) subject to PC
+ * `pictureScale` canvas bounds.
  */
 export async function buildPdfFromSnapshot(
   snapshot: MapSnapshot,
   pngBytes?: Uint8Array,
 ): Promise<Uint8Array> {
-  const png = pngBytes ?? (await buildPngBytes(snapshot))
+  const fit = pageFit(snapshot.width, snapshot.height)
+  const scale = pictureScale(snapshot.width, snapshot.height, fit.scale * PDF_DPI_SCALE)
+  const png = pngBytes ?? (await snapshotPng(snapshot, scale))
   const pdf = await PDFDocument.create()
   const page = pdf.addPage([LANDSCAPE_A4_WIDTH_PT, LANDSCAPE_A4_HEIGHT_PT])
   const ground = snapshot.ground ? parseHexColor(snapshot.ground) : null
@@ -87,7 +98,6 @@ export async function buildPdfFromSnapshot(
     })
   }
   const embedded = await pdf.embedPng(png)
-  const fit = pageFit(snapshot.width, snapshot.height)
   const drawW = fit.width * PX_TO_PT
   const drawH = fit.height * PX_TO_PT
   const x = (LANDSCAPE_A4_WIDTH_PT - drawW) / 2
