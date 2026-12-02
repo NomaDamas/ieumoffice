@@ -93,14 +93,27 @@ public final class IeumScanPlugin: Plugin, VNDocumentCameraViewControllerDelegat
         }
     }
 
+    private func topmostPresenter(from root: UIViewController) -> UIViewController {
+        var top = root
+        while let presented = top.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+
     private func presentScanner(invoke: Invoke, args: LaunchScannerArgs) {
         DispatchQueue.main.async {
             guard self.pendingInvoke == nil else {
                 invoke.reject("INTERNAL_ERROR: a document scan is already active")
                 return
             }
-            guard let presenter = self.manager.viewController else {
+            guard let root = self.manager.viewController else {
                 invoke.reject("INTERNAL_ERROR: no active view controller")
+                return
+            }
+            let presenter = self.topmostPresenter(from: root)
+            guard presenter.presentedViewController == nil, presenter.view.window != nil else {
+                invoke.reject("INTERNAL_ERROR: unable to present document scanner while another screen is transitioning")
                 return
             }
             self.pendingInvoke = invoke
@@ -111,6 +124,11 @@ public final class IeumScanPlugin: Plugin, VNDocumentCameraViewControllerDelegat
             let controller = VNDocumentCameraViewController()
             controller.delegate = self
             presenter.present(controller, animated: true)
+
+            if presenter.presentedViewController !== controller {
+                let stale = self.takePendingInvoke()
+                stale?.reject("INTERNAL_ERROR: unable to present document scanner")
+            }
         }
     }
 
@@ -135,12 +153,10 @@ public final class IeumScanPlugin: Plugin, VNDocumentCameraViewControllerDelegat
         _ controller: VNDocumentCameraViewController,
         didFinishWith scan: VNDocumentCameraScan
     ) {
-        let invoke = takePendingInvoke()
         let destDir = pendingDestDir ?? ""
         let startIndex = pendingStartIndex
         let maxPages = pendingMaxPages
-        pendingDestDir = nil
-        pendingMaxPages = nil
+        let invoke = takePendingInvoke()
 
         controller.dismiss(animated: true) {
             guard let invoke else { return }
@@ -266,6 +282,9 @@ public final class IeumScanPlugin: Plugin, VNDocumentCameraViewControllerDelegat
     private func takePendingInvoke() -> Invoke? {
         let current = pendingInvoke
         pendingInvoke = nil
+        pendingDestDir = nil
+        pendingStartIndex = 1
+        pendingMaxPages = nil
         return current
     }
 

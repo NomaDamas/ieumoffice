@@ -129,6 +129,7 @@ internal object MlKitScanRuntime {
                             return@register
                         }
                         ioExecutor.execute {
+                            val appContext = activity.applicationContext
                             try {
                                 val outDir = File(destDir)
                                 if (!outDir.exists()) outDir.mkdirs()
@@ -140,7 +141,13 @@ internal object MlKitScanRuntime {
                                         startIndex + offset,
                                     )
                                     val destFile = File(outDir, fileName)
-                                    copyUriToFile(activity.applicationContext, page.imageUri, destFile)
+                                    copyUriToFile(appContext, page.imageUri, destFile)
+                                    ScanTempUriGuard.deleteIfOwnedTempUri(
+                                        page.imageUri,
+                                        appContext.cacheDir,
+                                        appContext.filesDir,
+                                        exclude = destFile,
+                                    )
                                     val (width, height, thumbBase64) = readSizeAndThumb(destFile)
                                     jsPages.put(
                                         JSObject().apply {
@@ -154,6 +161,12 @@ internal object MlKitScanRuntime {
                                 invoke.resolve(JSObject().apply { put("pages", jsPages) })
                             } catch (err: Exception) {
                                 invoke.reject("IO_ERROR: ${err.message ?: "failed to save scan pages"}")
+                            } finally {
+                                ScanTempUriGuard.deleteIfOwnedTempUri(
+                                    scanResult.pdf?.uri,
+                                    appContext.cacheDir,
+                                    appContext.filesDir,
+                                )
                             }
                         }
                     }

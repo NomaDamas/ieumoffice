@@ -53,6 +53,8 @@ pub struct MobileScanState {
 
 impl MobileScanState {
     pub fn new(temp_root: PathBuf) -> Self {
+        // No scan session can be alive at app startup; wipe any temp folders left by a prior run.
+        let _ = fs::remove_dir_all(&temp_root);
         Self {
             temp_root,
             sessions: Mutex::new(HashMap::new()),
@@ -96,10 +98,18 @@ impl MobileScanState {
         Ok((id, dir, 1))
     }
 
-    fn advance_session(&self, session_id: &str, added: u32) {
+    fn has_session(&self, session_id: &str) -> bool {
+        let guard = self.sessions.lock().unwrap();
+        guard.contains_key(session_id)
+    }
+
+    fn advance_session(&self, session_id: &str, added: u32) -> bool {
         let mut guard = self.sessions.lock().unwrap();
         if let Some(entry) = guard.get_mut(session_id) {
             entry.next_page_index = entry.next_page_index.saturating_add(added);
+            true
+        } else {
+            false
         }
     }
 
@@ -138,13 +148,14 @@ impl MobileScanState {
 
     pub fn discard_session(&self, session_id: &str) -> MobileResult<()> {
         validate_opaque_id(session_id, "sessionId")?;
-        let removed = {
+        let dir = {
             let mut guard = self.sessions.lock().unwrap();
-            guard.remove(session_id)
+            guard
+                .remove(session_id)
+                .map(|entry| entry.dir)
+                .unwrap_or_else(|| self.temp_root.join(session_id))
         };
-        if let Some(entry) = removed {
-            let _ = fs::remove_dir_all(&entry.dir);
-        }
+        let _ = fs::remove_dir_all(&dir);
         Ok(())
     }
 }
@@ -326,7 +337,7 @@ pub fn launch_scan_impl(
     let scanned = match scan_bridge.launch_scanner(&dir, start_index, max_pages) {
         Ok(pages) => pages,
         Err(err) => {
-            if created_new {
+            if created_new || !state.has_session(&id) {
                 let _ = state.discard_session(&id);
             }
             return Err(map_scan_error(err));
@@ -337,7 +348,14 @@ pub fn launch_scan_impl(
     for file in scanned {
         pages.push(to_page_meta(file)?);
     }
-    state.advance_session(&id, count);
+    if !state.advance_session(&id, count) {
+        let _ = fs::remove_dir_all(&dir);
+        return Err(MobileError::with_detail(
+            MobileErrorCode::UserCancelled,
+            "mobile.scan.cancelled",
+            "scan session was discarded",
+        ));
+    }
     Ok(ScanLaunchResult {
         session_id: id,
         pages,
@@ -374,7 +392,7 @@ pub fn import_scan_image_impl(
     let file_name = format!("page-{page_index:03}.jpg");
     let dest = dir.join(&file_name);
     if let Err(e) = fs::write(&dest, &bytes) {
-        if created_new {
+        if created_new || !state.has_session(&id) {
             let _ = state.discard_session(&id);
         }
         return Err(MobileError::with_detail(
@@ -383,7 +401,14 @@ pub fn import_scan_image_impl(
             e.to_string(),
         ));
     }
-    state.advance_session(&id, 1);
+    if !state.advance_session(&id, 1) {
+        let _ = fs::remove_dir_all(&dir);
+        return Err(MobileError::with_detail(
+            MobileErrorCode::UserCancelled,
+            "mobile.scan.cancelled",
+            "scan session was discarded",
+        ));
+    }
     Ok(ScanImportImageResult {
         session_id: id,
         page: ScanPageMeta {
@@ -735,5 +760,100 @@ mod tests {
         assert_eq!(B64.decode(read.bytes_base64).unwrap(), b"%PDF-open".to_vec());
         assert_eq!(svc.list_recent_docs().unwrap().len(), recents_before.len());
         assert_eq!(svc.recovery_list().unwrap().len(), recovery_before.len());
+    }
+
+    #[test]
+    fn startup_clears_stale_scan_temp_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("ieum-tmp/scan");
+        let stale_session = root.join("stale-session-123");
+        fs::create_dir_all(&stale_session).unwrap();
+        fs::write(stale_session.join("page-001.jpg"), b"\xFF\xD8\xFF\xD9").unwrap();
+        fs::write(root.join("stray.tmp"), b"leftover").unwrap();
+        assert!(stale_session.exists());
+
+        let _state = MobileScanState::new(root.clone());
+
+        assert!(!stale_session.exists());
+        assert!(!root.exists());
+    }
+
+    struct DiscardThenRecreateBridge {
+        state: Arc<MobileScanState>,
+        session_id: String,
+    }
+
+    impl NativeScanBridge for DiscardThenRecreateBridge {
+        fn check_capability(&self) -> Result<ScanCapability, NativeScanError> {
+            unreachable!()
+        }
+
+        fn launch_scanner(
+            &self,
+            dest_dir: &std::path::Path,
+            start_index: u32,
+            _max_pages: Option<u32>,
+        ) -> Result<Vec<ScannedPageFile>, NativeScanError> {
+            // Simulate ScanFlow closing while continue-scan is active.
+            self.state.discard_session(&self.session_id).unwrap();
+            assert!(!dest_dir.exists());
+            // Simulate Kotlin/Swift recreating destDir and writing a scanned page after discard.
+            fs::create_dir_all(dest_dir).unwrap();
+            let file_name = format!("page-{start_index:03}.jpg");
+            fs::write(dest_dir.join(&file_name), b"\xFF\xD8\x09\xD9").unwrap();
+            Ok(vec![ScannedPageFile {
+                file_name,
+                width: 1000,
+                height: 1400,
+                thumb_base64: "AQ==".into(),
+            }])
+        }
+
+        fn recognize_text(
+            &self,
+            _image_path: &std::path::Path,
+            _preferred_langs: &[String],
+        ) -> Result<Vec<NativeOcrLine>, NativeScanError> {
+            unreachable!()
+        }
+    }
+
+    #[test]
+    fn continue_scan_discarded_mid_flight_removes_recreated_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("ieum-tmp/scan");
+        let state = Arc::new(MobileScanState::new(root.clone()));
+        let host_bridge = HostScanBridge::new();
+        host_bridge.push_scanner_result(Ok(vec![MockScannedPage {
+            bytes: vec![0xFF, 0xD8, 0x01, 0xD9],
+            width: 1000,
+            height: 1400,
+            thumb_base64: "AQID".into(),
+        }]));
+
+        let first = launch_scan_impl(state.as_ref(), &host_bridge, None, Some(10)).unwrap();
+        let session_dir = root.join(&first.session_id);
+        assert!(session_dir.exists());
+
+        let race_bridge = DiscardThenRecreateBridge {
+            state: state.clone(),
+            session_id: first.session_id.clone(),
+        };
+        let err = launch_scan_impl(
+            state.as_ref(),
+            &race_bridge,
+            Some(&first.session_id),
+            Some(10),
+        )
+        .unwrap_err();
+        assert_eq!(err.code, MobileErrorCode::UserCancelled);
+        assert!(!session_dir.exists(), "recreated session dir must be removed");
+
+        // Even if a folder is later recreated under a previously discarded session id,
+        // a follow-up discard_session removes it from disk too.
+        fs::create_dir_all(&session_dir).unwrap();
+        fs::write(session_dir.join("page-003.jpg"), b"\xFF\xD8\xFF\xD9").unwrap();
+        state.discard_session(&first.session_id).unwrap();
+        assert!(!session_dir.exists());
     }
 }
