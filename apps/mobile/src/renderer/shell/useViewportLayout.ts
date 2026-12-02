@@ -143,9 +143,13 @@ export function useViewportLayout(breakpointPx = MOBILE_TABLET_BREAKPOINT_PX): V
       }
     }
     const onSelectionChange = () => {
-      if (isEditableTarget(document.activeElement)) {
-        scheduleUpdate()
-      }
+      if (!isEditableTarget(document.activeElement)) return
+      // selectionchange fires on every keystroke; only re-pin when the page actually drifted.
+      const drifted =
+        window.scrollY !== 0 ||
+        (window.visualViewport?.offsetTop ?? 0) !== 0 ||
+        (document.scrollingElement?.scrollTop ?? 0) !== 0
+      if (drifted) scheduleUpdate()
     }
     window.addEventListener('resize', scheduleUpdate)
     window.addEventListener('scroll', update)

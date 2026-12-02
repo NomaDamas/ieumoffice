@@ -656,8 +656,8 @@ def incoming_open_url(p):
     probe_url = probe_file.as_uri()
     rc, out, err = p.h["run_cmd"](["xcrun", "simctl", "openurl", p.udid, probe_url], timeout=20)
     p.evidence["warmOpenUrl"] = {"url": probe_url, "rc": rc, "out": out.strip(), "err": err.strip()}
-    if rc != 0:
-        raise SkipCase(f"simctl openurl does not route file:// URLs on this simulator (rc={rc}: {err.strip()})")
+    # This path is verified on the simulator; a failing openurl is a regression, not a skip.
+    assert rc == 0, f"Warm simctl openurl failed (rc={rc}): {err.strip() or out.strip()}"
     p.wait("Incoming warm-launch document did not open", lambda: p.evaluate(
         f"(document.querySelector('[data-testid=\"editor-header\"]')?.innerText || '').includes({json.dumps(INCOMING_PROBE_NAME)})"
     ), 20)
@@ -845,44 +845,46 @@ def v6_html_edit(p):
 
 
 def v1_mindmap(p):
-    """V1 Mindmap check (skipped cleanly while V1 is not yet merged to main)."""
+    """V1 Mindmap check: the new-document card must exist whenever V1 is in the build."""
     p.see('[data-testid="mobile-home-screen"]')
-    has_xmind = p.evaluate("!!document.querySelector('[data-testid=\"home-create-xmind\"]')")
-    if not has_xmind:
-        raise SkipCase("V1 mindmap (.xmind) is not merged into main yet")
+    if not (REPO / "apps/mobile/src/renderer/editors/mindmap/kind.ts").exists():
+        raise SkipCase("V1 mindmap (.xmind) is not in this build")
+    has_card = p.evaluate(
+        "!!document.querySelector("
+        "'[data-testid=\"home-create-xmind\"], [data-testid=\"home-new-xmind-btn\"]')"
+    )
+    assert has_card, "V1 mindmap is in the build but its new-document card is missing on Home"
 
 
 def v2_scan(p):
-    """V2 Document Scan check (skipped cleanly while V2 is not yet merged to main)."""
+    """V2 Document Scan check: the scan tool must exist whenever V2 is in the build."""
     p.see('[data-testid="mobile-home-screen"]')
+    if not (REPO / "apps/mobile/src/renderer/tools/scan").exists():
+        raise SkipCase("V2 scan is not in this build")
     p.click('[data-testid="home-tab-tools"]')
     p.see('[data-testid="pdf-tools-list"]', 15)
-    has_scan = p.evaluate(
-        "!!document.querySelector('[data-testid=\"pdf-tool-scan\"], [data-testid=\"home-scan-btn\"], [data-testid=\"scan-tool-card\"]')"
-    )
-    if not has_scan:
-        raise SkipCase("V2 scan is not merged into main yet")
+    has_scan = p.evaluate("!!document.querySelector('[data-testid=\"pdf-tool-scan\"]')")
+    assert has_scan, "V2 scan is in the build but its tool card is missing"
 
 
 def v7_pdf_redact(p):
-    """V7 PDF Redaction check (skipped cleanly while V7 is not yet merged to main)."""
+    """V7 PDF Redaction check: the redact tool must exist whenever V7 is in the build."""
+    if not (REPO / "apps/mobile/src/renderer/editors/pdf/features/redact").exists():
+        raise SkipCase("V7 PDF redaction is not in this build")
     p.open("pdf")
     p.see('[data-testid="pdf-scroll"]', 35)
     p.click('[data-testid="editor-mode-toggle"]')
     p.see('[data-mode="edit"] [data-testid="pdf-scroll"]', 15)
-    has_redact = p.evaluate(
-        "!!document.querySelector('[data-item=\"redact\"], [data-testid=\"pdf-tool-redact\"], [data-testid=\"pdf-redact-btn\"]')"
-    )
-    if not has_redact:
-        raise SkipCase("V7 PDF redaction is not merged into main yet")
+    has_redact = p.evaluate("!!document.querySelector('[data-testid=\"pdf-tool-redact\"]')")
+    assert has_redact, "V7 PDF redaction is in the build but its edit tool is missing"
 
 
 def v8_pptx_notes(p):
-    """V8 PPTX speaker notes editing check (skipped cleanly while V8 is not yet merged to main)."""
+    """V8 PPTX speaker notes check: skipped only while V8 is not in the build."""
     pptx_kind = REPO / "apps/mobile/src/renderer/editors/readers/pptx/pptxKind.tsx"
     text = pptx_kind.read_text(encoding="utf-8") if pptx_kind.exists() else ""
     if "editable: true" not in text:
-        raise SkipCase("V8 PPTX speaker notes editing is not merged into main yet")
+        raise SkipCase("V8 PPTX speaker notes editing is not in this build")
 
 
 def run_regression(h):

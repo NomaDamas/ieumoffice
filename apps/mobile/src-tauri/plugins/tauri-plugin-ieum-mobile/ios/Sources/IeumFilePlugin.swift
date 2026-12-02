@@ -433,18 +433,37 @@ public final class IeumFilePlugin: Plugin {
             uriToken = encoded
             writable = openInPlace && isWritable
             ephemeral = !openInPlace
-        } else if accessed, !isInsideAppTemp(url), let copied = copyIncomingToCache(url) {
-            uriToken = copied.absoluteString
-            writable = false
-            ephemeral = true
+        } else if accessed, !isInsideAppTemp(url) {
+            // No bookmark: copy the file off the main thread. The app delegate calls this on
+            // the main thread, and a large or not-yet-downloaded file would stall launch.
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self else { return }
+                let reaccessed = url.startAccessingSecurityScopedResource()
+                defer {
+                    if reaccessed { url.stopAccessingSecurityScopedResource() }
+                }
+                let copied = self.copyIncomingToCache(url)
+                self.appendPendingOpen(
+                    uri: copied?.absoluteString ?? url.absoluteString,
+                    name: url.lastPathComponent,
+                    writable: false,
+                    ephemeral: true
+                )
+            }
+            return true
         } else {
             uriToken = url.absoluteString
             writable = false
             ephemeral = true
         }
+        appendPendingOpen(uri: uriToken, name: url.lastPathComponent, writable: writable, ephemeral: ephemeral)
+        return true
+    }
+
+    private func appendPendingOpen(uri: String, name: String, writable: Bool, ephemeral: Bool) {
         let entry: [String: Any] = [
-            "uri": uriToken,
-            "name": url.lastPathComponent,
+            "uri": uri,
+            "name": name,
             "writable": writable,
             "ephemeral": ephemeral
         ]
@@ -452,7 +471,6 @@ public final class IeumFilePlugin: Plugin {
         pendingOpenUrls.append(entry)
         lock.unlock()
         notifyIncomingDocument()
-        return true
     }
 
     /// Fallback entry point invoked from Rust `RunEvent::Opened` when a file URL arrives
@@ -1384,11 +1402,14 @@ public final class IeumFilePlugin: Plugin {
                         relativeTo: nil,
                         bookmarkDataIsStale: &stale
                     )
-                    if stale, let fresh = regenerateBookmark(for: url) {
+                    // Some providers report every resolve as stale. Once this launch already
+                    // refreshed the token for the same file, keep it instead of minting a new
+                    // bookmark (and rewriting every stored document key) on each resolve.
+                    let alreadyRefreshedSamePath = candidate != base64
+                        && cachedLiveUrl(for: candidate)?.standardizedFileURL.path
+                            == url.standardizedFileURL.path
+                    if stale, !alreadyRefreshedSamePath, let fresh = regenerateBookmark(for: url) {
                         rememberRefreshedBookmark(old: base64, new: fresh)
-                        if candidate != base64 {
-                            rememberRefreshedBookmark(old: candidate, new: fresh)
-                        }
                         rememberLiveUrl(url, for: fresh)
                         rememberLiveUrl(url, for: base64)
                         return ResolvedBookmark(url: url, bookmark: fresh, refreshed: fresh != base64)
