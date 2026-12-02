@@ -165,12 +165,12 @@ export function ScanResultSheet({
           <div className="scan-result-more">
             <Button
               variant="ghost"
+              icon={<ScanCameraIcon size={iconPx('s')} />}
               disabled={busy}
               onClick={onScanMore}
               data-testid="scan-result-scan-more"
             >
-              <ScanCameraIcon size={iconPx('s')} />
-              <span>{t('scanAddMore')}</span>
+              {t('scanAddMore')}
             </Button>
           </div>
         )}

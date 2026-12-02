@@ -128,14 +128,22 @@ export function ScanReviewStep({
           <h2 className="mobile-section-title">{t('scanPagesHeading', { n: pages.length })}</h2>
           <div className="scan-pages-add-actions">
             {canScanMore && (
-              <Button variant="secondary" onClick={onScanMore} data-testid="scan-add-more">
-                <ScanCameraIcon size={iconPx('s')} />
-                <span>{t('scanAddMore')}</span>
+              <Button
+                variant="secondary"
+                icon={<ScanCameraIcon size={iconPx('s')} />}
+                onClick={onScanMore}
+                data-testid="scan-add-more"
+              >
+                {t('scanAddMore')}
               </Button>
             )}
-            <Button variant="ghost" onClick={onImportPhotos} data-testid="scan-add-photos">
-              <ScanPhotoIcon size={iconPx('s')} />
-              <span>{t('scanAddPhotos')}</span>
+            <Button
+              variant="ghost"
+              icon={<ScanPhotoIcon size={iconPx('s')} />}
+              onClick={onImportPhotos}
+              data-testid="scan-add-photos"
+            >
+              {t('scanAddPhotos')}
             </Button>
           </div>
         </div>

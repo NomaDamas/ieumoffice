@@ -165,6 +165,15 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const copyHost = host as HostWithCopy
 
   const mountedRef = useRef(true)
+  const hostRef = useRef(host)
+  hostRef.current = host
+  const envRef = useRef(env)
+  envRef.current = env
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const tRef = useRef(t)
+  tRef.current = t
+
   const sessionIdRef = useRef<string | null>(null)
   const nextPageKeyRef = useRef(1)
   const abortRef = useRef<AbortController | null>(null)
@@ -202,9 +211,10 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
     const sid = sessionIdRef.current
     sessionIdRef.current = null
     if (!sid) return
-    const discard = env.discardSession ?? ((h, id) => discardScanSession(h.client, id))
-    void discard(host, sid).catch(() => undefined)
-  }, [env.discardSession, host])
+    const curHost = hostRef.current
+    const discard = envRef.current.discardSession ?? ((h, id) => discardScanSession(h.client, id))
+    void discard(curHost, sid).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
@@ -218,8 +228,8 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   const closeCleanly = useCallback(() => {
     abortRef.current?.abort()
     cleanupSession()
-    onClose()
-  }, [cleanupSession, onClose])
+    onCloseRef.current()
+  }, [cleanupSession])
 
   const pagesRef = useRef(pages)
   pagesRef.current = pages
@@ -232,14 +242,17 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
         return
       }
       setPhase('scanning')
-      const launch = env.launchScanner ?? ((h, opts) => launchDocumentScanner(h.client, opts))
+      const curHost = hostRef.current
+      const launch =
+        envRef.current.launchScanner ?? ((h, opts) => launchDocumentScanner(h.client, opts))
       try {
-        const res = await launch(host, {
+        const res = await launch(curHost, {
           ...(append && sessionIdRef.current ? { sessionId: sessionIdRef.current } : {}),
         })
         if (!mountedRef.current) {
-          const discard = env.discardSession ?? ((h, id) => discardScanSession(h.client, id))
-          void discard(host, res.sessionId).catch(() => undefined)
+          const discard =
+            envRef.current.discardSession ?? ((h, id) => discardScanSession(h.client, id))
+          void discard(hostRef.current, res.sessionId).catch(() => undefined)
           return
         }
         sessionIdRef.current = res.sessionId
@@ -284,20 +297,20 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
           setPhase(pagesRef.current.length > 0 ? 'review' : 'unavailable')
           return
         }
-        host.showToast({ message: t('scanErrFailed'), tone: 'error' })
+        hostRef.current.showToast({ message: tRef.current('scanErrFailed'), tone: 'error' })
         if (pagesRef.current.length === 0) closeCleanly()
         else setPhase('review')
       }
     },
-    [closeCleanly, env.discardSession, env.launchScanner, host, t],
+    [closeCleanly],
   )
 
-  // Initial capability check on mount unless a preview/test supplied an initial phase.
+  // Initial capability check runs once per mount unless a preview/test supplied an initial phase.
   useEffect(() => {
-    if (env.initialPhase) return
+    if (envRef.current.initialPhase) return
     let cancelled = false
-    const check = env.checkCapability ?? ((h) => checkScanCapability(h.client))
-    void check(host)
+    const check = envRef.current.checkCapability ?? ((h) => checkScanCapability(h.client))
+    void check(hostRef.current)
       .then((cap) => {
         if (cancelled || !mountedRef.current) return
         setCapability(cap)
@@ -322,7 +335,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
     return () => {
       cancelled = true
     }
-  }, [env.checkCapability, env.initialPhase, host, startNativeScan])
+  }, [startNativeScan])
 
   const ocrAllowed = Boolean(capability?.ocrSupported) && !mlKitBypassed
   const canScanMore = Boolean(capability?.scannerSupported) && !mlKitBypassed

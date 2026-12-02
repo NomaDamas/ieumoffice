@@ -432,4 +432,50 @@ describe('V2 ScanFlow UI and flows', () => {
     expect(byTestId('scan-unavailable-view')?.getAttribute('data-reason')).toBe('offlineScanner')
     expect(byTestId('scan-fallback-retry')).not.toBeNull()
   })
+
+  it('does not relaunch scanner or discard session when parent re-renders with fresh host/onClose', async () => {
+    const { host } = makeFakeHost()
+    const checkCapability = vi.fn(async () => IOS16_CAP)
+    const launchScanner = vi.fn(async () => ({
+      sessionId: 'sess-stable',
+      pages: [{ pageId: 'page-001.jpg', width: 1000, height: 1400, thumbBase64: '' }],
+    }))
+    const discardSession = vi.fn(async () => ({ ok: true }))
+    const env: ScanEnv = { checkCapability, launchScanner, discardSession }
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    roots.push({ root, container })
+
+    act(() => {
+      root.render(
+        <MobileLocaleProvider lang="ko">
+          <ScanEnvProvider value={env}>
+            <ScanFlowScreen host={{ ...host }} onClose={() => undefined} />
+          </ScanEnvProvider>
+        </MobileLocaleProvider>,
+      )
+    })
+    await flush()
+    expect(checkCapability).toHaveBeenCalledTimes(1)
+    expect(launchScanner).toHaveBeenCalledTimes(1)
+    expect(byTestId('scan-review-step')).not.toBeNull()
+
+    // Re-render with fresh host and onClose identities (as ToolsTab / HomeScreen do on state updates).
+    act(() => {
+      root.render(
+        <MobileLocaleProvider lang="ko">
+          <ScanEnvProvider value={env}>
+            <ScanFlowScreen host={{ ...host }} onClose={() => undefined} />
+          </ScanEnvProvider>
+        </MobileLocaleProvider>,
+      )
+    })
+    await flush()
+    expect(checkCapability).toHaveBeenCalledTimes(1)
+    expect(launchScanner).toHaveBeenCalledTimes(1)
+    expect(discardSession).not.toHaveBeenCalled()
+    expect(byTestId('scan-review-step')).not.toBeNull()
+  })
 })
