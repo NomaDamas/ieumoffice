@@ -82,6 +82,7 @@
 - **1판에 없는 것**: 칸 길게 누르기 메뉴를 우리 시트로 바꾸기(지금은 Univer 시트, 편집 모드에서만), 차트·피벗·조건부 서식·그림·도형 편집, 시트 복제, 테두리 색 고르기, 사용자 정렬 창, 칸 넣기 창, 행 높이·열 너비 창(머리글 메뉴의 크기 입력과 자동 맞춤은 있음), 큰 시트 필터(PC `large-filter`), PC의 파일·병합·검색·그림 AI 스킬과 사용자 스킬, 약 14MB 넘는 파일의 저장·공유(T6 부품이 바뀌면 갈아탐), iPhone 실행 확인.
 
 - **엑셀 값 필터**: 열 머리글의 조건 창까지 등록하는 Univer 필터 UI 플러그인을 모바일 격자에 쓴다. `config/tracks/sheetsFilterPanel.ts`는 모바일 빌드의 값 목록에만 적용한다. 검색칸의 자동 초점을 끄고 가상 목록 행과 터치 영역을 48px로 맞춘다. `grid/formulaBarSync.ts`는 정렬·필터 뒤 수식 입력줄이 현재 선택의 값을 다시 읽게 한다. 조건과 숨은 행은 기존 XLSX 저장 흐름을 따른다. `tests/sheets-grid-filter.test.ts`·`sheets-filter-panel-build.test.ts`·`sheets-formula-bar-sync.test.ts`·`sheets-save-real-engine.test.ts`가 지킨다.
+- **유효성 검사 막기**: Univer의 모바일 유효성 검사 화면 플러그인에는 PC의 막기 단계(`DataValidationRejectInputController`)가 없어, 파일의 "막기" 규칙이 휴대폰에서는 아무것도 막지 않았다. `grid/mobileGrid.ts`가 PC의 `installDataValidationEntry`를 `onReject`와 함께 설치해, 규칙이 막는 입력을 되돌리고 규칙의 오류 문구를 알림(`onNotice`)으로 띄운다. 판정과 기본값 채우기는 PC와 같다(`apps/sheets/AGENTS.md`). 규칙을 어긴 칸의 빨간 모서리는 Excel처럼 그리지 않는다(`excelCompat.ts`의 `installInvalidDataMarkerSuppression`). `tests/sheets-data-validation-entry.test.ts`가 지킨다.
 
 ### T2 PDF (1판)
 
