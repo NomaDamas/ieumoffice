@@ -9,7 +9,7 @@ import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { EditSnapshot } from '../../../../../../pdf/src/renderer/edit-state'
 import type { Op, OpContext, PlanResult } from '../../../../../../pdf/src/renderer/edit-ops'
-import type { StaticFormFillRecord } from '../../../../../../pdf/src/shared/ipc'
+import type { RedactionInput, StaticFormFillRecord } from '../../../../../../pdf/src/shared/ipc'
 import type { ToastRequest } from '../../../components/Toast'
 import type { MobileStringKey } from '../../../i18n/strings'
 import type { EditorQuickActionItem } from '../../../shell/EditorShell'
@@ -17,7 +17,7 @@ import type { PdfEngine } from '../engine'
 import type { PageGeom, PdfOpenedDocument, PdfPageOverlayContext, PdfViewerHandle } from '../view'
 import type { PdfSelectionAction } from '../view/textSelectionModel'
 
-export type { EditSnapshot, Op, OpContext, PlanResult, StaticFormFillRecord }
+export type { EditSnapshot, Op, OpContext, PlanResult, RedactionInput, StaticFormFillRecord }
 
 /** The feature slots, one folder each under editors/pdf/features/. */
 export type PdfFeatureId = 'annot' | 'draw' | 'sign' | 'form' | 'text' | 'pages' | 'link'
@@ -72,6 +72,29 @@ export interface PdfDispatchOptions {
   readonly coalesceKey?: string
 }
 
+/** Stage of a permanent redaction run, shown in the progress sheet. */
+export type PdfRedactionStage = 'checking' | 'applying' | 'saving'
+
+/** Classified failure reason when permanent redaction did not complete. */
+export type PdfRedactionFailureReason =
+  | 'save-first'
+  | 'invalid-regions'
+  | 'cancelled'
+  | 'form-field'
+  | 'shared-image'
+  | 'form-xobject'
+  | 'oom'
+  | 'failed'
+
+export interface PdfRedactionApplyOptions {
+  readonly onStage?: (stage: PdfRedactionStage) => void
+  readonly signal?: AbortSignal
+}
+
+export type PdfRedactionApplyResult =
+  | { readonly ok: true; readonly savedAsNew: boolean; readonly session: MobileDocSession }
+  | { readonly ok: false; readonly reason: PdfRedactionFailureReason; readonly message?: string }
+
 /** What the frame lends every feature, also outside rendering (async work). */
 export interface PdfEditServices {
   /** The PC op registry write path: validated as a batch, one undo step, marks the document unsaved. */
@@ -102,6 +125,18 @@ export interface PdfEditServices {
   registerDraft(flush: () => Promise<void>): () => void
   /** An id in the PC format for additive ops. */
   newId(): string
+  /** Whether any ordinary edit, draft, or restored recovery copy is still unsaved. */
+  hasPendingEdits(): boolean
+  /** Whether the currently open session is already a writable redacted copy from this session. */
+  isRedactedCopy(): boolean
+  /** Reports how many unapplied redaction marks exist (guards AI and structural page ops). */
+  setPendingRedactions(count: number): void
+  hasPendingRedactions(): boolean
+  /** Applies permanent redactions via the PC engine, disposes the worker before saving, and reloads. */
+  applyRedactions(
+    regions: readonly RedactionInput[],
+    options?: PdfRedactionApplyOptions,
+  ): Promise<PdfRedactionApplyResult>
   showToast(input: ToastRequest | string): void
   translate(key: MobileStringKey, params?: Params): string
 }

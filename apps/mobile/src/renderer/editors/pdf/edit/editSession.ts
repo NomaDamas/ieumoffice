@@ -22,13 +22,23 @@ import { sharePdfOriginal } from '../view/startPdfDocument'
 import { createPdfEditStore, newEditId, type PdfEditStore } from './editStore'
 import { pickPdfFile } from './pickPdfFile'
 import { createRecoveryGate } from './recoveryGate'
-import { assertAnnotationChoice, buildSavePdfRequest, pdfFileName } from './saveRequest'
+import {
+  assertAnnotationChoice,
+  buildRedactionSaveRequest,
+  buildSavePdfRequest,
+  pdfFileName,
+  redactedPdfFileName,
+} from './saveRequest'
 import type {
+  Op,
   PdfAnnotationChoice,
   PdfEditServices,
   PdfOpContextProvider,
+  PdfRedactionApplyOptions,
+  PdfRedactionApplyResult,
   PdfRequestExtras,
   PdfSignatureHandler,
+  RedactionInput,
 } from './types'
 
 /** Asks how a Save As copy handles annotations; null when the person cancelled. */
@@ -55,6 +65,8 @@ export interface PdfEditSession {
   subscribeModel(listener: () => void): () => void
   getSession(): MobileDocSession
   isSaving(): boolean
+  hasPendingRedactions(): boolean
+  isRedactedCopy(): boolean
   /** The mounted Workspace asks with the Save As sheet; without one a copy keeps annotations. */
   setAnnotationPrompt(prompt: PdfAnnotationPrompt | null): void
   save(doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean>
@@ -72,6 +84,44 @@ export function bytesToBase64(bytes: Uint8Array): string {
 }
 
 const VERIFY_FAILED = /save-verify-failed pages=([\d,]+)/
+const MAX_REDACTION_REGIONS = 500
+const MAX_FLOAT32 = 3.402823466e38
+const STRUCTURAL_OPS = new Set<Op['op']>(['rotatePages', 'deletePage', 'setPageOrder', 'insertBlankPage'])
+
+function regionsValidForPageCount(
+  regions: readonly RedactionInput[],
+  pageCount: number,
+): boolean {
+  if (regions.length === 0 || regions.length > MAX_REDACTION_REGIONS) return false
+  for (const region of regions) {
+    if (!Number.isInteger(region.pageIndex) || region.pageIndex < 0 || region.pageIndex >= pageCount) {
+      return false
+    }
+    const r = region.rect
+    if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite)) return false
+    if (r.some((n) => Math.abs(n) > MAX_FLOAT32)) return false
+    if (r[0] === r[2] || r[1] === r[3]) return false
+  }
+  return true
+}
+
+function classifyRedactionError(err: unknown): Extract<PdfRedactionApplyResult, { ok: false }> {
+  const message = err instanceof Error ? err.message : String(err)
+  const lower = message.toLowerCase()
+  if (lower.includes('form field')) return { ok: false, reason: 'form-field', message }
+  if (lower.includes('shared image')) return { ok: false, reason: 'shared-image', message }
+  if (lower.includes('image form xobject')) return { ok: false, reason: 'form-xobject', message }
+  if (
+    err instanceof RangeError ||
+    lower.includes('out of memory') ||
+    lower.includes('oom') ||
+    lower.includes('allocation failed') ||
+    lower.includes('pdf engine worker failed')
+  ) {
+    return { ok: false, reason: 'oom', message }
+  }
+  return { ok: false, reason: 'failed', message }
+}
 
 export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSession {
   const { host, unlockProbe } = options
@@ -82,6 +132,8 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
   let saving: Promise<boolean> | null = null
   let annotationPrompt: PdfAnnotationPrompt | null = null
   let signatureHandler: PdfSignatureHandler | null = null
+  let pendingRedactions = 0
+  let redactionCopySessionId: string | null = null
   const contextProviders = new Set<PdfOpContextProvider>()
   const modelListeners = new Set<() => void>()
   const gate = createRecoveryGate({ now: options.now })
@@ -130,14 +182,19 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
   const t = (key: MobileStringKey, params?: Params) => host.translate(key, params)
   const toastError = (message: string) => host.showToast({ message, tone: 'error' })
 
-  const replaceModel = (next: PdfOpenedDocument) => {
+  const replaceModel = (
+    next: PdfOpenedDocument,
+    replaceOptions?: { readonly previousAlreadyDestroyed?: boolean },
+  ) => {
     const previous = model
     if (previous === next) return
     model = next
     for (const listener of [...modelListeners]) listener()
     options.onModelReplaced?.(next, previous)
-    // after the Workspace re-rendered with the new document
-    setTimeout(() => void previous.destroy().catch(() => {}), 0)
+    if (!replaceOptions?.previousAlreadyDestroyed) {
+      // after the Workspace re-rendered with the new document
+      setTimeout(() => void previous.destroy().catch(() => {}), 0)
+    }
   }
 
   const openFromBytes = (
@@ -315,8 +372,168 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     isUntitled: model.isUntitled,
   })
 
+  const isRedactedCopy = () =>
+    redactionCopySessionId !== null &&
+    docSession.sessionId === redactionCopySessionId &&
+    docSession.writable &&
+    !docSession.ephemeral &&
+    !model.isUntitled
+
+  const applyRedactions = async (
+    regions: readonly RedactionInput[],
+    applyOptions?: PdfRedactionApplyOptions,
+  ): Promise<PdfRedactionApplyResult> => {
+    const signal = applyOptions?.signal
+    if (signal?.aborted) return { ok: false, reason: 'cancelled' }
+    if (unsaved()) return { ok: false, reason: 'save-first' }
+    while (saving) await saving.catch(() => false)
+    if (signal?.aborted) return { ok: false, reason: 'cancelled' }
+    if (unsaved()) return { ok: false, reason: 'save-first' }
+
+    const current = model
+    if (!regionsValidForPageCount(regions, current.pages.length)) {
+      return { ok: false, reason: 'invalid-regions' }
+    }
+
+    const eng = engine()
+    let aborted = false
+    const onAbort = () => {
+      aborted = true
+      eng.dispose()
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+
+    store.setLocked(true)
+    try {
+      applyOptions?.onStage?.('checking')
+      // Release cached text index before PDFium WASM allocates heap memory.
+      current.searchIndex.clear()
+
+      applyOptions?.onStage?.('applying')
+      const request = buildRedactionSaveRequest(regions, current, extras)
+      let bytes: Uint8Array
+      try {
+        const result = await eng.saveBytes(current.originalBytes, request)
+        bytes = result.bytes
+      } catch (err) {
+        if (aborted || signal?.aborted) return { ok: false, reason: 'cancelled' }
+        return classifyRedactionError(err)
+      } finally {
+        // Release the PDFium WASM worker before base64 IPC encoding to split memory peaks (Q3).
+        eng.dispose()
+      }
+
+      if (aborted || signal?.aborted) return { ok: false, reason: 'cancelled' }
+
+      applyOptions?.onStage?.('saving')
+      const previousDocKey = docSession.docKey
+      const inPlace = isRedactedCopy()
+      const bytesBase64 = bytesToBase64(bytes)
+      let nextSession: MobileDocSession
+      let savedAsNew = false
+
+      if (inPlace) {
+        try {
+          await host.client.saveFileBytes(docSession.sessionId, bytesBase64)
+          nextSession = docSession
+        } catch (err) {
+          if (isMobileCommandError(err) && err.code === 'READ_ONLY_URI') {
+            try {
+              nextSession = await host.client.saveAsFileBytes({
+                sessionId: docSession.sessionId,
+                suggestedName: redactedPdfFileName(docSession.name),
+                format: 'pdf',
+                bytesBase64,
+              })
+              savedAsNew = true
+              docSession = nextSession
+              redactionCopySessionId = nextSession.sessionId
+              host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
+            } catch (saveAsErr) {
+              if (isMobileCommandError(saveAsErr) && saveAsErr.code === 'USER_CANCELLED') {
+                return { ok: false, reason: 'cancelled' }
+              }
+              return {
+                ok: false,
+                reason: 'failed',
+                message: saveAsErr instanceof Error ? saveAsErr.message : String(saveAsErr),
+              }
+            }
+          } else {
+            return {
+              ok: false,
+              reason: 'failed',
+              message: err instanceof Error ? err.message : String(err),
+            }
+          }
+        }
+      } else {
+        try {
+          nextSession = await host.client.saveAsFileBytes({
+            sessionId: docSession.sessionId,
+            suggestedName: redactedPdfFileName(docSession.name),
+            format: 'pdf',
+            bytesBase64,
+          })
+          savedAsNew = true
+          docSession = nextSession
+          redactionCopySessionId = nextSession.sessionId
+          host.updateSession({ session: nextSession, dirty: false, isUntitled: false })
+        } catch (err) {
+          if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') {
+            return { ok: false, reason: 'cancelled' }
+          }
+          return {
+            ok: false,
+            reason: 'failed',
+            message: err instanceof Error ? err.message : String(err),
+          }
+        }
+      }
+
+      // Discard recovery copy for the pre-redaction document so restoring never undoes redaction.
+      await host.client.recoveryDiscard(previousDocKey).catch(() => {})
+      if (nextSession.docKey !== previousDocKey) {
+        await host.client.recoveryDiscard(nextSession.docKey).catch(() => {})
+      }
+
+      // Destroy previous PDF.js document before reopening so two instances do not overlap in memory.
+      current.searchIndex.clear()
+      await current.destroy().catch(() => {})
+      try {
+        const nextModel = await openFromBytes(bytes, nextSession, false, current)
+        replaceModel(nextModel, { previousAlreadyDestroyed: true })
+      } catch {
+        toastError(t('pdfEditReloadFailed'))
+      }
+      store.reset()
+      gate.invalidate()
+      pendingRedactions = 0
+      host.markDirty(false)
+      await host.refreshHome().catch(() => {})
+      return { ok: true, savedAsNew, session: nextSession }
+    } finally {
+      signal?.removeEventListener('abort', onAbort)
+      store.setLocked(false)
+    }
+  }
+
   const services: PdfEditServices = {
-    dispatch: (ops, dispatchOptions) => store.dispatch(ops, dispatchOptions),
+    dispatch: (ops, dispatchOptions) => {
+      if (pendingRedactions > 0 && ops.some((op) => STRUCTURAL_OPS.has(op.op))) {
+        const failures = ops
+          .map((op, index) => ({ index, op }))
+          .filter(({ op }) => STRUCTURAL_OPS.has(op.op))
+          .map(({ index, op }) => ({
+            index,
+            op,
+            error: 'structural page operations are blocked while redactions are pending',
+          }))
+        toastError(t('pdfEditSaveFailed'))
+        return { ops: [], records: [], failures, touched: new Set() }
+      }
+      return store.dispatch(ops, dispatchOptions)
+    },
     getEdits: () => store.getSnapshot(),
     getModel: () => model,
     getSession: () => docSession,
@@ -370,6 +587,13 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       }
     },
     newId: newEditId,
+    hasPendingEdits: () => unsaved(),
+    isRedactedCopy,
+    setPendingRedactions(count) {
+      pendingRedactions = Math.max(0, Math.floor(count))
+    },
+    hasPendingRedactions: () => pendingRedactions > 0,
+    applyRedactions,
     showToast: (input) => host.showToast(input),
     translate: (key, params) => host.translate(key, params),
   }
@@ -384,6 +608,8 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
     },
     getSession: () => docSession,
     isSaving: () => saving !== null,
+    hasPendingRedactions: () => pendingRedactions > 0,
+    isRedactedCopy,
     setAnnotationPrompt(prompt) {
       annotationPrompt = prompt
     },
