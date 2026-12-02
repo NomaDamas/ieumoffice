@@ -57,7 +57,21 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
       const rect = topicEl.getBoundingClientRect()
       if (box.width <= 0 || box.height <= 0 || (rect.width === 0 && rect.height === 0)) {
         // In jsdom or unmeasured frames, fall back to a centered bottom-above-bar anchor.
-        setPos({ left: EDGE_PAD_PX, top: EDGE_PAD_PX })
+        setPos((prev) =>
+          prev?.left === EDGE_PAD_PX && prev?.top === EDGE_PAD_PX
+            ? prev
+            : { left: EDGE_PAD_PX, top: EDGE_PAD_PX },
+        )
+        return
+      }
+      // Hide the pill when the selected topic has been panned or zoomed completely off-screen.
+      if (
+        rect.right <= box.left ||
+        rect.left >= box.right ||
+        rect.bottom <= box.top ||
+        rect.top >= box.bottom
+      ) {
+        setPos((prev) => (prev === null ? prev : null))
         return
       }
       const centerX = rect.left - box.left + rect.width / 2
@@ -68,12 +82,35 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
       const top = fitsBelow
         ? belowTop
         : Math.max(EDGE_PAD_PX, rect.top - box.top - PILL_EST_HEIGHT - GAP_PX)
-      setPos({ left, top })
+      setPos((prev) => (prev?.left === left && prev?.top === top ? prev : { left, top }))
     }
     measure()
-    const onResize = () => measure()
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    const mind = controller.mind
+    const bus = mind.bus
+    const mapEl = mind.map
+    const containerEl = mind.container
+    bus?.addListener('move', measure)
+    bus?.addListener('scale', measure)
+    bus?.addListener('linkDiv', measure)
+    bus?.addListener('expandNode', measure)
+    mapEl?.addEventListener('transitionend', measure)
+    containerEl?.addEventListener('scroll', measure, { passive: true })
+    window.addEventListener('resize', measure)
+    let observer: MutationObserver | null = null
+    if (typeof MutationObserver !== 'undefined' && mapEl) {
+      observer = new MutationObserver(measure)
+      observer.observe(mapEl, { attributes: true, attributeFilter: ['style'] })
+    }
+    return () => {
+      bus?.removeListener('move', measure)
+      bus?.removeListener('scale', measure)
+      bus?.removeListener('linkDiv', measure)
+      bus?.removeListener('expandNode', measure)
+      mapEl?.removeEventListener('transitionend', measure)
+      containerEl?.removeEventListener('scroll', measure)
+      window.removeEventListener('resize', measure)
+      observer?.disconnect()
+    }
   }, [visible, controller, topicId, containerRef, version])
 
   if (!visible || !controller || !topic || !pos) return null

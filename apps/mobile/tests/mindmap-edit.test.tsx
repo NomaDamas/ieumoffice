@@ -15,6 +15,8 @@ import { BackStackProvider } from '../src/renderer/shell/backStack'
 import { DocumentSession } from '../../mindmap/src/renderer/document/session'
 import { MindmapDocumentController } from '../src/renderer/editors/mindmap/document'
 import { MindmapWorkspace } from '../src/renderer/editors/mindmap/MindmapWorkspace'
+import { attachPictureToTopic } from '../src/renderer/editors/mindmap/TopicFieldSheets'
+import * as pickPicture from '../src/renderer/editors/pickPicture'
 import type { EditorFrameProps, EditorHost } from '../src/renderer/editors/editorKind'
 
 const roots: Array<{ unmount(): void; el: HTMLElement }> = []
@@ -280,5 +282,156 @@ describe('V1 mindmap M2 touch editing, format, theme/layout, fields, and sheets'
     await click(el.querySelector('[data-testid="mindmap-bar-format"]'))
     expect(el.querySelector('[data-testid="mindmap-format-panel"]')).not.toBeNull()
     expect(el.querySelector('[data-testid="mindmap-format-sheet"]')).toBeNull()
+  })
+
+  it('hides Theme & Layout in view mode more menu and closes ThemeLayoutSheet when exiting edit mode', async () => {
+    const { el } = await renderWorkspace('view')
+    await click(el.querySelector('[data-testid="editor-more-btn"]'))
+    const buttonsInView = [...el.querySelectorAll('button')].map((b) => b.textContent ?? '')
+    expect(buttonsInView.some((text) => text.includes('테마·배치'))).toBe(false)
+    expect(el.querySelector('[data-testid="mindmap-theme-sheet"]')).toBeNull()
+
+    // Close more sheet, enter edit mode, verify Theme & Layout appears in more menu and opens sheet.
+    await click(el.querySelector('[aria-label="취소"]'))
+    await click(el.querySelector('[data-testid="editor-mode-toggle"]'))
+    await click(
+      el.querySelector('[data-testid="editor-bar-theme"], [data-testid="mindmap-bar-theme"]'),
+    )
+    expect(el.querySelector('[data-testid="mindmap-theme-sheet"]')).not.toBeNull()
+
+    // Leaving edit mode closes ThemeLayoutSheet too.
+    await click(el.querySelector('[data-testid="editor-mode-toggle"]'))
+    expect(el.querySelector('[data-testid="mindmap-theme-sheet"]')).toBeNull()
+  })
+
+  it('ignores Enter during IME composition in sheet rename input', async () => {
+    const { el, doc } = await renderWorkspace('edit')
+    await click(el.querySelector('[data-testid="mindmap-sheet-tab-0"]'))
+    const nameInput = el.querySelector<HTMLInputElement>(
+      '[data-testid="mindmap-sheet-name-input"]',
+    )!
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(nameInput, '한글시트')
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    // Enter while composing must NOT submit or close the sheet.
+    act(() => {
+      nameInput.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+      nameInput.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
+      )
+    })
+    expect(doc.session.tabs()[0]?.title).toBe('시트 1')
+    expect(el.querySelector('[data-testid="mindmap-sheet-manage-sheet"]')).not.toBeNull()
+
+    // After composition ends, Enter submits the rename.
+    act(() => {
+      nameInput.dispatchEvent(new Event('compositionend', { bubbles: true }))
+      nameInput.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', isComposing: false, bubbles: true }),
+      )
+    })
+    expect(doc.session.tabs()[0]?.title).toBe('한글시트')
+  })
+
+  it('attaches pictures via PC setTopicPicture and leaves no orphan resources when topic is missing', async () => {
+    const { doc, host } = await renderWorkspace('edit')
+    const controller = doc.getActiveController()!
+    const pngBytes = Uint8Array.from(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    )
+    const file = new File([pngBytes], 'dot.png', { type: 'image/png' })
+    const spy = vi.spyOn(pickPicture, 'pickImageFile').mockResolvedValue(file)
+    try {
+      const entriesBefore = [...doc.session.document.entryNames]
+      // Missing topic id: must fail cleanly with zero orphan resources added.
+      let missingOk = true
+      await act(async () => {
+        missingOk = await attachPictureToTopic(doc, controller, 'non-existent-topic')
+      })
+      expect(missingOk).toBe(false)
+      expect(doc.session.document.entryNames).toEqual(entriesBefore)
+      expect(host.showToast).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error' }))
+
+      // Existing topic: attaches picture and adds exactly one resource entry.
+      let ok = false
+      await act(async () => {
+        ok = await attachPictureToTopic(doc, controller, 't-1')
+      })
+      expect(ok).toBe(true)
+      expect(controller.topic('t-1')?.hasPicture).toBe(true)
+      expect(
+        doc.session.document.entryNames.filter((n) => n.startsWith('resources/')),
+      ).toHaveLength(1)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('repositions QuickAddBar on map pan/zoom and hides it when the selected topic moves off-screen', async () => {
+    const { el, doc } = await renderWorkspace('edit')
+    const controller = doc.getActiveController()!
+    const canvasCol = el.querySelector<HTMLElement>('.mindmap-canvas-column')!
+    const t1 = controller.mind.findEle('t-1')
+
+    let topicRect = {
+      left: 100,
+      top: 200,
+      right: 180,
+      bottom: 240,
+      width: 80,
+      height: 40,
+      x: 100,
+      y: 200,
+      toJSON: () => ({}),
+    }
+    vi.spyOn(canvasCol, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 390,
+      bottom: 700,
+      width: 390,
+      height: 700,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    })
+    vi.spyOn(t1, 'getBoundingClientRect').mockImplementation(() => topicRect)
+
+    act(() => {
+      controller.mind.selectNode(t1)
+      doc.notifyMapState()
+    })
+    const pill1 = el.querySelector<HTMLElement>('[data-testid="mindmap-quick-add"]')
+    expect(pill1).not.toBeNull()
+    const initialTop = pill1!.style.top
+
+    // Panning the map updates the pill coordinates.
+    topicRect = { ...topicRect, top: 320, bottom: 360, y: 320 }
+    act(() => {
+      controller.mind.bus.fire('move', { dx: 0, dy: 120 })
+    })
+    const pill2 = el.querySelector<HTMLElement>('[data-testid="mindmap-quick-add"]')
+    expect(pill2).not.toBeNull()
+    expect(pill2!.style.top).not.toBe(initialTop)
+
+    // Panning the topic completely off-screen hides the QuickAddBar.
+    topicRect = { ...topicRect, left: -200, right: -120, x: -200 }
+    act(() => {
+      controller.mind.bus.fire('move', { dx: -300, dy: 0 })
+    })
+    expect(el.querySelector('[data-testid="mindmap-quick-add"]')).toBeNull()
+
+    // Zooming back into view restores the QuickAddBar.
+    topicRect = { ...topicRect, left: 100, right: 180, top: 200, bottom: 240, x: 100, y: 200 }
+    act(() => {
+      controller.mind.bus.fire('scale', 1)
+    })
+    expect(el.querySelector('[data-testid="mindmap-quick-add"]')).not.toBeNull()
   })
 })

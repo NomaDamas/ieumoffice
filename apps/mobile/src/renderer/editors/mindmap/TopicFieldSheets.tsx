@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { setTopicPicture, type MapAiHost } from '../../../../../mindmap/src/renderer/ai/map-tools'
 import {
   linkFromInput,
   linkInputKind,
@@ -40,9 +41,31 @@ async function redrawFileAsPng(file: File): Promise<Uint8Array | null> {
   }
 }
 
+function mapAiHostFor(doc: MindmapDocumentController, controller: MapController): MapAiHost {
+  const sheetKey =
+    doc.session.tabs().find((tab) => doc.getController(tab.key) === controller)?.key ??
+    doc.getState().activeSheetKey
+  return {
+    session: () => doc.session,
+    activeSheetKey: () => sheetKey,
+    controllerOf: (key) => (key === sheetKey ? controller : doc.getController(key)),
+    showSheet: (key) => doc.setActiveSheet(key),
+    flush: () => {
+      controller.commitEdit()
+      controller.flush()
+    },
+    isUntitled: () => false,
+    newSheetNames: (position) => ({
+      title: doc.host.translate('mindmapSheetDefaultName', { n: position }),
+      rootTitle: doc.host.translate('mindmapCentralTopic'),
+    }),
+  }
+}
+
 /**
  * Picks a photo from the system picker, enforces the 10MB xmind limit, converts non-PNG/JPG/GIF
- * images to PNG, stores into `resources/`, and attaches it to `topicId` in one undoable step.
+ * images to PNG, and attaches it via PC `setTopicPicture` (flush + attachment verification +
+ * rollback on refusal so no orphan `resources/` entries remain).
  */
 export async function attachPictureToTopic(
   doc: MindmapDocumentController,
@@ -79,27 +102,19 @@ export async function attachPictureToTopic(
     ext = 'png'
   }
 
-  const entryName = doc.session.addPicture(bytes, ext)
   try {
-    controller.commitEdit()
-    controller.edit((root) => {
-      const target = controller.mind.getObjById(topicId, root) as {
-        metadata?: Record<string, unknown>
-      } | null
-      if (!target) return
-      target.metadata = {
-        ...(target.metadata ?? {}),
-        image: {
-          src: `xap:${entryName}`,
-          entryName,
-          width: null,
-          height: null,
-        },
-      }
-    })
+    const result = await setTopicPicture(
+      mapAiHostFor(doc, controller),
+      { topicId },
+      { picture: { bytes, ext } },
+      null,
+    )
+    if (result.isError) {
+      doc.host.showToast({ message: doc.host.translate('mindmapPictureFailed'), tone: 'error' })
+      return false
+    }
     return true
   } catch {
-    doc.session.removePicture(entryName)
     doc.host.showToast({ message: doc.host.translate('mindmapPictureFailed'), tone: 'error' })
     return false
   }

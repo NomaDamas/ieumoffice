@@ -161,13 +161,13 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
   useEffect(() => {
     if (!isEdit) {
       setInsertOpen(false)
-      setPanel((prev) => (prev === 'format' ? 'none' : prev))
+      setPanel('none')
     }
   }, [isEdit])
 
   // Back stack: cancel format painter, then close docked tablet panel.
   useBackLayer(painterActive, () => activeController?.endFormatPainter())
-  useBackLayer(dockedPanel && panel !== 'none', () => setPanel('none'))
+  useBackLayer(dockedPanel && isEdit && panel !== 'none', () => setPanel('none'))
 
   // Surface opening notices (preserved hidden elements or unknown theme) and re-translate on lang change.
   const openNoticeText = useMemo(() => {
@@ -459,13 +459,17 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
   ]
 
   const moreItems: EditorQuickActionItem[] = [
-    {
-      id: 'mindmap-theme-layout',
-      label: t('mindmapThemeLayout'),
-      icon: <IconMindmapTheme size={iconPx('m')} />,
-      section: 'document',
-      onPress: () => setPanel('theme'),
-    },
+    ...(isEdit
+      ? [
+          {
+            id: 'mindmap-theme-layout',
+            label: t('mindmapThemeLayout'),
+            icon: <IconMindmapTheme size={iconPx('m')} />,
+            section: 'document' as const,
+            onPress: () => setPanel('theme'),
+          },
+        ]
+      : []),
     {
       id: 'mindmap-fold-all',
       label: t('mindmapFoldAll'),
@@ -627,7 +631,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
             />
           )}
 
-          {dockedPanel && panel === 'theme' && (
+          {dockedPanel && isEdit && panel === 'theme' && (
             <ThemeLayoutSheet
               open
               docked
@@ -663,7 +667,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
 
       {!dockedPanel && (
         <ThemeLayoutSheet
-          open={panel === 'theme'}
+          open={isEdit && panel === 'theme'}
           docked={false}
           controller={activeController}
           version={state.version}

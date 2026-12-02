@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { IconPlus } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
 import { Button, IconButton, StickyActions, iconPx } from '../../ds'
@@ -32,16 +32,19 @@ export function MindmapSheetSwitcher({
   const [manageTab, setManageTab] = useState<SheetTab | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const composingRef = useRef(false)
 
   if (!editable && tabs.length < 2) return null
 
   const openManage = (tab: SheetTab) => {
+    composingRef.current = false
     setManageTab(tab)
     setDraftTitle(tab.title)
     setConfirmDelete(false)
   }
 
   const closeManage = () => {
+    composingRef.current = false
     setManageTab(null)
     setConfirmDelete(false)
   }
@@ -117,11 +120,16 @@ export function MindmapSheetSwitcher({
               className="mindmap-text-input"
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
+              onCompositionStart={() => {
+                composingRef.current = true
+              }}
+              onCompositionEnd={() => {
+                composingRef.current = false
+              }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  submitRename()
-                }
+                if (e.key !== 'Enter' || composingRef.current || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                submitRename()
               }}
               data-testid="mindmap-sheet-name-input"
             />
