@@ -9,6 +9,7 @@ import {
   type DocumentDataModel,
 } from '@univerjs/core'
 import { DocSelectionManagerService } from '@univerjs/docs'
+import { DeviceInputEventType } from '@univerjs/engine-render'
 import { IEditorBridgeService, SheetCellEditorResizeService } from '@univerjs/sheets-ui'
 import type { MobileClient } from '@genoffice/mobile-bridge/transport'
 import { vi } from 'vitest'
@@ -67,16 +68,23 @@ export async function startEditor() {
   let open = false
   const place = { row: 0, column: 0 }
   const bridgeNow = () => injector.get(IEditorBridgeService)
+  /** Fires a facade event as Univer's editor does; false when a listener cancelled it. */
+  const fire = (name: string, params: Record<string, unknown>) => {
+    const event = { ...params, cancel: false }
+    const api = grid.runtime.univerAPI
+    ;(api as unknown as { fireEvent(name: string, params: object): void }).fireEvent(name, event)
+    return !event.cancel
+  }
   const openAt = (row: number) => {
+    const api = grid.runtime.univerAPI
+    const where = { row, column: 0, eventType: DeviceInputEventType.Keyboard }
+    if (!fire(api.Event.BeforeSheetEditStart, where)) return false
     open = true
     place.row = row
     setText(String(app.value(row, 0) ?? ''))
     bridgeNow().changeEditorDirty(false)
-    const api = grid.runtime.univerAPI
-    ;(api as unknown as { fireEvent(name: string, params: object): void }).fireEvent(
-      api.Event.SheetEditStarted,
-      {},
-    )
+    fire(api.Event.SheetEditStarted, {})
+    return true
   }
   const bridge = Object.getPrototypeOf(injector.get(IEditorBridgeService)) as {
     isVisible(): unknown
@@ -185,11 +193,12 @@ export async function startEditor() {
       textOf(DOCS_NORMAL_EDITOR_UNIT_ID_KEY),
       textOf(DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY),
     ],
-    /** Types into a cell; its editor opens when it is not open there. */
+    /** Types into a cell; false when its editor does not open there. */
     typing(row: number, text: string) {
-      if (!open || place.row !== row) openAt(row)
+      if ((!open || place.row !== row) && !openAt(row)) return false
       setText(text)
       bridgeNow().changeEditorDirty(true)
+      return true
     },
     /** Opens the editor on a cell, with the cell's text. */
     open: (row: number) => openAt(row),
@@ -208,6 +217,9 @@ export async function startEditor() {
     setText,
     /** Enter: the editor closes, and hands its text over. */
     enter() {
+      if (!fire(grid.runtime.univerAPI.Event.BeforeSheetEditEnd, { ...place, column: 0 })) {
+        return Promise.resolve(false)
+      }
       const { row } = place
       const text = textOf(DOCS_NORMAL_EDITOR_UNIT_ID_KEY)
       open = false
