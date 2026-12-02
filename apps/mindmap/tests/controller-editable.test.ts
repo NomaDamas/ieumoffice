@@ -42,12 +42,14 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-async function mount(opts: {
-  editable?: boolean
-  contextMenu?: boolean
-  topicResize?: boolean
-  multiSelect?: boolean
-} = {}) {
+async function mount(
+  opts: {
+    editable?: boolean
+    contextMenu?: boolean
+    topicResize?: boolean
+    multiSelect?: boolean
+  } = {},
+) {
   const doc = await documentOf(richSheet())
   const session = new DocumentSession(doc)
   const el = document.createElement('div')
