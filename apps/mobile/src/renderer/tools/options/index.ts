@@ -31,6 +31,8 @@ export interface ToolOptionsFormProps {
   readonly tool: PdfToolId
   /** Pages of the first usable input (1 for pictures) */
   readonly pageCount: number
+  /** Pages of the background PDF (overlay only, defaults to 1) */
+  readonly backgroundPageCount?: number
   /** The first usable input (split reads its bookmarks); read it only when needed */
   readonly input: ToolFile | null
   readonly raw: Record<string, unknown>
@@ -61,6 +63,16 @@ export function initialToolOptions(tool: PdfToolId): Record<string, unknown> {
       return { annotKinds: [...DEFAULT_ANNOT_KINDS], applyPages: '' }
     case 'imagesToPdf':
       return { imagePaper: 'A4', margin: 'small' }
+    case 'duplex':
+      return { sheetPages: 1 }
+    case 'nup':
+      return { perSheet: 2, direction: 'horizontal', separator: false }
+    case 'pageSize':
+      return { paper: 'A4' }
+    case 'splitPages':
+      return { perPage: 2 }
+    case 'overlay':
+      return { layer: 'behind', backgroundPage: 1, applyPages: '' }
     default:
       return {}
   }
