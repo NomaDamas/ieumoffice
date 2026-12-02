@@ -233,21 +233,25 @@ class Probe:
         self.see('[data-testid="mobile-home-screen"]')
         selector = f'[data-testid="home-file-row-open-recent:regression-{kind}"]'
         name = FIXTURES[kind][0] if kind in FIXTURES else SYNTHETIC_FIXTURES[kind][0]
-        points = self.evaluate(f"""(() => {{
-          const el = [...document.querySelectorAll('button[data-testid^="home-file-row-open-"]')]
-            .find(e => e.innerText.includes({json.dumps(name)}));
-          if (el) el.scrollIntoView({{block:'nearest'}});
-          return !!el;
-        }})()""")
-        if points and self.point(selector) is None:
-            self.tap(self.wait(f"Recent row for {name} missing", lambda: self.evaluate(f"""(() => {{
-              const e = [...document.querySelectorAll('button[data-testid^="home-file-row-open-"]')]
-                .find(e => e.innerText.includes({json.dumps(name)}));
-              const r = e?.getBoundingClientRect();
-              return r && r.height ? {{x:r.x + r.width/2, y:r.y + r.height/2}} : null;
-            }})()""")))
-        else:
-            self.click(selector)
+        def locate():
+            return self.evaluate(f"""(() => {{
+              const byId = document.querySelector({json.dumps(selector)});
+              const byName = [...document.querySelectorAll('button[data-testid^="home-file-row-open-"]')]
+                .find(e => (e.innerText || '').includes({json.dumps(name)}));
+              const el = byId || byName;
+              if (!el) return null;
+              el.scrollIntoView({{block:'center'}});
+              const r = el.getBoundingClientRect();
+              const w = window.visualViewport;
+              const maxY = w ? w.height + w.offsetTop : innerHeight;
+              if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= maxY) return null;
+              return {{
+                x: (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2,
+                y: (Math.max(r.top, 0) + Math.min(r.bottom, maxY)) / 2,
+              }};
+            }})()""")
+        point = self.wait(f"Missing visible recent row for {name}", locate, 24)
+        self.tap(point)
         self.see('[data-testid="editor-header"]', 40)
 
 
@@ -260,6 +264,13 @@ def docx_content(path):
 def word(p):
     p.open("word")
     reader = '[data-testid="docx-read-view"]'
+    p.wait(
+        "Missing visible Word page or reading view",
+        lambda: p.point(reader) or p.point('[data-testid="docx-page-view"]'),
+        35,
+    )
+    if not p.point(reader) and p.point('[data-testid="view-tool-flowView"]'):
+        p.click('[data-testid="view-tool-flowView"]')
     p.see(reader, 35)
     p.shot("01-read")
     original = p.container / "Documents" / FOLDER / FIXTURES["word"][0]
@@ -631,7 +642,43 @@ def incoming_open_url(p):
     p.wait("Incoming warm-launch document did not open", lambda: p.evaluate(
         f"(document.querySelector('[data-testid=\"editor-header\"]')?.innerText || '').includes({json.dumps(INCOMING_PROBE_NAME)})"
     ), 20)
+    ready = p.h["wait_hwp_page_ready"](p.inspector, timeout_s=35)
+    p.evidence["warmPageReady"] = ready
     p.shot("01-warm-opened")
+
+    # Cold launch: terminate the app, then deliver the file:// URL via simctl openurl.
+    p.h["run_cmd"](["xcrun", "simctl", "terminate", p.udid, p.h["bundle_id"]])
+    time.sleep(0.8)
+    rc2, out2, err2 = p.h["run_cmd"](["xcrun", "simctl", "openurl", p.udid, probe_url], timeout=20)
+    p.evidence["coldOpenUrl"] = {"url": probe_url, "rc": rc2, "out": out2.strip(), "err": err2.strip()}
+    assert rc2 == 0, f"Cold simctl openurl failed: {err2 or out2}"
+    old_inspector = p.inspector
+    try:
+        old_inspector.close()
+    except Exception:
+        pass
+    cold_client = None
+    for attempt in range(2):
+        cold_client = p.h["connect_inspector"]()
+        if not cold_client:
+            raise RuntimeError("No Web Inspector page after cold simctl openurl")
+        try:
+            p.h["install_error_hook"](cold_client)
+            break
+        except (TimeoutError, RuntimeError) as error:
+            if attempt or not (
+                isinstance(error, TimeoutError) or "domain was not found" in str(error)
+            ):
+                raise
+            cold_client.close()
+            cold_client = None
+    p.inspector = cold_client
+    p.wait("Incoming cold-launch document did not open", lambda: p.evaluate(
+        f"(document.querySelector('[data-testid=\"editor-header\"]')?.innerText || '').includes({json.dumps(INCOMING_PROBE_NAME)})"
+    ), 30)
+    cold_ready = p.h["wait_hwp_page_ready"](p.inspector, timeout_s=35)
+    p.evidence["coldPageReady"] = cold_ready
+    p.shot("02-cold-opened")
 
 
 def v3_pdf_tools(p):
@@ -675,22 +722,34 @@ def v4_hwp_table(p):
 
     table_btn = '[data-item="tableStructure"]'
     if not p.point(table_btn):
-        # Tap inside the studio canvas body where the table sits.
+        # Measure the painted A4 canvas inside the Studio iframe and tap the top table.
         canvas_box = p.evaluate("""(() => {
           const f = [...document.querySelectorAll('iframe')].find(
             el => el.src.includes('/studio/') && !el.closest('[data-hidden="true"]'));
-          const r = f?.getBoundingClientRect();
-          return r && r.width > 0 ? {left:r.left, top:r.top, width:r.width, height:r.height} : null;
+          const fr = f?.getBoundingClientRect();
+          const canvas = f?.contentDocument?.querySelector('canvas.document-page-canvas')
+            ?? f?.contentDocument?.querySelector('canvas');
+          const cr = canvas?.getBoundingClientRect();
+          if (fr && cr && cr.width > 0 && cr.height > 0) {
+            return {left: fr.left + cr.left, top: fr.top + cr.top, width: cr.width, height: cr.height};
+          }
+          return fr && fr.width > 0 ? {left:fr.left, top:fr.top, width:fr.width, height:fr.height} : null;
         })()""")
+        p.evidence["canvasBox"] = canvas_box
         if canvas_box:
-            for ry in (0.28, 0.36, 0.45):
-                p.tap({"x": canvas_box["left"] + canvas_box["width"] * 0.4, "y": canvas_box["top"] + canvas_box["height"] * ry})
-                time.sleep(0.8)
+            for rx, ry in ((0.35, 0.11), (0.55, 0.13), (0.35, 0.15), (0.50, 0.18)):
+                p.tap({"x": canvas_box["left"] + canvas_box["width"] * rx, "y": canvas_box["top"] + canvas_box["height"] * ry})
+                time.sleep(0.9)
                 if p.point(table_btn):
                     break
-    if not p.point(table_btn) and p.point('[data-item="insertTable"]'):
-        p.click('[data-item="insertTable"]')
-        time.sleep(1.2)
+    if not p.point(table_btn):
+        # Fallback: insert a new table through the [+] insert sheet.
+        if p.point('[data-testid="insert-panel-btn"]'):
+            p.click('[data-testid="insert-panel-btn"]')
+            time.sleep(0.5)
+        if p.point('[data-item="insertTable"]'):
+            p.click('[data-item="insertTable"]')
+            time.sleep(1.2)
     p.see(table_btn, 15)
     p.shot("02-table-button")
     p.click(table_btn)
@@ -711,21 +770,25 @@ def v5_sheets_menu_cf(p):
         .map(e => e.getBoundingClientRect()).sort((a,b) => b.width*b.height-a.width*a.height)[0];
       return canvas?.width ? {left:canvas.left, top:canvas.top} : null;
     })()"""))
-    cell_pt = {"x": origin["left"] + 75, "y": origin["top"] + 58}
-    p.tap(cell_pt)
-    time.sleep(0.4)
-    p.long_press(cell_pt)
-    if not p.point('[data-testid="sheets-cell-menu"]'):
-        p.hold(cell_pt)
+    # Long-press an unselected cell away from selection corner handles so handleGuard never intercepts it.
+    cell_pt = {"x": origin["left"] + 210, "y": origin["top"] + 130}
+    p.evidence["touchPoint"] = cell_pt
+    p.trace_touch()
+    try:
+        p.long_press(cell_pt, "01-during-press")
+        if not p.point('[data-testid="sheets-cell-menu"]'):
+            p.hold(cell_pt)
+    finally:
+        p.touch_evidence()
     p.see('[data-testid="sheets-cell-menu"]', 12)
-    p.shot("01-cell-menu")
+    p.shot("02-cell-menu")
     p.click('[data-testid="sheets-cell-open-cf"]')
     cf_new = '[data-testid="sheets-cf-empty-new"], [data-testid="sheets-cf-new"]'
     p.see(cf_new, 15)
-    p.shot("02-cf-sheet")
+    p.shot("03-cf-sheet")
     p.click(cf_new)
     p.see('[data-testid="sheets-cf-editor"]', 15)
-    p.shot("03-cf-editor")
+    p.shot("04-cf-editor")
 
 
 def v6_html_edit(p):
@@ -744,6 +807,7 @@ def v6_html_edit(p):
       if (!fr || !pr || !pr.width || !pr.height) return null;
       return {x: fr.left + pr.left + pr.width / 2, y: fr.top + pr.top + pr.height / 2};
     })()"""), 15)
+    p.evidence["paraPoint"] = para_pt
     p.tap(para_pt)
     p.see('[data-testid="web-html-breadcrumb"]', 12)
     p.see('[data-item="webHtmlDuplicate"]', 10)
@@ -824,6 +888,7 @@ def run_regression(h):
         ("v7-pdf-redact", v7_pdf_redact), ("v8-pptx-notes", v8_pptx_notes),
     ):
         client = None
+        probe = None
         case = {"case": key, "status": "blocked"}
         try:
             if not h["axe_ready"]:
@@ -875,8 +940,12 @@ def run_regression(h):
             case["reason"] = str(error)
             case.setdefault("shots", [h["screenshot"](f"{key}-setup-blocked.png")])
         finally:
-            if client:
-                client.close()
+            active_client = probe.inspector if probe is not None else client
+            if active_client:
+                try:
+                    active_client.close()
+                except Exception:
+                    pass
                 h["record_memory"](key)
             report["cases"].append(case)
             h["summary"]["steps"].append({
