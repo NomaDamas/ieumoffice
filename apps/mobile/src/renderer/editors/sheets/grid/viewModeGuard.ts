@@ -115,8 +115,8 @@ export function installViewModeGuard(
   let viewMode = options.initialView
   const contextMenu =
     options.contextMenu === undefined ? univerContextMenu(runtime) : options.contextMenu
-  const applyMenu = () => (viewMode ? contextMenu?.disable() : contextMenu?.enable())
-  applyMenu()
+  // Univer's built-in context menu is replaced by CellMenuSheet and stays disabled in both modes.
+  contextMenu?.disable()
   const api = runtime.univerAPI
   const refuse = (event: { cancel?: boolean }) => {
     event.cancel = true
@@ -148,11 +148,10 @@ export function installViewModeGuard(
   return {
     setViewMode(view) {
       viewMode = view
-      applyMenu()
+      contextMenu?.disable()
     },
     dispose() {
       disposable.dispose()
-      contextMenu?.enable()
     },
   }
 }

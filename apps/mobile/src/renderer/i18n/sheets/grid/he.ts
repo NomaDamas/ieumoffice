@@ -42,4 +42,9 @@ export const he = {
   sheetsValidationStopWaiting: 'עצור',
   sheetsValidationPendingEdit:
     'אימות הנתונים של התא עדיין נבדק. ערוך שוב כשהבדיקה תסתיים, או בחר שמירה ואז עצור.',
+  sheetsCellMenuCut: 'גזור',
+  sheetsCellMenuCopy: 'העתק',
+  sheetsCellMenuInsertDelete: 'הוספה ומחיקה',
+  sheetsCellMenuFormat: 'עיצוב תאים',
+  sheetsCellMenuFilterNoMatch: 'לא ניתן לסנן לפי התא שנבחר.',
 } as const satisfies Record<keyof typeof zh, string>

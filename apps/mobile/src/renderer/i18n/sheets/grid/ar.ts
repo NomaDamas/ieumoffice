@@ -42,4 +42,9 @@ export const ar = {
   sheetsValidationStopWaiting: 'إيقاف',
   sheetsValidationPendingEdit:
     'لا يزال التحقق من صحة بيانات الخلية جاريًا. عدّل بعد انتهائه، أو اختر «حفظ» ثم «إيقاف» لترك الانتظار.',
+  sheetsCellMenuCut: 'قص',
+  sheetsCellMenuCopy: 'نسخ',
+  sheetsCellMenuInsertDelete: 'إدراج وحذف',
+  sheetsCellMenuFormat: 'تنسيق الخلايا',
+  sheetsCellMenuFilterNoMatch: 'تعذرت التصفية حسب الخلية المحددة.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -81,6 +81,8 @@ export interface MobileGridOptions {
   readonly onRuleWait?: (message: string, stop: () => void) => () => void
   /** A long press on a row or column header in edit mode (the line menu). */
   readonly onHeaderLongPress?: (axis: HeaderAxis, index: number, wasSelected: boolean) => void
+  /** A long press or right-click on a cell (opens our CellMenuSheet). */
+  readonly onCellMenu?: (row: number, column: number, wasSelected: boolean) => void
 }
 
 /**
@@ -96,6 +98,10 @@ export interface MobileGrid {
   readonly edits: EditHold
   /** What a protected sheet refuses. */
   readonly protection: Pick<ProtectionGuard, 'refusal'>
+  /** True while a save runs or a data-validation answer is pending (PR #734). */
+  isBusy(): boolean
+  /** Surfaces the busy refusal notice matching `isBusy()`. */
+  refuseBusy(): void
   /** The last refusal's notice since this was asked. */
   takeNotice(): string | null
   load(file: WorkbookFile): Promise<void>
@@ -158,6 +164,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
         ? null
         : translateMobile(options.lang, 'sheetsValidationRefused'),
     keepTyped: (place, take) => openCell.keepTyped(place, take, composition),
+    workbookState: () => lazyWorkbookRef.current,
   })
   // While a rule's answer is out the workbook takes no edit, as while a save runs: nothing can come
   // between the value and its taking back. The ways on are the answer and Stop.
@@ -206,10 +213,13 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     params.cancel = true
     refuseBusy()
   })
+  let cellEditing = false
   const gestures = installGestureLayer(element, runtime, {
     isViewMode: () => viewMode,
+    isCellEditing: () => cellEditing,
     onHeaderLongPress: (axis, index, wasSelected) =>
       options.onHeaderLongPress?.(axis, index, wasSelected),
+    onCellLongPress: (row, column, wasSelected) => options.onCellMenu?.(row, column, wasSelected),
   })
   const disposeReveal = installEditReveal(runtime, element)
   const protection = installProtectionGuard(runtime, {
@@ -233,7 +243,6 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     params.cancel = true
     options.onEditRequestInView()
   })
-  let cellEditing = false
   const keyboard = installKeyboardOnlyWhileEditing(() => cellEditing)
   const editStarted = api.addEvent(api.Event.SheetEditStarted, () => {
     cellEditing = true
@@ -253,6 +262,8 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     lazyWorkbookRef,
     edits,
     protection,
+    isBusy: busy,
+    refuseBusy,
     takeNotice() {
       const taken = lastNotice
       lastNotice = null

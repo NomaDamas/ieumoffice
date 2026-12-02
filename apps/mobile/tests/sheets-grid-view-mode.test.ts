@@ -191,15 +191,15 @@ describe('view mode on the grid', () => {
     expect(sheet.getRange(1, 0).getValue()).toBe('kept')
   }, 180_000)
 
-  it("switches Univer's long-press menu off in view mode", () => {
+  it("keeps Univer's built-in context menu disabled in both view and edit mode", () => {
     const { guard, menu } = boot(true)
     expect(menu.disabled).toBe(true)
     guard.setViewMode(false)
-    expect(menu.disabled).toBe(false)
+    expect(menu.disabled).toBe(true)
     guard.setViewMode(true)
     expect(menu.disabled).toBe(true)
     guard.dispose()
-    expect(menu.disabled).toBe(false)
+    expect(menu.disabled).toBe(true)
   }, 180_000)
 
   it("lets the loader's writes, zoom, freeze and the AI panel's undo through in view mode", async () => {

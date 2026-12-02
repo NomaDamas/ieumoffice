@@ -42,4 +42,9 @@ export const ms = {
   sheetsValidationStopWaiting: 'Henti',
   sheetsValidationPendingEdit:
     'Pengesahan data sel masih disemak. Edit semula selepas selesai, atau pilih Simpan kemudian Henti.',
+  sheetsCellMenuCut: 'Potong',
+  sheetsCellMenuCopy: 'Salin',
+  sheetsCellMenuInsertDelete: 'Sisip & Padam',
+  sheetsCellMenuFormat: 'Format sel',
+  sheetsCellMenuFilterNoMatch: 'Tidak dapat menapis mengikut sel yang dipilih.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -16,6 +16,7 @@ import { installCfDisplayKeyCompare } from '../../../../../../sheets/src/rendere
 import { installCfEmptySheetFastPath } from '../../../../../../sheets/src/renderer/cf-empty-fast-path'
 import { installCfFormulaFold } from '../../../../../../sheets/src/renderer/cf-formula-fold'
 import { installCriteriaCompareCacheFix } from '../../../../../../sheets/src/renderer/criteria-compare-cache'
+import { installInvalidDataMarkerSuppression } from '../../../../../../sheets/src/renderer/data-validation-marker'
 import { installErrorValueAlignment } from '../../../../../../sheets/src/renderer/error-value-align'
 import { installFilterRangeOutlineSuppression } from '../../../../../../sheets/src/renderer/filter-range-outline'
 import { installCachedValueFallbackInterceptor } from '../../../../../../sheets/src/renderer/formula-cached-fallback'
@@ -78,6 +79,7 @@ export const REUSED_PC_MODULES = [
   'cf-empty-fast-path.ts',
   'cf-formula-fold.ts',
   'criteria-compare-cache.ts',
+  'data-validation-marker.ts',
   'error-value-align.ts',
   'filter-range-outline.ts',
   'formula-cached-fallback.ts',
@@ -164,6 +166,8 @@ export function installExcelCompat(
   add(installCfDisplayKeyCompare(runtime))
   add(installFormulaNullResultFix(runtime))
   add(installKoreanDateInput(runtime))
+  // Excel marks no cell that breaks its rule; Univer paints a red corner.
+  add(installInvalidDataMarkerSuppression(runtime))
   return () => {
     for (const dispose of disposers.splice(0).reverse()) {
       try {

@@ -42,4 +42,9 @@ export const zhTW = {
   sheetsValidationStopWaiting: '停止',
   sheetsValidationPendingEdit:
     '仍在檢查儲存格的資料驗證。完成後再編輯，或選擇「儲存」後按「停止」。',
+  sheetsCellMenuCut: '剪下',
+  sheetsCellMenuCopy: '複製',
+  sheetsCellMenuInsertDelete: '插入 / 刪除',
+  sheetsCellMenuFormat: '儲存格格式',
+  sheetsCellMenuFilterNoMatch: '無法依所選儲存格篩選。',
 } as const satisfies Record<keyof typeof zh, string>

@@ -111,3 +111,107 @@ describe('a rule that stops', () => {
     TIMEOUT,
   )
 })
+
+describe('a rule as Excel writes it (no errorStyle, no operator)', () => {
+  /** The rule as the file reader reports it, installed the way a workbook's rules are. */
+  async function withExcelRule(rule: object) {
+    const app = await openGrid({ protect: false })
+    const { pcUniverSync } = await import('../src/renderer/editors/sheets/grid/pcGridModules')
+    const install = pcUniverSync as unknown as {
+      applyDataValidations(runtime: unknown, state: unknown, sheetId: string, rules: object[]): void
+    }
+    app.state.appliedDvSheets.delete('sheet-1')
+    install.applyDataValidations(app.grid.runtime, app.state, 'sheet-1', [
+      {
+        allowBlank: true,
+        suppressDropdown: false,
+        showInputMessage: true,
+        showErrorMessage: true,
+        ...rule,
+      },
+    ])
+    app.notices.length = 0
+    app.state.editJournal.cells.clear()
+    return app
+  }
+  const column = (index: number) => [
+    { startRow: 0, endRow: 4, startColumn: index, endColumn: index },
+  ]
+
+  it(
+    'stops a whole number out of 1..10, and takes 5 and a formula',
+    async () => {
+      const app = await withExcelRule({
+        ruleType: 'whole',
+        formulas: ['1', '10'],
+        ranges: column(0),
+      })
+      expect(await app.type(0, 0, '999')).toBe(false)
+      expect(app.notices).toEqual(['Value must be between 1 and 10'])
+      expect(await app.type(0, 0, '5')).toBe(true)
+      expect(await app.type(1, 0, '=1+1')).toBe(true)
+      expect(app.notices).toHaveLength(1)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes everything while the error alert is off, as Excel',
+    async () => {
+      const app = await withExcelRule({
+        ruleType: 'whole',
+        formulas: ['1', '10'],
+        ranges: column(0),
+        showErrorMessage: false,
+      })
+      expect(await app.type(0, 0, '999')).toBe(true)
+      expect(app.notices).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'matches a list as Excel does, by typing and in an AI plan',
+    async () => {
+      const app = await withExcelRule({
+        ruleType: 'list',
+        formulas: ['"Yes,No"'],
+        ranges: column(1),
+      })
+      expect(await app.type(0, 1, 'yes')).toBe(true)
+      expect(await app.type(1, 1, 'Maybe')).toBe(false)
+      const refused = await app.ask({
+        op: 'set_range',
+        sheetId: 'sheet-1',
+        start: 'B3',
+        values: [['no'], ['Maybe']],
+      })
+      expect(refused.isError).toBe(true)
+      expect(refused.output).toContain('B4:')
+      expect(refused.output).not.toContain('B3:')
+      const allowed = await app.ask({
+        op: 'set_range',
+        sheetId: 'sheet-1',
+        start: 'B3',
+        values: [['no'], ['YES']],
+      })
+      expect(allowed.mutated).toBe(true)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes a date in range whatever the cell shows',
+    async () => {
+      const app = await withExcelRule({
+        ruleType: 'date',
+        formulas: ['45292', '46022'],
+        ranges: column(3),
+      })
+      app.sheet.getRange('D2').setNumberFormat('yyyy"년" m"월" d"일"')
+      expect(await app.type(1, 3, '2024-05-05')).toBe(true)
+      expect(await app.type(2, 3, '2030-05-05')).toBe(false)
+    },
+    TIMEOUT,
+  )
+})
