@@ -1,6 +1,6 @@
 # 모바일 2판 V1 — 마인드맵 편집기 설계
 
-상태: **설계·시안 단계(구현 전, 2026-12-02).** 주인이 설계와 시안을 확인하고 선택지를 정하면 구현을 시작한다.
+상태: **설계 승인·구현 진행(2026-12-02).** 주인 답(Q1~Q6 모두 A, `.xmind` 문서 형식 등록 승인, 새 외부 의존 없음)을 반영해 구현한다. 실기기 확인(M0)은 조율 세션이 에뮬레이터로 진행한다.
 
 근거 문서: [모바일 기능 범위](../mobile-scope.md), [모바일 디자인 시스템](../mobile-design-system.md), [DSN](../mobile-v1/DSN.md), [모바일 2판 계획](README.md), 결정 [0180](../../tracking/decisions/0180-mobile-scope-and-design-system.md)·[0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md)·[0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md), PC 마인드맵(`apps/mindmap/AGENTS.md`) 및 파일 엔진(`packages/xmind-engine/AGENTS.md`).
 
@@ -362,29 +362,17 @@
 
 ---
 
-## 9. 주인에게 물을 것
+## 9. 주인 결정 반영 결과
 
-구현 전에 아래 여섯 가지를 정해 주면 그대로 진행한다.
+구현 전에 확인한 여섯 가지 모두 **A(권장안)**로 확정됐다(2026-12-02).
 
-1. **Q1. FreeMind·Freeplane(`.mm`) 가져오기 포함 여부**
-   - **A(권장)**: 1단계는 `.xmind`만 넣고 `.mm` 가져오기는 2단계로 미룬다(파일 형식 등록·도움말·시험 범위를 좁게 유지).
-   - **B**: 1단계부터 `.mm` 읽기 전용 가져오기(새 `.xmind`로 열기)를 함께 넣는다.
-2. **Q2. 1단계에서 요약·경계·연결선 편집 범위**
-   - **A(권장)**: 파일에 이미 있는 연결선·요약·경계는 모두 PC처럼 그리고 보존한다. **요약·경계는 추가·삭제·서식까지 1단계**, **연결선은 기존 것의 제목·서식 편집만 1단계**로 하고 연결선 새로 그리기·곡선 손잡이 끌기는 2단계로 미룬다(`README.md`의 2단계 분류와 일치).
-   - **B**: 요약·경계도 1단계에서는 표시·보존만 하고 추가·서식은 2단계로 미룬다(토픽·글자·가지 선·테마·배치·메모·라벨·링크·그림에 집중).
-   - **C**: 연결선 새로 그리기까지 1단계에 모두 넣는다.
-3. **Q3. 내보내기(PNG·SVG·마크다운 개요) Rust 명령 자리**
-   - **A(권장)**: V1 자리인 `commands/mindmap.rs`에 전용 명령(`mobile_mindmap_save_export`, `mobile_mindmap_share_export`)을 두어 `commands/html.rs`의 `WEB_EXPORT_MIMES`를 건드리지 않는다(다른 갈래와 충돌 없음).
-   - **B**: `commands/html.rs`의 `WEB_EXPORT_MIMES`에 PNG·SVG·MD MIME을 더해 공용 명령을 공유한다.
-4. **Q4. iOS WKWebView에서 `foreignObject` PNG/PDF가 막힐 때의 대안**
-   - **A(권장)**: 실기기 시제품에서 PC `snapshotPng`가 통과하면 그대로 쓰고, WKWebView 캔버스 오염·누락이 확인되면 iOS Swift 플러그인에 OS 내장 `WKWebView.takeSnapshot` / `createPDF` 보조 호출을 더해 PC의 `snapshotPage` HTML을 그대로 그린다(외부 라이브러리 없음).
-   - **B**: 네이티브 코드 없이 WebView 안에서 순수 Canvas 2D/SVG 벡터 렌더러를 새로 구현한다(PC `map.css`와 미세 차이 유지보수 부담).
-5. **Q5. 홈 최근 목록 거르개 칩의 표시 이름 (`HomeChips.tsx`)**
-   - **A(권장)**: 공용 파일 `HomeChips.tsx`에 1줄을 더해 `xmind` 칩이 `"XMIND"` 대신 `"마인드맵"`(22개 언어)으로 보이게 한다.
-   - **B**: `HomeChips.tsx`를 고치지 않고 기본 규칙(`XMIND`) 그대로 둔다.
-6. **Q6. 발표 모드 중 가지 접기/펴기 허용 여부**
-   - **A(권장)**: 발표 중에도 가지 끝 `+`/`−` 접기/펴기와 두 손가락 확대·이동을 허용한다(발표하며 가지를 하나씩 펼쳐 설명 가능; 편집·삭제·끌기는 잠금).
-   - **B**: 발표 중에는 접기/펴기도 잠그고 확대·이동·시트 넘김만 허용한다.
+1. **Q1. FreeMind·Freeplane(`.mm`) 가져오기**: **확정 A** — 1단계는 `.xmind`만 구현하고 `.mm` 가져오기는 2단계로 둔다.
+2. **Q2. 요약·경계·연결선 1단계 범위**: **확정 A** — 파일의 기존 연결선·요약·경계는 모두 PC처럼 그리고 보존한다. 요약·경계는 추가·삭제·서식까지 1단계, 연결선은 기존 것의 제목·서식 편집만 1단계(새로 그리기·곡선 손잡이 끌기는 2단계).
+3. **Q3. 내보내기(PNG·SVG·마크다운 개요) Rust 명령 자리**: **확정 A** — V1 자리인 `commands/mindmap.rs`에 전용 명령(`mobile_mindmap_save_export`, `mobile_mindmap_share_export`)을 두고 `commands/html.rs`의 `WEB_EXPORT_MIMES`는 건드리지 않는다.
+4. **Q4. iOS WKWebView PNG/PDF 대안**: **확정 A** — PC `snapshotPng`로 먼저 구현하고, iOS 실기기에서 막히면 외부 의존 없이 OS 기본 스냅샷 보조 호출로 보강한다.
+5. **Q5. 홈 최근 목록 거르개 칩(`HomeChips.tsx`)**: **확정 A** — `HomeChips.tsx`에 `xmind` 분기를 더해 22개 언어 `"마인드맵"`으로 표시한다.
+6. **Q6. 발표 모드 중 가지 접기/펴기**: **확정 A** — 발표 중에도 `+`/`−` 접기/펴기와 두 손가락 확대·이동을 허용하고 편집·삭제·끌기는 잠근다.
+7. **새 문서 형식 등록 및 새 의존**: `.xmind` 문서 형식 등록(Android/iOS) 승인, 새 외부 의존 없음(`mind-elixir@5.15.1` 기존 고정본 재사용).
 
 ---
 
