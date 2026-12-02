@@ -9,6 +9,13 @@
   position: relative;
 }
 
+.mobile-hwp-stage-row[data-hidden='true'] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .mobile-hwp-table-dock {
   width: var(--m-panel-w);
   flex-shrink: 0;
