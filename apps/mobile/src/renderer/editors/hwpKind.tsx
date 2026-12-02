@@ -163,7 +163,17 @@ function startHwpDocument(
   openedBytes: Uint8Array,
 ): EditorDocument {
   const tNow = host.translate
-  const showToast = host.showToast
+  let tableDeleteUndoToken = 0
+  let activeTableDeleteUndoToken: number | null = null
+  const showToast: EditorHost['showToast'] = (input) => {
+    activeTableDeleteUndoToken = null
+    host.showToast(input)
+  }
+  const dismissTableDeleteUndo = () => {
+    if (activeTableDeleteUndoToken === null) return
+    activeTableDeleteUndoToken = null
+    host.dismissToast?.()
+  }
   const setNoticeBanner = host.setNotice
   const refreshHomeData = host.refreshHome
 
@@ -545,6 +555,7 @@ function startHwpDocument(
   let leaving = false
   const noteChange = () => {
     changes += 1
+    dismissTableDeleteUndo()
     host.markDirty(true)
   }
 
@@ -670,6 +681,11 @@ function startHwpDocument(
 
   const handleFlowEdit = () => {
     noteChange()
+  }
+
+  const handleStudioDocumentEdited = () => {
+    if (lost || suppressStudioDirtyRef.current) return
+    dismissTableDeleteUndo()
   }
 
   const handleStudioReady = () => {
@@ -944,13 +960,17 @@ function startHwpDocument(
 
     const [reopening, setReopening] = useState(false)
     /** Leaves the editor once the app knows of what was typed last. */
-    const nowRef = useRef<{ frame: EditorWorkspaceProps['frame']; mode: typeof mode } | null>(null)
+    const nowRef = useRef<{
+      frame: EditorWorkspaceProps['frame']
+      mode: typeof mode
+      canEdit: boolean
+    } | null>(null)
     useLayoutEffect(() => {
-      nowRef.current = { frame, mode }
+      nowRef.current = { frame, mode, canEdit: canEditActive }
       return () => {
         nowRef.current = null
       }
-    }, [frame, mode])
+    }, [frame, mode, canEditActive])
     const afterDirtyCheck = (leave: 'onBack' | 'onDone') => {
       if (leaving) return
       const asked = hwpEditorRef.current?.settleDirty() ?? null
@@ -988,18 +1008,20 @@ function startHwpDocument(
       (exitCellSelect = false) => {
         setCellSplitOpen(false)
         setTableSheetOpen(false)
+        dismissTableDeleteUndo()
         if (exitCellSelect) exitTableCellSelection()
       },
       [exitTableCellSelection],
     )
 
     useEffect(() => {
-      if (mode !== 'edit' || hwpLayout !== 'page' || lost) {
+      if (mode !== 'edit' || !canEditActive || hwpLayout !== 'page' || lost) {
         setCellSplitOpen(false)
         setTableSheetOpen(false)
         setTableState(null)
+        dismissTableDeleteUndo()
       }
-    }, [mode, hwpLayout, lost])
+    }, [mode, canEditActive, hwpLayout, lost])
 
     useEffect(() => {
       if (tableState === null) {
@@ -1012,17 +1034,56 @@ function startHwpDocument(
       (request: MobileTableActionRequest) => {
         void (async () => {
           const studio = hwpEditorRef.current
-          if (!studio) return
+          const before = nowRef.current
+          if (
+            !studio ||
+            disposed ||
+            kept.get().lost ||
+            !before ||
+            before.mode !== 'edit' ||
+            !before.canEdit ||
+            hwpLayoutRef.current !== 'page'
+          ) {
+            return
+          }
           const res = await studio.runTableAction(request)
           if (!res) return
           if (request.action === 'deleteTable' && res.ok) {
             setCellSplitOpen(false)
             setTableSheetOpen(false)
-            showToast({
+            const after = nowRef.current
+            if (
+              disposed ||
+              kept.get().lost ||
+              !after ||
+              after.mode !== 'edit' ||
+              !after.canEdit ||
+              hwpLayoutRef.current !== 'page'
+            ) {
+              return
+            }
+            const token = ++tableDeleteUndoToken
+            activeTableDeleteUndoToken = token
+            host.showToast({
               message: translateHwpTable(lang, 'tableDeletedToast'),
               action: {
                 label: translateHwpTable(lang, 'undo'),
-                onPress: () => hwpEditorRef.current?.runAction('undo'),
+                onPress: () => {
+                  if (activeTableDeleteUndoToken !== token) return
+                  activeTableDeleteUndoToken = null
+                  const now = nowRef.current
+                  if (
+                    disposed ||
+                    kept.get().lost ||
+                    !now ||
+                    now.mode !== 'edit' ||
+                    !now.canEdit ||
+                    hwpLayoutRef.current !== 'page'
+                  ) {
+                    return
+                  }
+                  hwpEditorRef.current?.runAction('undo')
+                },
               },
             })
             return
@@ -1503,6 +1564,8 @@ function startHwpDocument(
                   tableSheetOpen={tableSheetOpen}
                   cellSplitOpen={cellSplitOpen}
                   onTableStateChange={setTableState}
+                  onDocumentEdited={handleStudioDocumentEdited}
+                  onTableAction={handleTableAction}
                   onOpenTableSheet={() => setTableSheetOpen(true)}
                   onOpenCellSplit={() => setCellSplitOpen(true)}
                   onExitCellSelect={exitTableCellSelection}
@@ -1777,6 +1840,7 @@ function startHwpDocument(
 
     dispose() {
       disposed = true
+      dismissTableDeleteUndo()
       hwpEditorRef.current?.openInput()
       flowRef.current?.openInput()
       leavingInput = null

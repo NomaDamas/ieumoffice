@@ -29,6 +29,7 @@ interface Props {
   readonly splitOpen: boolean
   readonly lang: Lang
   readonly invoke: (request: MobileTableActionRequest) => Promise<MobileTableActionResult | null>
+  readonly onMerge: () => void
   readonly onOpenTools: () => void
   readonly onOpenSplit: () => void
   readonly onExit: () => void
@@ -62,6 +63,7 @@ export function HwpCellSelection({
   splitOpen,
   lang,
   invoke,
+  onMerge,
   onOpenTools,
   onOpenSplit,
   onExit,
@@ -278,7 +280,7 @@ export function HwpCellSelection({
     menuActions.push({
       id: 'merge',
       label: t('menuMerge'),
-      onPress: () => void invoke({ action: 'mergeCells' }),
+      onPress: onMerge,
       testId: 'hwp-cell-menu-merge',
     })
   }

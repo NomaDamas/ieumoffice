@@ -128,12 +128,18 @@ async function mountHwp({
   const noop = () => {}
   let showToastRef:
     ((req: Parameters<ReturnType<typeof useToast>['showToast']>[0]) => void) | null = null
+  let dismissToastRef: (() => void) | null = null
+  let lastToastAction: (() => void) | null = null
   const started = opened.start({
     client,
     markDirty: noop,
     updateSession: noop,
     setNotice: noop,
-    showToast: (req) => showToastRef?.(req),
+    showToast: (req) => {
+      lastToastAction = typeof req === 'string' ? null : (req.action?.onPress ?? null)
+      showToastRef?.(req)
+    },
+    dismissToast: () => dismissToastRef?.(),
     contentChanged: noop,
     refreshHome: async () => {},
     openSession: async () => {},
@@ -144,6 +150,7 @@ async function mountHwp({
   function Harness({ curMode }: { curMode: 'view' | 'edit' }) {
     const { toast, showToast, dismissToast } = useToast()
     showToastRef = showToast
+    dismissToastRef = dismissToast
     const Workspace = started.Workspace
     return (
       <BackStackProvider>
@@ -183,7 +190,7 @@ async function mountHwp({
 
   renderMode(mode)
   await settle()
-  return { renderMode, onExitEdit, onDone, started }
+  return { renderMode, onExitEdit, onDone, started, getLastToastAction: () => lastToastAction }
 }
 
 beforeEach(() => {
@@ -428,6 +435,102 @@ describe('HWP mobile table structure UI', () => {
     act(() => undoBtn!.click())
     await settle()
     expect(studio.commands).toHaveBeenCalledWith('edit:undo')
+  })
+
+  it('dismisses delete-table undo toast and refuses undo when leaving edit mode or after another edit (decision 0193)', async () => {
+    const onDone = vi.fn()
+    const { renderMode, getLastToastAction } = await mountHwp({ mode: 'edit', width: 390, onDone })
+    emitTableState(sampleTableState())
+    await settle()
+    act(() => host.querySelector<HTMLButtonElement>('[data-item="tableStructure"]')!.click())
+    await settle()
+
+    // Delete table in edit mode -> undo toast appears
+    act(() =>
+      host.querySelector<HTMLButtonElement>('[data-testid="hwp-table-delete-table"]')!.click(),
+    )
+    await settle()
+    const undoBtn = host.querySelector<HTMLButtonElement>('.mobile-toast-action')
+    expect(undoBtn).not.toBeNull()
+    const staleUndoPress = getLastToastAction()
+    expect(staleUndoPress).not.toBeNull()
+
+    // Press Done and switch to view mode within 8s -> toast must dismiss and undo must NOT run
+    const doneBtn = host.querySelector<HTMLButtonElement>('[data-testid="mobile-done-button"]')
+    if (doneBtn) {
+      act(() => doneBtn.click())
+      await settle()
+    }
+    renderMode('view')
+    await settle()
+
+    expect(host.querySelector('[data-testid="mobile-toast"]')).toBeNull()
+    // Even if a stale undo callback is invoked directly in view mode, it must not run edit:undo
+    act(() => staleUndoPress!())
+    await settle()
+    expect(studio.commands).not.toHaveBeenCalledWith('edit:undo')
+
+    // Re-enter edit mode, delete another table, then emit an edit inside studio -> toast dismisses
+    renderMode('edit')
+    await settle()
+    emitTableState(sampleTableState())
+    await settle()
+    act(() => host.querySelector<HTMLButtonElement>('[data-item="tableStructure"]')!.click())
+    await settle()
+    act(() =>
+      host.querySelector<HTMLButtonElement>('[data-testid="hwp-table-delete-table"]')!.click(),
+    )
+    await settle()
+    expect(host.querySelector('[data-testid="mobile-toast"]')).not.toBeNull()
+    const afterEditUndo = getLastToastAction()
+
+    // A typing/edit event from studio invalidates the delete-table undo toast even if already dirty
+    act(() => {
+      studio.frame?.contentWindow?.dispatchEvent(new CustomEvent('ieum:mobile-document-edited'))
+    })
+    await settle()
+    expect(host.querySelector('[data-testid="mobile-toast"]')).toBeNull()
+    act(() => afterEditUndo!())
+    await settle()
+    expect(studio.commands).not.toHaveBeenCalledWith('edit:undo')
+  })
+
+  it('routes cell-selection menu merge through handleTableAction so merge failures show an error toast', async () => {
+    studio.invoke.mockImplementation(async (_plugin, method, args) => {
+      if (method === 'readMobileTableState') return studio.tableState
+      if (method === 'mobileTableAction') {
+        const req = args[0] as { action: string; scope?: string }
+        if (req.action === 'mergeCells') {
+          return {
+            ok: false,
+            reason: 'failed',
+            state: studio.tableState,
+          } satisfies MobileTableActionResult
+        }
+        return { ok: true, state: studio.tableState } satisfies MobileTableActionResult
+      }
+      return null
+    })
+
+    await mountHwp({ mode: 'edit', width: 390 })
+    emitTableState(
+      sampleTableState({
+        inCellSelectionMode: true,
+        hasMultiCellSelection: true,
+        selectionRange: { startRow: 1, startCol: 0, endRow: 1, endCol: 2 },
+        selectionBounds: { left: 20, top: 100, right: 320, bottom: 160 },
+      }),
+    )
+    await settle()
+
+    const mergeBtn = host.querySelector<HTMLButtonElement>('[data-testid="hwp-cell-menu-merge"]')
+    expect(mergeBtn).not.toBeNull()
+    act(() => mergeBtn!.click())
+    await settle()
+
+    const errToast = host.querySelector('[data-testid="mobile-toast"]')
+    expect(errToast).not.toBeNull()
+    expect(errToast?.getAttribute('data-tone')).toBe('error')
   })
 
   it('rejects mobileTableAction while inputGate is closed, but still allows readMobileTableState', async () => {

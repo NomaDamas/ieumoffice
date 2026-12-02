@@ -151,6 +151,8 @@ export interface HwpMobileEditorProps {
   readonly tableSheetOpen?: boolean
   readonly cellSplitOpen?: boolean
   readonly onTableStateChange?: (state: MobileTableState | null) => void
+  readonly onDocumentEdited?: () => void
+  readonly onTableAction?: (request: MobileTableActionRequest) => void
   readonly onOpenTableSheet?: () => void
   readonly onOpenCellSplit?: () => void
   readonly onExitCellSelect?: () => void
@@ -162,6 +164,7 @@ const STUDIO_DIRTY_EVENT = 'ieum:dirty'
 /** What the app's studio plugin sends (DIRTY_EVENT in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const PLUGIN_DIRTY_EVENT = 'ieum:dirty-changed'
 const PLUGIN_TABLE_STATE_EVENT = 'ieum:mobile-table-state'
+const PLUGIN_EDITED_EVENT = 'ieum:mobile-document-edited'
 const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
@@ -684,6 +687,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       tableSheetOpen = false,
       cellSplitOpen = false,
       onTableStateChange,
+      onDocumentEdited,
+      onTableAction,
       onOpenTableSheet,
       onOpenCellSplit,
       onExitCellSelect,
@@ -862,6 +867,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onFitChangeRef.current = onFitChange
     const onTableStateChangeRef = useRef(onTableStateChange)
     onTableStateChangeRef.current = onTableStateChange
+    const onDocumentEditedRef = useRef(onDocumentEdited)
+    onDocumentEditedRef.current = onDocumentEdited
+    const onTableActionRef = useRef(onTableAction)
+    onTableActionRef.current = onTableAction
     const latestTableStateRef = useRef<MobileTableState | null>(null)
     const modeRef = useRef(mode)
     modeRef.current = mode
@@ -996,7 +1005,14 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
       const onFrameDirty = (event: Event) => {
         if (!interactiveEditRef.current || load.lost) return
-        if ((event as CustomEvent<unknown>).detail === true) reportDirty()
+        if ((event as CustomEvent<unknown>).detail === true) {
+          reportDirty()
+          onDocumentEditedRef.current?.()
+        }
+      }
+      const onFrameEdited = () => {
+        if (!interactiveEditRef.current || load.lost) return
+        onDocumentEditedRef.current?.()
       }
       const onFrameTableState = (event: Event) => {
         if (load.lost) return
@@ -1027,10 +1043,12 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       const listenDirty = (editor: RhwpEditor) => {
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
         frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_EDITED_EVENT, onFrameEdited)
         frameWindow?.removeEventListener(PLUGIN_TABLE_STATE_EVENT, onFrameTableState)
         frameWindow = editor.element?.contentWindow ?? null
         frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
         frameWindow?.addEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.addEventListener(PLUGIN_EDITED_EVENT, onFrameEdited)
         frameWindow?.addEventListener(PLUGIN_TABLE_STATE_EVENT, onFrameTableState)
       }
       const onFrameLoad = () => {
@@ -1136,6 +1154,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         if (dirtyPoll) clearInterval(dirtyPoll)
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
         frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_EDITED_EVENT, onFrameEdited)
         frameWindow?.removeEventListener(PLUGIN_TABLE_STATE_EVENT, onFrameTableState)
         frameWindow = null
         pluginLoadedRef.current = null
@@ -1323,6 +1342,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           request.action !== 'extendCellAt'
         ) {
           reportDirty()
+          onDocumentEditedRef.current?.()
         }
         return res
       },
@@ -1398,7 +1418,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         },
         runAction(action) {
           const ed = editorRef.current
-          if (!ed || loadRef.current?.lost || inputGate.isClosed()) return
+          if (!ed || !interactiveEditRef.current || loadRef.current?.lost || inputGate.isClosed()) {
+            return
+          }
+          onDocumentEditedRef.current?.()
           void ed.commands
             .execute(HWP_ACTION_COMMANDS[action])
             .then(() => onDirtyRef.current())
@@ -1494,6 +1517,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           splitOpen={cellSplitOpen}
           lang={lang}
           invoke={runTableAction}
+          onMerge={() => {
+            if (onTableActionRef.current) onTableActionRef.current({ action: 'mergeCells' })
+            else void runTableAction({ action: 'mergeCells' })
+          }}
           onOpenTools={() => onOpenTableSheet?.()}
           onOpenSplit={() => onOpenCellSplit?.()}
           onExit={() => onExitCellSelect?.()}
