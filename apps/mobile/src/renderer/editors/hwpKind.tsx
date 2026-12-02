@@ -25,13 +25,15 @@ import { DocCheckSheet } from '../components/DocCheckSheet'
 import { HwpPageThumbSheet, type HwpPagePreviewData } from '../components/HwpPageThumbSheet'
 import { HomePageGridIcon } from '../components/icons/home'
 import { MemoSheet } from '../components/MemoSheet'
-import { IconFlowView, IconPageView } from '../components/MobileIcons'
+import { IconFlowView, IconPageView, IconTable } from '../components/MobileIcons'
 import { PageNumberSheet } from '../components/PageNumberSheet'
 import { Button, Icon, iconPx, PageIndicator } from '../ds'
 import { translateMobile } from '../i18n'
+import { translateHwpTable } from '../i18n/hwpTable'
 import type { MobileStringKey } from '../i18n/strings'
 import { useEditorCovered } from '../shell/EditorLayer'
 import { rememberedLayout, rememberLayout } from '../shell/layoutMemory'
+import { useViewportLayout } from '../shell/useViewportLayout'
 import {
   EditorShell,
   type EditorFormatGroup,
@@ -40,9 +42,17 @@ import {
 import type { EditorDocument, EditorHost, EditorKind, EditorWorkspaceProps } from './editorKind'
 import type { FlowFormatAction, FlowMemo } from './flowEditing'
 import { createFlowSyncedPort } from './flowSyncedPort'
+import { HwpCellSplitSheet } from './HwpCellSplitSheet'
 import { HwpFlowView, type HwpFlowViewHandle } from './HwpFlowView'
 import { HwpMobileEditor, type HwpMobileEditorHandle, type HwpQuickAction } from './HwpMobileEditor'
+import { HwpTableSheet } from './HwpTableSheet'
 import { isPluginRead } from './hwpPluginReads'
+import {
+  hwpTableReasonKey,
+  type MobileTableActionRequest,
+  type MobileTableState,
+  type SplitCellsParams,
+} from './hwpTableModel'
 import type { StudioPlace } from './hwpStudioView'
 import type { ClosedInput } from './inputGate'
 import {
@@ -965,6 +975,81 @@ function startHwpDocument(
     const [pageThumbOpen, setPageThumbOpen] = useState(false)
     const [place, setPlace] = useState<StudioPlace | null>(null)
     const [fitted, setFitted] = useState(true)
+    const [tableState, setTableState] = useState<MobileTableState | null>(null)
+    const [tableSheetOpen, setTableSheetOpen] = useState(false)
+    const [cellSplitOpen, setCellSplitOpen] = useState(false)
+    const { isTablet: isWideTableDock } = useViewportLayout()
+
+    const exitTableCellSelection = useCallback(() => {
+      void hwpEditorRef.current?.runTableAction({ action: 'exitCellSelect' }).catch(() => {})
+    }, [])
+
+    const closeTableUi = useCallback(
+      (exitCellSelect = false) => {
+        setCellSplitOpen(false)
+        setTableSheetOpen(false)
+        if (exitCellSelect) exitTableCellSelection()
+      },
+      [exitTableCellSelection],
+    )
+
+    useEffect(() => {
+      if (mode !== 'edit' || hwpLayout !== 'page' || lost) {
+        setCellSplitOpen(false)
+        setTableSheetOpen(false)
+        setTableState(null)
+      }
+    }, [mode, hwpLayout, lost])
+
+    useEffect(() => {
+      if (tableState === null) {
+        setCellSplitOpen(false)
+        setTableSheetOpen(false)
+      }
+    }, [tableState])
+
+    const handleTableAction = useCallback(
+      (request: MobileTableActionRequest) => {
+        void (async () => {
+          const studio = hwpEditorRef.current
+          if (!studio) return
+          const res = await studio.runTableAction(request)
+          if (!res) return
+          if (request.action === 'deleteTable' && res.ok) {
+            setCellSplitOpen(false)
+            setTableSheetOpen(false)
+            showToast({
+              message: translateHwpTable(lang, 'tableDeletedToast'),
+              action: {
+                label: translateHwpTable(lang, 'undo'),
+                onPress: () => hwpEditorRef.current?.runAction('undo'),
+              },
+            })
+            return
+          }
+          if (!res.ok) {
+            const key = hwpTableReasonKey(res.reason)
+            if (key) {
+              showToast({ message: translateHwpTable(lang, key), tone: 'error' })
+            }
+          }
+        })().catch(() => {})
+      },
+      [lang],
+    )
+
+    const handleSplitCells = useCallback(
+      (params: SplitCellsParams) => {
+        handleTableAction({
+          action: 'splitCells',
+          rows: params.rows,
+          cols: params.cols,
+          equalHeight: params.equalHeight,
+          mergeFirst: params.mergeFirst,
+        })
+      },
+      [handleTableAction],
+    )
 
     const openPageThumbs = useCallback(async () => {
       await ensureStudioMounted()
@@ -1146,8 +1231,22 @@ function startHwpDocument(
         label: tNow(label),
         onPress: () => hwpEditorRef.current?.runAction(id),
       })
+      const tableAction: EditorQuickActionItem[] =
+        mode === 'edit' && canEditActive && tableState !== null
+          ? [
+              {
+                id: 'tableStructure',
+                label: translateHwpTable(lang, 'tableButton'),
+                icon: <IconTable size={iconPx('m')} />,
+                showLabel: true,
+                expanded: tableSheetOpen,
+                onPress: () => setTableSheetOpen((open) => !open),
+              },
+            ]
+          : []
       return {
         quickActions: [
+          ...tableAction,
           hwp('undo', 'undo'),
           hwp('redo', 'redo'),
           hwp('bold', 'bold'),
@@ -1201,7 +1300,17 @@ function startHwpDocument(
           },
         ],
       }
-    }, [hwpLayout, openMemos, openPageNumbers, tNow])
+    }, [
+      canEditActive,
+      hwpLayout,
+      lang,
+      mode,
+      openMemos,
+      openPageNumbers,
+      tNow,
+      tableSheetOpen,
+      tableState,
+    ])
 
     const viewTools = useMemo((): EditorQuickActionItem[] => {
       if (hwpLayout === 'flow') {
@@ -1285,10 +1394,12 @@ function startHwpDocument(
             frame.onEnterEdit()
           }}
           onDone={() => {
+            closeTableUi(true)
             hwpEditorRef.current?.closeDialogs()
             afterDirtyCheck('onDone')
           }}
           onExitEdit={() => {
+            closeTableUi(true)
             hwpEditorRef.current?.closeDialogs()
             frame.onExitEdit()
           }}
@@ -1365,26 +1476,49 @@ function startHwpDocument(
               in flow view does not spin up a second 28 MB WASM instance. */}
           {studioMounted && !lost && (
             <div
-              className="mobile-hwp-layer"
+              className="mobile-hwp-stage-row"
               data-hidden={hwpLayout === 'flow' ? 'true' : undefined}
               inert={hwpLayout === 'flow' || undefined}
             >
-              <HwpMobileEditor
-                ref={hwpEditorRef}
-                fileName={frame.docTitle}
-                documentBytes={hwpBytes}
-                mode={mode}
-                canEdit={canEditActive}
-                hidden={studioHidden}
-                lang={lang}
-                theme={theme}
-                onDirty={handleHwpDirty}
-                onReady={handleStudioReady}
-                onError={handleHwpError}
-                onFrameLost={handleFrameLost}
-                onPlaceChange={setPlace}
-                onFitChange={setFitted}
-              />
+              <div
+                className="mobile-hwp-layer"
+                data-hidden={hwpLayout === 'flow' ? 'true' : undefined}
+              >
+                <HwpMobileEditor
+                  ref={hwpEditorRef}
+                  fileName={frame.docTitle}
+                  documentBytes={hwpBytes}
+                  mode={mode}
+                  canEdit={canEditActive}
+                  hidden={studioHidden}
+                  lang={lang}
+                  theme={theme}
+                  onDirty={handleHwpDirty}
+                  onReady={handleStudioReady}
+                  onError={handleHwpError}
+                  onFrameLost={handleFrameLost}
+                  onPlaceChange={setPlace}
+                  onFitChange={setFitted}
+                  tableState={tableState}
+                  tableSheetOpen={tableSheetOpen}
+                  cellSplitOpen={cellSplitOpen}
+                  onTableStateChange={setTableState}
+                  onOpenTableSheet={() => setTableSheetOpen(true)}
+                  onOpenCellSplit={() => setCellSplitOpen(true)}
+                  onExitCellSelect={exitTableCellSelection}
+                />
+              </div>
+              {isWideTableDock && hwpLayout === 'page' && mode === 'edit' && canEditActive && (
+                <HwpTableSheet
+                  open={tableSheetOpen}
+                  docked={true}
+                  state={tableState}
+                  lang={lang}
+                  onClose={() => setTableSheetOpen(false)}
+                  onAction={handleTableAction}
+                  onOpenSplit={() => setCellSplitOpen(true)}
+                />
+              )}
             </div>
           )}
           {hwpLayout === 'page' && mode === 'view' && place && !lost && (
@@ -1433,6 +1567,24 @@ function startHwpDocument(
           getCurrentPage={getPageOnScreen}
           loadPreviewPage={loadHwpPreviewPage}
           onSelectPage={jumpToHwpPage}
+        />
+        {!isWideTableDock && (
+          <HwpTableSheet
+            open={tableSheetOpen && mode === 'edit' && canEditActive && hwpLayout === 'page' && !lost}
+            docked={false}
+            state={tableState}
+            lang={lang}
+            onClose={() => setTableSheetOpen(false)}
+            onAction={handleTableAction}
+            onOpenSplit={() => setCellSplitOpen(true)}
+          />
+        )}
+        <HwpCellSplitSheet
+          open={cellSplitOpen && mode === 'edit' && canEditActive && hwpLayout === 'page' && !lost}
+          state={tableState}
+          lang={lang}
+          onClose={() => setCellSplitOpen(false)}
+          onApply={handleSplitCells}
         />
       </>
     )
