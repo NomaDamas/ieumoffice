@@ -178,6 +178,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   }, [env.createEngine])
   // the inspection under way: its own token, so an answer from a disposed engine is dropped
   const checkingRef = useRef<object | null>(null)
+  const [inspecting, setInspecting] = useState(false)
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -187,6 +188,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
       // StrictMode mounts twice in development: the disposed engine's inspection
       // is let go here, and the remount inspects the same file with a new engine
       checkingRef.current = null
+      setInspecting(false)
     }
   }, [])
 
@@ -197,7 +199,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
 
   // inspect the picked files one at a time (including overlay's background PDF)
   useEffect(() => {
-    if (!tool || checkingRef.current !== null) return
+    if (!tool || inspecting || checkingRef.current !== null) return
     const nextEntry = entries.find((entry) => entry.check === 'pending')
     const target: { kind: 'entry' | 'background'; entry: FileEntry } | null = nextEntry
       ? { kind: 'entry', entry: nextEntry }
@@ -207,6 +209,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     if (!target) return
     const token = {}
     checkingRef.current = token
+    setInspecting(true)
     void getEngine()
       .inspect(target.entry.file, tool)
       .then(
@@ -236,8 +239,10 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
             current && current.id === target.entry.id ? applyCheck(current) : current,
           )
         }
+        // always re-render when the check ends so a replacement picked mid-flight gets inspected
+        setInspecting(false)
       })
-  }, [entries, backgroundEntry, tool, getEngine])
+  }, [entries, backgroundEntry, tool, getEngine, inspecting])
 
   const usable = useMemo(
     () => entries.filter((entry) => entry.check !== 'pending' && entry.check.ok),

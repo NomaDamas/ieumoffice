@@ -630,6 +630,39 @@ describe('overlay two-slot files and flow', () => {
     expect(resultSheet()).not.toBeNull()
     expect(resultSheet()!.textContent).toContain(en('pdfToolsDoneOne', { name: 'doc-overlay.pdf' }))
   })
+
+  it('inspects the replacement background when swapped while the first check is in flight', async () => {
+    const engine = makeEngine({
+      'doc.pdf': { ok: true, pages: 3 },
+      'bg1.pdf': { ok: true, pages: 2 },
+      'bg2.pdf': { ok: true, pages: 5 },
+    })
+    await renderFlow({ start: { kind: 'tool', tool: 'overlay' }, engine })
+    await pickFiles([new File(['1'], 'doc.pdf', { type: 'application/pdf' })])
+
+    const gate = engine.holdInspections()
+    await pickBackground([new File(['2'], 'bg1.pdf', { type: 'application/pdf' })])
+    expect(gate.pending()).toBe(1)
+    expect(
+      body().querySelector('[data-testid="pdf-tools-background-row"]')?.getAttribute('aria-busy'),
+    ).toBe('true')
+    expect(button(en('pdfToolsNext')).disabled).toBe(true)
+
+    // replace the background before bg1.pdf finishes inspecting
+    await pickBackground([new File(['3'], 'bg2.pdf', { type: 'application/pdf' })])
+    await act(async () => gate.release())
+    await flush()
+    expect(gate.pending()).toBe(1)
+    await act(async () => gate.release())
+    await flush()
+
+    const bgRow = body().querySelector('[data-testid="pdf-tools-background-row"]')!
+    expect(engine.inspected).toContain('bg2.pdf')
+    expect(bgRow.getAttribute('aria-busy')).toBeNull()
+    expect(bgRow.textContent).toContain('bg2.pdf')
+    expect(bgRow.textContent).toContain(en('pdfToolsPageCount', { n: 5 }))
+    expect(button(en('pdfToolsNext')).disabled).toBe(false)
+  })
 })
 
 describe('options and running', () => {
