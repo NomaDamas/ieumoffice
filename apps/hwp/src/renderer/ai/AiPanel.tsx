@@ -74,6 +74,7 @@ import type {
 } from 'react'
 import {
   AgentLoop,
+  PseudonymVault,
   type AgentImage,
   type AgentRunStop,
   type IpcStreamError,
@@ -83,6 +84,11 @@ import {
   windowOutboundBridge,
   toolStepLabel,
 } from '@genoffice/agent-core'
+import {
+  maskUserMessageForPrivacy,
+  wrapSkillWithPseudonym,
+  type HwpPrivacyMode,
+} from './privacy-layer'
 import type {
   AiSettings,
   AiSubscriptionProviderId,
@@ -946,37 +952,64 @@ export function AiPanel({
       },
     })
 
+  // Opt-in local PII pseudonymization (session memory only; cleared when tab closes)
+  const [privacyMode, setPrivacyMode] = useState<HwpPrivacyMode>('off')
+  const [privacyCount, setPrivacyCount] = useState(0)
+  const privacyModeRef = useRef<HwpPrivacyMode>('off')
+  privacyModeRef.current = privacyMode
+  const privacyVaultRef = useRef<PseudonymVault | null>(null)
+  if (!privacyVaultRef.current) privacyVaultRef.current = new PseudonymVault('standard')
+  const cyclePrivacyMode = (): void => {
+    setPrivacyMode((prev) => {
+      const next: HwpPrivacyMode =
+        prev === 'off' ? 'standard' : prev === 'standard' ? 'strict' : 'off'
+      if (next === 'off') {
+        privacyVaultRef.current?.clear()
+        setPrivacyCount(0)
+      } else {
+        privacyVaultRef.current?.setLevel(next)
+      }
+      return next
+    })
+  }
+
   // The loop is built once; every mutable value goes through a ref getter
   const loopRef = useRef<AgentLoop | null>(null)
   if (!loopRef.current) {
+    const composedSkill = composeWithDrive('hwp+files', '', () => loopRef.current?.messages ?? [], [
+      skillRef.current.skill,
+      createFilesSkill(() => availableAttachmentsRef.current()),
+      inlineQuestions.askQuestionsSkill,
+      // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
+      ...panelUserSkills({
+        editor: 'hwp',
+        lang: () => langRef.current,
+        messages: () => loopRef.current?.messages ?? [],
+        // a template skill the model used offers its new document (spec 5.7)
+        onUsed: (skill) => skillTemplatesRef.current.onUsed(skill),
+        // use_skill names the MCP servers it expects that are not usable now (spec 8)
+        mcpServerUsable: (name) => windowMcpUsableServers().has(name),
+        onProposal: (proposal) => {
+          skillCardsRef.current.add(proposal)
+          patchLast((last) => ({
+            skillProposals: [...(last.skillProposals ?? []), proposal.key],
+          }))
+        },
+      }),
+      // the chosen project folder: its context and its four app-run tools (spec 5.4, 5.5)
+      ...panelProjectSkill({ run: project.chat.run, lang: () => langRef.current }),
+    ])
     loopRef.current = new AgentLoop({
       transport: transportRef.current,
       // a local model that reported no tool support answers in text only
       toolsAllowed: () =>
         settingsRef.current ? localModelCapabilities(settingsRef.current).tools !== false : true,
-      skill: composeWithDrive('hwp+files', '', () => loopRef.current?.messages ?? [], [
-        skillRef.current.skill,
-        createFilesSkill(() => availableAttachmentsRef.current()),
-        inlineQuestions.askQuestionsSkill,
-        // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
-        ...panelUserSkills({
-          editor: 'hwp',
-          lang: () => langRef.current,
-          messages: () => loopRef.current?.messages ?? [],
-          // a template skill the model used offers its new document (spec 5.7)
-          onUsed: (skill) => skillTemplatesRef.current.onUsed(skill),
-          // use_skill names the MCP servers it expects that are not usable now (spec 8)
-          mcpServerUsable: (name) => windowMcpUsableServers().has(name),
-          onProposal: (proposal) => {
-            skillCardsRef.current.add(proposal)
-            patchLast((last) => ({
-              skillProposals: [...(last.skillProposals ?? []), proposal.key],
-            }))
-          },
-        }),
-        // the chosen project folder: its context and its four app-run tools (spec 5.4, 5.5)
-        ...panelProjectSkill({ run: project.chat.run, lang: () => langRef.current }),
-      ]),
+      skill: wrapSkillWithPseudonym(
+        composedSkill,
+        () => privacyModeRef.current,
+        privacyVaultRef.current,
+        () => setPrivacyCount(privacyVaultRef.current?.size() ?? 0),
+      ),
       systemSuffix: () => aiLangDirective(langRef.current),
       events: {
         onText: (text) => patchLast({ text }),
@@ -1234,10 +1267,15 @@ export function AiPanel({
           projectRef.current?.finishSend()
           return
         }
-        loop.run(
-          noted ? `${REVERTED_NOTE}\n\n${asked}` : asked,
-          images.length > 0 ? images : undefined,
-        )
+        // Mask user prompt locally when privacy pseudonymization is active
+        const rawPrompt = noted ? `${REVERTED_NOTE}\n\n${asked}` : asked
+        const outgoingPrompt = privacyVaultRef.current
+          ? maskUserMessageForPrivacy(rawPrompt, privacyModeRef.current, privacyVaultRef.current)
+          : rawPrompt
+        if (privacyModeRef.current !== 'off') {
+          setPrivacyCount(privacyVaultRef.current?.size() ?? 0)
+        }
+        loop.run(outgoingPrompt, images.length > 0 ? images : undefined)
       } catch (err) {
         projectRef.current?.finishSend()
         if (!mountedRef.current) return
@@ -1562,6 +1600,22 @@ export function AiPanel({
               lang={lang}
               onMove={(side) => window.hwpApi.setAiPanelPrefs({ side })}
             />
+            <button
+              type="button"
+              className={`hwp-topbar-button${privacyMode !== 'off' ? ' is-active' : ''}`}
+              aria-pressed={privacyMode !== 'off'}
+              onClick={cyclePrivacyMode}
+              title={t('aiPrivacyTip')}
+            >
+              {privacyMode === 'off'
+                ? t('aiPrivacyOff')
+                : privacyMode === 'standard'
+                  ? t('aiPrivacyStandard')
+                  : t('aiPrivacyStrict')}
+              {privacyMode !== 'off' && privacyCount > 0
+                ? ` · ${t('aiPrivacyCount', { count: String(privacyCount) })}`
+                : ''}
+            </button>
             {chat.length > 0 && (
               <button
                 type="button"

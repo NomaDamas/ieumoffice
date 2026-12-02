@@ -330,4 +330,21 @@ export const vi = {
     'Ký tự được đếm kể cả khoảng trắng. Không tính khoảng trắng: toàn bộ tài liệu {totalNoSpace}. Giống như Thông tin tài liệu, đầu trang, chân trang, chú thích cuối trang và chú thích cuối tài liệu không được tính.',
   charCountHintSelected:
     'Kể cả khoảng trắng: đã chọn {selected} / toàn bộ tài liệu {total}. Không tính khoảng trắng: đã chọn {selectedNoSpace} / toàn bộ tài liệu {totalNoSpace}. Giống như Thông tin tài liệu, đầu trang, chân trang, chú thích cuối trang và chú thích cuối tài liệu không được tính.',
+  checkRuleSetLabel: 'Bộ quy tắc',
+  checkPageFitTitle: 'Căn chỉnh trang',
+  checkPageFitMinimal: 'Tối thiểu',
+  checkPageFitReadable: 'Dễ đọc',
+  checkPageFitGongmun: 'Công văn gọn',
+  checkPageFitRun: 'Chỉnh trang',
+  checkPageFitDone: 'Đã chỉnh {applied} mục ({before} → {after} trang)',
+  checkPageFitNoChange: 'Không cần điều chỉnh thêm.',
+  checkFormGuard: 'Kiểm tra chỗ trống mẫu',
+  checkFormGuardOk: 'Không còn ký hiệu giữ chỗ chưa điền.',
+  checkFormGuardHits: 'Còn {count} ký hiệu giữ chỗ',
+  aiPrivacyOff: 'Ẩn danh dữ liệu: Tắt',
+  aiPrivacyStandard: 'Ẩn danh dữ liệu: Tiêu chuẩn',
+  aiPrivacyStrict: 'Ẩn danh dữ liệu: Nghiêm ngặt',
+  aiPrivacyTip:
+    'Thay thế dữ liệu cá nhân phát hiện được bằng thẻ giả ngay trên máy trước khi gửi AI và khôi phục khi ghi tài liệu (dựa trên quy tắc).',
+  aiPrivacyCount: 'Đã ẩn {count}',
 } satisfies Record<keyof typeof zh, string>

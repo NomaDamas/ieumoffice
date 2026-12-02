@@ -328,4 +328,21 @@ export const th = {
     'นับอักขระรวมช่องว่าง ไม่รวมช่องว่าง: ทั้งเอกสาร {totalNoSpace} เช่นเดียวกับข้อมูลเอกสาร จะไม่นับหัวกระดาษ ท้ายกระดาษ เชิงอรรถ และอ้างอิงท้ายเรื่อง',
   charCountHintSelected:
     'รวมช่องว่าง: ที่เลือก {selected} / ทั้งเอกสาร {total} ไม่รวมช่องว่าง: ที่เลือก {selectedNoSpace} / ทั้งเอกสาร {totalNoSpace} เช่นเดียวกับข้อมูลเอกสาร จะไม่นับหัวกระดาษ ท้ายกระดาษ เชิงอรรถ และอ้างอิงท้ายเรื่อง',
+  checkRuleSetLabel: 'ชุดกฎการตรวจสอบ',
+  checkPageFitTitle: 'จัดหน้าอัตโนมัติ',
+  checkPageFitMinimal: 'ปรับเล็กน้อย',
+  checkPageFitReadable: 'อ่านง่าย',
+  checkPageFitGongmun: 'เอกสารทางการกระชับ',
+  checkPageFitRun: 'จัดหน้าให้เรียบร้อย',
+  checkPageFitDone: 'ปรับแล้ว {applied} จุด ({before} → {after} หน้า)',
+  checkPageFitNoChange: 'ไม่มีจุดที่ต้องปรับ',
+  checkFormGuard: 'ตรวจข้อความตัวอย่างที่ค้างอยู่',
+  checkFormGuardOk: 'ไม่พบข้อความตัวอย่างที่ยังไม่กรอก',
+  checkFormGuardHits: 'พบข้อความตัวอย่างค้างอยู่ {count} จุด',
+  aiPrivacyOff: 'ปกปิดข้อมูลส่วนบุคคล: ปิด',
+  aiPrivacyStandard: 'ปกปิดข้อมูลส่วนบุคคล: มาตรฐาน',
+  aiPrivacyStrict: 'ปกปิดข้อมูลส่วนบุคคล: เข้มงวด',
+  aiPrivacyTip:
+    'แทนที่ข้อมูลส่วนบุคคลที่ตรวจพบในเครื่องด้วยแท็กสมมติก่อนส่งให้ AI และคืนค่าจริงเมื่อเขียนลงเอกสาร (ตามกฎ)',
+  aiPrivacyCount: 'ปกปิดแล้ว {count}',
 } satisfies Record<keyof typeof zh, string>
