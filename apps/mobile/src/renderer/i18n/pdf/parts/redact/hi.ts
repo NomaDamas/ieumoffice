@@ -76,4 +76,13 @@ export const hi = {
     '{count} छिपाव चिह्न अभी लागू नहीं हुए हैं। बाहर निकलने पर मूल सामग्री बनी रहेगी।',
   pdfRedactLeaveContinue: 'चिह्नित करते रहें',
   pdfRedactLeaveDiscard: 'छोड़ें और बाहर निकलें',
+  pdfRedactErrSameTarget: 'मूल फ़ाइल को अधिलेखित नहीं किया जा सकता। कृपया कोई दूसरा फ़ाइल नाम चुनें।',
+  pdfRedactSaveStructureFirst:
+    'पेज संरचना में सहेजे न गए बदलाव हैं। स्थायी रूप से छुपाना शुरू करने से पहले उन्हें सहेजें।',
+  pdfRedactMarksClearedAfterStructureSave:
+    'पेज संरचना बदल गई है, इसलिए पिछले निशान हटा दिए गए हैं। कृपया क्षेत्र फिर से चिह्नित करें।',
+  pdfRedactFindSkipped:
+    '{count} मिलान अपने-आप ढके नहीं जा सके और उन्हें सूची से हटा दिया गया। कृपया उन्हें बॉक्स से छुपाएँ।',
+  pdfRedactPostCheckResidual:
+    'चेतावनी: छुपाने के लिए चिह्नित पाठ (“{terms}”) अब भी पेज पर मौजूद है। कृपया जाँच करें और बॉक्स से छुपाएँ।',
 } as const satisfies Record<keyof typeof zh, string>

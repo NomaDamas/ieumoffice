@@ -84,4 +84,14 @@ export const it = {
     'Ci sono {count} segni non applicati. Uscendo ora il contenuto originale rimarrà intatto.',
   pdfRedactLeaveContinue: 'Continua a segnare',
   pdfRedactLeaveDiscard: 'Scarta ed esci',
+  pdfRedactErrSameTarget:
+    'Impossibile sovrascrivere il file originale. Scegli un altro nome di file.',
+  pdfRedactSaveStructureFirst:
+    'Sono presenti modifiche alla struttura delle pagine non salvate. Salvale prima di avviare l’oscuramento permanente.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'La struttura delle pagine è cambiata, quindi i segni precedenti sono stati cancellati. Seleziona di nuovo le aree.',
+  pdfRedactFindSkipped:
+    '{count} corrispondenza/e non possono essere coperte automaticamente e sono state escluse. Oscurale con un riquadro.',
+  pdfRedactPostCheckResidual:
+    'Attenzione: il testo contrassegnato per l’oscuramento (“{terms}”) è ancora presente nella pagina. Controlla e oscura con un riquadro.',
 } as const satisfies Record<keyof typeof zh, string>

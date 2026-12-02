@@ -72,4 +72,13 @@ export const he = {
   pdfRedactLeaveBody: 'יש {count} סימוני השחרה שלא הוחלו. יציאה כעת תשאיר את התוכן המקורי.',
   pdfRedactLeaveContinue: 'המשך לסמן',
   pdfRedactLeaveDiscard: 'בטל וצא',
+  pdfRedactErrSameTarget: 'לא ניתן לדרוס את הקובץ המקורי. יש לבחור שם קובץ אחר.',
+  pdfRedactSaveStructureFirst:
+    'יש שינויים שלא נשמרו במבנה העמודים. שמור אותם תחילה לפני התחלת ההשחרה לצמיתות.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'מבנה העמודים השתנה, ולכן סימוני ההשחרה הקודמים נוקו. יש לסמן את האזורים מחדש.',
+  pdfRedactFindSkipped:
+    '{count} התאמות לא ניתנות לכיסוי אוטומטי והוסרו מהרשימה. יש להשחיר אותן ידנית בעזרת תיבה.',
+  pdfRedactPostCheckResidual:
+    'אזהרה: הטקסט שסומן להשחרה (“{terms}”) עדיין מופיע בעמוד. יש לבדוק ולהשחיר בעזרת תיבה.',
 } as const satisfies Record<keyof typeof zh, string>

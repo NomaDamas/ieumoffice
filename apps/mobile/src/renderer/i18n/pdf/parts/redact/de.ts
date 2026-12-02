@@ -85,4 +85,14 @@ export const de = {
     'Es gibt {count} nicht angewendete Schwärzungsmarkierung(en). Ohne Anwendung bleibt der Originalinhalt erhalten.',
   pdfRedactLeaveContinue: 'Weiter markieren',
   pdfRedactLeaveDiscard: 'Verwerfen und verlassen',
+  pdfRedactErrSameTarget:
+    'Die Originaldatei darf nicht überschrieben werden. Bitte wählen Sie einen anderen Dateinamen.',
+  pdfRedactSaveStructureFirst:
+    'Es gibt ungespeicherte Änderungen an der Seitenstruktur. Speichern Sie sie zuerst, bevor Sie das dauerhafte Schwärzen starten.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Die Seitenstruktur hat sich geändert, daher wurden frühere Schwärzungsmarkierungen gelöscht. Bitte markieren Sie die Bereiche erneut.',
+  pdfRedactFindSkipped:
+    '{count} Treffer konnten nicht automatisch abgedeckt werden und wurden ausgeschlossen. Bitte schwärzen Sie sie mit einem Rechteck.',
+  pdfRedactPostCheckResidual:
+    'Achtung: Zum Schwärzen markierter Text („{terms}“) ist auf der bzw. den Seiten noch vorhanden. Bitte prüfen und per Rechteck schwärzen.',
 } as const satisfies Record<keyof typeof zh, string>

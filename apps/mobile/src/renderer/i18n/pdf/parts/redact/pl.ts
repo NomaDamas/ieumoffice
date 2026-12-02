@@ -82,4 +82,13 @@ export const pl = {
     'Masz {count} niezastosowanych oznaczeń. Wyjście teraz pozostawi oryginalną treść.',
   pdfRedactLeaveContinue: 'Oznaczaj dalej',
   pdfRedactLeaveDiscard: 'Odrzuć i wyjdź',
+  pdfRedactErrSameTarget: 'Nie można nadpisać oryginalnego pliku. Wybierz inną nazwę pliku.',
+  pdfRedactSaveStructureFirst:
+    'Masz niezapisane zmiany w strukturze stron. Najpierw je zapisz, zanim rozpoczniesz trwałe zaczernianie.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Struktura stron uległa zmianie, więc poprzednie zaznaczenia zostały wyczyszczone. Zaznacz obszary ponownie.',
+  pdfRedactFindSkipped:
+    'Wykluczono {count} dopasowań, których nie udało się automatycznie zakryć. Zaczernij je ręcznie prostokątem.',
+  pdfRedactPostCheckResidual:
+    'Uwaga: tekst zaznaczony do zaczernienia („{terms}”) nadal znajduje się na stronie. Sprawdź i zakryj prostokątem.',
 } as const satisfies Record<keyof typeof zh, string>

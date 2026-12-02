@@ -81,4 +81,13 @@ export const id = {
     'Ada {count} tanda redaksi yang belum diterapkan. Keluar sekarang akan membiarkan konten asli tetap ada.',
   pdfRedactLeaveContinue: 'Lanjut menandai',
   pdfRedactLeaveDiscard: 'Buang dan keluar',
+  pdfRedactErrSameTarget: 'Tidak dapat menimpa file asli. Pilih nama file yang berbeda.',
+  pdfRedactSaveStructureFirst:
+    'Ada perubahan struktur halaman yang belum disimpan. Simpan terlebih dahulu sebelum memulai penyuntingan permanen.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Struktur halaman berubah sehingga tanda sebelumnya dihapus. Silakan tandai area lagi.',
+  pdfRedactFindSkipped:
+    '{count} kecocokan tidak dapat ditutup secara otomatis dan dikecualikan. Silakan tutup dengan kotak.',
+  pdfRedactPostCheckResidual:
+    'Peringatan: teks yang ditandai (“{terms}”) masih ada di halaman tersebut. Periksa dan tutup dengan kotak.',
 } as const satisfies Record<keyof typeof zh, string>

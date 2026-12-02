@@ -1,7 +1,14 @@
 // Mobile PDF redaction model, sequential search, and residual channel scanner tests (V7).
-import { describe, expect, it } from 'vitest'
-import { PDFDocument, PDFName, PDFString, StandardFonts } from 'pdf-lib'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join, resolve } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { PDFDocument, PDFName, PDFString, StandardFonts, degrees } from 'pdf-lib'
+import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { PageGeom } from '../../pdf/src/renderer/annotations'
+import { buildRedactionSaveRequest } from '../src/renderer/editors/pdf/edit/saveRequest'
+import { setEngineAssetLoader } from '../src/renderer/editors/pdf/engine/assets'
+import { createInThreadPdfEngine } from '../src/renderer/editors/pdf/engine/inThread'
 import { openPdfModel } from '../src/renderer/editors/pdf/view/openPdf'
 import { pcUnlockProbe } from '../src/renderer/editors/pdf/view/pcEngineHooks'
 import {
@@ -10,7 +17,9 @@ import {
   appendMarksWithCap,
   countDistinctPages,
   dragPointsToPdfRect,
+  extractTermsUnderMarks,
   findHitsToMarks,
+  findRemainingTextOnPages,
   isEdgeGestureStart,
   resizeMarkCorner,
   searchPagesSequentially,
@@ -22,6 +31,21 @@ import {
   findResidualMatches,
   scanResidualChannelsFromProxy,
 } from '../src/renderer/editors/pdf/features/redact/residualScan'
+
+const mobileRequire = createRequire(join(resolve(__dirname, '..'), 'package.json'))
+
+beforeAll(() => {
+  setEngineAssetLoader(async (asset) => {
+    if (asset === 'pdfium.wasm') {
+      return new Uint8Array(readFileSync(mobileRequire.resolve('@embedpdf/pdfium/pdfium.wasm')))
+    }
+    throw new Error(`unexpected asset: ${asset}`)
+  })
+})
+
+afterAll(() => {
+  setEngineAssetLoader(null)
+})
 
 const baseGeom = (over: Partial<PageGeom> = {}): PageGeom => ({
   pw: 400,
@@ -285,6 +309,196 @@ describe('residualScan (Q2 proactive warning)', () => {
       expect(channels).toContain('outline')
       expect(report.attachmentCount).toBe(1)
       expect(report.attachmentNames).toContain('secret-extra.bin')
+    } finally {
+      await model.destroy()
+    }
+  })
+
+  it('computes full-transform bounding boxes for 90/180/270/45-degree rotated text and actually erases them in PDFium', async () => {
+    const doc = await PDFDocument.create()
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+
+    const p0 = doc.addPage([300, 300])
+    p0.drawText('VERTSECRET', { x: 120, y: 40, size: 16, font, rotate: degrees(90) })
+    p0.drawText('KEEP-P0', { x: 20, y: 20, size: 14, font })
+
+    const p1 = doc.addPage([300, 300])
+    p1.drawText('DOWNSECRET', { x: 120, y: 260, size: 16, font, rotate: degrees(270) })
+    p1.drawText('KEEP-P1', { x: 20, y: 20, size: 14, font })
+
+    const p2 = doc.addPage([300, 300])
+    p2.drawText('FLIPSECRET', { x: 240, y: 160, size: 16, font, rotate: degrees(180) })
+    p2.drawText('KEEP-P2', { x: 20, y: 20, size: 14, font })
+
+    const p3 = doc.addPage([300, 300])
+    p3.drawText('DIAGSECRET', { x: 60, y: 60, size: 16, font, rotate: degrees(45) })
+    p3.drawText('KEEP-P3', { x: 20, y: 260, size: 14, font })
+
+    const bytes = await doc.save({ useObjectStreams: false })
+    const model = await openPdfModel({
+      bytes,
+      fileName: 'rotated-text.pdf',
+      writable: true,
+      isUntitled: false,
+      fromRecovery: false,
+      askPassword: async () => null,
+      unlockProbe: pcUnlockProbe,
+    })
+
+    try {
+      const res = await searchPagesSequentially(model.proxy, 'SECRET')
+      expect(res.cancelled).toBe(false)
+      expect(res.skippedCount).toBe(0)
+      expect(res.hits).toHaveLength(4)
+
+      // 90-degree and 270-degree text boxes must be taller than they are wide.
+      const rect90 = res.hits[0]!.rects[0]!
+      expect(rect90[3] - rect90[1]).toBeGreaterThan(rect90[2] - rect90[0])
+      const rect270 = res.hits[1]!.rects[0]!
+      expect(rect270[3] - rect270[1]).toBeGreaterThan(rect270[2] - rect270[0])
+
+      // Apply all 4 hits through the real PDFium engine and verify every rotated secret is erased.
+      let seq = 0
+      const marks = findHitsToMarks(res.hits, () => `r${++seq}`)
+      const engine = createInThreadPdfEngine()
+      const req = buildRedactionSaveRequest(
+        marks.map((m) => ({ pageIndex: m.pageIndex, rect: m.rect })),
+        { encrypted: false, password: null },
+      )
+      const out = (await engine.saveBytes(bytes, req)).bytes
+      const reopened = await openPdfModel({
+        bytes: out,
+        fileName: 'rotated-text-redacted.pdf',
+        writable: true,
+        isUntitled: false,
+        fromRecovery: false,
+        askPassword: async () => null,
+        unlockProbe: pcUnlockProbe,
+      })
+      try {
+        const remaining = await findRemainingTextOnPages(reopened.proxy, marks)
+        expect(remaining).toEqual([])
+        const afterSearch = await searchPagesSequentially(reopened.proxy, 'SECRET')
+        expect(afterSearch.hits).toHaveLength(0)
+        const kept = await searchPagesSequentially(reopened.proxy, 'KEEP-')
+        expect(kept.hits).toHaveLength(4)
+      } finally {
+        await reopened.destroy()
+      }
+    } finally {
+      await model.destroy()
+    }
+  }, 60_000)
+
+  it('excludes uncoverable text items (missing/degenerate/vertical transform) and reports skippedCount', async () => {
+    const fakeProxy = {
+      numPages: 1,
+      getPage: async () => ({
+        getTextContent: async () => ({
+          items: [
+            { str: 'GOODSECRET', transform: [12, 0, 0, 12, 40, 200], width: 80, height: 12 },
+            { str: ' ', hasEOL: true },
+            { str: 'NOTRANSFORMSECRET', width: 80, height: 12 },
+            { str: ' ', hasEOL: true },
+            { str: 'ZEROWSECRET', transform: [12, 0, 0, 12, 40, 160], width: 0, height: 12 },
+            { str: ' ', hasEOL: true },
+            {
+              str: 'VERTFONTSECRET',
+              transform: [12, 0, 0, 12, 40, 120],
+              width: 80,
+              height: 12,
+              fontName: 'vfont',
+            },
+            { str: ' ', hasEOL: true },
+            { str: 'PART', transform: [12, 0, 0, 12, 40, 80], width: 30, height: 12 },
+            { str: 'BROKENSECRET', transform: [0, 0, 0, 0, 70, 80], width: 60, height: 12 },
+          ],
+          styles: {
+            vfont: { vertical: true },
+          },
+        }),
+        cleanup: () => {},
+      }),
+    } as unknown as PDFDocumentProxy
+
+    const res = await searchPagesSequentially(fakeProxy, 'SECRET')
+    expect(res.hits).toHaveLength(1)
+    expect(res.hits[0]?.excerpt).toContain('GOODSECRET')
+    expect(res.skippedCount).toBe(4)
+  })
+
+  it('extracts page text under box-only marks for residual metadata/outline pre-scan warnings', async () => {
+    const doc = await PDFDocument.create()
+    doc.setTitle('Confidential SECRET Report')
+    doc.setAuthor('VERTNAME')
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+    const p0 = doc.addPage([400, 400])
+    p0.drawText('PUBLIC SECRET DATA', { x: 40, y: 300, size: 16, font })
+    p0.drawText('VERTNAME', { x: 200, y: 80, size: 16, font, rotate: degrees(90) })
+    const outlineItem = doc.context.register(
+      doc.context.obj({
+        Title: PDFString.of('Chapter SECRET'),
+        Dest: [p0.ref, PDFName.of('Fit')],
+      }),
+    )
+    doc.catalog.set(
+      PDFName.of('Outlines'),
+      doc.context.register(
+        doc.context.obj({ Type: 'Outlines', First: outlineItem, Last: outlineItem, Count: 1 }),
+      ),
+    )
+    const bytes = await doc.save({ useObjectStreams: false })
+    const model = await openPdfModel({
+      bytes,
+      fileName: 'box-scan.pdf',
+      writable: true,
+      isUntitled: false,
+      fromRecovery: false,
+      askPassword: async () => null,
+      unlockProbe: pcUnlockProbe,
+    })
+    try {
+      const boxMarks: PendingRedactionMark[] = [
+        // Box covering PUBLIC SECRET DATA (no sourceText)
+        { id: 'b1', pageIndex: 0, rect: [95, 290, 175, 325] },
+        // Box covering rotated VERTNAME around x=180..210, y=75..170
+        { id: 'b2', pageIndex: 0, rect: [180, 75, 210, 175] },
+      ]
+      const extracted = await extractTermsUnderMarks(model.proxy, boxMarks)
+      expect(extracted.some((t) => t.includes('SECRET'))).toBe(true)
+      expect(extracted.some((t) => t.includes('VERTNAME'))).toBe(true)
+
+      const report = await scanResidualChannelsFromProxy(model.proxy, extracted)
+      const channels = report.matches.map((m) => m.channel)
+      expect(channels).toContain('title')
+      expect(channels).toContain('outline')
+      expect(channels).toContain('author')
+    } finally {
+      await model.destroy()
+    }
+  })
+
+  it('detects remaining sourceText on redacted pages during post-apply verification', async () => {
+    const doc = await PDFDocument.create()
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+    doc.addPage([300, 200]).drawText('STILL HERE SECRET', { x: 20, y: 100, size: 14, font })
+    doc.addPage([300, 200]).drawText('CLEAN PAGE', { x: 20, y: 100, size: 14, font })
+    const bytes = await doc.save({ useObjectStreams: false })
+    const model = await openPdfModel({
+      bytes,
+      fileName: 'post-check.pdf',
+      writable: true,
+      isUntitled: false,
+      fromRecovery: false,
+      askPassword: async () => null,
+      unlockProbe: pcUnlockProbe,
+    })
+    try {
+      const remaining = await findRemainingTextOnPages(model.proxy, [
+        { id: 'm1', pageIndex: 0, rect: [10, 10, 30, 30], sourceText: 'SECRET' },
+        { id: 'm2', pageIndex: 1, rect: [10, 10, 30, 30], sourceText: 'GONE' },
+      ])
+      expect(remaining).toEqual([{ pageIndex: 0, term: 'SECRET' }])
     } finally {
       await model.destroy()
     }

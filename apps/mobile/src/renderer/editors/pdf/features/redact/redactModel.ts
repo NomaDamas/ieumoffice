@@ -42,8 +42,15 @@ export interface SequentialSearchProgress {
 
 export interface SequentialSearchResult {
   readonly hits: readonly RedactFindHit[]
+  /** Number of text matches that could not be safely covered by a bounding rectangle. */
+  readonly skippedCount: number
   readonly hasTextLayer: boolean
   readonly cancelled: boolean
+}
+
+export interface PostApplyResidualHit {
+  readonly pageIndex: number
+  readonly term: string
 }
 
 /** Matches PC RedactionLayer.tsx minimum size in PDF points. */
@@ -253,35 +260,149 @@ interface RawTextItem {
   width?: number
   height?: number
   hasEOL?: boolean
+  fontName?: string
+  dir?: string
+}
+
+interface TextStyleLike {
+  ascent?: number
+  descent?: number
+  vertical?: boolean
+}
+
+interface SpanGeom {
+  /** Baseline origin in PDF user space. */
+  readonly e: number
+  readonly f: number
+  /** Unit baseline direction (a/bx, b/bx). */
+  readonly ux: number
+  readonly uy: number
+  /** Unit ascender direction (c/by, d/by). */
+  readonly vx: number
+  readonly vy: number
+  /** Advance width along baseline in PDF user space. */
+  readonly w: number
+  /** Descender / ascender offsets along (vx, vy). */
+  readonly vBot: number
+  readonly vTop: number
+  /** Matches PC search.ts rotation detection (tilted or flipped baseline). */
+  readonly rot: boolean
 }
 
 interface IndexedSpan {
-  start: number
-  end: number
-  x: number
-  y: number
-  w: number
-  h: number
+  readonly start: number
+  readonly end: number
+  readonly str: string
+  /** Null when transform/size is missing, singular, or vertical writing cannot be covered. */
+  readonly geom: SpanGeom | null
 }
 
-async function readPageTextItems(page: PDFPageProxy): Promise<RawTextItem[]> {
+function computeSpanGeom(
+  it: RawTextItem,
+  styles: Readonly<Record<string, TextStyleLike | undefined>>,
+): SpanGeom | null {
+  const t = it.transform
+  if (!Array.isArray(t) || t.length < 6 || !t.every(Number.isFinite)) return null
+  const style = it.fontName ? styles[it.fontName] : undefined
+  if (style?.vertical || it.dir === 'ttb') return null
+
+  const a = t[0]!
+  const b = t[1]!
+  const c = t[2]!
+  const d = t[3]!
+  const e = t[4]!
+  const f = t[5]!
+  const bx = Math.hypot(a, b)
+  const by = Math.hypot(c, d)
+  const w = it.width ?? 0
+  const h = typeof it.height === 'number' && it.height > 0 ? it.height : by
+  if (!(bx > 1e-6) || !(by > 1e-6) || !(w > 0) || !(h > 0)) return null
+
+  // Reject singular / collinear matrices that collapse text onto a line.
+  const det = Math.abs(a * d - b * c)
+  if (!(det > bx * by * 1e-4)) return null
+
+  const ascentRatio =
+    typeof style?.ascent === 'number' && Number.isFinite(style.ascent) && style.ascent > 0
+      ? style.ascent
+      : typeof style?.descent === 'number' && Number.isFinite(style.descent) && style.descent < 0
+        ? 1 + style.descent
+        : 0.8
+  const descentRatio =
+    typeof style?.descent === 'number' && Number.isFinite(style.descent) && style.descent < 0
+      ? style.descent
+      : ascentRatio - 1
+  const vTop = Math.max(ascentRatio, 0.82) * h
+  const vBot = Math.min(descentRatio, -0.18) * h
+  const rot = Math.abs(b) > h * 1e-3 || a < 0 || d < 0
+
+  return {
+    e,
+    f,
+    ux: a / bx,
+    uy: b / bx,
+    vx: c / by,
+    vy: d / by,
+    w,
+    vBot,
+    vTop,
+    rot,
+  }
+}
+
+/** Computes the axis-aligned circumscribing PDF rect of a (possibly rotated) text sub-span. */
+function subSpanBoundingRect(geom: SpanGeom, lo: number, hi: number): PdfRect | null {
+  const u0 = geom.w * lo
+  const u1 = geom.w * hi
+  if (!(u1 - u0 > 1e-4)) return null
+  const c0x = geom.e + u0 * geom.ux + geom.vBot * geom.vx
+  const c0y = geom.f + u0 * geom.uy + geom.vBot * geom.vy
+  const c1x = geom.e + u1 * geom.ux + geom.vBot * geom.vx
+  const c1y = geom.f + u1 * geom.uy + geom.vBot * geom.vy
+  const c2x = geom.e + u0 * geom.ux + geom.vTop * geom.vx
+  const c2y = geom.f + u0 * geom.uy + geom.vTop * geom.vy
+  const c3x = geom.e + u1 * geom.ux + geom.vTop * geom.vx
+  const c3y = geom.f + u1 * geom.uy + geom.vTop * geom.vy
+  const x1 = Math.min(c0x, c1x, c2x, c3x)
+  const y1 = Math.min(c0y, c1y, c2y, c3y)
+  const x2 = Math.max(c0x, c1x, c2x, c3x)
+  const y2 = Math.max(c0y, c1y, c2y, c3y)
+  if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
+    return null
+  }
+  if (x2 - x1 < 0.01 || y2 - y1 < 0.01) return null
+  return [x1, y1, x2, y2]
+}
+
+function rectsIntersect(a: readonly [number, number, number, number], b: readonly [number, number, number, number]): boolean {
+  return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+}
+
+async function readPageTextContent(
+  page: PDFPageProxy,
+): Promise<{ items: RawTextItem[]; styles: Record<string, TextStyleLike | undefined> }> {
   if (typeof ReadableStream !== 'undefined' && Symbol.asyncIterator in ReadableStream.prototype) {
     const content = await page.getTextContent()
-    return content.items as RawTextItem[]
+    return {
+      items: content.items as RawTextItem[],
+      styles: (content.styles ?? {}) as Record<string, TextStyleLike | undefined>,
+    }
   }
   type Content = Awaited<ReturnType<PDFPageProxy['getTextContent']>>
   const items: RawTextItem[] = []
+  const styles: Record<string, TextStyleLike | undefined> = {}
   const reader = (page.streamTextContent() as ReadableStream<Content>).getReader()
   try {
     for (;;) {
       const { done, value } = await reader.read()
       if (done) break
       items.push(...(value.items as RawTextItem[]))
+      if (value.styles) Object.assign(styles, value.styles)
     }
   } finally {
     reader.releaseLock()
   }
-  return items
+  return { items, styles }
 }
 
 function buildExcerpt(text: string, start: number, end: number): string {
@@ -296,6 +417,8 @@ function buildExcerpt(text: string, start: number, end: number): string {
 /**
  * Scans pages one at a time, cleaning up each PDFPageProxy immediately so large
  * documents stay within mobile memory budgets. Supports AbortSignal cancellation.
+ * Computes full-transform circumscribing rects for rotated text and excludes
+ * uncoverable matches while counting them in `skippedCount`.
  */
 export async function searchPagesSequentially(
   proxy: PDFDocumentProxy,
@@ -311,16 +434,17 @@ export async function searchPagesSequentially(
   const q = matchCase ? query : foldCase(query)
   const total = proxy.numPages
   const hits: RedactFindHit[] = []
+  let skippedCount = 0
   let hasTextLayer = false
   let hitSeq = 0
 
   if (!q) {
-    return { hits: [], hasTextLayer: true, cancelled: false }
+    return { hits: [], skippedCount: 0, hasTextLayer: true, cancelled: false }
   }
 
   for (let pageNo = 1; pageNo <= total; pageNo++) {
     if (callbacks.signal?.aborted) {
-      return { hits, hasTextLayer, cancelled: true }
+      return { hits, skippedCount, hasTextLayer, cancelled: true }
     }
 
     let page: PDFPageProxy | null = null
@@ -328,25 +452,20 @@ export async function searchPagesSequentially(
       page = await proxy.getPage(pageNo)
       if (callbacks.signal?.aborted) {
         page.cleanup?.()
-        return { hits, hasTextLayer, cancelled: true }
+        return { hits, skippedCount, hasTextLayer, cancelled: true }
       }
-      const rawItems = await readPageTextItems(page)
+      const { items: rawItems, styles } = await readPageTextContent(page)
       let text = ''
       const spans: IndexedSpan[] = []
       for (const it of rawItems) {
         if (typeof it.str !== 'string') continue
         if (it.str.length > 0) {
-          if (it.transform) {
-            const h = it.height || Math.hypot(it.transform[2] ?? 0, it.transform[3] ?? 0)
-            spans.push({
-              start: text.length,
-              end: text.length + it.str.length,
-              x: it.transform[4] ?? 0,
-              y: it.transform[5] ?? 0,
-              w: it.width ?? 0,
-              h,
-            })
-          }
+          spans.push({
+            start: text.length,
+            end: text.length + it.str.length,
+            str: it.str,
+            geom: computeSpanGeom(it, styles),
+          })
           text += it.str
         }
         if (it.hasEOL) text += '\n'
@@ -366,26 +485,42 @@ export async function searchPagesSequentially(
         const e = s + q.length
         from = e
         const rects: PdfRect[] = []
+        let uncoverable = false
         for (const sp of spans) {
           if (sp.end <= s || sp.start >= e) continue
           const len = sp.end - sp.start
-          const lo = (Math.max(s, sp.start) - sp.start) / len
-          const hi = (Math.min(e, sp.end) - sp.start) / len
-          const x1 = sp.x + sp.w * lo
-          const x2 = sp.x + sp.w * hi
-          if (x2 - x1 < 0.01) continue
-          rects.push([x1, sp.y, x2, sp.y + sp.h])
+          const sliceStart = Math.max(s, sp.start) - sp.start
+          const sliceEnd = Math.min(e, sp.end) - sp.start
+          const hasVisibleChars = sp.str.slice(sliceStart, sliceEnd).trim().length > 0
+          if (!sp.geom) {
+            if (hasVisibleChars) {
+              uncoverable = true
+              break
+            }
+            continue
+          }
+          const rect = subSpanBoundingRect(sp.geom, sliceStart / len, sliceEnd / len)
+          if (!rect) {
+            if (hasVisibleChars) {
+              uncoverable = true
+              break
+            }
+            continue
+          }
+          rects.push(rect)
         }
-        if (rects.length > 0) {
-          hitSeq += 1
-          hits.push({
-            id: `hit-${pageNo - 1}-${hitSeq}`,
-            pageIndex: pageNo - 1,
-            rects,
-            excerpt: buildExcerpt(text, s, e),
-            matchText: text.slice(s, e),
-          })
+        if (uncoverable || rects.length === 0) {
+          skippedCount += 1
+          continue
         }
+        hitSeq += 1
+        hits.push({
+          id: `hit-${pageNo - 1}-${hitSeq}`,
+          pageIndex: pageNo - 1,
+          rects,
+          excerpt: buildExcerpt(text, s, e),
+          matchText: text.slice(s, e),
+        })
       }
     } catch {
       // Skip unreadable/damaged pages cleanly without aborting the document scan.
@@ -399,5 +534,138 @@ export async function searchPagesSequentially(
     }
   }
 
-  return { hits, hasTextLayer, cancelled: false }
+  return { hits, skippedCount, hasTextLayer, cancelled: false }
+}
+
+const TOKEN_RE = /[\p{L}\p{N}]+/gu
+const NON_ASCII_RE = /[^\x20-\x7E]/
+
+/**
+ * Extracts visible page text intersecting rectangle marks so box-drawn marks
+ * also feed the proactive metadata/outline residual scanner (Q2).
+ */
+export async function extractTermsUnderMarks(
+  proxy: PDFDocumentProxy,
+  marks: readonly PendingRedactionMark[],
+): Promise<string[]> {
+  const byPage = new Map<number, PendingRedactionMark[]>()
+  for (const mark of marks) {
+    const list = byPage.get(mark.pageIndex)
+    if (list) list.push(mark)
+    else byPage.set(mark.pageIndex, [mark])
+  }
+  const seen = new Set<string>()
+  const out: string[] = []
+  const push = (term: string) => {
+    const trimmed = term.trim()
+    if (!trimmed) return
+    const key = foldCase(trimmed)
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(trimmed)
+  }
+
+  for (const [pageIndex, pageMarks] of byPage) {
+    if (pageIndex < 0 || pageIndex >= proxy.numPages) continue
+    let page: PDFPageProxy | null = null
+    try {
+      page = await proxy.getPage(pageIndex + 1)
+      const { items, styles } = await readPageTextContent(page)
+      const positioned: { str: string; geom: SpanGeom; fullRect: PdfRect }[] = []
+      for (const it of items) {
+        if (typeof it.str !== 'string' || it.str.length === 0) continue
+        const geom = computeSpanGeom(it, styles)
+        if (!geom) continue
+        const fullRect = subSpanBoundingRect(geom, 0, 1)
+        if (!fullRect) continue
+        positioned.push({ str: it.str, geom, fullRect })
+      }
+      for (const mark of pageMarks) {
+        const pieces: string[] = []
+        for (const item of positioned) {
+          if (!rectsIntersect(item.fullRect, mark.rect)) continue
+          const len = item.str.length
+          let chunk = ''
+          for (let i = 0; i < len; i++) {
+            const charRect = subSpanBoundingRect(item.geom, i / len, (i + 1) / len)
+            if (charRect && rectsIntersect(charRect, mark.rect)) {
+              chunk += item.str[i]
+            }
+          }
+          if (chunk.trim()) pieces.push(chunk.trim())
+        }
+        const combined = pieces.join(' ').replace(/\s+/g, ' ').trim()
+        if (!combined) continue
+        push(combined)
+        for (const match of combined.matchAll(TOKEN_RE)) {
+          const token = match[0]
+          if (NON_ASCII_RE.test(token) ? token.length >= 2 : token.length >= 3) {
+            push(token)
+          }
+        }
+      }
+    } catch {
+      // Best-effort extraction; never block confirmation if a page cannot be inspected.
+    } finally {
+      page?.cleanup?.()
+    }
+  }
+  return out
+}
+
+/**
+ * Re-checks the newly saved redacted document on every marked page for any
+ * `sourceText` that survived redaction so the UI can warn the user clearly.
+ */
+export async function findRemainingTextOnPages(
+  proxy: PDFDocumentProxy,
+  marks: readonly PendingRedactionMark[],
+): Promise<PostApplyResidualHit[]> {
+  const termsByPage = new Map<number, { raw: string; folded: string; compact: string }[]>()
+  const seenPerPage = new Map<number, Set<string>>()
+
+  for (const mark of marks) {
+    const raw = mark.sourceText?.trim()
+    if (!raw) continue
+    const folded = foldCase(raw)
+    const compact = foldCase(raw.replace(/\s+/g, ' '))
+    let seen = seenPerPage.get(mark.pageIndex)
+    if (!seen) {
+      seen = new Set()
+      seenPerPage.set(mark.pageIndex, seen)
+    }
+    if (seen.has(folded)) continue
+    seen.add(folded)
+    const list = termsByPage.get(mark.pageIndex) ?? []
+    list.push({ raw, folded, compact })
+    termsByPage.set(mark.pageIndex, list)
+  }
+
+  const hits: PostApplyResidualHit[] = []
+  const pageIndices = [...termsByPage.keys()].sort((a, b) => a - b)
+  for (const pageIndex of pageIndices) {
+    if (pageIndex < 0 || pageIndex >= proxy.numPages) continue
+    let page: PDFPageProxy | null = null
+    try {
+      page = await proxy.getPage(pageIndex + 1)
+      const { items } = await readPageTextContent(page)
+      let text = ''
+      for (const it of items) {
+        if (typeof it.str === 'string' && it.str.length > 0) text += it.str
+        if (it.hasEOL) text += '\n'
+      }
+      const hay = foldCase(text)
+      const hayCompact = foldCase(text.replace(/\s+/g, ' '))
+      for (const term of termsByPage.get(pageIndex) ?? []) {
+        if (hay.includes(term.folded) || (term.compact && hayCompact.includes(term.compact))) {
+          hits.push({ pageIndex, term: term.raw })
+        }
+      }
+    } catch {
+      // Skip unreadable pages cleanly.
+    } finally {
+      page?.cleanup?.()
+    }
+  }
+  return hits
 }

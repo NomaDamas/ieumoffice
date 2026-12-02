@@ -76,4 +76,13 @@ export const th = {
     'มีเครื่องหมายปกปิดที่ยังไม่ได้ใช้ {count} จุด หากออกตอนนี้เนื้อหาเดิมจะยังคงอยู่',
   pdfRedactLeaveContinue: 'ทำเครื่องหมายต่อ',
   pdfRedactLeaveDiscard: 'ละทิ้งและออก',
+  pdfRedactErrSameTarget: 'ไม่สามารถเขียนทับไฟล์ต้นฉบับได้ กรุณาเลือกชื่อไฟล์อื่น',
+  pdfRedactSaveStructureFirst:
+    'มีการเปลี่ยนแปลงโครงสร้างหน้าที่ยังไม่ได้บันทึก กรุณาบันทึกก่อนเริ่มการปกปิดถาวร',
+  pdfRedactMarksClearedAfterStructureSave:
+    'โครงสร้างหน้าเปลี่ยนไป จึงล้างเครื่องหมายปกปิดเดิมออกแล้ว กรุณาทำเครื่องหมายใหม่อีกครั้ง',
+  pdfRedactFindSkipped:
+    'ตัดรายการที่ตรงกัน {count} แห่งที่ไม่สามารถครอบคลุมอัตโนมัติออกแล้ว กรุณาลากกล่องปกปิดด้วยตนเอง',
+  pdfRedactPostCheckResidual:
+    'คำเตือน: ข้อความที่ทำเครื่องหมายไว้ (“{terms}”) ยังคงปรากฏอยู่ในหน้านี้ กรุณาตรวจสอบและลากกล่องปกปิด',
 } as const satisfies Record<keyof typeof zh, string>

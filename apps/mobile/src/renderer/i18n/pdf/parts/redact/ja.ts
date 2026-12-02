@@ -80,4 +80,13 @@ export const ja = {
     '未適用の墨消しマークが{count}件あります。適用せずに終了すると元の内容が残ります。',
   pdfRedactLeaveContinue: 'マークを続ける',
   pdfRedactLeaveDiscard: '破棄して終了',
+  pdfRedactErrSameTarget: '元のファイルは上書きできません。別のファイル名で保存してください。',
+  pdfRedactSaveStructureFirst:
+    '未保存のページ構成の変更があります。先に保存してから完全墨消しを開始してください。',
+  pdfRedactMarksClearedAfterStructureSave:
+    'ページ構成が変更されたため、以前の墨消しマークをクリアしました。新しいページで再度指定してください。',
+  pdfRedactFindSkipped:
+    '自動で範囲を取得できなかった {count} 件を一覧から除外しました。枠で直接墨消ししてください。',
+  pdfRedactPostCheckResidual:
+    '注意: 適用後のページに墨消し対象の文字（「{terms}」）がまだ残っています。枠で確認・墨消ししてください。',
 } as const satisfies Record<keyof typeof zh, string>

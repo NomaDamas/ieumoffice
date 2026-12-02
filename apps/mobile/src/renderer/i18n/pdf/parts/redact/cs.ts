@@ -80,4 +80,13 @@ export const cs = {
     'Máte {count} nepoužitých značek začernění. Odejdete-li nyní, původní obsah zůstane.',
   pdfRedactLeaveContinue: 'Pokračovat v označování',
   pdfRedactLeaveDiscard: 'Zahodit a odejít',
+  pdfRedactErrSameTarget: 'Původní soubor nelze přepsat. Zvolte prosím jiný název souboru.',
+  pdfRedactSaveStructureFirst:
+    'Máte neuložené změny ve struktuře stránek. Před spuštěním trvalého začernění je nejprve uložte.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Struktura stránek se změnila, proto byla předchozí označení vymazána. Označte oblasti znovu.',
+  pdfRedactFindSkipped:
+    '{count} shod nebylo možné automaticky zakrýt a byly vyloučeny. Začerněte je prosím pomocí obdélníku.',
+  pdfRedactPostCheckResidual:
+    'Upozornění: text označený k začernění („{terms}“) se na stránce stále nachází. Zkontrolujte jej a zakryjte obdélníkem.',
 } as const satisfies Record<keyof typeof zh, string>

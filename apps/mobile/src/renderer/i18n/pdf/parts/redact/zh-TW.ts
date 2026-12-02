@@ -71,4 +71,11 @@ export const zhTW = {
   pdfRedactLeaveBody: '尚有 {count} 處未套用的永久遮蔽標記。直接離開將保留原始內容。',
   pdfRedactLeaveContinue: '繼續標記',
   pdfRedactLeaveDiscard: '捨棄並離開',
+  pdfRedactErrSameTarget: '無法覆蓋原檔案。請選擇其他檔案名稱儲存副本。',
+  pdfRedactSaveStructureFirst: '仍有未儲存的頁面結構變更。請先儲存後再開始永久遮蓋。',
+  pdfRedactMarksClearedAfterStructureSave:
+    '頁面結構已變更，原有遮蓋標記已清除。請在新頁面上重新標記。',
+  pdfRedactFindSkipped: '已從清單中排除 {count} 處無法自動覆蓋的相符項。請使用方框手動遮蓋。',
+  pdfRedactPostCheckResidual:
+    '注意：已處理的頁面中仍偵測到待遮蓋文字（「{terms}」）。請檢查並用方框手動遮蓋。',
 } as const satisfies Record<keyof typeof zh, string>

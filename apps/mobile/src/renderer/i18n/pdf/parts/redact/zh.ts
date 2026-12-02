@@ -66,6 +66,13 @@ export const zh = {
   pdfRedactErrFormXObject: '无法安全清除特殊图像组中的内容，已停止永久遮盖。',
   pdfRedactErrOom: '设备内存不足，无法完成处理。请关闭其他应用或分批遮盖较少区域。',
   pdfRedactErrFailed: '未能应用永久遮盖。原文件和标记均未受影响。',
+  pdfRedactErrSameTarget: '不能覆盖原文件。请选择其他文件名保存副本。',
+  pdfRedactSaveStructureFirst: '仍有未保存的页面结构更改。请先保存后再开始永久遮盖。',
+  pdfRedactMarksClearedAfterStructureSave:
+    '页面结构已更改，原有遮盖标记已清除。请在新页面上重新标记。',
+  pdfRedactFindSkipped: '已从列表中排除 {count} 处无法自动覆盖的匹配项。请使用方框手动遮盖。',
+  pdfRedactPostCheckResidual:
+    '注意：已处理的页面中仍检测到待遮盖文字（“{terms}”）。请检查并用方框手动遮盖。',
   pdfRedactLeaveTitle: '放弃标记并退出？',
   pdfRedactLeaveBody: '还有 {count} 处未应用的永久遮盖标记。直接退出将保留原内容。',
   pdfRedactLeaveContinue: '继续标记',

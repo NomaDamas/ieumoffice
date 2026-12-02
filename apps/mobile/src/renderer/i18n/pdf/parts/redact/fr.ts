@@ -85,4 +85,14 @@ export const fr = {
     'Vous avez {count} marque(s) de biffure non appliquée(s). Quitter laissera le contenu d’origine intact.',
   pdfRedactLeaveContinue: 'Continuer à marquer',
   pdfRedactLeaveDiscard: 'Abandonner et quitter',
+  pdfRedactErrSameTarget:
+    'Impossible d’écraser le fichier d’origine. Choisissez un autre nom de fichier.',
+  pdfRedactSaveStructureFirst:
+    'Des modifications de structure de pages ne sont pas enregistrées. Enregistrez-les avant de lancer le masquage permanent.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'La structure des pages a changé : les marques précédentes ont été effacées. Veuillez marquer les zones à nouveau.',
+  pdfRedactFindSkipped:
+    '{count} occurrence(s) n’ont pas pu être couvertes automatiquement et ont été exclues. Masquez-les avec un cadre.',
+  pdfRedactPostCheckResidual:
+    'Attention : le texte marqué à masquer (« {terms} ») apparaît encore sur la ou les pages. Vérifiez et masquez-le avec un cadre.',
 } as const satisfies Record<keyof typeof zh, string>

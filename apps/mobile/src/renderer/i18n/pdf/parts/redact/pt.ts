@@ -83,4 +83,14 @@ export const pt = {
     'Há {count} marca(s) não aplicada(s). Sair agora manterá o conteúdo original intacto.',
   pdfRedactLeaveContinue: 'Continuar marcando',
   pdfRedactLeaveDiscard: 'Descartar e sair',
+  pdfRedactErrSameTarget:
+    'Não é possível sobrescrever o arquivo original. Escolha outro nome de arquivo.',
+  pdfRedactSaveStructureFirst:
+    'Há alterações na estrutura de páginas não salvas. Salve-as antes de iniciar a ocultação permanente.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'A estrutura de páginas mudou e as marcações anteriores foram limpas. Marque as áreas novamente.',
+  pdfRedactFindSkipped:
+    '{count} ocorrência(s) não puderam ser cobertas automaticamente e foram excluídas. Oculte-as usando uma caixa.',
+  pdfRedactPostCheckResidual:
+    'Aviso: o texto marcado para ocultação (“{terms}”) ainda aparece na(s) página(s). Verifique e oculte com uma caixa.',
 } as const satisfies Record<keyof typeof zh, string>

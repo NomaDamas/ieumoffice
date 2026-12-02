@@ -74,4 +74,13 @@ export const ar = {
     'لديك {count} علامة طمس غير مطبّقة. المغادرة الآن ستبقي المحتوى الأصلي كما هو.',
   pdfRedactLeaveContinue: 'متابعة التحديد',
   pdfRedactLeaveDiscard: 'تجاهل ومغادرة',
+  pdfRedactErrSameTarget: 'لا يمكن استبدال الملف الأصلي. يُرجى اختيار اسم ملف آخر.',
+  pdfRedactSaveStructureFirst:
+    'توجد تغييرات غير محفوظة في بنية الصفحات. احفظها أولاً قبل بدء الحجب الدائم.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'تغيرت بنية الصفحات، لذا تم مسح علامات الحجب السابقة. يُرجى تحديد المناطق مجدداً.',
+  pdfRedactFindSkipped:
+    'تعذّر تغطية {count} نتيجة تلقائياً فتم استبعادها. يُرجى حجبها يدوياً باستخدام مربع.',
+  pdfRedactPostCheckResidual:
+    'تحذير: لا يزال النص المحدد للحجب (“{terms}”) موجوداً في الصفحة. يُرجى المراجعة والحجب باستخدام مربع.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -78,4 +78,13 @@ export const ms = {
     'Terdapat {count} tanda belum digunakan. Keluar sekarang akan mengekalkan kandungan asal.',
   pdfRedactLeaveContinue: 'Terus menanda',
   pdfRedactLeaveDiscard: 'Buang dan keluar',
+  pdfRedactErrSameTarget: 'Tidak boleh menulis ganti fail asal. Sila pilih nama fail lain.',
+  pdfRedactSaveStructureFirst:
+    'Terdapat perubahan struktur halaman yang belum disimpan. Simpan dahulu sebelum memulakan pemadaman kekal.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Struktur halaman telah berubah, jadi tanda sebelumnya telah dikosongkan. Sila tandakan kawasan semula.',
+  pdfRedactFindSkipped:
+    '{count} padanan tidak dapat diliputi secara automatik dan dikecualikan. Sila padamkannya menggunakan kotak.',
+  pdfRedactPostCheckResidual:
+    'Amaran: teks yang ditandakan (“{terms}”) masih wujud pada halaman itu. Sila semak dan padamkan dengan kotak.',
 } as const satisfies Record<keyof typeof zh, string>

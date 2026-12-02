@@ -75,6 +75,15 @@ export const ko = {
     '기기 메모리가 부족해 처리하지 못했어요. 다른 앱을 닫거나 가릴 영역을 나누어 다시 시도해 주세요.',
   pdfRedactErrFailed:
     '영구 가림을 적용하지 못했습니다. 원본 파일과 가림 표시는 그대로 남아 있습니다.',
+  pdfRedactErrSameTarget: '원본 파일은 덮어쓸 수 없어요. 다른 이름으로 저장해 주세요.',
+  pdfRedactSaveStructureFirst:
+    '쪽 구성을 바꾼 내용이 남아 있어요. 먼저 저장한 뒤 영구 가림을 시작해 주세요.',
+  pdfRedactMarksClearedAfterStructureSave:
+    '쪽 구성이 바뀌어 기존 가림 표시를 비웠어요. 바뀐 쪽에서 다시 표시해 주세요.',
+  pdfRedactFindSkipped:
+    '자동으로 영역을 잡지 못한 {count}곳은 목록에서 뺐어요. 사각형으로 직접 가려 주세요.',
+  pdfRedactPostCheckResidual:
+    '주의: 적용한 쪽에 가릴 글자(“{terms}”)가 아직 남아 있어요. 사각형으로 직접 확인해 주세요.',
   pdfRedactLeaveTitle: '가림 표시를 버리고 나갈까요?',
   pdfRedactLeaveBody:
     '적용하지 않은 영구 가림 표시가 {count}곳 있어요. 적용하지 않고 나가면 가려지지 않은 원문이 그대로 남습니다.',

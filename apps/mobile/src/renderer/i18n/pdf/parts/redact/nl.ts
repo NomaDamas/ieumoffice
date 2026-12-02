@@ -83,4 +83,14 @@ export const nl = {
     'Er zijn {count} niet-toegepaste markeringen. Bij afsluiten blijft de oorspronkelijke inhoud behouden.',
   pdfRedactLeaveContinue: 'Blijven markeren',
   pdfRedactLeaveDiscard: 'Verwerpen en afsluiten',
+  pdfRedactErrSameTarget:
+    'Het oorspronkelijke bestand kan niet worden overschreven. Kies een andere bestandsnaam.',
+  pdfRedactSaveStructureFirst:
+    'Er zijn niet-opgeslagen wijzigingen in de paginastructuur. Sla ze eerst op voordat u permanent zwartmaken start.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'De paginastructuur is gewijzigd, daarom zijn eerdere markeringen gewist. Markeer de gebieden opnieuw.',
+  pdfRedactFindSkipped:
+    '{count} treffer(s) konden niet automatisch worden bedekt en zijn uitgesloten. Maak ze met een vak zwart.',
+  pdfRedactPostCheckResidual:
+    'Waarschuwing: gemarkeerde tekst (“{terms}”) staat nog op de pagina. Controleer dit en maak het met een vak zwart.',
 } as const satisfies Record<keyof typeof zh, string>

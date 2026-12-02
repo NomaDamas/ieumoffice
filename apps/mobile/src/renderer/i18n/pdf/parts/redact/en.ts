@@ -78,6 +78,16 @@ export const en = {
     'Not enough device memory to complete redaction. Close other apps or redact fewer areas at a time.',
   pdfRedactErrFailed:
     'Could not apply permanent redaction. Your original file and marks are unchanged.',
+  pdfRedactErrSameTarget:
+    'Cannot overwrite the original file. Please choose a different file name.',
+  pdfRedactSaveStructureFirst:
+    'You have unsaved page structure changes. Save them first before starting permanent redaction.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Page structure changed, so previous redaction marks were cleared. Please mark the areas again.',
+  pdfRedactFindSkipped:
+    '{count} match(es) could not be covered automatically and were excluded. Please redact them with a box.',
+  pdfRedactPostCheckResidual:
+    'Warning: text marked for redaction (“{terms}”) still appears on the redacted page(s). Please inspect and redact with a box.',
   pdfRedactLeaveTitle: 'Discard pending redaction marks?',
   pdfRedactLeaveBody:
     'You have {count} unapplied redaction mark(s). Leaving without applying leaves the original content intact.',

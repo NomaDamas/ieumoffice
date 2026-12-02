@@ -80,4 +80,13 @@ export const tr = {
     'Uygulanmamış {count} karartma işareti var. Şimdi çıkarsanız özgün içerik kalır.',
   pdfRedactLeaveContinue: 'İşaretlemeye devam et',
   pdfRedactLeaveDiscard: 'Sil ve çık',
+  pdfRedactErrSameTarget: 'Orijinal dosya üzerine yazılamaz. Lütfen farklı bir dosya adı seçin.',
+  pdfRedactSaveStructureFirst:
+    'Kaydedilmemiş sayfa yapısı değişiklikleri var. Kalıcı karartmayı başlatmadan önce bunları kaydedin.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Sayfa yapısı değiştiği için önceki karartma işaretleri temizlendi. Lütfen alanları yeniden işaretleyin.',
+  pdfRedactFindSkipped:
+    'Otomatik olarak kaplanamayan {count} eşleşme listeden çıkarıldı. Lütfen bunları kutuyla manuel karartın.',
+  pdfRedactPostCheckResidual:
+    'Uyarı: Karartmak için işaretlenen metin (“{terms}”) sayfada hâlâ görünüyor. Lütfen kontrol edip kutuyla karartın.',
 } as const satisfies Record<keyof typeof zh, string>

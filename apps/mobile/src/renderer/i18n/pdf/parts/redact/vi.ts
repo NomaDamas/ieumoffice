@@ -76,4 +76,13 @@ export const vi = {
     'Còn {count} dấu che xóa chưa áp dụng. Thoát lúc này sẽ giữ nguyên nội dung gốc.',
   pdfRedactLeaveContinue: 'Tiếp tục đánh dấu',
   pdfRedactLeaveDiscard: 'Bỏ và thoát',
+  pdfRedactErrSameTarget: 'Không thể ghi đè tệp gốc. Vui lòng chọn một tên tệp khác.',
+  pdfRedactSaveStructureFirst:
+    'Bạn có các thay đổi cấu trúc trang chưa lưu. Hãy lưu trước khi bắt đầu che vĩnh viễn.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'Cấu trúc trang đã thay đổi nên các đánh dấu trước đó đã bị xóa. Vui lòng đánh dấu lại.',
+  pdfRedactFindSkipped:
+    'Đã loại {count} kết quả không thể tự động che phủ. Vui lòng vẽ khung để che thủ công.',
+  pdfRedactPostCheckResidual:
+    'Cảnh báo: văn bản đã đánh dấu (“{terms}”) vẫn còn trên trang. Hãy kiểm tra và vẽ khung che lại.',
 } as const satisfies Record<keyof typeof zh, string>

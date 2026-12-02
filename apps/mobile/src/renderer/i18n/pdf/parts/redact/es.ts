@@ -84,4 +84,14 @@ export const es = {
     'Hay {count} marca(s) de censura sin aplicar. Si sales ahora, el contenido original permanecerá.',
   pdfRedactLeaveContinue: 'Seguir marcando',
   pdfRedactLeaveDiscard: 'Descartar y salir',
+  pdfRedactErrSameTarget:
+    'No se puede sobrescribir el archivo original. Elige otro nombre de archivo.',
+  pdfRedactSaveStructureFirst:
+    'Tienes cambios de estructura de páginas sin guardar. Guárdalos antes de iniciar la censura permanente.',
+  pdfRedactMarksClearedAfterStructureSave:
+    'La estructura de páginas cambió, por lo que se borraron las marcas anteriores. Vuelve a marcar las áreas.',
+  pdfRedactFindSkipped:
+    'Se excluyeron {count} coincidencia(s) que no pudieron cubrirse automáticamente. Censúralas con un recuadro.',
+  pdfRedactPostCheckResidual:
+    'Aviso: el texto marcado para censurar (“{terms}”) sigue apareciendo en la(s) página(s). Revísalo y censúralo con un recuadro.',
 } as const satisfies Record<keyof typeof zh, string>
