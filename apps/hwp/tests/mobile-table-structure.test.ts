@@ -56,7 +56,9 @@ function parseJsonResult<T>(value: unknown): T {
 function createRealBridge(doc: HwpDocument) {
   let active = doc
   const callJson = (method: string, ...args: unknown[]) =>
-    parseJsonResult((active as unknown as Record<string, (...a: unknown[]) => unknown>)[method](...args))
+    parseJsonResult(
+      (active as unknown as Record<string, (...a: unknown[]) => unknown>)[method](...args),
+    )
 
   const bridge = {
     get doc() {
@@ -425,7 +427,12 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
     getCellTableContext: () => {
       if (cellTableCtx) return cellTableCtx
       if (pos.parentParaIndex === undefined || pos.controlIndex === undefined) return null
-      return { sec: pos.sectionIndex, ppi: pos.parentParaIndex, ci: pos.controlIndex, cellPath: pos.cellPath }
+      return {
+        sec: pos.sectionIndex,
+        ppi: pos.parentParaIndex,
+        ci: pos.controlIndex,
+        cellPath: pos.cellPath,
+      }
     },
     getSelectedCellRange: () => {
       if (!inCellSelection || !cellAnchor || !cellFocus) return null
@@ -438,15 +445,25 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
     },
     getExcludedCells: () => excludedCells,
     enterCellSelectionMode: () => {
-      if (!cursor.isInCell() || (cursor.isInTextBox() && (pos.cellPath?.length ?? 0) < 2)) return false
+      if (!cursor.isInCell() || (cursor.isInTextBox() && (pos.cellPath?.length ?? 0) < 2))
+        return false
       const path = pos.cellPath
       const info =
         path && path.length > 0
           ? bridge.getCellInfoByPath(pos.sectionIndex, pos.parentParaIndex!, JSON.stringify(path))
-          : bridge.getCellInfo(pos.sectionIndex, pos.parentParaIndex!, pos.controlIndex!, pos.cellIndex!)
+          : bridge.getCellInfo(
+              pos.sectionIndex,
+              pos.parentParaIndex!,
+              pos.controlIndex!,
+              pos.cellIndex!,
+            )
       const dims =
         path && path.length > 0
-          ? bridge.getTableDimensionsByPath(pos.sectionIndex, pos.parentParaIndex!, JSON.stringify(path))
+          ? bridge.getTableDimensionsByPath(
+              pos.sectionIndex,
+              pos.parentParaIndex!,
+              JSON.stringify(path),
+            )
           : bridge.getTableDimensions(pos.sectionIndex, pos.parentParaIndex!, pos.controlIndex!)
       cellAnchor = { row: info.row, col: info.col }
       cellFocus = { row: info.row, col: info.col }
@@ -525,7 +542,13 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
           kind: 'snapshot',
           operationType: 'insertTableRow',
           operation: (w: typeof wasm) => {
-            w.insertTableRow(curPos.sectionIndex, curPos.parentParaIndex!, curPos.controlIndex!, info.row, false)
+            w.insertTableRow(
+              curPos.sectionIndex,
+              curPos.parentParaIndex!,
+              curPos.controlIndex!,
+              info.row,
+              false,
+            )
             return curPos
           },
         })
@@ -590,7 +613,12 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
           kind: 'snapshot',
           operationType: 'deleteTableRow',
           operation: (w: typeof wasm) => {
-            w.deleteTableRow(curPos.sectionIndex, curPos.parentParaIndex!, curPos.controlIndex!, info.row)
+            w.deleteTableRow(
+              curPos.sectionIndex,
+              curPos.parentParaIndex!,
+              curPos.controlIndex!,
+              info.row,
+            )
             return curPos
           },
         })
@@ -607,7 +635,12 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
           kind: 'snapshot',
           operationType: 'deleteTableColumn',
           operation: (w: typeof wasm) => {
-            w.deleteTableColumn(curPos.sectionIndex, curPos.parentParaIndex!, curPos.controlIndex!, info.col)
+            w.deleteTableColumn(
+              curPos.sectionIndex,
+              curPos.parentParaIndex!,
+              curPos.controlIndex!,
+              info.col,
+            )
             return curPos
           },
         })
@@ -622,7 +655,15 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
           kind: 'snapshot',
           operationType: 'mergeTableCells',
           operation: (w: typeof wasm) => {
-            w.mergeTableCells(ctx.sec, ctx.ppi, ctx.ci, range.startRow, range.startCol, range.endRow, range.endCol)
+            w.mergeTableCells(
+              ctx.sec,
+              ctx.ppi,
+              ctx.ci,
+              range.startRow,
+              range.startCol,
+              range.endRow,
+              range.endCol,
+            )
             return ih2.getCursorPosition()
           },
         })
@@ -664,7 +705,11 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
           operationType: 'deleteTable',
           operation: (w: typeof wasm) => {
             w.deleteTableControl(at.sectionIndex, at.parentParaIndex!, at.controlIndex!)
-            return { sectionIndex: at.sectionIndex, paragraphIndex: at.parentParaIndex!, charOffset: 0 }
+            return {
+              sectionIndex: at.sectionIndex,
+              paragraphIndex: at.parentParaIndex!,
+              charOffset: 0,
+            }
           },
         })
         return true
@@ -1099,13 +1144,13 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
       pos.controlIndex!,
     ).rowCount
     expect(run(mob.services, { action: 'insertRowBelow' }).ok).toBe(true)
-    expect(
-      mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount,
-    ).toBe(beforeDeleteRowCount + 1)
+    expect(mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount).toBe(
+      beforeDeleteRowCount + 1,
+    )
     expect(mob.undo()).toBe(true)
-    expect(
-      mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount,
-    ).toBe(beforeDeleteRowCount)
+    expect(mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount).toBe(
+      beforeDeleteRowCount,
+    )
 
     // 10. Delete whole table
     pc.ih.dispatcher.dispatch('table:delete')
@@ -1291,7 +1336,9 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
 
     // Single undo brings back all 4 rows
     expect(mob.undo()).toBe(true)
-    expect(mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount).toBe(4)
+    expect(mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount).toBe(
+      4,
+    )
 
     pc.bridge.doc.free()
     mob.bridge.doc.free()

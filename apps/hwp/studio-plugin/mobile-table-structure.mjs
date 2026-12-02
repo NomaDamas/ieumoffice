@@ -108,7 +108,7 @@ function rangeBoundsInViewport(ih, bboxes, range) {
 export function readMobileTableState(services) {
   const ctx = tableContext(services)
   if (!ctx) return null
-  const { ih, cursor, pos, inBlock, sec, ppi, ci, cellIndex, bridge } = ctx
+  const { ih, cursor, inBlock, sec, ppi, ci, cellIndex, bridge } = ctx
   let dims
   let info
   try {
@@ -120,7 +120,7 @@ export function readMobileTableState(services) {
     return null
   }
   if (!dims || !Number.isFinite(dims.rowCount) || !Number.isFinite(dims.colCount)) return null
-  const range = inBlock ? cursor.getSelectedCellRange?.() ?? null : null
+  const range = inBlock ? (cursor.getSelectedCellRange?.() ?? null) : null
   const row = info?.row ?? range?.startRow ?? 0
   const col = info?.col ?? range?.startCol ?? 0
   const rowSpan = Math.max(1, info?.rowSpan || 1)
@@ -154,7 +154,17 @@ export function readMobileTableState(services) {
   }
 }
 
-function clampedCellAfterDelete(wasm, sec, ppi, ci, origRow, origCol, rowCount, colCount, cellPath) {
+function clampedCellAfterDelete(
+  wasm,
+  sec,
+  ppi,
+  ci,
+  origRow,
+  origCol,
+  rowCount,
+  colCount,
+  cellPath,
+) {
   if (rowCount <= 0 || colCount <= 0) return null
   const row = Math.min(origRow, rowCount - 1)
   const col = Math.min(origCol, colCount - 1)
@@ -185,7 +195,8 @@ function findCellAtClientPoint(ih, bboxes, x, y, nearestFallback = false) {
   const onPage = bboxes.filter((b) => (b.pageIndex ?? 0) === pageIdx)
   const candidates = onPage.length ? onPage : bboxes
   const direct = candidates.find(
-    (b) => pageX >= b.x && pageX <= b.x + boxWidth(b) && pageY >= b.y && pageY <= b.y + boxHeight(b),
+    (b) =>
+      pageX >= b.x && pageX <= b.x + boxWidth(b) && pageY >= b.y && pageY <= b.y + boxHeight(b),
   )
   if (direct || !nearestFallback) return direct ?? null
   let best = null
@@ -301,7 +312,11 @@ function runSplitCells(services, request) {
   const target = wrapped ?? services
   const ih = target.getInputHandler()
   const pos = ih.getCursorPosition()
-  if (pos.parentParaIndex === undefined || pos.controlIndex === undefined || pos.cellIndex === undefined) {
+  if (
+    pos.parentParaIndex === undefined ||
+    pos.controlIndex === undefined ||
+    pos.cellIndex === undefined
+  ) {
     return { ok: false, reason: 'not_in_table' }
   }
   const range = ih.cursor.isInCellSelectionMode?.() ? ih.cursor.getSelectedCellRange?.() : null
@@ -464,7 +479,7 @@ export function createMobileTableStructure() {
         })
         return {
           ok,
-          reason: ok ? undefined : refusal ?? 'no_change',
+          reason: ok ? undefined : (refusal ?? 'no_change'),
           state: readMobileTableState(services),
         }
       }

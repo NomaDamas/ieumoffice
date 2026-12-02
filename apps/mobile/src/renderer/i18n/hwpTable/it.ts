@@ -56,7 +56,8 @@ export const it = {
   errNeedMulti: 'Seleziona almeno due celle da unire.',
   errNonRectangular: 'Seleziona un intervallo rettangolare di celle.',
   errMergedBoundary: 'Una cella unita attraversa il bordo della selezione. Includila per intero.',
-  errBlockHeightOverflow: 'Le righe sopra o nella selezione superano l’altezza salvata. Seleziona tutta la tabella.',
+  errBlockHeightOverflow:
+    'Le righe sopra o nella selezione superano l’altezza salvata. Seleziona tutta la tabella.',
   errNoRoom: 'Il testo non entra in un’altezza di riga uniforme.',
   errNestedRefused: 'Questa azione non è disponibile in una tabella annidata.',
   errGeneric: 'Impossibile aggiornare la struttura della tabella.',

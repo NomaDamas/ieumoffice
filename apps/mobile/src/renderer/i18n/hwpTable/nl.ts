@@ -56,7 +56,8 @@ export const nl = {
   errNeedMulti: 'Selecteer minstens twee cellen om samen te voegen.',
   errNonRectangular: 'Selecteer een rechthoekig celbereik.',
   errMergedBoundary: 'Een samengevoegde cel kruist de selectierand. Neem deze volledig op.',
-  errBlockHeightOverflow: 'Rijen boven of in de selectie zijn hoger dan opgeslagen. Selecteer de hele tabel.',
+  errBlockHeightOverflow:
+    'Rijen boven of in de selectie zijn hoger dan opgeslagen. Selecteer de hele tabel.',
   errNoRoom: 'De tekst past niet in een gelijke rijhoogte.',
   errNestedRefused: 'Deze actie is niet beschikbaar in een geneste tabel.',
   errGeneric: 'Kan de tabelstructuur niet bijwerken.',

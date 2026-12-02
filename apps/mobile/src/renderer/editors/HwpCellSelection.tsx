@@ -305,12 +305,7 @@ export function HwpCellSelection({
 
   return (
     <SelectionLayer className="mobile-hwp-cell-handle-layer" testId="hwp-cell-selection">
-      <SelectionHandles
-        handles={handles}
-        onGrab={onGrab}
-        onDrag={onDrag}
-        onRelease={onRelease}
-      />
+      <SelectionHandles handles={handles} onGrab={onGrab} onDrag={onDrag} onRelease={onRelease} />
       {menuAnchor && (
         <SelectionMenu
           ref={menuRef}

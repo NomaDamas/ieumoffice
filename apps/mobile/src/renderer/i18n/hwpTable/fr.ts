@@ -19,7 +19,8 @@ export const fr = {
   groupMergeSplit: 'Fusionner et fractionner',
   mergeCells: 'Fusionner les cellules',
   splitCells: 'Fractionner les cellules…',
-  mergeHint: 'Activez « Sélectionner des cellules » et choisissez au moins deux cellules pour fusionner.',
+  mergeHint:
+    'Activez « Sélectionner des cellules » et choisissez au moins deux cellules pour fusionner.',
   groupEqualize: 'Uniformiser la taille',
   equalWidth: 'Largeurs égales',
   equalHeight: 'Hauteurs égales',
@@ -55,8 +56,10 @@ export const fr = {
   errLastCol: 'Impossible de supprimer la dernière colonne.',
   errNeedMulti: 'Sélectionnez au moins deux cellules pour fusionner.',
   errNonRectangular: 'Sélectionnez une plage rectangulaire de cellules.',
-  errMergedBoundary: 'Une cellule fusionnée traverse le bord de la sélection. Incluez-la entièrement.',
-  errBlockHeightOverflow: 'Des lignes au-dessus ou dans la sélection dépassent la hauteur enregistrée. Sélectionnez tout le tableau.',
+  errMergedBoundary:
+    'Une cellule fusionnée traverse le bord de la sélection. Incluez-la entièrement.',
+  errBlockHeightOverflow:
+    'Des lignes au-dessus ou dans la sélection dépassent la hauteur enregistrée. Sélectionnez tout le tableau.',
   errNoRoom: 'Le texte ne tient pas dans une hauteur de ligne égale.',
   errNestedRefused: 'Cette action n’est pas disponible dans un tableau imbriqué.',
   errGeneric: 'Impossible de modifier la structure du tableau.',

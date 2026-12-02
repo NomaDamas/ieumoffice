@@ -56,7 +56,8 @@ export const ja = {
   errNeedMulti: '結合するには2つ以上のセルを選択してください。',
   errNonRectangular: '長方形の範囲でセルを選択してください。',
   errMergedBoundary: '結合セルが選択範囲の境界にまたがっています。全体を含めて選択してください。',
-  errBlockHeightOverflow: '選択範囲より上または内の行が高いため、選択範囲のみ均等にできません。表全体を選択してください。',
+  errBlockHeightOverflow:
+    '選択範囲より上または内の行が高いため、選択範囲のみ均等にできません。表全体を選択してください。',
   errNoRoom: '文字が均等な行高に収まらないため変更しませんでした。',
   errNestedRefused: '入れ子の表ではこの操作を実行できません。',
   errGeneric: '表の構造を変更できませんでした。',

@@ -56,7 +56,8 @@ export const pt = {
   errNeedMulti: 'Selecione ao menos duas células para mesclar.',
   errNonRectangular: 'Selecione um intervalo retangular de células.',
   errMergedBoundary: 'Uma célula mesclada cruza a borda da seleção. Inclua-a por inteiro.',
-  errBlockHeightOverflow: 'Linhas acima ou na seleção são maiores que o valor salvo. Selecione a tabela inteira.',
+  errBlockHeightOverflow:
+    'Linhas acima ou na seleção são maiores que o valor salvo. Selecione a tabela inteira.',
   errNoRoom: 'O texto não cabe em uma altura de linha igual.',
   errNestedRefused: 'Esta ação não está disponível em uma tabela aninhada.',
   errGeneric: 'Não foi possível atualizar a estrutura da tabela.',

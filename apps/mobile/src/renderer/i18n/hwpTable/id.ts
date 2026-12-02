@@ -56,7 +56,8 @@ export const id = {
   errNeedMulti: 'Pilih minimal dua sel untuk digabung.',
   errNonRectangular: 'Pilih rentang sel berbentuk persegi panjang.',
   errMergedBoundary: 'Sel gabungan melintasi batas pilihan. Sertakan seluruhnya.',
-  errBlockHeightOverflow: 'Baris di atas atau dalam pilihan lebih tinggi dari nilai tersimpan. Pilih seluruh tabel.',
+  errBlockHeightOverflow:
+    'Baris di atas atau dalam pilihan lebih tinggi dari nilai tersimpan. Pilih seluruh tabel.',
   errNoRoom: 'Teks tidak muat dalam tinggi baris yang sama.',
   errNestedRefused: 'Tindakan ini tidak tersedia pada tabel bersarang.',
   errGeneric: 'Tidak dapat memperbarui struktur tabel.',

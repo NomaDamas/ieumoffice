@@ -56,7 +56,8 @@ export const ms = {
   errNeedMulti: 'Pilih sekurang-kurangnya dua sel untuk dicantum.',
   errNonRectangular: 'Pilih julat sel berbentuk segi empat tepat.',
   errMergedBoundary: 'Sel bercantum melintasi sempadan pilihan. Sertakan keseluruhannya.',
-  errBlockHeightOverflow: 'Baris di atas atau dalam pilihan lebih tinggi daripada yang disimpan. Pilih seluruh jadual.',
+  errBlockHeightOverflow:
+    'Baris di atas atau dalam pilihan lebih tinggi daripada yang disimpan. Pilih seluruh jadual.',
   errNoRoom: 'Teks tidak muat dalam tinggi baris yang sama.',
   errNestedRefused: 'Tindakan ini tidak tersedia dalam jadual bersarang.',
   errGeneric: 'Tidak dapat mengemas kini struktur jadual.',

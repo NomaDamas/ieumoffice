@@ -19,7 +19,8 @@ export const de = {
   groupMergeSplit: 'Zellen verbinden & teilen',
   mergeCells: 'Zellen verbinden',
   splitCells: 'Zellen teilen…',
-  mergeHint: 'Aktivieren Sie „Zellen auswählen“ und wählen Sie mindestens zwei Zellen zum Verbinden.',
+  mergeHint:
+    'Aktivieren Sie „Zellen auswählen“ und wählen Sie mindestens zwei Zellen zum Verbinden.',
   groupEqualize: 'Gleichmäßig verteilen',
   equalWidth: 'Gleiche Spaltenbreite',
   equalHeight: 'Gleiche Zeilenhöhe',
@@ -55,8 +56,10 @@ export const de = {
   errLastCol: 'Die letzte Spalte kann nicht gelöscht werden.',
   errNeedMulti: 'Wählen Sie mindestens zwei Zellen zum Verbinden aus.',
   errNonRectangular: 'Wählen Sie einen rechteckigen Zellbereich aus.',
-  errMergedBoundary: 'Eine verbundene Zelle überschreitet den Auswahlrand. Bitte vollständig einschließen.',
-  errBlockHeightOverflow: 'Zeilen über oder in der Auswahl sind höher als gespeichert. Wählen Sie die ganze Tabelle.',
+  errMergedBoundary:
+    'Eine verbundene Zelle überschreitet den Auswahlrand. Bitte vollständig einschließen.',
+  errBlockHeightOverflow:
+    'Zeilen über oder in der Auswahl sind höher als gespeichert. Wählen Sie die ganze Tabelle.',
   errNoRoom: 'Der Text passt nicht in eine gleichmäßige Zeilenhöhe.',
   errNestedRefused: 'Diese Aktion ist in einer verschachtelten Tabelle nicht verfügbar.',
   errGeneric: 'Tabellenstruktur konnte nicht geändert werden.',

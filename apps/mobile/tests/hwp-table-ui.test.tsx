@@ -2,7 +2,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MobileClient, MobileDocSession } from '@genoffice/mobile-bridge/transport'
-import type { MobileTableActionResult, MobileTableState } from '../src/renderer/editors/hwpTableModel'
+import type {
+  MobileTableActionResult,
+  MobileTableState,
+} from '../src/renderer/editors/hwpTableModel'
 
 const studio = vi.hoisted(() => ({
   frame: null as HTMLIFrameElement | null,
@@ -48,7 +51,10 @@ vi.mock('../src/renderer/editors/rhwpEngine', () => ({
 }))
 
 import { ToastHost, useToast } from '../src/renderer/components/Toast'
-import { HwpMobileEditor, type HwpMobileEditorHandle } from '../src/renderer/editors/HwpMobileEditor'
+import {
+  HwpMobileEditor,
+  type HwpMobileEditorHandle,
+} from '../src/renderer/editors/HwpMobileEditor'
 import { hwpEditorKind } from '../src/renderer/editors/hwpKind'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
@@ -102,8 +108,8 @@ async function mountHwp({
   mode?: 'view' | 'edit'
   width?: number
   lang?: 'ko' | 'en'
-  onExitEdit?: ReturnType<typeof vi.fn>
-  onDone?: ReturnType<typeof vi.fn>
+  onExitEdit?: () => void
+  onDone?: () => void
 } = {}) {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
   const session: MobileDocSession = {
@@ -120,8 +126,8 @@ async function mountHwp({
   } as unknown as MobileClient
   const opened = await hwpEditorKind.open({ session, client, isUntitled: false })
   const noop = () => {}
-  let showToastRef: ((req: Parameters<ReturnType<typeof useToast>['showToast']>[0]) => void) | null =
-    null
+  let showToastRef:
+    ((req: Parameters<ReturnType<typeof useToast>['showToast']>[0]) => void) | null = null
   const started = opened.start({
     client,
     markDirty: noop,
@@ -323,7 +329,9 @@ describe('HWP mobile table structure UI', () => {
 
     // Turn on cell selection
     act(() =>
-      host.querySelector<HTMLButtonElement>('[data-testid="hwp-table-cell-select-toggle"]')!.click(),
+      host
+        .querySelector<HTMLButtonElement>('[data-testid="hwp-table-cell-select-toggle"]')!
+        .click(),
     )
     await settle()
     expect(host.querySelector('[data-testid="hwp-cell-selection"]')).not.toBeNull()
@@ -372,16 +380,16 @@ describe('HWP mobile table structure UI', () => {
     // Decrease cols from 2 -> 1 => 1x1 disables Apply button
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="hwp-split-cols-dec"]')!.click())
     await settle()
-    expect(
-      host.querySelector<HTMLButtonElement>('[data-testid="hwp-split-apply"]')?.disabled,
-    ).toBe(true)
+    expect(host.querySelector<HTMLButtonElement>('[data-testid="hwp-split-apply"]')?.disabled).toBe(
+      true,
+    )
 
     // Increase rows to 2 => Apply enabled again
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="hwp-split-rows-inc"]')!.click())
     await settle()
-    expect(
-      host.querySelector<HTMLButtonElement>('[data-testid="hwp-split-apply"]')?.disabled,
-    ).toBe(false)
+    expect(host.querySelector<HTMLButtonElement>('[data-testid="hwp-split-apply"]')?.disabled).toBe(
+      false,
+    )
 
     // Single merged cell shows merge-first switch
     emitTableState(sampleTableState({ rowSpan: 2, isMergedCell: true }))

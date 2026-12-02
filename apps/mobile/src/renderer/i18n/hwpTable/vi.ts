@@ -56,7 +56,8 @@ export const vi = {
   errNeedMulti: 'Chọn ít nhất hai ô để gộp.',
   errNonRectangular: 'Hãy chọn vùng ô hình chữ nhật.',
   errMergedBoundary: 'Ô đã gộp cắt qua ranh giới vùng chọn. Hãy chọn trọn ô đó.',
-  errBlockHeightOverflow: 'Hàng phía trên hoặc trong vùng chọn cao hơn mức đã lưu. Hãy chọn cả bảng.',
+  errBlockHeightOverflow:
+    'Hàng phía trên hoặc trong vùng chọn cao hơn mức đã lưu. Hãy chọn cả bảng.',
   errNoRoom: 'Văn bản không vừa chiều cao hàng bằng nhau.',
   errNestedRefused: 'Thao tác này không khả dụng trong bảng lồng nhau.',
   errGeneric: 'Không thể cập nhật cấu trúc bảng.',

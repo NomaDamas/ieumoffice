@@ -56,7 +56,8 @@ export const ko = {
   errNeedMulti: '두 칸 이상 선택해야 합칠 수 있습니다.',
   errNonRectangular: '직사각형 범위로 선택해 주세요.',
   errMergedBoundary: '합친 칸이 선택 경계에 걸쳐 있어 크기를 같게 할 수 없습니다.',
-  errBlockHeightOverflow: '블록 위나 안의 줄이 커서 블록만 높이를 같게 할 수 없습니다. 표 전체를 선택해 주세요.',
+  errBlockHeightOverflow:
+    '블록 위나 안의 줄이 커서 블록만 높이를 같게 할 수 없습니다. 표 전체를 선택해 주세요.',
   errNoRoom: '칸의 글이 같은 높이에 들어가지 않아 변경하지 않았습니다.',
   errNestedRefused: '중첩된 표에서는 이 작업을 할 수 없습니다.',
   errGeneric: '표 구조를 변경할 수 없습니다.',

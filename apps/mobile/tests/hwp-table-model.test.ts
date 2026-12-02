@@ -78,14 +78,18 @@ describe('hwpTableModel capabilities and split validation', () => {
       cols: 3,
     })
 
-    expect(normalizeSplitParams({ rows: 1, cols: 1, equalHeight: false, mergeFirst: false })).toEqual({
+    expect(
+      normalizeSplitParams({ rows: 1, cols: 1, equalHeight: false, mergeFirst: false }),
+    ).toEqual({
       rows: 1,
       cols: 1,
       equalHeight: false,
       mergeFirst: false,
       valid: false,
     })
-    expect(normalizeSplitParams({ rows: 300, cols: 0, equalHeight: true, mergeFirst: true })).toEqual({
+    expect(
+      normalizeSplitParams({ rows: 300, cols: 0, equalHeight: true, mergeFirst: true }),
+    ).toEqual({
       rows: 256,
       cols: 1,
       equalHeight: true,
@@ -118,7 +122,9 @@ describe('cell selection handle and floating menu geometry', () => {
 
     // Top-left scrolled out of view -> hidden unless currently dragged
     const scrolled = { left: 40, top: -30, right: 240, bottom: 120 }
-    expect(cellSelectionHandles(scrolled, 390, 700, null)).toEqual([{ edge: 'end', x: 240, y: 120 }])
+    expect(cellSelectionHandles(scrolled, 390, 700, null)).toEqual([
+      { edge: 'end', x: 240, y: 120 },
+    ])
     expect(cellSelectionHandles(scrolled, 390, 700, 'start')).toEqual([
       { edge: 'start', x: 40, y: -30 },
       { edge: 'end', x: 240, y: 120 },
@@ -126,11 +132,15 @@ describe('cell selection handle and floating menu geometry', () => {
   })
 
   it('anchors the floating selection menu above when room exists and below when near top', () => {
-    expect(cellSelectionMenuAnchor({ left: 40, top: 120, right: 240, bottom: 220 }, 390, 700, 48)).toEqual({
+    expect(
+      cellSelectionMenuAnchor({ left: 40, top: 120, right: 240, bottom: 220 }, 390, 700, 48),
+    ).toEqual({
       x: 140,
       top: 64,
     })
-    expect(cellSelectionMenuAnchor({ left: 40, top: 20, right: 240, bottom: 120 }, 390, 700, 48)).toEqual({
+    expect(
+      cellSelectionMenuAnchor({ left: 40, top: 20, right: 240, bottom: 120 }, 390, 700, 48),
+    ).toEqual({
       x: 140,
       top: 144,
     })

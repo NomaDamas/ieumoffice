@@ -56,7 +56,8 @@ export const tr = {
   errNeedMulti: 'Birleştirmek için en az iki hücre seçin.',
   errNonRectangular: 'Dikdörtgen bir hücre aralığı seçin.',
   errMergedBoundary: 'Birleştirilmiş bir hücre seçim sınırını aşıyor. Tamamını seçin.',
-  errBlockHeightOverflow: 'Seçimin üstündeki veya içindeki satırlar kayıtlı yükseklikten büyük. Tüm tabloyu seçin.',
+  errBlockHeightOverflow:
+    'Seçimin üstündeki veya içindeki satırlar kayıtlı yükseklikten büyük. Tüm tabloyu seçin.',
   errNoRoom: 'Metin eşit satır yüksekliğine sığmıyor.',
   errNestedRefused: 'Bu işlem iç içe tabloda kullanılamaz.',
   errGeneric: 'Tablo yapısı güncellenemedi.',

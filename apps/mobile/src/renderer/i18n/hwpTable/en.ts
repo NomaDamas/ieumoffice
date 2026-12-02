@@ -56,7 +56,8 @@ export const en = {
   errNeedMulti: 'Select at least two cells to merge.',
   errNonRectangular: 'Select a rectangular range of cells.',
   errMergedBoundary: 'A merged cell crosses the selection edge. Include it whole.',
-  errBlockHeightOverflow: 'Rows at or above the selection are taller than stored. Select the whole table.',
+  errBlockHeightOverflow:
+    'Rows at or above the selection are taller than stored. Select the whole table.',
   errNoRoom: 'Text does not fit in an equal row height.',
   errNestedRefused: 'This action is not available in a nested table.',
   errGeneric: 'Could not update the table structure.',
