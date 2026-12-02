@@ -17,6 +17,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_ieum_mobile::init_file())
         .plugin(tauri_plugin_ieum_mobile::init_auth())
+        .plugin(tauri_plugin_ieum_mobile::init_scan())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -57,6 +58,9 @@ pub fn run() {
             // V1 mindmap state
 
             // V2 scan state
+            app.manage(Arc::new(commands::scan::MobileScanState::for_bridge(
+                resolve_file_bridge(app.handle()).as_ref(),
+            )));
 
             Ok(())
         })
@@ -190,6 +194,14 @@ pub fn run() {
             // V1 mindmap
 
             // V2 scan
+            commands::scan::mobile_scan_capability,
+            commands::scan::mobile_scan_launch,
+            commands::scan::mobile_scan_import_image,
+            commands::scan::mobile_scan_read_page,
+            commands::scan::mobile_scan_recognize_page,
+            commands::scan::mobile_scan_discard_session,
+            commands::scan::mobile_scan_save_copy,
+            commands::scan::mobile_scan_share,
         ])
         .run(tauri::generate_context!())
         .expect("error while running IeumOffice mobile application");
