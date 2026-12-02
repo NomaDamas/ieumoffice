@@ -36,6 +36,7 @@ import { MobileLocaleProvider, translateMobile } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsScreen } from './settings/SettingsScreen'
 import { BackStackProvider } from './shell/backStack'
+import { EditorLayer } from './shell/EditorLayer'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
 import { documentOpenErrorKey } from './editors/docx/read/errors'
@@ -711,50 +712,51 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           />
         )}
 
-        {screen === 'editor' && activeDoc && openedDoc && ActiveWorkspace && (
-          <ActiveWorkspace
-            key={openedDoc.seq}
-            frame={{
-              docTitle: activeDoc.session.name,
-              docFormat: activeDoc.session.format,
-              saveState: editorSaveState(savingSeq === openedDoc.seq, activeDoc.dirty),
-              mode,
-              canEdit: canEditActive,
-              aiEnabled:
-                prefs.aiEnabled && openedDoc.kind.hasAi && openedDoc.doc.aiAvailable !== false,
-              noticeBanner,
-              onDismissNotice: () => setNoticeBanner(null),
-              onBack: () => void handleBackFromEditor(),
-              onEnterEdit: enterEdit,
-              onDone: () => void handleDone(),
-              onExitEdit: () => setMode('view'),
-              onSave: () => void runSave(activeDoc, false),
-              ...(openedDoc.kind.editable && typeof openedDoc.doc.save === 'function'
-                ? { onSaveAs: () => void runSave(activeDoc, true) }
-                : {}),
-              onShare: () => void handleShare(),
-              ...(typeof openedDoc.doc.exportPdf === 'function'
-                ? {
-                    onPrint: () => void runPdfAction('print'),
-                    ...(activeDoc.session.format !== 'pdf'
-                      ? { onSharePdf: () => void runPdfAction('share') }
-                      : {}),
-                    ...(openedDoc.doc.exportPdfScope
-                      ? { printScope: openedDoc.doc.exportPdfScope }
-                      : {}),
-                  }
-                : {}),
-              onOpenBackups: () => {
-                void refreshHomeData()
-                setScreen('settings')
-              },
-              aiPanelContent: ai.panel,
-            }}
-            mode={mode}
-            canEdit={canEditActive}
-            lang={lang}
-            theme={prefs.theme}
-          />
+        {screen !== 'home' && activeDoc && openedDoc && ActiveWorkspace && (
+          <EditorLayer key={openedDoc.seq} covered={screen === 'settings'}>
+            <ActiveWorkspace
+              frame={{
+                docTitle: activeDoc.session.name,
+                docFormat: activeDoc.session.format,
+                saveState: editorSaveState(savingSeq === openedDoc.seq, activeDoc.dirty),
+                mode,
+                canEdit: canEditActive,
+                aiEnabled:
+                  prefs.aiEnabled && openedDoc.kind.hasAi && openedDoc.doc.aiAvailable !== false,
+                noticeBanner,
+                onDismissNotice: () => setNoticeBanner(null),
+                onBack: () => void handleBackFromEditor(),
+                onEnterEdit: enterEdit,
+                onDone: () => void handleDone(),
+                onExitEdit: () => setMode('view'),
+                onSave: () => void runSave(activeDoc, false),
+                ...(openedDoc.kind.editable && typeof openedDoc.doc.save === 'function'
+                  ? { onSaveAs: () => void runSave(activeDoc, true) }
+                  : {}),
+                onShare: () => void handleShare(),
+                ...(typeof openedDoc.doc.exportPdf === 'function'
+                  ? {
+                      onPrint: () => void runPdfAction('print'),
+                      ...(activeDoc.session.format !== 'pdf'
+                        ? { onSharePdf: () => void runPdfAction('share') }
+                        : {}),
+                      ...(openedDoc.doc.exportPdfScope
+                        ? { printScope: openedDoc.doc.exportPdfScope }
+                        : {}),
+                    }
+                  : {}),
+                onOpenBackups: () => {
+                  void refreshHomeData()
+                  setScreen('settings')
+                },
+                aiPanelContent: ai.panel,
+              }}
+              mode={mode}
+              canEdit={canEditActive}
+              lang={lang}
+              theme={prefs.theme}
+            />
+          </EditorLayer>
         )}
 
         <UnsavedModal

@@ -227,11 +227,13 @@ describe('the Markdown document outside its editor', () => {
     expect(textarea).not.toBeNull()
     typeInto(textarea!, 'kept text')
 
-    // AI panel -> "open settings": the editor unmounts while the document stays open
+    // AI panel -> "open settings": the editor stays under them, out of reach
     await click(div.querySelector('[data-testid="tablet-ai-toggle"]'))
     await click(div.querySelector('[data-testid="ai-connect-prompt"] button'))
-    expect(div.querySelector('[data-testid="editor-header"]')).toBeNull()
-    expect(div.querySelector('[data-editor="markdown"]')).toBeNull()
+    expect(div.querySelector('[data-testid="mobile-settings-screen"]')).not.toBeNull()
+    expect(textarea!.isConnected).toBe(true)
+    expect(textarea!.closest('[inert]')).not.toBeNull()
+    expect(div.querySelector('[data-testid="tablet-ai-dock"]')).toBeNull()
 
     const visibility = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState')
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })

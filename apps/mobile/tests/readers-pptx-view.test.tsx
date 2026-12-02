@@ -25,6 +25,7 @@ import { createPptxEditorKind } from '../src/renderer/editors/readers/pptx/pptxK
 import { searchDeck } from '../src/renderer/editors/readers/pptx/pptxSearch'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
+import { EditorLayer } from '../src/renderer/shell/EditorLayer'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -222,6 +223,8 @@ interface Mounted {
   readonly frame: EditorFrameProps & { onBack: ReturnType<typeof vi.fn> }
   readonly container: HTMLElement
   mount(): void
+  /** The settings open over it or go. */
+  cover(covered: boolean): void
   unmount(): void
 }
 
@@ -300,12 +303,17 @@ async function openReader(
     mount() {
       root = createRoot(container)
       mounted.push({ root, container })
+      result.cover(false)
+    },
+    cover(covered) {
       const Workspace = doc.Workspace
       act(() =>
         root!.render(
           <MobileLocaleProvider lang="en">
             <BackStackProvider>
-              <Workspace frame={frame} mode="view" canEdit={false} lang="en" theme="light" />
+              <EditorLayer covered={covered}>
+                <Workspace frame={frame} mode="view" canEdit={false} lang="en" theme="light" />
+              </EditorLayer>
             </BackStackProvider>
           </MobileLocaleProvider>,
         ),
@@ -518,6 +526,46 @@ describe('pptx kind', () => {
 })
 
 describe('slide view', () => {
+  it(
+    'does not turn by keys meant for what is open over it',
+    async () => {
+      const bridge = makeBridge(toBase64(await sixBytes()))
+      const reader = await openReader(bridge)
+      await waitFor(ready)
+      const arrow = () =>
+        act(() => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+        })
+      const dialog = document.createElement('div')
+      dialog.setAttribute('aria-modal', 'true')
+      reader.cover(true)
+      arrow()
+      expect(positionText()).toBe('1 / 6')
+      reader.cover(false)
+      document.body.appendChild(dialog)
+      arrow()
+      expect(positionText()).toBe('1 / 6')
+      dialog.remove()
+      arrow()
+      expect(positionText()).toBe('2 / 6')
+
+      await click(testId('view-tool-pptxPresent'))
+      expect(testId('pptx-show')).not.toBeNull()
+      const shown = () =>
+        testId('pptx-show')!.querySelector('.mobile-pptx-slide-picture')!.getAttribute('aria-label')
+      const before = shown()
+      document.body.appendChild(dialog)
+      arrow()
+      act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+      expect(testId('pptx-show')).not.toBeNull()
+      expect(shown()).toBe(before)
+      dialog.remove()
+      act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+      expect(testId('pptx-show')).toBeNull()
+    },
+    SLOW,
+  )
+
   it(
     'turns with the buttons, swipes and edge taps, and shows the position',
     async () => {

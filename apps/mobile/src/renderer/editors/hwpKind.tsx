@@ -28,6 +28,7 @@ import { IconFlowView, IconPageView } from '../components/MobileIcons'
 import { PageNumberSheet } from '../components/PageNumberSheet'
 import { translateMobile } from '../i18n'
 import type { MobileStringKey } from '../i18n/strings'
+import { useEditorCovered } from '../shell/EditorLayer'
 import { rememberedLayout, rememberLayout } from '../shell/layoutMemory'
 import {
   EditorShell,
@@ -39,6 +40,7 @@ import type { FlowFormatAction, FlowMemo } from './flowEditing'
 import { createFlowSyncedPort } from './flowSyncedPort'
 import { HwpFlowView, type HwpFlowViewHandle } from './HwpFlowView'
 import { HwpMobileEditor, type HwpMobileEditorHandle, type HwpQuickAction } from './HwpMobileEditor'
+import type { ClosedInput } from './inputGate'
 import {
   applyPageNumber,
   readPageNumber,
@@ -73,9 +75,11 @@ function setHwpVerifyFailed(next: boolean): void {
   hwpVerifyFailed = next
 }
 
-/** Values of one open document that outlive its Workspace (unmounted on the settings screen). */
+/** Values of one open document that outlive its Workspace. */
 interface HwpKeptState {
+  /** What the page editor was mounted with, or the next one will be: other bytes load it anew. */
   readonly hwpBytes: Uint8Array | null
+  /** The latest bytes of the document that were made. */
   readonly flowBytes: Uint8Array | null
   // HWP reading layout: reflowed "flow" view or the page editor (design system 5.3).
   readonly hwpLayout: 'page' | 'flow'
@@ -178,7 +182,6 @@ function startHwpDocument(
     studioMounted: initialLayout === 'page' || openedBytes.byteLength === 0,
     flowZoom: lastFlowZoom,
   })
-  const setHwpLayout = (hwpLayout: 'page' | 'flow') => kept.set({ hwpLayout })
   const setFlowZoom = (next: (zoom: number) => number) => {
     lastFlowZoom = next(kept.get().flowZoom)
     kept.set({ flowZoom: lastFlowZoom })
@@ -210,18 +213,28 @@ function startHwpDocument(
   const suppressStudioDirtyRef = { current: false }
   const flowRefreshTimerRef: { current: ReturnType<typeof setTimeout> | null } = { current: null }
 
+  /** The bytes last made by the flow view: they are in it already. */
+  let flowTaken: Uint8Array | null = null
+
   /** Snapshots flow edits into kept bytes so later studio mounts or flow-only saves see them. */
   const snapshotCurrentBytes = (format: 'hwp' | 'hwpx'): Uint8Array => {
     const flow = flowRef.current
     if (flow?.hasPendingEdits()) {
       const exported = flow.takeBytes(format)
       if (exported) {
+        flowTaken = exported
         kept.set({ hwpBytes: exported, flowBytes: exported })
         return exported
       }
     }
     return kept.get().hwpBytes ?? new Uint8Array()
   }
+
+  /** The page editor that holds the document is gone: the bytes kept here are older than it. */
+  const pageEditorLost = () =>
+    kept.get().studioMounted &&
+    !hwpEditorRef.current &&
+    (kept.get().hwpLayout === 'page' || studioEditedRef.current)
 
   /** Lightweight port backed by flow/kept bytes when rhwp-studio has not been mounted yet. */
   const flowOnlyPort = (flags: {
@@ -269,89 +282,193 @@ function startHwpDocument(
     })
   }
 
-  /** Hands edits made in the flow view to the page editor (the one save/share/AI read). */
+  /**
+   * The page editor loads other bytes of the document: what it has until then is not the latest.
+   * Waited for in a loop, right where it is needed: another call may have the next one under way.
+   */
+  let loadingStudio: Promise<void> | null = null
+
+  const loadIntoStudio = (studio: HwpMobileEditorHandle, bytes: Uint8Array): Promise<void> => {
+    suppressStudioDirtyRef.current = true
+    const load = studio.loadBytes(bytes).finally(() => {
+      if (loadingStudio !== load) return
+      loadingStudio = null
+      suppressStudioDirtyRef.current = false
+    })
+    loadingStudio = load
+    return load
+  }
+
+  /**
+   * Hands edits made in the flow view to the page editor (the one save/share/AI read). Done only
+   * when the page editor has them, also those another call is handing over.
+   */
   const flushFlowToStudio = async () => {
+    while (loadingStudio) await loadingStudio.catch(() => {})
     const flow = flowRef.current
     const studio = hwpEditorRef.current
     const doc = activeDocRef.current
     if (!flow || !studio || !doc || !flow.hasPendingEdits()) return
     const bytes = flow.takeBytes(doc.session.format === 'hwpx' ? 'hwpx' : 'hwp')
     if (!bytes) return
-    kept.set({ hwpBytes: bytes, flowBytes: bytes })
-    suppressStudioDirtyRef.current = true
+    flowTaken = bytes
+    kept.set({ flowBytes: bytes })
     try {
-      await studio.loadBytes(bytes)
-    } finally {
-      suppressStudioDirtyRef.current = false
+      await loadIntoStudio(studio, bytes)
+    } catch (err) {
+      flow.keepPending()
+      throw err
     }
   }
 
   /** The page editor's port, after any pending flow edits have been handed over. */
   const hwpPort = createFlowSyncedPort(() => hwpEditorRef.current?.getSavePort(), flushFlowToStudio)
 
-  /** Rebuilds the flow view from the page editor after it changed the document. */
-  const refreshFlowFromStudio = () => {
+  /**
+   * Rebuilds the flow view from the page editor after it changed the document. Bytes that arrive
+   * after the document was changed, opened for editing or shown otherwise are not the latest any
+   * more and are dropped; the page editor has the changes and is asked again.
+   */
+  const refreshFlowFromStudio = async (closed?: ClosedInput): Promise<boolean> => {
     const doc = activeDocRef.current
     const port = hwpEditorRef.current?.getSavePort()
-    if (!doc || !port || (doc.session.format !== 'hwp' && doc.session.format !== 'hwpx')) return
-    studioEditedRef.current = false
-    try {
-      const exportBytes = doc.session.format === 'hwpx' ? port.exportHwpx() : port.exportHwp()
-      void exportBytes
-        .then((bytes) => {
-          kept.set({ hwpBytes: bytes, flowBytes: bytes })
-        })
-        .catch(() => {
-          // Keep the last flow; the page view still shows the edits.
-        })
-    } catch {
-      // Keep the last flow when the studio is reloading or unmounted.
+    if (!doc || !port || (doc.session.format !== 'hwp' && doc.session.format !== 'hwpx')) {
+      return false
     }
+    const asked = { changes, editStarts, layout: hwpLayoutRef.current }
+    let input = closed ?? null
+    let built = false
+    try {
+      const bytes = doc.session.format === 'hwpx' ? await port.exportHwpx() : await port.exportHwp()
+      // another holder has the view closed and will fill it
+      if (changingWhole || asked.changes !== changes) return false
+      if (!input && flowRef.current) {
+        // what is being composed there is taken for a change
+        input = await flowRef.current.closeInput()
+        if (!input) return false
+      }
+      if (
+        disposed ||
+        changingWhole ||
+        (input && !input.held()) ||
+        asked.changes !== changes ||
+        asked.editStarts !== editStarts ||
+        // typed in the flow view before they were asked for
+        flowRef.current?.hasPendingEdits() ||
+        asked.layout !== hwpLayoutRef.current
+      ) {
+        return false
+      }
+      studioEditedRef.current = false
+      // the flow view is built anew and opens when it is there
+      input?.releaseOnLoad()
+      kept.set({ flowBytes: bytes })
+      built = true
+    } catch {
+      // Keep the last flow; the page view still shows the edits.
+    } finally {
+      if (!built) input?.release()
+    }
+    return built
+  }
+
+  /** Counts the layouts asked for: a later one ends what an earlier one still waits for. */
+  let layoutAsked = 0
+  /** The input of the view that is being left. */
+  let leavingInput: ClosedInput | null = null
+  /** A change to the whole document is under way. */
+  let changingWhole: Promise<void> | null = null
+
+  /**
+   * Leaves a view with its input closed from before its bytes are made until `swap`, which does
+   * not wait: nothing comes in that is not in them. The input is open again whenever the view
+   * stays.
+   */
+  const leaveView = async (
+    view: { closeInput(): Promise<ClosedInput | null> },
+    makeBytes: () => Promise<() => void>,
+  ): Promise<boolean> => {
+    const asked = layoutAsked
+    const input = await view.closeInput()
+    if (!input) return false
+    if (disposed || asked !== layoutAsked) {
+      input.release()
+      return false
+    }
+    leavingInput = input
+    let left = false
+    try {
+      // what was typed up to then is known
+      await hwpEditorRef.current?.settleDirty()
+      const at = changes
+      const swap = await makeBytes()
+      await hwpEditorRef.current?.settleDirty()
+      // changed all the same (by the AI): the view stays
+      if (!disposed && asked === layoutAsked && input.held() && at === changes) {
+        swap()
+        left = true
+      }
+    } catch {
+      // no bytes: the view stays
+    } finally {
+      if (!left) input.release()
+      if (leavingInput === input) leavingInput = null
+    }
+    return left
+  }
+
+  const leavePageEditor = async (hwpx: boolean): Promise<boolean> => {
+    const studio = hwpEditorRef.current
+    if (!studio) return false
+    return leaveView(studio, async () => {
+      let bytes = kept.get().flowBytes
+      if (studioEditedRef.current || (bytes?.byteLength ?? 0) === 0) {
+        const port = studio.getSavePort()
+        bytes = hwpx ? await port.exportHwpx() : await port.exportHwp()
+      }
+      return () => {
+        studioEditedRef.current = false
+        // Release the page studio iframe so only one WASM stays alive.
+        studioReady = false
+        kept.set({ hwpBytes: bytes, flowBytes: bytes, hwpLayout: 'flow', studioMounted: false })
+      }
+    })
+  }
+
+  const leaveFlowView = async (hwpx: boolean): Promise<boolean> => {
+    const show = () => kept.set({ hwpLayout: 'page', studioMounted: true })
+    const flow = flowRef.current
+    if (!flow) {
+      show()
+      return true
+    }
+    return leaveView(flow, async () => {
+      if (studioReady && hwpEditorRef.current) await flushFlowToStudio()
+      else snapshotCurrentBytes(hwpx ? 'hwpx' : 'hwp')
+      return show
+    })
   }
 
   const switchHwpLayout = async (next: 'page' | 'flow') => {
     const doc = activeDocRef.current
-    if (next === 'page') {
-      if (studioReady && hwpEditorRef.current) {
-        await flushFlowToStudio()
-      } else if (doc && flowRef.current?.hasPendingEdits()) {
-        snapshotCurrentBytes(doc.session.format === 'hwpx' ? 'hwpx' : 'hwp')
-      }
-      kept.set({ hwpLayout: 'page', studioMounted: true })
-    } else {
-      // the page editor goes: what was typed last is asked for before that
-      const asked = hwpEditorRef.current?.settleDirty()
-      if (asked) await asked
-      if (disposed) return
-      const needsExport = studioEditedRef.current || (kept.get().flowBytes?.byteLength ?? 0) === 0
-      if (needsExport && doc) {
-        const port = hwpEditorRef.current?.getSavePort()
-        if (port && (doc.session.format === 'hwp' || doc.session.format === 'hwpx')) {
-          try {
-            const bytes =
-              doc.session.format === 'hwpx' ? await port.exportHwpx() : await port.exportHwp()
-            studioEditedRef.current = false
-            studioReady = false
-            kept.set({ hwpBytes: bytes, flowBytes: bytes, hwpLayout: 'flow', studioMounted: false })
-          } catch {
-            // Keep studio mounted as fallback when export fails on an edited or blank document.
-            setHwpLayout('flow')
-          }
-        } else {
-          studioReady = false
-          kept.set({ hwpLayout: 'flow', studioMounted: false })
-        }
-      } else {
-        // Release the page studio iframe when entering reading view so only one WASM stays alive.
-        studioReady = false
-        kept.set({ hwpLayout: 'flow', studioMounted: false })
-      }
+    layoutAsked += 1
+    leavingInput?.release()
+    leavingInput = null
+    if (changingWhole) {
+      const asked = layoutAsked
+      while (changingWhole) await changingWhole.catch(() => {})
+      if (disposed || asked !== layoutAsked) return
     }
-    if (doc) rememberLayout(window.localStorage, doc.session.docKey, next)
+    if (!doc || next === hwpLayoutRef.current) return
+    const hwpx = doc.session.format === 'hwpx'
+    const left = next === 'page' ? await leaveFlowView(hwpx) : await leavePageEditor(hwpx)
+    if (left) rememberLayout(window.localStorage, doc.session.docKey, next)
   }
 
   /** Counts the changes of the document, wherever they were made. */
   let changes = 0
+  /** Counts the times editing began. */
+  let editStarts = 0
   let disposed = false
   /** [Back] or [Done] waits for the page editor's answer. */
   let leaving = false
@@ -366,6 +483,10 @@ function startHwpDocument(
     forceSaveAs = false,
   ) => {
     const { session } = doc
+    if (pageEditorLost()) {
+      setNoticeBanner(tNow('saveStateFailed'))
+      return false
+    }
     const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
     const targetFormat: 'hwp' | 'hwpx' =
       forceSaveAs && hwpVerifyFailed ? 'hwpx' : session.format === 'hwpx' ? 'hwpx' : 'hwp'
@@ -446,7 +567,7 @@ function startHwpDocument(
     // the page editor changed while the flow is on screen (e.g. AI): follow it
     if (hwpLayoutRef.current === 'flow') {
       if (flowRefreshTimerRef.current) clearTimeout(flowRefreshTimerRef.current)
-      flowRefreshTimerRef.current = setTimeout(refreshFlowFromStudio, 500)
+      flowRefreshTimerRef.current = setTimeout(() => void refreshFlowFromStudio(), 500)
     }
   }
 
@@ -468,30 +589,80 @@ function startHwpDocument(
    * A change to the whole document (page setup and the like): the current bytes,
    * with flow edits handed over first, changed in an engine copy, then loaded back
    * into the flow view (and page editor if mounted). Undo history restarts.
+   * Input is closed all the while: nothing comes in that is not in the bytes.
    */
   const changeWholeDocument = async (change: (doc: WholeDocument) => void) => {
+    while (changingWhole) await changingWhole.catch(() => {})
+    // a view that is being left stays
+    layoutAsked += 1
+    leavingInput?.release()
+    leavingInput = null
+    const run = changeWithInputClosed(change).finally(() => {
+      changingWhole = null
+    })
+    changingWhole = run
+    return run
+  }
+
+  const changeWithInputClosed = async (change: (doc: WholeDocument) => void) => {
     const active = activeDocRef.current
     if (!active) throw new Error('no HWP document is open')
     const hwpx = active.session.format === 'hwpx'
-    const studio = studioReady ? hwpEditorRef.current : null
-    const bytes = studio
-      ? hwpx
-        ? await hwpPort.exportHwpx()
-        : await hwpPort.exportHwp()
-      : snapshotCurrentBytes(hwpx ? 'hwpx' : 'hwp')
-    const engine = (await openFlowDocument(bytes)) as unknown as WholeDocument
-    let changed: Uint8Array
+    const closed: ClosedInput[] = []
+    let loaded = false
     try {
-      change(engine)
-      changed = hwpx ? engine.exportHwpx() : engine.exportHwp()
+      // the page editor also under the flow view: the AI works in it
+      for (const view of [flowRef.current, hwpEditorRef.current]) {
+        if (!view) continue
+        const input = await view.closeInput()
+        if (!input) throw new Error('something is still being composed')
+        closed.push(input)
+      }
+      const studio = studioReady ? hwpEditorRef.current : null
+      await hwpEditorRef.current?.settleDirty()
+      const at = changes
+      const bytes = studio
+        ? hwpx
+          ? await hwpPort.exportHwpx()
+          : await hwpPort.exportHwp()
+        : snapshotCurrentBytes(hwpx ? 'hwpx' : 'hwp')
+      const engine = (await openFlowDocument(bytes)) as unknown as WholeDocument
+      let changed: Uint8Array
+      try {
+        change(engine)
+        changed = hwpx ? engine.exportHwpx() : engine.exportHwp()
+      } finally {
+        engine.free()
+        if (hwpLayoutRef.current === 'page') releaseRhwpEngine()
+      }
+      while (loadingStudio) await loadingStudio.catch(() => {})
+      if (disposed || at !== changes || closed.some((input) => !input.held())) {
+        throw new Error('the document changed meanwhile')
+      }
+      if (studio) {
+        try {
+          await loadIntoStudio(studio, changed)
+        } catch (err) {
+          // it may still end: the page editor starts anew with what it had
+          studioReady = false
+          kept.set({ hwpBytes: bytes })
+          throw err
+        }
+        // closed while it was loaded
+        if (disposed) return
+        kept.set({ flowBytes: changed })
+      } else {
+        kept.set({ hwpBytes: changed, flowBytes: changed })
+      }
+      loaded = true
+      studioEditedRef.current = false
+      noteChange()
     } finally {
-      engine.free()
-      if (hwpLayoutRef.current === 'page') releaseRhwpEngine()
+      // the flow view is built anew from it and opens when it is there
+      const building = loaded && flowRef.current ? closed.shift() : undefined
+      building?.releaseOnLoad()
+      for (const input of closed) input.release()
     }
-    if (studio) await studio.loadBytes(changed)
-    kept.set({ hwpBytes: changed, flowBytes: changed })
-    studioEditedRef.current = false
-    noteChange()
   }
 
   /** What the document is made of, read by the page editor plugin after flow edits are handed over. */
@@ -531,10 +702,17 @@ function startHwpDocument(
   /** The check's one fix: a Korean-word-processor-only font replaced everywhere. */
   const replaceCheckedFont = async (from: string, to: string) => {
     const studio = await ensureStudioMounted()
-    await flushFlowToStudio()
-    await studio.callPlugin('replaceFont', from, to)
-    noteChange()
-    refreshFlowFromStudio()
+    const input = (await flowRef.current?.closeInput()) ?? undefined
+    if (flowRef.current && !input) throw new Error('something is still being composed')
+    let built = false
+    try {
+      await flushFlowToStudio()
+      await studio.callPlugin('replaceFont', from, to)
+      noteChange()
+      built = await refreshFlowFromStudio(input)
+    } finally {
+      if (!built) input?.release()
+    }
   }
 
   /** Flow view: pick a picture and put it in line at the caret. */
@@ -557,6 +735,8 @@ function startHwpDocument(
       kept.get,
     )
     const canEditActive = canEdit
+    // under the settings: as under the flow view, no keyboard and no selection handles
+    const studioHidden = useEditorCovered() || hwpLayout === 'flow'
     const tNow = useCallback(
       (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),
       [lang],
@@ -586,13 +766,23 @@ function startHwpDocument(
       return ok
     }, [])
 
+    // At once: bytes asked for before are not to come over what is typed now.
+    useLayoutEffect(() => {
+      if (mode === 'edit') editStarts += 1
+    }, [mode])
+
+    // The flow view keeps what it has when the bytes were made by itself: built anew, it would
+    // lose the caret and what is typed while it loads.
+    const flowShownRef = useRef(flowBytes)
+    if (hwpLayout !== 'flow' || flowBytes !== flowTaken) flowShownRef.current = flowBytes
+
     // After editing in the page editor, rebuild the flow view from the edited document.
     // Only on a mode change, as before: not when the workspace mounts again.
     const seenModeRef = useRef(mode)
     useEffect(() => {
       if (seenModeRef.current === mode) return
       seenModeRef.current = mode
-      if (mode === 'view' && studioEditedRef.current) refreshFlowFromStudio()
+      if (mode === 'view' && studioEditedRef.current) void refreshFlowFromStudio()
     }, [mode])
 
     /** Leaves the editor once the app knows of what was typed last. */
@@ -633,6 +823,7 @@ function startHwpDocument(
     }, [])
 
     const getHwpPageCount = useCallback(async (): Promise<number> => {
+      while (loadingStudio) await loadingStudio.catch(() => {})
       const studio = hwpEditorRef.current
       if (!studio) return 0
       const count = await studio.callPlugin('pageCount')
@@ -641,6 +832,7 @@ function startHwpDocument(
 
     const loadHwpPreviewPage = useCallback(
       async (pageIndex: number): Promise<HwpPagePreviewData | null> => {
+        while (loadingStudio) await loadingStudio.catch(() => {})
         const studio = hwpEditorRef.current
         if (!studio) return null
         const res = (await studio.callPlugin('previewPage', pageIndex)) as HwpPagePreviewData | null
@@ -954,7 +1146,7 @@ function startHwpDocument(
           {hwpLayout === 'flow' && (
             <HwpFlowView
               ref={flowRef}
-              bytes={flowBytes}
+              bytes={flowShownRef.current}
               title={frame.docTitle}
               lang={lang}
               zoom={flowZoom}
@@ -984,7 +1176,7 @@ function startHwpDocument(
                 documentBytes={hwpBytes}
                 mode={mode}
                 canEdit={canEditActive}
-                hidden={hwpLayout === 'flow'}
+                hidden={studioHidden}
                 lang={lang}
                 theme={theme}
                 onDirty={handleHwpDirty}
@@ -1107,6 +1299,7 @@ function startHwpDocument(
     },
 
     async writeRecovery(doc) {
+      if (pageEditorLost()) return
       const flags = { encrypted: doc.encrypted, distribution: doc.distribution }
       const port = studioReady && hwpEditorRef.current ? hwpPort : flowOnlyPort(flags)
       await hwpApi.writeRecovery(doc.session, port, flags).catch(() => {})
@@ -1119,9 +1312,10 @@ function startHwpDocument(
       await flushFlowToStudio()
       const { createMobileHwpAgent } = await import('../ai/hwpAgent')
       const agent = createMobileHwpAgent(
-        (method, ...args) => {
+        async (method, ...args) => {
+          while (loadingStudio) await loadingStudio.catch(() => {})
           const studio = hwpEditorRef.current
-          if (!studio) return Promise.reject(new Error('the page editor is not ready'))
+          if (!studio) throw new Error('the page editor is not ready')
           return studio.callPlugin(method, ...args)
         },
         () => ctx.getLang(),
@@ -1142,13 +1336,13 @@ function startHwpDocument(
             // the page editor changed: the flow view follows, and the change can be taken back
             studioEditedRef.current = true
             noteChange()
-            if (hwpLayoutRef.current === 'flow') refreshFlowFromStudio()
+            if (hwpLayoutRef.current === 'flow') void refreshFlowFromStudio()
             ctx.setUndo({
               summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', { count: changed.places }),
               undo: () => {
                 ctx.setUndo(null)
                 void changed.undo().then((outcome) => {
-                  if (hwpLayoutRef.current === 'flow') refreshFlowFromStudio()
+                  if (hwpLayoutRef.current === 'flow') void refreshFlowFromStudio()
                   if (outcome !== 'reverted') {
                     showToast({
                       message: translateMobile(ctx.getLang(), 'aiUndoRefused'),
@@ -1171,6 +1365,9 @@ function startHwpDocument(
 
     dispose() {
       disposed = true
+      hwpEditorRef.current?.openInput()
+      flowRef.current?.openInput()
+      leavingInput = null
       if (flowRefreshTimerRef.current) {
         clearTimeout(flowRefreshTimerRef.current)
         flowRefreshTimerRef.current = null
