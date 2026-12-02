@@ -1,13 +1,26 @@
 /**
- * Which validation rules refuse invalid entries when the file says nothing.
+ * Excel's reading of a file's validation rules, for the renderer.
  *
  * errorStyle and operator are optional in OOXML, with the defaults "stop"
  * and "between"; Excel leaves both out when they hold the default. The
  * renderer fills them in (toUniverDvRule) so a rule works as Excel defines
  * it; the save writes neither default back (xlsx-dv.ts), so the file keeps
- * its attributes. Pure functions: the renderer's file mapping imports this
- * without pulling Univer's validation plugins in.
+ * its attributes. `excelAcceptsEntry` is Excel's verdict on a typed value
+ * where Univer's validators judge it differently (data-validation-entry.ts).
+ * No Univer plugin is imported here: the file mapping and the phone's own
+ * checks use this without loading the validation UI.
  */
+import {
+  CellValueType,
+  getNumfmtParseValueFilter,
+  type ICellData,
+  type IDataValidationRule,
+  type Nullable,
+  type Workbook,
+} from '@univerjs/core'
+
+import { parseKoreanDateText } from './korean-date-input'
+import type { LazyWorkbookState } from './univer-state'
 
 /// An absolute A1 reference (`$A$1:$A$9`, `'My Sheet'!$B$2`, `$A:$A`) — the
 /// only list source Excel evaluates the same way for every validated cell.
@@ -89,4 +102,133 @@ export function stopsByDefault(
     default:
       return false
   }
+}
+
+/// Whole-column sources are scanned only this far; a longer one stays unjudged.
+const MAX_SOURCE_CELLS = 100_000
+
+function entryValue(cell: Nullable<ICellData>): string | number | boolean | null {
+  if (!cell) return null
+  if (cell.p) return cell.p.body?.dataStream.replace(/\r?\n$/, '').replace(/\r$/, '') ?? null
+  if (cell.v === null || cell.v === undefined || cell.v === '') return null
+  if (cell.t === CellValueType.BOOLEAN) return cell.v === 1 || cell.v === true || cell.v === 'TRUE'
+  return cell.v as string | number
+}
+
+/// The number an item stands for when typed into a cell (`10%`, `1,000`,
+/// `3-1`, `10월 29일`), or null when it stays text.
+function itemNumber(item: string): number | null {
+  const text = item.trim()
+  if (text === '') return null
+  if (Number.isFinite(Number(text))) return Number(text)
+  const parsed = getNumfmtParseValueFilter(text)?.v
+  if (typeof parsed === 'number' && Number.isFinite(parsed)) return parsed
+  return parseKoreanDateText(text)
+}
+
+/// Excel's list match: text without regard to case, numbers by value.
+function matchesItem(entry: string | number | boolean, item: unknown): boolean {
+  if (item === null || item === undefined || item === '') return false
+  if (typeof entry === 'boolean') {
+    return typeof item === 'boolean'
+      ? item === entry
+      : String(item).toUpperCase() === String(entry).toUpperCase()
+  }
+  if (typeof entry === 'number') {
+    const value = typeof item === 'number' ? item : itemNumber(String(item))
+    if (value !== null && value === entry) return true
+  }
+  return String(entry).toLowerCase() === String(item).toLowerCase()
+}
+
+function sourceIsResident(
+  state: LazyWorkbookState | null,
+  sheetId: string,
+  source: ListSource,
+): boolean {
+  // Without the workbook's load state nothing is known to be resident.
+  if (!state) return false
+  if (state.flags.preloadComplete) return true
+  const loaded = state.loadedRanges.get(sheetId)
+  return (
+    loaded !== undefined &&
+    source.startRow >= loaded.startRow &&
+    source.endRow <= loaded.endRow &&
+    source.startColumn >= loaded.startColumn &&
+    source.endColumn <= loaded.endColumn
+  )
+}
+
+/** true: Excel accepts the entry, whatever Univer's check would say. */
+export function excelAcceptsEntry(
+  rule: IDataValidationRule,
+  cell: Nullable<ICellData>,
+  context: {
+    readonly workbook: Workbook
+    readonly sheetId: string
+    readonly state: LazyWorkbookState | null
+  },
+): boolean {
+  // A formula is judged by its result, which Univer has not computed yet.
+  if (cell?.f || cell?.si) return true
+  const entry = entryValue(cell)
+  if (entry === null) return false
+  if (rule.type === 'date') {
+    if (typeof entry !== 'number' || !isNumericLiteral(rule.formula1)) return false
+    const first = Number(rule.formula1)
+    const second = isNumericLiteral(rule.formula2) ? Number(rule.formula2) : Number.NaN
+    switch (rule.operator) {
+      case 'between':
+        return entry >= Math.min(first, second) && entry <= Math.max(first, second)
+      case 'notBetween':
+        return entry < Math.min(first, second) || entry > Math.max(first, second)
+      case 'equal':
+        return entry === first
+      case 'notEqual':
+        return entry !== first
+      case 'greaterThan':
+        return entry > first
+      case 'greaterThanOrEqual':
+        return entry >= first
+      case 'lessThan':
+        return entry < first
+      case 'lessThanOrEqual':
+        return entry <= first
+      default:
+        return false
+    }
+  }
+  if (rule.type !== 'list') return false
+  const formula = rule.formula1?.trim() ?? ''
+  if (!formula.startsWith('=')) {
+    return formula.split(',').some((item) => matchesItem(entry, item.trim()))
+  }
+  const source = absoluteListSource(formula)
+  if (!source) return false
+  const sheet = source.sheetName
+    ? context.workbook.getSheetBySheetName(source.sheetName)
+    : context.workbook.getSheetBySheetId(context.sheetId)
+  if (!sheet) return true
+  const endRow = Math.min(source.endRow, sheet.getRowCount() - 1)
+  if (
+    (endRow - source.startRow + 1) * (source.endColumn - source.startColumn + 1) >
+    MAX_SOURCE_CELLS
+  ) {
+    return true
+  }
+  if (!sourceIsResident(context.state, sheet.getSheetId(), { ...source, endRow })) return true
+  let items = 0
+  for (let row = source.startRow; row <= endRow; row += 1) {
+    for (let column = source.startColumn; column <= source.endColumn; column += 1) {
+      const item = sheet.getCellRaw(row, column)
+      // A formula item without its result yet cannot be compared.
+      if ((item?.f || item?.si) && (item.v === null || item.v === undefined)) return true
+      const value = entryValue(item)
+      if (value === null) continue
+      items += 1
+      if (matchesItem(entry, value)) return true
+    }
+  }
+  // An empty source offers nothing to compare against.
+  return items === 0
 }

@@ -33,7 +33,11 @@ import {
   type ISheetLocation,
 } from '@univerjs/sheets'
 import { SheetDataValidationModel, getCellValueOrigin } from '@univerjs/sheets-data-validation'
-import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
+import { excelAcceptsEntry } from '../../../../../../sheets/src/renderer/data-validation-defaults'
+import type {
+  LazyWorkbookState,
+  UniverRuntime,
+} from '../../../../../../sheets/src/renderer/univer-state'
 import { takeBackEdit } from '../journal/undoRestore'
 import type { CellPlace } from './commitCell'
 import { withRuleTakeBack } from './viewModeGuard'
@@ -57,6 +61,8 @@ export interface ValidationStopOptions {
   readonly fallback?: () => string | null
   /** Takes the cell's value back (`take`) without the loss of what is typed in its open editor. */
   readonly keepTyped?: (place: CellPlace, take: () => void) => Promise<void>
+  /** The workbook's load state: whether a list rule's source range is resident to judge by. */
+  readonly workbookState?: () => LazyWorkbookState | null
 }
 
 interface UndoItem {
@@ -187,6 +193,9 @@ export function installValidationStop(
       const worksheet = workbook?.getSheetBySheetId(subUnitId)
       if (!workbook || !worksheet || disposed) return true
       const { raw, shown } = write.value
+      // what Excel takes and Univer's validators would not (the desktop's entry check)
+      const state = options.workbookState?.() ?? null
+      if (excelAcceptsEntry(rule, raw, { workbook, sheetId: subUnitId, state })) return true
       valid = await validator.validator(
         {
           value: getCellValueOrigin(raw),
