@@ -38,4 +38,8 @@ export const vi = {
   sheetsNameBox: 'Hộp tên',
   sheetsNameBoxDropdown: 'Danh sách hộp tên',
   sheetsValidationRefused: 'Giá trị này không khớp với quy tắc xác thực dữ liệu của ô.',
+  sheetsValidationChecking: 'Đang kiểm tra xác thực dữ liệu của ô…',
+  sheetsValidationStopWaiting: 'Dừng',
+  sheetsValidationPendingEdit:
+    'Xác thực dữ liệu của ô vẫn đang được kiểm tra. Hãy chờ hoặc thay đổi ô đó.',
 } as const satisfies Record<keyof typeof zh, string>

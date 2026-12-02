@@ -36,6 +36,8 @@ export async function openGrid(
   plain.univer.dispose()
   const notices: string[] = []
   const held = vi.fn()
+  /** The waits for a rule's answer that the screen shows. */
+  const waits: Array<{ message: string; stop: () => void }> = []
   const grid = createMobileGrid({
     lang: options.lang ?? 'en',
     darkMode: false,
@@ -44,6 +46,10 @@ export async function openGrid(
     onCellEditing: () => undefined,
     onEditHeld: held,
     onNotice: (message) => notices.push(message),
+    onRuleWait: (message, stop) => {
+      waits.push({ message, stop })
+      return () => undefined
+    },
   })
   grids.push(grid)
   const { runtime } = grid
@@ -85,6 +91,7 @@ export async function openGrid(
   }, 30_000)
 
   return {
+    waits,
     grid,
     state,
     sheet,

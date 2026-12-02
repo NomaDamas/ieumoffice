@@ -8,8 +8,10 @@
  * refused write back only while it is the last edit; here the write's own undo mutations are taken out of
  * its undo entry (alone, or merged into a batch) wherever that entry is by then, and run, so that Univer's
  * rollback finds nothing left to do. Until the answer no row or column moves (the mutations' cells would
- * be other cells), and a save and view mode wait for it (`settled`). The rules are local and answer;
- * one that fails is no refusal, as on the desktop.
+ * be other cells) and a save waits (`settled`), with no time limit: a rule whose formula waits for the
+ * formula engine answers when that has computed. A wait that the person stops ends the save unsaved;
+ * a newer value in the cell ends the wait for the older one. A rule that fails is no refusal, as on
+ * the desktop.
  */
 import {
   DataValidationErrorStyle,
@@ -18,6 +20,8 @@ import {
   IUniverInstanceService,
   UniverInstanceType,
   sequenceExecute,
+  Tools,
+  type ICellData,
   type IMutationInfo,
   type Workbook,
 } from '@univerjs/core'
@@ -38,10 +42,16 @@ import {
 import { pcAppConstants } from '../journal/pcJournalModules'
 import { mergeUndoEntries, takeBackEdit } from '../journal/undoRestore'
 import type { CellPlace } from './commitCell'
+import { withRuleTakeBack } from './viewModeGuard'
 
 export interface ValidationStop {
-  /** After the answers that are still out; false when one of them refused a value. */
-  settled(): Promise<boolean>
+  /**
+   * After the answers that are still out; false when one of them refused a value, or when `stop`
+   * came first.
+   */
+  settled(stop?: Promise<unknown>): Promise<boolean>
+  /** Whether an answer is still out. */
+  waiting(): boolean
   dispose(): void
 }
 
@@ -49,6 +59,8 @@ export interface ValidationStopOptions {
   readonly notify: (message: string) => void
   /** In place of Univer's sentence for a rule without its own, which it has no words for in `lang`. */
   readonly fallback?: () => string | null
+  /** Why a row or column does not move now. */
+  readonly stillJudged?: () => string
   /** Takes the cell's value back (`take`) without the loss of what is typed in its open editor. */
   readonly keepTyped?: (place: CellPlace, take: () => void) => Promise<void>
 }
@@ -72,6 +84,8 @@ interface Write {
   readonly item: UndoItem | null
   readonly undo: readonly IMutationInfo[]
   readonly redo: readonly IMutationInfo[]
+  /** The value written, as the rule is to judge it: the cell may have another by the time it does. */
+  readonly value: { raw: ICellData | null; shown: ICellData | null }
 }
 
 /** Whether a mutation writes the cell (its value or its number format). */
@@ -125,7 +139,9 @@ export function installValidationStop(
   const commands = injector.get(ICommandService)
   const instances = injector.get(IUniverInstanceService)
   const undoRedo = injector.get(IUndoRedoService) as unknown as UndoStacks
-  const pending = new Set<Promise<boolean>>()
+  /** Answers that are out, and their cells. */
+  const pending = new Map<Promise<boolean>, CellPlace>()
+  let takingBack = false
   let refusals = 0
   let disposed = false
 
@@ -149,15 +165,20 @@ export function installValidationStop(
     }
   })
 
-  function writeAt({ unitId, subUnitId, row, col }: ISheetLocation): Write {
+  function writeAt({ unitId, subUnitId, row, col, worksheet }: ISheetLocation): Write {
     const place = { unitId, sheetId: subUnitId, row, column: col }
+    const value = {
+      raw: Tools.deepClone(worksheet.getCellRaw(row, col) ?? null),
+      shown: Tools.deepClone(worksheet.getCellValueOnly(row, col) ?? null),
+    }
     const top = stackOf(unitId)?.at(-1)
-    if (!top || !writing) return { place, item: null, undo: [], redo: [] }
+    if (!top || !writing) return { place, item: null, undo: [], redo: [], value }
     // a batch (an AI run) takes the write's mutations into its own entry
     const merged = top === writing.item
-    if (!merged && top.id !== writing.id) return { place, item: null, undo: [], redo: [] }
+    if (!merged && top.id !== writing.id) return { place, item: null, undo: [], redo: [], value }
     return {
       place,
+      value,
       item: top,
       undo: top.undoMutations.slice(merged ? writing.undo : 0),
       redo: top.redoMutations.slice(merged ? writing.redo : 0),
@@ -201,7 +222,12 @@ export function installValidationStop(
         mergeUndoEntries(runtime, stack[newer]!, item, place)
       } else {
         takeBackEdit(runtime, item, place, () => {
-          sequenceExecute([...undo], commands)
+          takingBack = true
+          try {
+            withRuleTakeBack(() => sequenceExecute([...undo], commands))
+          } finally {
+            takingBack = false
+          }
         })
       }
       if (item.redoMutations.length === 0 && item.undoMutations.length === 0) {
@@ -239,7 +265,7 @@ export function installValidationStop(
       const workbook = instances.getUnit<Workbook>(unitId, UniverInstanceType.UNIVER_SHEET)
       const worksheet = workbook?.getSheetBySheetId(subUnitId)
       if (!workbook || !worksheet || disposed) return true
-      const raw = worksheet.getCellRaw(row, col)
+      const { raw, shown } = write.value
       valid = await validator.validator(
         {
           value: getCellValueOrigin(raw),
@@ -249,7 +275,7 @@ export function installValidationStop(
           column: col,
           worksheet,
           workbook,
-          interceptValue: getCellValueOrigin(worksheet.getCellValueOnly(row, col)),
+          interceptValue: getCellValueOrigin(shown),
           t: raw?.t,
           [ASKED_ON_WRITE]: true,
         } as never,
@@ -282,31 +308,48 @@ export function installValidationStop(
       return
     }
     event.cancel = true
-    options.notify(t('appSheetStillIndexing'))
+    options.notify(options.stillJudged?.() ?? t('appSheetStillIndexing'))
+  })
+  // a newer value in the cell: the older one's answer holds nothing up (it is still taken back if refused)
+  const newer = api.addEvent(api.Event.CommandExecuted, (event) => {
+    if (event.id !== SetRangeValuesMutation.id || takingBack || pending.size === 0) return
+    const mutation = { id: event.id, params: event.params } as IMutationInfo
+    for (const [answer, place] of pending) {
+      if (writesCell(mutation, place)) pending.delete(answer)
+    }
   })
 
   const removeInterceptor = injector
     .get(SheetInterceptorService)
     .writeCellInterceptor.intercept(VALIDATE_CELL, {
       handler: (earlier, location, next) => {
-        const answer = accepts(earlier, location, writeAt(location)).finally(() => {
+        const write = writeAt(location)
+        const answer = accepts(earlier, location, write).finally(() => {
           pending.delete(answer)
         })
-        pending.add(answer)
+        pending.set(answer, write.place)
         return next(answer)
       },
     })
 
   return {
-    async settled() {
+    async settled(stop) {
       const was = refusals
-      while (pending.size > 0) await Promise.allSettled([...pending])
-      return refusals === was
+      let stopped = false
+      void stop?.then(() => {
+        stopped = true
+      })
+      while (pending.size > 0 && !stopped) {
+        await Promise.race([Promise.allSettled([...pending.keys()]), stop])
+      }
+      return refusals === was && !stopped
     },
+    waiting: () => pending.size > 0,
     dispose() {
       disposed = true
       before.dispose()
       still.dispose()
+      newer.dispose()
       removeInterceptor()
     },
   }

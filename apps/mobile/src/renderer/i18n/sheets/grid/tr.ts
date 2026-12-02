@@ -38,4 +38,8 @@ export const tr = {
   sheetsNameBox: 'Ad kutusu',
   sheetsNameBoxDropdown: 'Ad kutusu listesi',
   sheetsValidationRefused: 'Bu değer, hücrenin veri doğrulama kuralına uymuyor.',
+  sheetsValidationChecking: 'Hücrenin veri doğrulaması denetleniyor…',
+  sheetsValidationStopWaiting: 'Durdur',
+  sheetsValidationPendingEdit:
+    'Hücrenin veri doğrulaması hâlâ denetleniyor. Bekleyin ya da o hücreyi değiştirin.',
 } as const satisfies Record<keyof typeof zh, string>

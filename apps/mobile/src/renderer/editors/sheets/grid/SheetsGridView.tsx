@@ -79,6 +79,17 @@ export default function SheetsGridView({
           host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' }),
         // Gate refusals; a desktop status line that comes this way stays out of the toasts.
         onNotice: toastUnlessStatus((message) => host.showToast(message)),
+        // kept on the screen while the save waits, with the way out
+        onRuleWait: (message, stop) => {
+          const show = () =>
+            host.showToast({
+              message,
+              action: { label: host.translate('sheetsValidationStopWaiting'), onPress: stop },
+            })
+          show()
+          const again = setInterval(show, 7_000)
+          return () => clearInterval(again)
+        },
         onHeaderLongPress: (axis, index, wasSelected) => {
           const live = access.grid
           if (!live) return

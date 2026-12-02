@@ -38,4 +38,8 @@ export const de = {
   sheetsNameBox: 'Namenfeld',
   sheetsNameBoxDropdown: 'Namenfeld-Auswahl',
   sheetsValidationRefused: 'Dieser Wert entspricht nicht der Datenüberprüfungsregel der Zelle.',
+  sheetsValidationChecking: 'Datenüberprüfung der Zelle läuft…',
+  sheetsValidationStopWaiting: 'Abbrechen',
+  sheetsValidationPendingEdit:
+    'Die Datenüberprüfung der Zelle läuft noch. Warten Sie oder ändern Sie diese Zelle.',
 } as const satisfies Record<keyof typeof zh, string>

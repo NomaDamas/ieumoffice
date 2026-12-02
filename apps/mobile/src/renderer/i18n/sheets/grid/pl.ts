@@ -38,4 +38,8 @@ export const pl = {
   sheetsNameBox: 'Pole nazwy',
   sheetsNameBoxDropdown: 'Lista pola nazwy',
   sheetsValidationRefused: 'Ta wartość nie spełnia reguły sprawdzania poprawności danych komórki.',
+  sheetsValidationChecking: 'Sprawdzanie poprawności danych komórki…',
+  sheetsValidationStopWaiting: 'Zatrzymaj',
+  sheetsValidationPendingEdit:
+    'Poprawność danych komórki jest nadal sprawdzana. Poczekaj lub zmień tę komórkę.',
 } as const satisfies Record<keyof typeof zh, string>

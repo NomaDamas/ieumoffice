@@ -38,4 +38,8 @@ export const ar = {
   sheetsNameBox: 'مربع الاسم',
   sheetsNameBoxDropdown: 'قائمة مربع الاسم',
   sheetsValidationRefused: 'لا تتوافق هذه القيمة مع قاعدة التحقق من صحة البيانات في الخلية.',
+  sheetsValidationChecking: 'جارٍ التحقق من صحة بيانات الخلية…',
+  sheetsValidationStopWaiting: 'إيقاف',
+  sheetsValidationPendingEdit:
+    'لا يزال التحقق من صحة بيانات الخلية جاريًا. انتظر أو غيّر تلك الخلية.',
 } as const satisfies Record<keyof typeof zh, string>

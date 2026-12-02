@@ -38,4 +38,7 @@ export const ms = {
   sheetsNameBox: 'Kotak nama',
   sheetsNameBoxDropdown: 'Senarai kotak nama',
   sheetsValidationRefused: 'Nilai ini tidak mematuhi peraturan pengesahan data sel.',
+  sheetsValidationChecking: 'Menyemak pengesahan data sel…',
+  sheetsValidationStopWaiting: 'Henti',
+  sheetsValidationPendingEdit: 'Pengesahan data sel masih disemak. Tunggu, atau ubah sel itu.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -39,4 +39,8 @@ export const fr = {
   sheetsNameBoxDropdown: 'Liste de la zone Nom',
   sheetsValidationRefused:
     'Cette valeur ne respecte pas la règle de validation des données de la cellule.',
+  sheetsValidationChecking: 'Vérification de la validation des données de la cellule…',
+  sheetsValidationStopWaiting: 'Arrêter',
+  sheetsValidationPendingEdit:
+    'La validation des données de la cellule est encore en cours. Patientez ou modifiez cette cellule.',
 } as const satisfies Record<keyof typeof zh, string>

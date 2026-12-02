@@ -74,6 +74,11 @@ export interface MobileGridOptions {
   readonly onEditHeld?: () => void
   /** An edit gate refused a command (the desktop's status-bar text). */
   readonly onNotice?: (message: string) => void
+  /**
+   * A save waits for a data-validation rule's answer: `message` says so, `stop` ends the save unsaved.
+   * Returns what takes it off the screen.
+   */
+  readonly onRuleWait?: (message: string, stop: () => void) => () => void
   /** A long press on a row or column header in edit mode (the line menu). */
   readonly onHeaderLongPress?: (axis: HeaderAxis, index: number, wasSelected: boolean) => void
 }
@@ -153,10 +158,30 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
         ? null
         : translateMobile(options.lang, 'sheetsValidationRefused'),
     keepTyped: (place, take) => openCell.keepTyped(place, take, composition),
+    stillJudged: () => translateMobile(options.lang, 'sheetsValidationPendingEdit'),
   })
-  const edits = createEditHold(
-    async () => (await commitOpenCell(openCell, composition)) && (await validation.settled()),
-  )
+  const edits = createEditHold(async () => {
+    let stop = () => {}
+    const stopped = new Promise<void>((resolve) => {
+      stop = resolve
+    })
+    // shown only when the answer is not there at once
+    let hide = () => {}
+    const shown = setTimeout(() => {
+      if (!validation.waiting()) return
+      const message = translateMobile(options.lang, 'sheetsValidationChecking')
+      hide = options.onRuleWait?.(message, stop) ?? hide
+    })
+    try {
+      return (
+        (await commitOpenCell(openCell, composition, stopped)) &&
+        (await validation.settled(stopped))
+      )
+    } finally {
+      clearTimeout(shown)
+      hide()
+    }
+  })
   const viewGuard = installViewModeGuard(runtime, {
     initialView: viewMode,
     held: edits.held,
@@ -229,11 +254,9 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
         return
       }
       // The open cell edit is kept (as before); the guard closes after it lands.
-      void Promise.resolve(api.getActiveWorkbook()?.endEditingAsync(true))
-        .finally(() => validation.settled())
-        .finally(() => {
-          if (viewMode) viewGuard.setViewMode(true)
-        })
+      void Promise.resolve(api.getActiveWorkbook()?.endEditingAsync(true)).finally(() => {
+        if (viewMode) viewGuard.setViewMode(true)
+      })
     },
     relayout() {
       window.dispatchEvent(new Event('resize'))

@@ -38,4 +38,8 @@ export const ja = {
   sheetsNameBox: '名前ボックス',
   sheetsNameBoxDropdown: '名前ボックス一覧',
   sheetsValidationRefused: 'この値はセルの入力規則に合っていません。',
+  sheetsValidationChecking: 'セルの入力規則を確認しています…',
+  sheetsValidationStopWaiting: '中止',
+  sheetsValidationPendingEdit:
+    'セルの入力規則をまだ確認しています。待つか、そのセルを変更してください。',
 } as const satisfies Record<keyof typeof zh, string>

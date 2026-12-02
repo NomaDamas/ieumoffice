@@ -38,4 +38,8 @@ export const ru = {
   sheetsNameBox: 'Поле имени',
   sheetsNameBoxDropdown: 'Список поля имени',
   sheetsValidationRefused: 'Это значение не соответствует правилу проверки данных ячейки.',
+  sheetsValidationChecking: 'Проверка данных ячейки…',
+  sheetsValidationStopWaiting: 'Остановить',
+  sheetsValidationPendingEdit:
+    'Проверка данных ячейки ещё идёт. Подождите или измените эту ячейку.',
 } as const satisfies Record<keyof typeof zh, string>

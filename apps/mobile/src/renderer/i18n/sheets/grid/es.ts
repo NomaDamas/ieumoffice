@@ -38,4 +38,8 @@ export const es = {
   sheetsNameBox: 'Cuadro de nombres',
   sheetsNameBoxDropdown: 'Lista del cuadro de nombres',
   sheetsValidationRefused: 'Este valor no cumple la regla de validación de datos de la celda.',
+  sheetsValidationChecking: 'Comprobando la validación de datos de la celda…',
+  sheetsValidationStopWaiting: 'Detener',
+  sheetsValidationPendingEdit:
+    'La validación de datos de la celda aún se está comprobando. Espere o cambie esa celda.',
 } as const satisfies Record<keyof typeof zh, string>

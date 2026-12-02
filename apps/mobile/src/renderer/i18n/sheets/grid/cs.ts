@@ -38,4 +38,7 @@ export const cs = {
   sheetsNameBox: 'Pole názvu',
   sheetsNameBoxDropdown: 'Seznam pole názvu',
   sheetsValidationRefused: 'Tato hodnota nevyhovuje pravidlu ověření dat buňky.',
+  sheetsValidationChecking: 'Kontroluje se ověření dat buňky…',
+  sheetsValidationStopWaiting: 'Zastavit',
+  sheetsValidationPendingEdit: 'Ověření dat buňky stále probíhá. Počkejte, nebo tuto buňku změňte.',
 } as const satisfies Record<keyof typeof zh, string>

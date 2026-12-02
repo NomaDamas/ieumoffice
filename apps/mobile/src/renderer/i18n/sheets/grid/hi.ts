@@ -38,4 +38,8 @@ export const hi = {
   sheetsNameBox: 'नाम बॉक्स',
   sheetsNameBoxDropdown: 'नाम बॉक्स सूची',
   sheetsValidationRefused: 'यह मान सेल के डेटा सत्यापन नियम से मेल नहीं खाता।',
+  sheetsValidationChecking: 'सेल का डेटा सत्यापन जाँचा जा रहा है…',
+  sheetsValidationStopWaiting: 'रोकें',
+  sheetsValidationPendingEdit:
+    'सेल का डेटा सत्यापन अभी जाँचा जा रहा है। प्रतीक्षा करें, या उस सेल को बदलें।',
 } as const satisfies Record<keyof typeof zh, string>

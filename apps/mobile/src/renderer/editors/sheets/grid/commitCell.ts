@@ -35,7 +35,7 @@ export interface CellEditing {
    * Writes the text, with the editor open, and tells what it holds then (`editing`): Univer puts the
    * written cell back into it, not always as it was typed. Null: it was refused.
    */
-  submit(): Promise<string | null>
+  submit(stop?: Promise<unknown>): Promise<string | null>
   close(): Promise<unknown>
 }
 
@@ -56,6 +56,8 @@ const MAX_WRITES = 3
 export async function commitOpenCell(
   cell: CellEditing,
   composition: Pick<CompositionTracker, 'composing' | 'afterComposition'>,
+  /** Ends a wait for a rule's answer: nothing is committed, the editor stays. */
+  stop?: Promise<unknown>,
 ): Promise<boolean> {
   for (let i = 0; i < MAX_WRITES; i += 1) {
     if (!cell.open()) return true
@@ -64,7 +66,7 @@ export async function commitOpenCell(
     if (!ended) return false
     if (!cell.open()) return true
     try {
-      const written = await cell.submit()
+      const written = await cell.submit(stop)
       if (written === null) return false
       // closing drops what was not written
       if (composition.composing || cell.editing() !== written) continue
@@ -186,7 +188,7 @@ export function univerCellEditing(runtime: UniverRuntime): UniverCellEditing {
   return {
     open: isOpen,
     editing,
-    async submit() {
+    async submit(stop) {
       const injector = runtime.univer.__getInjector()
       const before = state()
       if (!before) return null
@@ -214,15 +216,16 @@ export function univerCellEditing(runtime: UniverRuntime): UniverCellEditing {
       const typedBody = Tools.deepClone(text.getSnapshot().body)
       const session = opening
       let held = ''
-      const taken = await writeTaken(runtime, { unitId, sheetId, row, column }, () => {
-        const writing = controller.submitCellData(text)
+      const writing = writeTaken(runtime, { unitId, sheetId, row, column }, () => {
+        const submitting = controller.submitCellData(text)
         // the cell is written by now; what comes after is typed
         held = editing()
         submitted = { opening: session, typed: typedBody, held }
-        return writing
+        return submitting
       }).finally(() => {
         submitted = null
       })
+      const taken = await (stop ? Promise.race([writing, stop.then(() => false)]) : writing)
       return taken ? held : null
     },
     async keepTyped(place, take, composition) {

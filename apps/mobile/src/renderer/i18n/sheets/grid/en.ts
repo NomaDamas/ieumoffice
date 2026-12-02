@@ -38,4 +38,8 @@ export const en = {
   sheetsNameBox: 'Name box',
   sheetsNameBoxDropdown: 'Name box list',
   sheetsValidationRefused: "This value doesn't match the cell's data validation rule.",
+  sheetsValidationChecking: "Checking the cell's data validation…",
+  sheetsValidationStopWaiting: 'Stop',
+  sheetsValidationPendingEdit:
+    "The cell's data validation is still being checked. Wait, or change that cell.",
 } as const satisfies Record<keyof typeof zh, string>

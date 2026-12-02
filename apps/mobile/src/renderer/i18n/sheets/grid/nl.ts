@@ -38,4 +38,8 @@ export const nl = {
   sheetsNameBox: 'Naamvak',
   sheetsNameBoxDropdown: 'Naamvaklijst',
   sheetsValidationRefused: 'Deze waarde voldoet niet aan de gegevensvalidatieregel van de cel.',
+  sheetsValidationChecking: 'Gegevensvalidatie van de cel wordt gecontroleerd…',
+  sheetsValidationStopWaiting: 'Stoppen',
+  sheetsValidationPendingEdit:
+    'De gegevensvalidatie van de cel wordt nog gecontroleerd. Wacht of wijzig die cel.',
 } as const satisfies Record<keyof typeof zh, string>

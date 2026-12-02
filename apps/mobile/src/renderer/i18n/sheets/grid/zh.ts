@@ -37,4 +37,7 @@ export const zh = {
   sheetsNameBox: '名称框',
   sheetsNameBoxDropdown: '名称框列表',
   sheetsValidationRefused: '此值不符合单元格的数据验证规则。',
+  sheetsValidationChecking: '正在检查单元格的数据验证…',
+  sheetsValidationStopWaiting: '停止',
+  sheetsValidationPendingEdit: '仍在检查单元格的数据验证。请稍候，或修改该单元格。',
 } as const

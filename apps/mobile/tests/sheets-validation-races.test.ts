@@ -3,8 +3,8 @@
 import { IUndoRedoService } from '@univerjs/core'
 import { DataValidatorRegistryService } from '@univerjs/data-validation'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { t } from '../../sheets/src/renderer/i18n/locale'
 import { ASKED_ON_WRITE } from '../src/renderer/editors/sheets/grid/validationStop'
+import { translateMobile } from '../src/renderer/i18n'
 import { closeEditors, startEditor } from './helpers/sheetsPhoneEditor'
 
 const TIMEOUT = 120_000
@@ -236,7 +236,7 @@ describe('while a rule has not answered', () => {
       }
       insertRow()
       expect(app.state.editJournal.structuralOps.size).toBe(0)
-      expect(app.notices).toEqual([t('appSheetStillIndexing')])
+      expect(app.notices).toEqual([translateMobile('en', 'sheetsValidationPendingEdit')])
       await app.answer(false)
       expect(await refused).toBe(false)
       expect([app.value(0, 0) ?? null, app.sent()]).toEqual([null, []])

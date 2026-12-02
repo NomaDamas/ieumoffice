@@ -39,4 +39,8 @@ export const it = {
   sheetsNameBoxDropdown: 'Elenco casella nome',
   sheetsValidationRefused:
     'Questo valore non rispetta la regola di convalida dei dati della cella.',
+  sheetsValidationChecking: 'Verifica della convalida dei dati della cella…',
+  sheetsValidationStopWaiting: 'Interrompi',
+  sheetsValidationPendingEdit:
+    'La convalida dei dati della cella è ancora in corso. Attendi o modifica quella cella.',
 } as const satisfies Record<keyof typeof zh, string>
