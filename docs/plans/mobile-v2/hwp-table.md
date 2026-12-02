@@ -1,6 +1,6 @@
 # V4. 한글 쪽 보기 표 구조 편집
 
-상태: **설계·시안 단계(구현 전).** 주인이 설계와 시안을 승인한 뒤 구현한다.
+상태: **구현 확정(2026-12-02).** 주인이 설계와 질문 4건(모두 권장안)을 승인해 구현한다.
 
 관련 문서: [모바일 2판 계획](README.md) · [모바일 기능 범위](../mobile-scope.md) · [모바일 디자인 시스템](../mobile-design-system.md) · [DSN](../mobile-v1/DSN.md) · 결정 [0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md) · 결정 [0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md) · [PC 한글 편집기](../../../apps/hwp/AGENTS.md) · [모바일 앱](../../../apps/mobile/AGENTS.md)
 
@@ -150,7 +150,7 @@ V4 갈래는 **한글 쪽 화면의 편집 모드**에서 PC 한글 편집기와
 | --- | --- | --- | --- |
 | `compact` (< 600px, 예: 390px) | 화면 하단(키보드 위), `[표]`가 스크롤 앞쪽에 표시 | 하단 non-modal `Sheet` (전체 폭, `auto`/최대 50~85dvh) | 하단 modal `Sheet` (전체 폭) |
 | `medium` (600~839px, 예: 820px) | 화면 하단(키보드 위), `[표]` 표시 | 하단 가운데 non-modal `Sheet` (`max-width: 640px`, 기존 `m-system.css` 규칙 그대로) | 하단 가운데 modal `Sheet` (`max-width: 640px`) |
-| `expanded` / `large` (≥ 840px) | 상단 바 아래(`edge="top"`, `showLabel: true`), `[표]` 글자와 함께 표시 | **권장안**: 오른쪽 360px 도킹 패널(문서를 가리지 않고 나란히 배치). **대안**: 기존 `[Aa]`·`[+]`와 같은 가운데 하단 시트(`max-width: 640px`) *(질문 2)* | 가운데 modal `Sheet` (`max-width: 640px`) |
+| `expanded` / `large` (≥ 840px) | 상단 바 아래(`edge="top"`, `showLabel: true`), `[표]` 글자와 함께 표시 | **확정**: 오른쪽 360px 도킹 패널(문서를 가리지 않고 나란히 배치, AI 패널과 번갈아 표시) | 가운데 modal `Sheet` (`max-width: 640px`) |
 
 - **외장 키보드(태블릿·폴드)**: 편집 모드에서 studio가 이미 `hancom-keys.mjs`의 단축키(`F5`, `M`, `S`, `W`, `H`, `Ctrl+Enter`, `Ctrl+Backspace`)를 처리한다. 키보드로 표 상태가 바뀌면 `ieum:mobile-table-state` 이벤트로 모바일 표 시트와 선택 표시가 즉시 맞춰진다.
 
@@ -214,7 +214,7 @@ README의 "나란히 하지 않는 것"에서 `hwpKind.tsx`·`HwpMobileEditor.ts
 | `apps/mobile/src/renderer/editors/hwpKind.tsx` | 24~56줄(import), 964~970줄(상태), 1144~1205줄(`quickActions`), 1283~1295줄(`onDone`/`onExitEdit`), 1372~1388줄(`<HwpMobileEditor>` props), 1403~1437줄(시트 렌더) | 커서가 표 안에 있을 때 `quickActions` 맨 앞에 `[표]` 펼침 단추를 넣고, `HwpTableSheet`·`HwpCellSplitSheet`를 띄우며, 편집 종료·문서 잃음·읽기 화면 전환 시 표 시트와 셀 선택을 닫는다. (태블릿 840px+ 오른쪽 패널 채택 시 1366~1389줄 감싸는 flex 줄 추가) |
 | `apps/mobile/src/renderer/editors/HwpMobileEditor.tsx` | 29~31줄(import), 84~137줄(Handle·Props), 141~147줄(이벤트 상수), 965~1006·1064~1108줄(iframe 이벤트 구독), 1300~1356줄(imperative 메서드), 1376~1384줄(`<HwpCellSelection>` 렌더 및 `HwpPageSelection` `enabled` 조건) | `ieum:mobile-table-state` 수신, `readMobileTableState`·`mobileTableAction` 호출 다리, `<HwpCellSelection>` 배치, 셀 선택 중 글자 길게 누르기 선택 일시 정지 |
 | `apps/hwp/studio-plugin/agent-plugin.mjs` *(PC 공용 플러그인)* | 32줄(import), 8983~8995줄(명령 등록 및 모바일 전용 상태 알림 연결), 13219~13224줄(`readMobileTableState`·`mobileTableAction` 메서드 노출) | `mobileTextSelection`과 정확히 같은 방식으로 `mobile-table-structure.mjs`를 `rhwp-studio`의 `services`에 잇는다. **PC 동작은 바꾸지 않는다**(모바일 호스트가 해당 메서드를 부를 때와 `host=ieum-mobile`일 때만 동작). 단, `apps/hwp/public/studio` 재빌드(`npm run studio -w @genoffice/hwp`)가 필요하다. *(질문 1 참고)* |
-| `apps/hwp/studio-plugin/hancom-keys.mjs` *(선택, PC 공용)* | 3655~3809줄(`equalizeTableCells`) | **방법 1(권장)**: `equalizeTableCells`에 선택 옵션 `{ onMessage }`를 추가해(기본값은 기존 `tellUser` 그대로라 PC 동작 0% 변경) 모바일이 거절 사유 코드를 받아 22개 언어 토스트로 띄운다. **방법 2**: `hancom-keys.mjs`를 전혀 건드리지 않고 `mobile-table-structure.mjs`에서 `table-sizes.mjs`의 순수 함수(`equalExtents`, `textLeast`, `coveringRange`)만 불러 같은 검사를 수행한다. *(질문 1 참고)* |
+| `apps/hwp/studio-plugin/hancom-keys.mjs` *(PC 공용)* | 3655~3809줄(`equalizeTableCells`) | **확정**: `equalizeTableCells`에 선택 콜백 옵션 `{ onMessage }` 1개를 추가한다(기본값은 기존 `tellUser` 그대로라 PC 동작 0% 변경, 이를 시험으로 보인다). 모바일이 거절 사유 코드를 받아 22개 언어 토스트로 띄운다. |
 
 **고치지 않는 공용 파일**:
 - `apps/mobile/src/renderer/shell/EditorShell.tsx`: `EditorQuickActionItem`이 이미 `showLabel`·`expanded`·`icon`을 지원하므로 고치지 않는다.
@@ -266,25 +266,19 @@ README의 "나란히 하지 않는 것"에서 `hwpKind.tsx`·`HwpMobileEditor.ts
 
 ---
 
-## 8. 주인에게 물을 것
+## 8. 주인 결정 (2026-12-02, 4건 모두 권장안 채택)
 
-1. **PC 공용 파일(`agent-plugin.mjs`·`hancom-keys.mjs`) 최소 연결 승인**
-   - `apps/hwp/studio-plugin/mobile-table-structure.mjs`를 studio 안에 잇기 위해 `agent-plugin.mjs`에 `mobileTextSelection`과 같은 자리의 연결(~25줄)과 studio 재빌드가 필요하다. 또한 "같은 크기로"의 거절 사유를 모바일 22개 언어 토스트로 받으려면 `hancom-keys.mjs`의 `equalizeTableCells`에 선택 콜백 인자 1개를 두는 편이 중복 코드를 없앤다(PC 동작 변경 없음).
-   - **권장안**: `agent-plugin.mjs` 최소 연결 + `hancom-keys.mjs`에 선택 인자 1개 추가(PC 기본 동작 그대로 유지).
-   - **대안**: `hancom-keys.mjs`는 건드리지 않고 `mobile-table-structure.mjs`가 `table-sizes.mjs`를 직접 불러 같은 검사를 구현(약 80줄 중복).
+1. **PC 공용 파일(`agent-plugin.mjs`·`hancom-keys.mjs`) 최소 연결 — 채택(권장안)**
+   - `agent-plugin.mjs`에 `mobileTextSelection`과 같은 자리의 최소 연결과 `hancom-keys.mjs` `equalizeTableCells`에 선택 콜백 인자 1개를 둔다. PC 기본 동작은 그대로 유지하고 이를 자동 시험으로 보인다. `apps/hwp/studio-plugin` 변경 후 `npm run studio -w @genoffice/hwp`로 studio를 재빌드한다.
 
-2. **태블릿(840px 이상)에서 표 구조 시트의 자리** *(시안 06·07 비교)*
-   - **권장안**: 840px 이상(`expanded`·`large`)에서는 **오른쪽 360px 도킹 패널**로 열어 표를 가리지 않고 편집(AI 패널이 열리면 표 패널을 닫고 번갈아 표시). 820px 등 `medium`(600~839px)에서는 기존 규칙대로 가운데 하단 시트(`max-width: 640px`).
-   - **대안**: 840px 이상에서도 기존 `[Aa]`(서식)·`[+]`(넣기)와 똑같이 가운데 하단 시트(`max-width: 640px`)로 통일.
+2. **태블릿(840px 이상)에서 표 구조 시트의 자리 — 채택(권장안)**
+   - 840px 이상(`expanded`·`large`)에서는 **오른쪽 360px 도킹 패널**로 열어 표를 가리지 않고 편집한다(AI 패널이 열리면 표 패널을 닫고 번갈아 표시). 820px 등 `medium`(600~839px)에서는 기존 규칙대로 가운데 하단 시트(`max-width: 640px`)를 쓴다.
 
-3. **표 지우기 동작 방식**
-   - **권장안**: `table:delete`는 실행 취소로 바로 되돌릴 수 있으므로 디자인 시스템 5.8 원칙대로 확인 창 없이 **즉시 지우고 8초 되돌리기 토스트(`[되돌리기]`)**를 띄운다.
-   - **대안**: 표 전체가 사라지는 부담을 줄이기 위해 `ConfirmDialog`("표를 지울까요?" / `[표 지우기]`·`[취소]`)를 한 번 거친다.
+3. **표 지우기 동작 방식 — 채택(권장안)**
+   - 확인 창 없이 **즉시 지우고 8초 `[되돌리기]` 알림(토스트)**을 띄운다.
 
-4. **표 넣기(`table:create`) 대화상자를 V4에 함께 넣을지 여부**
-   - 지금 1판의 `[표 넣기]`는 studio 안의 데스크톱 팝업(`TableCreateDialog`)을 띄운다. V4 본 범위는 "표 구조 편집"이지만, 칸 나누기 시트와 똑같은 `Stepper` 2개(줄 수·칸 수) 패턴이라 모바일 `[표 넣기]` 시트를 함께 교체할 수도 있다.
-   - **권장안**: V4는 표 구조 편집에 집중해 범위를 작게 유지하고, 표 넣기 시트 교체는 별도 작은 보강으로 분리한다.
-   - **대안**: V4 구현에 모바일 `[표 넣기]` 시트까지 함께 포함한다(+0.5일).
+4. **표 넣기(`table:create`) 대화상자 교체 여부 — 채택(권장안)**
+   - 이번 V4 구현에서는 빼고 별도 작은 보강으로 분리한다.
 
 ---
 
