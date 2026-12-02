@@ -862,6 +862,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onFitChangeRef.current = onFitChange
     const onTableStateChangeRef = useRef(onTableStateChange)
     onTableStateChangeRef.current = onTableStateChange
+    const latestTableStateRef = useRef<MobileTableState | null>(null)
     const modeRef = useRef(mode)
     modeRef.current = mode
     const { isTablet } = useViewportLayout()
@@ -988,6 +989,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       if (!container) return
       setLoading(true)
       setSelectionFrame(null)
+      latestTableStateRef.current = null
       fitRef.current = null
       const load = createDocumentLoad()
       loadRef.current = load
@@ -997,9 +999,11 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         if ((event as CustomEvent<unknown>).detail === true) reportDirty()
       }
       const onFrameTableState = (event: Event) => {
-        if (!interactiveEditRef.current || load.lost) return
-        const detail = (event as CustomEvent<unknown>).detail
-        onTableStateChangeRef.current?.((detail as MobileTableState | null) ?? null)
+        if (load.lost) return
+        const detail = ((event as CustomEvent<unknown>).detail as MobileTableState | null) ?? null
+        latestTableStateRef.current = detail
+        if (!interactiveEditRef.current) return
+        onTableStateChangeRef.current?.(detail)
       }
 
       /** What the app puts into the frame's document, in place of what it put into an older one. */
@@ -1325,15 +1329,27 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       [callPlugin, readTableState, reportDirty],
     )
 
-    // Sync table state whenever interactive edit mode starts (also activates the studio plugin's
-    // mobile table watcher) and clear it when leaving edit mode.
+    // Activate the studio plugin on first edit so its mobile table watcher publishes state via
+    // events (without invoking an extra plugin RPC), and clear UI state when leaving edit mode.
     useEffect(() => {
       if (!interactiveEdit || !selectionFrame) {
         onTableStateChangeRef.current?.(null)
         return
       }
-      void readTableState().catch(() => {})
-    }, [interactiveEdit, selectionFrame, readTableState])
+      if (latestTableStateRef.current) {
+        onTableStateChangeRef.current?.(latestTableStateRef.current)
+      }
+      void askEditor(async (ed) => {
+        if (pluginLoadedRef.current?.editor !== ed) {
+          const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+          pluginLoadedRef.current = entry
+          entry.ready.catch(() => {
+            if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+          })
+        }
+        await pluginLoadedRef.current.ready
+      }).catch(() => {})
+    }, [interactiveEdit, selectionFrame, askEditor])
 
     useImperativeHandle(
       ref,
