@@ -9052,6 +9052,7 @@ export const agentPlugin = {
       host.events.on('document-swapped', syncMobileTableState)
       globalThis.document?.addEventListener?.('keyup', syncMobileTableState, true)
       globalThis.document?.addEventListener?.('mouseup', syncMobileTableState, true)
+      syncMobileTableState()
     }
     try {
       host.automation.registerCommand({
