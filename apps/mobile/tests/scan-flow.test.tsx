@@ -623,8 +623,8 @@ describe('V2 ScanFlow UI and flows', () => {
   })
 
   it('re-encodes small imported JPEGs via canvas when EXIF orientation is not 1', async () => {
-    const makeExifJpeg = (width: number, height: number, orientation: number): Uint8Array =>
-      Uint8Array.from([
+    const makeExifJpeg = (width: number, height: number, orientation: number) =>
+      new Uint8Array([
         0xff,
         0xd8,
         // APP1 Exif segment (34 bytes including length)
