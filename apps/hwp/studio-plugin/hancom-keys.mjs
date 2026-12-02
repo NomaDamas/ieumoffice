@@ -3652,7 +3652,11 @@ function applyCellExtents(
  * block that leaves cells out or cuts through a merged cell is left alone with the reason. A table
  * inside a cell or a text box is sized the same way, through its path (nestedTableCommand).
  */
-export function equalizeTableCells(services, axis, ko) {
+export function equalizeTableCells(services, axis, ko, onMessage = undefined) {
+  const notify = (code, message) => {
+    if (typeof onMessage === 'function') onMessage(code, message)
+    else tellUser(message)
+  }
   const ih = services?.getInputHandler?.()
   const cursor = ih?.cursor
   if (!ih || !cursor) return false
@@ -3686,7 +3690,8 @@ export function equalizeTableCells(services, axis, ko) {
     )
   })
   if (leftOut) {
-    tellUser(
+    notify(
+      'non_rectangular',
       ko
         ? '빼낸 칸이 있는 블록은 크기를 같게 할 수 없습니다. 직사각형으로 골라 주세요.'
         : 'Not changed: the block leaves cells out. Select a rectangle of cells.',
@@ -3710,7 +3715,8 @@ export function equalizeTableCells(services, axis, ko) {
     cell.col <= area.endCol &&
     cell.col + cell.colSpan - 1 >= area.startCol
   if (!whole && cells.some((cell) => touches(cell, range) && !touches(cell, selected))) {
-    tellUser(
+    notify(
+      'merged_boundary',
       ko
         ? '합친 칸이 블록 경계에 걸쳐 있어 크기를 같게 하지 않았습니다. 합친 칸을 모두 넣어 골라 주세요.'
         : 'Not changed: a merged cell crosses the block’s edge. Select it whole.',
@@ -3750,7 +3756,8 @@ export function equalizeTableCells(services, axis, ko) {
       Math.abs(top - topDrawn) >= HWPUNIT_PER_PX / 2 ||
       Math.abs(bottom - bottomDrawn) >= HWPUNIT_PER_PX / 2
     ) {
-      tellUser(
+      notify(
+        'block_height_overflow',
         ko
           ? '블록 위나 블록 안의 줄이 저장된 높이보다 크게 그려져 있어 블록만 높이를 같게 할 수 없습니다. 표 전체를 골라 주세요.'
           : 'Not changed: rows at or above the block draw taller than they store. Select the whole table.',
@@ -3775,7 +3782,8 @@ export function equalizeTableCells(services, axis, ko) {
     extents = equalExtents(cells, axis === 'height' ? 'row' : 'col', 0, whole ? null : range)
   }
   if (extents === null) {
-    tellUser(
+    notify(
+      'unknown_layout',
       ko
         ? '칸들의 자리를 알 수 없어 크기를 같게 하지 않았습니다.'
         : 'Not changed: the places of the cells could not be told.',
@@ -3797,7 +3805,8 @@ export function equalizeTableCells(services, axis, ko) {
     mustFit: blockFits,
   })
   if (status === 'no room') {
-    tellUser(
+    notify(
+      'no_room',
       ko
         ? '칸의 글이 같은 높이에 들어가지 않아 높이를 같게 하지 않았습니다.'
         : 'Not changed: a cell’s text does not fit in an equal share of the block.',
