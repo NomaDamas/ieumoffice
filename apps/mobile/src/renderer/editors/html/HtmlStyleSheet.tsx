@@ -70,6 +70,36 @@ const MAX_FONT_PX = 200
 const FONT_STEP_PX = 2
 const MAX_DIMENSION_PX = 5000
 
+/**
+ * Builds the `set_style` payload for a width/height input edit, matching desktop
+ * `StylePanel.sizeStyle` and `PxInput`: keeps the typed value verbatim as `${raw}px`
+ * (no rounding) and, when `lockRatio` is on for an image with positive displayed
+ * dimensions, scales the companion axis by the current displayed ratio (`h / w` or `w / h`).
+ */
+export function computeSizeStyles(
+  axis: 'width' | 'height',
+  raw: string,
+  opts: {
+    readonly isImage: boolean
+    readonly lockRatio: boolean
+    readonly displayedWidth: string
+    readonly displayedHeight: string
+  },
+): Record<string, string> | null {
+  const n = Number(raw)
+  if (raw.trim() === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return null
+  const next: Record<string, string> = { [axis]: `${raw}px` }
+  if (!opts.isImage || !opts.lockRatio) return next
+  const w = Number(opts.displayedWidth)
+  const h = Number(opts.displayedHeight)
+  if (!(w > 0 && h > 0)) return next
+  const pxVal = Number.parseFloat(next[axis]!)
+  if (!Number.isFinite(pxVal)) return next
+  if (axis === 'width') next.height = `${Math.round((pxVal * h) / w)}px`
+  else next.width = `${Math.round((pxVal * w) / h)}px`
+  return next
+}
+
 export interface HtmlStyleSheetProps {
   readonly open: boolean
   /** >= 840px: render as a right-hand docked panel instead of a bottom sheet. */
@@ -135,30 +165,21 @@ function ImageStyleSections({
   const currentFit: ImageFit = (IMAGE_FITS as readonly string[]).includes(snapshot.objectFit)
     ? (snapshot.objectFit as ImageFit)
     : 'fill'
-  const wNum = parsePxNumber(snapshot.width, 0)
-  const hNum = parsePxNumber(snapshot.height, 0)
   const natural = snapshot.image
-  const ratioW = natural && natural.naturalWidth > 0 ? natural.naturalWidth : wNum
-  const ratioH = natural && natural.naturalHeight > 0 ? natural.naturalHeight : hNum
 
   const applyDimension = (axis: 'width' | 'height', raw: string) => {
     if (axis === 'width') setWidthDraft(raw)
     else setHeightDraft(raw)
-    const n = Number(raw)
-    if (raw === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return
-    if (lockRatio && ratioW > 0 && ratioH > 0) {
-      if (axis === 'width') {
-        const nextH = Math.round((n * ratioH) / ratioW)
-        setHeightDraft(String(nextH))
-        onStyle({ width: `${Math.round(n)}px`, height: `${nextH}px` })
-      } else {
-        const nextW = Math.round((n * ratioW) / ratioH)
-        setWidthDraft(String(nextW))
-        onStyle({ height: `${Math.round(n)}px`, width: `${nextW}px` })
-      }
-      return
-    }
-    onStyle({ [axis]: `${Math.round(n)}px` })
+    const styles = computeSizeStyles(axis, raw, {
+      isImage: true,
+      lockRatio,
+      displayedWidth: snapshot.width,
+      displayedHeight: snapshot.height,
+    })
+    if (!styles) return
+    if (axis === 'width' && styles.height) setHeightDraft(styles.height.replace(/px$/, ''))
+    if (axis === 'height' && styles.width) setWidthDraft(styles.width.replace(/px$/, ''))
+    onStyle(styles)
   }
 
   const sizeHeading =
@@ -379,9 +400,14 @@ function TextBoxStyleSections({
   const applyDimension = (axis: 'width' | 'height', raw: string) => {
     if (axis === 'width') setWidthDraft(raw)
     else setHeightDraft(raw)
-    const n = Number(raw)
-    if (raw === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return
-    onStyle({ [axis]: `${Math.round(n)}px` })
+    const styles = computeSizeStyles(axis, raw, {
+      isImage: false,
+      lockRatio: false,
+      displayedWidth: snapshot.width,
+      displayedHeight: snapshot.height,
+    })
+    if (!styles) return
+    onStyle(styles)
   }
 
   const applyCustomCss = () => {

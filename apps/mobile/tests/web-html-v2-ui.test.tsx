@@ -18,6 +18,17 @@ import type {
   EditorHost,
 } from '../src/renderer/editors/editorKind'
 import { htmlEditorKind } from '../src/renderer/editors/html/kind'
+import { HtmlStyleSheet } from '../src/renderer/editors/html/HtmlStyleSheet'
+import { compileStyleEdit } from '../src/renderer/editors/html/htmlElementEdit'
+import { mapDocument } from '../src/renderer/editors/html/htmlPreview'
+import type { ComputedSnapshot } from '../src/renderer/editors/html/htmlComputedStyle'
+import { compileOps } from '../../html/src/renderer/document/ops'
+import { applyPatches } from '../../html/src/renderer/document/patch'
+import { parseDocText, serializeDocText } from '../../html/src/renderer/document/envelope'
+import {
+  parseTextEnvelope,
+  serializeTextEnvelope,
+} from '../../../packages/mobile-bridge/src/html/text-envelope'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 
@@ -528,5 +539,128 @@ describe('V6 HTML style editing, in-place sync and undo coalescing', () => {
     })
     expect(h.el.querySelector('[data-testid="web-html-selection"]')).toBeNull()
     expect(h.el.querySelector('[data-testid="web-html-breadcrumb"]')).toBeNull()
+  })
+
+  it('matches desktop StylePanel.sizeStyle bytes: displayed aspect ratio and verbatim px without rounding', () => {
+    const rawHtml =
+      '\uFEFF<!DOCTYPE html>\r\n<html><body>\r\n<img id="pic" src="a.png" style="width: 200px; height: 100px">\r\n<div id="box">hi</div>\r\n</body></html>\r\n'
+    const rawBytes = new TextEncoder().encode(rawHtml)
+
+    // Natural size (400x400, 1:1) differs from displayed size (200x100, 2:1);
+    // desktop StylePanel.sizeStyle scales by displayed h/w (100/200), and keeps typed px verbatim.
+    const imgSnapshot: ComputedSnapshot = {
+      color: '#000000',
+      fontSize: '16',
+      fontWeight: '400',
+      fontStyle: 'normal',
+      textAlign: 'left',
+      background: '',
+      backgroundImage: 'none',
+      width: '200',
+      height: '100',
+      borderRadius: '0',
+      padding: '0',
+      opacity: '1',
+      transform: '',
+      marginLeft: '',
+      marginRight: '',
+      objectFit: 'fill',
+      image: { src: 'a.png', alt: '', naturalWidth: 400, naturalHeight: 400 },
+    }
+
+    const emitted: Array<Record<string, string | null>> = []
+    const hostEl = document.createElement('div')
+    document.body.appendChild(hostEl)
+    const root = createRoot(hostEl)
+    cleanups.push(() => {
+      act(() => root.unmount())
+      hostEl.remove()
+    })
+
+    const renderSheet = (tag: string, snapshot: ComputedSnapshot) => {
+      act(() =>
+        root.render(
+          <BackStackProvider>
+            <MobileLocaleProvider lang="ko">
+              <HtmlStyleSheet
+                open
+                isTablet
+                tag={tag}
+                tagLabel={tag}
+                snapshot={snapshot}
+                onStyle={(styles) => emitted.push(styles)}
+                onAttr={() => {}}
+                onClose={() => {}}
+              />
+            </MobileLocaleProvider>
+          </BackStackProvider>,
+        ),
+      )
+    }
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    const typeVal = (testId: string, val: string) => {
+      const input = hostEl.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)!
+      expect(input, testId).not.toBeNull()
+      act(() => {
+        setter.call(input, val)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+
+    // 1. Image width edit with aspect ratio lock on (150.5 -> width: 150.5px, height: 75px)
+    renderSheet('img', imgSnapshot)
+    typeVal('web-html-size-width', '150.5')
+    expect(emitted.at(-1)).toEqual({ width: '150.5px', height: '75px' })
+
+    // 2. Image height edit with aspect ratio lock on (75.5 -> height: 75.5px, width: 151px)
+    typeVal('web-html-size-height', '75.5')
+    expect(emitted.at(-1)).toEqual({ height: '75.5px', width: '151px' })
+
+    // 3. Image width edit with aspect ratio lock off (150.5 -> width: 150.5px only)
+    const lockSwitch = hostEl.querySelector<HTMLElement>('[data-testid="web-html-img-lock-ratio"]')!
+    act(() => lockSwitch.click())
+    typeVal('web-html-size-width', '150.5')
+    expect(emitted.at(-1)).toEqual({ width: '150.5px' })
+
+    // 4. Non-image box width edit (240.5 -> width: 240.5px without rounding)
+    renderSheet('div', { ...imgSnapshot, image: undefined })
+    typeVal('web-html-size-width', '240.5')
+    expect(emitted.at(-1)).toEqual({ width: '240.5px' })
+
+    // Verify byte-for-byte parity with desktop StylePanel.sizeStyle + compileOps + serializeDocText
+    const desktopDoc = parseDocText(rawHtml)
+    const desktopMap0 = mapDocument(desktopDoc.text, 0, null)
+    const desktopImg = desktopMap0.elements.find((e) => e.tag === 'img')!
+    const desktopImgStep = compileOps(desktopDoc.text, desktopMap0, [
+      { op: 'set_style', sid: desktopImg.sid, styles: { width: '150.5px', height: '75px' } },
+    ])
+    const desktopAfterImg = applyPatches(desktopDoc.text, desktopImgStep.patches)
+    const desktopMap1 = mapDocument(desktopAfterImg, 1, desktopMap0)
+    const desktopDiv = desktopMap1.elements.find((e) => e.tag === 'div')!
+    const desktopDivStep = compileOps(desktopAfterImg, desktopMap1, [
+      { op: 'set_style', sid: desktopDiv.sid, styles: { width: '240.5px' } },
+    ])
+    const desktopFinal = applyPatches(desktopAfterImg, desktopDivStep.patches)
+    const desktopBytes = new TextEncoder().encode(
+      serializeDocText({ text: desktopFinal, envelope: desktopDoc.envelope }),
+    )
+
+    const mobileEnv = parseTextEnvelope(rawBytes)
+    const mobileMap0 = mapDocument(mobileEnv.body, 0, null)
+    const mobileImg = mobileMap0.elements.find((e) => e.tag === 'img')!
+    const mobileImgRes = compileStyleEdit(mobileEnv.body, mobileMap0, mobileImg.sid, emitted[0]!)
+    expect(mobileImgRes.ok).toBe(true)
+    if (!mobileImgRes.ok) return
+    const mobileAfterImg = applyPatches(mobileEnv.body, mobileImgRes.compiled.patches)
+    const mobileMap1 = mapDocument(mobileAfterImg, 1, mobileMap0)
+    const mobileDiv = mobileMap1.elements.find((e) => e.tag === 'div')!
+    const mobileDivRes = compileStyleEdit(mobileAfterImg, mobileMap1, mobileDiv.sid, emitted[3]!)
+    expect(mobileDivRes.ok).toBe(true)
+    if (!mobileDivRes.ok) return
+    const mobileFinal = applyPatches(mobileAfterImg, mobileDivRes.compiled.patches)
+    const mobileBytes = serializeTextEnvelope(mobileFinal, mobileEnv.envelope)
+
+    expect(mobileBytes).toEqual(desktopBytes)
   })
 })
