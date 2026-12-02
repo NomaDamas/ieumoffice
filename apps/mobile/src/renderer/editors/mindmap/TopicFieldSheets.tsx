@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { MAX_PICTURE_BYTES } from '../../../../../mindmap/src/renderer/ai/image-tools'
-import { linkFromInput, linkInputKind } from '../../../../../mindmap/src/renderer/document/link-input'
+import {
+  linkFromInput,
+  linkInputKind,
+} from '../../../../../mindmap/src/renderer/document/link-input'
 import type { MapController } from '../../../../../mindmap/src/renderer/map/controller'
 import { pictureType } from '../../../../../mindmap/src/renderer/map/images'
 import { Sheet } from '../../components/Sheet'
@@ -8,6 +10,9 @@ import { Button, StickyActions } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { pickImageFile } from '../pickPicture'
 import type { MindmapDocumentController, TopicSheetRequest } from './document'
+
+/** Same 10 MiB limit as desktop mind map picture attachments (`ai/image-tools.ts`). */
+const MAX_PICTURE_BYTES = 10 * 1024 * 1024
 
 export interface TopicFieldSheetsProps {
   readonly doc: MindmapDocumentController
@@ -51,7 +56,7 @@ export async function attachPictureToTopic(
     return false
   }
   const raw = new Uint8Array(await file.arrayBuffer())
-  let ext: 'png' | 'jpg' | 'gif' | null = null
+  let ext: 'png' | 'jpg' | 'gif'
   let bytes: Uint8Array = raw
   const detected = pictureType(raw)
   if (detected === 'image/png') ext = 'png'
@@ -78,9 +83,9 @@ export async function attachPictureToTopic(
   try {
     controller.commitEdit()
     controller.edit((root) => {
-      const target = controller.mind.getObjById(topicId, root) as
-        | { metadata?: Record<string, unknown> }
-        | null
+      const target = controller.mind.getObjById(topicId, root) as {
+        metadata?: Record<string, unknown>
+      } | null
       if (!target) return
       target.metadata = {
         ...(target.metadata ?? {}),
@@ -147,7 +152,7 @@ export function TopicFieldSheets({
       title={title}
       closeLabel={t('cancel')}
       onClose={onClose}
-      detent="auto"
+      initialDetent="auto"
       testId={`mindmap-topic-${request.kind}-sheet`}
     >
       {request.kind === 'note' && request.readOnly && (

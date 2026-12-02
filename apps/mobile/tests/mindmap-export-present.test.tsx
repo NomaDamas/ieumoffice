@@ -58,7 +58,7 @@ async function renderTwoSheetWorkspace() {
   const reopened = await openXmind(original)
   if (reopened.status !== 'ok') throw new Error('failed to open fixture')
   const session = new DocumentSession(reopened.document, original)
-  session.addSheet({ sheetTitle: '시트 2', rootTitle: '두 번째 시트' })
+  session.addSheet({ title: '시트 2', rootTitle: '두 번째 시트' })
 
   const calls: Array<{ command: string; args?: Record<string, unknown> }> = []
   const transport: MobileTransport = {
@@ -179,6 +179,21 @@ describe('V1 mindmap M3 exports (PC equivalence), share sheet, and presentation 
     expect(svgText).not.toContain('<script')
     expect(svgText).not.toContain('#input-box')
     expect(svgText).not.toContain('me-epd')
+
+    // App theme (light vs dark) must not change exported SVG content.
+    document.documentElement.dataset.theme = 'dark'
+    try {
+      const darkSnapshot = await copyDrawing(
+        {
+          mind: controller.mind,
+          readEntry: (name) => doc.session.document.readEntry(name),
+        },
+        { left: 0, top: 0, width: 640, height: 360 },
+      )
+      expect(new TextDecoder().decode(buildSvgBytes(darkSnapshot))).toBe(svgText)
+    } finally {
+      delete document.documentElement.dataset.theme
+    }
 
     const pdfBytes = await buildPdfFromSnapshot(snapshot, SAMPLE_PNG_1X1)
     expect(new TextDecoder().decode(pdfBytes.subarray(0, 5))).toBe('%PDF-')

@@ -9,6 +9,7 @@ import {
   type MobileTransport,
 } from '@genoffice/mobile-bridge/transport'
 import { DocumentSession as PcDocumentSession } from '../../mindmap/src/renderer/document/session'
+import { MindmapDocumentController } from '../src/renderer/editors/mindmap/document'
 import { mindmapEditorKind } from '../src/renderer/editors/mindmap/kind'
 import { base64ToBytes, bytesToBase64 } from '../src/renderer/editors/mindmap/bytes'
 import type { EditorHost } from '../src/renderer/editors/editorKind'
@@ -136,7 +137,14 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     const doc = opened.start(host)
 
     await doc.save!(
-      { session, dirty: false, isUntitled: false, encrypted: false, distribution: false },
+      {
+        session,
+        dirty: false,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      },
       false,
     )
     const saved = getSavedBytes()
@@ -170,7 +178,14 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     const pcBytes = await pcSession.produceBytes()
 
     await mobileDoc.save!(
-      { session, dirty: false, isUntitled: false, encrypted: false, distribution: false },
+      {
+        session,
+        dirty: false,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      },
       false,
     )
     expect(Buffer.compare(Buffer.from(getSavedBytes()!), Buffer.from(pcBytes))).toBe(0)
@@ -248,13 +263,21 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       isUntitled: false,
       encrypted: false,
       distribution: false,
+      trackingDropped: false,
     })
     expect(recoveryWrites).toHaveLength(1)
     expect(Buffer.compare(Buffer.from(recoveryWrites[0]!), Buffer.from(original))).toBe(0)
 
     // Saving afterward still returns original bytes identically.
     await doc.save!(
-      { session, dirty: false, isUntitled: false, encrypted: false, distribution: false },
+      {
+        session,
+        dirty: false,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      },
       false,
     )
     expect(Buffer.compare(Buffer.from(getSavedBytes()!), Buffer.from(original))).toBe(0)
@@ -278,7 +301,14 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
     const doc = opened.start(host)
 
     await doc.save!(
-      { session, dirty: false, isUntitled: true, encrypted: false, distribution: false },
+      {
+        session,
+        dirty: false,
+        isUntitled: true,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      },
       false,
     )
     const saved = getSavedAsBytes()
@@ -290,5 +320,104 @@ describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contr
       expect(check.document.sheets[0]!.rootTopic.title).toBe('중심 주제')
     }
     doc.dispose?.()
+  })
+
+  it('restores exact original bytes after editing and undoing back to baseline', async () => {
+    const original = await makeRichXmindBytes()
+    const opened = await openXmind(original)
+    expect(opened.status).toBe('ok')
+    if (opened.status !== 'ok') return
+
+    const { client, getSavedBytes } = makeMockClient(original)
+    const session = makeSession()
+    const host = makeHost(client)
+    const pcSession = new PcDocumentSession(opened.document, original)
+    const controller = new MindmapDocumentController(host, {
+      session: pcSession,
+      notices: { preserved: 0, unknownTheme: false },
+      mobileSession: session,
+      recovered: false,
+    })
+
+    // Mutate sheet title and revert to original value; untouched baseline bytes must be preserved.
+    const key = pcSession.tabs()[0]!.key
+    const originalTitle = pcSession.tabs()[0]!.title
+    pcSession.renameSheet(key, 'Temporary Rename')
+    expect(pcSession.dirty).toBe(true)
+    pcSession.renameSheet(key, originalTitle)
+    expect(pcSession.dirty).toBe(false)
+
+    await controller.save(
+      {
+        session,
+        dirty: false,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      },
+      false,
+    )
+    const saved = getSavedBytes()
+    expect(saved).not.toBeNull()
+    expect(Buffer.compare(Buffer.from(saved!), Buffer.from(original))).toBe(0)
+    controller.dispose()
+  })
+
+  it('keeps dirty flag set if a new edit arrives while an async save is in flight', async () => {
+    const original = await makeRichXmindBytes()
+    const opened = await openXmind(original)
+    expect(opened.status).toBe('ok')
+    if (opened.status !== 'ok') return
+
+    let releaseSave!: () => void
+    const saveStarted = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    let notifyEntered!: () => void
+    const enteredSave = new Promise<void>((resolve) => {
+      notifyEntered = resolve
+    })
+
+    const { client } = makeMockClient(original, {
+      saveGate: async () => {
+        notifyEntered()
+        await saveStarted
+      },
+    })
+    const session = makeSession()
+    const host = makeHost(client)
+    const pcSession = new PcDocumentSession(opened.document, original)
+    const controller = new MindmapDocumentController(host, {
+      session: pcSession,
+      notices: { preserved: 0, unknownTheme: false },
+      mobileSession: session,
+      recovered: false,
+    })
+
+    const key = pcSession.tabs()[0]!.key
+    pcSession.renameSheet(key, 'Edit 1')
+    host.dirtyCalls.length = 0
+
+    const savePromise = controller.save(
+      {
+        session,
+        dirty: true,
+        isUntitled: false,
+        encrypted: false,
+        distribution: false,
+        trackingDropped: false,
+      },
+      false,
+    )
+    await enteredSave
+    // Concurrent edit while write is in flight.
+    pcSession.renameSheet(key, 'Edit 2')
+    releaseSave()
+    await savePromise
+
+    // Dirty must NOT be cleared to false after save finishes because a newer edit happened.
+    expect(host.dirtyCalls[host.dirtyCalls.length - 1]).toBe(true)
+    controller.dispose()
   })
 })

@@ -30,7 +30,7 @@ interface SheetCanvasProps {
   readonly onNotice: (notice: MapNotice) => void
   readonly onOpenLink: (url: string) => void
   readonly onTapBlank: () => void
-  readonly onZoomGesture: () => void
+  readonly onZoomGesture: (active: boolean) => void
 }
 
 function SheetCanvas({
@@ -75,9 +75,21 @@ function SheetCanvas({
     })
     controllerRef.current = controller
     doc.registerController(sheetKey, controller)
-    const onScale = () => callbacksRef.current.onZoomGesture()
+    let scaleTimer: ReturnType<typeof setTimeout> | null = null
+    const onScale = () => {
+      callbacksRef.current.onZoomGesture(true)
+      if (scaleTimer) clearTimeout(scaleTimer)
+      scaleTimer = setTimeout(() => {
+        scaleTimer = null
+        callbacksRef.current.onZoomGesture(false)
+      }, 180)
+    }
     controller.mind.bus.addListener('scale', onScale)
     return () => {
+      if (scaleTimer) {
+        clearTimeout(scaleTimer)
+        scaleTimer = null
+      }
       controller.mind.bus.removeListener('scale', onScale)
       doc.unregisterController(sheetKey, controller)
       controller.destroy()
@@ -111,7 +123,7 @@ function SheetCanvas({
     const onDown = (e: PointerEvent) => {
       activePointers.add(e.pointerId)
       if (activePointers.size >= 2) {
-        callbacksRef.current.onZoomGesture()
+        callbacksRef.current.onZoomGesture(true)
         moved = true
         return
       }
@@ -123,7 +135,11 @@ function SheetCanvas({
       if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) moved = true
     }
     const onUp = (e: PointerEvent) => {
+      const wasPinching = activePointers.size >= 2
       activePointers.delete(e.pointerId)
+      if (wasPinching && activePointers.size < 2) {
+        callbacksRef.current.onZoomGesture(false)
+      }
       if (moved || activePointers.size > 0) return
       const target = e.target instanceof Element ? e.target : null
       if (!target) return
@@ -133,7 +149,11 @@ function SheetCanvas({
       callbacksRef.current.onTapBlank()
     }
     const onCancel = (e: PointerEvent) => {
+      const wasPinching = activePointers.size >= 2
       activePointers.delete(e.pointerId)
+      if (wasPinching && activePointers.size < 2) {
+        callbacksRef.current.onZoomGesture(false)
+      }
       moved = true
     }
 
@@ -161,13 +181,8 @@ function SheetCanvas({
 }
 
 /** Hosts one `MapController` per visited sheet, reusing PC `map.css` and `mind-elixir`. */
-export function MindmapCanvas({
-  doc,
-  activeSheetKey,
-  editable,
-  onCanvasTap,
-}: MindmapCanvasProps) {
-  const { t, lang } = useMobileLocale()
+export function MindmapCanvas({ doc, activeSheetKey, editable, onCanvasTap }: MindmapCanvasProps) {
+  const { t } = useMobileLocale()
   const floating = useFloatingReporter()
   const tabs = doc.session.tabs()
   const [visited, setVisited] = useState<string[]>(() =>
@@ -185,7 +200,7 @@ export function MindmapCanvas({
     mountedKeys.push(activeSheetKey)
   }
 
-  const strings = useMemo(() => buildMapStrings(t), [t, lang])
+  const strings = useMemo(() => buildMapStrings(t), [t])
 
   const handleNotice = (notice: MapNotice) => {
     if (notice.code === 'painter-nothing-selected') {
@@ -201,9 +216,11 @@ export function MindmapCanvas({
               : 'mindmapPainterBoundaryOnly'
       doc.host.showToast(t(key))
     } else if (notice.code === 'boundary-refused') {
-      if (notice.reason === 'same-parent' || notice.reason === 'root') {
+      if (notice.reason === 'nothing-selected') {
+        doc.host.showToast(t('mindmapSelectTopicFirst'))
+      } else if (notice.reason === 'different-parents' || notice.reason === 'central-mixed') {
         doc.host.showToast(t('mindmapBoundarySameParent'))
-      } else if (notice.reason === 'same-side') {
+      } else if (notice.reason === 'both-sides') {
         doc.host.showToast(t('mindmapBoundarySameSide'))
       }
     }
@@ -221,12 +238,12 @@ export function MindmapCanvas({
   }
 
   const handleTapBlank = () => {
-    if (!editable) floating.tapBlank()
+    if (!editable) floating.blankTap()
     onCanvasTap?.()
   }
 
-  const handleZoomGesture = () => {
-    floating.zooming()
+  const handleZoomGesture = (active: boolean) => {
+    floating.zooming(active)
   }
 
   return (

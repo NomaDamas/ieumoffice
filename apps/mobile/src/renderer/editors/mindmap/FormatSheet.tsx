@@ -21,12 +21,7 @@ import type {
   TextTransform,
 } from '../../../../../mindmap/src/renderer/map/style-values'
 import { formatModel } from '../../../../../mindmap/src/renderer/components/format-model'
-import {
-  IconBold,
-  IconClose,
-  IconItalic,
-  IconUnderline,
-} from '../../components/MobileIcons'
+import { IconBold, IconClose, IconItalic, IconUnderline } from '../../components/MobileIcons'
 import {
   IconMindmapAlignCenter,
   IconMindmapAlignLeft,
@@ -123,16 +118,6 @@ const ARROW_LABELS: Readonly<Record<ArrowShape, MobileStringKey>> = {
   herringbone: 'mindmapArrowHerringbone',
 }
 
-function nextFontSize(current: number, dir: -1 | 1): number {
-  if (dir > 0) {
-    return FONT_SIZE_POINTS.find((pt) => pt > current) ?? FONT_SIZE_POINTS[FONT_SIZE_POINTS.length - 1]!
-  }
-  for (let i = FONT_SIZE_POINTS.length - 1; i >= 0; i -= 1) {
-    if (FONT_SIZE_POINTS[i]! < current) return FONT_SIZE_POINTS[i]!
-  }
-  return FONT_SIZE_POINTS[0]!
-}
-
 function setTopicsFill(controller: MapController, color: string | null): void {
   const ids = controller.selectedTopicIds()
   if (ids.length === 0) return
@@ -140,9 +125,9 @@ function setTopicsFill(controller: MapController, color: string | null): void {
   controller.edit(
     (root) => {
       for (const id of ids) {
-        const node = controller.mind.getObjById(id, root) as
-          | { metadata?: { style?: Record<string, unknown> } }
-          | null
+        const node = controller.mind.getObjById(id, root) as {
+          metadata?: { style?: Record<string, unknown> }
+        } | null
         if (!node) continue
         const meta = { ...(node.metadata ?? {}) }
         const style = { ...(meta.style ?? {}) }
@@ -158,9 +143,9 @@ function setTopicsFill(controller: MapController, color: string | null): void {
 function currentTopicFill(controller: MapController): string | null {
   const id = controller.selectedTopicIds()[0]
   if (!id) return null
-  const node = controller.mind.getObjById(id, controller.mind.nodeData) as
-    | { metadata?: { style?: { fill?: unknown } } }
-    | null
+  const node = controller.mind.getObjById(id, controller.mind.nodeData) as {
+    metadata?: { style?: { fill?: unknown } }
+  } | null
   const fill = node?.metadata?.style?.fill
   return typeof fill === 'string' ? fill.toLowerCase() : null
 }
@@ -190,7 +175,11 @@ export function FormatSheet({
   const showLineTab = model.kind === 'topics' && model.line !== null
   const look = themeLook(controller.themeId)
   const themeSwatches = Array.from(
-    new Set([look.central.fill, ...look.branches.map((b) => b.color)].filter((c): c is string => Boolean(c))),
+    new Set(
+      [look.central.fill, ...look.branches.map((b) => b.color)].filter((c): c is string =>
+        Boolean(c),
+      ),
+    ),
   ).slice(0, 6)
   const allSwatches = Array.from(
     new Set([...themeSwatches.map((c) => c.toLowerCase()), ...STANDARD_DOC_COLORS]),
@@ -254,17 +243,14 @@ export function FormatSheet({
             <Stepper
               label={t('mindmapFormatSize')}
               value={textFmt.fontSize}
-              min={FONT_SIZE_POINTS[0]!}
-              max={FONT_SIZE_POINTS[FONT_SIZE_POINTS.length - 1]!}
+              min={FONT_SIZE_POINTS.min}
+              max={FONT_SIZE_POINTS.max}
               step={1}
               decreaseLabel={t('mindmapFormatSizeDown')}
               increaseLabel={t('mindmapFormatSizeUp')}
               formatValue={(v) => t('mindmapLineWidthPoints', { n: v })}
               onChange={(val) => {
-                const next = val > textFmt.fontSize
-                  ? nextFontSize(textFmt.fontSize, 1)
-                  : nextFontSize(textFmt.fontSize, -1)
-                controller.formatText({ fontSize: next })
+                controller.formatText({ fontSize: val })
                 onChanged()
               }}
               testId="mindmap-font-size-stepper"
@@ -273,10 +259,7 @@ export function FormatSheet({
 
           <div className="mindmap-section">
             <h3 className="mindmap-section-label">{t('mindmapFormatStyle')}</h3>
-            <div
-              className="mindmap-toggle-row"
-              onPointerDown={(e) => e.preventDefault()}
-            >
+            <div className="mindmap-toggle-row" onPointerDown={(e) => e.preventDefault()}>
               <button
                 type="button"
                 className="mindmap-toggle-btn"
@@ -394,7 +377,7 @@ export function FormatSheet({
             <h3 className="mindmap-section-label">{t('mindmapFormatCase')}</h3>
             <ChoiceGroup<TextTransform>
               label={t('mindmapFormatCase')}
-              tiles="narrow"
+              tiles="normal"
               activation="manual"
               value={textFmt.textCase}
               onChange={(textCase) => {
@@ -421,7 +404,8 @@ export function FormatSheet({
             )}
             <div className="mindmap-shape-grid">
               {BRANCH_LINE_SHAPES.map((shape) => {
-                const selected = model.line!.shape.state === 'value' && model.line!.shape.value === shape
+                const selected =
+                  model.line!.shape.state === 'value' && model.line!.shape.value === shape
                 return (
                   <button
                     key={shape}
@@ -499,9 +483,7 @@ export function FormatSheet({
                   key={hex}
                   label={hex}
                   color={hex}
-                  selected={
-                    model.line!.color.state === 'value' && model.line!.color.value === hex
-                  }
+                  selected={model.line!.color.state === 'value' && model.line!.color.value === hex}
                   onSelect={() => {
                     controller.setBranchLine({ color: hex })
                     onChanged()
@@ -848,7 +830,7 @@ export function FormatSheet({
       closeLabel={t('cancel')}
       onClose={onClose}
       modal={false}
-      detent="auto"
+      initialDetent="medium"
       testId="mindmap-format-sheet"
     >
       {body}

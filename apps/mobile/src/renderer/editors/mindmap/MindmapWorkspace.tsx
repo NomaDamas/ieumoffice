@@ -71,9 +71,9 @@ type SidePanelKind = 'none' | 'format' | 'theme'
  * field sheets.
  */
 export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps) {
-  const { frame, mode, canEdit, lang } = workspaceProps
+  const { frame, mode, canEdit } = workspaceProps
   const { t } = useMobileLocale()
-  const { isTablet, height } = useViewportLayout()
+  const { isTablet } = useViewportLayout()
   const state = useSyncExternalStore(doc.subscribe, doc.getState, doc.getState)
   const canvasColRef = useRef<HTMLDivElement | null>(null)
   const [noticeDismissed, setNoticeDismissed] = useState(false)
@@ -85,7 +85,9 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
 
   const isEdit = mode === 'edit' && canEdit
   const canvasEditable = isEdit && !presentOpen
-  const dockedPanel = isTablet || (height > 0 && height < 480)
+  const dockedPanel =
+    isTablet ||
+    (typeof window !== 'undefined' && window.innerHeight > 0 && window.innerHeight < 480)
   const tabs = doc.session.tabs()
   const activeKey = tabs.some((tab) => tab.key === state.activeSheetKey)
     ? state.activeSheetKey
@@ -97,7 +99,8 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
   const activeController = doc.getController(activeKey)
   const selectedIds = activeController?.selectedTopicIds() ?? []
   const selectedTopicId = selectedIds[0] ?? null
-  const selectedTopic = selectedTopicId && activeController ? activeController.topic(selectedTopicId) : null
+  const selectedTopic =
+    selectedTopicId && activeController ? activeController.topic(selectedTopicId) : null
   const selection = activeController?.selection() ?? { kind: 'none' as const }
   const painterActive = Boolean(canvasEditable && activeController?.formatPainter.active)
   const presentGround = activeController ? themeLook(activeController.themeId).ground : undefined
@@ -129,7 +132,10 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       presentTimerRef.current = null
     }
     setPresentOpen(false)
-  }, [])
+    requestAnimationFrame(() => {
+      doc.getActiveController()?.zoomFit()
+    })
+  }, [doc])
 
   useEffect(() => {
     return () => {
@@ -173,7 +179,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       return t('mindmapNoticeTheme')
     }
     return null
-  }, [doc.notices.preserved, doc.notices.unknownTheme, noticeDismissed, t, lang])
+  }, [doc.notices.preserved, doc.notices.unknownTheme, noticeDismissed, t])
 
   useEffect(() => {
     if (doc.recovered) doc.host.markDirty(true)
@@ -192,7 +198,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
   const handleAddSheet = () => {
     const nextNum = tabs.length + 1
     const created = doc.session.addSheet({
-      sheetTitle: t('mindmapSheetDefaultName', { n: nextNum }),
+      title: t('mindmapSheetDefaultName', { n: nextNum }),
       rootTitle: t('mindmapCentralTopic'),
     })
     doc.setActiveSheet(created.key)
@@ -511,9 +517,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       keyboardLockable={false}
       showDefaultEditToolbar={false}
       noticeBanner={frame.noticeBanner ?? openNoticeText}
-      onDismissNotice={
-        frame.noticeBanner ? frame.onDismissNotice : () => setNoticeDismissed(true)
-      }
+      onDismissNotice={frame.noticeBanner ? frame.onDismissNotice : () => setNoticeDismissed(true)}
       quickActions={quickActions}
       viewTools={viewTools}
       moreItems={moreItems}
@@ -673,7 +677,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
         title={t('insertPanel')}
         closeLabel={t('cancel')}
         onClose={() => setInsertOpen(false)}
-        detent="auto"
+        initialDetent="auto"
         testId="mindmap-insert-sheet"
       >
         <ActionTiles items={insertTiles} />
@@ -698,7 +702,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
         title={t('mindmapDeleteHiddenTitle')}
         closeLabel={t('cancel')}
         onClose={() => state.deleteConfirm?.resolve(false)}
-        detent="auto"
+        initialDetent="auto"
         testId="mindmap-delete-hidden-sheet"
       >
         {state.deleteConfirm && (

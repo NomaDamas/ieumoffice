@@ -5,7 +5,10 @@
 import { PDFDocument, rgb } from 'pdf-lib'
 import type { MapController } from '../../../../../mindmap/src/renderer/map/controller'
 import type { DocumentSession } from '../../../../../mindmap/src/renderer/document/session'
-import { snapshotSheet, type MapSnapshot } from '../../../../../mindmap/src/renderer/export/snapshot'
+import {
+  snapshotSheet,
+  type MapSnapshot,
+} from '../../../../../mindmap/src/renderer/export/snapshot'
 import {
   pageFit,
   PICTURE_SCALE,

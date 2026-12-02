@@ -13,7 +13,10 @@ import {
   shareMindmapExport,
 } from '@genoffice/mobile-bridge/mindmap'
 import { sharePdfBytes } from '@genoffice/mobile-bridge/print'
-import type { MapController, TopicRequest } from '../../../../../mindmap/src/renderer/map/controller'
+import type {
+  MapController,
+  TopicRequest,
+} from '../../../../../mindmap/src/renderer/map/controller'
 import type { DocumentSession } from '../../../../../mindmap/src/renderer/document/session'
 import type { OpenNotices } from '../../../../../mindmap/src/renderer/document/open'
 import type { EditorDocument, EditorHost, EditorPdfExportResult } from '../editorKind'
@@ -379,9 +382,7 @@ export class MindmapDocumentController {
     this.#listeners.clear()
   }
 
-  toEditorDocument(
-    Workspace: EditorDocument['Workspace'],
-  ): EditorDocument {
+  toEditorDocument(Workspace: EditorDocument['Workspace']): EditorDocument {
     return {
       Workspace,
       editable: true,

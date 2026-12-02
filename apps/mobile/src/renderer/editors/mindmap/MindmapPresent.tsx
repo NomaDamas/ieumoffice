@@ -1,9 +1,6 @@
 import { useEffect, type RefObject } from 'react'
 import { IconClose, IconFitWidth } from '../../components/MobileIcons'
-import {
-  IconMindmapChevronLeft,
-  IconMindmapChevronRight,
-} from '../../components/icons/mindmap'
+import { IconMindmapChevronLeft, IconMindmapChevronRight } from '../../components/icons/mindmap'
 import { IconButton, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'

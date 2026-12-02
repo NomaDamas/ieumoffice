@@ -28,7 +28,10 @@ export interface ThemeLayoutSheetProps {
   readonly onChanged: () => void
 }
 
-const LAYOUT_OPTIONS: ReadonlyArray<{ readonly value: ViewLayout; readonly labelKey: MobileStringKey }> = [
+const LAYOUT_OPTIONS: ReadonlyArray<{
+  readonly value: ViewLayout
+  readonly labelKey: MobileStringKey
+}> = [
   { value: 'both', labelKey: 'mindmapLayoutBoth' },
   { value: 'right', labelKey: 'mindmapLayoutRight' },
   { value: 'left', labelKey: 'mindmapLayoutLeft' },
@@ -251,7 +254,7 @@ export function ThemeLayoutSheet({
       closeLabel={t('cancel')}
       onClose={onClose}
       modal={false}
-      detent="auto"
+      initialDetent="medium"
       testId="mindmap-theme-sheet"
     >
       {body}

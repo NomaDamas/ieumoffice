@@ -103,7 +103,7 @@ export function MindmapSheetSwitcher({
         title={t('mindmapSheetActions')}
         closeLabel={t('cancel')}
         onClose={closeManage}
-        detent="auto"
+        initialDetent="auto"
         testId="mindmap-sheet-manage-sheet"
       >
         {manageTab && !confirmDelete && (

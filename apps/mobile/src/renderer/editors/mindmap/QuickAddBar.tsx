@@ -27,7 +27,8 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
   const { t } = useMobileLocale()
   const [pos, setPos] = useState<PillPos | null>(null)
 
-  const selectedIds = visible && controller && !controller.editingText ? controller.selectedTopicIds() : []
+  const selectedIds =
+    visible && controller && !controller.editingText ? controller.selectedTopicIds() : []
   const topicId = selectedIds.length === 1 ? selectedIds[0]! : null
   const topic = topicId && controller ? controller.topic(topicId) : null
 
@@ -42,7 +43,7 @@ export function QuickAddBar({ controller, containerRef, version, visible }: Quic
       return
     }
     const measure = () => {
-      let topicEl: HTMLElement | null = null
+      let topicEl: HTMLElement | null
       try {
         topicEl = controller.mind.findEle(topicId)
       } catch {

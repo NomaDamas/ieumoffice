@@ -64,7 +64,7 @@ export function ShareExportSheet({ open, doc, onClose }: ShareExportSheetProps) 
       title={t('mindmapShareTitle')}
       closeLabel={t('cancel')}
       onClose={onClose}
-      detent="auto"
+      initialDetent="auto"
       testId="mindmap-share-sheet"
     >
       <ActionList items={items} />

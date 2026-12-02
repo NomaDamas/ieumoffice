@@ -248,7 +248,9 @@ describe('V1 mindmap M2 touch editing, format, theme/layout, fields, and sheets'
       (el.querySelector('[data-testid="mindmap-sheet-delete-btn"]') as HTMLButtonElement).disabled,
     ).toBe(true)
 
-    const nameInput = el.querySelector<HTMLInputElement>('[data-testid="mindmap-sheet-name-input"]')!
+    const nameInput = el.querySelector<HTMLInputElement>(
+      '[data-testid="mindmap-sheet-name-input"]',
+    )!
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
       setter.call(nameInput, '로드맵')

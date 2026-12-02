@@ -27,7 +27,7 @@ export async function openMindmapDocument(request: EditorOpenRequest): Promise<E
 
   if (request.recoveryBytesBase64) {
     const bytes = base64ToBytes(request.recoveryBytesBase64)
-    const opened = await openCopiedMap({ bytes, title: request.session.name })
+    const opened = await openCopiedMap({ bytes })
     if (opened.status !== 'ok') {
       const msgKey = openFailureMessageKey(opened.status)
       throw new MobileCommandError({
