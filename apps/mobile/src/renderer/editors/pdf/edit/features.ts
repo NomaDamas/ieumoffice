@@ -6,6 +6,7 @@ import { drawFeature } from '../features/draw'
 import { formFeature } from '../features/form'
 import { linkFeature } from '../features/link'
 import { pagesFeature } from '../features/pages'
+import { redactFeature } from '../features/redact'
 import { signFeature } from '../features/sign'
 import { textFeature } from '../features/text'
 import type { PdfFeature, PdfFeatureChrome, PdfFeatureContext, PdfFeatureId } from './types'
@@ -20,6 +21,7 @@ export const PDF_FEATURES: PdfFeatureSet = {
   text: textFeature,
   pages: pagesFeature,
   link: linkFeature,
+  redact: redactFeature,
 }
 
 /** Render order of the slots (overlays stack in this order, later on top). */
@@ -31,6 +33,7 @@ export const PDF_FEATURE_ORDER: readonly PdfFeatureId[] = [
   'text',
   'link',
   'pages',
+  'redact',
 ]
 
 const NO_CHROME: PdfFeatureChrome = {}
@@ -54,5 +57,6 @@ export function usePdfFeatureChromes(
   const text = useFeatureSlot(features.text, contextFor('text'))
   const link = useFeatureSlot(features.link, contextFor('link'))
   const pages = useFeatureSlot(features.pages, contextFor('pages'))
-  return { annot, draw, sign, form, text, pages, link }
+  const redact = useFeatureSlot(features.redact, contextFor('redact'))
+  return { annot, draw, sign, form, text, pages, link, redact }
 }

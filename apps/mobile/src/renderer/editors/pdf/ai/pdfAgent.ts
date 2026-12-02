@@ -18,6 +18,7 @@ import {
 } from '../../../../../../pdf/src/renderer/ai/ai-run-changes'
 import { aiLangDirective } from '../../../../../../pdf/src/renderer/i18n/locale'
 import { strings } from '../../../../../../pdf/src/renderer/i18n/strings'
+import { MobileAiBlockedError } from '../../../ai/blocked'
 import type { EditSnapshot, Op } from '../edit/types'
 import { mobileApplyOpsTool, mobileOpProblems, refusedBatch } from './applyOps'
 import type { PdfAiEnv } from './createAiRun'
@@ -82,6 +83,15 @@ export function createMobilePdfAgent(env: PdfAiEnv, lang: () => Lang): MobilePdf
     return tools as AgentToolDef[]
   }
 
+  const assertNoPendingRedactions = () => {
+    if (env.editSession.hasPendingRedactions()) {
+      throw new MobileAiBlockedError(
+        'hidden-unverified',
+        'Pending PDF redaction marks must be applied or cleared before sending to AI.',
+      )
+    }
+  }
+
   const skill: AgentSkill = {
     id: pc.id,
     // the PC adds the reply language in its panel; here the skill carries it
@@ -91,8 +101,12 @@ export function createMobilePdfAgent(env: PdfAiEnv, lang: () => Lang): MobilePdf
     get tools() {
       return toolsNow()
     },
-    buildContext: () => pc.buildContext?.() ?? '',
+    buildContext: () => {
+      assertNoPendingRedactions()
+      return pc.buildContext?.() ?? ''
+    },
     async executeTool(call, signal) {
+      assertNoPendingRedactions()
       if (call.name === 'apply_ops') {
         const problems = mobileOpProblems(call.input.ops, store.getSnapshot())
         if (problems.length > 0) {

@@ -858,9 +858,9 @@ describe('edit bar', () => {
 })
 
 describe('feature slots', () => {
-  it('registers seven empty features that render without error', async () => {
+  it('registers feature slots that render without error', async () => {
     expect(Object.keys(PDF_FEATURES).sort()).toEqual(
-      ['annot', 'draw', 'form', 'link', 'pages', 'sign', 'text'].sort(),
+      ['annot', 'draw', 'form', 'link', 'pages', 'redact', 'sign', 'text'].sort(),
     )
     expect([...PDF_FEATURE_ORDER].sort()).toEqual(Object.keys(PDF_FEATURES).sort())
     for (const [id, feature] of Object.entries(PDF_FEATURES)) expect(feature.id).toBe(id)

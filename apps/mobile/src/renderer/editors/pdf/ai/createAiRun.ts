@@ -3,6 +3,7 @@
 // way the HWP editor loads ai/hwpAgent.ts. AI is off by default; with it off App never
 // calls this and the shell shows no AI entry.
 import { wrapSkillWithViewEditGate } from '@genoffice/mobile-bridge/view-edit-gate'
+import { MobileAiBlockedError } from '../../../ai/blocked'
 import { translateMobile } from '../../../i18n/strings'
 import type { EditorAiContext, EditorAiRun, EditorHost } from '../../editorKind'
 import type { PdfEditSession } from '../edit/editSession'
@@ -22,6 +23,12 @@ export interface PdfAiEnv {
 }
 
 export async function createPdfAiRun(env: PdfAiEnv, ctx: EditorAiContext): Promise<EditorAiRun> {
+  if (env.editSession.hasPendingRedactions()) {
+    throw new MobileAiBlockedError(
+      'hidden-unverified',
+      'Pending PDF redaction marks must be applied or cleared before sending to AI.',
+    )
+  }
   const { createMobilePdfAgent } = await import('./pdfAgent')
   const agent = createMobilePdfAgent(env, () => ctx.getLang())
   await agent.begin()

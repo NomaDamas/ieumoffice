@@ -315,6 +315,8 @@ export interface MobileClient {
     format: MobileDocFormat
     bytesBase64: string
     hwpFix?: HwpFixPayload
+    /** When true, rejects overwriting the currently open source document (e.g. PDF redaction copy). */
+    forbidSameTarget?: boolean
   }): Promise<MobileDocSession>
   shareFile(params: {
     sessionId: string
@@ -418,6 +420,7 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
         format: params.format,
         bytesBase64: params.bytesBase64,
         ...(params.hwpFix ? { hwpFix: params.hwpFix } : {}),
+        ...(params.forbidSameTarget ? { forbidSameTarget: true } : {}),
       }),
     shareFile: (params) =>
       invokeMobileCommand(transport, 'mobile_share_file', {

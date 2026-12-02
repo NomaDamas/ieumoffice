@@ -8,6 +8,7 @@ import { vi as form } from './parts/form/vi'
 import { vi as text } from './parts/text/vi'
 import { vi as pages } from './parts/pages/vi'
 import { vi as link } from './parts/link/vi'
+import { vi as redact } from './parts/redact/vi'
 import { vi as ai } from './parts/ai/vi'
 
 // Each feature of track T2 fills its own part under ./parts; this file only joins them.
@@ -21,5 +22,6 @@ export const vi = {
   ...text,
   ...pages,
   ...link,
+  ...redact,
   ...ai,
 } as const satisfies Record<keyof typeof zh, string>

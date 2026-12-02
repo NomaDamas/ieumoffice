@@ -26,9 +26,11 @@ export { pickPdfFile } from './pickPdfFile'
 export { createRecoveryGate, type RecoveryGate } from './recoveryGate'
 export {
   assertAnnotationChoice,
+  buildRedactionSaveRequest,
   buildSavePdfRequest,
   PdfAnnotationChoiceError,
   pdfFileName,
+  redactedPdfFileName,
   resultingStaticFormFills,
   visiblePageList,
 } from './saveRequest'

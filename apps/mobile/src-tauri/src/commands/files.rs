@@ -107,15 +107,18 @@ pub async fn mobile_save_as_file_bytes(
     format: MobileDocFormat,
     bytes_base64: String,
     hwp_fix: Option<HwpFixPayload>,
+    forbid_same_target: Option<bool>,
 ) -> MobileResult<MobileDocSession> {
     let svc = state.inner().clone();
+    let forbid_same = forbid_same_target.unwrap_or(false);
     run_blocking_file_op(move || {
-        svc.save_as_file_bytes(
+        svc.save_as_file_bytes_with_guard(
             session_id.as_deref(),
             &suggested_name,
             format,
             &bytes_base64,
             hwp_fix,
+            forbid_same,
         )
     })
     .await

@@ -8,6 +8,7 @@ import { cs as form } from './parts/form/cs'
 import { cs as text } from './parts/text/cs'
 import { cs as pages } from './parts/pages/cs'
 import { cs as link } from './parts/link/cs'
+import { cs as redact } from './parts/redact/cs'
 import { cs as ai } from './parts/ai/cs'
 
 // Each feature of track T2 fills its own part under ./parts; this file only joins them.
@@ -21,5 +22,6 @@ export const cs = {
   ...text,
   ...pages,
   ...link,
+  ...redact,
   ...ai,
 } as const satisfies Record<keyof typeof zh, string>

@@ -1,5 +1,6 @@
 // Line icons of the PDF edit bar and its More-sheet entries (shared SvgIcon frame).
 import { SvgIcon, type IconProps } from '../../../components/icons/svgIcon'
+export { IconPdfRedact } from '../features/redact/icons'
 
 export function IconPdfPen(props: IconProps) {
   return (
