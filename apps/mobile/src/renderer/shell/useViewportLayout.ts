@@ -117,9 +117,22 @@ export function useViewportLayout(breakpointPx = MOBILE_TABLET_BREAKPOINT_PX): V
         if (id !== undefined) clearTimeout(id)
       }
     }
+    let last: ViewportLayoutState | null = null
     const update = () => {
+      if (typeof document === 'undefined') return
       resetRootViewportScroll()
       const next = readViewportState(breakpointPx)
+      // The delayed re-checks mostly find nothing new; skip the re-render then.
+      if (
+        last &&
+        last.width === next.width &&
+        last.windowClass === next.windowClass &&
+        last.isTablet === next.isTablet &&
+        last.keyboardInsetPx === next.keyboardInsetPx
+      ) {
+        return
+      }
+      last = next
       publishToRoot(next)
       setState(next)
     }
