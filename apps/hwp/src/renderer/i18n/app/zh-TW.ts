@@ -321,4 +321,21 @@ export const zhTW = {
     '字數含空格。不含空格：全文 {totalNoSpace}。 與文件資訊相同，不計頁首、頁尾、註腳和章節附註。',
   charCountHintSelected:
     '含空格：選取 {selected} / 全文 {total}。不含空格：選取 {selectedNoSpace} / 全文 {totalNoSpace}。 與文件資訊相同，不計頁首、頁尾、註腳和章節附註。',
+  checkRuleSetLabel: '檢查規則集',
+  checkPageFitTitle: '版面調整與整理',
+  checkPageFitMinimal: '最小調整',
+  checkPageFitReadable: '易讀排版',
+  checkPageFitGongmun: '公文緊湊',
+  checkPageFitRun: '整理版面',
+  checkPageFitDone: '已調整 {applied} 處（{before} → {after} 頁）',
+  checkPageFitNoChange: '沒有需要調整的項目。',
+  checkFormGuard: '檢查表單殘留',
+  checkFormGuardOk: '未發現未填寫的佔位符號。',
+  checkFormGuardHits: '發現 {count} 處未填寫佔位符號',
+  aiPrivacyOff: '隱私假名化：關',
+  aiPrivacyStandard: '隱私假名化：標準',
+  aiPrivacyStrict: '隱私假名化：嚴格',
+  aiPrivacyTip:
+    '在本地將文件與對話中的個人資料替換為假名標記再傳送給 AI，寫入文件時自動還原（規則式）。',
+  aiPrivacyCount: '已保護 {count} 項',
 } satisfies Record<keyof typeof zh, string>

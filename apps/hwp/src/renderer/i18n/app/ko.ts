@@ -329,4 +329,21 @@ export const ko = {
     '글자 수는 공백을 포함해 셉니다. 공백 제외: 전체 {totalNoSpace}. 문서 정보처럼 머리말·꼬리말·각주·미주는 세지 않습니다.',
   charCountHintSelected:
     '공백 포함: 고른 글자 {selected} / 전체 {total}. 공백 제외: 고른 글자 {selectedNoSpace} / 전체 {totalNoSpace}. 문서 정보처럼 머리말·꼬리말·각주·미주는 세지 않습니다.',
+  checkRuleSetLabel: '검사 규칙 묶음',
+  checkPageFitTitle: '쪽 맞춤 다듬기',
+  checkPageFitMinimal: '최소 보정',
+  checkPageFitReadable: '읽기 좋게',
+  checkPageFitGongmun: '공문·보고서',
+  checkPageFitRun: '쪽 다듬기',
+  checkPageFitDone: '{applied}곳 다듬음 ({before} → {after}쪽)',
+  checkPageFitNoChange: '다듬을 곳이 없습니다.',
+  checkFormGuard: '양식 자리표시 확인',
+  checkFormGuardOk: '남은 자리표시가 없습니다.',
+  checkFormGuardHits: '남은 자리표시 {count}곳',
+  aiPrivacyOff: '개인정보 가명화 끔',
+  aiPrivacyStandard: '개인정보 가명화(표준)',
+  aiPrivacyStrict: '개인정보 가명화(엄격)',
+  aiPrivacyTip:
+    '문서와 대화의 개인정보를 로컬에서 가명 꼬리표로 바꿔 AI에게 보내고, 문서에 쓸 때 되돌립니다(규칙 기반).',
+  aiPrivacyCount: '보호 중 {count}건',
 } satisfies Record<keyof typeof zh, string>

@@ -401,6 +401,76 @@ export type AgentHeaderFooterState =
       size?: number
     }
 
+export type AgentPageFitProfile = 'minimal' | 'readable' | 'gongmun'
+
+export interface AgentPageFitOptions {
+  profile?: AgentPageFitProfile
+  dryRun?: boolean
+  adjustTracking?: boolean
+}
+
+export interface AgentPageFitIssue {
+  kind: string
+  page: number
+  sec: number
+  para: number
+  detail: string
+}
+
+export interface AgentPageFitInspect {
+  profile: AgentPageFitProfile
+  pageCount: number
+  pages: { page: number; fillPercent: number; freeMm: number }[]
+  skippedSections: number[]
+  issues: AgentPageFitIssue[]
+}
+
+export interface AgentPageFitResult {
+  profile: AgentPageFitProfile
+  dryRun: boolean
+  pagesBefore: number
+  pagesAfter: number
+  applied: { kind: string; count: number }[]
+  remaining: AgentPageFitIssue[]
+  pages: { page: number; fillPercent: number; freeMm: number }[]
+}
+
+export interface AgentFormSnapshot {
+  pageCount: number
+  tableCount: number
+  tables: { table: number; rows: number; cols: number; spanSig: string }[]
+}
+
+export interface AgentFormGuardOptions {
+  baseline?: AgentFormSnapshot | null
+  forbidWords?: string[]
+  checkPlaceholders?: boolean
+}
+
+export interface AgentFormResidue {
+  where: 'body' | 'cell' | 'field' | 'metadata'
+  kind: 'placeholder' | 'forbidden'
+  token: string
+  snippet: string
+  sec?: number
+  para?: number
+  table?: number
+  row?: number
+  col?: number
+  field?: number | string
+  name?: string
+}
+
+export interface AgentFormGuardResult {
+  ok: boolean
+  pageCount: number
+  pageDelta?: number
+  structureOk: boolean
+  structureDiffs: Record<string, unknown>[]
+  residueCount: number
+  residues: AgentFormResidue[]
+}
+
 export interface AgentPageLayout {
   sections: number
   pages: number
@@ -2173,6 +2243,14 @@ export interface AgentPluginSurface {
   documentShape(): AgentDocumentShape
   /** the page number, header and footer of the document */
   pageLayout(): AgentPageLayout
+  /** read-only page-fit diagnosis */
+  inspectPageFit(options?: AgentPageFitOptions): AgentPageFitInspect
+  /** deterministically fit pages and readability in one undoable step */
+  fitPages(options?: AgentPageFitOptions, changeOptions?: AgentChangeOptions): AgentPageFitResult
+  /** capture table structure and page count before filling a form */
+  snapshotForm(): AgentFormSnapshot
+  /** check form structure integrity, page growth, and leftover placeholders/forbidden words */
+  checkFormGuard(options?: AgentFormGuardOptions): AgentFormGuardResult
   setColumns(
     spec: { count: number; gapMm?: number | null; line?: AgentColumnLine | 'none' | null },
     options?: AgentChangeOptions,
