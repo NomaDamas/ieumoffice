@@ -29,6 +29,7 @@ import {
   decodePDFRawStream,
 } from 'pdf-lib'
 import type { RedactionInput, SavePdfRequest } from '../../pdf/src/shared/ipc'
+import { buildRedactionSaveRequest } from '../src/renderer/editors/pdf/edit/saveRequest'
 import { setEngineAssetLoader } from '../src/renderer/editors/pdf/engine/assets'
 import { createInThreadPdfEngine } from '../src/renderer/editors/pdf/engine/inThread'
 import { setRandomSource } from '../src/renderer/editors/pdf/engine/node-shims/crypto'
@@ -321,6 +322,7 @@ const PASS_CASES = [
   'encrypted enc128.pdf redaction keeps protection',
   'encrypted encrc4.pdf redaction keeps protection',
   'second sequential redaction on redacted copy',
+  'buildRedactionSaveRequest request parity',
 ] as const
 
 const REJECT_CASES = [
@@ -452,6 +454,35 @@ beforeAll(async () => {
       kind: 'save',
       source: 'first-redacted.pdf',
       request: redactReq([{ pageIndex: 1, rect: [18, 74, 210, 102] }]),
+    },
+    {
+      name: 'buildRedactionSaveRequest request parity',
+      kind: 'save',
+      source: 'annot.pdf',
+      request: buildRedactionSaveRequest(
+        [{ pageIndex: 0, rect: [20, 100, 160, 130] }],
+        { encrypted: false, password: null },
+        {
+          savedStaticFormFills: [
+            {
+              id: 'hit',
+              kind: 'text',
+              pageIndex: 0,
+              rect: [30, 105, 120, 125],
+              text: 'SECRET-FILL',
+              fontSize: 12,
+            },
+            {
+              id: 'keep',
+              kind: 'text',
+              pageIndex: 0,
+              rect: [220, 20, 290, 40],
+              text: 'KEEP-FILL',
+              fontSize: 12,
+            },
+          ],
+        },
+      ),
     },
     // ── 6 rejection cases ──
     {

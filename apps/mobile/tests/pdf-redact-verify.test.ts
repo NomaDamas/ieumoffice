@@ -26,11 +26,15 @@ import {
   PDFString,
   StandardFonts,
   decodePDFRawStream,
+  degrees,
 } from 'pdf-lib'
+import { pdfRectToCss } from '../../pdf/src/renderer/annotations'
 import type { RedactionInput, SavePdfRequest } from '../../pdf/src/shared/ipc'
 import { buildRedactionSaveRequest } from '../src/renderer/editors/pdf/edit'
 import { setEngineAssetLoader } from '../src/renderer/editors/pdf/engine/assets'
 import { createInThreadPdfEngine } from '../src/renderer/editors/pdf/engine/inThread'
+import { dragPointsToPdfRect } from '../src/renderer/editors/pdf/features/redact/redactModel'
+import { pdfPageGeom } from '../src/renderer/editors/pdf/view/model'
 import { openPdfModel } from '../src/renderer/editors/pdf/view/openPdf'
 import { pcUnlockProbe } from '../src/renderer/editors/pdf/view/pcEngineHooks'
 
@@ -474,5 +478,69 @@ describe('V7 PDF redaction zero-residual verification', () => {
     // Unlocked text is empty on page 0
     const afterText = (await pdfjsText(after, 'user123'))[0] ?? ''
     expect(afterText.trim()).toBe('')
+  })
+
+  it('erases text end-to-end on /Rotate 90 and /Rotate 270 pages from visual box drag through PDFium engine', async () => {
+    const doc = await PDFDocument.create()
+    const font = await doc.embedFont(StandardFonts.Helvetica)
+
+    const p0 = doc.addPage([400, 600])
+    p0.setRotation(degrees(90))
+    p0.drawText('KEEP-ROT90', { x: 40, y: 500, size: 16, font })
+    p0.drawText('SECRET-ROT90', { x: 40, y: 200, size: 16, font })
+
+    const p1 = doc.addPage([400, 600])
+    p1.setRotation(degrees(270))
+    p1.drawText('KEEP-ROT270', { x: 40, y: 500, size: 16, font })
+    p1.drawText('SECRET-ROT270', { x: 40, y: 200, size: 16, font })
+
+    const bytes = await doc.save({ useObjectStreams: false })
+    const model = await openPdfModel({
+      bytes,
+      fileName: 'rotated-pages.pdf',
+      writable: true,
+      isUntitled: false,
+      fromRecovery: false,
+      askPassword: async () => null,
+      unlockProbe: pcUnlockProbe,
+    })
+
+    const regions: RedactionInput[] = []
+    try {
+      const scale = 1.5
+      for (const pageIndex of [0, 1]) {
+        const geom = pdfPageGeom(model, pageIndex, 0)
+        expect(geom.rot).toBe(pageIndex === 0 ? 90 : 270)
+        // Project the PDF-space box of SECRET-ROT* into rotated visual CSS pixels,
+        // then feed those visual drag points back through dragPointsToPdfRect.
+        const visualBox = pdfRectToCss(geom, [34, 192, 200, 224], scale)
+        const dragged = dragPointsToPdfRect(
+          geom,
+          scale,
+          [visualBox.left, visualBox.top],
+          [visualBox.left + visualBox.width, visualBox.top + visualBox.height],
+        )
+        expect(dragged.ok).toBe(true)
+        if (!dragged.ok) return
+        regions.push({ pageIndex, rect: dragged.rect })
+      }
+    } finally {
+      await model.destroy()
+    }
+
+    const out = await runRedact(bytes, regions)
+    const texts = await pdfjsText(out)
+    expect(texts[0]).toContain('KEEP-ROT90')
+    expect(texts[0]).not.toContain('SECRET-ROT90')
+    expect(texts[1]).toContain('KEEP-ROT270')
+    expect(texts[1]).not.toContain('SECRET-ROT270')
+
+    const streams = await decodedStreams(out)
+    expect(streams).not.toContain('SECRET-ROT90')
+    expect(streams).not.toContain('SECRET-ROT270')
+
+    const loaded = await PDFDocument.load(out, { updateMetadata: false })
+    expect(loaded.getPage(0).getRotation().angle).toBe(90)
+    expect(loaded.getPage(1).getRotation().angle).toBe(270)
   })
 })
