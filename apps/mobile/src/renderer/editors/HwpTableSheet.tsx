@@ -129,7 +129,7 @@ function HwpTableSheetBody({
           className="mobile-hwp-table-scopes"
           role="group"
           aria-label={t('cellSelect')}
-          data-testid="hwp-table-scope-row"
+          data-testid="hwp-table-scopes"
         >
           {(
             [
