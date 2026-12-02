@@ -31,15 +31,16 @@ export function codaOf(word: string): { hasCoda: boolean; isRieul: boolean } | n
   const trimmed = word.replace(/[\s"'”’)\]}.,!?]+$/g, '')
   if (!trimmed) return null
   const last = trimmed[trimmed.length - 1]
+  if (!last) return null
   const code = last.charCodeAt(0)
 
   if (code >= HANGUL_BASE && code <= HANGUL_END) {
     const jong = (code - HANGUL_BASE) % 28
     return { hasCoda: jong !== 0, isRieul: jong === JONGSEONG_RIEUL }
   }
-  if (last in DIGIT_HAS_CODA) {
-    const d = DIGIT_HAS_CODA[last]
-    return { hasCoda: d.coda, isRieul: d.rieul }
+  const digitInfo = DIGIT_HAS_CODA[last]
+  if (digitInfo) {
+    return { hasCoda: digitInfo.coda, isRieul: digitInfo.rieul }
   }
   if (/[A-Za-z]/.test(last)) {
     const up = last.toUpperCase()
@@ -88,6 +89,7 @@ export function adjustFollowingParticle(word: string, suffix: string): string {
   const m = suffix.match(PARTICLE_RE)
   if (!m) return suffix
   const found = m[1]
+  if (!found) return suffix
   const coda = codaOf(word)
   if (!coda) return suffix
 

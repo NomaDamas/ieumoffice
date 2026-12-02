@@ -114,7 +114,7 @@ export class PseudonymVault {
     if (direct) return direct
     const inner =
       trimmed.startsWith('{{') && trimmed.endsWith('}}') ? trimmed.slice(2, -2) : trimmed
-    const base = inner.split('|')[0]
+    const base = inner.split('|')[0] ?? ''
     return this.byBaseId.get(base)
   }
 
@@ -167,8 +167,9 @@ export class PseudonymVault {
         // Split around markers so we never corrupt inside `{{...}}`
         const parts = out.split(/(\{\{[^{}]+\}\})/g)
         for (let i = 0; i < parts.length; i += 2) {
-          if (parts[i].includes(entry.value)) {
-            parts[i] = parts[i].split(entry.value).join(entry.marker)
+          const seg = parts[i]
+          if (seg && seg.includes(entry.value)) {
+            parts[i] = seg.split(entry.value).join(entry.marker)
           }
         }
         out = parts.join('')
@@ -214,8 +215,8 @@ export class PseudonymVault {
           const pm = tail.match(
             /^(으로부터|으로서|으로써|으로|로부터|로서|로써|로|이나|이랑|이며|이든|은|는|이|가|을|를|과|와|아|야|나|랑|며|든)/,
           )
-          if (pm) {
-            const origParticle = pm[1]
+          const origParticle = pm?.[1]
+          if (origParticle) {
             const newParticle = adjustFollowingParticle(entry.value, origParticle)
             result += newParticle
             cursor = end + origParticle.length

@@ -73,7 +73,7 @@ export function isValidKoreanRrn(raw: string): { valid: boolean; hint?: string }
   // Post-2020 random last-6 numbers (born >= 2020, genderDigit 3/4/7/8) may not obey legacy checksum.
   const weights = [2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5]
   let sum = 0
-  for (let i = 0; i < 12; i++) sum += Number(d[i]) * weights[i]
+  for (let i = 0; i < 12; i++) sum += Number(d[i]) * (weights[i] ?? 0)
   const check = Number(d[12])
   const isForeigner = genderDigit >= 5 && genderDigit <= 8
   const expected = isForeigner ? (13 - (sum % 11)) % 10 : (11 - (sum % 11)) % 10
@@ -94,7 +94,7 @@ export function isValidKoreanBizNo(raw: string): boolean {
   if (d.length !== 10) return false
   const weights = [1, 3, 7, 1, 3, 7, 1, 3, 5]
   let sum = 0
-  for (let i = 0; i < 9; i++) sum += Number(d[i]) * weights[i]
+  for (let i = 0; i < 9; i++) sum += Number(d[i]) * (weights[i] ?? 0)
   sum += Math.floor((Number(d[8]) * 5) / 10)
   const expected = (10 - (sum % 10)) % 10
   return Number(d[9]) === expected
