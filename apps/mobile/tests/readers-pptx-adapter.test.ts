@@ -651,3 +651,102 @@ describe('a built deck', () => {
     deck.dispose()
   })
 })
+
+const NODE_NOTES_SAVE = `
+const chunks = []
+for await (const c of process.stdin) chunks.push(c)
+const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+const bytes = new Uint8Array(Buffer.from(payload.base64, 'base64'))
+const { openPptx, setSlideNotes, savePptx } = await import('@genoffice/pptx-engine')
+const opened = await openPptx(bytes)
+for (const edit of payload.edits) {
+  setSlideNotes(opened, edit.slideIndex, edit.text)
+}
+const saved = await savePptx(opened)
+process.stdout.write(Buffer.from(saved).toString('base64'))
+`
+
+function nodeSaveNotes(
+  bytes: Uint8Array,
+  edits: ReadonlyArray<{ readonly slideIndex: number; readonly text: string }>,
+): Uint8Array {
+  const out = execFileSync(
+    process.execPath,
+    ['--import', 'tsx', '--input-type=module', '-e', NODE_NOTES_SAVE],
+    {
+      cwd: resolve(__dirname, '..'),
+      input: JSON.stringify({ base64: Buffer.from(bytes).toString('base64'), edits }),
+      maxBuffer: 256 * 1024 * 1024,
+    },
+  )
+  return new Uint8Array(Buffer.from(out.toString('utf8'), 'base64'))
+}
+
+async function zipParts(bytes: Uint8Array): Promise<Map<string, Uint8Array>> {
+  const zip = await JSZip.loadAsync(bytes)
+  const parts = new Map<string, Uint8Array>()
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir) continue
+    parts.set(name, await entry.async('uint8array'))
+  }
+  return parts
+}
+
+describe('PPTX speaker notes save parity with PC (Node engine)', () => {
+  const noteFixture = (name: string): Uint8Array =>
+    new Uint8Array(readFileSync(join(FIXTURES, 'notes', name)))
+
+  const cases: ReadonlyArray<{
+    readonly label: string
+    readonly file: string
+    readonly edits: ReadonlyArray<{ readonly slideIndex: number; readonly text: string }>
+  }> = [
+    {
+      label: 'formatted PowerPoint notes (in-place single-paragraph edit + attributed <a:p>)',
+      file: '01-powerpoint-formatted-notes.pptx',
+      edits: [{ slideIndex: 0, text: '인사말\n핵심 수치: 45%\n질의응답 5분' }],
+    },
+    {
+      label: 'Hancom notes (append line + create new note on second slide)',
+      file: '02-hancom-empty-br-notes.pptx',
+      edits: [
+        {
+          slideIndex: 0,
+          text: '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄',
+        },
+        { slideIndex: 1, text: '두 번째 슬라이드 새 발표자 노트' },
+      ],
+    },
+    {
+      label: 'deck without notesMaster/notesSlides (fresh creation with inferred en-US lang)',
+      file: '03-no-notes-deck.pptx',
+      edits: [{ slideIndex: 0, text: 'Welcome everyone\nKey point & <summary>' }],
+    },
+  ]
+
+  it.each(cases)(
+    'produces byte-identical zip parts to Node savePptx: $label',
+    async ({ file, edits }) => {
+      const input = noteFixture(file)
+      const mobileDeck = await openDeck(input)
+      try {
+        for (const edit of edits) {
+          expect(mobileDeck.setSlideNotes(edit.slideIndex, edit.text)).toBe(true)
+        }
+        const mobileSaved = await mobileDeck.saveBytes()
+        const pcSaved = nodeSaveNotes(input, edits)
+
+        const mobileParts = await zipParts(mobileSaved)
+        const pcParts = await zipParts(pcSaved)
+        expect([...mobileParts.keys()].sort()).toEqual([...pcParts.keys()].sort())
+        for (const [name, pcBytes] of pcParts) {
+          const mobBytes = mobileParts.get(name)!
+          expect(Buffer.compare(Buffer.from(mobBytes), Buffer.from(pcBytes)), name).toBe(0)
+        }
+      } finally {
+        mobileDeck.dispose()
+      }
+    },
+    SLOW,
+  )
+})
