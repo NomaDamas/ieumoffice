@@ -265,6 +265,7 @@ describe('finishing a Korean composition first', () => {
     expect(action).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1)
     expect(action).toHaveBeenCalledTimes(1)
+    expect(tracker.composing).toBe(true)
     tracker.dispose()
   })
 })

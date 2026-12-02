@@ -9,6 +9,9 @@ import type {
   UniverRuntime,
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { createMobileUniver, installDesktopFormulaBar } from './createMobileUniver'
+import { commitOpenCell, univerCellEditing } from './commitCell'
+import { createCompositionTracker } from './composition'
+import { createEditHold, type EditHold } from './editHold'
 import { installExcelCompat } from './excelCompat'
 import { installFormulaBarSync } from './formulaBarSync'
 import { installPinchZoom } from './pinchZoom'
@@ -62,6 +65,8 @@ export interface MobileGridOptions {
   readonly onCellEditing: (editing: boolean) => void
   /** An edit went into the journal (`pending`: the journal's size). */
   readonly onEdited?: (pending: number) => void
+  /** An edit was refused because a save runs. */
+  readonly onEditHeld?: () => void
   /** An edit gate refused a command (the desktop's status-bar text). */
   readonly onNotice?: (message: string) => void
   /** A long press on a row or column header in edit mode (the line menu). */
@@ -77,6 +82,8 @@ export interface MobileGrid {
   readonly element: HTMLElement
   readonly runtime: UniverRuntime
   readonly lazyWorkbookRef: { current: LazyWorkbookState | null }
+  /** Holds the edits while a save runs. */
+  readonly edits: EditHold
   load(file: WorkbookFile): Promise<void>
   setViewMode(view: boolean): void
   /** Re-measure after the element moved or the viewport changed size. */
@@ -121,8 +128,15 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   })
 
   let viewMode = true
-  const viewGuard = installViewModeGuard(runtime, { initialView: viewMode })
   const api = runtime.univerAPI
+  const composition = createCompositionTracker()
+  const openCell = univerCellEditing(runtime)
+  const edits = createEditHold(() => commitOpenCell(openCell, composition))
+  const viewGuard = installViewModeGuard(runtime, {
+    initialView: viewMode,
+    held: edits.held,
+    ...(options.onEditHeld ? { onHeld: options.onEditHeld } : {}),
+  })
   const gestures = installGestureLayer(element, runtime, {
     isViewMode: () => viewMode,
     onHeaderLongPress: (axis, index, wasSelected) =>
@@ -134,6 +148,11 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
     if (params.eventType === DeviceInputEventType.Dblclick && !gestures.acceptsDoubleTap()) {
       params.cancel = true
+      return
+    }
+    if (edits.held()) {
+      params.cancel = true
+      options.onEditHeld?.()
       return
     }
     if (!viewMode) return
@@ -158,6 +177,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     element,
     runtime,
     lazyWorkbookRef,
+    edits,
     async load(file) {
       quietFocus?.end()
       const quiet = holdKeyboardDuringLoad(element, () => cellEditing)
@@ -184,6 +204,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       if (disposed) return
       disposed = true
       quietFocus?.end()
+      composition.dispose()
       keyboard.dispose()
       beforeEdit.dispose()
       viewGuard.dispose()

@@ -75,6 +75,8 @@ export default function SheetsGridView({
           host.markDirty(true)
           host.contentChanged()
         },
+        onEditHeld: () =>
+          host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' }),
         // Gate refusals; a desktop status line that comes this way stays out of the toasts.
         onNotice: toastUnlessStatus((message) => host.showToast(message)),
         onHeaderLongPress: (axis, index, wasSelected) => {
