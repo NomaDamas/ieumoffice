@@ -193,12 +193,55 @@ describe('runPdfTool with the mirror page engine', () => {
     )
   })
 
-  it('refuses the later tools the mirror engine leaves out', async () => {
+  it('runs nup, pageSize, splitPages, duplex and overlay to the PC bytes', async () => {
+    const doc = await textPages(5)
+    const bg = await textPages(3, 180)
+    const nupOpts = checked('nup', { perSheet: 4, direction: 'vertical', separator: true }, 5)
+    same(
+      await runPdfTool('nup', [doc], nupOpts, { engine }),
+      await pc.runPdfTool('nup', [doc], nupOpts),
+    )
+    const sizeOpts = checked('pageSize', { paper: 'Letter' }, 5)
+    same(
+      await runPdfTool('pageSize', [doc], sizeOpts, { engine }),
+      await pc.runPdfTool('pageSize', [doc], sizeOpts),
+    )
+    const splitOpts = checked('splitPages', { perPage: 4 }, 5)
+    same(
+      await runPdfTool('splitPages', [doc], splitOpts, { engine }),
+      await pc.runPdfTool('splitPages', [doc], splitOpts),
+    )
+    const duplexOpts = checked('duplex', { sheetPages: 2 }, 5)
+    same(
+      await runPdfTool('duplex', [doc, bg], duplexOpts, { engine }),
+      await pc.runPdfTool('duplex', [doc, bg], duplexOpts),
+    )
+    const overlayOpts = checkOptions(
+      'overlay',
+      { layer: 'front', backgroundPage: 2, applyPages: '1-3,5' },
+      5,
+      3,
+    )
+    if (!overlayOpts.ok) throw new Error('unexpected')
+    same(
+      await runPdfTool('overlay', [doc, bg], overlayOpts.options, { engine }),
+      await pc.runPdfTool('overlay', [doc, bg], overlayOpts.options),
+    )
+  })
+
+  it('refuses optional page tools when a caller passes an engine without them', async () => {
     const bytes = await textPages(2)
+    const minimal: PageEngine = {
+      mergePdfBytes: engine.mergePdfBytes,
+      extractPagesBytes: engine.extractPagesBytes,
+      rotateAllPages: engine.rotateAllPages,
+      removePages: engine.removePages,
+      readText: engine.readText,
+    }
     for (const tool of ['nup', 'pageSize', 'splitPages'] as const) {
-      await expect(runPdfTool(tool, [bytes], checked(tool, {}, 2), { engine })).rejects.toThrow(
-        `unsupported: ${tool}`,
-      )
+      await expect(
+        runPdfTool(tool, [bytes], checked(tool, {}, 2), { engine: minimal }),
+      ).rejects.toThrow(`unsupported: ${tool}`)
     }
   })
 
