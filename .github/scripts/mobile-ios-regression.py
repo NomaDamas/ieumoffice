@@ -240,18 +240,34 @@ class Probe:
                 .find(e => (e.innerText || '').includes({json.dumps(name)}));
               const el = byId || byName;
               if (!el) return null;
-              el.scrollIntoView({{block:'center'}});
-              const r = el.getBoundingClientRect();
+              let r = el.getBoundingClientRect();
               const w = window.visualViewport;
-              const maxY = w ? w.height + w.offsetTop : innerHeight;
+              const maxY = (w ? w.height + w.offsetTop : innerHeight) - 72;
+              if (r.top < 80 || r.bottom > maxY) {{
+                el.scrollIntoView({{block:'center'}});
+                r = el.getBoundingClientRect();
+              }}
               if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= maxY) return null;
               return {{
                 x: (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2,
                 y: (Math.max(r.top, 0) + Math.min(r.bottom, maxY)) / 2,
               }};
             }})()""")
-        point = self.wait(f"Missing visible recent row for {name}", locate, 24)
-        self.tap(point)
+        for _ in range(2):
+            point = self.wait(f"Missing visible recent row for {name}", locate, 24)
+            self.tap(point)
+            # If cold-start AXe tap jitter accidentally entered Home multi-select, exit and retry once.
+            time.sleep(0.35)
+            opened = self.evaluate("""(() => {
+              if (document.querySelector('[data-testid="editor-header"]')) return 'editor';
+              if (document.querySelector('[data-testid="home-act-selection-close"]')) return 'select';
+              return '';
+            })()""")
+            if opened == 'select':
+                self.click('[data-testid="home-act-selection-close"]')
+                time.sleep(0.35)
+                continue
+            break
         self.see('[data-testid="editor-header"]', 40)
 
 
@@ -290,7 +306,10 @@ def word(p):
     })()""")))
     def keyboard_geometry():
         return p.evaluate("""(() => {
-          const bar = document.querySelector('.docx-toolbar')?.getBoundingClientRect();
+          const bar = (
+            document.querySelector('.docx-toolbar .ds-edit-bar')
+            || document.querySelector('.docx-toolbar')
+          )?.getBoundingClientRect();
           const viewport = visualViewport;
           return {innerHeight, viewportHeight:viewport?.height, offsetTop:viewport?.offsetTop,
             keyboardInset:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-kb')),
@@ -754,7 +773,7 @@ def v4_hwp_table(p):
     p.shot("02-table-button")
     p.click(table_btn)
     p.see('[data-testid="hwp-table-summary"]', 15)
-    p.see('[data-testid="hwp-table-scopes"]', 10)
+    p.see('[data-testid="hwp-table-insert-row-below"]', 10)
     p.evidence["tableSummary"] = p.point('[data-testid="hwp-table-summary"]')
     p.shot("03-table-sheet")
 
