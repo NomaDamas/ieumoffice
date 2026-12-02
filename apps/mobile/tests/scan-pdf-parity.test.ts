@@ -70,9 +70,26 @@ function makeMinimalJpeg(width: number, height: number): Uint8Array {
 
 const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
+interface PdfiumCharBox {
+  ch: string
+  left: number
+  right: number
+  bottom: number
+  top: number
+}
+
+interface PdfiumBounds {
+  left: number
+  bottom: number
+  right: number
+  top: number
+}
+
 interface PdfiumExtractedPage {
   text: string
   renderModes: number[]
+  charBoxes: PdfiumCharBox[]
+  imageBounds: PdfiumBounds[]
 }
 
 async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage[]> {
@@ -87,6 +104,8 @@ async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage
     _free(ptr: number): void
     HEAPU8: Uint8Array
     HEAPU16: Uint16Array
+    HEAPF32: Float32Array
+    HEAPF64: Float64Array
     _FPDF_LoadMemDocument(ptr: number, len: number, pass: number): number
     _FPDF_CloseDocument(doc: number): void
     _FPDF_GetPageCount(doc: number): number
@@ -95,10 +114,26 @@ async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage
     _FPDFText_LoadPage(page: number): number
     _FPDFText_ClosePage(tp: number): void
     _FPDFText_CountChars(tp: number): number
+    _FPDFText_GetUnicode(tp: number, idx: number): number
+    _FPDFText_GetCharBox(
+      tp: number,
+      idx: number,
+      left: number,
+      right: number,
+      bottom: number,
+      top: number,
+    ): number
     _FPDFText_GetText(tp: number, start: number, count: number, buf: number): number
     _FPDFPage_CountObjects(page: number): number
     _FPDFPage_GetObject(page: number, idx: number): number
     _FPDFPageObj_GetType(obj: number): number
+    _FPDFPageObj_GetBounds(
+      obj: number,
+      left: number,
+      bottom: number,
+      right: number,
+      top: number,
+    ): number
     _FPDFTextObj_GetTextRenderMode(obj: number): number
   }
   m._PDFiumExt_Init()
@@ -107,6 +142,8 @@ async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage
   const doc = m._FPDF_LoadMemDocument(ptr, bytes.length, 0)
   expect(doc).toBeGreaterThan(0)
   const out: PdfiumExtractedPage[] = []
+  const f64Buf = m._malloc(4 * 8)
+  const f32Buf = m._malloc(4 * 4)
   try {
     const count = m._FPDF_GetPageCount(doc)
     for (let i = 0; i < count; i++) {
@@ -114,6 +151,7 @@ async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage
       const tp = m._FPDFText_LoadPage(page)
       const chars = m._FPDFText_CountChars(tp)
       let text = ''
+      const charBoxes: PdfiumCharBox[] = []
       if (chars > 0) {
         const buf = m._malloc((chars + 1) * 2)
         try {
@@ -123,21 +161,52 @@ async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage
         } finally {
           m._free(buf)
         }
+        for (let c = 0; c < chars; c++) {
+          const code = m._FPDFText_GetUnicode(tp, c)
+          const ch = String.fromCharCode(code)
+          if (
+            m._FPDFText_GetCharBox(tp, c, f64Buf, f64Buf + 8, f64Buf + 16, f64Buf + 24)
+          ) {
+            const base = f64Buf >> 3
+            charBoxes.push({
+              ch,
+              left: m.HEAPF64[base]!,
+              right: m.HEAPF64[base + 1]!,
+              bottom: m.HEAPF64[base + 2]!,
+              top: m.HEAPF64[base + 3]!,
+            })
+          }
+        }
       }
       const renderModes: number[] = []
+      const imageBounds: PdfiumBounds[] = []
       const objCount = m._FPDFPage_CountObjects(page)
       for (let o = 0; o < objCount; o++) {
         const obj = m._FPDFPage_GetObject(page, o)
-        // FPDF_PAGEOBJ_TEXT === 1
-        if (m._FPDFPageObj_GetType(obj) === 1) {
+        const objType = m._FPDFPageObj_GetType(obj)
+        // FPDF_PAGEOBJ_TEXT === 1, FPDF_PAGEOBJ_IMAGE === 3
+        if (objType === 1) {
           renderModes.push(m._FPDFTextObj_GetTextRenderMode(obj))
+        } else if (
+          objType === 3 &&
+          m._FPDFPageObj_GetBounds(obj, f32Buf, f32Buf + 4, f32Buf + 8, f32Buf + 12)
+        ) {
+          const base = f32Buf >> 2
+          imageBounds.push({
+            left: m.HEAPF32[base]!,
+            bottom: m.HEAPF32[base + 1]!,
+            right: m.HEAPF32[base + 2]!,
+            top: m.HEAPF32[base + 3]!,
+          })
         }
       }
-      out.push({ text, renderModes })
+      out.push({ text, renderModes, charBoxes, imageBounds })
       m._FPDFText_ClosePage(tp)
       m._FPDF_ClosePage(page)
     }
   } finally {
+    m._free(f32Buf)
+    m._free(f64Buf)
     m._FPDF_CloseDocument(doc)
     m._free(ptr)
   }
@@ -233,7 +302,7 @@ describe('V2 document scan PC parity', () => {
     expect(sha256(mobileOutcome.files[0]!.bytes)).toBe(sha256(pcBytes))
   })
 
-  it('bakes invisible render-mode-3 Korean+English OCR layer matching PC applyTextInserts', async () => {
+  it('bakes invisible render-mode-3 OCR layer matching PC applyTextInserts (circular insert-list comparison)', async () => {
     const mobileOutcome = await buildScanOutput({
       baseName: 'scan-ocr',
       format: 'pdf',
@@ -246,7 +315,10 @@ describe('V2 document scan PC parity', () => {
     if (!mobileOutcome.ok) return
     const mobilePdf = mobileOutcome.files[0]!.bytes
 
-    // Compare against PC imagesToPdfBytes + buildScanOcrTextInserts + PC applyTextInserts directly.
+    // Note: this comparison is circular for the insert list itself because both sides use the
+    // mobile helper `buildScanOcrTextInserts`; it proves mobile PDF engine baking matches PC
+    // `applyTextInserts` on the same inserts. Independent geometry for a 90-degree rotated page
+    // is checked against PDFium image bounds and `FPDFText_GetCharBox` in the test below.
     const pcBasePdf = await imagesToPdfBytes([jpg1, jpg2], {
       paper: PAPER_POINTS.A4,
       marginPt: MARGIN_POINTS.none,
@@ -277,6 +349,7 @@ describe('V2 document scan PC parity', () => {
       expect(mobilePages[i]!.renderModes.every((mode) => mode === 3)).toBe(true)
       expect(mobilePages[i]!.renderModes).toEqual(pcPages[i]!.renderModes)
       expect(mobilePages[i]!.text).toBe(pcPages[i]!.text)
+      expect(mobilePages[i]!.charBoxes).toEqual(pcPages[i]!.charBoxes)
     }
 
     // Confirm PDF.js search text extraction matches on both pages.
@@ -286,6 +359,96 @@ describe('V2 document scan PC parity', () => {
     expect(pdfjsMobile[0]).toContain('이음오피스')
     expect(pdfjsMobile[0]).toContain('Invoice 2026-12-02')
     expect(pdfjsMobile[1]).toContain('결재 승인 확인')
+  })
+
+  it('places 90-degree rotated OCR char boxes (FPDFText_GetCharBox) inside the expected image area (circular insert-list comparison with PC)', async () => {
+    // Wide landscape image (1600x800) rotated 90 deg CW becomes tall portrait (800x1600) centered
+    // on A4 with real left/right letterbox margins (~87 pt each side).
+    const narrowJpg = makeMinimalJpeg(1600, 800)
+    const rotPage: ScanReviewPage = {
+      id: 'rot-1',
+      pageId: 'page-rot.jpg',
+      width: 1600,
+      height: 800,
+      rotation: 90,
+      thumbBase64: '',
+    }
+    const rawLine: NormalizedOcrLine = {
+      text: '회전 확인 Test90',
+      // Pre-rotation bottom-left normalized image box near top-left (u in [0.10, 0.45], v in [0.75, 0.85]).
+      box: { x0: 0.1, y0: 0.75, x1: 0.45, y1: 0.85 },
+      confidence: 0.95,
+    }
+
+    const mobileOutcome = await buildScanOutput({
+      baseName: 'scan-rot90',
+      format: 'pdf',
+      ocrEnabled: true,
+      pages: [rotPage],
+      readPageBytes: async () => narrowJpg,
+      recognizePage: async () => [rawLine],
+    })
+    expect(mobileOutcome.ok).toBe(true)
+    if (!mobileOutcome.ok) return
+
+    // Circular insert-list comparison against PC applyTextInserts (both sides use mobile
+    // `buildScanOcrTextInserts` for the TextInsertInput list).
+    const pcBasePdf = await imagesToPdfBytes([narrowJpg], {
+      paper: PAPER_POINTS.A4,
+      marginPt: MARGIN_POINTS.none,
+      orientation: 'auto',
+      rotations: [90],
+    })
+    const placement = computeA4ImagePlacement(readImageInfo(narrowJpg)!, 90)
+    const inserts = buildScanOcrTextInserts([placement], [90], [[rawLine]])
+    const { applyTextInserts } = await import('../../pdf/src/main/text-edit')
+    const pcApplied = await applyTextInserts(pcBasePdf, inserts)
+    expect(pcApplied.skipped).toEqual([])
+
+    const [mobilePage] = await inspectWithPdfium(mobileOutcome.files[0]!.bytes)
+    const [pcPage] = await inspectWithPdfium(pcApplied.bytes)
+    expect(mobilePage).toBeDefined()
+    expect(pcPage).toBeDefined()
+    expect(mobilePage!.charBoxes).toEqual(pcPage!.charBoxes)
+    expect(mobilePage!.renderModes.length).toBeGreaterThan(0)
+    expect(mobilePage!.renderModes.every((mode) => mode === 3)).toBe(true)
+
+    // Verify actual PDF image bounds reported by PDFium match A4 letterboxed placement.
+    expect(mobilePage!.imageBounds).toHaveLength(1)
+    const img = mobilePage!.imageBounds[0]!
+    const imgW = img.right - img.left
+    const imgH = img.top - img.bottom
+    expect(img.left).toBeCloseTo(placement.boxX, 1)
+    expect(img.bottom).toBeCloseTo(placement.boxY, 1)
+    expect(imgW).toBeCloseTo(placement.boxW, 1)
+    expect(imgH).toBeCloseTo(placement.boxH, 1)
+    expect(img.left).toBeGreaterThan(50)
+
+    // Under 90-degree CW image transform (orientedImageMatrix case 6: X = x + v*w, Y = y + (1-u)*h),
+    // u in [0.10, 0.45], v in [0.75, 0.85] maps to X in [x + 0.75*w, x + 0.85*w],
+    // Y in [y + 0.55*h, y + 0.90*h].
+    const expectedX0 = img.left + rawLine.box.y0 * imgW
+    const expectedX1 = img.left + rawLine.box.y1 * imgW
+    const expectedY0 = img.bottom + (1 - rawLine.box.x1) * imgH
+    const expectedY1 = img.bottom + (1 - rawLine.box.x0) * imgH
+
+    const visibleChars = mobilePage!.charBoxes.filter((cb) => cb.ch.trim().length > 0)
+    expect(visibleChars.length).toBeGreaterThanOrEqual(8)
+    const tol = 6
+    for (const cb of visibleChars) {
+      // Every character box must lie strictly inside the rendered image area (not in letterbox margins).
+      expect(cb.left).toBeGreaterThanOrEqual(img.left - tol)
+      expect(cb.right).toBeLessThanOrEqual(img.right + tol)
+      expect(cb.bottom).toBeGreaterThanOrEqual(img.bottom - tol)
+      expect(cb.top).toBeLessThanOrEqual(img.top + tol)
+      // And its center must fall inside the expected 90-degree-rotated OCR region.
+      const cx = (cb.left + cb.right) / 2
+      const cy = (cb.bottom + cb.top) / 2
+      expect(cx).toBeGreaterThanOrEqual(expectedX0 - tol)
+      expect(cx).toBeLessThanOrEqual(expectedX1 + tol)
+      expect(cy).toBeGreaterThanOrEqual(expectedY0 - tol)
+      expect(cy).toBeLessThanOrEqual(expectedY1 + tol)
+    }
   })
 
   it('exports .txt and .md from OCR and refuses when no text is recognized', async () => {
