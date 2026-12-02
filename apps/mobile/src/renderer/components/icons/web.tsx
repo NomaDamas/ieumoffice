@@ -104,3 +104,110 @@ export function IconWebDelete(props: IconProps) {
     </SvgIcon>
   )
 }
+
+/** Element style sheet (two horizontal sliders). */
+export function IconWebStyle(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <line x1="4" y1="7" x2="20" y2="7" />
+      <circle cx="9" cy="7" r="2.2" />
+      <line x1="4" y1="17" x2="20" y2="17" />
+      <circle cx="15" cy="17" r="2.2" />
+    </SvgIcon>
+  )
+}
+
+/** Duplicate the selected element (overlapping rectangles). */
+export function IconWebDuplicate(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+    </SvgIcon>
+  )
+}
+
+/** Move the selected element up (arrow up). */
+export function IconWebMoveUp(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <line x1="12" y1="19" x2="12" y2="5" />
+      <polyline points="6 11 12 5 18 11" />
+    </SvgIcon>
+  )
+}
+
+/** Move the selected element down (arrow down). */
+export function IconWebMoveDown(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <polyline points="6 13 12 19 18 13" />
+    </SvgIcon>
+  )
+}
+
+/** Drag grip for free-position element move (six dots). */
+export function IconWebDragGrip(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none" />
+    </SvgIcon>
+  )
+}
+
+/** Flip image horizontally. */
+export function IconWebFlipH(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M12 3v18" />
+      <path d="M8 7L4 12l4 5V7z" />
+      <path d="M16 7l4 5-4 5V7z" />
+    </SvgIcon>
+  )
+}
+
+/** Flip image vertically. */
+export function IconWebFlipV(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M3 12h18" />
+      <path d="M7 8l5-4 5 4H7z" />
+      <path d="M7 16l5 4 5-4H7z" />
+    </SvgIcon>
+  )
+}
+
+/** Rotate image 90 degrees counter-clockwise. */
+export function IconWebRotateLeft(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M7 8a6 6 0 1 1-1.5 6" />
+      <polyline points="7 3 7 8 12 8" />
+    </SvgIcon>
+  )
+}
+
+/** Rotate image 90 degrees clockwise. */
+export function IconWebRotateRight(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M17 8a6 6 0 1 0 1.5 6" />
+      <polyline points="17 3 17 8 12 8" />
+    </SvgIcon>
+  )
+}
+
+/** Disclosure chevron pointing down. */
+export function IconWebChevronDown(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <polyline points="6 9 12 15 18 9" />
+    </SvgIcon>
+  )
+}
