@@ -23,6 +23,11 @@ export type PdfToolsIconId =
   | 'decrypt'
   | 'repair'
   | 'stripAnnots'
+  | 'duplex'
+  | 'nup'
+  | 'pageSize'
+  | 'splitPages'
+  | 'overlay'
   | 'edit'
 
 // PC IconMergePdf
@@ -173,6 +178,59 @@ export function PdfToolsStripAnnotsIcon(props: IconProps) {
   )
 }
 
+// PC IconDuplex
+export function PdfToolsDuplexIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="4.5" y="5" width="7" height="14" rx="1" />
+      <path d="M6.75 9 H9.25 M6.75 11.5 H9.25 M6.75 14 H8.25" />
+      <rect x="12.5" y="5" width="7" height="14" rx="1" strokeDasharray="2.2 1.8" />
+    </SvgIcon>
+  )
+}
+
+// PC IconMergePages
+export function PdfToolsNupIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="5" y="4.5" width="14" height="15" rx="1" />
+      <path d="M12 4.5 V19.5 M5 12 H19" />
+    </SvgIcon>
+  )
+}
+
+// PC IconPageSize
+export function PdfToolsPageSizeIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="4.5" y="4.5" width="15" height="15" rx="1" />
+      <rect x="8.5" y="8.5" width="7" height="9" rx="0.8" strokeDasharray="2 1.6" />
+    </SvgIcon>
+  )
+}
+
+// PC IconSplitPages
+export function PdfToolsSplitPagesIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="5" y="4.5" width="14" height="15" rx="1" />
+      <path d="M12 4.5 V19.5" strokeDasharray="2.2 1.8" />
+      <path d="M8.2 12 L5.8 12 M6.6 10.8 L5.4 12 L6.6 13.2 M15.8 12 L18.2 12 M17.4 10.8 L18.6 12 L17.4 13.2" />
+    </SvgIcon>
+  )
+}
+
+// PC IconOverlay
+export function PdfToolsOverlayIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <rect x="8" y="4.5" width="11.5" height="13" rx="1" strokeDasharray="2.2 1.8" />
+      <rect x="4.5" y="7.5" width="11.5" height="12" rx="1" />
+      <path d="M7.5 12 H13 M7.5 14.5 H13 M7.5 17 H11" />
+    </SvgIcon>
+  )
+}
+
 // PC IconEditText (the PC tools window's "edit, sign" card uses it too)
 export function PdfToolsEditIcon(props: IconProps) {
   return (
@@ -198,5 +256,10 @@ export const pdfToolsIcons: Readonly<Record<PdfToolsIconId, (props: IconProps) =
   decrypt: PdfToolsDecryptIcon,
   repair: PdfToolsRepairIcon,
   stripAnnots: PdfToolsStripAnnotsIcon,
+  duplex: PdfToolsDuplexIcon,
+  nup: PdfToolsNupIcon,
+  pageSize: PdfToolsPageSizeIcon,
+  splitPages: PdfToolsSplitPagesIcon,
+  overlay: PdfToolsOverlayIcon,
   edit: PdfToolsEditIcon,
 }

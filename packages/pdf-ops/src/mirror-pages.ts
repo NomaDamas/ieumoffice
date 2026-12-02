@@ -7,10 +7,13 @@
  * - extractPdfPages = extractPagesBytes
  * - rotateAllPdfPages = applySaveRequest with only a rotation for every page
  * - removePdfPages = applySaveRequest with only deletedPages
+ * - mergePagesPdf = mergePagesBytes
+ * - setPdfPageSize = setPageSizeBytes
+ * - splitPdfPages = splitPagesBytes
  * tests/mirror-pages.test.ts runs each next to its original: when upstream
  * changes one, that test fails and the copy here is changed to match.
  */
-import { PDFBool, PDFDocument, PDFName, degrees } from 'pdf-lib'
+import { PDFBool, PDFDocument, PDFName, degrees, rgb } from 'pdf-lib'
 import { readPdfTextWith, type PdfTextPdfium } from './mirror-text'
 import type { PageEngine } from './tools'
 
@@ -104,10 +107,195 @@ function refreshFieldAppearances(pdfDoc: PDFDocument): void {
   if (needAppearances) form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True)
 }
 
+/** Grid shape for an N-up sheet: 2-up is a side-by-side pair, otherwise near-square */
+function mergeGrid(perSheet: number): { cols: number; rows: number } {
+  const n = Math.min(Math.max(Math.floor(perSheet), 2), 16)
+  if (n === 2) return { cols: 2, rows: 1 }
+  const cols = Math.ceil(Math.sqrt(n))
+  return { cols, rows: Math.ceil(n / cols) }
+}
+
+/**
+ * N-up imposition: mirrors mergePagesBytes in apps/pdf/src/main/save-pdf.ts.
+ * Places every perSheet consecutive pages onto one sheet, each scaled to fit
+ * its cell and centered.
+ */
+export async function mergePagesPdf(
+  bytes: Uint8Array,
+  options: { perSheet: number; direction: 'horizontal' | 'vertical'; separator: boolean },
+): Promise<Uint8Array> {
+  const perSheet = Math.min(Math.max(Math.floor(options.perSheet), 2), 16)
+  const src = await PDFDocument.load(bytes, { updateMetadata: false })
+  const out = await PDFDocument.create()
+  const total = src.getPageCount()
+  const first = src.getPage(0)
+  const { cols, rows } = mergeGrid(perSheet)
+  const normalizeRotation = (angle: number): number =>
+    (((Math.round(angle / 90) * 90) % 360) + 360) % 360
+  const firstRotation = normalizeRotation(first.getRotation().angle)
+  const firstTurns = firstRotation === 90 || firstRotation === 270
+  const firstDisplayW = firstTurns ? first.getHeight() : first.getWidth()
+  const firstDisplayH = firstTurns ? first.getWidth() : first.getHeight()
+  const sheetW = perSheet === 2 ? firstDisplayH : firstDisplayW
+  const sheetH = perSheet === 2 ? firstDisplayW : firstDisplayH
+  // embedPages throws on pages without a content stream (e.g. inserted blank pages)
+  for (const p of src.getPages()) {
+    if (!p.node.Contents()) {
+      p.node.set(PDFName.of('Contents'), src.context.register(src.context.stream('')))
+    }
+  }
+  const embedded = await out.embedPages(src.getPages())
+  const cellW = sheetW / cols
+  const cellH = sheetH / rows
+  for (let start = 0; start < total; start += perSheet) {
+    const sheet = out.addPage([sheetW, sheetH])
+    for (let i = 0; i < perSheet && start + i < total; i++) {
+      const ep = embedded[start + i]!
+      const sourcePage = src.getPage(start + i)
+      const rotation = normalizeRotation(sourcePage.getRotation().angle)
+      const turns = rotation === 90 || rotation === 270
+      const displayW = turns ? ep.height : ep.width
+      const displayH = turns ? ep.width : ep.height
+      const scale = Math.min(cellW / displayW, cellH / displayH)
+      const w = ep.width * scale
+      const h = ep.height * scale
+      const col = options.direction === 'vertical' ? Math.floor(i / rows) : i % cols
+      const row = options.direction === 'vertical' ? i % rows : Math.floor(i / cols)
+      const cellX = col * cellW
+      const cellY = sheetH - (row + 1) * cellH
+      const x =
+        rotation === 90
+          ? cellX + (cellW - h) / 2
+          : rotation === 180
+            ? cellX + (cellW + w) / 2
+            : rotation === 270
+              ? cellX + (cellW + h) / 2
+              : cellX + (cellW - w) / 2
+      const y =
+        rotation === 90
+          ? cellY + (cellH + w) / 2
+          : rotation === 180
+            ? cellY + (cellH + h) / 2
+            : rotation === 270
+              ? cellY + (cellH - w) / 2
+              : cellY + (cellH - h) / 2
+      sheet.drawPage(ep, {
+        x,
+        y,
+        xScale: scale,
+        yScale: scale,
+        rotate: degrees((360 - rotation) % 360),
+      })
+    }
+    if (options.separator) {
+      // Document content (not UI chrome) — fixed light gray cell hairline
+      const line = { thickness: 0.75, color: rgb(0.62, 0.62, 0.62) }
+      for (let c = 1; c < cols; c++) {
+        sheet.drawLine({
+          start: { x: c * cellW, y: 0 },
+          end: { x: c * cellW, y: sheetH },
+          ...line,
+        })
+      }
+      for (let r = 1; r < rows; r++) {
+        sheet.drawLine({
+          start: { x: 0, y: r * cellH },
+          end: { x: sheetW, y: r * cellH },
+          ...line,
+        })
+      }
+    }
+  }
+  return out.save({ useObjectStreams: false })
+}
+
+/**
+ * Resize every page to the target paper size (points): mirrors setPageSizeBytes
+ * in apps/pdf/src/main/save-pdf.ts.
+ */
+export async function setPdfPageSize(
+  bytes: Uint8Array,
+  targetW: number,
+  targetH: number,
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+  for (const page of doc.getPages()) {
+    const rot = ((page.getRotation().angle % 360) + 360) % 360
+    const tw = rot === 90 || rot === 270 ? targetH : targetW
+    const th = rot === 90 || rot === 270 ? targetW : targetH
+    const { x, y, width: w, height: h } = page.getMediaBox()
+    if (w === tw && h === th) continue
+    const k = Math.min(tw / w, th / h)
+    page.scaleContent(k, k)
+    page.scaleAnnotations(k, k)
+    const bx = x * k - (tw - w * k) / 2
+    const by = y * k - (th - h * k) / 2
+    page.setMediaBox(bx, by, tw, th)
+    page.setCropBox(bx, by, tw, th)
+  }
+  return doc.save({ useObjectStreams: false })
+}
+
+/** Map a fractional rect of the displayed page (after /Rotate, y down from the top) to user space */
+function displayFracToUserRect(
+  rot: number,
+  box: { x: number; y: number; width: number; height: number },
+  l: number,
+  t: number,
+  r: number,
+  b: number,
+): { x: number; y: number; w: number; h: number } {
+  const { x: x0, y: y0, width: W, height: H } = box
+  if (rot === 90) {
+    return { x: x0 + t * W, y: y0 + l * H, w: (b - t) * W, h: (r - l) * H }
+  }
+  if (rot === 180) {
+    return { x: x0 + (1 - r) * W, y: y0 + t * H, w: (r - l) * W, h: (b - t) * H }
+  }
+  if (rot === 270) {
+    return { x: x0 + (1 - b) * W, y: y0 + (1 - r) * H, w: (b - t) * W, h: (r - l) * H }
+  }
+  return { x: x0 + l * W, y: y0 + (1 - b) * H, w: (r - l) * W, h: (b - t) * H }
+}
+
+/**
+ * Split every page into a perPage grid of pages (left->right, top->bottom as
+ * displayed): mirrors splitPagesBytes in apps/pdf/src/main/save-pdf.ts.
+ */
+export async function splitPdfPages(bytes: Uint8Array, perPage: 2 | 4 | 9): Promise<Uint8Array> {
+  const src = await PDFDocument.load(bytes, { updateMetadata: false })
+  const out = await PDFDocument.create()
+  const { cols, rows } = mergeGrid(perPage)
+  const total = src.getPageCount()
+  for (let i = 0; i < total; i++) {
+    const copies = await out.copyPages(
+      src,
+      Array.from({ length: perPage }, () => i),
+    )
+    for (let c = 0; c < perPage; c++) {
+      const page = copies[c]!
+      const rot = ((page.getRotation().angle % 360) + 360) % 360
+      const col = c % cols
+      const row = Math.floor(c / cols)
+      const rect = displayFracToUserRect(
+        rot,
+        page.getCropBox(),
+        col / cols,
+        row / rows,
+        (col + 1) / cols,
+        (row + 1) / rows,
+      )
+      page.setMediaBox(rect.x, rect.y, rect.w, rect.h)
+      page.setCropBox(rect.x, rect.y, rect.w, rect.h)
+      out.addPage(page)
+    }
+  }
+  return out.save({ useObjectStreams: false })
+}
+
 /**
  * A page engine made of the mirrors, for the phone. PDFium is loaded by the
- * caller and only when text is read. The later tools (N-up, page size, page
- * split) are left out, so the runner refuses them as unsupported.
+ * caller and only when text is read.
  */
 export function mirrorPageEngine(loadPdfium: () => Promise<PdfTextPdfium>): PageEngine {
   return {
@@ -116,5 +304,8 @@ export function mirrorPageEngine(loadPdfium: () => Promise<PdfTextPdfium>): Page
     rotateAllPages: rotateAllPdfPages,
     removePages: removePdfPages,
     readText: async (bytes) => readPdfTextWith(await loadPdfium(), bytes),
+    mergePagesBytes: mergePagesPdf,
+    setPageSizeBytes: setPdfPageSize,
+    splitPagesBytes: splitPdfPages,
   }
 }
