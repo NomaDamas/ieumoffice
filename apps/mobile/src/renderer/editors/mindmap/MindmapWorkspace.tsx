@@ -1,19 +1,49 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { IconFitWidth, IconFileText, IconImage } from '../../components/MobileIcons'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  IconEdit,
+  IconFileText,
+  IconFitWidth,
+  IconImage,
+  IconMemo,
+  IconPlus,
+  IconTextFormat,
+} from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
 import {
+  IconMindmapBoundary,
+  IconMindmapChild,
   IconMindmapFoldAll,
+  IconMindmapLabel,
+  IconMindmapLink,
   IconMindmapPresent,
+  IconMindmapSibling,
+  IconMindmapSummary,
   IconMindmapTheme,
+  IconMindmapTrash,
   IconMindmapUnfoldAll,
 } from '../../components/icons/mindmap'
-import { Button, InlineNotice, StickyActions, iconPx } from '../../ds'
+import {
+  ActionTiles,
+  Button,
+  EditBar,
+  InlineNotice,
+  StickyActions,
+  iconPx,
+  type ActionTile,
+  type EditBarItem,
+} from '../../ds'
 import { useMobileLocale } from '../../i18n'
+import { useBackLayer } from '../../shell/backStack'
 import { EditorShell, type EditorQuickActionItem } from '../../shell/EditorShell'
+import { useViewportLayout } from '../../shell/useViewportLayout'
 import type { EditorWorkspaceProps } from '../editorKind'
 import type { MindmapDocumentController } from './document'
+import { FormatSheet } from './FormatSheet'
 import { MindmapCanvas } from './MindmapCanvas'
+import { QuickAddBar } from './QuickAddBar'
 import { MindmapSheetSwitcher } from './SheetSwitcher'
+import { ThemeLayoutSheet } from './ThemeLayoutSheet'
+import { attachPictureToTopic, TopicFieldSheets } from './TopicFieldSheets'
 import './mindmap.css'
 
 export interface MindmapWorkspaceProps {
@@ -21,22 +51,47 @@ export interface MindmapWorkspaceProps {
   readonly workspaceProps: EditorWorkspaceProps
 }
 
+type SidePanelKind = 'none' | 'format' | 'theme'
+
 /**
- * Mobile v2 track V1 mind map workspace (M1 core shell: view/edit mode, sheets, notices, undo/redo,
- * fit/fold, hidden-element delete confirmation). M2 & M3 layers plug into this workspace.
+ * Mobile v2 track V1 mind map workspace: view/edit shell, quick-add pill, EditBar, non-modal
+ * Format & Theme/Layout sheets (docked 360px side panel on >=840px), insert tiles, and topic
+ * field sheets.
  */
 export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps) {
   const { frame, mode, canEdit, lang } = workspaceProps
   const { t } = useMobileLocale()
+  const { isTablet, height } = useViewportLayout()
   const state = useSyncExternalStore(doc.subscribe, doc.getState, doc.getState)
+  const canvasColRef = useRef<HTMLDivElement | null>(null)
   const [noticeDismissed, setNoticeDismissed] = useState(false)
+  const [panel, setPanel] = useState<SidePanelKind>('none')
+  const [insertOpen, setInsertOpen] = useState(false)
 
   const isEdit = mode === 'edit' && canEdit
+  const dockedPanel = isTablet || (height > 0 && height < 480)
   const tabs = doc.session.tabs()
   const activeKey = tabs.some((tab) => tab.key === state.activeSheetKey)
     ? state.activeSheetKey
     : (tabs[0]?.key ?? '')
   const activeController = doc.getController(activeKey)
+  const selectedIds = activeController?.selectedTopicIds() ?? []
+  const selectedTopicId = selectedIds[0] ?? null
+  const selectedTopic = selectedTopicId && activeController ? activeController.topic(selectedTopicId) : null
+  const selection = activeController?.selection() ?? { kind: 'none' as const }
+  const painterActive = Boolean(isEdit && activeController?.formatPainter.active)
+
+  // Close edit-only panels when leaving edit mode.
+  useEffect(() => {
+    if (!isEdit) {
+      setInsertOpen(false)
+      setPanel((prev) => (prev === 'format' ? 'none' : prev))
+    }
+  }, [isEdit])
+
+  // Back stack: cancel format painter, then close docked tablet panel.
+  useBackLayer(painterActive, () => activeController?.endFormatPainter())
+  useBackLayer(dockedPanel && panel !== 'none', () => setPanel('none'))
 
   // Surface opening notices (preserved hidden elements or unknown theme) and re-translate on lang change.
   const openNoticeText = useMemo(() => {
@@ -53,6 +108,12 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
   useEffect(() => {
     if (doc.recovered) doc.host.markDirty(true)
   }, [doc])
+
+  const requireSelectedTopic = (): string | null => {
+    if (selectedTopicId) return selectedTopicId
+    doc.host.showToast(t('mindmapSelectTopicFirst'))
+    return null
+  }
 
   const handleFit = () => {
     activeController?.zoomFit()
@@ -79,6 +140,209 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
     const nextTab = nextTabs[Math.min(idx, nextTabs.length - 1)]
     if (nextTab) doc.setActiveSheet(nextTab.key)
   }
+
+  const handleDeleteSelected = () => {
+    if (!activeController) return
+    if (selection.kind === 'boundary') {
+      activeController.removeBoundary(selection.id)
+      return
+    }
+    if (selection.kind === 'summary') {
+      void activeController.removeSummary(selection.id)
+      return
+    }
+    if (selectedIds.length > 0) {
+      void activeController.removeTopics(selectedIds)
+    }
+  }
+
+  const canDeleteSelected =
+    selection.kind === 'boundary' ||
+    selection.kind === 'summary' ||
+    (selectedTopic !== null && !selectedTopic.isRoot)
+
+  const editBarItems: EditBarItem[] = [
+    {
+      id: 'add-child',
+      label: t('mindmapAddChild'),
+      icon: <IconMindmapChild size={iconPx('m')} />,
+      showLabel: isTablet,
+      disabled: !selectedTopic,
+      testId: 'mindmap-bar-add-child',
+      onPress: () => {
+        const id = requireSelectedTopic()
+        if (id) activeController?.addChild(id)
+      },
+    },
+    {
+      id: 'add-sibling',
+      label: t('mindmapAddSibling'),
+      icon: <IconMindmapSibling size={iconPx('m')} />,
+      showLabel: isTablet,
+      disabled: !selectedTopic || selectedTopic.isRoot,
+      testId: 'mindmap-bar-add-sibling',
+      onPress: () => {
+        if (selectedTopic && !selectedTopic.isRoot) activeController?.addSibling(selectedTopic.id)
+      },
+    },
+    {
+      id: 'edit-title',
+      label: t('mindmapEditTopic'),
+      icon: <IconEdit size={iconPx('m')} />,
+      showLabel: isTablet,
+      disabled: !selectedTopic,
+      testId: 'mindmap-bar-edit-title',
+      onPress: () => activeController?.beginEdit(),
+    },
+    {
+      id: 'delete',
+      label: t('mindmapDelete'),
+      icon: <IconMindmapTrash size={iconPx('m')} />,
+      showLabel: isTablet,
+      disabled: !canDeleteSelected,
+      testId: 'mindmap-bar-delete',
+      onPress: handleDeleteSelected,
+    },
+    {
+      id: 'theme-layout',
+      kind: 'disclosure',
+      expanded: panel === 'theme',
+      label: t('mindmapThemeLayout'),
+      icon: <IconMindmapTheme size={iconPx('m')} />,
+      showLabel: isTablet,
+      testId: 'mindmap-bar-theme',
+      onPress: () => setPanel((prev) => (prev === 'theme' ? 'none' : 'theme')),
+    },
+    {
+      id: 'note',
+      label: t('mindmapNote'),
+      icon: <IconMemo size={iconPx('m')} />,
+      showLabel: isTablet,
+      disabled: !selectedTopic,
+      testId: 'mindmap-bar-note',
+      onPress: () => {
+        const id = requireSelectedTopic()
+        if (id) doc.requestTopicSheet('note', id, false)
+      },
+    },
+  ]
+
+  const editBarTrailing: EditBarItem[] = [
+    {
+      id: 'insert',
+      kind: 'disclosure',
+      expanded: insertOpen,
+      label: t('insertPanel'),
+      icon: <IconPlus size={iconPx('m')} />,
+      showLabel: isTablet,
+      testId: 'mindmap-bar-insert',
+      onPress: () => setInsertOpen((prev) => !prev),
+    },
+    {
+      id: 'format',
+      kind: 'disclosure',
+      expanded: panel === 'format',
+      label: t('mindmapFormatTitle'),
+      icon: <IconTextFormat size={iconPx('m')} />,
+      showLabel: isTablet,
+      testId: 'mindmap-bar-format',
+      onPress: () => setPanel((prev) => (prev === 'format' ? 'none' : 'format')),
+    },
+  ]
+
+  const insertTiles: ActionTile[] = [
+    {
+      id: 'note',
+      label: t('mindmapNote'),
+      icon: <IconMemo size={iconPx('m')} />,
+      disabled: !selectedTopic,
+      testId: 'mindmap-insert-note',
+      onPress: () => {
+        setInsertOpen(false)
+        const id = requireSelectedTopic()
+        if (id) doc.requestTopicSheet('note', id, false)
+      },
+    },
+    {
+      id: 'label',
+      label: t('mindmapLabel'),
+      icon: <IconMindmapLabel size={iconPx('m')} />,
+      disabled: !selectedTopic,
+      testId: 'mindmap-insert-label',
+      onPress: () => {
+        setInsertOpen(false)
+        const id = requireSelectedTopic()
+        if (id) doc.requestTopicSheet('label', id, false)
+      },
+    },
+    {
+      id: 'link',
+      label: t('mindmapLink'),
+      icon: <IconMindmapLink size={iconPx('m')} />,
+      disabled: !selectedTopic,
+      testId: 'mindmap-insert-link',
+      onPress: () => {
+        setInsertOpen(false)
+        const id = requireSelectedTopic()
+        if (id) doc.requestTopicSheet('link', id, false)
+      },
+    },
+    {
+      id: 'picture',
+      label: selectedTopic?.hasPicture ? t('mindmapPictureReplace') : t('mindmapPicture'),
+      icon: <IconImage size={iconPx('m')} />,
+      disabled: !selectedTopic,
+      testId: 'mindmap-insert-picture',
+      onPress: () => {
+        setInsertOpen(false)
+        const id = requireSelectedTopic()
+        if (id && activeController) {
+          void attachPictureToTopic(doc, activeController, id).then((ok) => {
+            if (ok) doc.notifyMapState()
+          })
+        }
+      },
+    },
+    ...(selectedTopic?.hasPicture
+      ? [
+          {
+            id: 'remove-picture',
+            label: t('mindmapPictureRemove'),
+            icon: <IconMindmapTrash size={iconPx('m')} />,
+            testId: 'mindmap-insert-remove-picture',
+            onPress: () => {
+              setInsertOpen(false)
+              activeController?.removePicture(selectedTopic.id)
+              doc.notifyMapState()
+            },
+          } satisfies ActionTile,
+        ]
+      : []),
+    {
+      id: 'summary',
+      label: t('mindmapSummary'),
+      icon: <IconMindmapSummary size={iconPx('m')} />,
+      disabled: !selectedTopic || selectedTopic.isRoot,
+      testId: 'mindmap-insert-summary',
+      onPress: () => {
+        setInsertOpen(false)
+        activeController?.addSummary()
+        doc.notifyMapState()
+      },
+    },
+    {
+      id: 'boundary',
+      label: t('mindmapBoundary'),
+      icon: <IconMindmapBoundary size={iconPx('m')} />,
+      disabled: !selectedTopic || selectedTopic.isRoot,
+      testId: 'mindmap-insert-boundary',
+      onPress: () => {
+        setInsertOpen(false)
+        activeController?.addBoundary()
+        doc.notifyMapState()
+      },
+    },
+  ]
 
   const quickActions: EditorQuickActionItem[] = [
     {
@@ -124,7 +388,7 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       label: t('mindmapThemeLayout'),
       icon: <IconMindmapTheme size={iconPx('m')} />,
       section: 'document',
-      onPress: () => {},
+      onPress: () => setPanel('theme'),
     },
     {
       id: 'mindmap-fold-all',
@@ -179,12 +443,44 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
       onFitToWidth={handleFit}
     >
       <div className="mindmap-stage" data-editor="mindmap" data-testid="mindmap-workspace">
+        {isTablet && isEdit && (
+          <EditBar
+            label={t('editToolsGroup')}
+            items={[...editBarItems, ...editBarTrailing]}
+            edge="top"
+            testId="mindmap-tablet-toolbar"
+          />
+        )}
+
+        {painterActive && (
+          <InlineNotice
+            message={t('mindmapPainterOnce')}
+            action={
+              <Button
+                variant="ghost"
+                onClick={() => activeController?.endFormatPainter()}
+                data-testid="mindmap-painter-done-btn"
+              >
+                {t('mindmapPainterDone')}
+              </Button>
+            }
+            testId="mindmap-painter-notice"
+          />
+        )}
+
         {state.exporting && (
           <InlineNotice message={t('mindmapExportWorking')} testId="mindmap-export-notice" />
         )}
+
         <div className="mindmap-body-row">
-          <div className="mindmap-canvas-column">
+          <div ref={canvasColRef} className="mindmap-canvas-column">
             <MindmapCanvas doc={doc} activeSheetKey={activeKey} editable={isEdit} />
+            <QuickAddBar
+              controller={activeController}
+              containerRef={canvasColRef}
+              version={state.version}
+              visible={isEdit}
+            />
             <MindmapSheetSwitcher
               tabs={tabs}
               activeKey={activeKey}
@@ -195,8 +491,81 @@ export function MindmapWorkspace({ doc, workspaceProps }: MindmapWorkspaceProps)
               onDelete={handleDeleteSheet}
             />
           </div>
+
+          {dockedPanel && isEdit && panel === 'format' && (
+            <FormatSheet
+              open
+              docked
+              controller={activeController}
+              version={state.version}
+              onClose={() => setPanel('none')}
+              onChanged={() => doc.notifyMapState()}
+            />
+          )}
+
+          {dockedPanel && panel === 'theme' && (
+            <ThemeLayoutSheet
+              open
+              docked
+              controller={activeController}
+              version={state.version}
+              onClose={() => setPanel('none')}
+              onChanged={() => doc.notifyMapState()}
+            />
+          )}
         </div>
+
+        {!isTablet && isEdit && (
+          <EditBar
+            label={t('editToolsGroup')}
+            items={editBarItems}
+            trailing={editBarTrailing}
+            aboveKeyboard
+            testId="mindmap-phone-toolbar"
+          />
+        )}
       </div>
+
+      {!dockedPanel && (
+        <FormatSheet
+          open={isEdit && panel === 'format'}
+          docked={false}
+          controller={activeController}
+          version={state.version}
+          onClose={() => setPanel('none')}
+          onChanged={() => doc.notifyMapState()}
+        />
+      )}
+
+      {!dockedPanel && (
+        <ThemeLayoutSheet
+          open={panel === 'theme'}
+          docked={false}
+          controller={activeController}
+          version={state.version}
+          onClose={() => setPanel('none')}
+          onChanged={() => doc.notifyMapState()}
+        />
+      )}
+
+      <Sheet
+        open={isEdit && insertOpen}
+        title={t('insertPanel')}
+        closeLabel={t('cancel')}
+        onClose={() => setInsertOpen(false)}
+        detent="auto"
+        testId="mindmap-insert-sheet"
+      >
+        <ActionTiles items={insertTiles} />
+      </Sheet>
+
+      <TopicFieldSheets
+        doc={doc}
+        controller={activeController}
+        request={state.topicRequest}
+        onClose={() => doc.closeTopicSheet()}
+        onChanged={() => doc.notifyMapState()}
+      />
 
       <Sheet
         open={state.deleteConfirm !== null}
