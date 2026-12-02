@@ -6,14 +6,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { foldCase } from '@genoffice/ui'
 
 export type ResidualChannelKind =
-  | 'title'
-  | 'author'
-  | 'subject'
-  | 'keywords'
-  | 'creator'
-  | 'producer'
-  | 'xmp'
-  | 'outline'
+  'title' | 'author' | 'subject' | 'keywords' | 'creator' | 'producer' | 'xmp' | 'outline'
 
 export interface ResidualMatch {
   readonly channel: ResidualChannelKind
@@ -43,7 +36,9 @@ const INFO_FIELDS: readonly [string, ResidualChannelKind][] = [
   ['Producer', 'producer'],
 ]
 
-function flattenOutlineTitles(items: readonly { title?: string; items?: unknown[] }[] | null | undefined): string[] {
+function flattenOutlineTitles(
+  items: readonly { title?: string; items?: unknown[] }[] | null | undefined,
+): string[] {
   if (!Array.isArray(items)) return []
   const out: string[] = []
   const walk = (list: readonly { title?: string; items?: unknown[] }[]) => {
@@ -134,9 +129,7 @@ export async function scanResidualChannelsFromProxy(
 
   let xmpRaw: string | null = null
   const xmp = metaRes?.metadata as
-    | { getRaw?: () => string; getAll?: () => Record<string, unknown> }
-    | null
-    | undefined
+    { getRaw?: () => string; getAll?: () => Record<string, unknown> } | null | undefined
   if (xmp) {
     if (typeof xmp.getRaw === 'function') {
       xmpRaw = xmp.getRaw()

@@ -375,7 +375,12 @@ beforeAll(async () => {
 
   const tooMany: RedactionInput[] = Array.from({ length: 501 }, (_, i) => ({
     pageIndex: 0,
-    rect: [10 + (i % 20) * 5, 10 + Math.floor(i / 20) * 5, 14 + (i % 20) * 5, 14 + Math.floor(i / 20) * 5],
+    rect: [
+      10 + (i % 20) * 5,
+      10 + Math.floor(i / 20) * 5,
+      14 + (i % 20) * 5,
+      14 + Math.floor(i / 20) * 5,
+    ],
   }))
 
   cases = [
@@ -415,21 +420,33 @@ beforeAll(async () => {
       source: 'annot.pdf',
       request: redactReq([{ pageIndex: 0, rect: [20, 100, 160, 130] }], {
         staticFormFills: [
-          { id: 'hit', kind: 'text', pageIndex: 0, rect: [30, 105, 120, 125], text: 'SECRET-FILL', fontSize: 12 },
-          { id: 'keep', kind: 'text', pageIndex: 0, rect: [220, 20, 290, 40], text: 'KEEP-FILL', fontSize: 12 },
+          {
+            id: 'hit',
+            kind: 'text',
+            pageIndex: 0,
+            rect: [30, 105, 120, 125],
+            text: 'SECRET-FILL',
+            fontSize: 12,
+          },
+          {
+            id: 'keep',
+            kind: 'text',
+            pageIndex: 0,
+            rect: [220, 20, 290, 40],
+            text: 'KEEP-FILL',
+            fontSize: 12,
+          },
         ],
       }),
     },
-    ...(['enc256.pdf', 'enc128.pdf', 'encrc4.pdf'] as const).map(
-      (name): ParityCase => ({
-        name: `encrypted ${name} redaction keeps protection`,
-        kind: 'save',
-        source: name,
-        request: redactReq([{ pageIndex: 0, rect: [60, 690, 220, 730] }], {
-          decryption: { userPassword: FIXTURE_PASSWORD },
-        }),
+    ...(['enc256.pdf', 'enc128.pdf', 'encrc4.pdf'] as const).map((name): ParityCase => ({
+      name: `encrypted ${name} redaction keeps protection`,
+      kind: 'save',
+      source: name,
+      request: redactReq([{ pageIndex: 0, rect: [60, 690, 220, 730] }], {
+        decryption: { userPassword: FIXTURE_PASSWORD },
       }),
-    ),
+    })),
     {
       name: 'second sequential redaction on redacted copy',
       kind: 'save',

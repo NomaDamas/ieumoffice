@@ -86,15 +86,21 @@ export function bytesToBase64(bytes: Uint8Array): string {
 const VERIFY_FAILED = /save-verify-failed pages=([\d,]+)/
 const MAX_REDACTION_REGIONS = 500
 const MAX_FLOAT32 = 3.402823466e38
-const STRUCTURAL_OPS = new Set<Op['op']>(['rotatePages', 'deletePage', 'setPageOrder', 'insertBlankPage'])
+const STRUCTURAL_OPS = new Set<Op['op']>([
+  'rotatePages',
+  'deletePage',
+  'setPageOrder',
+  'insertBlankPage',
+])
 
-function regionsValidForPageCount(
-  regions: readonly RedactionInput[],
-  pageCount: number,
-): boolean {
+function regionsValidForPageCount(regions: readonly RedactionInput[], pageCount: number): boolean {
   if (regions.length === 0 || regions.length > MAX_REDACTION_REGIONS) return false
   for (const region of regions) {
-    if (!Number.isInteger(region.pageIndex) || region.pageIndex < 0 || region.pageIndex >= pageCount) {
+    if (
+      !Number.isInteger(region.pageIndex) ||
+      region.pageIndex < 0 ||
+      region.pageIndex >= pageCount
+    ) {
       return false
     }
     const r = region.rect
@@ -529,7 +535,7 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
             op,
             error: 'structural page operations are blocked while redactions are pending',
           }))
-        toastError(t('pdfEditSaveFailed'))
+        toastError(t('pdfRedactStructureBlocked'))
         return { ops: [], records: [], failures, touched: new Set() }
       }
       return store.dispatch(ops, dispatchOptions)

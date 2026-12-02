@@ -59,19 +59,17 @@ export function normalizePdfRect(
   a: readonly [number, number],
   b: readonly [number, number],
 ): PdfRect {
-  return [
-    Math.min(a[0], b[0]),
-    Math.min(a[1], b[1]),
-    Math.max(a[0], b[0]),
-    Math.max(a[1], b[1]),
-  ]
+  return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]
 }
 
-export function clampRectToPage(rect: readonly [number, number, number, number], geom: PageGeom): PdfRect {
-  const minX = geom.x0
-  const minY = geom.y0
-  const maxX = geom.x0 + geom.pw
-  const maxY = geom.y0 + geom.ph
+export function clampRectToPage(
+  rect: readonly [number, number, number, number],
+  geom: PageGeom,
+): PdfRect {
+  const minX = geom.x0 ?? 0
+  const minY = geom.y0 ?? 0
+  const maxX = minX + geom.pw
+  const maxY = minY + geom.ph
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
   const x1 = clamp(Math.min(rect[0], rect[2]), minX, maxX)
   const y1 = clamp(Math.min(rect[1], rect[3]), minY, maxY)
@@ -92,7 +90,9 @@ export function dragPointsToPdfRect(
   scale: number,
   fromCss: readonly [number, number],
   toCss: readonly [number, number],
-): { readonly ok: true; readonly rect: PdfRect } | { readonly ok: false; readonly reason: 'too-small' } {
+):
+  | { readonly ok: true; readonly rect: PdfRect }
+  | { readonly ok: false; readonly reason: 'too-small' } {
   const dx = Math.abs(toCss[0] - fromCss[0])
   const dy = Math.abs(toCss[1] - fromCss[1])
   if (dx < REDACTION_MIN_PX || dy < REDACTION_MIN_PX) {

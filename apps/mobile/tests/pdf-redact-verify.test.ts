@@ -73,11 +73,7 @@ async function pdfjsText(bytes: Uint8Array, password?: string): Promise<string[]
     for (let i = 1; i <= model.proxy.numPages; i++) {
       const page = await model.proxy.getPage(i)
       const content = await page.getTextContent()
-      pages.push(
-        content.items
-          .map((item) => ('str' in item ? item.str : ''))
-          .join(' '),
-      )
+      pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '))
     }
     return pages
   } finally {
@@ -164,7 +160,10 @@ describe('V7 PDF redaction zero-residual verification', () => {
     page.drawText('PUBLIC SECRET PUBLIC', { x: 20, y: 90, size: 18, font })
     page.node.addContentStream(
       doc.context.register(
-        PDFRawStream.of(PDFDict.withContext(doc.context), Buffer.from('% SECRET-STREAM-SENTINEL\n')),
+        PDFRawStream.of(
+          PDFDict.withContext(doc.context),
+          Buffer.from('% SECRET-STREAM-SENTINEL\n'),
+        ),
       ),
     )
     const before = await doc.save({ useObjectStreams: false })
@@ -256,7 +255,9 @@ describe('V7 PDF redaction zero-residual verification', () => {
       doc.context.register(
         PDFRawStream.of(
           PDFDict.withContext(doc.context),
-          Buffer.from('q\n0.731 0.219 0.847 rg\n45.125 45.25 m 85.75 45.25 l 65.5 85.75 l h f\nQ\n'),
+          Buffer.from(
+            'q\n0.731 0.219 0.847 rg\n45.125 45.25 m 85.75 45.25 l 65.5 85.75 l h f\nQ\n',
+          ),
         ),
       ),
     )
@@ -347,8 +348,22 @@ describe('V7 PDF redaction zero-residual verification', () => {
 
     const after = await runRedact(before, [{ pageIndex: 0, rect: [20, 80, 150, 110] }], {
       savedStaticFormFills: [
-        { id: 'hit', kind: 'text', pageIndex: 0, rect: [30, 85, 120, 105], text: 'SECRET-STATIC-FILL', fontSize: 12 },
-        { id: 'safe', kind: 'text', pageIndex: 0, rect: [200, 20, 280, 40], text: 'SAFE-STATIC-FILL', fontSize: 12 },
+        {
+          id: 'hit',
+          kind: 'text',
+          pageIndex: 0,
+          rect: [30, 85, 120, 105],
+          text: 'SECRET-STATIC-FILL',
+          fontSize: 12,
+        },
+        {
+          id: 'safe',
+          kind: 'text',
+          pageIndex: 0,
+          rect: [200, 20, 280, 40],
+          text: 'SAFE-STATIC-FILL',
+          fontSize: 12,
+        },
       ],
     })
 

@@ -47,6 +47,8 @@ export interface PdfWorkspaceContext {
 export interface PdfWorkspaceChrome {
   /** Edit toolbar buttons (App shows them in edit mode; 'undo'/'redo' go to the app bar). */
   readonly quickActions?: readonly EditorQuickActionItem[]
+  /** Opt out of the shell's default edit toolbar when a feature shows its own bar. */
+  readonly showDefaultEditToolbar?: boolean
   /** Rows appended to the [⋯] sheet after search, outline and go to page. */
   readonly moreItems?: readonly EditorQuickActionItem[]
   /** Drawn inside the document stage above the pages (floating bars, sheets). */
@@ -277,6 +279,7 @@ export function startPdfDocument(
         {...frame}
         canEdit={effectiveCanEdit}
         quickActions={chrome.quickActions ?? []}
+        showDefaultEditToolbar={chrome.showDefaultEditToolbar}
         moreItems={moreItems}
         viewTools={viewTools}
         onFitToWidth={fitToWidth}

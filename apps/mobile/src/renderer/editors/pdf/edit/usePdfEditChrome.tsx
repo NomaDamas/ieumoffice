@@ -30,6 +30,7 @@ import {
   IconPdfLink,
   IconPdfPages,
   IconPdfPen,
+  IconPdfRedact,
   IconPdfSign,
   IconPdfTextBox,
 } from './icons'
@@ -62,6 +63,7 @@ const TOOL_ENTRIES: Readonly<Record<PdfToolId, FrameEntry>> = {
 const MORE_ENTRIES: Readonly<Record<PdfMoreFeatureId, FrameEntry>> = {
   pages: { label: 'pdfEditPages', Icon: IconPdfPages },
   link: { label: 'pdfEditLink', Icon: IconPdfLink },
+  redact: { label: 'pdfRedactTitle', Icon: IconPdfRedact },
 }
 
 type ChoiceResolver = (choice: PdfAnnotationChoice | null) => void
@@ -167,7 +169,16 @@ export function createPdfEditExtension(
               id: `pdfEdit-${id}`,
               label: t(label),
               icon: <Icon size={iconPx('m')} />,
-              onPress: () => chromes[id].onMorePress?.(),
+              onPress: () => {
+                if (id === 'pages' && session.hasPendingRedactions()) {
+                  session.services.showToast({
+                    message: t('pdfRedactStructureBlocked'),
+                    tone: 'error',
+                  })
+                  return
+                }
+                chromes[id].onMorePress?.()
+              },
             }
           })
         : []),
@@ -183,8 +194,22 @@ export function createPdfEditExtension(
       [edits.rotations],
     )
 
+    const hideDefaultEditToolbar = PDF_FEATURE_ORDER.some(
+      (id) => chromes[id].hideDefaultEditToolbar,
+    )
+    const replacingFeature = PDF_FEATURE_ORDER.find((id) => chromes[id].replaceTextSelectionActions)
+    const onNoTextAtHold = PDF_FEATURE_ORDER.map((id) => chromes[id].onNoTextAtHold).find(
+      (fn) => fn !== undefined,
+    )
+    const selectionActions = editing
+      ? replacingFeature
+        ? (chromes[replacingFeature].textSelectionActions ?? [])
+        : PDF_FEATURE_ORDER.flatMap((id) => chromes[id].textSelectionActions ?? [])
+      : undefined
+
     return {
       quickActions,
+      showDefaultEditToolbar: hideDefaultEditToolbar ? false : undefined,
       moreItems,
       stageExtras: (
         <>
@@ -214,14 +239,13 @@ export function createPdfEditExtension(
       rotationDeltas,
       annotationMode,
       textSelection: {
-        modeKey: `${mode}:${activeTool ?? ''}`,
+        modeKey: `${mode}:${activeTool ?? ''}:${hideDefaultEditToolbar ? 'custom' : ''}:${replacingFeature ?? ''}`,
         enabled:
           activeTool !== 'pen' &&
           activeTool !== 'sign' &&
           !PDF_FEATURE_ORDER.some((id) => chromes[id].blocksTextSelection),
-        actions: editing
-          ? PDF_FEATURE_ORDER.flatMap((id) => chromes[id].textSelectionActions ?? [])
-          : undefined,
+        actions: selectionActions,
+        onNoTextAtHold,
       },
     }
   }

@@ -175,7 +175,16 @@ describe('redactedPdfFileName & buildRedactionSaveRequest', () => {
   })
 
   it('builds a clean redaction-only SavePdfRequest preserving savedStaticFormFills and decryption', () => {
-    const fills = [{ id: 'f1', kind: 'text' as const, pageIndex: 0, rect: [10, 10, 50, 30] as [number, number, number, number], text: 'hi', fontSize: 12 }]
+    const fills = [
+      {
+        id: 'f1',
+        kind: 'text' as const,
+        pageIndex: 0,
+        rect: [10, 10, 50, 30] as [number, number, number, number],
+        text: 'hi',
+        fontSize: 12,
+      },
+    ]
     const req = buildRedactionSaveRequest(
       [{ pageIndex: 0, rect: [20, 80, 140, 110] }],
       { encrypted: true, password: 'secret' },
@@ -270,7 +279,9 @@ describe('PdfEditSession.applyRedactions lifecycle', () => {
     expect(events.indexOf('engine:dispose')).toBeGreaterThan(events.indexOf('engine:saveBytes'))
     expect(events.indexOf('engine:dispose')).toBeLessThan(events.indexOf('client:saveAsFileBytes'))
     // Previous PDF.js model MUST be destroyed before the new model opens.
-    expect(events.indexOf('model:destroy')).toBeGreaterThan(events.indexOf('client:saveAsFileBytes'))
+    expect(events.indexOf('model:destroy')).toBeGreaterThan(
+      events.indexOf('client:saveAsFileBytes'),
+    )
 
     // Session now holds the redacted copy; a second redaction applies in place (Q1).
     expect(doc.editSession.services.isRedactedCopy()).toBe(true)
@@ -399,18 +410,14 @@ describe('PdfEditSession.applyRedactions lifecycle', () => {
     doc.editSession.services.setPendingRedactions(2)
     expect(doc.editSession.hasPendingRedactions()).toBe(true)
 
-    const plan = doc.editSession.services.dispatch([
-      { op: 'rotatePages', pages: [0], dir: 90 },
-    ])
+    const plan = doc.editSession.services.dispatch([{ op: 'rotatePages', pages: [0], dir: 90 }])
     expect(plan.failures.length).toBeGreaterThan(0)
     expect(doc.editSession.store.hasEdits()).toBe(false)
     expect(toasts.length).toBeGreaterThan(0)
 
     // Clearing pending redactions restores structural ops.
     doc.editSession.services.setPendingRedactions(0)
-    const okPlan = doc.editSession.services.dispatch([
-      { op: 'rotatePages', pages: [0], dir: 90 },
-    ])
+    const okPlan = doc.editSession.services.dispatch([{ op: 'rotatePages', pages: [0], dir: 90 }])
     expect(okPlan.failures).toHaveLength(0)
     expect(doc.editSession.store.hasEdits()).toBe(true)
   })
@@ -429,7 +436,12 @@ describe('PdfEditSession.applyRedactions lifecycle', () => {
     const aiCtx: EditorAiContext = {
       getLang: () => 'ko',
       getMode: () => 'edit',
-      getCapabilities: () => ({ writable: true, encrypted: false, distribution: false, isUntitled: false }),
+      getCapabilities: () => ({
+        writable: true,
+        encrypted: false,
+        distribution: false,
+        isUntitled: false,
+      }),
       switchToEdit: () => {},
       setUndo: () => {},
     }
@@ -458,7 +470,10 @@ describe('PdfEditSession.applyRedactions lifecycle', () => {
     if (isMobileAiBlocked(ctxErr)) expect(ctxErr.kind).toBe('hidden-unverified')
     let toolErr: unknown = null
     try {
-      await run.skill.executeTool({ id: '1', name: 'read_pages', input: { pages: [1] } }, new AbortController().signal)
+      await run.skill.executeTool(
+        { id: '1', name: 'read_pages', input: { pages: [1] } },
+        new AbortController().signal,
+      )
     } catch (err) {
       toolErr = err
     }

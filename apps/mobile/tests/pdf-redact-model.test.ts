@@ -204,7 +204,12 @@ describe('searchPagesSequentially', () => {
 
       const ac = new AbortController()
       ac.abort()
-      const cancelled = await searchPagesSequentially(model.proxy, 'anything', {}, { signal: ac.signal })
+      const cancelled = await searchPagesSequentially(
+        model.proxy,
+        'anything',
+        {},
+        { signal: ac.signal },
+      )
       expect(cancelled.cancelled).toBe(true)
     } finally {
       await model.destroy()

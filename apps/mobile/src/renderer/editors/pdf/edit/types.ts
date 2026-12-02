@@ -20,7 +20,7 @@ import type { PdfSelectionAction } from '../view/textSelectionModel'
 export type { EditSnapshot, Op, OpContext, PlanResult, RedactionInput, StaticFormFillRecord }
 
 /** The feature slots, one folder each under editors/pdf/features/. */
-export type PdfFeatureId = 'annot' | 'draw' | 'sign' | 'form' | 'text' | 'pages' | 'link'
+export type PdfFeatureId = 'annot' | 'draw' | 'sign' | 'form' | 'text' | 'pages' | 'link' | 'redact'
 
 /** The four buttons of the floating edit bar (design system 5.6), in bar order. */
 export type PdfToolId = 'pen' | 'highlighter' | 'textbox' | 'sign'
@@ -34,7 +34,7 @@ export const PDF_TOOL_FEATURES: Readonly<Record<PdfToolId, PdfFeatureId>> = {
 }
 
 /** [⋯] entries the frame owns, in sheet order → the feature that answers them. */
-export const PDF_MORE_FEATURES = ['pages', 'link'] as const
+export const PDF_MORE_FEATURES = ['pages', 'link', 'redact'] as const
 export type PdfMoreFeatureId = (typeof PDF_MORE_FEATURES)[number]
 
 /** Annotation handling of a Save As copy (PC `SavePdfRequest.annotations`). */
@@ -184,6 +184,12 @@ export interface PdfFeatureChrome {
   readonly annotationMode?: number
   readonly blocksTextSelection?: boolean
   readonly textSelectionActions?: readonly PdfSelectionAction[]
+  /** When true, only this feature's textSelectionActions appear in the selection menu. */
+  readonly replaceTextSelectionActions?: boolean
+  /** Notified when a long-press hits a page with no selectable text layer. */
+  readonly onNoTextAtHold?: () => void
+  /** Hides the shell's default 4-tool edit bar so a dedicated feature bar can take its place. */
+  readonly hideDefaultEditToolbar?: boolean
 }
 
 /** A feature slot. `useFeature` is a React hook called on every Workspace render. */
