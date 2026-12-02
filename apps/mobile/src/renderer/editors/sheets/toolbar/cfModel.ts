@@ -14,6 +14,7 @@ import {
   ClearRangeCfCommand,
   ClearWorksheetCfCommand,
   DeleteCfCommand,
+  IIconSetType,
   MoveCfCommand,
   SetCfCommand,
   type IColorScale,
@@ -21,7 +22,6 @@ import {
   type IDataBar,
   type IHighlightCell,
   type IIconSet,
-  type IIconSetType,
   type IValueConfig,
 } from '@univerjs/sheets-conditional-formatting'
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
@@ -36,23 +36,23 @@ import { formatRangeA1 } from '../grid/cellMenu'
 
 /** All 17 base-OOXML saveable icon sets (Q3), grouped by icon count. */
 export const CF_ICON_SET_LIST: readonly IIconSetType[] = [
-  '3Arrows',
-  '3ArrowsGray',
-  '3Flags',
-  '3TrafficLights1',
-  '3TrafficLights2',
-  '3Signs',
-  '3Symbols',
-  '3Symbols2',
-  '4Arrows',
-  '4ArrowsGray',
-  '4RedToBlack',
-  '4Rating',
-  '4TrafficLights',
-  '5Arrows',
-  '5ArrowsGray',
-  '5Quarters',
-  '5Rating',
+  IIconSetType.threeArrows,
+  IIconSetType.threeArrowsGray,
+  IIconSetType.threeFlags,
+  IIconSetType.threeTrafficLights1,
+  IIconSetType.threeTrafficLights2,
+  IIconSetType.threeSigns,
+  IIconSetType.threeSymbols,
+  IIconSetType.threeSymbols2,
+  IIconSetType.fourArrows,
+  IIconSetType.fourArrowsGray,
+  IIconSetType.fourRedToBlack,
+  IIconSetType.fourRating,
+  IIconSetType.fourTrafficLights,
+  IIconSetType.fiveArrows,
+  IIconSetType.fiveArrowsGray,
+  IIconSetType.fiveQuarters,
+  IIconSetType.fiveRating,
 ] as const
 
 export interface CfHighlightPreset {
@@ -95,13 +95,7 @@ export const CF_DATA_BAR_COLORS: readonly string[] = [
   '#D6007B',
 ] as const
 
-export type HighlightSubTypeKind =
-  | 'number'
-  | 'text'
-  | 'duplicate'
-  | 'rank'
-  | 'average'
-  | 'formula'
+export type HighlightSubTypeKind = 'number' | 'text' | 'duplicate' | 'rank' | 'average' | 'formula'
 
 export type SaveableAverageOperator =
   | CFNumberOperator.greaterThan
@@ -185,7 +179,8 @@ export function iconCountForSet(iconSet: IIconSetType): 3 | 4 | 5 {
 /** Default descending thresholds (excluding the final catch-all minimum). */
 export function defaultIconThresholds(iconSet: IIconSetType): CfIconThresholdDraft[] {
   const count = iconCountForSet(iconSet)
-  const values = count === 3 ? ['67', '33'] : count === 4 ? ['75', '50', '25'] : ['80', '60', '40', '20']
+  const values =
+    count === 3 ? ['67', '33'] : count === 4 ? ['75', '50', '25'] : ['80', '60', '40', '20']
   return values.map((value) => ({
     operator: CFNumberOperator.greaterThanOrEqual,
     type: CFValueType.percent,
@@ -238,10 +233,10 @@ export function createDefaultDraft(rangeText: string): CfDraft {
       { type: CFValueType.percentile, value: '50', color: '#FFEB84' },
       { type: CFValueType.max, value: '', color: '#F8696B' },
     ],
-    iconSetType: '3Arrows',
+    iconSetType: IIconSetType.threeArrows,
     iconSetReverse: false,
     iconSetShowValue: true,
-    iconThresholds: defaultIconThresholds('3Arrows'),
+    iconThresholds: defaultIconThresholds(IIconSetType.threeArrows),
   }
 }
 
@@ -642,7 +637,7 @@ export function draftFromRule(existing: IConditionFormattingRule): CfDraft {
     const iconRule = existing.rule as IIconSet
     const firstType = iconRule.config[0]?.iconType
     const iconSetType: IIconSetType =
-      firstType && OOXML_ICON_SETS.has(firstType) ? firstType : '3Arrows'
+      firstType && OOXML_ICON_SETS.has(firstType) ? firstType : IIconSetType.threeArrows
     const ids = iconRule.config.map((item) => String(item.iconId))
     const natural = iconIdsForSet(iconSetType, false)
     const reversed = !ids.every((id, index) => id === natural[index])
@@ -700,7 +695,10 @@ export async function addCfRule(
   const unitId = activeUnitId(runtime)
   if (!unitId) return false
   try {
-    return (await runtime.univerAPI.executeCommand(AddCfCommand.id, { unitId, subUnitId, rule })) === true
+    return (
+      (await runtime.univerAPI.executeCommand(AddCfCommand.id, { unitId, subUnitId, rule })) ===
+      true
+    )
   } catch {
     return false
   }
@@ -736,7 +734,10 @@ export async function deleteCfRule(
   const unitId = activeUnitId(runtime)
   if (!unitId) return false
   try {
-    return (await runtime.univerAPI.executeCommand(DeleteCfCommand.id, { unitId, subUnitId, cfId })) === true
+    return (
+      (await runtime.univerAPI.executeCommand(DeleteCfCommand.id, { unitId, subUnitId, cfId })) ===
+      true
+    )
   } catch {
     return false
   }

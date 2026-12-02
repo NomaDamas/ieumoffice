@@ -26,6 +26,7 @@ import {
   CFNumberOperator,
   CFRuleType,
   CFValueType,
+  IIconSetType,
   UniverSheetsConditionalFormattingPlugin,
 } from '@univerjs/sheets-conditional-formatting'
 import '@univerjs/sheets-conditional-formatting/facade'
@@ -199,7 +200,12 @@ describe.skipIf(!available)('conditional formatting PC save parity on the real e
       booted.lazyWorkbookRef.current = state
       pcUniverSync.loadWorkbookSkeleton(booted.runtime, file)
       const sheet = booted.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet()
-      await pcUniverSync.loadVisibleRange(booted.runtime, booted.lazyWorkbookRef, sheet, () => undefined)
+      await pcUniverSync.loadVisibleRange(
+        booted.runtime,
+        booted.lazyWorkbookRef,
+        sheet,
+        () => undefined,
+      )
       state.flags.preloadComplete = true
       return sheet
     }
@@ -276,7 +282,7 @@ describe.skipIf(!available)('conditional formatting PC save parity on the real e
         {
           ...createDefaultDraft('D1:D3'),
           type: CFRuleType.iconSet,
-          iconSetType: '5Rating',
+          iconSetType: IIconSetType.fiveRating,
           iconSetReverse: true,
           iconSetShowValue: true,
         },
@@ -338,11 +344,36 @@ describe.skipIf(!available)('conditional formatting PC save parity on the real e
           type: CFRuleType.iconSet,
           isShowValue: true,
           config: [
-            { iconType: '5Rating', iconId: '0', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 80 } },
-            { iconType: '5Rating', iconId: '1', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 60 } },
-            { iconType: '5Rating', iconId: '2', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 40 } },
-            { iconType: '5Rating', iconId: '3', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 20 } },
-            { iconType: '5Rating', iconId: '4', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 0 } },
+            {
+              iconType: '5Rating',
+              iconId: '0',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 80 },
+            },
+            {
+              iconType: '5Rating',
+              iconId: '1',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 60 },
+            },
+            {
+              iconType: '5Rating',
+              iconId: '2',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 40 },
+            },
+            {
+              iconType: '5Rating',
+              iconId: '3',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 20 },
+            },
+            {
+              iconType: '5Rating',
+              iconId: '4',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 0 },
+            },
           ],
         },
       })

@@ -119,10 +119,12 @@ function bootCf(opts: { protect?: boolean; decorationsPending?: boolean } = {}) 
   univer.registerPlugin(UniverSheetsConditionalFormattingPlugin)
   const univerAPI = FUniver.newAPI(univer)
   const runtime = { univer, univerAPI } as unknown as UniverRuntime
-  univer.__getInjector().add([
-    ISheetClipboardService,
-    { useValue: { addClipboardHook: () => ({ dispose: () => undefined }) } as never },
-  ])
+  univer
+    .__getInjector()
+    .add([
+      ISheetClipboardService,
+      { useValue: { addClipboardHook: () => ({ dispose: () => undefined }) } as never },
+    ])
   const file = structuredClone(FILE)
   pcUniverSync.loadWorkbookSkeleton(runtime, file)
 
@@ -132,7 +134,9 @@ function bootCf(opts: { protect?: boolean; decorationsPending?: boolean } = {}) 
   state.sheetProtections.set(
     'sheet-1',
     fileSheetProtection(
-      opts.protect ? { protected: true, hasPassword: false } : { protected: false, hasPassword: false },
+      opts.protect
+        ? { protected: true, hasPassword: false }
+        : { protected: false, hasPassword: false },
     ),
   )
   if (opts.decorationsPending) state.decorationsPendingSheets.add('sheet-1')
@@ -171,7 +175,9 @@ describe('A1 range parsing and formatting for conditional formatting', () => {
       { startRow: 0, endRow: 4, startColumn: 0, endColumn: 0 },
       { startRow: 0, endRow: 2, startColumn: 1, endColumn: 2 },
     ])
-    expect(formatCfRanges([{ startRow: 1, endRow: 9, startColumn: 1, endColumn: 3 }])).toBe('B2:D10')
+    expect(formatCfRanges([{ startRow: 1, endRow: 9, startColumn: 1, endColumn: 3 }])).toBe(
+      'B2:D10',
+    )
 
     expect(parseCfRanges('', 100, 26)).toBeNull()
     expect(parseCfRanges('   ', 100, 26)).toBeNull()
@@ -197,7 +203,10 @@ describe('OOXML-saveable rule generation across all 4 rule types', () => {
       }
       const built = buildRuleFromDraft(draft, 100, 26)
       expect(built, op).not.toBeNull()
-      expect(cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>), op).toBeNull()
+      expect(
+        cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>),
+        op,
+      ).toBeNull()
     }
 
     // All 10 text operators
@@ -211,7 +220,10 @@ describe('OOXML-saveable rule generation across all 4 rule types', () => {
       }
       const built = buildRuleFromDraft(draft, 100, 26)
       expect(built, op).not.toBeNull()
-      expect(cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>), op).toBeNull()
+      expect(
+        cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>),
+        op,
+      ).toBeNull()
     }
 
     // Duplicate & unique
@@ -224,7 +236,10 @@ describe('OOXML-saveable rule generation across all 4 rule types', () => {
       }
       const built = buildRuleFromDraft(draft, 100, 26)
       expect(built, mode).not.toBeNull()
-      expect(cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>), mode).toBeNull()
+      expect(
+        cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>),
+        mode,
+      ).toBeNull()
     }
 
     // Rank (top/bottom x count/percent)
@@ -259,7 +274,10 @@ describe('OOXML-saveable rule generation across all 4 rule types', () => {
       }
       const built = buildRuleFromDraft(draft, 100, 26)
       expect(built, op).not.toBeNull()
-      expect(cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>), op).toBeNull()
+      expect(
+        cfRuleUnsaveableReason(built!.rule as unknown as Record<string, unknown>),
+        op,
+      ).toBeNull()
     }
 
     // Formula
@@ -274,7 +292,9 @@ describe('OOXML-saveable rule generation across all 4 rule types', () => {
       26,
     )
     expect(formulaBuilt).not.toBeNull()
-    expect(cfRuleUnsaveableReason(formulaBuilt!.rule as unknown as Record<string, unknown>)).toBeNull()
+    expect(
+      cfRuleUnsaveableReason(formulaBuilt!.rule as unknown as Record<string, unknown>),
+    ).toBeNull()
   })
 
   it('generates saveable dataBar, 2/3-color scale, and all 17 OOXML icon sets (natural and reversed, Q3)', () => {
@@ -371,9 +391,24 @@ describe('edit journal CF gate, protection guard, and Univer CF commands', () =>
           type: CFRuleType.iconSet,
           isShowValue: true,
           config: [
-            { iconType: '3Triangles', iconId: '0', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 67 } },
-            { iconType: '3Triangles', iconId: '1', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 33 } },
-            { iconType: '3Triangles', iconId: '2', operator: CFNumberOperator.greaterThanOrEqual, value: { type: CFValueType.percent, value: 0 } },
+            {
+              iconType: '3Triangles',
+              iconId: '0',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 67 },
+            },
+            {
+              iconType: '3Triangles',
+              iconId: '1',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 33 },
+            },
+            {
+              iconType: '3Triangles',
+              iconId: '2',
+              operator: CFNumberOperator.greaterThanOrEqual,
+              value: { type: CFValueType.percent, value: 0 },
+            },
           ],
         },
       },
@@ -453,7 +488,10 @@ describe('edit journal CF gate, protection guard, and Univer CF commands', () =>
       [AddCfCommand.id, { unitId, subUnitId, rule: built }],
       [SetCfCommand.id, { unitId, subUnitId, cfId: 'r1', rule: { ...built, cfId: 'r1' } }],
       [DeleteCfCommand.id, { unitId, subUnitId, cfId: 'r1' }],
-      [MoveCfCommand.id, { unitId, subUnitId, start: { id: 'r2', type: 'self' }, end: { id: 'r1', type: 'before' } }],
+      [
+        MoveCfCommand.id,
+        { unitId, subUnitId, start: { id: 'r2', type: 'self' }, end: { id: 'r1', type: 'before' } },
+      ],
       [ClearRangeCfCommand.id, { unitId, subUnitId, ranges: built.ranges }],
       [ClearWorksheetCfCommand.id, { unitId, subUnitId }],
     ]
@@ -503,7 +541,9 @@ describe('edit journal CF gate, protection guard, and Univer CF commands', () =>
 
     // Undo restores previous version
     await runtime.univerAPI.undo()
-    expect(readSheetCfRules(runtime, subUnitId).find((r) => r.cfId === firstId)!.stopIfTrue).toBe(false)
+    expect(readSheetCfRules(runtime, subUnitId).find((r) => r.cfId === firstId)!.stopIfTrue).toBe(
+      false,
+    )
 
     // Delete single rule
     expect(await deleteCfRule(runtime, subUnitId, secondId)).toBe(true)
@@ -512,7 +552,9 @@ describe('edit journal CF gate, protection guard, and Univer CF commands', () =>
     // Clear range rules & clear worksheet rules (ClearRangeCfCommand acts on current selection)
     workbook.setActiveRange(sheet.getRange('B1:B5'))
     expect(
-      await clearRangeCfRules(runtime, subUnitId, [{ startRow: 0, endRow: 4, startColumn: 1, endColumn: 1 }]),
+      await clearRangeCfRules(runtime, subUnitId, [
+        { startRow: 0, endRow: 4, startColumn: 1, endColumn: 1 },
+      ]),
     ).toBe(true)
     expect(readSheetCfRules(runtime, subUnitId)).toHaveLength(0)
 

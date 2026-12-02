@@ -42,9 +42,9 @@ export const en = {
   sheetsValidationStopWaiting: 'Stop',
   sheetsValidationPendingEdit:
     "The cell's data validation is still being checked. Edit again when it is done, or choose Save and then Stop.",
-  sheetsCellMenuCut: "Cut",
-  sheetsCellMenuCopy: "Copy",
-  sheetsCellMenuInsertDelete: "Insert & Delete",
-  sheetsCellMenuFormat: "Cell format",
-  sheetsCellMenuFilterNoMatch: "Cannot filter by the selected cell.",
+  sheetsCellMenuCut: 'Cut',
+  sheetsCellMenuCopy: 'Copy',
+  sheetsCellMenuInsertDelete: 'Insert & Delete',
+  sheetsCellMenuFormat: 'Cell format',
+  sheetsCellMenuFilterNoMatch: 'Cannot filter by the selected cell.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -44,12 +44,7 @@ export interface ToolbarItem {
 
 /** A row that opens a picker inside the same sheet instead of sending a command. */
 export type ToolbarPicker =
-  | 'fontFamily'
-  | 'fontSize'
-  | 'numberFormat'
-  | 'conditionalFormat'
-  | 'find'
-  | 'replace'
+  'fontFamily' | 'fontSize' | 'numberFormat' | 'conditionalFormat' | 'find' | 'replace'
 
 export interface ToolbarSection {
   readonly id: string

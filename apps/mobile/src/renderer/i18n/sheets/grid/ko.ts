@@ -42,9 +42,9 @@ export const ko = {
   sheetsValidationStopWaiting: '그만',
   sheetsValidationPendingEdit:
     '셀의 데이터 유효성 검사를 아직 확인하는 중입니다. 확인이 끝난 뒤에 고치거나, 저장을 누른 뒤 [그만]을 누르세요.',
-  sheetsCellMenuCut: "잘라내기",
-  sheetsCellMenuCopy: "복사",
-  sheetsCellMenuInsertDelete: "삽입 · 삭제",
-  sheetsCellMenuFormat: "셀 서식",
-  sheetsCellMenuFilterNoMatch: "선택한 셀에 필터를 적용할 수 없습니다.",
+  sheetsCellMenuCut: '잘라내기',
+  sheetsCellMenuCopy: '복사',
+  sheetsCellMenuInsertDelete: '삽입 · 삭제',
+  sheetsCellMenuFormat: '셀 서식',
+  sheetsCellMenuFilterNoMatch: '선택한 셀에 필터를 적용할 수 없습니다.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -118,10 +118,12 @@ function bootHeadless(opts: { protect?: boolean; view?: boolean; preloadComplete
   univer.registerPlugin(UniverSheetsFilterPlugin)
   const univerAPI = FUniver.newAPI(univer)
   const runtime = { univer, univerAPI } as unknown as UniverRuntime
-  univer.__getInjector().add([
-    ISheetClipboardService,
-    { useValue: { addClipboardHook: () => ({ dispose: () => undefined }) } as never },
-  ])
+  univer
+    .__getInjector()
+    .add([
+      ISheetClipboardService,
+      { useValue: { addClipboardHook: () => ({ dispose: () => undefined }) } as never },
+    ])
   const file = structuredClone(FILE)
   pcUniverSync.loadWorkbookSkeleton(runtime, file)
 
@@ -168,7 +170,9 @@ function bootHeadless(opts: { protect?: boolean; view?: boolean; preloadComplete
   state.sheetProtections.set(
     'sheet-1',
     fileSheetProtection(
-      opts.protect ? { protected: true, hasPassword: false } : { protected: false, hasPassword: false },
+      opts.protect
+        ? { protected: true, hasPassword: false }
+        : { protected: false, hasPassword: false },
     ),
   )
   const lazyWorkbookRef: { current: LazyWorkbookState | null } = { current: state }
@@ -250,7 +254,10 @@ describe('cell menu selection and commands', () => {
     // Outside existing selection (merged cell F3): select full merge E2:F3.
     selectCellForMenu(runtime, 2, 5, false)
     expect(selectionA1Label(runtime)).toBe('E2:F3')
-    const sel = runtime.univer.__getInjector().get(SheetsSelectionsService).getCurrentLastSelection()
+    const sel = runtime.univer
+      .__getInjector()
+      .get(SheetsSelectionsService)
+      .getCurrentLastSelection()
     expect(sel?.primary?.isMerged).toBe(true)
     expect(sel?.primary?.startRow).toBe(1)
     expect(sel?.primary?.endRow).toBe(2)
@@ -428,7 +435,9 @@ describe('CellMenuSheet UI', () => {
 
     // Navigate into Insert & Delete sub-page (Q4: rows, cols + 4-way cell shifts).
     act(() => {
-      editEl.querySelector<HTMLButtonElement>('[data-testid="sheets-cell-sub-insertDelete"]')!.click()
+      editEl
+        .querySelector<HTMLButtonElement>('[data-testid="sheets-cell-sub-insertDelete"]')!
+        .click()
     })
     for (const id of [
       'insertRow',
@@ -475,7 +484,10 @@ describe('gesture layer cell long-press and right-click', () => {
     return event
   }
 
-  function mockRuntimeForCell(cell: { row: number; column: number } | null, viewportKey = 'viewMain') {
+  function mockRuntimeForCell(
+    cell: { row: number; column: number } | null,
+    viewportKey = 'viewMain',
+  ) {
     const canvas = document.createElement('canvas')
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
       left: 0,
@@ -500,11 +512,15 @@ describe('gesture layer cell long-press and right-click', () => {
       scaleY: 1,
     }
     const skeleton = {
-      getCellPositionByOffset: () => (cell ? { row: cell.row, column: cell.column } : { row: -1, column: -1 }),
-      getCellIndexByOffset: () => (cell ? { row: cell.row, column: cell.column } : { row: -1, column: -1 }),
+      getCellPositionByOffset: () =>
+        cell ? { row: cell.row, column: cell.column } : { row: -1, column: -1 },
+      getCellIndexByOffset: () =>
+        cell ? { row: cell.row, column: cell.column } : { row: -1, column: -1 },
       getNoMergeCellWithCoordByIndex: () => ({ startX: 0, startY: 0, endX: 40, endY: 20 }),
       getNoMergeCellWithCoordByOffset: () =>
-        cell ? { actualRow: cell.row, actualColumn: cell.column } : { actualRow: -1, actualColumn: -1 },
+        cell
+          ? { actualRow: cell.row, actualColumn: cell.column }
+          : { actualRow: -1, actualColumn: -1 },
       overflowCache: null,
       rowHeaderWidth: 40,
       columnHeaderHeight: 20,

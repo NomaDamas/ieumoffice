@@ -306,7 +306,7 @@ export function installGestureLayer(
       event.preventDefault()
       event.stopPropagation()
       if (options.isViewMode()) return
-      let wasSelected = false
+      let wasSelected: boolean
       try {
         wasSelected = isHeaderLineSelected(runtime, foundHeader.axis, foundHeader.index)
       } catch {
@@ -325,7 +325,7 @@ export function installGestureLayer(
     if (!foundCell) return
     event.preventDefault()
     event.stopPropagation()
-    let wasSelected = false
+    let wasSelected: boolean
     try {
       wasSelected = isCellInSelection(runtime, foundCell.row, foundCell.column)
     } catch {

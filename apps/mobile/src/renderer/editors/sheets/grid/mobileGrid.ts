@@ -218,8 +218,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     isCellEditing: () => cellEditing,
     onHeaderLongPress: (axis, index, wasSelected) =>
       options.onHeaderLongPress?.(axis, index, wasSelected),
-    onCellLongPress: (row, column, wasSelected) =>
-      options.onCellMenu?.(row, column, wasSelected),
+    onCellLongPress: (row, column, wasSelected) => options.onCellMenu?.(row, column, wasSelected),
   })
   const disposeReveal = installEditReveal(runtime, element)
   const protection = installProtectionGuard(runtime, {

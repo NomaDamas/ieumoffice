@@ -69,10 +69,7 @@ import {
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { netAxisDelta } from '../../../../../../sheets/src/renderer/view-transform'
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
-import {
-  cfRuleUnsaveableReason,
-  iconSetSaveable,
-} from '@genoffice/xlsx-gateway/gateway/xlsx-cf'
+import { cfRuleUnsaveableReason, iconSetSaveable } from '@genoffice/xlsx-gateway/gateway/xlsx-cf'
 import { pcLoadBudget, pcUniverSync } from '../grid/pcGridModules'
 import {
   pcAppConstants,
@@ -632,7 +629,11 @@ function installEditGate(
       const subUnitId = subUnitIdOf()
       const isAddedSheet = subUnitId !== undefined && state.editJournal.sheets.added.has(subUnitId)
       // Do not rewrite a sheet's CF list before the file's own decorations have loaded.
-      if (!isAddedSheet && subUnitId !== undefined && state.decorationsPendingSheets.has(subUnitId)) {
+      if (
+        !isAddedSheet &&
+        subUnitId !== undefined &&
+        state.decorationsPendingSheets.has(subUnitId)
+      ) {
         event.cancel = true
         setMessage(t('appProtectionNeedsIndexed'))
         return

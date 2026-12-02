@@ -221,7 +221,9 @@ export function IconPlusRule(props: IconProps) {
 }
 
 /** Cell menu: shift cells in a direction. */
-export function IconShiftCells(props: IconProps & { readonly direction: 'right' | 'down' | 'left' | 'up' }) {
+export function IconShiftCells(
+  props: IconProps & { readonly direction: 'right' | 'down' | 'left' | 'up' },
+) {
   const { direction, ...rest } = props
   const arrow =
     direction === 'right'

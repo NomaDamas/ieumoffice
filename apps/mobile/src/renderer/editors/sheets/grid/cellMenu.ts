@@ -296,10 +296,11 @@ export async function runCellMenuAction(
     }
     try {
       if (action === 'clearFilter') {
-        return (await runtime.univerAPI.executeCommand(ClearSheetsFilterCriteriaCommand.id)) === true
+        return (
+          (await runtime.univerAPI.executeCommand(ClearSheetsFilterCriteriaCommand.id)) === true
+        )
       }
-      const by =
-        action === 'filterByValue' ? 'value' : action === 'filterByFill' ? 'fill' : 'font'
+      const by = action === 'filterByValue' ? 'value' : action === 'filterByFill' ? 'fill' : 'font'
       return await runFilterByCell(runtime, by)
     } catch {
       return false

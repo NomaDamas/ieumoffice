@@ -42,9 +42,9 @@ export const cs = {
   sheetsValidationStopWaiting: 'Zastavit',
   sheetsValidationPendingEdit:
     'Ověření dat buňky stále probíhá. Upravujte, až skončí, nebo zvolte Uložit a pak Zastavit.',
-  sheetsCellMenuCut: "Vyjmout",
-  sheetsCellMenuCopy: "Kopírovat",
-  sheetsCellMenuInsertDelete: "Vložit a odstranit",
-  sheetsCellMenuFormat: "Formát buněk",
-  sheetsCellMenuFilterNoMatch: "Nelze filtrovat podle vybrané buňky.",
+  sheetsCellMenuCut: 'Vyjmout',
+  sheetsCellMenuCopy: 'Kopírovat',
+  sheetsCellMenuInsertDelete: 'Vložit a odstranit',
+  sheetsCellMenuFormat: 'Formát buněk',
+  sheetsCellMenuFilterNoMatch: 'Nelze filtrovat podle vybrané buňky.',
 } as const satisfies Record<keyof typeof zh, string>

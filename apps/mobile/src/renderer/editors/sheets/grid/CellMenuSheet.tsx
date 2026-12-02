@@ -31,11 +31,7 @@ import { HeaderActionIcon } from './HeaderMenuIcons'
 import type { MobileGrid } from './mobileGrid'
 import type { FullLoadPrompt } from '../toolbar/runRibbon'
 import type { ToolbarPanel } from '../toolbar/panels'
-import {
-  runCellMenuAction,
-  selectionA1Label,
-  type CellMenuAction,
-} from './cellMenu'
+import { runCellMenuAction, selectionA1Label, type CellMenuAction } from './cellMenu'
 
 type SubPage = 'main' | 'pasteSpecial' | 'clear' | 'insertDelete' | 'filter'
 

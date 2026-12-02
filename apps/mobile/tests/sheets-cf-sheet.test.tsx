@@ -98,16 +98,21 @@ function bootUiGrid() {
   univer.registerPlugin(UniverSheetsConditionalFormattingPlugin)
   const univerAPI = FUniver.newAPI(univer)
   const runtime = { univer, univerAPI } as unknown as UniverRuntime
-  univer.__getInjector().add([
-    ISheetClipboardService,
-    { useValue: { addClipboardHook: () => ({ dispose: () => undefined }) } as never },
-  ])
+  univer
+    .__getInjector()
+    .add([
+      ISheetClipboardService,
+      { useValue: { addClipboardHook: () => ({ dispose: () => undefined }) } as never },
+    ])
   const file = structuredClone(FILE)
   pcUniverSync.loadWorkbookSkeleton(runtime, file)
   const state = createLazyWorkbookState(file)
   state.flags.preloadComplete = true
   state.loadedRanges.set('sheet-1', { startRow: 0, endRow: 29, startColumn: 0, endColumn: 9 })
-  state.sheetProtections.set('sheet-1', fileSheetProtection({ protected: false, hasPassword: false }))
+  state.sheetProtections.set(
+    'sheet-1',
+    fileSheetProtection({ protected: false, hasPassword: false }),
+  )
   const lazyWorkbookRef: { current: LazyWorkbookState | null } = { current: state }
   const disposeJournal = installEditJournal(runtime, lazyWorkbookRef, {})
 
@@ -172,7 +177,9 @@ describe('ConditionalFormatSheet UI', () => {
     const el = mountSheet(grid)
 
     // Non-modal shared Sheet (Q5: grid stays interactive behind it).
-    const layer = el.querySelector<HTMLElement>('[data-testid="sheets-toolbar-sheet-conditionalFormat"]')!
+    const layer = el.querySelector<HTMLElement>(
+      '[data-testid="sheets-toolbar-sheet-conditionalFormat"]',
+    )!
     expect(layer.classList.contains('mobile-sheet-layer-nonmodal')).toBe(true)
     expect(layer.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('false')
 

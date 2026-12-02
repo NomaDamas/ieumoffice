@@ -42,9 +42,9 @@ export const pl = {
   sheetsValidationStopWaiting: 'Zatrzymaj',
   sheetsValidationPendingEdit:
     'Poprawność danych komórki jest wciąż sprawdzana. Edytuj ponownie po zakończeniu albo wybierz Zapisz, a potem Zatrzymaj.',
-  sheetsCellMenuCut: "Wytnij",
-  sheetsCellMenuCopy: "Kopiuj",
-  sheetsCellMenuInsertDelete: "Wstaw i usuń",
-  sheetsCellMenuFormat: "Format komórek",
-  sheetsCellMenuFilterNoMatch: "Nie można filtrować według zaznaczonej komórki.",
+  sheetsCellMenuCut: 'Wytnij',
+  sheetsCellMenuCopy: 'Kopiuj',
+  sheetsCellMenuInsertDelete: 'Wstaw i usuń',
+  sheetsCellMenuFormat: 'Format komórek',
+  sheetsCellMenuFilterNoMatch: 'Nie można filtrować według zaznaczonej komórki.',
 } as const satisfies Record<keyof typeof zh, string>

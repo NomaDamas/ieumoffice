@@ -42,9 +42,9 @@ export const pt = {
   sheetsValidationStopWaiting: 'Parar',
   sheetsValidationPendingEdit:
     'A validação de dados da célula ainda está sendo verificada. Edite novamente quando terminar, ou escolha Salvar e depois Parar.',
-  sheetsCellMenuCut: "Recortar",
-  sheetsCellMenuCopy: "Copiar",
-  sheetsCellMenuInsertDelete: "Inserir e excluir",
-  sheetsCellMenuFormat: "Formatar células",
-  sheetsCellMenuFilterNoMatch: "Não é possível filtrar pela célula selecionada.",
+  sheetsCellMenuCut: 'Recortar',
+  sheetsCellMenuCopy: 'Copiar',
+  sheetsCellMenuInsertDelete: 'Inserir e excluir',
+  sheetsCellMenuFormat: 'Formatar células',
+  sheetsCellMenuFilterNoMatch: 'Não é possível filtrar pela célula selecionada.',
 } as const satisfies Record<keyof typeof zh, string>

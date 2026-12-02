@@ -42,9 +42,9 @@ export const nl = {
   sheetsValidationStopWaiting: 'Stoppen',
   sheetsValidationPendingEdit:
     'De gegevensvalidatie van de cel wordt nog gecontroleerd. Bewerk opnieuw als die klaar is, of kies Opslaan en dan Stoppen.',
-  sheetsCellMenuCut: "Knippen",
-  sheetsCellMenuCopy: "Kopiëren",
-  sheetsCellMenuInsertDelete: "Invoegen en verwijderen",
-  sheetsCellMenuFormat: "Celopmaak",
-  sheetsCellMenuFilterNoMatch: "Kan niet filteren op de geselecteerde cel.",
+  sheetsCellMenuCut: 'Knippen',
+  sheetsCellMenuCopy: 'Kopiëren',
+  sheetsCellMenuInsertDelete: 'Invoegen en verwijderen',
+  sheetsCellMenuFormat: 'Celopmaak',
+  sheetsCellMenuFilterNoMatch: 'Kan niet filteren op de geselecteerde cel.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -43,9 +43,9 @@ export const it = {
   sheetsValidationStopWaiting: 'Interrompi',
   sheetsValidationPendingEdit:
     'La convalida dei dati della cella è ancora in corso. Modifica di nuovo quando è terminata, oppure scegli Salva e poi Interrompi.',
-  sheetsCellMenuCut: "Taglia",
-  sheetsCellMenuCopy: "Copia",
-  sheetsCellMenuInsertDelete: "Inserisci ed elimina",
-  sheetsCellMenuFormat: "Formato celle",
-  sheetsCellMenuFilterNoMatch: "Impossibile filtrare in base alla cella selezionata.",
+  sheetsCellMenuCut: 'Taglia',
+  sheetsCellMenuCopy: 'Copia',
+  sheetsCellMenuInsertDelete: 'Inserisci ed elimina',
+  sheetsCellMenuFormat: 'Formato celle',
+  sheetsCellMenuFilterNoMatch: 'Impossibile filtrare in base alla cella selezionata.',
 } as const satisfies Record<keyof typeof zh, string>

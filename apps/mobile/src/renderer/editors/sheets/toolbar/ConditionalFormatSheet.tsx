@@ -122,7 +122,9 @@ const AVG_OP_KEYS: Readonly<Record<SaveableAverageOperator, MobileStringKey>> = 
   [CFNumberOperator.lessThanOrEqual]: 'sheetsCfAvgBelowEq',
 }
 
-const HIGHLIGHT_PRESET_KEYS: Readonly<Record<(typeof CF_HIGHLIGHT_PRESETS)[number]['id'], MobileStringKey>> = {
+const HIGHLIGHT_PRESET_KEYS: Readonly<
+  Record<(typeof CF_HIGHLIGHT_PRESETS)[number]['id'], MobileStringKey>
+> = {
   red: 'sheetsCfPresetRed',
   yellow: 'sheetsCfPresetYellow',
   green: 'sheetsCfPresetGreen',
@@ -178,7 +180,13 @@ function summarizeRule(rule: IConditionFormattingRule, t: T): string {
   return t('sheetsCfTypeHighlight')
 }
 
-function RulePreview({ rule, sample }: { readonly rule: IConditionFormattingRule; readonly sample: string }) {
+function RulePreview({
+  rule,
+  sample,
+}: {
+  readonly rule: IConditionFormattingRule
+  readonly sample: string
+}) {
   const cfg = rule.rule
   if (cfg.type === CFRuleType.highlightCell) {
     const style = (cfg as IHighlightCell).style ?? {}
@@ -217,9 +225,7 @@ function RulePreview({ rule, sample }: { readonly rule: IConditionFormattingRule
   }
   if (cfg.type === CFRuleType.colorScale) {
     const scale = cfg as IColorScale
-    const colors = [...scale.config]
-      .sort((a, b) => a.index - b.index)
-      .map((stop) => stop.color)
+    const colors = [...scale.config].sort((a, b) => a.index - b.index).map((stop) => stop.color)
     return (
       <span
         className="m-sheets-cf-swatch m-sheets-cf-swatch-scale"
@@ -233,9 +239,7 @@ function RulePreview({ rule, sample }: { readonly rule: IConditionFormattingRule
     const icons = iconSet.config.slice(0, 5).map((item, idx) => {
       const list = iconMap[item.iconType]
       const src = list?.[Number(item.iconId)]
-      return src ? (
-        <img key={idx} className="m-sheets-cf-icon-img" src={src} alt="" />
-      ) : null
+      return src ? <img key={idx} className="m-sheets-cf-icon-img" src={src} alt="" /> : null
     })
     return (
       <span className="m-sheets-cf-swatch m-sheets-cf-swatch-icons" aria-hidden="true">
@@ -262,9 +266,7 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
   useEffect(() => {
     const api = grid.runtime.univerAPI
     const bump = () => setVersion((v) => v + 1)
-    const sel = api.Event.SelectionChanged
-      ? api.addEvent(api.Event.SelectionChanged, bump)
-      : null
+    const sel = api.Event.SelectionChanged ? api.addEvent(api.Event.SelectionChanged, bump) : null
     const cmd = api.Event.CommandExecuted ? api.addEvent(api.Event.CommandExecuted, bump) : null
     return () => {
       sel?.dispose()
@@ -279,7 +281,7 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
     const subUnitId = sheet?.getSheetId() ?? ''
     const maxRows = sheet?.getMaxRows() ?? 1000
     const maxCols = sheet?.getMaxColumns() ?? 26
-    let selection: IRange | null = null
+    let selection: IRange | null
     try {
       selection = workbook?.getActiveRange()?.getRange() ?? null
     } catch {
@@ -363,8 +365,7 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
     }
   }
 
-  const patchDraft = (patch: Partial<CfDraft>) =>
-    setDraft((current) => ({ ...current, ...patch }))
+  const patchDraft = (patch: Partial<CfDraft>) => setDraft((current) => ({ ...current, ...patch }))
 
   return (
     <>
@@ -592,10 +593,26 @@ function RuleEditorForm({
   readonly onApply: () => void
 }) {
   const typeOptions: ChoiceOption<CFRuleType>[] = [
-    { value: CFRuleType.highlightCell, label: t('sheetsCfTypeHighlight'), testId: 'sheets-cf-type-highlightCell' },
-    { value: CFRuleType.dataBar, label: t('sheetsCfTypeDataBar'), testId: 'sheets-cf-type-dataBar' },
-    { value: CFRuleType.colorScale, label: t('sheetsCfTypeColorScale'), testId: 'sheets-cf-type-colorScale' },
-    { value: CFRuleType.iconSet, label: t('sheetsCfTypeIconSet'), testId: 'sheets-cf-type-iconSet' },
+    {
+      value: CFRuleType.highlightCell,
+      label: t('sheetsCfTypeHighlight'),
+      testId: 'sheets-cf-type-highlightCell',
+    },
+    {
+      value: CFRuleType.dataBar,
+      label: t('sheetsCfTypeDataBar'),
+      testId: 'sheets-cf-type-dataBar',
+    },
+    {
+      value: CFRuleType.colorScale,
+      label: t('sheetsCfTypeColorScale'),
+      testId: 'sheets-cf-type-colorScale',
+    },
+    {
+      value: CFRuleType.iconSet,
+      label: t('sheetsCfTypeIconSet'),
+      testId: 'sheets-cf-type-iconSet',
+    },
   ]
 
   return (
@@ -872,7 +889,11 @@ function HighlightSection({
 
       <div className="m-sheets-cf-subsection">
         <h3 className="m-sheets-tb-section-title">{t('sheetsCfFormatLabel')}</h3>
-        <div className="m-sheets-cf-live-preview" style={previewStyle} data-testid="sheets-cf-preview">
+        <div
+          className="m-sheets-cf-live-preview"
+          style={previewStyle}
+          data-testid="sheets-cf-preview"
+        >
           {t('sheetsCfPreviewSample')}
         </div>
         <div className="m-sheets-cf-presets">
@@ -898,28 +919,44 @@ function HighlightSection({
             className="m-sheets-tb-key"
             label={pcT('appBold')}
             pressed={draft.bold}
-            icon={<span className="m-sheets-tb-face" data-face="bold">B</span>}
+            icon={
+              <span className="m-sheets-tb-face" data-face="bold">
+                B
+              </span>
+            }
             onClick={() => onChange({ bold: !draft.bold })}
           />
           <IconButton
             className="m-sheets-tb-key"
             label={pcT('appItalic')}
             pressed={draft.italic}
-            icon={<span className="m-sheets-tb-face" data-face="italic">I</span>}
+            icon={
+              <span className="m-sheets-tb-face" data-face="italic">
+                I
+              </span>
+            }
             onClick={() => onChange({ italic: !draft.italic })}
           />
           <IconButton
             className="m-sheets-tb-key"
             label={pcT('appUnderline')}
             pressed={draft.underline}
-            icon={<span className="m-sheets-tb-face" data-face="underline">U</span>}
+            icon={
+              <span className="m-sheets-tb-face" data-face="underline">
+                U
+              </span>
+            }
             onClick={() => onChange({ underline: !draft.underline })}
           />
           <IconButton
             className="m-sheets-tb-key"
             label={pcT('appStrikethrough')}
             pressed={draft.strike}
-            icon={<span className="m-sheets-tb-face" data-face="strike">S</span>}
+            icon={
+              <span className="m-sheets-tb-face" data-face="strike">
+                S
+              </span>
+            }
             onClick={() => onChange({ strike: !draft.strike })}
           />
         </div>
@@ -993,9 +1030,7 @@ function ThresholdRow({
           onChange({
             type,
             value:
-              type === CFValueType.min || type === CFValueType.max
-                ? ''
-                : threshold.value || '50',
+              type === CFValueType.min || type === CFValueType.max ? '' : threshold.value || '50',
           })
         }
         options={types}
@@ -1186,7 +1221,11 @@ function IconSetSection({
   return (
     <div className="m-sheets-cf-section">
       <h3 className="m-sheets-tb-section-title">{t('sheetsCfIconSetLabel')}</h3>
-      <div className="m-sheets-cf-iconset-grid" role="radiogroup" aria-label={t('sheetsCfIconSetLabel')}>
+      <div
+        className="m-sheets-cf-iconset-grid"
+        role="radiogroup"
+        aria-label={t('sheetsCfIconSetLabel')}
+      >
         {CF_ICON_SET_LIST.map((setName) => {
           const setIds = iconIdsForSet(setName, draft.iconSetReverse)
           const list = iconMap[setName] ?? []
@@ -1204,7 +1243,9 @@ function IconSetSection({
             >
               {setIds.map((id, i) => {
                 const src = list[Number(id)]
-                return src ? <img key={i} className="m-sheets-cf-icon-img" src={src} alt="" /> : null
+                return src ? (
+                  <img key={i} className="m-sheets-cf-icon-img" src={src} alt="" />
+                ) : null
               })}
             </button>
           )
