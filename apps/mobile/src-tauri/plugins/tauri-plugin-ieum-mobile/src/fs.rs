@@ -263,6 +263,12 @@ pub trait NativeFileBridge: Send + Sync {
     /// files and pictures never land here; they arrive through `take_incoming_batch`.
     fn take_pending_open_intent(&self) -> Option<PickedFile>;
 
+    /// Queues an incoming document URL received via platform lifecycle events (e.g. iOS
+    /// `RunEvent::Opened`). Returns `true` when queued.
+    fn enqueue_incoming_url(&self, _url: &str, _open_in_place: bool) -> bool {
+        false
+    }
+
     /// Opens the system folder picker and keeps a long-lived read/write grant on the chosen
     /// folder (Android tree URI permission, iOS security-scoped bookmark). Cancel is
     /// `UserCancelled`. No OS permission dialog is shown.
@@ -273,6 +279,14 @@ pub trait NativeFileBridge: Send + Sync {
     /// Reports whether a linked folder's grant still works. Never shows a dialog; a failed
     /// native call counts as `Revoked`.
     fn check_folder_grant(&self, folder_uri: &str) -> FolderGrantState;
+    /// Like `check_folder_grant`, and also returns a refreshed bookmark/URI when the OS renewed a
+    /// stale bookmark (iOS). Platforms without stale bookmarks return `(state, None)`.
+    fn check_folder_grant_with_refresh(
+        &self,
+        folder_uri: &str,
+    ) -> (FolderGrantState, Option<String>) {
+        (self.check_folder_grant(folder_uri), None)
+    }
     /// Lists the children of a linked folder, or of the sub folder reached by following
     /// `sub_path` (folder names from the linked folder down). Order is unspecified.
     /// A lost grant is `PermissionDenied`; a missing sub folder is `NotFound`.
@@ -394,6 +408,8 @@ struct HostFileMeta {
 struct HostFsState {
     files: BTreeMap<String, MockPickedDoc>,
     revoked_uris: BTreeMap<String, bool>,
+    refreshed_uris: BTreeMap<String, String>,
+    refreshed_folder_uris: BTreeMap<String, String>,
     next_pick_open: Option<MockPickedDoc>,
     next_save_as_uri: Option<String>,
     pending_intents: VecDeque<MockPickedDoc>,
@@ -597,6 +613,51 @@ impl HostFileBridge {
     pub fn revoke_uri(&self, uri: &str) {
         let mut guard = self.state.lock().unwrap();
         guard.revoked_uris.insert(uri.to_string(), true);
+    }
+
+    /// Simulates iOS resolving a stale document bookmark and minting a fresh replacement URI.
+    pub fn set_refreshed_uri(&self, old_uri: &str, fresh_uri: &str) {
+        let mut guard = self.state.lock().unwrap();
+        if let Some(mut doc) = guard.files.get(old_uri).cloned() {
+            doc.uri = fresh_uri.to_string();
+            guard.files.insert(fresh_uri.to_string(), doc);
+        }
+        guard.revoked_uris.remove(fresh_uri);
+        guard
+            .refreshed_uris
+            .insert(old_uri.to_string(), fresh_uri.to_string());
+    }
+
+    /// Simulates iOS resolving a stale folder bookmark and minting a fresh replacement URI.
+    pub fn set_refreshed_folder_uri(&self, old_uri: &str, fresh_uri: &str) {
+        let mut guard = self.state.lock().unwrap();
+        guard
+            .refreshed_folder_uris
+            .insert(old_uri.to_string(), fresh_uri.to_string());
+    }
+
+    /// Registers a mock file under an arbitrary token URI (such as iOS `ieum-tree:` tokens).
+    pub fn register_tree_token_file(&self, token_uri: &str, name: &str, bytes: &[u8]) {
+        let mut guard = self.state.lock().unwrap();
+        guard.files.insert(
+            token_uri.to_string(),
+            MockPickedDoc {
+                uri: token_uri.to_string(),
+                name: name.to_string(),
+                bytes: bytes.to_vec(),
+                writable: true,
+                ephemeral: false,
+            },
+        );
+    }
+
+    /// Marks an existing simulated folder tree as granted without going through `pick_folder`.
+    pub fn grant_tree_for_test(&self, tree_uri: &str) {
+        let mut guard = self.state.lock().unwrap();
+        if let Some(tree) = guard.trees.get_mut(tree_uri) {
+            tree.granted = true;
+            tree.missing = false;
+        }
     }
 
     fn plan_stream(&self, index: usize, plan: StreamPlan) {
@@ -873,7 +934,12 @@ impl NativeFileBridge for HostFileBridge {
                 "persistent URI permission expired",
             ));
         }
-        let doc = guard.files.get(uri).ok_or_else(|| {
+        let target_uri = guard
+            .refreshed_uris
+            .get(uri)
+            .map(String::as_str)
+            .unwrap_or(uri);
+        let doc = guard.files.get(target_uri).ok_or_else(|| {
             NativeFsError::new(NativeFsErrorKind::PermissionDenied, "URI not found")
         })?;
         Ok(PickedFile {
@@ -996,6 +1062,38 @@ impl NativeFileBridge for HostFileBridge {
         })
     }
 
+    fn enqueue_incoming_url(&self, raw_url: &str, open_in_place: bool) -> bool {
+        let Ok(parsed) = tauri::Url::parse(raw_url) else {
+            return false;
+        };
+        if parsed.scheme() != "file" {
+            return false;
+        }
+        let Ok(path) = parsed.to_file_path() else {
+            return false;
+        };
+        let Ok(bytes) = std::fs::read(&path) else {
+            return false;
+        };
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("document")
+            .to_string();
+        let doc = MockPickedDoc {
+            uri: raw_url.to_string(),
+            name,
+            bytes,
+            writable: open_in_place,
+            ephemeral: !open_in_place,
+        };
+        let mut guard = self.state.lock().unwrap();
+        guard.files.insert(doc.uri.clone(), doc.clone());
+        guard.revoked_uris.remove(&doc.uri);
+        guard.pending_intents.push_back(doc);
+        true
+    }
+
     fn pick_folder(&self) -> Result<PickedFolder, NativeHomeError> {
         let mut guard = self.state.lock().unwrap();
         let uri = guard.next_pick_folder.take().ok_or_else(|| {
@@ -1032,6 +1130,24 @@ impl NativeFileBridge for HostFileBridge {
             Some(tree) if !tree.granted => FolderGrantState::Revoked,
             Some(_) => FolderGrantState::Alive,
         }
+    }
+
+    fn check_folder_grant_with_refresh(
+        &self,
+        folder_uri: &str,
+    ) -> (FolderGrantState, Option<String>) {
+        let state = self.check_folder_grant(folder_uri);
+        if state != FolderGrantState::Alive {
+            return (state, None);
+        }
+        let refreshed = self
+            .state
+            .lock()
+            .unwrap()
+            .refreshed_folder_uris
+            .get(folder_uri)
+            .cloned();
+        (state, refreshed)
     }
 
     fn list_folder(

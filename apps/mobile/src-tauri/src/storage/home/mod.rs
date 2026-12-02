@@ -620,7 +620,20 @@ impl HomeService {
     // --- Linked folders ---
 
     fn linked_folder(&self, folder: &StoredFolder) -> LinkedFolder {
-        let (status, lost_reason) = match self.files.bridge().check_folder_grant(&folder.uri) {
+        let (state, current_uri) = self.files.check_and_refresh_folder_grant(folder);
+        if current_uri != folder.uri {
+            let old_prefix = format!("ieum-tree:{}#", folder.uri);
+            let new_prefix = format!("ieum-tree:{current_uri}#");
+            let mut entries = self.entries.lock().unwrap();
+            for entry in entries.values_mut() {
+                if entry.folder_id == folder.id
+                    && let Some(suffix) = entry.uri.strip_prefix(&old_prefix)
+                {
+                    entry.uri = format!("{new_prefix}{suffix}");
+                }
+            }
+        }
+        let (status, lost_reason) = match state {
             FolderGrantState::Alive => (FolderStatus::Ok, None),
             FolderGrantState::Revoked => (FolderStatus::Lost, Some("revoked".to_string())),
             FolderGrantState::Missing => (FolderStatus::Lost, Some("missing".to_string())),

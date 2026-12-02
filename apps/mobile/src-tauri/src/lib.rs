@@ -10,7 +10,24 @@ use crate::ai::MobileAiService;
 use crate::storage::MobileFileService;
 use std::sync::Arc;
 use tauri::Manager;
+use tauri_plugin_ieum_mobile::fs::NativeFileBridge;
 use tauri_plugin_ieum_mobile::{resolve_auth_bridge, resolve_file_bridge};
+
+/// Forwards `file://` URLs delivered by platform open events (such as iOS `RunEvent::Opened`)
+/// to the native file bridge's incoming queue. Non-file URLs (OAuth callbacks, web links) are
+/// ignored. Returns the number of URLs accepted by the bridge.
+pub fn handle_opened_urls(bridge: &dyn NativeFileBridge, urls: &[url::Url]) -> usize {
+    let mut queued = 0;
+    for url in urls {
+        if url.scheme() != "file" {
+            continue;
+        }
+        if bridge.enqueue_incoming_url(url.as_str(), false) {
+            queued += 1;
+        }
+    }
+    queued
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -191,6 +208,15 @@ pub fn run() {
 
             // V2 scan
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running IeumOffice mobile application");
+        .build(tauri::generate_context!())
+        .expect("error while building IeumOffice mobile application")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "ios")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                let bridge = resolve_file_bridge(app_handle);
+                handle_opened_urls(bridge.as_ref(), &urls);
+            }
+            #[cfg(not(target_os = "ios"))]
+            let _ = (app_handle, event);
+        });
 }
