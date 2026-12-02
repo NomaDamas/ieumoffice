@@ -21,7 +21,7 @@ V4 갈래는 **한글 쪽 화면의 편집 모드**에서 PC 한글 편집기와
 3. **터치 칸 선택(셀 블록)**: 모바일 터치 화면에서는 손가락 끌기가 스크롤에 쓰이고 `F5` 키가 없다. 칸 합치기·선택 범위 크기 맞추기·선택 칸 일괄 나누기를 쓰려면 여러 칸을 고르는 터치 조작이 필수다.
    - 표 시트의 `[칸 선택]` 토글, 표 위 시작/끝 모서리 손잡이 끌기, 끝 칸 탭으로 직사각형 범위 확장, 빠른 범위 단추(`[현재 칸]`·`[행 전체]`·`[열 전체]`·`[표 전체]`)를 제공한다.
 4. **칸 합치기**: 두 칸 이상 선택됐을 때 선택한 직사각형 범위의 칸을 하나로 합친다.
-5. **칸 나누기**: 모바일 시트에서 줄 수(1~256)·칸 수(1~256)·`줄 높이를 같게 나누기`·`칸을 합친 뒤 나누기`(단일 병합 칸일 때)를 고르고 나눈다.
+5. **칸 나누기**: 모바일 시트에서 줄 수(1~~256)·칸 수(1~~256)·`줄 높이를 같게 나누기`·`칸을 합친 뒤 나누기`(단일 병합 칸일 때)를 고르고 나눈다.
 6. **같은 크기로**: `열 너비 같게`와 `행 높이 같게`. 커서만 있으면 표 전체, 셀 블록이 잡혀 있으면 선택한 칸 범위에 PC와 같은 계산(`table-sizes.mjs`·`equalizeTableCells`)을 적용한다.
 7. **표 안의 표(중첩 표) · 글상자 안의 표**: PC의 경로 명령(`nestedTableCommand`, 엔진 패치 0055)을 그대로 타므로 안쪽 표에도 행·열·합치기·나누기·같은 크기·안쪽 표 지우기가 동작한다.
 8. **보기 모드·보호 문서 규칙 유지(결정 0193)**: 보기 모드, 읽기 전용, 암호·배포용, 양식 모드(`isFormMode`), 잃은 문서(`lost`)에서는 표 구조 도구를 숨기고 `attachStudioReadOnlyGuard`를 건드리지 않는다. 글상자 자체는 표로 취급하지 않는다(`isTableCellPosition`).
@@ -40,26 +40,26 @@ V4 갈래는 **한글 쪽 화면의 편집 모드**에서 PC 한글 편집기와
 
 근거: `apps/hwp/studio-plugin/hancom-keys.mjs`, `apps/hwp/studio-plugin/table-sizes.mjs`, `rhwp-studio`의 `command/commands/table.ts`.
 
-| PC 한글 편집기 기능 | Studio 명령 / 경로 | V4 모바일 반영 | 까닭 |
-| --- | --- | --- | --- |
-| 위에 행 넣기 | `table:insert-row-above` | **넣음** | 표 구조 기본 동작 |
-| 아래에 행 넣기(병합 칸 보정 포함) | `table:insert-row-below` (`insertRowBelow`) | **넣음** | 표 구조 기본 동작. PC 패치 `studio-merged-row-below` 경로 공유 |
-| 왼쪽에 열 넣기 | `table:insert-col-left` | **넣음** | 표 구조 기본 동작 |
-| 오른쪽에 열 넣기 | `table:insert-col-right` | **넣음** | 표 구조 기본 동작 |
-| 줄/칸 추가 대화상자(여러 개 한 번에) | `table:insert-row-col` (`opensDialog`) | **뺌** | 모바일에서는 위/아래/좌/우 단추를 바로 누르는 편이 빠름. 데스크톱 팝업 노출 금지 |
-| 행 지우기 | `table:delete-row` (+ 블록 다중 행 삭제) | **넣음** | 표 구조 기본 동작. 1행 남음·전체 행 선택 시 비활성화 |
-| 열 지우기 | `table:delete-col` (+ 블록 다중 열 삭제) | **넣음** | 표 구조 기본 동작. 1열 남음·전체 열 선택 시 비활성화 |
-| 줄/칸 지우기 대화상자 | `table:delete-row-col` (`opensDialog`) | **뺌** | 행 지우기·열 지우기 두 줄로 직접 제공 |
-| 표 지우기(중첩 표 포함) | `table:delete` (`studio-nested-table-command`) | **넣음** | 마지막 1행·1열을 지우려 할 때의 자연스러운 대안 |
-| 셀 블록 선택(`F5`·`F7`·`F8`·마우스 끌기) | `cursor.enterCellSelectionMode`, `setCellSelectionAnchor/Focus` | **모바일 방식으로 넣음** | 터치에는 `F5`와 마우스 끌기가 없음 → `[칸 선택]` 토글·손잡이 끌기·끝 칸 탭·`[행 전체]`/`[열 전체]`/`[표 전체]` |
-| 칸 합치기(`M`) | `table:cell-merge` | **넣음** | 2칸 이상 직사각형 블록 선택 시 활성 |
-| 칸 나누기(`S`) | `table:cell-split` (`CellSplitDialog`) | **모바일 시트로 넣음** | PC 팝업(340px, 50px 숫자 칸, 2개 언어)은 터치 부적합 → 모바일 `Sheet` + `Stepper` + `SwitchRow`에서 같은 엔진 호출(`splitTableCellInto` / `splitTableCellsInRange`) 실행 |
-| 열 너비 같게(`W`) | `table:cell-width-equal` (`equalizeTableCells`) | **넣음** | PC `table-sizes.mjs`와 같은 계산. 거절 사유는 모바일 토스트로 안내 |
-| 행 높이 같게(`H`) | `table:cell-height-equal` (`equalizeTableCells`) | **넣음** | PC `table-sizes.mjs`와 같은 계산. 거절 사유는 모바일 토스트로 안내 |
-| 표 넣기 대화상자 | `table:create` (`TableCreateDialog`) | **기존 유지(질문 4 참고)** | 1판에 이미 연결됨. 모바일 시트 교체 여부는 주인 결정 사항 |
-| 칸 테두리·배경(`L`/`C`/`B`/`F`), 표/셀 속성(`P`) | `table:border-*`, `table:cell-props` | **뺌** | V4 범위(표 구조) 밖. 서식 갈래 몫 |
-| 표 나누기·붙이기·캡션·블록 계산식·행/열 바꿈·자동 채우기 | `table:split`, `table:attach`, `table:formula`, `table:transpose-*` 등 | **뺌** | V4 범위 밖 |
-| 테두리 끌기·`Ctrl`/`Alt`/`Shift`+화살표 크기 조절 | 마우스/키보드 직접 조작 | **외장 키보드만 기존 유지** | 터치 테두리 끌기는 좁은 화면에서 오작동 위험. 외장 키보드 단축키는 studio가 이미 처리 |
+| PC 한글 편집기 기능                                      | Studio 명령 / 경로                                                     | V4 모바일 반영              | 까닭                                                                                                                                                                     |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 위에 행 넣기                                             | `table:insert-row-above`                                               | **넣음**                    | 표 구조 기본 동작                                                                                                                                                        |
+| 아래에 행 넣기(병합 칸 보정 포함)                        | `table:insert-row-below` (`insertRowBelow`)                            | **넣음**                    | 표 구조 기본 동작. PC 패치 `studio-merged-row-below` 경로 공유                                                                                                           |
+| 왼쪽에 열 넣기                                           | `table:insert-col-left`                                                | **넣음**                    | 표 구조 기본 동작                                                                                                                                                        |
+| 오른쪽에 열 넣기                                         | `table:insert-col-right`                                               | **넣음**                    | 표 구조 기본 동작                                                                                                                                                        |
+| 줄/칸 추가 대화상자(여러 개 한 번에)                     | `table:insert-row-col` (`opensDialog`)                                 | **뺌**                      | 모바일에서는 위/아래/좌/우 단추를 바로 누르는 편이 빠름. 데스크톱 팝업 노출 금지                                                                                         |
+| 행 지우기                                                | `table:delete-row` (+ 블록 다중 행 삭제)                               | **넣음**                    | 표 구조 기본 동작. 1행 남음·전체 행 선택 시 비활성화                                                                                                                     |
+| 열 지우기                                                | `table:delete-col` (+ 블록 다중 열 삭제)                               | **넣음**                    | 표 구조 기본 동작. 1열 남음·전체 열 선택 시 비활성화                                                                                                                     |
+| 줄/칸 지우기 대화상자                                    | `table:delete-row-col` (`opensDialog`)                                 | **뺌**                      | 행 지우기·열 지우기 두 줄로 직접 제공                                                                                                                                    |
+| 표 지우기(중첩 표 포함)                                  | `table:delete` (`studio-nested-table-command`)                         | **넣음**                    | 마지막 1행·1열을 지우려 할 때의 자연스러운 대안                                                                                                                          |
+| 셀 블록 선택(`F5`·`F7`·`F8`·마우스 끌기)                 | `cursor.enterCellSelectionMode`, `setCellSelectionAnchor/Focus`        | **모바일 방식으로 넣음**    | 터치에는 `F5`와 마우스 끌기가 없음 → `[칸 선택]` 토글·손잡이 끌기·끝 칸 탭·`[행 전체]`/`[열 전체]`/`[표 전체]`                                                           |
+| 칸 합치기(`M`)                                           | `table:cell-merge`                                                     | **넣음**                    | 2칸 이상 직사각형 블록 선택 시 활성                                                                                                                                      |
+| 칸 나누기(`S`)                                           | `table:cell-split` (`CellSplitDialog`)                                 | **모바일 시트로 넣음**      | PC 팝업(340px, 50px 숫자 칸, 2개 언어)은 터치 부적합 → 모바일 `Sheet` + `Stepper` + `SwitchRow`에서 같은 엔진 호출(`splitTableCellInto` / `splitTableCellsInRange`) 실행 |
+| 열 너비 같게(`W`)                                        | `table:cell-width-equal` (`equalizeTableCells`)                        | **넣음**                    | PC `table-sizes.mjs`와 같은 계산. 거절 사유는 모바일 토스트로 안내                                                                                                       |
+| 행 높이 같게(`H`)                                        | `table:cell-height-equal` (`equalizeTableCells`)                       | **넣음**                    | PC `table-sizes.mjs`와 같은 계산. 거절 사유는 모바일 토스트로 안내                                                                                                       |
+| 표 넣기 대화상자                                         | `table:create` (`TableCreateDialog`)                                   | **기존 유지(질문 4 참고)**  | 1판에 이미 연결됨. 모바일 시트 교체 여부는 주인 결정 사항                                                                                                                |
+| 칸 테두리·배경(`L`/`C`/`B`/`F`), 표/셀 속성(`P`)         | `table:border-*`, `table:cell-props`                                   | **뺌**                      | V4 범위(표 구조) 밖. 서식 갈래 몫                                                                                                                                        |
+| 표 나누기·붙이기·캡션·블록 계산식·행/열 바꿈·자동 채우기 | `table:split`, `table:attach`, `table:formula`, `table:transpose-*` 등 | **뺌**                      | V4 범위 밖                                                                                                                                                               |
+| 테두리 끌기·`Ctrl`/`Alt`/`Shift`+화살표 크기 조절        | 마우스/키보드 직접 조작                                                | **외장 키보드만 기존 유지** | 터치 테두리 끌기는 좁은 화면에서 오작동 위험. 외장 키보드 단축키는 studio가 이미 처리                                                                                    |
 
 ---
 
@@ -146,11 +146,11 @@ V4 갈래는 **한글 쪽 화면의 편집 모드**에서 PC 한글 편집기와
 
 ### 휴대폰(390px)과 태블릿(820px 이상) 차이
 
-| 창 너비(`data-window`) | 편집 막대(`EditBar`) 위치 | 표 구조 시트 배치 | 칸 나누기 시트 |
-| --- | --- | --- | --- |
-| `compact` (< 600px, 예: 390px) | 화면 하단(키보드 위), `[표]`가 스크롤 앞쪽에 표시 | 하단 non-modal `Sheet` (전체 폭, `auto`/최대 50~85dvh) | 하단 modal `Sheet` (전체 폭) |
-| `medium` (600~839px, 예: 820px) | 화면 하단(키보드 위), `[표]` 표시 | 하단 가운데 non-modal `Sheet` (`max-width: 640px`, 기존 `m-system.css` 규칙 그대로) | 하단 가운데 modal `Sheet` (`max-width: 640px`) |
-| `expanded` / `large` (≥ 840px) | 상단 바 아래(`edge="top"`, `showLabel: true`), `[표]` 글자와 함께 표시 | **확정**: 오른쪽 360px 도킹 패널(문서를 가리지 않고 나란히 배치, AI 패널과 번갈아 표시) | 가운데 modal `Sheet` (`max-width: 640px`) |
+| 창 너비(`data-window`)          | 편집 막대(`EditBar`) 위치                                              | 표 구조 시트 배치                                                                       | 칸 나누기 시트                                 |
+| ------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `compact` (< 600px, 예: 390px)  | 화면 하단(키보드 위), `[표]`가 스크롤 앞쪽에 표시                      | 하단 non-modal `Sheet` (전체 폭, `auto`/최대 50~85dvh)                                  | 하단 modal `Sheet` (전체 폭)                   |
+| `medium` (600~839px, 예: 820px) | 화면 하단(키보드 위), `[표]` 표시                                      | 하단 가운데 non-modal `Sheet` (`max-width: 640px`, 기존 `m-system.css` 규칙 그대로)     | 하단 가운데 modal `Sheet` (`max-width: 640px`) |
+| `expanded` / `large` (≥ 840px)  | 상단 바 아래(`edge="top"`, `showLabel: true`), `[표]` 글자와 함께 표시 | **확정**: 오른쪽 360px 도킹 패널(문서를 가리지 않고 나란히 배치, AI 패널과 번갈아 표시) | 가운데 modal `Sheet` (`max-width: 640px`)      |
 
 - **외장 키보드(태블릿·폴드)**: 편집 모드에서 studio가 이미 `hancom-keys.mjs`의 단축키(`F5`, `M`, `S`, `W`, `H`, `Ctrl+Enter`, `Ctrl+Backspace`)를 처리한다. 키보드로 표 상태가 바뀌면 `ieum:mobile-table-state` 이벤트로 모바일 표 시트와 선택 표시가 즉시 맞춰진다.
 
@@ -169,15 +169,15 @@ V4 갈래는 **한글 쪽 화면의 편집 모드**에서 PC 한글 편집기와
 
 ### PC와 같은 엔진 명령 사용
 
-| 동작 | 실행 경로 (`apps/hwp/studio-plugin/mobile-table-structure.mjs`) | PC와의 일치 |
-| --- | --- | --- |
-| 위에/아래에 행, 왼쪽/오른쪽 열 넣기 | `dispatcher.dispatch('table:insert-row-above' \| 'table:insert-row-below' \| 'table:insert-col-left' \| 'table:insert-col-right')` | **완전 동일** (`studio-merged-row-below`, `nestedTableCommand` 경유) |
-| 단일 행/열 지우기 | `dispatcher.dispatch('table:delete-row' \| 'table:delete-col')` | **완전 동일** (1행·1열 남음 사전 차단 + `nestedTableCommand` 경유) |
-| 다중 선택 행/열 지우기 | `nestedTableCommand('table:delete-row', services)`로 감싼 서비스에서 `ih.executeOperation` 단일 스냅샷으로 뒤 행/열부터 `deleteTableRow`/`deleteTableColumn` + 커서 보정 | PC `input-handler.ts:5935` 셀 블록 행/열 삭제와 **같은 엔진 호출·순서** |
-| 표 지우기 | `dispatcher.dispatch('table:delete')` | **완전 동일** (`studio-nested-table-command` 경유, 중첩 표는 안쪽 표만 삭제) |
-| 칸 합치기 | `dispatcher.dispatch('table:cell-merge')` | **완전 동일** (`mergeTableCells` / `mergeTableCellsByPath`) |
-| 칸 나누기 | `nestedTableCommand('table:cell-split', services)`로 감싼 서비스에서 `ih.executeOperation({ kind: 'snapshot', operationType: 'splitTableCell' })` → `splitTableCellsInRange` 또는 `splitTableCellInto` | PC `table:cell-split` 대화상자 `onApply`와 **동일한 WASM 호출·인수·스냅샷** |
-| 열 너비/행 높이 같게 | `nestedTableCommand('table:cell-width-equal' \| 'table:cell-height-equal', services)` 위에서 `equalizeTableCells`와 같은 연산 호출(단, 거절 시 studio 토스트 대신 사유 코드를 반환) | PC `hancom-keys.mjs` `equalizeTableCells` + `table-sizes.mjs`와 **동일한 계산·엔진 호출** |
+| 동작                                | 실행 경로 (`apps/hwp/studio-plugin/mobile-table-structure.mjs`)                                                                                                                                        | PC와의 일치                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| 위에/아래에 행, 왼쪽/오른쪽 열 넣기 | `dispatcher.dispatch('table:insert-row-above' \| 'table:insert-row-below' \| 'table:insert-col-left' \| 'table:insert-col-right')`                                                                     | **완전 동일** (`studio-merged-row-below`, `nestedTableCommand` 경유)                      |
+| 단일 행/열 지우기                   | `dispatcher.dispatch('table:delete-row' \| 'table:delete-col')`                                                                                                                                        | **완전 동일** (1행·1열 남음 사전 차단 + `nestedTableCommand` 경유)                        |
+| 다중 선택 행/열 지우기              | `nestedTableCommand('table:delete-row', services)`로 감싼 서비스에서 `ih.executeOperation` 단일 스냅샷으로 뒤 행/열부터 `deleteTableRow`/`deleteTableColumn` + 커서 보정                               | PC `input-handler.ts:5935` 셀 블록 행/열 삭제와 **같은 엔진 호출·순서**                   |
+| 표 지우기                           | `dispatcher.dispatch('table:delete')`                                                                                                                                                                  | **완전 동일** (`studio-nested-table-command` 경유, 중첩 표는 안쪽 표만 삭제)              |
+| 칸 합치기                           | `dispatcher.dispatch('table:cell-merge')`                                                                                                                                                              | **완전 동일** (`mergeTableCells` / `mergeTableCellsByPath`)                               |
+| 칸 나누기                           | `nestedTableCommand('table:cell-split', services)`로 감싼 서비스에서 `ih.executeOperation({ kind: 'snapshot', operationType: 'splitTableCell' })` → `splitTableCellsInRange` 또는 `splitTableCellInto` | PC `table:cell-split` 대화상자 `onApply`와 **동일한 WASM 호출·인수·스냅샷**               |
+| 열 너비/행 높이 같게                | `nestedTableCommand('table:cell-width-equal' \| 'table:cell-height-equal', services)` 위에서 `equalizeTableCells`와 같은 연산 호출(단, 거절 시 studio 토스트 대신 사유 코드를 반환)                    | PC `hancom-keys.mjs` `equalizeTableCells` + `table-sizes.mjs`와 **동일한 계산·엔진 호출** |
 
 ### PC와 같은 결과인지 확인하는 방법
 
@@ -191,32 +191,33 @@ V4 갈래는 **한글 쪽 화면의 편집 모드**에서 PC 한글 편집기와
 
 ### 갈래 자리 안 (새 파일 + 갈래 소유 파일)
 
-| 파일 | 역할 |
-| --- | --- |
-| `apps/hwp/studio-plugin/mobile-table-structure.mjs` *(새 파일)* | 표 상태 읽기(`readMobileTableState`), 셀 선택 제어(anchor/focus/범위/좌표 hitTest·사각형 계산), 표 구조 명령 실행(`mobileTableAction`), `ieum:mobile-table-state` 이벤트 발신 |
-| `apps/mobile/src/renderer/editors/hwpTableModel.ts` *(새 파일)* | 표 상태·명령·결과 타입, 버튼 활성/비활성 순수 판정 함수, 셀 손잡이 좌표·자동 스크롤·메뉴 위치 계산 |
-| `apps/mobile/src/renderer/editors/hwpTableIcons.tsx` *(새 파일)* | `ds/Icon` 기반 표 구조 선 아이콘 12종(행/열 넣기·지우기, 합치기, 나누기, 너비/높이 같게, 칸 선택, 표 지우기) |
-| `apps/mobile/src/renderer/editors/HwpTableSheet.tsx` *(새 파일)* | 표 구조 non-modal 시트(및 태블릿 840px+ 오른쪽 패널 본문 공용) |
-| `apps/mobile/src/renderer/editors/HwpCellSplitSheet.tsx` *(새 파일)* | 칸 나누기 modal 시트(`Stepper` + `SwitchRow` + `StickyActions`) |
-| `apps/mobile/src/renderer/editors/HwpCellSelection.tsx` *(새 파일)* | 표 위 셀 블록 시작/끝 48px 터치 손잡이, 끝 칸 탭 처리, 시트 닫힘 시 떠 있는 `SelectionMenu` |
-| `apps/mobile/src/renderer/editors/HwpTableSheet.css` *(새 파일)* | 표 시트·칸 나누기 시트·셀 선택 손잡이 스타일(토큰만 사용, `ds-guard` 준수) |
-| `apps/mobile/src/renderer/i18n/hwpTable/*.ts` *(새 폴더, 22개 언어 + `index.ts`)* | `zh.ts` 기준 22개 언어 문구 조각 파일(`hwpSelection.ts`와 같이 `strings.ts`를 건드리지 않고 독립 제공) |
-| `apps/mobile/tests/hwp-table-model.test.ts` *(새 파일)* | 표 상태 판정·활성/비활성·손잡이 좌표·다중 행/열 삭제 경계 단위 시험 |
-| `apps/mobile/tests/hwp-table-ui.test.tsx` *(새 파일)* | 표 시트·칸 나누기 시트·셀 선택·뒤로 가기 쌓기·보기 모드 차단·토스트 통합 시험 |
-| `apps/hwp/tests/mobile-table-structure.test.ts` *(새 파일)* | `mobile-table-structure.mjs`와 PC 명령 결과 일치, 중첩 표·병합 셀·거절 사유·실행 취소 단위 시험 |
+| 파일                                                                              | 역할                                                                                                                                                                          |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/hwp/studio-plugin/mobile-table-structure.mjs` _(새 파일)_                   | 표 상태 읽기(`readMobileTableState`), 셀 선택 제어(anchor/focus/범위/좌표 hitTest·사각형 계산), 표 구조 명령 실행(`mobileTableAction`), `ieum:mobile-table-state` 이벤트 발신 |
+| `apps/mobile/src/renderer/editors/hwpTableModel.ts` _(새 파일)_                   | 표 상태·명령·결과 타입, 버튼 활성/비활성 순수 판정 함수, 셀 손잡이 좌표·자동 스크롤·메뉴 위치 계산                                                                            |
+| `apps/mobile/src/renderer/editors/hwpTableIcons.tsx` _(새 파일)_                  | `ds/Icon` 기반 표 구조 선 아이콘 12종(행/열 넣기·지우기, 합치기, 나누기, 너비/높이 같게, 칸 선택, 표 지우기)                                                                  |
+| `apps/mobile/src/renderer/editors/HwpTableSheet.tsx` _(새 파일)_                  | 표 구조 non-modal 시트(및 태블릿 840px+ 오른쪽 패널 본문 공용)                                                                                                                |
+| `apps/mobile/src/renderer/editors/HwpCellSplitSheet.tsx` _(새 파일)_              | 칸 나누기 modal 시트(`Stepper` + `SwitchRow` + `StickyActions`)                                                                                                               |
+| `apps/mobile/src/renderer/editors/HwpCellSelection.tsx` _(새 파일)_               | 표 위 셀 블록 시작/끝 48px 터치 손잡이, 끝 칸 탭 처리, 시트 닫힘 시 떠 있는 `SelectionMenu`                                                                                   |
+| `apps/mobile/src/renderer/editors/HwpTableSheet.css` _(새 파일)_                  | 표 시트·칸 나누기 시트·셀 선택 손잡이 스타일(토큰만 사용, `ds-guard` 준수)                                                                                                    |
+| `apps/mobile/src/renderer/i18n/hwpTable/*.ts` _(새 폴더, 22개 언어 + `index.ts`)_ | `zh.ts` 기준 22개 언어 문구 조각 파일(`hwpSelection.ts`와 같이 `strings.ts`를 건드리지 않고 독립 제공)                                                                        |
+| `apps/mobile/tests/hwp-table-model.test.ts` _(새 파일)_                           | 표 상태 판정·활성/비활성·손잡이 좌표·다중 행/열 삭제 경계 단위 시험                                                                                                           |
+| `apps/mobile/tests/hwp-table-ui.test.tsx` _(새 파일)_                             | 표 시트·칸 나누기 시트·셀 선택·뒤로 가기 쌓기·보기 모드 차단·토스트 통합 시험                                                                                                 |
+| `apps/hwp/tests/mobile-table-structure.test.ts` _(새 파일)_                       | `mobile-table-structure.mjs`와 PC 명령 결과 일치, 중첩 표·병합 셀·거절 사유·실행 취소 단위 시험                                                                               |
 
 ### 공용 파일(나눠 쓰는 파일) — 고칠 줄과 까닭
 
 README의 "나란히 하지 않는 것"에서 `hwpKind.tsx`·`HwpMobileEditor.tsx`는 **표(V4, 1단계)**와 **그림 배치(2단계)**가 나눠 쓴다. 지금 1단계에서는 겹치는 갈래가 없으며, 결정 0194의 4번에서 `hwpKind.tsx` 수정이 승인됐다.
 
-| 공용 파일 | 고칠 줄(현재 기준) | 변경 내용과 까닭 |
-| --- | --- | --- |
-| `apps/mobile/src/renderer/editors/hwpKind.tsx` | 24~56줄(import), 964~970줄(상태), 1144~1205줄(`quickActions`), 1283~1295줄(`onDone`/`onExitEdit`), 1372~1388줄(`<HwpMobileEditor>` props), 1403~1437줄(시트 렌더) | 커서가 표 안에 있을 때 `quickActions` 맨 앞에 `[표]` 펼침 단추를 넣고, `HwpTableSheet`·`HwpCellSplitSheet`를 띄우며, 편집 종료·문서 잃음·읽기 화면 전환 시 표 시트와 셀 선택을 닫는다. (태블릿 840px+ 오른쪽 패널 채택 시 1366~1389줄 감싸는 flex 줄 추가) |
-| `apps/mobile/src/renderer/editors/HwpMobileEditor.tsx` | 29~31줄(import), 84~137줄(Handle·Props), 141~147줄(이벤트 상수), 965~1006·1064~1108줄(iframe 이벤트 구독), 1300~1356줄(imperative 메서드), 1376~1384줄(`<HwpCellSelection>` 렌더 및 `HwpPageSelection` `enabled` 조건) | `ieum:mobile-table-state` 수신, `readMobileTableState`·`mobileTableAction` 호출 다리, `<HwpCellSelection>` 배치, 셀 선택 중 글자 길게 누르기 선택 일시 정지 |
-| `apps/hwp/studio-plugin/agent-plugin.mjs` *(PC 공용 플러그인)* | 32줄(import), 8983~8995줄(명령 등록 및 모바일 전용 상태 알림 연결), 13219~13224줄(`readMobileTableState`·`mobileTableAction` 메서드 노출) | `mobileTextSelection`과 정확히 같은 방식으로 `mobile-table-structure.mjs`를 `rhwp-studio`의 `services`에 잇는다. **PC 동작은 바꾸지 않는다**(모바일 호스트가 해당 메서드를 부를 때와 `host=ieum-mobile`일 때만 동작). 단, `apps/hwp/public/studio` 재빌드(`npm run studio -w @genoffice/hwp`)가 필요하다. *(질문 1 참고)* |
-| `apps/hwp/studio-plugin/hancom-keys.mjs` *(PC 공용)* | 3655~3809줄(`equalizeTableCells`) | **확정**: `equalizeTableCells`에 선택 콜백 옵션 `{ onMessage }` 1개를 추가한다(기본값은 기존 `tellUser` 그대로라 PC 동작 0% 변경, 이를 시험으로 보인다). 모바일이 거절 사유 코드를 받아 22개 언어 토스트로 띄운다. |
+| 공용 파일                                                      | 고칠 줄(현재 기준)                                                                                                                                                                                                           | 변경 내용과 까닭                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/mobile/src/renderer/editors/hwpKind.tsx`                 | 24~~56줄(import), 964~~970줄(상태), 1144~~1205줄(`quickActions`), 1283~~1295줄(`onDone`/`onExitEdit`), 1372~~1388줄(`<HwpMobileEditor>` props), 1403~~1437줄(시트 렌더)                                                      | 커서가 표 안에 있을 때 `quickActions` 맨 앞에 `[표]` 펼침 단추를 넣고, `HwpTableSheet`·`HwpCellSplitSheet`를 띄우며, 편집 종료·문서 잃음·읽기 화면 전환 시 표 시트와 셀 선택을 닫는다. (태블릿 840px+ 오른쪽 패널 채택 시 1366~1389줄 감싸는 flex 줄 추가)                                                                |
+| `apps/mobile/src/renderer/editors/HwpMobileEditor.tsx`         | 29~~31줄(import), 84~~137줄(Handle·Props), 141~~147줄(이벤트 상수), 965~~1006·1064~~1108줄(iframe 이벤트 구독), 1300~~1356줄(imperative 메서드), 1376~1384줄(`<HwpCellSelection>` 렌더 및 `HwpPageSelection` `enabled` 조건) | `ieum:mobile-table-state` 수신, `readMobileTableState`·`mobileTableAction` 호출 다리, `<HwpCellSelection>` 배치, 셀 선택 중 글자 길게 누르기 선택 일시 정지                                                                                                                                                               |
+| `apps/hwp/studio-plugin/agent-plugin.mjs` _(PC 공용 플러그인)_ | 32줄(import), 8983~~8995줄(명령 등록 및 모바일 전용 상태 알림 연결), 13219~~13224줄(`readMobileTableState`·`mobileTableAction` 메서드 노출)                                                                                  | `mobileTextSelection`과 정확히 같은 방식으로 `mobile-table-structure.mjs`를 `rhwp-studio`의 `services`에 잇는다. **PC 동작은 바꾸지 않는다**(모바일 호스트가 해당 메서드를 부를 때와 `host=ieum-mobile`일 때만 동작). 단, `apps/hwp/public/studio` 재빌드(`npm run studio -w @genoffice/hwp`)가 필요하다. _(질문 1 참고)_ |
+| `apps/hwp/studio-plugin/hancom-keys.mjs` _(PC 공용)_           | 3655~3809줄(`equalizeTableCells`)                                                                                                                                                                                            | **확정**: `equalizeTableCells`에 선택 콜백 옵션 `{ onMessage }` 1개를 추가한다(기본값은 기존 `tellUser` 그대로라 PC 동작 0% 변경, 이를 시험으로 보인다). 모바일이 거절 사유 코드를 받아 22개 언어 토스트로 띄운다.                                                                                                        |
 
 **고치지 않는 공용 파일**:
+
 - `apps/mobile/src/renderer/shell/EditorShell.tsx`: `EditorQuickActionItem`이 이미 `showLabel`·`expanded`·`icon`을 지원하므로 고치지 않는다.
 - `apps/mobile/src/renderer/editors/HwpPageSelection.tsx`: `enabled` 속성이 이미 있어 고치지 않는다.
 - `apps/mobile/src/renderer/editors/hwpPluginReads.ts`: 읽기 메서드 이름을 `readMobileTableState`로 지으면 기존 정규식 `^((read|list)[A-Z]\w*|...)`에 자동 포함되므로 고치지 않는다.
@@ -226,12 +227,12 @@ README의 "나란히 하지 않는 것"에서 `hwpKind.tsx`·`HwpMobileEditor.ts
 
 ## 6. 새 의존·권한·외부 전송·문서 형식 등록
 
-| 항목 | 필요 여부 | 까닭 |
-| --- | --- | --- |
-| 새 의존 (npm · Rust · Kotlin · Swift) | **없음** | 기존 `@rhwp/editor`, `rhwp-studio`, `ds/` 부품만 사용 |
-| 새 권한 (Android · iOS · Tauri capabilities) | **없음** | 화면 편집 조작만 추가 |
-| 기기 밖으로 나가는 데이터 | **없음** | 오프라인 로컬 WASM 엔진 안에서만 처리 |
-| 새 문서 형식 등록 (MIME · UTI · `MobileDocFormat`) | **없음** | 기존 `.hwp`·`.hwpx` 형식 그대로 |
+| 항목                                               | 필요 여부 | 까닭                                                  |
+| -------------------------------------------------- | --------- | ----------------------------------------------------- |
+| 새 의존 (npm · Rust · Kotlin · Swift)              | **없음**  | 기존 `@rhwp/editor`, `rhwp-studio`, `ds/` 부품만 사용 |
+| 새 권한 (Android · iOS · Tauri capabilities)       | **없음**  | 화면 편집 조작만 추가                                 |
+| 기기 밖으로 나가는 데이터                          | **없음**  | 오프라인 로컬 WASM 엔진 안에서만 처리                 |
+| 새 문서 형식 등록 (MIME · UTI · `MobileDocFormat`) | **없음**  | 기존 `.hwp`·`.hwpx` 형식 그대로                       |
 
 ---
 
