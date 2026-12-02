@@ -43,22 +43,22 @@
 
 ### PC HTML 편집기(`apps/html`)와의 대응표
 
-| PC 기능(`apps/html`) | 모바일 V6 | 처리 방식과 까닭 |
-| --- | --- | --- |
-| 미리보기 클릭 선택 (`inspector.js`) | **넣음** | 스크립트를 넣지 않고 `sandbox="allow-same-origin"` 유지. 부모가 틀 문서에 붙인 이벤트로 처리 |
-| 요소 경로 띠 (`Breadcrumb.tsx`) | **넣음** | `ancestorsOf`와 `label()` 규칙을 그대로 써서 편집 막대 위 가로 스크롤 띠로 제공 |
-| 요소 복제 (`duplicateSelected`) | **넣음** | PC와 같은 `insert_html(after, "\n" + raw)` 한 번의 Patch |
-| 위·아래 한 칸 옮기기 (`FloatToolbar` + `moveTarget`) | **넣음** | PC `move-target.ts`를 고치지 않고 직접 가져와 `move` 연산 컴파일 |
-| 요소 끌어 옮기기 (`inspector.js` grip + `dropTargetAt`) | **선택지(Q1 권장)** | PC 규칙(`TABLE_LIST_PARTS`, 가로/세로 배치 판정, 3px 놓을 자리 선)을 부모 겹침 층으로 구현 |
-| 글자 서식 (`FloatToolbar` + `StylePanel`) | **넣음** | 비모달 서식 시트(840px 이상 오른쪽 패널)에 `ds/` 부품(`Stepper`, `ChoiceGroup`, `Swatch`, `Button`)으로 배치 |
-| 그림 서식 (`ImageTools` + `ImageSection`: 반전·회전·정렬·맞춤·대체 글·크기) | **넣음** | PC `image-style.ts`를 무수정 재사용. `<img>`를 고르면 서식 시트가 그림 구획으로 자동 전환 |
-| 사용자 지정 CSS 입력 (`StylePanel` + `parseDeclarations`) | **선택지(Q2 권장)** | PC `float-position.ts`의 `parseDeclarations` 재사용. 시트 맨 아래 접힘 영역에 배치 |
-| 다중 선택(Shift+클릭, Alt+영역 끌기) | **뺌** | 휴대폰 터치에서 오조작과 복잡도가 큼(Q5 확인) |
-| 본문 더블클릭 인라인 타자 편집 | **뺌** | 모바일 IME 조합 깨짐 방지. 1판의 `[글 고치기]` 시트 유지 |
-| 8방향 크기 조절 손잡이 | **뺌** | 390px 화면에서 48px 터치 영역이 요소 본문을 가림. 서식 시트 너비·높이로 대체 |
-| 그림 바꾸기·자르기·배경 제거 | **뺌** | 문서 폴더 `assets/` 상대 경로 저장 권한 부재 |
-| 요소별 AI 바로 묻기(`AiAskPopover`) | **뺌** | 모바일 디자인 시스템 6절(AI는 기본 꺼짐, 글자·요소 선택 메뉴에 AI를 끼우지 않음). AI가 켜져 있을 때만 막대의 공용 `[AI]` 단추와 `[숨기기]`가 동작 |
-| 문서 전체 미세 조정(`HtmlTweaksPanel`), 발표, 용지/슬라이드 레일, 수식 | **뺌** | V6 범위 밖 |
+| PC 기능(`apps/html`)                                                        | 모바일 V6           | 처리 방식과 까닭                                                                                                                                  |
+| --------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 미리보기 클릭 선택 (`inspector.js`)                                         | **넣음**            | 스크립트를 넣지 않고 `sandbox="allow-same-origin"` 유지. 부모가 틀 문서에 붙인 이벤트로 처리                                                      |
+| 요소 경로 띠 (`Breadcrumb.tsx`)                                             | **넣음**            | `ancestorsOf`와 `label()` 규칙을 그대로 써서 편집 막대 위 가로 스크롤 띠로 제공                                                                   |
+| 요소 복제 (`duplicateSelected`)                                             | **넣음**            | PC와 같은 `insert_html(after, "\n" + raw)` 한 번의 Patch                                                                                          |
+| 위·아래 한 칸 옮기기 (`FloatToolbar` + `moveTarget`)                        | **넣음**            | PC `move-target.ts`를 고치지 않고 직접 가져와 `move` 연산 컴파일                                                                                  |
+| 요소 끌어 옮기기 (`inspector.js` grip + `dropTargetAt`)                     | **선택지(Q1 권장)** | PC 규칙(`TABLE_LIST_PARTS`, 가로/세로 배치 판정, 3px 놓을 자리 선)을 부모 겹침 층으로 구현                                                        |
+| 글자 서식 (`FloatToolbar` + `StylePanel`)                                   | **넣음**            | 비모달 서식 시트(840px 이상 오른쪽 패널)에 `ds/` 부품(`Stepper`, `ChoiceGroup`, `Swatch`, `Button`)으로 배치                                      |
+| 그림 서식 (`ImageTools` + `ImageSection`: 반전·회전·정렬·맞춤·대체 글·크기) | **넣음**            | PC `image-style.ts`를 무수정 재사용. `<img>`를 고르면 서식 시트가 그림 구획으로 자동 전환                                                         |
+| 사용자 지정 CSS 입력 (`StylePanel` + `parseDeclarations`)                   | **선택지(Q2 권장)** | PC `float-position.ts`의 `parseDeclarations` 재사용. 시트 맨 아래 접힘 영역에 배치                                                                |
+| 다중 선택(Shift+클릭, Alt+영역 끌기)                                        | **뺌**              | 휴대폰 터치에서 오조작과 복잡도가 큼(Q5 확인)                                                                                                     |
+| 본문 더블클릭 인라인 타자 편집                                              | **뺌**              | 모바일 IME 조합 깨짐 방지. 1판의 `[글 고치기]` 시트 유지                                                                                          |
+| 8방향 크기 조절 손잡이                                                      | **뺌**              | 390px 화면에서 48px 터치 영역이 요소 본문을 가림. 서식 시트 너비·높이로 대체                                                                      |
+| 그림 바꾸기·자르기·배경 제거                                                | **뺌**              | 문서 폴더 `assets/` 상대 경로 저장 권한 부재                                                                                                      |
+| 요소별 AI 바로 묻기(`AiAskPopover`)                                         | **뺌**              | 모바일 디자인 시스템 6절(AI는 기본 꺼짐, 글자·요소 선택 메뉴에 AI를 끼우지 않음). AI가 켜져 있을 때만 막대의 공용 `[AI]` 단추와 `[숨기기]`가 동작 |
+| 문서 전체 미세 조정(`HtmlTweaksPanel`), 발표, 용지/슬라이드 레일, 수식      | **뺌**              | V6 범위 밖                                                                                                                                        |
 
 ---
 
@@ -111,8 +111,8 @@
        - 글자색 `Swatch` 줄(기본/지우기 + 대표 문서 색 10종 + 직접 색 입력 `<input type="color">`)
      - **상자 구획**:
        - 배경색 `Swatch` 줄(없음 + 대표 색 10종 + 직접 색 입력)
-       - 안쪽 여백(`padding`) `Stepper`(0~120px, 4px 단위) · 모서리(`border-radius`) `Stepper`(0~64px, 2px 단위)
-       - 불투명도(`opacity`) `Stepper`(0%~100%, 10% 단위; 저장은 CSS `0`~`1`)
+       - 안쪽 여백(`padding`) `Stepper`(0~~120px, 4px 단위) · 모서리(`border-radius`) `Stepper`(0~~64px, 2px 단위)
+       - 불투명도(`opacity`) `Stepper`(0%~~100%, 10% 단위; 저장은 CSS `0`~~`1`)
      - **크기 구획**:
        - 너비(`width`)·높이(`height`) px 숫자 입력 + `[자동]`(속성 제거, `null`) 단추
      - **고급 구획(접힘, Q2 권장안)**:
@@ -129,11 +129,11 @@
 
 ### 휴대폰(390px)과 태블릿(820px·840px 이상) 차이
 
-| 창 구분 (`data-window`) | 편집 막대 | 요소 경로 띠 | 서식 화면 | 본문 폭 |
-| --- | --- | --- | --- | --- |
-| `compact` (`<600px`, 예: 390px) | 화면 맨 아래 고정(`EditBar`) | 편집 막대 바로 위 가로 스크롤 띠 | 아래쪽 **비모달 하단 시트**(`Sheet`, `modal={false}`, 높이 50% / 끌어서 크게) | 화면 폭 100% (제한 없음) |
-| `medium` (`600~839px`, 예: 820px) | 화면 맨 아래 고정(`EditBar`) | 편집 막대 바로 위 가로 스크롤 띠 | 아래쪽 **가운데 정렬 비모달 시트**(최대 폭 `640px`, `m-system.css` 기존 규칙) | 화면 폭 100% |
-| `expanded` (`840~1199px`)·`large` (`≥1200px`) | 상단 바 바로 아래(`EditBar edge="top"`, 글자 표시) | 상단 편집 막대 바로 아래 띠 | 미리보기 오른쪽 **고정 서식 패널**(폭 `--m-panel-w: 360px`, `.web-html-viewport` 안에서 가로 나란히 배치) | 남은 폭 100% (결정 0193: HTML 본문 폭 제한 없음) |
+| 창 구분 (`data-window`)                       | 편집 막대                                          | 요소 경로 띠                     | 서식 화면                                                                                                 | 본문 폭                                          |
+| --------------------------------------------- | -------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `compact` (`<600px`, 예: 390px)               | 화면 맨 아래 고정(`EditBar`)                       | 편집 막대 바로 위 가로 스크롤 띠 | 아래쪽 **비모달 하단 시트**(`Sheet`, `modal={false}`, 높이 50% / 끌어서 크게)                             | 화면 폭 100% (제한 없음)                         |
+| `medium` (`600~839px`, 예: 820px)             | 화면 맨 아래 고정(`EditBar`)                       | 편집 막대 바로 위 가로 스크롤 띠 | 아래쪽 **가운데 정렬 비모달 시트**(최대 폭 `640px`, `m-system.css` 기존 규칙)                             | 화면 폭 100%                                     |
+| `expanded` (`840~1199px`)·`large` (`≥1200px`) | 상단 바 바로 아래(`EditBar edge="top"`, 글자 표시) | 상단 편집 막대 바로 아래 띠      | 미리보기 오른쪽 **고정 서식 패널**(폭 `--m-panel-w: 360px`, `.web-html-viewport` 안에서 가로 나란히 배치) | 남은 폭 100% (결정 0193: HTML 본문 폭 제한 없음) |
 
 > **태블릿 AI 패널과의 공존**: AI가 꺼져 있으면(기본) AI 패널 자체가 없다. AI가 켜져 있고 `≥840px`에서 오른쪽 AI 패널과 서식 패널이 동시에 열릴 경우, 840px 창에서 문서 폭이 과도하게 좁아지지 않도록 서식 패널은 `flex-shrink: 0; width: var(--m-panel-w)`로 두고 AI 패널이 열릴 때 서식 패널을 닫거나 좁은 폭에서는 하단 시트로 내린다.
 
@@ -181,27 +181,27 @@
 
 ### 갈래 자리 안 (T4 자리, 다른 갈래와 충돌 없음)
 
-| 파일 | 변경 내용 |
-| --- | --- |
-| `apps/mobile/src/renderer/editors/html/htmlElementEdit.ts` | `compileDuplicate`, `compileMoveStep`(`moveTarget` 사용), `compileMoveTo`, `compileStyleEdit`, `compileAttrEdit`, `findMovedEntry`(`elementCovering` 사용), `canMoveStep` 추가 |
-| `apps/mobile/src/renderer/editors/html/htmlComputedStyle.ts` *(신규)* | 스크립트 없는 틀 요소에서 `ComputedSnapshot`을 읽어 오는 순수 도우미(`readElementSnapshot`, RGB→hex 변환, px 반올림 — PC `inspector.js`와 같은 규칙) |
-| `apps/mobile/src/renderer/editors/html/htmlDragDrop.ts` *(신규, Q1 B/C 시)* | 부모 쪽 포인터/터치 끌기 상태 기계, `dropTargetAt`(`TABLE_LIST_PARTS`·가로/세로 배치 판정·zoom 보정), 가장자리 24px 회피, 위/아래 자동 스크롤 |
-| `apps/mobile/src/renderer/editors/html/HtmlBreadcrumbBar.tsx` *(신규)* | 선택 요소의 조상 경로 띠(`ancestorsOf` + PC `label()` 규칙) + 선택 해제 단추 |
-| `apps/mobile/src/renderer/editors/html/HtmlStyleSheet.tsx` *(신규)* | 일반 요소·그림(`<img>`) 요소 비모달 서식 시트 및 태블릿(840px+) 오른쪽 패널 본문(`ds/` 부품 사용) |
-| `apps/mobile/src/renderer/editors/html/htmlStyleSheet.css` *(신규)* | 경로 띠·서식 시트·태블릿 오른쪽 패널·끌기 손잡이/삽입선 스타일(의미 토큰·`--m-*`만 사용, `ds-guard` 통과) |
-| `apps/mobile/src/renderer/editors/html/HtmlPreviewFrame.tsx` | `<body>` 누름 시 선택 해제, in-place 스타일 동기화 명령/콜백, `srcDoc` 재로드 시 스크롤 위치 복원, 끌기 손잡이·삽입 안내선 겹침 층(Q1 B/C 시) |
-| `apps/mobile/src/renderer/editors/html/htmlDocument.tsx` | 복제·위/아래 이동·끌어 옮기기·서식 상태 연결, `frameRevision` 분리, `HtmlBreadcrumbBar`·`HtmlStyleSheet` 배치, 편집 막대 항목 확장 |
-| `apps/mobile/src/renderer/editors/html/htmlEditor.css` | 태블릿(`expanded`/`large`) 가로 분할(미리보기 + 오른쪽 서식 패널) 규칙, 선택 손잡이·놓을 자리 선 스타일 |
-| `apps/mobile/src/renderer/components/icons/web.tsx` | 새 선 아이콘 추가(`IconWebDuplicate`, `IconWebMoveUp`, `IconWebMoveDown`, `IconWebStyle`, `IconWebDragHandle`, `IconWebFlipH`, `IconWebFlipV`, `IconWebRotateLeft`, `IconWebRotateRight`, 정렬 아이콘 등 — 모두 `SvgIcon` + `iconPx`) |
-| `apps/mobile/src/renderer/i18n/web/<22개 언어>.ts` | `webHtml…` 키 추가(22개 언어 모두 번역, `zh.ts` 기준 `satisfies` 일치) |
-| `apps/mobile/tests/web-html-*.test.ts(x)` *(신규 시험 추가)* | PC 저장 동일성, 복제·이동·서식 단위/화면 시험, 끌기 판정 시험 |
+| 파일                                                                        | 변경 내용                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/mobile/src/renderer/editors/html/htmlElementEdit.ts`                  | `compileDuplicate`, `compileMoveStep`(`moveTarget` 사용), `compileMoveTo`, `compileStyleEdit`, `compileAttrEdit`, `findMovedEntry`(`elementCovering` 사용), `canMoveStep` 추가                                                        |
+| `apps/mobile/src/renderer/editors/html/htmlComputedStyle.ts` _(신규)_       | 스크립트 없는 틀 요소에서 `ComputedSnapshot`을 읽어 오는 순수 도우미(`readElementSnapshot`, RGB→hex 변환, px 반올림 — PC `inspector.js`와 같은 규칙)                                                                                  |
+| `apps/mobile/src/renderer/editors/html/htmlDragDrop.ts` _(신규, Q1 B/C 시)_ | 부모 쪽 포인터/터치 끌기 상태 기계, `dropTargetAt`(`TABLE_LIST_PARTS`·가로/세로 배치 판정·zoom 보정), 가장자리 24px 회피, 위/아래 자동 스크롤                                                                                         |
+| `apps/mobile/src/renderer/editors/html/HtmlBreadcrumbBar.tsx` _(신규)_      | 선택 요소의 조상 경로 띠(`ancestorsOf` + PC `label()` 규칙) + 선택 해제 단추                                                                                                                                                          |
+| `apps/mobile/src/renderer/editors/html/HtmlStyleSheet.tsx` _(신규)_         | 일반 요소·그림(`<img>`) 요소 비모달 서식 시트 및 태블릿(840px+) 오른쪽 패널 본문(`ds/` 부품 사용)                                                                                                                                     |
+| `apps/mobile/src/renderer/editors/html/htmlStyleSheet.css` _(신규)_         | 경로 띠·서식 시트·태블릿 오른쪽 패널·끌기 손잡이/삽입선 스타일(의미 토큰·`--m-*`만 사용, `ds-guard` 통과)                                                                                                                             |
+| `apps/mobile/src/renderer/editors/html/HtmlPreviewFrame.tsx`                | `<body>` 누름 시 선택 해제, in-place 스타일 동기화 명령/콜백, `srcDoc` 재로드 시 스크롤 위치 복원, 끌기 손잡이·삽입 안내선 겹침 층(Q1 B/C 시)                                                                                         |
+| `apps/mobile/src/renderer/editors/html/htmlDocument.tsx`                    | 복제·위/아래 이동·끌어 옮기기·서식 상태 연결, `frameRevision` 분리, `HtmlBreadcrumbBar`·`HtmlStyleSheet` 배치, 편집 막대 항목 확장                                                                                                    |
+| `apps/mobile/src/renderer/editors/html/htmlEditor.css`                      | 태블릿(`expanded`/`large`) 가로 분할(미리보기 + 오른쪽 서식 패널) 규칙, 선택 손잡이·놓을 자리 선 스타일                                                                                                                               |
+| `apps/mobile/src/renderer/components/icons/web.tsx`                         | 새 선 아이콘 추가(`IconWebDuplicate`, `IconWebMoveUp`, `IconWebMoveDown`, `IconWebStyle`, `IconWebDragHandle`, `IconWebFlipH`, `IconWebFlipV`, `IconWebRotateLeft`, `IconWebRotateRight`, 정렬 아이콘 등 — 모두 `SvgIcon` + `iconPx`) |
+| `apps/mobile/src/renderer/i18n/web/<22개 언어>.ts`                          | `webHtml…` 키 추가(22개 언어 모두 번역, `zh.ts` 기준 `satisfies` 일치)                                                                                                                                                                |
+| `apps/mobile/tests/web-html-*.test.ts(x)` _(신규 시험 추가)_                | PC 저장 동일성, 복제·이동·서식 단위/화면 시험, 끌기 판정 시험                                                                                                                                                                         |
 
 ### 공용 파일 검토 (`docs/plans/mobile-v2/README.md`의 "나란히 하지 않는 것" 대조)
 
 - **`apps/mobile/src-tauri/src/commands/html.rs`**: **고치지 않음.** V1(마인드맵)과 충돌 없음.
 - **PC 파일(`apps/html/**`)**: **고치지 않음.** `document/ops.ts`, `document/parse-map.ts`, `document/patch.ts`, `document/move-target.ts`, `document/background-style.ts`, `document/image-style.ts`, `document/float-position.ts`, `document/insert-presets.ts`를 상대 경로로 읽기만 한다.
 - **`apps/mobile/src/renderer/ds/`**: **고치지 않음.** 이미 있는 `EditBar`, `Button`, `IconButton`, `ChoiceGroup`, `Swatch`, `Stepper`, `ActionTiles`, `SwitchRow`, `Icon`과 `components/Sheet.tsx`를 그대로 쓴다.
-- **`apps/mobile/src/renderer/shell/EditorShell.tsx`** *(조건부 — Q4 선택지 A 승인 시에만)*:
+- **`apps/mobile/src/renderer/shell/EditorShell.tsx`** _(조건부 — Q4 선택지 A 승인 시에만)_:
   - 바꿀 곳: `EditorQuickActionItem` 인터페이스(약 75~97행)에 `readonly disabled?: boolean` 1줄 추가, `barItem()`(271행)과 `sheetTile()`(286행)에서 `disabled: item.disabled` 전달(총 3줄).
   - 까닭: 맨 위/맨 아래 요소에서 `[위로]`·`[아래로]` 단추를 회색 비활성화로 표시하기 위함(`ds/EditBar.tsx`는 이미 `disabled`를 지원함).
   - README의 "나란히 하지 않는 것"과 겹치지 않으나 공용 셸 파일이므로 Q4 승인 시 별도 커밋으로 분리한다. Q4 선택지 B를 고르면 공용 파일 변경은 **0건**이다.
