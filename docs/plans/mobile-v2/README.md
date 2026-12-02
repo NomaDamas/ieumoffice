@@ -1,6 +1,6 @@
 # 모바일 2판
 
-상태: **바탕 구현됨(2026-12-01, 가지 `feat/mobile-v2-base`, main에 없음). 갈래의 기능은 시작하지 않았다.** 갈래마다 설계를 따로 하고, 화면이 새로 생기는 갈래는 구현 전에 시안을 먼저 주인에게 보인다.
+상태: **바탕 구현됨(2026-12-01), 주인 확인 2를 거쳐 main에 넣음(2026-12-02). 갈래의 기능은 시작하지 않았다.** 갈래마다 설계를 따로 하고, 화면이 새로 생기는 갈래는 구현 전에 시안을 먼저 주인에게 보인다.
 
 범위는 [mobile-scope.md](../mobile-scope.md), 화면 규칙은 [mobile-design-system.md](../mobile-design-system.md)와 [DSN](../mobile-v1/DSN.md), 결정은 [0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md)(바탕)와 [0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md)(갈래)이다.
 

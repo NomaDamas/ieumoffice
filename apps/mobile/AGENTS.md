@@ -75,7 +75,7 @@
 
 ## 2판 갈래 자리
 
-2판은 가지 `feat/mobile-v2-base`에 모은다(main에 없음). 마인드맵(V1)과 스캔(V2)의 빈 자리가 있고 나머지 갈래는 아래 1판 자리를 쓴다. 자리 표, 순서, 쓰는 법은 `docs/plans/mobile-v2/README.md`다. 표시 주석은 `V1 mindmap`·`V2 scan`이고, 쓰는 법은 1판 자리와 같다. 자리가 있어도 새 형식은 등록되지 않았다(`.xmind`는 열리지 않는다). 2판 시험 앱은 `IEUM_ANDROID_V2_TEST=1`로 만든다(`docs/mobile-android-signing.md`).
+2판 바탕은 main에 들어 있다(결정 0193, 2026-12-02). 2판 갈래는 가지에서 만들어 주인 확인 뒤 main에 넣는다. 마인드맵(V1)과 스캔(V2)의 빈 자리가 있고 나머지 갈래는 아래 1판 자리를 쓴다. 자리 표, 순서, 쓰는 법은 `docs/plans/mobile-v2/README.md`다. 표시 주석은 `V1 mindmap`·`V2 scan`이고, 쓰는 법은 1판 자리와 같다. 자리가 있어도 새 형식은 등록되지 않았다(`.xmind`는 열리지 않는다). 2판 시험 앱은 `IEUM_ANDROID_V2_TEST=1`로 만든다(`docs/mobile-android-signing.md`).
 
 ## 1판 트랙 자리
 
