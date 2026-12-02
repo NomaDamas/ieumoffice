@@ -7,10 +7,13 @@
  */
 import type { WorkbookFile, WorkbookFilterState, WorkbookSaveRequest } from '../shared/desktop-api'
 import {
+  carryLateChartEdits,
   carryLateJournalCells,
+  hasUncarriedChanges,
   isSheetRemoved,
   journalSize,
   snapshotJournalCells,
+  type EditJournal,
   type JournalCellSnapshot,
   toSaveChartEdits,
   toSaveBulkConstantFills,
@@ -52,8 +55,15 @@ export interface SaveContext {
       the AI conversation carries on rather than rehydrating from the store. */
   openLazyWorkbook: (
     opened: WorkbookFile,
-    opts?: { continueChat?: boolean; onInitialRangeLoaded?: () => void },
+    opts?: {
+      continueChat?: boolean
+      onInitialRangeLoaded?: () => void
+      /** Copies the edits made during the save into the new session's journal. */
+      carryEdits?: (into: EditJournal) => number
+    },
   ) => void | Promise<boolean>
+  /** A gated Save As, for the CSV export that ends on "save as .xlsx instead" (optional in tests). */
+  requestSaveAs?: () => void
   /** pending-edit badge; the reopen resets it to 0 before late edits are carried over */
   setPendingEdits?: (count: number) => void
   /** live cell readout, for the cached values of formulas an MCP batch wrote (optional in tests) */
@@ -517,7 +527,7 @@ export async function handleSave(
             univerRef: ctx.univerRef,
             lazyWorkbookRef: ctx.lazyWorkbookRef,
             setMessage: ctx.setMessage,
-            requestSaveAs: () => void handleSave(ctx, 'save-as', quiet),
+            requestSaveAs: ctx.requestSaveAs ?? (() => void handleSave(ctx, 'save-as', quiet)),
           },
           result.csvSaveAsPath,
         )
@@ -556,12 +566,9 @@ export async function handleSave(
           : null,
       )
       ctx.stashViewRestore(viewAtSave)
-      if (!(await reopenCarryingLateEdits(ctx, state, cellsAtSave, result.file))) {
-        return { ok: false }
-      }
-      const saved = t('appSaved')
-      ctx.setMessage(saved)
-      if (!quiet) showToast(saved)
+      const reopened = await reopenCarryingLateEdits(ctx, state, cellsAtSave, result.file)
+      if (!reopened) return { ok: false }
+      reportSaved(ctx, t('appSaved'), reopened, quiet)
       return { ok: true, ...(result.file.path !== undefined ? { path: result.file.path } : {}) }
     }
     // Two-phase saves reopen twice with structural entanglement; v1 does not
@@ -612,12 +619,9 @@ export async function handleSave(
         return { ok: false }
       }
       ctx.stashViewRestore(viewAtSave)
-      if (!(await reopenCarryingLateEdits(ctx, state, cellsAtSave, second.file))) {
-        return { ok: false }
-      }
-      const saved = t('appSavedTwoPhase')
-      ctx.setMessage(saved)
-      if (!quiet) showToast(saved)
+      const reopened = await reopenCarryingLateEdits(ctx, state, cellsAtSave, second.file)
+      if (!reopened) return { ok: false }
+      reportSaved(ctx, t('appSavedTwoPhase'), reopened, quiet)
       return { ok: true, ...(second.file.path !== undefined ? { path: second.file.path } : {}) }
     } catch (error: unknown) {
       if (ctx.lazyWorkbookRef.current !== state) return { ok: false }
@@ -646,20 +650,50 @@ export async function handleSave(
 
 /// Cells edited while the save IPC was in flight were not in the request;
 /// the swapped-in session must keep them pending (and show them: range
-/// installs overlay the journal) or the reopen silently drops them.
+/// installs overlay the journal) or the reopen silently drops them. Everything
+/// else is refused meanwhile (save-edit-gate.ts); should an edit that was
+/// already under way still get through, the user is told, and the undo history
+/// goes: undoing a row insert the file does not have would remove a real row.
 async function reopenCarryingLateEdits(
   ctx: SaveContext,
   state: LazyWorkbookState,
   cellsAtSave: JournalCellSnapshot,
   file: WorkbookFile,
-): Promise<boolean> {
-  if ((await ctx.openLazyWorkbook(file, { continueChat: true })) === false) return false
-  const next = ctx.lazyWorkbookRef.current
-  if (!next || next === state) return true
-  if (carryLateJournalCells(state.editJournal, cellsAtSave, next.editJournal) > 0) {
-    ctx.setPendingEdits?.(journalSize(next.editJournal))
+): Promise<false | 'clean' | 'pending' | 'lost'> {
+  const chartPaths = new Set(
+    file.visuals?.flatMap((visual) => (visual.chartPath ? [visual.chartPath] : [])),
+  )
+  const carryEdits = (into: EditJournal): number => {
+    if (hasUncarriedChanges(state.editJournal, cellsAtSave)) stashUndoCarry(null)
+    return (
+      carryLateJournalCells(state.editJournal, cellsAtSave, into) +
+      carryLateChartEdits(state.editJournal, cellsAtSave, into, chartPaths)
+    )
   }
-  return true
+  if ((await ctx.openLazyWorkbook(file, { continueChat: true, carryEdits })) === false) return false
+  const next = ctx.lazyWorkbookRef.current
+  if (!next || next === state) return 'clean'
+  if (carryEdits(next.editJournal) > 0) ctx.setPendingEdits?.(journalSize(next.editJournal))
+  if (hasUncarriedChanges(state.editJournal, cellsAtSave)) {
+    const lost = t('appChangeWhileSavingLost')
+    ctx.setMessage(lost)
+    showToast(lost, 'error')
+    return 'lost'
+  }
+  return journalSize(next.editJournal) > 0 ? 'pending' : 'clean'
+}
+
+/// What was typed during the save is not in the file: "saved" waits for the next save.
+function reportSaved(
+  ctx: SaveContext,
+  saved: string,
+  reopened: 'clean' | 'pending' | 'lost',
+  quiet: boolean,
+): void {
+  if (reopened === 'lost') return
+  const text = reopened === 'pending' ? t('appTypedWhileSaving') : saved
+  ctx.setMessage(text)
+  if (!quiet) showToast(text, reopened === 'pending' ? 'info' : 'success')
 }
 
 /// Errors thrown by main-process handlers arrive wrapped as

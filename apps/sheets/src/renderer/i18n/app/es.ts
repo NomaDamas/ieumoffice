@@ -612,6 +612,9 @@ export const es = {
   appSavingEdits: 'Guardando {count} edición(es)…',
   appSaveCanceled: 'Guardado cancelado.',
   appSaved: 'Guardado.',
+  appEditWhileSaving: 'Se está guardando. Inténtalo de nuevo cuando termine.',
+  appTypedWhileSaving: 'Las celdas escritas durante el guardado aún no están guardadas.',
+  appChangeWhileSavingLost: 'Un cambio hecho durante el guardado no se conservó. Vuelve a hacerlo.',
   appSaveFailed: 'No se puede guardar el libro.',
   appCfRuleUnsaveable:
     'Esta regla de formato condicional no se puede guardar en xlsx — use otro tipo de regla.',

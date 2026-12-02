@@ -573,6 +573,10 @@ export const hi = {
   appSavingEdits: '{count} संपादन सहेजे जा रहे हैं…',
   appSaveCanceled: 'सहेजना रद्द किया गया।',
   appSaved: 'सहेजा गया।',
+  appEditWhileSaving: 'सहेजा जा रहा है। पूरा होने के बाद फिर से कोशिश करें।',
+  appTypedWhileSaving: 'सहेजने के दौरान लिखे गए सेल अभी सहेजे नहीं गए हैं।',
+  appChangeWhileSavingLost:
+    'सहेजने के दौरान किया गया एक बदलाव नहीं रखा जा सका। कृपया उसे फिर से करें।',
   appSaveFailed: 'कार्यपुस्तिका सहेजी नहीं जा सकी।',
   appCfRuleUnsaveable:
     'यह सशर्त स्वरूपण नियम xlsx में सहेजा नहीं जा सकता — कृपया दूसरा नियम प्रकार चुनें।',

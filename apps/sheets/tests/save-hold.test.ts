@@ -1,0 +1,134 @@
+/**
+ * Edits of several steps (AI, MCP, ribbon batches) and a save do not overlap:
+ * the save waits for the ones under way, and the ones that come during a save
+ * wait for its end in order, whatever the end is.
+ */
+import { describe, expect, it } from 'vitest'
+import type { AgentSkill } from '@genoffice/agent-core'
+
+import { createSaveHold, editsWaitForSave } from '../src/renderer/save-hold'
+
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+function setup(commit: () => Promise<boolean> = async () => true) {
+  const doc = { current: {} as object }
+  const hold = createSaveHold({
+    commitOpenCell: commit,
+    document: () => doc.current,
+    replacedMessage: () => 'another workbook',
+  })
+  return { doc, hold }
+}
+
+describe('createSaveHold', () => {
+  it('runs edits at once when no save runs', () => {
+    const { hold } = setup()
+    const log: string[] = []
+    void hold.run(() => log.push('edit'))
+    expect(log).toEqual(['edit'])
+  })
+
+  it('keeps the order of the edits that wait, and runs them after the save', async () => {
+    const { hold } = setup()
+    const release = (await hold.hold())!
+    const log: string[] = []
+    const first = hold.run(() => log.push('first'))
+    const second = hold.run(() => log.push('second'))
+    await settle()
+    expect(log).toEqual([])
+    release()
+    await Promise.all([first, second])
+    expect(log).toEqual(['first', 'second'])
+  })
+
+  it('a save waits for the edits under way, nested ones included', async () => {
+    const { hold } = setup()
+    let finish = (): void => {}
+    const inner = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const edits = hold.run(() => hold.run(() => inner))
+    const holding = hold.hold()
+    await settle()
+    expect(hold.held()).toBe(false)
+    finish()
+    await edits
+    const release = (await holding)!
+    expect(hold.held()).toBe(true)
+    release()
+    expect(hold.held()).toBe(false)
+  })
+
+  it('edits that fail do not stop the save after them', async () => {
+    const { hold } = setup()
+    await expect(
+      hold.run(() => {
+        throw new Error('no')
+      }),
+    ).rejects.toThrow('no')
+    ;(await hold.hold())!()
+    expect(hold.held()).toBe(false)
+  })
+
+  it('a save after another one waits for it', async () => {
+    const { hold } = setup()
+    const first = (await hold.hold())!
+    let second: (() => void) | null = null
+    void hold.hold().then((release) => {
+      second = release
+    })
+    await settle()
+    expect(second).toBeNull()
+    first()
+    await settle()
+    expect(second).not.toBeNull()
+    expect(hold.held()).toBe(true)
+    second!()
+  })
+
+  it.each([
+    ['is refused', async (): Promise<boolean> => false],
+    ['fails', async (): Promise<boolean> => Promise.reject(new Error('no'))],
+  ])('holds nothing when the open cell %s', async (_how, commit) => {
+    const { hold } = setup(commit)
+    expect(await hold.hold()).toBeNull()
+    expect(hold.held()).toBe(false)
+  })
+
+  it('edits meant for a workbook that was replaced meanwhile fail', async () => {
+    const { doc, hold } = setup()
+    const release = (await hold.hold())!
+    const log: string[] = []
+    const waiting = hold.run(() => log.push('edit'))
+    const free = hold.free()
+    doc.current = {}
+    release()
+    await expect(waiting).rejects.toThrow('another workbook')
+    await expect(free).rejects.toThrow('another workbook')
+    expect(log).toEqual([])
+  })
+})
+
+describe('editsWaitForSave', () => {
+  it('holds back the editing tools only', async () => {
+    const { hold } = setup()
+    const log: string[] = []
+    const skill = {
+      id: 'sheets',
+      executeTool: (call: { name: string }) => {
+        log.push(call.name)
+        return { output: '', mutated: false, summary: '' }
+      },
+    } as unknown as AgentSkill
+    const wrapped = editsWaitForSave(skill, new Set(['propose_operations']), hold)
+    const release = (await hold.hold())!
+    const edit = wrapped.executeTool({ id: '1', name: 'propose_operations', input: {} } as never)
+    void wrapped.executeTool({ id: '2', name: 'read_range', input: {} } as never)
+    expect(log).toEqual(['read_range'])
+    release()
+    await edit
+    expect(log).toEqual(['read_range', 'propose_operations'])
+  })
+})

@@ -572,6 +572,10 @@ export const ms = {
   appSavingEdits: 'Menyimpan {count} suntingan…',
   appSaveCanceled: 'Penyimpanan dibatalkan.',
   appSaved: 'Disimpan.',
+  appEditWhileSaving: 'Sedang menyimpan. Cuba lagi selepas selesai.',
+  appTypedWhileSaving: 'Sel yang ditaip semasa menyimpan belum disimpan.',
+  appChangeWhileSavingLost:
+    'Perubahan yang dibuat semasa menyimpan tidak dikekalkan. Sila buat semula.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Peraturan pemformatan bersyarat ini tidak boleh disimpan ke xlsx — gunakan jenis peraturan lain.',

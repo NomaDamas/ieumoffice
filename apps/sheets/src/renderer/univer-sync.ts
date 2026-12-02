@@ -4662,6 +4662,58 @@ export function applyJournalOverlay(
   }
 }
 
+/// Shows the journal's cells outside the file's data: streaming and the full
+/// load install the file's own rows and columns only, so cells carried over a
+/// save's reopen would stay blank there. Everything inside arrives with its
+/// range (applyJournalOverlay).
+export function showJournalBeyondData(runtime: UniverRuntime, state: LazyWorkbookState): void {
+  const workbook = runtime.univerAPI.getActiveWorkbook()
+  if (!workbook) return
+  for (const [sheetId, entries] of state.editJournal.cells) {
+    const sheet = lazySheetMeta(state, sheetId)
+    const worksheet = workbook.getSheetBySheetId(sheetId)
+    if (!sheet || !worksheet) continue
+    const beyond = [...entries].filter(
+      ([, entry]) => entry.row >= sheet.rowCount || entry.column >= sheet.columnCount,
+    )
+    if (beyond.length === 0) continue
+    const endRow = beyond.reduce((last, [, entry]) => Math.max(last, entry.row), 0)
+    const endColumn = beyond.reduce((last, [, entry]) => Math.max(last, entry.column), 0)
+    const target = { unitId: workbook.getId(), subUnitId: sheetId }
+    // The grid may have grown while scrolling (grid-growth.ts); the mutations
+    // leave the undo stack alone.
+    if (endRow >= worksheet.getMaxRows()) {
+      runtime.univerAPI.syncExecuteCommand('sheet.mutation.set-worksheet-row-count', {
+        ...target,
+        rowCount: endRow + 1,
+      })
+    }
+    if (endColumn >= worksheet.getMaxColumns()) {
+      runtime.univerAPI.syncExecuteCommand('sheet.mutation.set-worksheet-column-count', {
+        ...target,
+        columnCount: endColumn + 1,
+      })
+    }
+    const suppressed = journalSuppression.active
+    journalSuppression.active = true
+    try {
+      keepActiveSheet(worksheet, () =>
+        applyJournalOverlay(
+          worksheet,
+          {
+            ...state.editJournal,
+            cells: new Map([[sheetId, new Map(beyond)]]),
+            bulkConstantFills: new Map(),
+          },
+          { startRow: 0, endRow, startColumn: 0, endColumn },
+        ),
+      )
+    } finally {
+      journalSuppression.active = suppressed
+    }
+  }
+}
+
 /// Formulas that use defined names (or external refs) recalculate as #NAME?
 /// or blank while the engine races the name installation on open — Excel
 /// shows the cached value instantly. Keep such cells cache-only (the formula

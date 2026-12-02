@@ -607,6 +607,10 @@ export const it = {
   appSavingEdits: 'Salvataggio di {count} modifica/e…',
   appSaveCanceled: 'Salvataggio annullato.',
   appSaved: 'Salvato.',
+  appEditWhileSaving: 'Salvataggio in corso. Riprova quando è finito.',
+  appTypedWhileSaving: 'Le celle inserite durante il salvataggio non sono ancora salvate.',
+  appChangeWhileSavingLost:
+    'Una modifica fatta durante il salvataggio non è stata mantenuta. Ripetila.',
   appSaveFailed: 'Impossibile salvare la cartella di lavoro.',
   appCfRuleUnsaveable:
     'Questa regola di formattazione condizionale non può essere salvata in xlsx — usa un altro tipo di regola.',

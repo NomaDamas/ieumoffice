@@ -574,6 +574,9 @@ export const cs = {
   appSavingEdits: 'Ukládá se {count} úprav…',
   appSaveCanceled: 'Ukládání zrušeno.',
   appSaved: 'Uloženo.',
+  appEditWhileSaving: 'Probíhá ukládání. Zkuste to znovu, až skončí.',
+  appTypedWhileSaving: 'Buňky zadané během ukládání ještě nejsou uložené.',
+  appChangeWhileSavingLost: 'Změna provedená během ukládání se nezachovala. Proveďte ji znovu.',
   appSaveFailed: 'Sešit nelze uložit.',
   appCfRuleUnsaveable:
     'Toto pravidlo podmíněného formátování nelze uložit do xlsx — přepněte na jiný typ pravidla.',

@@ -553,6 +553,9 @@ export const en = {
   appSavingEdits: 'Saving {count} edit(s)…',
   appSaveCanceled: 'Save canceled.',
   appSaved: 'Saved.',
+  appEditWhileSaving: 'Saving is in progress. Try again when it is done.',
+  appTypedWhileSaving: 'Cells typed during the save are not saved yet.',
+  appChangeWhileSavingLost: 'A change made during the save was not kept. Please make it again.',
   appSaveFailed: 'Unable to save the workbook.',
   appCfRuleUnsaveable:
     'This conditional formatting rule cannot be saved to xlsx — switch to another rule type.',
