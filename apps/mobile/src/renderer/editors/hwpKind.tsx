@@ -1570,7 +1570,9 @@ function startHwpDocument(
         />
         {!isWideTableDock && (
           <HwpTableSheet
-            open={tableSheetOpen && mode === 'edit' && canEditActive && hwpLayout === 'page' && !lost}
+            open={
+              tableSheetOpen && mode === 'edit' && canEditActive && hwpLayout === 'page' && !lost
+            }
             docked={false}
             state={tableState}
             lang={lang}
