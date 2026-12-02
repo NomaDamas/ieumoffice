@@ -194,6 +194,7 @@ import { isManualCalculation } from './calc-options'
 import { noteFormulaStreamChunk, requestFullRecalcAfterStream } from './formula-stream-hold'
 import { SharedFormulaLookup, indexedFormulas } from './shared-formula-index'
 import { threadStore } from './threaded-comments'
+import { stopsByDefault } from './data-validation-defaults'
 
 export const MINIMUM_SHEET_ROW_COUNT = 1000
 
@@ -7324,7 +7325,20 @@ export function toUniverDvRule(
   } else if (type === 'custom' && formula1 !== undefined) {
     formula1 = `=${formula1.replace(/^=/, '')}`
   }
-  const errorStyle = rule.errorStyle === undefined ? undefined : DV_ERROR_STYLES[rule.errorStyle]
+  // Excel leaves out attributes holding their default: operator "between"
+  // and errorStyle "stop". Univer reads a missing operator as "any value of
+  // the type" and a missing errorStyle as "never refuse", so a file's whole
+  // number rule 1..10 let 999 through. The save writes neither default back.
+  const operator =
+    rule.operator ??
+    (['whole', 'decimal', 'date', 'time', 'textLength'].includes(type) ? 'between' : undefined)
+  const errorStyleName =
+    rule.errorStyle ?? (stopsByDefault(type, operator, rule.formulas, file) ? 'stop' : undefined)
+  // Excel refuses nothing while the rule's error alert is off.
+  const errorStyle =
+    errorStyleName === undefined || (errorStyleName === 'stop' && !rule.showErrorMessage)
+      ? undefined
+      : DV_ERROR_STYLES[errorStyleName]
   return {
     uid,
     type,
@@ -7335,7 +7349,7 @@ export function toUniverDvRule(
       endColumn: area.endColumn,
     })),
     allowBlank: rule.allowBlank,
-    ...(rule.operator === undefined ? {} : { operator: rule.operator }),
+    ...(operator === undefined ? {} : { operator }),
     ...(formula1 === undefined ? {} : { formula1 }),
     // Univer overloads a list rule's formula2 as its per-item color list;
     // file list rules may carry a junk formula2 (LibreOffice writes "0"),
@@ -7370,7 +7384,8 @@ function trimListItems(items: string): string {
     .join(',')
 }
 
-type DvListSourceContext = Pick<WorkbookFile, 'definedNames' | 'sheets'>
+type DvListSourceContext = Pick<WorkbookFile, 'definedNames' | 'sheets'> &
+  Partial<Pick<WorkbookFile, 'date1904'>>
 
 /// A list source that is a structured reference (`tblStaff[NAME]`) or a
 /// defined name aliasing one: Univer's engine has neither, so rewrite it to

@@ -164,6 +164,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
         ? null
         : translateMobile(options.lang, 'sheetsValidationRefused'),
     keepTyped: (place, take) => openCell.keepTyped(place, take, composition),
+    workbookState: () => lazyWorkbookRef.current,
   })
   // While a rule's answer is out the workbook takes no edit, as while a save runs: nothing can come
   // between the value and its taking back. The ways on are the answer and Stop.
