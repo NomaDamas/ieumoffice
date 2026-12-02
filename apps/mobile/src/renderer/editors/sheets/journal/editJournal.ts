@@ -26,6 +26,8 @@
  * - the conditional-format rule gate (conditional formats are view-only in 1판).
  */
 import type { IRange } from '@univerjs/core'
+import { SheetsSelectionsService } from '@univerjs/sheets'
+import type { IConditionFormattingRule } from '@univerjs/sheets-conditional-formatting'
 import {
   isSheetRemoved,
   journalSize,
@@ -69,6 +71,7 @@ import {
 } from '../../../../../../sheets/src/renderer/univer-state'
 import { netAxisDelta } from '../../../../../../sheets/src/renderer/view-transform'
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
+import { cfRuleUnsaveableReason, iconSetSaveable } from '@genoffice/xlsx-gateway/gateway/xlsx-cf'
 import { pcLoadBudget, pcUniverSync } from '../grid/pcGridModules'
 import {
   pcAppConstants,
@@ -78,6 +81,7 @@ import {
   pcUniverSyncJournal,
 } from './pcJournalModules'
 import { installUndoRestore } from './undoRestore'
+import { getX14CfIds, tagInstalledX14CfRule } from './x14Cf'
 
 export interface EditJournalOptions {
   /** After each recorded edit, with the journal's size (`journalSize`). */
@@ -153,7 +157,24 @@ function installJournalListener(
   const setPendingEdits = (pending: number) => options.onRecorded?.(pending)
   const api = runtime.univerAPI
   const disposable = api.addEvent(api.Event.CommandExecuted, (event) => {
-    if (journalSuppression.active) return
+    if (journalSuppression.active) {
+      // Tag x14-linked file rules as `applyConditionalRules` installs them so
+      // the UI and edit gate can keep them delete-only.
+      if (event.id === 'sheet.mutation.add-conditional-rule') {
+        const state = lazyWorkbookRef.current
+        const addParams = event.params as
+          { unitId?: string; subUnitId?: string; rule?: IConditionFormattingRule } | undefined
+        if (
+          state &&
+          addParams?.unitId === `file-${state.file.sha256}` &&
+          addParams.subUnitId &&
+          addParams.rule
+        ) {
+          tagInstalledX14CfRule(state, addParams.subUnitId, addParams.rule)
+        }
+      }
+      return
+    }
     // The formula engine re-applies cached results with these execution
     // options; they are derived state, never user edits.
     const executeOptions = event.options as { fromFormula?: boolean } | undefined
@@ -617,6 +638,93 @@ function installEditGate(
         ) {
           event.cancel = true
           setMessage(t('appFormulaTooExpensive'))
+        }
+      }
+      return
+    }
+    if (
+      C.CF_RULE_COMMAND_PATTERN.test(event.id) ||
+      /^sheet\.command\.(delete|move|clear-range|clear-worksheet)-conditional-rule$/.test(event.id)
+    ) {
+      const subUnitId = subUnitIdOf()
+      const isAddedSheet = subUnitId !== undefined && state.editJournal.sheets.added.has(subUnitId)
+      // Do not rewrite a sheet's CF list before the file's own decorations have loaded.
+      if (
+        !isAddedSheet &&
+        subUnitId !== undefined &&
+        state.decorationsPendingSheets.has(subUnitId)
+      ) {
+        event.cancel = true
+        setMessage(t('appProtectionNeedsIndexed'))
+        return
+      }
+      if (subUnitId !== undefined) {
+        const x14Ids = getX14CfIds(state, subUnitId)
+        if (x14Ids.size > 0) {
+          if (event.id === 'sheet.command.set-conditional-rule') {
+            const setParams = event.params as
+              { cfId?: string; rule?: { cfId?: string } } | undefined
+            const targetCfId = setParams?.cfId ?? setParams?.rule?.cfId
+            if (targetCfId !== undefined && x14Ids.has(targetCfId)) {
+              event.cancel = true
+              setMessage(t('appSaveErrX14Cf'))
+              return
+            }
+          } else if (event.id === 'sheet.command.clear-range-conditional-rule') {
+            let selectionRanges: IRange[]
+            try {
+              selectionRanges =
+                runtime.univer
+                  .__getInjector()
+                  .get(SheetsSelectionsService)
+                  .getCurrentSelections()
+                  ?.map((selection) => selection.range) ?? []
+            } catch {
+              selectionRanges = []
+            }
+            const paramRanges = (event.params as { ranges?: IRange[] } | undefined)?.ranges ?? []
+            const targetRanges = selectionRanges.length > 0 ? selectionRanges : paramRanges
+            const sheet = api.getActiveWorkbook()?.getSheetBySheetId(subUnitId) as
+              { getConditionalFormattingRules?: () => IConditionFormattingRule[] } | undefined
+            const liveRules = sheet?.getConditionalFormattingRules?.() ?? []
+            const overlapsX14 = liveRules.some(
+              (rule) =>
+                x14Ids.has(rule.cfId) &&
+                rule.ranges.some((ruleRange) =>
+                  targetRanges.some(
+                    (clearRange) =>
+                      ruleRange.startRow <= clearRange.endRow &&
+                      ruleRange.endRow >= clearRange.startRow &&
+                      ruleRange.startColumn <= clearRange.endColumn &&
+                      ruleRange.endColumn >= clearRange.startColumn,
+                  ),
+                ),
+            )
+            if (overlapsX14) {
+              event.cancel = true
+              setMessage(t('appSaveErrX14Cf'))
+              return
+            }
+          }
+        }
+      }
+      if (C.CF_RULE_COMMAND_PATTERN.test(event.id)) {
+        // Same saveability gate as PC App.tsx: reject rules base OOXML cannot serialize.
+        const rule = (
+          event.params as
+            | {
+                rule?: { rule?: Record<string, unknown> & { type?: string; config?: unknown } }
+              }
+            | undefined
+        )?.rule?.rule
+        if (rule?.type === 'iconSet' && !iconSetSaveable(rule.config)) {
+          event.cancel = true
+          setMessage(t('appIconSetUnsupported'))
+          return
+        }
+        if (rule && cfRuleUnsaveableReason(rule) !== null) {
+          event.cancel = true
+          setMessage(t('appCfRuleUnsaveable'))
         }
       }
       return

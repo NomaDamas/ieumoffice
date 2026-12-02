@@ -24,7 +24,8 @@ XLS-T7이 편집기 종류·열기·문서 뼈대를 깔았고, XLS-T8~T11이 �
 - `document.converted`(.xls·.csv에서 온 세션): 첫 저장은 다른 이름으로 저장이다.
 - 닫기(`OpenedSheetsWorkbook.close`): 저장마다 바뀌는 엔진 세션은 문서의 주인 표시(`MobileWorkbookSession.owner`)를 이어받는다. 닫기는 그 표시가 붙은 세션을 모두 닫고 암호를 버린다. 세션을 새로 만드는 길을 더하면 `owner`를 꼭 옮긴다.
 - 저장(`save/documentSlot.ts`)은 PC `handleSave`·`handleExportCsv`·`handleExportOds`를 그대로 부르고, 휴대폰 `desktopApi`가 받는다. 쓸 수 있는 `.xlsx`·`.xlsm`은 원본에, `.xls`·읽기 전용·제목 없음·되살린 문서는 `원래이름.xlsx`(매크로면 `.xlsm`)를 채운 다른 이름으로 저장으로 간다. `.csv`는 저장할 때마다 CSV·엑셀·취소를 묻는다(CSV는 세션에 먼저 넣고 원본에 마지막으로 쓴다. 읽기 전용이면 새 파일로 내보낸다). 한 문서에 저장 일은 한 번에 하나다(저장 중 복구 사본은 건너뛰고, 두 번째 저장은 `sheetsSaveBusy`로 거절).
-- 보기 모드는 고치지 않는다: Univer의 칸 길게 누르기 메뉴를 끄고, 편집 기록이 기록하는 변경(`journalListensTo`)은 무엇이 보냈든 취소한다(`grid/viewModeGuard.ts`). 확대·틀 고정과 불러오기 쓰기는 지나간다. 되돌리기·다시 하기는 AI 창의 한 번 되돌리기(`withAiUndoPass`)만 지나가고, 키보드 Ctrl+Z 같은 나머지는 취소한다.
+- 보기 모드는 고치지 않는다: Univer의 기본 컨텍스트 메뉴를 끄고(`contextMenu: false`) 우리 칸 메뉴(`grid/CellMenuSheet.tsx`)로 바꿨다. 보기 모드에서 칸을 길게 누르거나 우클릭하면 [복사] 한 줄만 보인다(2판 V5, Q1). 편집 기록이 기록하는 변경(`journalListensTo`)은 무엇이 보냈든 취소한다(`grid/viewModeGuard.ts`). 확대·틀 고정과 불러오기 쓰기는 지나간다. 되돌리기·다시 하기는 AI 창의 한 번 되돌리기(`withAiUndoPass`)만 지나가고, 키보드 Ctrl+Z 같은 나머지는 취소한다.
+- 조건부 서식(2판 V5): `toolbar/ConditionalFormatSheet.tsx`와 `toolbar/cfModel.ts`로 4개 유형(셀 강조·데이터 막대·색조·OOXML 아이콘 집합 17종)을 보고 고치고 지우며, `journal/editJournal.ts`의 `CF_RULE_COMMAND_PATTERN` 게이트와 `decorationsPendingSheets` 가드로 PC와 같은 저장 가능 규칙만 통과시킨다. AI 조건부 서식 연산(`add_conditional_format`·`clear_conditional_formats`)도 열고 `ai/protectedPlan.ts`로 보호 시트 판정을 거친다.
 - PC 상태 표시줄 글 가운데 진행·확인 줄(스트리밍·색인·재계산 대체·"적용했습니다")은 알림으로 띄우지 않는다(`journal/statusLines.ts`). 문지기의 거절과 오류는 알림이다.
 
 ## 편집 기록(journal/)에서 아직 다시 적지 않은 PC 동작
@@ -34,5 +35,4 @@ PC `App.tsx`의 두 수신기(`journalDisposable`, `structuralDisposable`)를 �
 - 차트·스파크라인 실시간 갱신, 댓글 스레드, 쪽 나눔 표시, 화면 그림 다시 그리기, AI 고친 칸 표시.
 - 시트 복제(copy-sheet): 휴대폰은 내놓지 않으므로 막는다. 내놓으려면 PC처럼 원본 시트를 기억하는 기록이 필요하다.
 - 정렬·필터 문지기의 "전체 불러오기" 제안: 도구 막대가 명령을 보내기 전에 같은 판정으로 묻는다(`toolbar/runRibbon.ts`). 격자의 필터 단추처럼 다른 길로 오면 문지기가 PC 문장으로 막는다. 큰 시트 필터(PC `large-filter`)는 1판에 없다.
-- 조건부 서식 규칙 문지기(1판은 보기만).
 - 시트 바꾸기는 PC도 기록하지 않는다(저장할 것이 없음).
