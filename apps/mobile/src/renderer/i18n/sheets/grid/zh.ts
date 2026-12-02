@@ -39,5 +39,5 @@ export const zh = {
   sheetsValidationRefused: '此值不符合单元格的数据验证规则。',
   sheetsValidationChecking: '正在检查单元格的数据验证…',
   sheetsValidationStopWaiting: '停止',
-  sheetsValidationPendingEdit: '仍在检查单元格的数据验证。完成后再编辑。',
+  sheetsValidationPendingEdit: '仍在检查单元格的数据验证。完成后再编辑，或选择“保存”后按“停止”。',
 } as const

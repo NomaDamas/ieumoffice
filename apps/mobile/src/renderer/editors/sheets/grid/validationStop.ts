@@ -213,8 +213,8 @@ export function installValidationStop(
       validator.getRuleFinalError(rule, { row, col, unitId, subUnitId })
     if (abandoned.has(write)) {
       // nobody waits for it any more, and the cell may have been edited since: told only (false would
-      // have Univer roll the write back)
-      options.notify(message)
+      // have Univer roll the write back), with the cell it is about
+      options.notify(`${Tools.chatAtABC(col)}${row + 1}: ${message}`)
       return true
     }
     refusals += 1

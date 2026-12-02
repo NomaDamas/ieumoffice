@@ -40,5 +40,6 @@ export const id = {
   sheetsValidationRefused: 'Nilai ini tidak sesuai dengan aturan validasi data sel.',
   sheetsValidationChecking: 'Memeriksa validasi data sel…',
   sheetsValidationStopWaiting: 'Hentikan',
-  sheetsValidationPendingEdit: 'Validasi data sel masih diperiksa. Edit lagi setelah selesai.',
+  sheetsValidationPendingEdit:
+    'Validasi data sel masih diperiksa. Edit lagi setelah selesai, atau pilih Simpan lalu Hentikan.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -41,5 +41,5 @@ export const vi = {
   sheetsValidationChecking: 'Đang kiểm tra xác thực dữ liệu của ô…',
   sheetsValidationStopWaiting: 'Dừng',
   sheetsValidationPendingEdit:
-    'Vẫn đang kiểm tra xác thực dữ liệu của ô. Hãy chỉnh sửa lại khi hoàn tất.',
+    'Vẫn đang kiểm tra xác thực dữ liệu của ô. Hãy chỉnh sửa lại khi hoàn tất, hoặc chọn Lưu rồi Dừng.',
 } as const satisfies Record<keyof typeof zh, string>

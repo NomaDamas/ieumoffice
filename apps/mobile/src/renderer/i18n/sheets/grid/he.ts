@@ -40,5 +40,6 @@ export const he = {
   sheetsValidationRefused: 'ערך זה אינו תואם את כלל אימות הנתונים של התא.',
   sheetsValidationChecking: 'בודק את אימות הנתונים של התא…',
   sheetsValidationStopWaiting: 'עצור',
-  sheetsValidationPendingEdit: 'אימות הנתונים של התא עדיין נבדק. ערוך שוב כשהבדיקה תסתיים.',
+  sheetsValidationPendingEdit:
+    'אימות הנתונים של התא עדיין נבדק. ערוך שוב כשהבדיקה תסתיים, או בחר שמירה ואז עצור.',
 } as const satisfies Record<keyof typeof zh, string>

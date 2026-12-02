@@ -94,7 +94,7 @@ describe('an answer that does not come', () => {
       expect([app.value(0, 0), app.textOf(), app.notices.at(-1)]).toEqual([
         999,
         '999',
-        'From 1 to 10.',
+        'A1: From 1 to 10.',
       ])
     },
     TIMEOUT,

@@ -41,5 +41,5 @@ export const ja = {
   sheetsValidationChecking: 'セルの入力規則を確認しています…',
   sheetsValidationStopWaiting: '中止',
   sheetsValidationPendingEdit:
-    'セルの入力規則をまだ確認しています。確認が終わってから編集してください。',
+    'セルの入力規則をまだ確認しています。確認が終わってから編集するか、保存を選んで「中止」を押してください。',
 } as const satisfies Record<keyof typeof zh, string>

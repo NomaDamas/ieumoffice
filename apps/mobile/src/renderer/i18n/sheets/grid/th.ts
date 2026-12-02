@@ -40,5 +40,6 @@ export const th = {
   sheetsValidationRefused: 'ค่านี้ไม่ตรงตามกฎการตรวจสอบข้อมูลของเซลล์',
   sheetsValidationChecking: 'กำลังตรวจสอบข้อมูลของเซลล์…',
   sheetsValidationStopWaiting: 'หยุด',
-  sheetsValidationPendingEdit: 'ยังตรวจสอบข้อมูลของเซลล์อยู่ แก้ไขอีกครั้งเมื่อตรวจเสร็จ',
+  sheetsValidationPendingEdit:
+    'ยังตรวจสอบข้อมูลของเซลล์อยู่ แก้ไขอีกครั้งเมื่อตรวจเสร็จ หรือเลือกบันทึกแล้วแตะหยุด',
 } as const satisfies Record<keyof typeof zh, string>

@@ -153,7 +153,7 @@ describe('while an answer is out', () => {
       expect(await saving).toBe(false)
       expect(app.bold()).toBe(true)
       await app.refuse()
-      expect(app.notices.at(-1)).toBe('From 1 to 10.')
+      expect(app.notices.at(-1)).toBe('A1: From 1 to 10.')
       expect(app.value(0, 0)).toBe(999)
     },
     TIMEOUT,

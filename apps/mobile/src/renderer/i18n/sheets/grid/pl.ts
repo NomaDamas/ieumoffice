@@ -41,5 +41,5 @@ export const pl = {
   sheetsValidationChecking: 'Sprawdzanie poprawności danych komórki…',
   sheetsValidationStopWaiting: 'Zatrzymaj',
   sheetsValidationPendingEdit:
-    'Poprawność danych komórki jest wciąż sprawdzana. Edytuj ponownie po zakończeniu.',
+    'Poprawność danych komórki jest wciąż sprawdzana. Edytuj ponownie po zakończeniu albo wybierz Zapisz, a potem Zatrzymaj.',
 } as const satisfies Record<keyof typeof zh, string>

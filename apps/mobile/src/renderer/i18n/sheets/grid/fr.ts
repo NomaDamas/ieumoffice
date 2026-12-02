@@ -42,5 +42,5 @@ export const fr = {
   sheetsValidationChecking: 'Vérification de la validation des données de la cellule…',
   sheetsValidationStopWaiting: 'Arrêter',
   sheetsValidationPendingEdit:
-    'La validation des données de la cellule est encore en cours. Modifiez de nouveau une fois terminée.',
+    'La validation des données de la cellule est encore en cours. Modifiez de nouveau une fois terminée, ou choisissez Enregistrer puis Arrêter.',
 } as const satisfies Record<keyof typeof zh, string>

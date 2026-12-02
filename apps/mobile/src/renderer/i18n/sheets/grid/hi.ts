@@ -41,5 +41,5 @@ export const hi = {
   sheetsValidationChecking: 'सेल का डेटा सत्यापन जाँचा जा रहा है…',
   sheetsValidationStopWaiting: 'रोकें',
   sheetsValidationPendingEdit:
-    'सेल का डेटा सत्यापन अभी जाँचा जा रहा है। पूरा होने पर फिर से संपादित करें।',
+    'सेल का डेटा सत्यापन अभी जाँचा जा रहा है। पूरा होने पर फिर से संपादित करें, या सहेजें चुनकर रोकें दबाएँ।',
 } as const satisfies Record<keyof typeof zh, string>

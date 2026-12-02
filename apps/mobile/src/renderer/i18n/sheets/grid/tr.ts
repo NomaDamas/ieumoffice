@@ -41,5 +41,5 @@ export const tr = {
   sheetsValidationChecking: 'Hücrenin veri doğrulaması denetleniyor…',
   sheetsValidationStopWaiting: 'Durdur',
   sheetsValidationPendingEdit:
-    'Hücrenin veri doğrulaması hâlâ denetleniyor. Bittiğinde yeniden düzenleyin.',
+    "Hücrenin veri doğrulaması hâlâ denetleniyor. Bittiğinde yeniden düzenleyin ya da Kaydet'i seçip Durdur'a dokunun.",
 } as const satisfies Record<keyof typeof zh, string>
