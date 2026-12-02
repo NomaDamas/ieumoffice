@@ -27,7 +27,13 @@ import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
+import { HwpCellSelection } from './HwpCellSelection'
 import type { PageSelectionLayout, PageSelectionRequest } from './hwpPageSelectionModel'
+import type {
+  MobileTableActionRequest,
+  MobileTableActionResult,
+  MobileTableState,
+} from './hwpTableModel'
 import {
   overStudioLink,
   readStudioPlace,
@@ -112,6 +118,12 @@ export interface HwpMobileEditorHandle {
    * shipped in the same studio bundle), loading it on first use as the PC bridge does.
    */
   readonly callPlugin: (method: string, ...args: unknown[]) => Promise<unknown>
+  /** Reads the current editable table structure state from the page editor plugin. */
+  readonly readTableState: () => Promise<MobileTableState | null>
+  /** Runs a mobile table structure action through the page editor plugin. */
+  readonly runTableAction: (
+    request: MobileTableActionRequest,
+  ) => Promise<MobileTableActionResult | null>
 }
 
 export interface HwpMobileEditorProps {
@@ -134,6 +146,16 @@ export interface HwpMobileEditorProps {
   readonly onPlaceChange?: (place: StudioPlace | null) => void
   /** Whether the zoom is (nearly) the one that fits the width. */
   readonly onFitChange?: (fits: boolean) => void
+  /** Current table structure state when editing inside a table. */
+  readonly tableState?: MobileTableState | null
+  readonly tableSheetOpen?: boolean
+  readonly cellSplitOpen?: boolean
+  readonly onTableStateChange?: (state: MobileTableState | null) => void
+  readonly onDocumentEdited?: () => void
+  readonly onTableAction?: (request: MobileTableActionRequest) => void
+  readonly onOpenTableSheet?: () => void
+  readonly onOpenCellSplit?: () => void
+  readonly onExitCellSelect?: () => void
 }
 
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
@@ -141,6 +163,8 @@ const PASSWORD_FLAG = 'passwordProtected'
 const STUDIO_DIRTY_EVENT = 'ieum:dirty'
 /** What the app's studio plugin sends (DIRTY_EVENT in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const PLUGIN_DIRTY_EVENT = 'ieum:dirty-changed'
+const PLUGIN_TABLE_STATE_EVENT = 'ieum:mobile-table-state'
+const PLUGIN_EDITED_EVENT = 'ieum:mobile-document-edited'
 const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
@@ -659,6 +683,15 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onFrameLost,
       onPlaceChange,
       onFitChange,
+      tableState = null,
+      tableSheetOpen = false,
+      cellSplitOpen = false,
+      onTableStateChange,
+      onDocumentEdited,
+      onTableAction,
+      onOpenTableSheet,
+      onOpenCellSplit,
+      onExitCellSelect,
     },
     ref,
   ) {
@@ -832,6 +865,13 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     onPlaceChangeRef.current = onPlaceChange
     const onFitChangeRef = useRef(onFitChange)
     onFitChangeRef.current = onFitChange
+    const onTableStateChangeRef = useRef(onTableStateChange)
+    onTableStateChangeRef.current = onTableStateChange
+    const onDocumentEditedRef = useRef(onDocumentEdited)
+    onDocumentEditedRef.current = onDocumentEdited
+    const onTableActionRef = useRef(onTableAction)
+    onTableActionRef.current = onTableAction
+    const latestTableStateRef = useRef<MobileTableState | null>(null)
     const modeRef = useRef(mode)
     modeRef.current = mode
     const { isTablet } = useViewportLayout()
@@ -958,13 +998,28 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       if (!container) return
       setLoading(true)
       setSelectionFrame(null)
+      latestTableStateRef.current = null
       fitRef.current = null
       const load = createDocumentLoad()
       loadRef.current = load
 
       const onFrameDirty = (event: Event) => {
         if (!interactiveEditRef.current || load.lost) return
-        if ((event as CustomEvent<unknown>).detail === true) reportDirty()
+        if ((event as CustomEvent<unknown>).detail === true) {
+          reportDirty()
+          onDocumentEditedRef.current?.()
+        }
+      }
+      const onFrameEdited = () => {
+        if (!interactiveEditRef.current || load.lost) return
+        onDocumentEditedRef.current?.()
+      }
+      const onFrameTableState = (event: Event) => {
+        if (load.lost) return
+        const detail = ((event as CustomEvent<unknown>).detail as MobileTableState | null) ?? null
+        latestTableStateRef.current = detail
+        if (!interactiveEditRef.current) return
+        onTableStateChangeRef.current?.(detail)
       }
 
       /** What the app puts into the frame's document, in place of what it put into an older one. */
@@ -988,9 +1043,13 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       const listenDirty = (editor: RhwpEditor) => {
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
         frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_EDITED_EVENT, onFrameEdited)
+        frameWindow?.removeEventListener(PLUGIN_TABLE_STATE_EVENT, onFrameTableState)
         frameWindow = editor.element?.contentWindow ?? null
         frameWindow?.addEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
         frameWindow?.addEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.addEventListener(PLUGIN_EDITED_EVENT, onFrameEdited)
+        frameWindow?.addEventListener(PLUGIN_TABLE_STATE_EVENT, onFrameTableState)
       }
       const onFrameLoad = () => {
         const editor = editorRef.current
@@ -1095,6 +1154,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         if (dirtyPoll) clearInterval(dirtyPoll)
         frameWindow?.removeEventListener(STUDIO_DIRTY_EVENT, onFrameDirty)
         frameWindow?.removeEventListener(PLUGIN_DIRTY_EVENT, onFrameDirty)
+        frameWindow?.removeEventListener(PLUGIN_EDITED_EVENT, onFrameEdited)
+        frameWindow?.removeEventListener(PLUGIN_TABLE_STATE_EVENT, onFrameTableState)
         frameWindow = null
         pluginLoadedRef.current = null
         const current = editorRef.current
@@ -1252,6 +1313,64 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       return tops && { surface, tops }
     }, [callPlugin])
 
+    const readTableState = useCallback(async (): Promise<MobileTableState | null> => {
+      if (!interactiveEditRef.current || loadRef.current?.lost) return null
+      const res = (await callPlugin('readMobileTableState')) as MobileTableState | null
+      onTableStateChangeRef.current?.(res ?? null)
+      return res ?? null
+    }, [callPlugin])
+
+    const runTableAction = useCallback(
+      async (request: MobileTableActionRequest): Promise<MobileTableActionResult | null> => {
+        if (!interactiveEditRef.current || loadRef.current?.lost) return null
+        if (request.action === 'read' || request.action === 'layout') {
+          const state = await readTableState()
+          return { ok: true, state }
+        }
+        const res = (await callPlugin(
+          'mobileTableAction',
+          request,
+        )) as MobileTableActionResult | null
+        if (res && 'state' in res) {
+          onTableStateChangeRef.current?.(res.state ?? null)
+        }
+        if (
+          res?.ok &&
+          request.action !== 'enterCellSelect' &&
+          request.action !== 'exitCellSelect' &&
+          request.action !== 'selectScope' &&
+          request.action !== 'extendCellAt'
+        ) {
+          reportDirty()
+          onDocumentEditedRef.current?.()
+        }
+        return res
+      },
+      [callPlugin, readTableState, reportDirty],
+    )
+
+    // Activate the studio plugin on first edit so its mobile table watcher publishes state via
+    // events (without invoking an extra plugin RPC), and clear UI state when leaving edit mode.
+    useEffect(() => {
+      if (!interactiveEdit || !selectionFrame) {
+        onTableStateChangeRef.current?.(null)
+        return
+      }
+      if (latestTableStateRef.current) {
+        onTableStateChangeRef.current?.(latestTableStateRef.current)
+      }
+      void askEditor(async (ed) => {
+        if (pluginLoadedRef.current?.editor !== ed) {
+          const entry = { editor: ed, ready: ed.plugins.load(AGENT_PLUGIN_ID) }
+          pluginLoadedRef.current = entry
+          entry.ready.catch(() => {
+            if (pluginLoadedRef.current === entry) pluginLoadedRef.current = null
+          })
+        }
+        await pluginLoadedRef.current.ready
+      }).catch(() => {})
+    }, [interactiveEdit, selectionFrame, askEditor])
+
     useImperativeHandle(
       ref,
       () => ({
@@ -1299,7 +1418,10 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         },
         runAction(action) {
           const ed = editorRef.current
-          if (!ed || loadRef.current?.lost || inputGate.isClosed()) return
+          if (!ed || !interactiveEditRef.current || loadRef.current?.lost || inputGate.isClosed()) {
+            return
+          }
+          onDocumentEditedRef.current?.()
           void ed.commands
             .execute(HWP_ACTION_COMMANDS[action])
             .then(() => onDirtyRef.current())
@@ -1332,6 +1454,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         closeInput: () => inputGate.close(),
         openInput: () => inputGate.open(),
         callPlugin,
+        readTableState,
+        runTableAction,
         async loadBytes(bytes) {
           const name = fileNameRef.current || 'document.hwp'
           await askEditor(async (editor) => {
@@ -1349,7 +1473,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         inputGate,
         measurePages,
         noteFit,
+        readTableState,
         reportDirty,
+        runTableAction,
         settleDirty,
         startClean,
       ],
@@ -1376,10 +1502,28 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         <HwpPageSelection
           key={frameLoad}
           frame={selectionFrame}
-          enabled={!hidden}
+          enabled={!hidden && !(interactiveEdit && tableState?.inCellSelectionMode)}
           editable={interactiveEdit}
           lang={lang}
           invoke={selectionCommand}
+        />
+        <HwpCellSelection
+          key={`cell-${frameLoad}`}
+          frame={selectionFrame}
+          enabled={!hidden}
+          editable={interactiveEdit}
+          state={tableState}
+          sheetOpen={tableSheetOpen}
+          splitOpen={cellSplitOpen}
+          lang={lang}
+          invoke={runTableAction}
+          onMerge={() => {
+            if (onTableActionRef.current) onTableActionRef.current({ action: 'mergeCells' })
+            else void runTableAction({ action: 'mergeCells' })
+          }}
+          onOpenTools={() => onOpenTableSheet?.()}
+          onOpenSplit={() => onOpenCellSplit?.()}
+          onExit={() => onExitCellSelect?.()}
         />
       </div>
     )
