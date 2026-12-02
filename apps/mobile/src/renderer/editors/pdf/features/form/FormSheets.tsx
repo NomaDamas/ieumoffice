@@ -45,7 +45,7 @@ export function FormTextSheet({
   useEffect(() => setDraft(null), [id])
   // in the tap's own task, so the on-screen keyboard comes up
   useLayoutEffect(() => {
-    if (id !== null) inputRef.current?.focus()
+    if (id !== null) inputRef.current?.focus({ preventScroll: true })
   }, [id])
 
   if (!widget) return null

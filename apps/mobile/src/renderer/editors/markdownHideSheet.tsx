@@ -54,7 +54,7 @@ function HideLabelForm({
   // The sheet takes the focus when it opens; the name field gets it right after.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      inputRef.current?.focus()
+      inputRef.current?.focus({ preventScroll: true })
       inputRef.current?.select()
     })
     return () => cancelAnimationFrame(id)
