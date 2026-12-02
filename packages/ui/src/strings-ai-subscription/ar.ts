@@ -46,6 +46,7 @@ export const ar = {
   connectBody:
     'يعمل الذكاء الاصطناعي باشتراك Claude أو ChatGPT أو Google Antigravity الذي تملكه بالفعل. لا حاجة لمفتاح API.',
   connectProviderTitle: 'اتصال {provider} غير متاح للاستخدام حاليًا',
+  connectRequestHeld: 'سيُرسل طلبك بمجرد أن يعمل الاتصال. إذا غيّرت النص فلن يُرسل تلقائيًا.',
   connectKeyBody: 'لم يكتمل إعداد {provider} بعد. أكمله في الإعدادات، أو اختر ذكاءً اصطناعيًا آخر.',
   errNotConnected:
     'لا يوجد ذكاء اصطناعي متصل. اربط اشتراك Claude أو ChatGPT أو Codex أو Antigravity أو ذكاءً اصطناعيًا مجانيًا أولًا.',

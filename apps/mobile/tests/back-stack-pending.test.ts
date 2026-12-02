@@ -103,4 +103,23 @@ describe('back stack with backs answered later', () => {
     expect(stack.depth()).toBe(1)
     expect(fake.entriesAboveApp()).toBe(1)
   })
+
+  it('puts a layer opened under others there', () => {
+    const fake = fakeWindow()
+    const stack = createBackStack(fake.win)
+    const calls: string[] = []
+    const editor = stack.push(() => calls.push('editor'))
+    const settings = stack.push(() => calls.push('settings'))
+    const edit = stack.push(() => calls.push('edit'), [editor])
+    stack.push(() => calls.push('sheet'), [editor, edit])
+    expect(fake.entriesAboveApp()).toBe(4)
+    fake.systemBack()
+    stack.remove(settings)
+    fake.flush()
+    expect(fake.entriesAboveApp()).toBe(3)
+    fake.systemBack()
+    stack.push(() => calls.push('first'), [])
+    fake.systemBack()
+    expect(calls).toEqual(['settings', 'sheet', 'sheet'])
+  })
 })

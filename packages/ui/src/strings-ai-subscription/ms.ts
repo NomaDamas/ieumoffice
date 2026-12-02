@@ -48,6 +48,8 @@ export const ms = {
   connectBody:
     'AI berjalan dengan langganan Claude, ChatGPT atau Google Antigravity yang sudah anda miliki. Tiada kunci API diperlukan.',
   connectProviderTitle: 'Sambungan {provider} tidak boleh digunakan sekarang',
+  connectRequestHeld:
+    'Permintaan anda akan dihantar sebaik sahaja sambungan berfungsi. Jika anda mengubah teks, ia tidak akan dihantar secara automatik.',
   connectKeyBody:
     'Persediaan {provider} belum selesai. Lengkapkannya dalam Tetapan, atau pilih AI lain.',
   errNotConnected:

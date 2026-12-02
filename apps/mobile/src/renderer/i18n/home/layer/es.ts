@@ -18,7 +18,7 @@ export const es = {
     'Abre y edita documentos HWP, PDF, Markdown y más con GenOffice. Sin cuenta, sin anuncios, y tus documentos se quedan en este dispositivo.',
   homeRunStart: 'Empezar',
   homeRunTipEditButton: 'Para hacer cambios, toca [Editar]',
-  homeRunTipFlowView: 'Para leer ajustado a la pantalla, toca [Vista de lectura]',
+  homeRunTipFlowView: 'Para leer ajustado a la pantalla, toca [{view}]',
   homeRunTipFirstEdit:
     'Se crea una copia de recuperación automáticamente. El original se guarda al tocar [Listo]',
   homeRunTipFirstKeyboard: 'Cambia el formato del texto con [Aa]',

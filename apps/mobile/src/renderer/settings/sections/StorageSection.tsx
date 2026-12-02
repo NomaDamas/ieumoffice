@@ -10,6 +10,7 @@ import {
 } from '@genoffice/mobile-bridge/home'
 import type { MobileAiSettingsSlot } from '../../ai/settingsSlot'
 import { useActiveDocKey, useHomeRuntime } from '../../home/homeRuntime'
+import { Button, SettingsGroup } from '../../ds'
 import type { HomeHost } from '../../home/homeHost'
 import { useMobileLocale } from '../../i18n'
 import { AiStorageRows } from './AiSection'
@@ -102,42 +103,27 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
   const cancel = useCallback(() => setPending(null), [])
 
   const sizeRow = (label: string, bytes: number | undefined) => (
-    <div className="mobile-list-row home-set-size-row">
-      <span className="home-set-name">{label}</span>
+    <div className="mobile-set-row">
+      <span className="mobile-set-label">{label}</span>
       {bytes !== undefined && <span className="home-set-size">{formatBytes(bytes, lang)}</span>}
     </div>
   )
 
   return (
-    <section
-      className="mobile-section"
-      aria-label={t('homeSetStorageTitle')}
-      data-testid="home-set-storage"
-    >
-      <h2 className="mobile-section-heading">{t('homeSetStorageTitle')}</h2>
-      <div className="mobile-card">
+    <>
+      <SettingsGroup title={t('homeSetStorageTitle')} testId="home-set-storage">
         {sizeRow(t('homeSetStorageRecovery'), usage?.recoveryBytes)}
         {sizeRow(t('homeSetStorageTemp'), usage?.tempBytes)}
         {sizeRow(t('homeSetStorageBackups'), usage?.backupBytes)}
-        <div className="mobile-row-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
-            onClick={() => setPending('temp')}
-            disabled={busy}
-          >
+        <div className="mobile-row-actions home-set-block">
+          <Button onClick={() => setPending('temp')} disabled={busy}>
             {t('homeSetStorageClearTemp')}
-          </button>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary mobile-btn-danger-text"
-            onClick={() => setPending('recovery')}
-            disabled={busy}
-          >
+          </Button>
+          <Button variant="danger" onClick={() => setPending('recovery')} disabled={busy}>
             {t('homeSetStorageClearRecovery')}
-          </button>
+          </Button>
         </div>
-      </div>
+      </SettingsGroup>
       <SettingsConfirm
         open={pending !== null}
         title={
@@ -156,6 +142,6 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
         onConfirm={() => void confirmClear()}
         onCancel={cancel}
       />
-    </section>
+    </>
   )
 }

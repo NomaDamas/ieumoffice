@@ -512,6 +512,7 @@ export function subscriptionStatusMapOf(result: unknown): SubscriptionStatusMap 
     delete read.account
     delete read.models
     delete read.signingIn
+    delete read.rechecking
     delete read.loginUnfinished
     delete read.loginFailure
     delete read.programPath
@@ -522,6 +523,7 @@ export function subscriptionStatusMapOf(result: unknown): SubscriptionStatusMap 
     if ((status.signingIn === 'browser' || status.signingIn === 'window') && read.state !== 'off') {
       read.signingIn = status.signingIn
     }
+    if (read.state === 'error' && status.rechecking === true) read.rechecking = true
     // a login that ended without one belongs to signed-out and nowhere else
     if (read.state === 'signed-out' && status.loginUnfinished === true) {
       read.loginUnfinished = true

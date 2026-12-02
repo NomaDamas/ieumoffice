@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { Sheet } from '../../../components/Sheet'
 import { IconFreezeColumn, IconFreezeRow, IconUnfreeze } from '../../../components/icons/sheets'
+import { iconPx, ListRow } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
 
@@ -60,19 +61,19 @@ export function ViewMenuSheet({ open, runtime, lang, onClose }: ViewMenuSheetPro
     {
       id: 'row',
       key: 'sheetsFreezeTopRow',
-      icon: <IconFreezeRow size={19} />,
+      icon: <IconFreezeRow size={iconPx('m')} />,
       on: rows === 1 && columns === 0,
     },
     {
       id: 'column',
       key: 'sheetsFreezeFirstColumn',
-      icon: <IconFreezeColumn size={19} />,
+      icon: <IconFreezeColumn size={iconPx('m')} />,
       on: columns === 1 && rows === 0,
     },
     {
       id: 'none',
       key: 'sheetsUnfreeze',
-      icon: <IconUnfreeze size={19} />,
+      icon: <IconUnfreeze size={iconPx('m')} />,
       on: rows === 0 && columns === 0,
     },
   ]
@@ -84,24 +85,20 @@ export function ViewMenuSheet({ open, runtime, lang, onClose }: ViewMenuSheetPro
       onClose={onClose}
       testId="sheets-view-menu"
     >
-      <div className="mobile-menu-stack" role="menu" aria-label={t('sheetsViewMenu')}>
+      <div className="mobile-menu-stack" role="group" aria-label={t('sheetsViewMenu')}>
         {runtime &&
           entries.map((entry) => (
-            <button
+            <ListRow
               key={entry.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={entry.on}
-              className="mobile-menu-row-btn m-sheets-view-row"
-              onClick={() => {
+              title={t(entry.key)}
+              leading={entry.icon}
+              selected={entry.on}
+              onPress={() => {
                 onClose()
                 applyFreeze(runtime, entry.id)
               }}
-              data-testid={`sheets-view-freeze-${entry.id}`}
-            >
-              {entry.icon}
-              <span>{t(entry.key)}</span>
-            </button>
+              testId={`sheets-view-freeze-${entry.id}`}
+            />
           ))}
       </div>
     </Sheet>

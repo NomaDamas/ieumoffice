@@ -1,10 +1,37 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import { AiMark } from '@genoffice/ui'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
-import type { MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import type { MobileClient, MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import { mobileAiRunState, subscribeMobileAiRunState } from '../ai/runState'
 import { useMobileLocale } from '../i18n'
 import { Sheet } from '../components/Sheet'
 import { HomePrintIcon, HomeSharePdfIcon } from '../components/icons/home'
+import {
+  ActionList,
+  ActionTiles,
+  ChoiceGroup,
+  EditBar,
+  FloatingRow,
+  FloatingTools,
+  FloatingVisibilityProvider,
+  Icon,
+  IconButton,
+  iconPx,
+  InlineNotice,
+  type ActionItem,
+  type ActionTile,
+  type EditBarButtonItem,
+  type FloatingToolItem,
+  type IconSize,
+} from '../ds'
 import {
   DocTypeIcon,
   IconBack,
@@ -12,6 +39,7 @@ import {
   IconCheck,
   IconClose,
   IconEdit,
+  IconFileText,
   IconFitWidth,
   IconFlowView,
   IconHeading,
@@ -36,8 +64,12 @@ import {
   IconUnderline,
   IconUndo,
   IconUnlock,
+  type IconProps,
 } from '../components/MobileIcons'
 import { useBackLayer } from './backStack'
+import { useEditorCovered } from './EditorLayer'
+import { HeaderTitle } from './HeaderTitle'
+import { useInputAccess } from './useInputAccess'
 import { useViewportLayout } from './useViewportLayout'
 
 export interface EditorQuickActionItem {
@@ -46,8 +78,20 @@ export interface EditorQuickActionItem {
   readonly onPress: () => void
   /** Drawn instead of the built-in icon for `id` (lets a kind bring its own icons). */
   readonly icon?: ReactNode
-  /** Renders the view tool as a labeled pill so key mode switches stay easy to spot. */
+  /** A labeled pill for a view tool, text beside the icon in the edit bar. */
   readonly showLabel?: boolean
+  /** A tool that is on or off (edit bar and tiles); leave out for a plain action. */
+  readonly pressed?: boolean
+  /** A tool that opens and closes a panel (edit bar and tiles). */
+  readonly expanded?: boolean
+  /** Replaces the shell's own test id of the place it is drawn in. */
+  readonly testId?: string
+  /** Text of the floating pill when it is shorter than `label`, which stays the spoken name. */
+  readonly shortLabel?: string
+  /** false: a floating view tool that is away for now but keeps its place in the row's sizes. */
+  readonly visible?: boolean
+  /** A view tool or [⋯] row for windows from 840px ('wide') or below ('narrow') only. */
+  readonly only?: 'wide' | 'narrow'
   /** Section placement inside the [⋯] More sheet (defaults to 'document'). */
   readonly section?: 'file' | 'document'
 }
@@ -112,6 +156,8 @@ export type EditorSaveState = 'saved' | 'dirty' | 'saving' | 'error'
 const APP_BAR_ACTION_IDS = new Set(['undo', 'redo'])
 
 export interface EditorShellProps {
+  /** Asks the device about screen readers and keyboards; without it nothing is known. */
+  readonly client?: Pick<MobileClient, 'transport'>
   readonly docTitle: string
   readonly docFormat: MobileDocFormat
   readonly saveState: EditorSaveState
@@ -119,6 +165,8 @@ export interface EditorShellProps {
   readonly canEdit: boolean
   readonly aiEnabled: boolean
   readonly noticeBanner?: string | null
+  /** In place of the button that dismisses the notice. */
+  readonly noticeAction?: ReactNode
   readonly onDismissNotice?: () => void
   readonly quickActions: readonly EditorQuickActionItem[]
   /** An editor with its own toolbar can opt out of the shell's edit toolbars. */
@@ -158,47 +206,97 @@ export interface EditorShellProps {
   readonly children: ReactNode
 }
 
-function renderQuickActionIcon(id: string): ReactNode {
+const ACTION_ICONS: Readonly<Record<string, ComponentType<IconProps>>> = {
+  undo: IconUndo,
+  redo: IconRedo,
+  bold: IconBold,
+  italic: IconItalic,
+  underline: IconUnderline,
+  heading: IconHeading,
+  list: IconList,
+  bulletList: IconList,
+  numberedList: IconNumberedList,
+  insertTable: IconTable,
+  memos: IconMemo,
+  image: IconImage,
+  fontSmaller: IconTextSmaller,
+  fontBigger: IconTextBigger,
+  flowView: IconFlowView,
+  pageView: IconPageView,
+  fitWidth: IconFitWidth,
+}
+
+/** The shell's own icon for a known action id, or null (the caller then shows the text). */
+function actionIcon(id: string, size: IconSize = 'm'): ReactNode {
+  const Drawn = ACTION_ICONS[id]
+  return Drawn ? <Drawn size={iconPx(size)} /> : null
+}
+
+/** Plain marks for the [⋯] rows that come without an icon (file rows never get a logo). */
+function plainRowIcon(id: string): ReactNode {
   switch (id) {
-    case 'undo':
-      return <IconUndo size={19} />
-    case 'redo':
-      return <IconRedo size={19} />
-    case 'bold':
-      return <IconBold size={18} />
-    case 'italic':
-      return <IconItalic size={18} />
-    case 'underline':
-      return <IconUnderline size={18} />
-    case 'heading':
-      return <IconHeading size={19} />
-    case 'list':
-    case 'bulletList':
-      return <IconList size={19} />
-    case 'numberedList':
-      return <IconNumberedList size={19} />
-    case 'insertTable':
-      return <IconTable size={19} />
-    case 'memos':
-      return <IconMemo size={19} />
-    case 'image':
-      return <IconImage size={19} />
-    case 'fontSmaller':
-      return <IconTextSmaller size={19} />
-    case 'fontBigger':
-      return <IconTextBigger size={19} />
-    case 'flowView':
-      return <IconFlowView size={19} />
-    case 'pageView':
-      return <IconPageView size={19} />
-    case 'fitWidth':
-      return <IconFitWidth size={18} />
+    case 'docCheck':
+      return <IconCheck size={iconPx('m')} />
+    case 'markdownToHwp':
+    case 'webExportHwp':
+    case 'webExportDocx':
+    case 'webExportOdt':
+      return <IconFileText size={iconPx('m')} />
+    case 'docx-find':
+      return (
+        <Icon size="m">
+          <circle cx="11" cy="11" r="6.5" />
+          <line x1="16" y1="16" x2="20.5" y2="20.5" />
+        </Icon>
+      )
     default:
-      return null
+      return (
+        <Icon size="m">
+          <circle cx="12" cy="12" r="8.5" />
+          <line x1="8.5" y1="12" x2="15.5" y2="12" />
+        </Icon>
+      )
+  }
+}
+
+/** Every [⋯] row has an icon: the item's own, the shell's for its id, else a neutral mark. */
+function rowIcon(item: EditorQuickActionItem): ReactNode {
+  return item.icon ?? actionIcon(item.id) ?? plainRowIcon(item.id)
+}
+
+/** One id for a view tool, floating or in the wide header. */
+const viewToolTestId = (item: EditorQuickActionItem) => item.testId ?? `view-tool-${item.id}`
+
+/** A quick action as an edit bar button: plain, on/off or opening a panel. */
+function barItem(item: EditorQuickActionItem): EditBarButtonItem {
+  const base = {
+    id: item.id,
+    label: item.label,
+    icon: item.icon ?? actionIcon(item.id),
+    showLabel: item.showLabel,
+    onPress: item.onPress,
+    testId: item.testId,
+  }
+  if (item.expanded !== undefined) return { ...base, kind: 'disclosure', expanded: item.expanded }
+  if (item.pressed !== undefined) return { ...base, kind: 'toggle', pressed: item.pressed }
+  return base
+}
+
+/** A quick action as a tile of the format or insert sheet. */
+function sheetTile(item: EditorQuickActionItem): ActionTile {
+  return {
+    id: item.id,
+    label: item.label,
+    icon: item.icon ?? actionIcon(item.id),
+    onPress: item.onPress,
+    pressed: item.pressed,
+    expanded: item.expanded,
+    testId: item.testId,
   }
 }
 
 export function EditorShell({
+  client,
   docTitle,
   docFormat,
   saveState,
@@ -206,6 +304,7 @@ export function EditorShell({
   canEdit,
   aiEnabled,
   noticeBanner,
+  noticeAction,
   onDismissNotice,
   quickActions,
   showDefaultEditToolbar = true,
@@ -232,6 +331,11 @@ export function EditorShell({
 }: EditorShellProps) {
   const { t } = useMobileLocale()
   const { isTablet, keyboardInsetPx } = useViewportLayout()
+  const inputAccess = useInputAccess(client)
+  const aiRun = useSyncExternalStore(subscribeMobileAiRunState, mobileAiRunState, mobileAiRunState)
+  const aiBusy = aiEnabled && aiRun.running
+  const sheetId = useId()
+  const covered = useEditorCovered()
   const stageRef = useRef<HTMLElement | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -245,6 +349,15 @@ export function EditorShell({
     canEdit &&
     (keyboardLockable ??
       (isHwpFamily || docFormat === 'md' || docFormat === 'txt' || docFormat === 'html'))
+
+  // Nothing floats under the settings; the AI panel asks nothing there.
+  useEffect(() => {
+    if (!covered) return
+    setAiOpen(false)
+    setMoreOpen(false)
+    setFormatOpen(false)
+    setInsertOpen(false)
+  }, [covered])
 
   // Reset edit-only panels and keyboard lock when returning to view mode.
   useEffect(() => {
@@ -338,9 +451,13 @@ export function EditorShell({
     })
   }
 
+  const otherWidth = isTablet ? 'narrow' : 'wide'
+  const shownViewTools = viewTools.filter((item) => item.only !== otherWidth)
+
   // Split [⋯] More sheet into Document tools and File actions.
-  const docMoreItems = moreItems.filter((item) => item.section !== 'file')
-  const fileMoreItems = moreItems.filter((item) => item.section === 'file')
+  const shownMoreItems = moreItems.filter((item) => item.only !== otherWidth)
+  const docMoreItems = shownMoreItems.filter((item) => item.section !== 'file')
+  const fileMoreItems = shownMoreItems.filter((item) => item.section === 'file')
   const docMorePairs = morePairs.filter((pair) => pair.section !== 'file')
   const fileMorePairs = morePairs.filter((pair) => pair.section === 'file')
   const hasDocSection = docMorePairs.length > 0 || docMoreItems.length > 0 || isHwpFamily
@@ -355,29 +472,193 @@ export function EditorShell({
           : t('saveStateSaved')
   const saveActionable = saveState === 'dirty' || saveState === 'error'
 
+  const fromMore = (run: () => void) => () => {
+    setMoreOpen(false)
+    run()
+  }
+
   const renderMorePair = (pair: EditorMorePair) => (
     <div key={pair.id} className="mobile-menu-pair-row" data-testid={`more-pair-${pair.id}`}>
-      <span className="mobile-menu-pair-label">{pair.label}</span>
-      <div className="mobile-menu-pair-actions">
-        {pair.actions.map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            className="mobile-menu-pair-btn"
-            aria-pressed={action.active}
-            data-testid={`more-pair-${pair.id}-${action.id}`}
-            onClick={() => {
-              setMoreOpen(false)
-              action.onPress()
-            }}
-          >
-            {action.icon ?? renderQuickActionIcon(action.id)}
-            <span>{action.label}</span>
-          </button>
-        ))}
-      </div>
+      <span className="mobile-menu-pair-label" aria-hidden="true">
+        {pair.label}
+      </span>
+      <ChoiceGroup
+        label={pair.label}
+        layout="pair"
+        value={pair.actions.find((action) => action.active)?.id ?? null}
+        onChange={(id) => {
+          setMoreOpen(false)
+          pair.actions.find((action) => action.id === id)?.onPress()
+        }}
+        options={pair.actions.map((action) => ({
+          value: action.id,
+          label: action.label,
+          icon: action.icon ?? actionIcon(action.id, 's'),
+          testId: `more-pair-${pair.id}-${action.id}`,
+        }))}
+      />
     </div>
   )
+
+  const moreRow = (item: EditorQuickActionItem): ActionItem => ({
+    id: item.id,
+    icon: rowIcon(item),
+    label: item.label,
+    testId: item.testId ?? `editor-more-${item.id}`,
+    onSelect: fromMore(item.onPress),
+  })
+  const docRows = docMoreItems.map(moreRow)
+  if (isHwpFamily) {
+    docRows.push({
+      id: 'fitWidth',
+      icon: <IconFitWidth size={iconPx('m')} />,
+      label: t('fitToWidth'),
+      testId: 'editor-fit-width-btn',
+      onSelect: fromMore(onFitToWidth),
+    })
+  }
+  const sendRows: ActionItem[] = []
+  if (onSaveAs) {
+    sendRows.push({
+      id: 'saveAs',
+      icon: <IconSave size={iconPx('m')} />,
+      label: t('saveAs'),
+      testId: 'editor-save-as-btn',
+      onSelect: fromMore(onSaveAs),
+    })
+  }
+  sendRows.push({
+    id: 'share',
+    icon: <IconShare size={iconPx('m')} />,
+    label: t('share'),
+    testId: 'editor-sheet-share-btn',
+    onSelect: fromMore(onShare),
+  })
+  if (onSharePdf) {
+    sendRows.push({
+      id: 'sharePdf',
+      icon: <HomeSharePdfIcon size={iconPx('m')} />,
+      label: t(
+        printScope === 'chapter'
+          ? 'homeShareChapterPdf'
+          : printScope === 'sheet'
+            ? 'homeShareSheetPdf'
+            : 'homeShareAsPdf',
+      ),
+      testId: 'editor-share-pdf-btn',
+      onSelect: fromMore(onSharePdf),
+    })
+  }
+  if (onPrint) {
+    sendRows.push({
+      id: 'print',
+      icon: <HomePrintIcon size={iconPx('m')} />,
+      label: t(
+        printScope === 'chapter'
+          ? 'homePrintChapter'
+          : printScope === 'sheet'
+            ? 'homePrintSheet'
+            : 'homePrint',
+      ),
+      testId: 'editor-print-btn',
+      onSelect: fromMore(onPrint),
+    })
+  }
+  const fileRows = fileMoreItems.map(moreRow)
+  if (isHwpFamily) {
+    fileRows.push({
+      id: 'backups',
+      icon: <IconHistory size={iconPx('m')} />,
+      label: t('settingsBackupsSection'),
+      testId: 'editor-backups-btn',
+      onSelect: fromMore(onOpenBackups),
+    })
+  }
+
+  // Edit bar: the quick actions, then the sheets, the keyboard and AI at the end.
+  const toolItems = toolActions.map(barItem)
+  const sheetItems: EditBarButtonItem[] = []
+  if (effectiveInsertItems.length > 0) {
+    sheetItems.push({
+      id: 'insertPanel',
+      kind: 'disclosure',
+      label: t('insertPanel'),
+      icon: <IconPlus size={iconPx('m')} />,
+      expanded: insertOpen,
+      controls: insertOpen ? `${sheetId}-insert` : undefined,
+      onPress: toggleInsertSheet,
+      testId: isTablet ? 'tablet-insert-panel-btn' : 'insert-panel-btn',
+    })
+  }
+  if (styleFormatGroups.length > 0) {
+    sheetItems.push({
+      id: 'formatPanel',
+      kind: 'disclosure',
+      label: t('formatPanel'),
+      icon: <IconTextFormat size={iconPx('m')} />,
+      expanded: formatOpen,
+      controls: formatOpen ? `${sheetId}-format` : undefined,
+      onPress: toggleFormatSheet,
+      testId: isTablet ? 'tablet-format-panel-btn' : 'format-panel-btn',
+    })
+  }
+  const trailingItems: EditBarButtonItem[] = [...sheetItems]
+  if (canLockKeyboard) {
+    const LockIcon = keyboardLocked ? IconLock : IconUnlock
+    trailingItems.push({
+      id: 'keyboardLock',
+      kind: 'toggle',
+      label: keyboardLocked ? t('keyboardUnlock') : t('keyboardLock'),
+      icon: <LockIcon size={iconPx('m')} />,
+      pressed: keyboardLocked,
+      onPress: () => setKeyboardLocked((prev) => !prev),
+      testId: 'keyboard-lock-btn',
+    })
+  }
+  if (keyboardOpen && !keyboardLocked) {
+    trailingItems.push({
+      id: 'hideKeyboard',
+      label: t('hideKeyboard'),
+      icon: <IconKeyboardHide size={iconPx('m')} />,
+      onPress: hideKeyboard,
+      testId: 'hide-keyboard-btn',
+    })
+  }
+  if (aiEnabled) {
+    trailingItems.push({
+      id: 'ai',
+      label: t('aiTitle'),
+      icon: <AiMark size={iconPx('m')} />,
+      tone: 'ai',
+      onPress: () => setAiOpen(true),
+      testId: 'phone-ai-open-btn',
+    })
+  }
+
+  // Floating view tools, AI last. The row is judged by this whole set, so a tool that is
+  // left out of `items` for a while does not move the page pill.
+  const floatingTools: FloatingToolItem[] = shownViewTools.map((item) => ({
+    id: item.id,
+    label: item.label,
+    shortLabel: item.shortLabel,
+    icon: item.icon ?? actionIcon(item.id, 'l'),
+    showLabel: item.showLabel,
+    onPress: item.onPress,
+    testId: viewToolTestId(item),
+  }))
+  if (aiEnabled) {
+    floatingTools.push({
+      id: 'ai',
+      label: t('aiTitle'),
+      icon: <AiMark size={iconPx('l')} />,
+      tone: 'ai',
+      busy: aiBusy,
+      busyLabel: t('aiStopOffTitle'),
+      onPress: () => setAiOpen(true),
+      testId: 'phone-view-ai-btn',
+    })
+  }
+  const away = new Set(shownViewTools.filter((item) => item.visible === false).map(({ id }) => id))
 
   return (
     <div
@@ -386,21 +667,17 @@ export function EditorShell({
       data-mode={mode}
     >
       <header className="mobile-editor-header" data-testid="editor-header">
-        <button
-          type="button"
-          className="mobile-icon-btn"
+        <IconButton
+          label={t('back')}
+          icon={<IconBack size={iconPx('m')} />}
           onClick={onBack}
-          aria-label={t('back')}
-          title={t('back')}
           data-testid="editor-back-btn"
-        >
-          <IconBack size={22} />
-        </button>
+        />
 
         <div className="mobile-header-title-wrap">
           {!isEdit && <DocTypeIcon format={docFormat} size={20} />}
           <div className="mobile-header-title-stack">
-            <span className="mobile-header-title">{docTitle}</span>
+            <HeaderTitle title={docTitle} format={docFormat} />
             {(isEdit || saveActionable || saveState === 'saving') && (
               <button
                 type="button"
@@ -421,57 +698,56 @@ export function EditorShell({
         <div className="mobile-header-actions">
           {isEdit &&
             barActions.map((item) => (
-              <button
+              <IconButton
                 key={item.id}
-                type="button"
-                className="mobile-icon-btn"
+                label={item.label}
+                icon={item.icon ?? actionIcon(item.id)}
                 onClick={item.onPress}
-                aria-label={item.label}
-                title={item.label}
-              >
-                {item.icon ?? renderQuickActionIcon(item.id)}
-              </button>
+              />
             ))}
           {isTablet &&
             !isEdit &&
-            viewTools.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={item.showLabel ? 'mobile-header-view-pill' : 'mobile-icon-btn'}
-                onClick={item.onPress}
-                aria-label={item.label}
-                title={item.label}
-                data-testid={`view-tool-${item.id}`}
-              >
-                {item.icon ?? renderQuickActionIcon(item.id)}
-                {item.showLabel && <span>{item.label}</span>}
-              </button>
-            ))}
+            shownViewTools.map((item) =>
+              item.showLabel ? (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="mobile-header-view-pill"
+                  onClick={item.onPress}
+                  aria-label={item.label}
+                  title={item.label}
+                  data-testid={viewToolTestId(item)}
+                >
+                  {item.icon ?? actionIcon(item.id)}
+                  <span>{item.label}</span>
+                </button>
+              ) : (
+                <IconButton
+                  key={item.id}
+                  label={item.label}
+                  icon={item.icon ?? actionIcon(item.id)}
+                  onClick={item.onPress}
+                  data-testid={viewToolTestId(item)}
+                />
+              ),
+            )}
           {!isEdit && (
-            <button
-              type="button"
-              className="mobile-icon-btn"
+            <IconButton
+              label={t('share')}
+              icon={<IconShare size={iconPx('m')} />}
               onClick={onShare}
-              aria-label={t('share')}
-              title={t('share')}
               data-testid="editor-share-btn"
-            >
-              <IconShare size={20} />
-            </button>
+            />
           )}
           {isTablet && aiEnabled && (
-            <button
-              type="button"
-              className="mobile-icon-btn mobile-btn-ai-icon"
+            <IconButton
+              className="mobile-btn-ai-icon"
+              label={t('aiTitle')}
+              icon={<AiMark size={iconPx('m')} />}
+              pressed={aiOpen}
               onClick={() => setAiOpen((prev) => !prev)}
-              aria-label={t('aiTitle')}
-              aria-pressed={aiOpen}
-              title={t('aiTitle')}
               data-testid="tablet-ai-toggle"
-            >
-              <AiMark size={18} />
-            </button>
+            />
           )}
           {(isEdit || canEdit) && (
             <button
@@ -480,89 +756,46 @@ export function EditorShell({
               onClick={isEdit ? onDone : onEnterEdit}
               data-testid="editor-mode-toggle"
             >
-              {isEdit ? <IconCheck size={16} /> : <IconEdit size={16} />}
+              {isEdit ? <IconCheck size={iconPx('s')} /> : <IconEdit size={iconPx('s')} />}
               <span>{isEdit ? t('switchToView') : t('switchToEdit')}</span>
             </button>
           )}
-          <button
-            type="button"
-            className="mobile-icon-btn"
+          <IconButton
+            label={t('more')}
+            icon={<IconMore size={iconPx('m')} />}
             onClick={() => setMoreOpen(true)}
-            aria-label={t('more')}
-            title={t('more')}
             data-testid="editor-more-btn"
-          >
-            <IconMore size={20} />
-          </button>
+          />
         </div>
       </header>
 
       {showDefaultEditToolbar &&
         isTablet &&
         isEdit &&
-        (toolActions.length > 0 ||
-          effectiveInsertItems.length > 0 ||
-          styleFormatGroups.length > 0) && (
-          <div className="mobile-tablet-toolbar" role="toolbar" data-testid="tablet-toolbar">
-            {toolActions.map((item) => {
-              const icon = item.icon ?? renderQuickActionIcon(item.id)
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="mobile-toolbar-btn"
-                  onClick={item.onPress}
-                  aria-label={item.label}
-                  title={item.label}
-                >
-                  {icon}
-                  <span>{item.label}</span>
-                </button>
-              )
-            })}
-            {effectiveInsertItems.length > 0 && (
-              <button
-                type="button"
-                className="mobile-toolbar-btn"
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={toggleInsertSheet}
-                aria-pressed={insertOpen}
-                data-testid="tablet-insert-panel-btn"
-              >
-                <IconPlus size={20} />
-                <span>{t('insertPanel')}</span>
-              </button>
-            )}
-            {styleFormatGroups.length > 0 && (
-              <button
-                type="button"
-                className="mobile-toolbar-btn"
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={toggleFormatSheet}
-                aria-pressed={formatOpen}
-                data-testid="tablet-format-panel-btn"
-              >
-                <IconTextFormat size={18} />
-                <span>{t('formatPanel')}</span>
-              </button>
-            )}
-          </div>
+        (toolItems.length > 0 || sheetItems.length > 0) && (
+          <EditBar
+            label={t('editToolsGroup')}
+            items={[...toolItems, ...sheetItems].map((item) => ({ ...item, showLabel: true }))}
+            edge="top"
+            testId="tablet-toolbar"
+          />
         )}
 
       {noticeBanner && (
-        <div className="mobile-editor-banner" role="status" data-testid="editor-notice-banner">
-          <span className="mobile-editor-banner-text">{noticeBanner}</span>
-          {onDismissNotice && (
-            <button
-              type="button"
-              className="mobile-banner-close"
-              onClick={onDismissNotice}
-              aria-label={t('cancel')}
-            >
-              <IconClose size={16} />
-            </button>
-          )}
-        </div>
+        <InlineNotice
+          message={noticeBanner}
+          action={
+            noticeAction ??
+            (onDismissNotice && (
+              <IconButton
+                label={t('cancel')}
+                icon={<IconClose size={iconPx('m')} />}
+                onClick={onDismissNotice}
+              />
+            ))
+          }
+          testId="editor-notice-banner"
+        />
       )}
 
       <div className="mobile-workspace-row">
@@ -571,24 +804,40 @@ export function EditorShell({
           className="mobile-editor-stage"
           data-keyboard-locked={isEdit && keyboardLocked ? 'true' : undefined}
         >
-          {children}
+          <FloatingVisibilityProvider
+            wide={isTablet}
+            editing={isEdit}
+            screenReader={inputAccess.screenReader}
+            hardwareKeyboard={inputAccess.hardwareKeyboard}
+            aiBusy={aiBusy}
+          >
+            {(visibility) => (
+              <FloatingRow wide={isTablet} visibility={visibility}>
+                {children}
+                {!isTablet && !isEdit && (
+                  <FloatingTools
+                    label={t('viewToolsGroup')}
+                    items={floatingTools.filter((item) => !away.has(item.id))}
+                    sizingItems={floatingTools}
+                  />
+                )}
+              </FloatingRow>
+            )}
+          </FloatingVisibilityProvider>
         </section>
 
         {isTablet && aiEnabled && aiOpen && (
           <aside className="mobile-tablet-ai-dock" data-testid="tablet-ai-dock">
             <header className="mobile-sheet-header">
               <div className="mobile-sheet-title-wrap">
-                <AiMark size={18} />
+                <AiMark size={iconPx('m')} />
                 <h2 className="mobile-sheet-title">{t('aiTitle')}</h2>
               </div>
-              <button
-                type="button"
-                className="mobile-icon-btn"
+              <IconButton
+                label={t('cancel')}
+                icon={<IconClose size={iconPx('m')} />}
                 onClick={() => setAiOpen(false)}
-                aria-label={t('cancel')}
-              >
-                <IconClose size={20} />
-              </button>
+              />
             </header>
             {aiPanelContent}
           </aside>
@@ -596,129 +845,13 @@ export function EditorShell({
       </div>
 
       {showDefaultEditToolbar && !isTablet && isEdit && (
-        <nav
-          className="mobile-quick-toolbar"
-          style={keyboardInsetPx > 0 ? { marginBottom: `${keyboardInsetPx}px` } : undefined}
-          aria-label="Quick formatting"
-          data-testid="phone-quick-toolbar"
-        >
-          <div className="mobile-quick-scroll" role="toolbar">
-            {toolActions.map((item) => {
-              const icon = item.icon ?? renderQuickActionIcon(item.id)
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="mobile-quick-icon-btn"
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={item.onPress}
-                  aria-label={item.label}
-                  title={item.label}
-                >
-                  {icon ?? <span>{item.label}</span>}
-                </button>
-              )
-            })}
-          </div>
-          {effectiveInsertItems.length > 0 && (
-            <button
-              type="button"
-              className="mobile-quick-icon-btn mobile-quick-fixed-btn"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={toggleInsertSheet}
-              aria-label={t('insertPanel')}
-              aria-pressed={insertOpen}
-              title={t('insertPanel')}
-              data-testid="insert-panel-btn"
-            >
-              <IconPlus size={20} />
-            </button>
-          )}
-          {styleFormatGroups.length > 0 && (
-            <button
-              type="button"
-              className="mobile-quick-icon-btn mobile-quick-fixed-btn"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={toggleFormatSheet}
-              aria-label={t('formatPanel')}
-              aria-pressed={formatOpen}
-              title={t('formatPanel')}
-              data-testid="format-panel-btn"
-            >
-              <IconTextFormat size={20} />
-            </button>
-          )}
-          {canLockKeyboard && (
-            <button
-              type="button"
-              className="mobile-quick-icon-btn mobile-quick-fixed-btn"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => setKeyboardLocked((prev) => !prev)}
-              aria-label={keyboardLocked ? t('keyboardUnlock') : t('keyboardLock')}
-              aria-pressed={keyboardLocked}
-              title={keyboardLocked ? t('keyboardUnlock') : t('keyboardLock')}
-              data-testid="keyboard-lock-btn"
-            >
-              {keyboardLocked ? <IconLock size={20} /> : <IconUnlock size={20} />}
-            </button>
-          )}
-          {keyboardOpen && !keyboardLocked && (
-            <button
-              type="button"
-              className="mobile-quick-icon-btn mobile-quick-fixed-btn"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={hideKeyboard}
-              aria-label={t('hideKeyboard')}
-              title={t('hideKeyboard')}
-              data-testid="hide-keyboard-btn"
-            >
-              <IconKeyboardHide size={20} />
-            </button>
-          )}
-          {aiEnabled && (
-            <button
-              type="button"
-              className="mobile-quick-icon-btn mobile-btn-ai-icon mobile-quick-ai-btn"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => setAiOpen(true)}
-              aria-label={t('aiTitle')}
-              title={t('aiTitle')}
-              data-testid="phone-ai-open-btn"
-            >
-              <AiMark size={18} />
-            </button>
-          )}
-        </nav>
-      )}
-
-      {!isTablet && !isEdit && (viewTools.length > 0 || aiEnabled) && (
-        <div className="mobile-view-fab-bar">
-          {viewTools.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={item.showLabel ? 'mobile-fab-pill' : 'mobile-fab-mini'}
-              onClick={item.onPress}
-              aria-label={item.label}
-              title={item.label}
-              data-testid={`view-tool-${item.id}`}
-            >
-              {item.icon ?? renderQuickActionIcon(item.id)}
-              {item.showLabel && <span>{item.label}</span>}
-            </button>
-          ))}
-          {aiEnabled && (
-            <button
-              type="button"
-              className="mobile-fab-btn mobile-btn-ai"
-              onClick={() => setAiOpen(true)}
-              data-testid="phone-view-ai-btn"
-            >
-              <AiMark size={17} />
-              <span>{t('aiTitle')}</span>
-            </button>
-          )}
-        </div>
+        <EditBar
+          label={t('editToolsGroup')}
+          items={toolItems}
+          trailing={trailingItems}
+          aboveKeyboard
+          testId="phone-quick-toolbar"
+        />
       )}
 
       {!isTablet && aiEnabled && (
@@ -739,27 +872,20 @@ export function EditorShell({
         closeLabel={t('cancel')}
         onClose={() => setInsertOpen(false)}
         modal={false}
+        id={`${sheetId}-insert`}
         testId="editor-insert-sheet"
       >
         <div className="mobile-format-panel">
-          <div className="mobile-format-grid">
-            {effectiveInsertItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="mobile-format-btn"
-                data-testid={`editor-insert-${item.id}`}
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setInsertOpen(false)
-                  item.onPress()
-                }}
-              >
-                {item.icon ?? renderQuickActionIcon(item.id)}
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
+          <ActionTiles
+            items={effectiveInsertItems.map((item) => ({
+              ...sheetTile(item),
+              testId: item.testId ?? `editor-insert-${item.id}`,
+              onPress: () => {
+                setInsertOpen(false)
+                item.onPress()
+              },
+            }))}
+          />
         </div>
       </Sheet>
 
@@ -769,26 +895,14 @@ export function EditorShell({
         closeLabel={t('cancel')}
         onClose={() => setFormatOpen(false)}
         modal={false}
+        id={`${sheetId}-format`}
         testId="editor-format-sheet"
       >
         <div className="mobile-format-panel">
           {styleFormatGroups.map((group) => (
             <section key={group.id} className="mobile-format-group" aria-label={group.title}>
               <h3 className="mobile-format-group-title">{group.title}</h3>
-              <div className="mobile-format-grid">
-                {group.items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="mobile-format-btn"
-                    onPointerDown={(e) => e.preventDefault()}
-                    onClick={item.onPress}
-                  >
-                    {item.icon ?? renderQuickActionIcon(item.id)}
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
+              <ActionTiles items={group.items.map(sheetTile)} />
             </section>
           ))}
         </div>
@@ -810,35 +924,7 @@ export function EditorShell({
             >
               <h3 className="mobile-menu-section-title">{t('moreSectionDocument')}</h3>
               {docMorePairs.map(renderMorePair)}
-              {docMoreItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="mobile-menu-row-btn"
-                  data-testid={`editor-more-${item.id}`}
-                  onClick={() => {
-                    setMoreOpen(false)
-                    item.onPress()
-                  }}
-                >
-                  {item.icon ?? renderQuickActionIcon(item.id)}
-                  <span>{item.label}</span>
-                </button>
-              ))}
-              {isHwpFamily && (
-                <button
-                  type="button"
-                  className="mobile-menu-row-btn"
-                  data-testid="editor-fit-width-btn"
-                  onClick={() => {
-                    setMoreOpen(false)
-                    onFitToWidth()
-                  }}
-                >
-                  <IconFitWidth size={19} />
-                  <span>{t('fitToWidth')}</span>
-                </button>
-              )}
+              <ActionList items={docRows} />
             </section>
           )}
           {hasDocSection && <hr className="mobile-menu-divider" />}
@@ -848,106 +934,9 @@ export function EditorShell({
             data-testid="more-section-file"
           >
             <h3 className="mobile-menu-section-title">{t('moreSectionFile')}</h3>
-            {onSaveAs && (
-              <button
-                type="button"
-                className="mobile-menu-row-btn"
-                data-testid="editor-save-as-btn"
-                onClick={() => {
-                  setMoreOpen(false)
-                  onSaveAs()
-                }}
-              >
-                <IconSave size={19} />
-                <span>{t('saveAs')}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="mobile-menu-row-btn"
-              data-testid="editor-sheet-share-btn"
-              onClick={() => {
-                setMoreOpen(false)
-                onShare()
-              }}
-            >
-              <IconShare size={19} />
-              <span>{t('share')}</span>
-            </button>
-            {onSharePdf && (
-              <button
-                type="button"
-                className="mobile-menu-row-btn"
-                data-testid="editor-share-pdf-btn"
-                onClick={() => {
-                  setMoreOpen(false)
-                  onSharePdf()
-                }}
-              >
-                <HomeSharePdfIcon size={19} />
-                <span>
-                  {t(
-                    printScope === 'chapter'
-                      ? 'homeShareChapterPdf'
-                      : printScope === 'sheet'
-                        ? 'homeShareSheetPdf'
-                        : 'homeShareAsPdf',
-                  )}
-                </span>
-              </button>
-            )}
-            {onPrint && (
-              <button
-                type="button"
-                className="mobile-menu-row-btn"
-                data-testid="editor-print-btn"
-                onClick={() => {
-                  setMoreOpen(false)
-                  onPrint()
-                }}
-              >
-                <HomePrintIcon size={19} />
-                <span>
-                  {t(
-                    printScope === 'chapter'
-                      ? 'homePrintChapter'
-                      : printScope === 'sheet'
-                        ? 'homePrintSheet'
-                        : 'homePrint',
-                  )}
-                </span>
-              </button>
-            )}
+            <ActionList items={sendRows} />
             {fileMorePairs.map(renderMorePair)}
-            {fileMoreItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="mobile-menu-row-btn"
-                data-testid={`editor-more-${item.id}`}
-                onClick={() => {
-                  setMoreOpen(false)
-                  item.onPress()
-                }}
-              >
-                {item.icon ?? renderQuickActionIcon(item.id)}
-                <span>{item.label}</span>
-              </button>
-            ))}
-            {isHwpFamily && (
-              <button
-                type="button"
-                className="mobile-menu-row-btn"
-                data-testid="editor-backups-btn"
-                onClick={() => {
-                  setMoreOpen(false)
-                  onOpenBackups()
-                }}
-              >
-                <IconHistory size={19} />
-                <span>{t('settingsBackupsSection')}</span>
-              </button>
-            )}
+            <ActionList items={fileRows} />
           </section>
         </div>
       </Sheet>

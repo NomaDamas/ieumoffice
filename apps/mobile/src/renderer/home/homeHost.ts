@@ -15,6 +15,7 @@ export interface HomeHost {
   createNew(format: MobileDocFormat): Promise<void>
   showToast(input: ToastRequest | string): void
   refreshHome(): Promise<void>
+  /** Opens the settings as a Back screen. The home's [Settings] tab does not come through here. */
   openSettings(): void
   /**
    * Opens `bytesBase64` as an untitled document named `name` in edit mode, marked changed (the

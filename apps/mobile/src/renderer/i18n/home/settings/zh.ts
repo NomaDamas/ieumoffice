@@ -1,5 +1,6 @@
 // Track T6 home strings, part "settings". zh defines the keys.
 export const zh = {
+  homeSetGeneralTitle: '通用',
   homeSetEditorsTitle: '编辑器',
   homeSetEditorsHint: '关闭的编辑器不会出现在新建文档列表中。全部关闭时视为全部开启。',
   homeSetEditorHwp: 'HWP',

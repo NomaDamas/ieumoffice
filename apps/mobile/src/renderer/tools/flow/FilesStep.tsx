@@ -5,8 +5,10 @@
  * [Up][Down][Remove] buttons. Rows with a problem stay visible but are
  * skipped; [Next] waits for enough usable files.
  */
+import { Button, EmptyState, IconButton, StickyActions, iconPx } from '../../ds'
 import { useRef } from 'react'
 import type { InspectResult } from '../engine/types'
+import { pdfToolsIcons } from '../../components/icons/pdfTools'
 import { IconChevronDown, IconClose } from '../../components/MobileIcons'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import type { ToolFile } from '../engine/types'
@@ -62,6 +64,7 @@ export function FilesStep({
 }: FilesStepProps) {
   const { t, lang } = useMobileLocale()
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const ToolIcon = pdfToolsIcons[tool]
   const addLabel =
     !takesMany && entries.length > 0 ? t('pdfToolsReplaceFile') : t('pdfToolsAddFiles')
 
@@ -82,7 +85,11 @@ export function FilesStep({
 
   return (
     <div className="pdf-tools-files" data-testid="pdf-tools-files">
-      <p className="mobile-muted">{t(hintKey(tool))}</p>
+      {entries.length === 0 ? (
+        <EmptyState plain icon={<ToolIcon size={iconPx('xl')} />} title={t(hintKey(tool))} />
+      ) : (
+        <p className="mobile-muted">{t(hintKey(tool))}</p>
+      )}
       {entries.length > 0 && (
         <ul className="pdf-tools-file-list">
           {entries.map((entry, index) => {
@@ -110,38 +117,26 @@ export function FilesStep({
                 </div>
                 {takesMany && (
                   <div className="pdf-tools-file-actions">
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('pdfToolsMoveUp')}
-                      title={t('pdfToolsMoveUp')}
+                    <IconButton
+                      label={t('pdfToolsMoveUp')}
                       aria-describedby={nameId}
                       disabled={index === 0}
                       onClick={() => onMove(entry.id, -1)}
-                    >
-                      <IconChevronDown size={20} className="pdf-tools-icon-up" />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('pdfToolsMoveDown')}
-                      title={t('pdfToolsMoveDown')}
+                      icon={<IconChevronDown size={iconPx('m')} className="pdf-tools-icon-up" />}
+                    />
+                    <IconButton
+                      label={t('pdfToolsMoveDown')}
                       aria-describedby={nameId}
                       disabled={index === entries.length - 1}
                       onClick={() => onMove(entry.id, 1)}
-                    >
-                      <IconChevronDown size={20} />
-                    </button>
-                    <button
-                      type="button"
-                      className="mobile-icon-btn"
-                      aria-label={t('pdfToolsRemove')}
-                      title={t('pdfToolsRemove')}
+                      icon={<IconChevronDown size={iconPx('m')} />}
+                    />
+                    <IconButton
+                      label={t('pdfToolsRemove')}
                       aria-describedby={nameId}
                       onClick={() => onRemove(entry.id)}
-                    >
-                      <IconClose size={20} />
-                    </button>
+                      icon={<IconClose size={iconPx('m')} />}
+                    />
                   </div>
                 )}
               </li>
@@ -149,23 +144,14 @@ export function FilesStep({
           })}
         </ul>
       )}
-      <div className="pdf-tools-step-actions">
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
-          onClick={() => inputRef.current?.click()}
-        >
+      <StickyActions>
+        <Button variant="secondary" onClick={() => inputRef.current?.click()}>
           {addLabel}
-        </button>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-primary"
-          disabled={!canNext}
-          onClick={onNext}
-        >
+        </Button>
+        <Button variant="primary" disabled={!canNext} onClick={onNext}>
           {t('pdfToolsNext')}
-        </button>
-      </div>
+        </Button>
+      </StickyActions>
       <input
         ref={inputRef}
         type="file"

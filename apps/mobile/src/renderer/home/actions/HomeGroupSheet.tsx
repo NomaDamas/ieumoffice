@@ -7,9 +7,10 @@ import {
   type FavoriteGroup,
 } from '@genoffice/mobile-bridge/home'
 import type { MobileClient } from '@genoffice/mobile-bridge/transport'
-import { HomeActRenameIcon, HomeActTrashIcon } from '../../components/icons/home'
+import { HomeActRenameIcon, HomeActTrashIcon, HomeFramePlusIcon } from '../../components/icons/home'
 import { IconCheck } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
+import { Button, IconButton, iconPx } from '../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { homeActErrorKeyOf } from './items'
 import type { HomeFileItem } from './types'
@@ -173,24 +174,23 @@ export function HomeGroupSheet({
         autoComplete="off"
       />
       <div className="home-act-form-actions">
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-ghost"
+        <Button
+          variant="ghost"
           onClick={() => {
             setEditing(null)
             setErrorKey(null)
           }}
         >
           {t('homeActCancel')}
-        </button>
-        <button
+        </Button>
+        <Button
           type="submit"
-          className="mobile-touch-btn mobile-btn-primary"
+          variant="primary"
           data-testid="home-act-group-name-submit"
           disabled={busy}
         >
           {editing?.mode === 'rename' ? t('homeActRenameSave') : t('homeActGroupCreate')}
-        </button>
+        </Button>
       </div>
     </form>
   )
@@ -206,14 +206,14 @@ export function HomeGroupSheet({
       <div className="mobile-menu-stack">
         <button
           type="button"
-          className="mobile-menu-row-btn"
+          className="mobile-menu-row-btn home-act-group-btn"
           data-testid="home-act-group-none"
           aria-current={current === null ? 'true' : undefined}
           disabled={busy}
           onClick={() => void move(null)}
         >
           <span className="home-act-group-name">{t('homeActGroupNone')}</span>
-          {current === null && <IconCheck size={18} />}
+          {current === null && <IconCheck size={iconPx('m')} />}
         </button>
         {groups.map((group) =>
           editing?.mode === 'rename' && editing.id === group.id ? (
@@ -224,39 +224,31 @@ export function HomeGroupSheet({
             <div key={group.id} className="home-act-group-row">
               <button
                 type="button"
-                className="mobile-menu-row-btn"
+                className="mobile-menu-row-btn home-act-group-btn"
                 data-testid={`home-act-group-${group.id}`}
                 aria-current={current === group.id ? 'true' : undefined}
                 disabled={busy}
                 onClick={() => void move(group.id)}
               >
                 <span className="home-act-group-name">{group.name}</span>
-                {current === group.id && <IconCheck size={18} />}
+                {current === group.id && <IconCheck size={iconPx('m')} />}
               </button>
-              <button
-                type="button"
-                className="mobile-icon-btn"
-                aria-label={t('homeActGroupRenameOne', { name: group.name })}
-                title={t('homeActGroupRenameOne', { name: group.name })}
+              <IconButton
+                label={t('homeActGroupRenameOne', { name: group.name })}
+                icon={<HomeActRenameIcon size={iconPx('m')} />}
                 disabled={busy}
                 onClick={() => {
                   setDraft(group.name)
                   setErrorKey(null)
                   setEditing({ mode: 'rename', id: group.id })
                 }}
-              >
-                <HomeActRenameIcon size={18} />
-              </button>
-              <button
-                type="button"
-                className="mobile-icon-btn"
-                aria-label={t('homeActGroupDeleteOne', { name: group.name })}
-                title={t('homeActGroupDeleteOne', { name: group.name })}
+              />
+              <IconButton
+                label={t('homeActGroupDeleteOne', { name: group.name })}
+                icon={<HomeActTrashIcon size={iconPx('m')} />}
                 disabled={busy}
                 onClick={() => void remove(group.id)}
-              >
-                <HomeActTrashIcon size={18} />
-              </button>
+              />
             </div>
           ),
         )}
@@ -274,7 +266,8 @@ export function HomeGroupSheet({
               setEditing({ mode: 'new' })
             }}
           >
-            <span className="home-act-group-name">+ {t('homeActGroupNew')}</span>
+            <HomeFramePlusIcon size={iconPx('m')} />
+            <span className="home-act-group-name">{t('homeActGroupNew')}</span>
           </button>
         )}
         {errorKey && (

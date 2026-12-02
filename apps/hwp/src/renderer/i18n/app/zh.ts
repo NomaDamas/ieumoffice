@@ -320,4 +320,21 @@ export const zh = {
     '字数含空格。不含空格：全文 {totalNoSpace}。 与文档信息相同，不计页眉、页脚、脚注和尾注。',
   charCountHintSelected:
     '含空格：所选 {selected} / 全文 {total}。不含空格：所选 {selectedNoSpace} / 全文 {totalNoSpace}。 与文档信息相同，不计页眉、页脚、脚注和尾注。',
+  checkRuleSetLabel: '检查规则集',
+  checkPageFitTitle: '页面适配与排版整理',
+  checkPageFitMinimal: '最小调整',
+  checkPageFitReadable: '易读排版',
+  checkPageFitGongmun: '公文紧凑',
+  checkPageFitRun: '整理页面',
+  checkPageFitDone: '已调整 {applied} 处（{before} → {after} 页）',
+  checkPageFitNoChange: '没有需要调整的排版项。',
+  checkFormGuard: '表单残留检查',
+  checkFormGuardOk: '未发现未填写的占位符。',
+  checkFormGuardHits: '发现 {count} 处未填写占位符',
+  aiPrivacyOff: '隐私假名化：关',
+  aiPrivacyStandard: '隐私假名化：标准',
+  aiPrivacyStrict: '隐私假名化：严格',
+  aiPrivacyTip:
+    '将文档与对话中的个人信息在本地替换为假名标记后再发送给 AI，写入文档时自动还原（基于规则）。',
+  aiPrivacyCount: '已保护 {count} 项',
 }

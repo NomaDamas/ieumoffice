@@ -569,6 +569,7 @@ export function AiPanel({
     settings: aiSettings,
     statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => {
       send(held.text, held.displayText, held.retryScope, held.skillUse)
     },

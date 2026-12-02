@@ -1,3 +1,4 @@
+import { Button } from '../ds'
 import { useEffect } from 'react'
 import { useRedactLabelField } from '@genoffice/ui'
 import { Sheet } from '../components/Sheet'
@@ -79,23 +80,17 @@ function HideLabelForm({
         {field.marker}
       </div>
       <div className="web-hide-actions">
-        <button
-          type="button"
-          className="mobile-pill-btn mobile-btn-ghost"
-          data-testid="web-hide-cancel"
-          onClick={onCancel}
-        >
+        <Button variant="ghost" data-testid="web-hide-cancel" onClick={onCancel}>
           {t('webHideCancel')}
-        </button>
-        <button
-          type="button"
-          className="mobile-pill-btn mobile-btn-primary"
+        </Button>
+        <Button
+          variant="primary"
           data-testid="web-hide-confirm"
           disabled={field.empty}
           onClick={() => onConfirm(field.label)}
         >
           {t('webHideConfirm')}
-        </button>
+        </Button>
       </div>
     </div>
   )

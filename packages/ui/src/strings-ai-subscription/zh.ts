@@ -42,6 +42,7 @@ export const zh = {
   connectTitle: '连接 AI 即可开始使用',
   connectBody: 'AI 使用你已有的 Claude、ChatGPT 或 Google Antigravity 订阅运行，无需 API 密钥。',
   connectProviderTitle: '{provider} 连接目前无法使用',
+  connectRequestHeld: '连接恢复后会继续发送刚才的请求。如果修改输入内容，则不会发送。',
   connectKeyBody: '{provider} 的设置尚未完成。请在设置中完成配置，或选择其他 AI。',
   errNotConnected:
     '尚未连接任何 AI。请先连接 Claude、ChatGPT、Codex 或 Antigravity 订阅，或连接免费 AI。',

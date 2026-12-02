@@ -1,46 +1,21 @@
 import react from '@vitejs/plugin-react'
-import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { rhwpPatches } from '../hwp/scripts/rhwp-patches.mjs'
+import { flowHostPlugin, studioWasmFile } from './config/flowEngine'
 import { trackAlias, trackDefine, trackPlugins, trackWorkerPlugins } from './config/tracks'
 
-/**
- * Minimal same-origin iframe entry for the HWP flow-view WASM engine so its
- * linear memory can be reclaimed by navigating and removing the iframe on close.
- */
-const FLOW_HOST_HTML = `<!doctype html>
-<html><head><meta charset="utf-8"></head><body>
-<script type="module">
-import init, { HwpDocument } from './rhwp.js';
-window.__ieumInitRhwp = async (wasmUrl) => {
-  await init({ module_or_path: wasmUrl });
-  return { HwpDocument, Uint8Array };
-};
-window.dispatchEvent(new Event('ieum-rhwp-host-ready'));
-</script>
-</body></html>
-`
+const studioSrc = resolve(__dirname, '../hwp/public/studio')
+const studioDest = resolve(__dirname, 'dist/studio')
 
 /**
  * Copies the prebuilt rhwp-studio bundle from apps/hwp/public/studio into
  * dist/studio so mobile WebView loads the HWP editor locally without network.
  */
 function copyHwpStudioPlugin(): Plugin {
-  const studioSrc = resolve(__dirname, '../hwp/public/studio')
-  const studioDest = resolve(__dirname, 'dist/studio')
   return {
     name: 'copy-hwp-studio',
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (req.url?.split('?')[0] === '/studio/flow-host.html') {
-          res.setHeader('Content-Type', 'text/html; charset=utf-8')
-          res.end(FLOW_HOST_HTML)
-          return
-        }
-        next()
-      })
-    },
     closeBundle() {
       if (!existsSync(studioSrc)) {
         throw new Error(
@@ -49,7 +24,6 @@ function copyHwpStudioPlugin(): Plugin {
       }
       mkdirSync(studioDest, { recursive: true })
       cpSync(studioSrc, studioDest, { recursive: true })
-      writeFileSync(resolve(studioDest, 'flow-host.html'), FLOW_HOST_HTML, 'utf8')
     },
   }
 }
@@ -74,10 +48,7 @@ function sharedRhwpWasmPlugin(): Plugin {
 }
 
 function studioRhwpWasmPath(): string {
-  const assets = resolve(__dirname, '../hwp/public/studio/assets')
-  const file = existsSync(assets)
-    ? readdirSync(assets).find((name) => /^rhwp_bg-.*\.wasm$/.test(name))
-    : undefined
+  const file = studioWasmFile(studioSrc)
   return file ? `./studio/assets/${file}` : ''
 }
 
@@ -89,6 +60,8 @@ export default defineConfig({
     rhwpPatches('sdk-scheme') as Plugin,
     sharedRhwpWasmPlugin(),
     copyHwpStudioPlugin(),
+    // after the studio copy: both write dist/studio when the bundle closes
+    flowHostPlugin(studioSrc, studioDest),
     // each v1 track's own plugins (config/tracks/<track>.ts)
     ...trackPlugins,
   ],

@@ -16,6 +16,13 @@ import {
   pdfRectToCss,
   quadToRect,
 } from '../../../../../../pdf/src/renderer/annotations'
+import {
+  SelectionLayer,
+  SelectionHandles,
+  SelectionMenu,
+  useFloatingRow,
+  useFloatingReporter,
+} from '../../../ds'
 import { hwpSelectionLabels } from '../../../i18n/hwpSelection'
 import { useBackLayer } from '../../../shell/backStack'
 import {
@@ -126,6 +133,14 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
     publish(null)
   }, [publish])
   useBackLayer(enabled && selection !== null, clear)
+  const floating = useFloatingReporter()
+  const { visibility, reservedPx } = useFloatingRow()
+  const selecting = enabled && selection !== null
+  useEffect(() => {
+    if (!selecting) return
+    floating.selecting(true)
+    return () => floating.selecting(false)
+  }, [floating, selecting])
 
   const readRuns = useCallback(
     async (pageIndex: number): Promise<readonly TextRun[]> => {
@@ -166,6 +181,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
       y: number
       latestX: number
       latestY: number
+      startedAt: number
       held: boolean
       word: PdfTextRange | null
     }
@@ -210,6 +226,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
         y: event.clientY,
         latestX: event.clientX,
         latestY: event.clientY,
+        startedAt: event.timeStamp,
         held: false,
         word: null,
       }
@@ -237,7 +254,13 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
     const move = (event: PointerEvent) => {
       const p = press
       if (!p || event.pointerId !== p.id) return
-      if (!p.held && Math.hypot(event.clientX - p.x, event.clientY - p.y) > MOVE_SLOP) {
+      const coalesced = event.getCoalescedEvents?.()
+      const samples = coalesced?.length ? coalesced : [event]
+      const firstMove = samples.find(
+        (sample) => Math.hypot(sample.clientX - p.x, sample.clientY - p.y) > MOVE_SLOP,
+      )
+      if (firstMove && firstMove.timeStamp - p.startedAt < HOLD_MS) {
+        if (p.held) clear()
         cancel()
         return
       }
@@ -254,7 +277,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
         if (p?.held) clear()
         return
       }
-      if (p?.held) {
+      if (p?.held && event.timeStamp - p.startedAt >= HOLD_MS) {
         event.preventDefault()
         suppressUntil = Date.now() + 550
         if (p.word) {
@@ -468,68 +491,61 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
   }
 
   return (
-    <div className="mobile-hwp-selection-layer m-pdf-selection" data-testid="pdf-text-selection">
+    <SelectionLayer className="m-pdf-selection" testId="pdf-text-selection">
       {visual.highlights.map((style, index) => (
         <div key={index} className="m-pdf-annot-selection" style={style} aria-hidden="true" />
       ))}
-      {edges?.adjustable &&
-        (['start', 'end'] as const).map((edge) => {
-          const point = edges[edge]
-          if (!visibleSelectionEdge(point, width, height) && dragging !== edge) return null
-          return (
-            <button
-              key={edge}
-              type="button"
-              aria-label={labels[edge]}
-              tabIndex={-1}
-              className={`mobile-hwp-selection-handle mobile-hwp-selection-handle--${edge}`}
-              data-testid={`pdf-selection-${edge}`}
-              style={{ left: point.x, top: point.bottom }}
-              onPointerDown={(event) => startDrag(event, edge)}
-              onPointerMove={moveDrag}
-              onPointerUp={finishDrag}
-              onPointerCancel={finishDrag}
-              onLostPointerCapture={finishDrag}
-            />
-          )
-        })}
-      {menu && (
-        <div
-          ref={menuRef}
-          className="mobile-hwp-selection-menu"
-          role="toolbar"
-          aria-label={labels.selection}
-          data-testid="pdf-selection-menu"
-          style={{ left: Math.max(menuInset, Math.min(width - menuInset, menu.x)), top: menu.top }}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          <button
-            type="button"
-            data-testid="pdf-selection-copy"
-            onClick={() => void copy(selection)}
-          >
-            {labels.copy}
-          </button>
-          <button
-            type="button"
-            data-testid="pdf-selection-all"
-            onClick={() => void selectAll(selection)}
-          >
-            {labels.all}
-          </button>
-          {!selection.all &&
-            options.actions?.map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                data-testid={`pdf-selection-${action.id}`}
-                onClick={() => runAction(action)}
-              >
-                {action.label}
-              </button>
-            ))}
-        </div>
+      {edges?.adjustable && (
+        <SelectionHandles
+          handles={(['start', 'end'] as const)
+            .filter((edge) => visibleSelectionEdge(edges[edge], width, height) || dragging === edge)
+            .map((edge) => ({
+              edge,
+              x: edges[edge].x,
+              y: edges[edge].bottom,
+              label: labels[edge],
+              testId: `pdf-selection-${edge}`,
+            }))}
+          onGrab={startDrag}
+          onDrag={moveDrag}
+          onRelease={finishDrag}
+        />
       )}
-    </div>
+      {menu && (
+        <SelectionMenu
+          ref={menuRef}
+          label={labels.selection}
+          testId="pdf-selection-menu"
+          x={Math.max(menuInset, Math.min(width - menuInset, menu.x))}
+          y={Math.max(
+            8,
+            Math.min(
+              menu.top,
+              height - menuSize.height - 8 - (visibility === 'shown' ? reservedPx : 0),
+            ),
+          )}
+          actions={[
+            {
+              id: 'copy',
+              label: labels.copy,
+              testId: 'pdf-selection-copy',
+              onPress: () => void copy(selection),
+            },
+            {
+              id: 'all',
+              label: labels.all,
+              testId: 'pdf-selection-all',
+              onPress: () => void selectAll(selection),
+            },
+            ...(selection.all ? [] : (options.actions ?? [])).map((action) => ({
+              id: action.id,
+              label: action.label,
+              testId: `pdf-selection-${action.id}`,
+              onPress: () => runAction(action),
+            })),
+          ]}
+        />
+      )}
+    </SelectionLayer>
   )
 }

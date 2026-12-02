@@ -334,4 +334,21 @@ export const pl = {
     'Znaki są liczone ze spacjami. Bez spacji: cały dokument {totalNoSpace}. Tak jak w informacjach o dokumencie, nagłówki, stopki, przypisy dolne i końcowe nie są liczone.',
   charCountHintSelected:
     'Ze spacjami: zaznaczenie {selected} / cały dokument {total}. Bez spacji: zaznaczenie {selectedNoSpace} / cały dokument {totalNoSpace}. Tak jak w informacjach o dokumencie, nagłówki, stopki, przypisy dolne i końcowe nie są liczone.',
+  checkRuleSetLabel: 'Zestaw reguł',
+  checkPageFitTitle: 'Dopasowanie stron',
+  checkPageFitMinimal: 'Minimalne',
+  checkPageFitReadable: 'Czytelne',
+  checkPageFitGongmun: 'Zwarty urzędowy',
+  checkPageFitRun: 'Wyrównaj strony',
+  checkPageFitDone: 'Poprawiono {applied} ({before} → {after} str.)',
+  checkPageFitNoChange: 'Brak elementów do poprawy.',
+  checkFormGuard: 'Sprawdź placeholdery',
+  checkFormGuardOk: 'Nie znaleziono niewypełnionych znaczników.',
+  checkFormGuardHits: 'Pozostałe znaczniki: {count}',
+  aiPrivacyOff: 'Pseudonimizacja: Wył.',
+  aiPrivacyStandard: 'Pseudonimizacja: Standard',
+  aiPrivacyStrict: 'Pseudonimizacja: Ścisła',
+  aiPrivacyTip:
+    'Lokalnie zastępuje wykryte dane osobowe tagami przed wysłaniem do AI i przywraca je przy zapisie (oparte na regułach).',
+  aiPrivacyCount: 'Ukryto: {count}',
 } satisfies Record<keyof typeof zh, string>

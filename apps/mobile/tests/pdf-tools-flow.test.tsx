@@ -298,7 +298,7 @@ async function toRunning(start: PdfToolsFlowStart, setup: Omit<FlowSetup, 'start
   const made = await renderFlow({ start, ...setup })
   // from the list: the reverse tool
   if (start.kind === 'menu')
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="reverse"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-reverse"]')!)
   if (rows().length === 0)
     await pickFiles([new File(['%PDF'], 'a.pdf', { type: 'application/pdf' })])
   await click(button(en('pdfToolsNext')))
@@ -321,12 +321,12 @@ describe('tools list', () => {
       en('pdfToolsGroupSizeSecurity'),
       en('pdfToolsGroupClean'),
     ])
-    const cards = [...body().querySelectorAll<HTMLElement>('.pdf-tools-card')]
-    expect(cards.map((c) => c.dataset.tool)).toEqual([...MOBILE_PDF_TOOLS])
+    const cards = [...body().querySelectorAll<HTMLElement>('[data-testid^="pdf-tool-"]')]
+    expect(cards.map((c) => c.dataset.testid?.slice(9))).toEqual([...MOBILE_PDF_TOOLS])
     expect(cards[0]!.textContent).toContain(en('pdfToolsToolMerge'))
     expect(cards[0]!.textContent).toContain(en('pdfToolsDescMerge'))
     expect(cards[0]!.querySelector('svg')).not.toBeNull()
-    expect(body().querySelector('[data-tool="edit"]')).toBeNull()
+    expect(body().querySelector('[data-testid="pdf-tool-edit"]')).toBeNull()
   })
 
   it('shows the edit card once the registry has an editor that opens .pdf', async () => {
@@ -335,7 +335,7 @@ describe('tools list', () => {
       const { host } = makeHost()
       await render(<ToolsList host={host} onPickTool={() => {}} />, {})
       expect(body().textContent).toContain(en('pdfToolsGroupEditor'))
-      expect(body().querySelector('[data-tool="edit"]')).not.toBeNull()
+      expect(body().querySelector('[data-testid="pdf-tool-edit"]')).not.toBeNull()
     } finally {
       registry.withPdf = false
     }
@@ -351,20 +351,20 @@ describe('tools list', () => {
       editorOpens: (ext) => ext === 'pdf',
     })
     expect(body().textContent).toContain(en('pdfToolsGroupEditor'))
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="edit"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-edit"]')!)
     expect(host.client.pickOpenFile).toHaveBeenCalledWith(['pdf'])
     expect(host.openSession).toHaveBeenCalledWith(session)
     expect(onLeave).toHaveBeenCalledTimes(1)
 
     // a closed picker is silent; another failure is told
     host.client.pickOpenFile.mockRejectedValueOnce(parseMobileCommandError(cancelled))
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="edit"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-edit"]')!)
     expect(host.showToast).not.toHaveBeenCalled()
     host.client.pickOpenFile.mockRejectedValueOnce(new Error('boom'))
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="edit"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-edit"]')!)
     expect(host.showToast).toHaveBeenCalledWith({ message: en('pdfToolsErrFailed'), tone: 'error' })
 
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="compress"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-compress"]')!)
     expect(onPickTool).toHaveBeenCalledWith('compress')
   })
 })
@@ -374,7 +374,7 @@ describe('flow starts', () => {
     const { onClose } = await renderFlow({ start: { kind: 'menu' } })
     expect(title()).toBe(en('pdfToolsWindowTitle'))
     expect(body().querySelector('[data-testid="pdf-tools-list"]')).not.toBeNull()
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="reverse"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-reverse"]')!)
     expect(title()).toBe(en('pdfToolsToolReverse'))
     expect(body().querySelector('[data-testid="pdf-tools-files"]')).not.toBeNull()
     await systemBack()
@@ -541,10 +541,10 @@ describe('options and running', () => {
     expect(run.files.map((f) => f.name)).toEqual(['a.pdf'])
     expect(run.options).toEqual({ rotation: 90 })
     const bar = body().querySelector('[role="progressbar"]')!
-    expect(bar.getAttribute('data-indeterminate')).toBe('true')
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false)
     await act(async () => run.onProgress?.(1, 3))
-    expect(bar.getAttribute('aria-valuenow')).toBe('1')
-    expect(bar.getAttribute('aria-valuemax')).toBe('3')
+    expect(bar.getAttribute('aria-valuenow')).toBe('33')
+    expect(bar.getAttribute('aria-valuemax')).toBe('100')
     expect(body().textContent).toContain(en('pdfToolsWorkingProgress', { done: 1, total: 3 }))
     await act(async () => run.done.resolve({ ok: true, files: [pdfResult('a-rotated.pdf', 2048)] }))
     await flush()
@@ -859,7 +859,7 @@ describe('home [Tools] tab', () => {
     })
     expect(body().querySelector('[data-testid="pdf-tools-list"]')).not.toBeNull()
     expect(body().querySelector('[data-testid="pdf-tools-flow"]')).toBeNull()
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="merge"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-merge"]')!)
     for (let i = 0; i < 50 && !body().querySelector('[data-testid="pdf-tools-flow"]'); i++)
       await flush(1)
     expect(title()).toBe(en('pdfToolsToolMerge'))

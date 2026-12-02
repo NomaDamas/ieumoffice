@@ -1,12 +1,5 @@
 /* The settings' AI rows (track T7): hints, the self-hosted server form, the AI tool switches, the AI result store rows and their confirm sheets. Tokens only. */
 
-.ai-set-switch-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-space-1);
-  min-width: 0;
-}
-
 .ai-set-hint {
   margin: 0;
   font-size: var(--m-text-caption);
@@ -20,19 +13,6 @@
   font-size: var(--m-text-body-s);
   line-height: var(--m-line-body);
   color: var(--danger);
-}
-
-.ai-set-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--m-space-4);
-  min-height: var(--m-hit);
-  cursor: pointer;
-}
-
-.ai-set-switch-row .mobile-switch {
-  flex-shrink: 0;
 }
 
 .ai-set-form {

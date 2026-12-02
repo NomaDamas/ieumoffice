@@ -9,6 +9,7 @@ import {
   type LinkedFolder,
 } from '@genoffice/mobile-bridge/home'
 import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
+import { Button, SettingsGroup } from '../../ds'
 import type { HomeHost } from '../../home/homeHost'
 import { useMobileLocale } from '../../i18n'
 import { SettingsConfirm } from './SettingsConfirm'
@@ -109,21 +110,16 @@ export function FoldersSection({ host, platform }: FoldersSectionProps) {
   }
 
   return (
-    <section
-      className="mobile-section"
-      aria-label={t('homeSetFoldersTitle')}
-      data-testid="home-set-folders"
-    >
-      <h2 className="mobile-section-heading">{t('homeSetFoldersTitle')}</h2>
-      <div className="mobile-card">
+    <>
+      <SettingsGroup title={t('homeSetFoldersTitle')} testId="home-set-folders">
         {folders.length === 0 ? (
-          <p className="mobile-muted">{t('homeSetFoldersEmpty')}</p>
+          <p className="mobile-muted home-set-block">{t('homeSetFoldersEmpty')}</p>
         ) : (
-          <ul className="mobile-list home-set-folder-list">
+          <ul className="home-set-list">
             {folders.map((folder) => {
               const lost = folder.status === 'lost'
               return (
-                <li key={folder.id} className="mobile-list-item-col home-set-folder">
+                <li key={folder.id} className="mobile-list-item-col home-set-block">
                   <div className="mobile-list-row">
                     <span className="home-set-text">
                       <span className="mobile-list-name">{folder.name}</span>
@@ -134,41 +130,30 @@ export function FoldersSection({ host, platform }: FoldersSectionProps) {
                   </div>
                   <div className="mobile-row-actions">
                     {lost && (
-                      <button
-                        type="button"
-                        className="mobile-touch-btn mobile-btn-secondary"
-                        onClick={() => void link(folder.id)}
-                        disabled={busy}
-                      >
+                      <Button onClick={() => void link(folder.id)} disabled={busy}>
                         {t('homeSetFolderRelink')}
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      type="button"
-                      className="mobile-touch-btn mobile-btn-ghost mobile-btn-danger-text"
+                    <Button
+                      variant="danger"
                       aria-label={t('homeSetFolderRemoveNamed', { name: folder.name })}
                       onClick={() => void askRemove(folder)}
                       disabled={busy}
                     >
                       {t('homeSetFolderRemove')}
-                    </button>
+                    </Button>
                   </div>
                 </li>
               )
             })}
           </ul>
         )}
-        <div className="mobile-row-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
-            onClick={() => void link()}
-            disabled={busy}
-          >
+        <div className="mobile-row-actions home-set-block">
+          <Button onClick={() => void link()} disabled={busy}>
             {t('homeSetFolderLink')}
-          </button>
+          </Button>
         </div>
-      </div>
+      </SettingsGroup>
       <SettingsConfirm
         open={pending !== null}
         title={pending ? t('homeSetFolderRemoveTitle', { name: pending.folder.name }) : ''}
@@ -179,6 +164,6 @@ export function FoldersSection({ host, platform }: FoldersSectionProps) {
         onConfirm={() => void confirmRemove()}
         onCancel={cancelRemove}
       />
-    </section>
+    </>
   )
 }

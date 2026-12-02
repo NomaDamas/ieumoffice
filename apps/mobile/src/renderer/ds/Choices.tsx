@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface ChoiceOption<T extends string> {
   readonly value: T
@@ -7,6 +7,7 @@ export interface ChoiceOption<T extends string> {
   readonly ariaLabel?: string
   readonly icon?: ReactNode
   readonly disabled?: boolean
+  readonly testId?: string
 }
 
 export interface ChoiceGroupProps<T extends string> {
@@ -15,14 +16,28 @@ export interface ChoiceGroupProps<T extends string> {
   readonly options: ReadonlyArray<ChoiceOption<T>>
   readonly value: T | null
   readonly onChange: (value: T) => void
-  /** Tiles in a grid (default) or one row of segments. */
-  readonly layout?: 'grid' | 'row'
+  /**
+   * Tiles in a grid (default), one row of segments, or a pair of cells in a menu row. A pair
+   * acts at once when pressed, so it is a group of toggle buttons instead of radios.
+   */
+  readonly layout?: 'grid' | 'row' | 'pair'
+  /**
+   * Tile width of the grid: 'narrow' puts three short names in a phone row, 'compact' is for
+   * numbers, 'thirds' is always three, 'list' is one full row for each choice.
+   */
+  readonly tiles?: 'normal' | 'narrow' | 'compact' | 'thirds' | 'list'
+  /**
+   * 'auto' (default): the arrow keys choose as they move. 'manual': they move only the focus,
+   * and a press, Enter or Space chooses (for a choice that changes the document).
+   */
+  readonly activation?: 'auto' | 'manual'
   readonly testId?: string
 }
 
 /**
  * One choice out of several (line spacing, pen shape, page number place). The chosen tile
- * gets the ring of rule 4.1; arrow keys move the choice like a radio group.
+ * gets the ring of rule 4.1; arrow keys move the choice like a radio group (not in a pair, and
+ * only the focus when `activation` is 'manual').
  */
 export function ChoiceGroup<T extends string>({
   label,
@@ -30,12 +45,23 @@ export function ChoiceGroup<T extends string>({
   value,
   onChange,
   layout = 'grid',
+  tiles = 'normal',
+  activation = 'auto',
   testId,
 }: ChoiceGroupProps<T>) {
+  const radio = layout !== 'pair'
+  const manual = radio && activation === 'manual'
+  const [focused, setFocused] = useState<T | null>(null)
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const enabled = options.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0)
   const current = options.findIndex((o) => o.value === value)
-  const focusIndex = current >= 0 && !options[current].disabled ? current : (enabled[0] ?? -1)
+  const atFocus = manual ? options.findIndex((o) => o.value === focused && !o.disabled) : -1
+  const focusIndex =
+    atFocus >= 0
+      ? atFocus
+      : current >= 0 && !options[current].disabled
+        ? current
+        : (enabled[0] ?? -1)
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     // right and left swap in right-to-left languages (ar, he)
@@ -52,16 +78,27 @@ export function ChoiceGroup<T extends string>({
     event.preventDefault()
     const at = enabled.indexOf(index)
     const next = enabled[(at + step + enabled.length) % enabled.length]
-    onChange(options[next].value)
+    if (!manual) onChange(options[next].value)
     refs.current[next]?.focus()
   }
 
   return (
     <div
-      className={`ds-choice-group ds-choice-group-${layout}`}
-      role="radiogroup"
+      className={
+        layout === 'grid' && tiles !== 'normal'
+          ? `ds-choice-group ds-choice-group-grid ds-choice-group-${tiles}`
+          : `ds-choice-group ds-choice-group-${layout}`
+      }
+      role={radio ? 'radiogroup' : 'group'}
       aria-label={label}
       data-testid={testId}
+      onBlur={
+        manual
+          ? (event: FocusEvent<HTMLElement>) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null)
+            }
+          : undefined
+      }
     >
       {options.map((option, index) => (
         <button
@@ -70,14 +107,17 @@ export function ChoiceGroup<T extends string>({
             refs.current[index] = el
           }}
           type="button"
-          role="radio"
+          role={radio ? 'radio' : undefined}
           className="mobile-choice-btn ds-choice"
-          aria-checked={option.value === value}
+          aria-checked={radio ? option.value === value : undefined}
+          aria-pressed={radio ? undefined : option.value === value}
           aria-label={option.ariaLabel}
           disabled={option.disabled}
-          tabIndex={index === focusIndex ? 0 : -1}
+          tabIndex={!radio || index === focusIndex ? 0 : -1}
           onClick={() => onChange(option.value)}
-          onKeyDown={(event) => onKeyDown(event, index)}
+          onFocus={manual ? () => setFocused(option.value) : undefined}
+          onKeyDown={radio ? (event) => onKeyDown(event, index) : undefined}
+          data-testid={option.testId}
         >
           {option.icon}
           {option.label}
@@ -94,23 +134,35 @@ export interface SwatchProps {
   readonly color: string
   readonly selected: boolean
   readonly onSelect: () => void
+  /** Also write the name beside the color. */
+  readonly showLabel?: boolean
+  readonly testId?: string
 }
 
 /**
  * Color sample: always has a thin outline so a black sample stays visible on a dark
  * sheet; the chosen one gets an outer ring (rule 4.1).
  */
-export function Swatch({ label, color, selected, onSelect }: SwatchProps) {
+export function Swatch({
+  label,
+  color,
+  selected,
+  onSelect,
+  showLabel = false,
+  testId,
+}: SwatchProps) {
   return (
     <button
       type="button"
-      className="ds-swatch"
+      className={showLabel ? 'ds-swatch ds-swatch-named' : 'ds-swatch'}
       aria-label={label}
       title={label}
       aria-pressed={selected}
       onClick={onSelect}
+      data-testid={testId}
     >
       <span className="ds-swatch-face" style={{ background: color }} aria-hidden="true" />
+      {showLabel && <span className="ds-swatch-label">{label}</span>}
     </button>
   )
 }

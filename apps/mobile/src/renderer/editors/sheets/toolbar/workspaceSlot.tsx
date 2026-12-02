@@ -18,6 +18,7 @@ import {
   IconRowsColumns,
   IconSortFilter,
 } from '../../../components/icons/sheets'
+import { iconPx } from '../../../ds'
 import type { MobileStringKey } from '../../../i18n'
 import type { EditorQuickActionItem } from '../../../shell/EditorShell'
 import { useViewportLayout } from '../../../shell/useViewportLayout'
@@ -55,22 +56,20 @@ export const useToolbarWorkspaceItems: SheetsWorkspaceSlot = ({ host, grid, mode
     return GROUP_BUTTONS.map(({ panel: id, label, Icon }) => ({
       id: `sheetsGroup-${id}`,
       label: t(label),
-      icon: (
-        <span className="m-sheets-tb-group" data-testid={`sheets-toolbar-${id}`}>
-          <Icon size={20} />
-          <span className="m-sheets-tb-group-label">{t(label)}</span>
-        </span>
-      ),
+      icon: <Icon size={iconPx('m')} />,
+      showLabel: true,
+      expanded: panel === id,
+      testId: `sheets-toolbar-${id}`,
       onPress: () => setPanel((open) => (open === id ? null : id)),
     }))
-  }, [editing, keyboardUp, t])
+  }, [editing, keyboardUp, panel, t])
 
   const moreItems = useMemo(
     (): EditorQuickActionItem[] => [
       {
         id: 'sheetsFind',
         label: t('sheetsToolbarFind'),
-        icon: <IconFindCells size={19} />,
+        icon: <IconFindCells size={iconPx('m')} />,
         onPress: () => setPanel('find'),
       },
     ],

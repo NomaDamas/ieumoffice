@@ -40,6 +40,8 @@ vi.mock('../src/renderer/editors/HwpMobileEditor', () => ({
       fitToWidth: () => {},
       callPlugin: async () => null,
       settleDirty: () => null,
+      closeInput: async () => ({ held: () => true, release: () => {}, releaseOnLoad: () => {} }),
+      openInput: () => {},
       getSavePort: () => ({
         isPasswordProtected: async () => false,
         exportHwp: async () => new Uint8Array([1, 2]),
@@ -67,6 +69,8 @@ vi.mock('../src/renderer/editors/HwpFlowView', () => ({
       undo: () => {},
       redo: () => {},
       insertImage: () => true,
+      closeInput: async () => ({ held: () => true, release: () => {}, releaseOnLoad: () => {} }),
+      openInput: () => {},
       hasPendingEdits: () => false,
       exportBytes: () => null,
       listMemos: () => [],
@@ -189,7 +193,8 @@ describe('hwpEditorKind page-first default, single-WASM studio swap, and close d
     // Page view shows a labeled Reading view button; switching unmounts studio so only one WASM lives.
     const flowBtn = el.querySelector<HTMLButtonElement>('[data-testid="view-tool-flowView"]')
     expect(flowBtn).not.toBeNull()
-    expect(flowBtn!.textContent).toContain('읽기 화면')
+    expect(flowBtn!.textContent).toBe('읽기')
+    expect(flowBtn!.getAttribute('aria-label')).toBe('읽기 화면')
     await act(async () => {
       flowBtn!.click()
       await Promise.resolve()
@@ -203,7 +208,8 @@ describe('hwpEditorKind page-first default, single-WASM studio swap, and close d
     const callsBeforePageSwitch = mocks.releaseRhwpEngine.mock.calls.length
     const pageBtn = el.querySelector<HTMLButtonElement>('[data-testid="view-tool-pageView"]')
     expect(pageBtn).not.toBeNull()
-    expect(pageBtn!.textContent).toContain('쪽 화면')
+    expect(pageBtn!.textContent).toBe('쪽')
+    expect(pageBtn!.getAttribute('aria-label')).toBe('쪽 화면')
     await act(async () => {
       pageBtn!.click()
       await Promise.resolve()

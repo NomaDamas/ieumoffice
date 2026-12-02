@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { openIncomingEntry, type IncomingBatch } from '@genoffice/mobile-bridge/home'
 import { IconBack } from '../../components/MobileIcons'
+import { Button, IconButton, iconPx, InlineNotice } from '../../ds'
 import { findEditorKind } from '../../editors/registry'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
@@ -113,16 +114,12 @@ export function ReceiveScreen({ batch, host, onClose }: ReceiveScreenProps) {
         <HomeSelectionHeader count={selection.selectedKeys.length} onClose={selection.clear} />
       ) : (
         <header className="home-run-receive-header">
-          <button
-            type="button"
-            className="mobile-icon-btn"
+          <IconButton
+            label={t('homeRunReceiveClose')}
+            icon={<IconBack size={iconPx('m')} />}
             data-testid="home-run-receive-close"
-            aria-label={t('homeRunReceiveClose')}
-            title={t('homeRunReceiveClose')}
             onClick={onClose}
-          >
-            <IconBack size={22} />
-          </button>
+          />
           <h2 ref={headingRef} tabIndex={-1} className="home-run-receive-title">
             {t('homeRunReceiveTitle')}
           </h2>
@@ -132,29 +129,32 @@ export function ReceiveScreen({ batch, host, onClose }: ReceiveScreenProps) {
         </header>
       )}
 
-      <div className="home-run-receive-body">
-        {toolOffered && pdfOn && toolKind && (
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary home-run-receive-tool"
-            data-testid={`home-run-receive-${toolKind}`}
-            onClick={() => setFlowStart(buildPdfToolStart(toolKind, items, host.client))}
-          >
-            {toolKind === 'merge' ? t('homeActMerge') : t('homeActImagesToPdf')}
-          </button>
-        )}
-        {toolOffered && !pdfOn && (
-          <div className="home-run-receive-off" role="status" data-testid="home-run-receive-off">
-            <span>{t('homeRunReceivePdfOff')}</span>
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-ghost"
+      {toolOffered && !pdfOn && (
+        <InlineNotice
+          testId="home-run-receive-off"
+          message={t('homeRunReceivePdfOff')}
+          action={
+            <Button
+              variant="ghost"
               data-testid="home-run-receive-pdf-on"
               onClick={() => void turnPdfToolsOn()}
             >
               {t('homeRunReceivePdfOn')}
-            </button>
-          </div>
+            </Button>
+          }
+        />
+      )}
+
+      <div className="home-run-receive-body">
+        {toolOffered && pdfOn && toolKind && (
+          <Button
+            variant="primary"
+            className="home-run-receive-tool"
+            data-testid={`home-run-receive-${toolKind}`}
+            onClick={() => setFlowStart(buildPdfToolStart(toolKind, items, host.client))}
+          >
+            {toolKind === 'merge' ? t('homeActMerge') : t('homeActImagesToPdf')}
+          </Button>
         )}
         {items.length > 0 && !anyOpens && !toolOffered && (
           <p className="mobile-muted" role="status" data-testid="home-run-receive-not-openable">
@@ -179,15 +179,14 @@ export function ReceiveScreen({ batch, host, onClose }: ReceiveScreenProps) {
               footer={
                 opens(item) && !selection.selecting ? (
                   <div className="home-run-receive-row-actions">
-                    <button
-                      type="button"
-                      className="mobile-touch-btn mobile-btn-ghost"
+                    <Button
+                      variant="ghost"
                       data-testid={`home-run-receive-open-${item.key}`}
                       disabled={busy}
                       onClick={() => void openItem(item)}
                     >
                       {t('homeRunReceiveOpen')}
-                    </button>
+                    </Button>
                   </div>
                 ) : undefined
               }

@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const zhTW = {
+  homeSetGeneralTitle: '一般',
   homeSetEditorsTitle: '編輯器',
   homeSetEditorsHint: '關閉的編輯器不會出現在新增文件清單中。全部關閉時視為全部開啟。',
   homeSetEditorHwp: 'HWP',

@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const tr = {
+  homeSetGeneralTitle: 'Genel',
   homeSetEditorsTitle: 'Düzenleyiciler',
   homeSetEditorsHint:
     'Kapattığınız düzenleyiciler yeni belge listesinde görünmez. Hepsini kapatmak, hepsinin açık olduğu anlamına gelir.',

@@ -7,6 +7,7 @@ import {
 } from '@genoffice/mobile-bridge/home'
 import type { ToastRequest } from '../../components/Toast'
 import { IconBack, IconChevronRight, IconFolderOpen } from '../../components/MobileIcons'
+import { EmptyState, IconButton, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import {
@@ -199,16 +200,12 @@ export function FolderBrowser({ host, folder, path, onEnter, onUp, onLost }: Fol
         <HomeSelectionHeader count={selection.selectedItems.length} onClose={selection.clear} />
       ) : (
         <div className="home-folders-pathbar">
-          <button
-            type="button"
-            className="mobile-icon-btn"
+          <IconButton
+            label={t('homeFolderBack')}
+            icon={<IconBack size={iconPx('m')} />}
             data-testid="home-folders-back"
-            aria-label={t('homeFolderBack')}
-            title={t('homeFolderBack')}
             onClick={onUp}
-          >
-            <IconBack size={20} />
-          </button>
+          />
           <span
             className="home-folders-path"
             data-testid="home-folders-path"
@@ -226,12 +223,11 @@ export function FolderBrowser({ host, folder, path, onEnter, onUp, onLost }: Fol
       )}
 
       {empty ? (
-        <div className="mobile-empty-state" data-testid="home-folders-inside-empty">
-          <span className="mobile-empty-icon" aria-hidden="true">
-            <IconFolderOpen size={26} />
-          </span>
-          <p className="mobile-muted">{t('homeFolderInsideEmpty')}</p>
-        </div>
+        <EmptyState
+          testId="home-folders-inside-empty"
+          icon={<IconFolderOpen size={iconPx('xl')} />}
+          title={t('homeFolderInsideEmpty')}
+        />
       ) : (
         <ul
           className="mobile-doc-list home-folders-entries"
@@ -248,14 +244,14 @@ export function FolderBrowser({ host, folder, path, onEnter, onUp, onLost }: Fol
                 onClick={() => onEnter(entry.name)}
               >
                 <span className="home-act-row-glyph" aria-hidden="true">
-                  <IconFolderOpen size={20} />
+                  <IconFolderOpen size={iconPx('m')} />
                 </span>
                 <span className="mobile-doc-row-main">
                   <span className="mobile-doc-row-info">
                     <span className="mobile-list-name">{entry.name}</span>
                     <span className="mobile-doc-row-meta">{t('homeFolderSubfolder')}</span>
                   </span>
-                  <IconChevronRight size={17} className="mobile-chevron" />
+                  <IconChevronRight size={iconPx('s')} className="mobile-chevron" />
                 </span>
               </button>
             </li>

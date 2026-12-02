@@ -201,7 +201,7 @@ describe('format panel', () => {
     expect(sheet).not.toBeNull()
     // non-modal: no dimmed backdrop, the document stays usable
     expect(sheet?.classList.contains('mobile-sheet-backdrop')).toBe(false)
-    const btn = [...(sheet?.querySelectorAll<HTMLButtonElement>('.mobile-format-btn') ?? [])].find(
+    const btn = [...(sheet?.querySelectorAll<HTMLButtonElement>('.ds-action-tile') ?? [])].find(
       (b) => b.textContent?.includes('취소선'),
     )
     act(() => btn?.click())

@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  AGENT_APP_MCP_TOOLS,
   antigravityAgentAction,
   antigravityAgentMcpServers,
   antigravitySessionSettings,
@@ -142,23 +143,32 @@ describe('antigravityAgentAction and MCP allowlist helpers', () => {
     })
   })
 
-  it('builds HTTP mcpServers with Bearer headers and secure session settings', () => {
+  it('refuses the generic MCP call, whatever server it names', () => {
+    expect(
+      antigravityAgentAction(
+        { name: 'call_mcp_tool', rawInput: { ServerName: 'notion', ToolName: 'other' } },
+        relays,
+      ).unauthorizedMcp,
+    ).toBe(true)
+  })
+
+  it('lists the session servers with their tools and secure session settings', () => {
     const servers = antigravityAgentMcpServers(
       { url: 'http://127.0.0.1:4000/mcp', token: 'app-tok' },
       relays,
     )
     expect(servers).toEqual([
       {
-        type: 'http',
         name: 'ieumoffice-editor',
         url: 'http://127.0.0.1:4000/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer app-tok' }],
+        token: 'app-tok',
+        tools: AGENT_APP_MCP_TOOLS,
       },
       {
-        type: 'http',
         name: 'notion',
         url: 'http://127.0.0.1:4100/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer tok-n' }],
+        token: 'tok-n',
+        tools: relays[0]!.tools,
       },
     ])
 
@@ -459,14 +469,22 @@ describe('startAntigravityAgentSession', () => {
 
     const sessionNewRecord = records.find((r) => r.method === 'session/new')
     const sessionNewParams = sessionNewRecord?.params as Record<string, unknown>
-    expect(sessionNewParams.mcpServers).toEqual([
-      {
-        type: 'http',
-        name: 'ieumoffice-editor',
-        url: 'http://127.0.0.1:4242/mcp',
-        headers: [{ name: 'Authorization', value: 'Bearer app-secret' }],
-      },
-    ])
+    // an ACP entry would win over the file and bring the 180-second limit back
+    expect(sessionNewParams.mcpServers).toEqual([])
+    const configDir = join(sessionDir, 'antigravity-gemini', 'config')
+    const { mcpServers } = JSON.parse(
+      await readFile(join(configDir, 'mcp_config.json'), 'utf8'),
+    ) as { mcpServers: Record<string, Record<string, unknown>> }
+    expect(Object.keys(mcpServers)).toEqual(['ieumoffice-editor'])
+    expect(mcpServers['ieumoffice-editor']).toMatchObject({
+      serverUrl: 'http://127.0.0.1:4242/mcp',
+      headers: { Authorization: 'Bearer app-secret' },
+      timeoutSeconds: 1800,
+      enabledTools: [...AGENT_APP_MCP_TOOLS],
+    })
+    expect(mcpServers['ieumoffice-editor']!.tools).toMatchObject({
+      open_documents: { eager: true, background: 'off' },
+    })
     expect(sessionNewParams._meta).toEqual({
       antigravity: { systemPrompt: { append: 'Use Korean.' } },
     })

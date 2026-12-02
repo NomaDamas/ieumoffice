@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const ms = {
+  homeSetGeneralTitle: 'Umum',
   homeSetEditorsTitle: 'Editor',
   homeSetEditorsHint:
     'Editor yang dimatikan tidak muncul dalam senarai dokumen baharu. Jika semua dimatikan, semuanya dikira hidup.',

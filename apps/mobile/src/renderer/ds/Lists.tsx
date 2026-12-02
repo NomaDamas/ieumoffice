@@ -1,4 +1,4 @@
-import type { ChangeEvent, ReactNode } from 'react'
+import type { ChangeEvent, CSSProperties, ReactNode } from 'react'
 
 export interface SwitchProps {
   readonly checked: boolean
@@ -80,8 +80,12 @@ export interface ListRowProps {
   readonly current?: boolean
   readonly danger?: boolean
   readonly disabled?: boolean
+  /** What pressing the row opens, spoken with its name. */
+  readonly hasPopup?: 'dialog' | 'menu'
   /** `settings` draws the `mobile-set-row` look so the row can sit in a SettingsGroup card. */
   readonly variant?: 'list' | 'settings'
+  /** Steps the content starts further in (a contents list). */
+  readonly indent?: number
   readonly testId?: string
 }
 
@@ -96,7 +100,9 @@ export function ListRow({
   current,
   danger,
   disabled,
+  hasPopup,
   variant = 'list',
+  indent = 0,
   testId,
 }: ListRowProps) {
   const classes = [
@@ -106,6 +112,8 @@ export function ListRow({
   ]
   if (danger) classes.push('ds-list-row-danger')
   if (current) classes.push('ds-list-row-current')
+  if (indent > 0) classes.push('ds-list-row-indented')
+  const style = indent > 0 ? ({ '--ds-row-indent': indent } as CSSProperties) : undefined
   const body = (
     <>
       {leading && <span className="ds-list-row-leading">{leading}</span>}
@@ -118,7 +126,12 @@ export function ListRow({
   )
   if (!onPress) {
     return (
-      <div className={classes.join(' ')} aria-current={current || undefined} data-testid={testId}>
+      <div
+        className={classes.join(' ')}
+        style={style}
+        aria-current={current || undefined}
+        data-testid={testId}
+      >
         {body}
       </div>
     )
@@ -127,10 +140,12 @@ export function ListRow({
     <button
       type="button"
       className={classes.join(' ')}
+      style={style}
       onClick={onPress}
       disabled={disabled}
       aria-pressed={selected === undefined ? undefined : selected}
       aria-current={current || undefined}
+      aria-haspopup={hasPopup}
       data-testid={testId}
     >
       {body}
@@ -146,6 +161,8 @@ export interface ActionItem {
   readonly onSelect: () => void
   readonly danger?: boolean
   readonly disabled?: boolean
+  /** `ds-action-<id>` when left out. */
+  readonly testId?: string
 }
 
 export interface ActionListProps {
@@ -158,6 +175,7 @@ export interface ActionListProps {
  * is that every row has one), so a missing icon shows up in review instead of shipping.
  */
 export function ActionList({ items, testId }: ActionListProps) {
+  if (items.length === 0) return null
   return (
     <div className="mobile-menu-stack ds-action-list" data-testid={testId}>
       {items
@@ -169,7 +187,7 @@ export function ActionList({ items, testId }: ActionListProps) {
             className={item.danger ? 'mobile-menu-row-btn ds-action-danger' : 'mobile-menu-row-btn'}
             disabled={item.disabled}
             onClick={item.onSelect}
-            data-testid={`ds-action-${item.id}`}
+            data-testid={item.testId ?? `ds-action-${item.id}`}
           >
             <span className="ds-action-icon" aria-hidden="true">
               {item.icon}

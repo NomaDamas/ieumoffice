@@ -1,4 +1,5 @@
 import { HomeActStarIcon } from '../../components/icons/home'
+import { Chip, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import type { HomeChip } from './frameModel'
 import './homeFrame.css'
@@ -40,19 +41,19 @@ export function HomeChips({ chips, current, onSelect }: HomeChipsProps) {
       {chips.map((chip) => {
         const pressed = chip.id === current
         return (
-          <button
+          <Chip
             key={chip.id}
-            type="button"
-            className="home-frame-chip"
+            selected={pressed}
+            icon={
+              chip.kind === 'favorites' ? (
+                <HomeActStarIcon size={iconPx('s')} fill={pressed ? 'currentColor' : 'none'} />
+              ) : undefined
+            }
             data-testid={`home-chip-${chip.id.replace(':', '-')}`}
-            aria-pressed={pressed}
             onClick={() => onSelect(chip.id)}
           >
-            {chip.kind === 'favorites' && (
-              <HomeActStarIcon size={14} fill={pressed ? 'currentColor' : 'none'} />
-            )}
-            <span>{chipLabel(chip, t)}</span>
-          </button>
+            {chipLabel(chip, t)}
+          </Chip>
         )
       })}
     </div>

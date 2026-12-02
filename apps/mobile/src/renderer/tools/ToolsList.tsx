@@ -3,6 +3,7 @@
  * tool cards and the "in the PDF editor" card. Drawn inside the home [Tools] tab
  * and as the first step of the full-screen tools layer. No AI here.
  */
+import { ListRow, iconPx } from '../ds'
 import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
 import { pdfToolsIcons } from '../components/icons/pdfTools'
 import type { HomeHost } from '../home/homeHost'
@@ -48,20 +49,13 @@ export function ToolsList({ host, onPickTool, onLeave }: ToolsListProps) {
               const Icon = pdfToolsIcons[tool]
               return (
                 <li key={tool}>
-                  <button
-                    type="button"
-                    className="pdf-tools-card"
-                    data-tool={tool}
-                    onClick={() => onPickTool(tool)}
-                  >
-                    <span className="pdf-tools-card-icon">
-                      <Icon size={24} />
-                    </span>
-                    <span className="pdf-tools-card-text">
-                      <span className="pdf-tools-card-name">{t(toolNameKey(tool))}</span>
-                      <span className="pdf-tools-card-desc">{t(toolDescKey(tool))}</span>
-                    </span>
-                  </button>
+                  <ListRow
+                    testId={`pdf-tool-${tool}`}
+                    onPress={() => onPickTool(tool)}
+                    leading={<Icon size={iconPx('m')} />}
+                    title={t(toolNameKey(tool))}
+                    subtitle={t(toolDescKey(tool))}
+                  />
                 </li>
               )
             })}
@@ -73,20 +67,13 @@ export function ToolsList({ host, onPickTool, onLeave }: ToolsListProps) {
           <h2 className="mobile-section-title">{t('pdfToolsGroupEditor')}</h2>
           <ul className="pdf-tools-cards">
             <li>
-              <button
-                type="button"
-                className="pdf-tools-card"
-                data-tool="edit"
-                onClick={() => void openInEditor()}
-              >
-                <span className="pdf-tools-card-icon">
-                  <EditIcon size={24} />
-                </span>
-                <span className="pdf-tools-card-text">
-                  <span className="pdf-tools-card-name">{t('pdfToolsEditCard')}</span>
-                  <span className="pdf-tools-card-desc">{t('pdfToolsEditCardDesc')}</span>
-                </span>
-              </button>
+              <ListRow
+                testId="pdf-tool-edit"
+                onPress={() => void openInEditor()}
+                leading={<EditIcon size={iconPx('m')} />}
+                title={t('pdfToolsEditCard')}
+                subtitle={t('pdfToolsEditCardDesc')}
+              />
             </li>
           </ul>
         </section>

@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const ar = {
+  homeSetGeneralTitle: 'عام',
   homeSetEditorsTitle: 'المحررات',
   homeSetEditorsHint:
     'المحررات المتوقفة لا تظهر في قائمة المستندات الجديدة. إيقافها كلها يُعدّ تشغيلًا لها كلها.',

@@ -119,7 +119,7 @@ async function renderForm(setup: FormSetup) {
 
 /** The radio, checkbox or switch a visible label wrapping it names */
 function control(root: HTMLElement, text: string): HTMLInputElement {
-  const label = [...root.querySelectorAll('label.pdf-tools-choice, label.pdf-tools-toggle')].find(
+  const label = [...root.querySelectorAll('label:has(input)')].find(
     (l) => l.textContent?.trim() === text,
   )
   const target = label?.querySelector('input')

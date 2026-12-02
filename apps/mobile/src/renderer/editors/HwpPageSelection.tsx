@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { createTauriMobileTransport } from '@genoffice/mobile-bridge/transport'
 import type { Lang } from '@genoffice/i18n'
+import {
+  SelectionHandles,
+  SelectionLayer,
+  SelectionMenu,
+  useFloatingReporter,
+  type SelectionEdgeName,
+} from '../ds'
 import { hwpSelectionLabels } from '../i18n/hwpSelection'
 import {
   attachPageSelectionGestures,
@@ -28,7 +35,7 @@ interface Props {
 
 interface HandleDrag {
   id: number
-  edge: 'start' | 'end'
+  edge: SelectionEdgeName
   dx: number
   dy: number
   clientX: number
@@ -132,6 +139,14 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     }
   }, [clear, editable, enabled, frame, update])
 
+  const floating = useFloatingReporter()
+  const selecting = enabled && layout !== null
+  useEffect(() => {
+    if (!selecting) return
+    floating.selecting(true)
+    return () => floating.selecting(false)
+  }, [selecting, floating])
+
   const showMenu = Boolean(layout && menuVisible)
   useEffect(() => {
     const menu = menuRef.current
@@ -155,7 +170,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     menuVisible && selectionMenuAnchor(layout, width, height, menuSize.height, allAnchor.current)
   const menuInset = 8 + (menuSize.width || Math.min(width - 16, 360)) / 2
 
-  const startDrag = (event: PointerEvent<HTMLButtonElement>, edge: 'start' | 'end') => {
+  const startDrag = (event: PointerEvent<HTMLButtonElement>, edge: SelectionEdgeName) => {
     const surface = frame.contentDocument?.getElementById('scroll-container')
     if (drag.current || !surface) return
     event.preventDefault()
@@ -268,52 +283,44 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     }
   }
 
+  const handles = layout.adjustable
+    ? (['start', 'end'] as const)
+        .filter(
+          (edge) =>
+            visibleSelectionEdge(layout[edge], width, height) || drag.current?.edge === edge,
+        )
+        .map((edge) => ({
+          edge,
+          x: layout[edge].x,
+          y: layout[edge].bottom,
+          label: labels[edge],
+          testId: `hwp-selection-${edge}`,
+        }))
+    : []
+
   return (
-    <div className="mobile-hwp-selection-layer" data-testid="hwp-page-selection">
-      {layout.adjustable &&
-        (['start', 'end'] as const).map((edge) => {
-          const point = layout[edge]
-          if (!visibleSelectionEdge(point, width, height) && drag.current?.edge !== edge)
-            return null
-          return (
-            <button
-              key={edge}
-              type="button"
-              aria-label={labels[edge]}
-              tabIndex={-1}
-              data-testid={`hwp-selection-${edge}`}
-              className={`mobile-hwp-selection-handle mobile-hwp-selection-handle--${edge}`}
-              style={{ left: point.x, top: point.bottom }}
-              onPointerDown={(event) => startDrag(event, edge)}
-              onPointerMove={moveDrag}
-              onPointerUp={finishDrag}
-              onPointerCancel={finishDrag}
-              onLostPointerCapture={finishDrag}
-            />
-          )
-        })}
+    <SelectionLayer testId="hwp-page-selection">
+      <SelectionHandles
+        handles={handles}
+        onGrab={startDrag}
+        onDrag={moveDrag}
+        onRelease={finishDrag}
+      />
       {menu && (
-        <div
+        <SelectionMenu
           ref={menuRef}
-          role="toolbar"
-          aria-label={labels.selection}
-          className="mobile-hwp-selection-menu"
-          data-testid="hwp-selection-menu"
-          style={{ left: Math.max(menuInset, Math.min(width - menuInset, menu.x)), top: menu.top }}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          {pageSelectionActions(editable && layout.canEditRange).map((action) => (
-            <button
-              key={action}
-              type="button"
-              data-testid={`hwp-selection-${action}`}
-              onClick={() => void runAction(action)}
-            >
-              {labels[action]}
-            </button>
-          ))}
-        </div>
+          label={labels.selection}
+          x={Math.max(menuInset, Math.min(width - menuInset, menu.x))}
+          y={menu.top}
+          actions={pageSelectionActions(editable && layout.canEditRange).map((action) => ({
+            id: action,
+            label: labels[action],
+            onPress: () => void runAction(action),
+            testId: `hwp-selection-${action}`,
+          }))}
+          testId="hwp-selection-menu"
+        />
       )}
-    </div>
+    </SelectionLayer>
   )
 }

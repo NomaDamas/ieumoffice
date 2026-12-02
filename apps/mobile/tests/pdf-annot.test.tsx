@@ -237,7 +237,13 @@ function cssRule(file: string, selector: string): Record<string, string> {
             ],
           ]
     })
-    return Object.fromEntries(decls)
+    const rules = Object.fromEntries(decls)
+    const layer = /^var\((--m-z-page-\d+)\)$/.exec(rules['z-index'] ?? '')
+    if (layer) {
+      const tokens = readFileSync(resolve(__dirname, '../src/renderer/styles/m-tokens.css'), 'utf8')
+      rules['z-index'] = tokens.match(new RegExp(layer[1] + ': (\\d+);'))![1]
+    }
+    return rules
   }
   throw new Error(`no rule for ${selector} in ${file}`)
 }
@@ -600,7 +606,9 @@ describe('annot feature in the frame', () => {
       color: MARKUP_COLORS.strikeout,
     })
     await settle(() => q(host, 'pdf-annot-color-row') !== null)
-    act(() => q(host, 'pdf-annot-row-color-3')!.click())
+    act(() =>
+      host.querySelector<HTMLButtonElement>('[role="group"] button[aria-label="색 4"]')!.click(),
+    )
     await settle(() => edit.services.getEdits().markups[0]?.color[2] === 1)
     expect(JSON.parse(window.localStorage.getItem(LINE_MARKUP_COLORS_KEY)!).strikeout).toEqual([
       0.169, 0.4, 1,
@@ -696,7 +704,11 @@ describe('annot feature in the frame', () => {
       tap()
       return q(document, 'pdf-annot-sheet-delete') !== null
     })
-    act(() => q(document, 'pdf-annot-sheet-color-1')!.click())
+    act(() =>
+      document
+        .querySelector<HTMLButtonElement>('[role="group"] button[aria-label="색 2"]')!
+        .click(),
+    )
     await settle(() => edit.services.getEdits().markups.length === 1)
     const edits = edit.services.getEdits()
     expect(edits.annotDeletes).toHaveLength(1)

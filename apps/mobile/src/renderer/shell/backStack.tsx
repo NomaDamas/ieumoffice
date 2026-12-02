@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react'
 
 /**
  * One back stack for the whole app (design system 5.11).
@@ -20,7 +20,8 @@ import { createContext, useContext, useEffect, useRef, type ReactNode } from 're
  * pending gets its entry only after the last of them has arrived.
  */
 export interface BackStack {
-  push(onBack: () => void): number
+  /** On top, or right above the topmost of the layers `above` (at the bottom without any). */
+  push(onBack: () => void, above?: readonly number[]): number
   remove(id: number): void
   depth(): number
 }
@@ -63,10 +64,14 @@ export function createBackStack(win: Window): BackStack {
   })
 
   return {
-    push(onBack) {
+    push(onBack, above) {
       seq += 1
       const id = seq
-      layers.push({ id, onBack })
+      const at = above
+        ? layers.reduce((top, layer, i) => (above.includes(layer.id) ? i + 1 : top), 0)
+        : layers.length
+      // Entries are interchangeable: only the order of the layers counts.
+      layers.splice(at, 0, { id, onBack })
       if (ignorePops > 0) unarmed.push(id)
       else arm(id)
       return id
@@ -123,6 +128,38 @@ export function BackStackProvider({ children }: { readonly children: ReactNode }
 export function ActiveBackStackPortal({ children }: { readonly children: ReactNode }) {
   const stackRef = useRef<BackStack>(activeBackStack)
   return <BackStackContext.Provider value={stackRef.current}>{children}</BackStackContext.Provider>
+}
+
+/**
+ * Layers of a screen that stays while another covers it: what opens in it meanwhile goes to its
+ * own layers, under those of the other, which Back closes first.
+ */
+export function CoveredBackLayers({
+  covered,
+  children,
+}: {
+  readonly covered: boolean
+  readonly children: ReactNode
+}) {
+  const stack = useContext(BackStackContext)
+  const coveredRef = useRef(covered)
+  coveredRef.current = covered
+  const own = useMemo<BackStack>(() => {
+    let ids: number[] = []
+    return {
+      push(onBack) {
+        const id = stack.push(onBack, coveredRef.current ? ids : undefined)
+        ids.push(id)
+        return id
+      },
+      remove(id) {
+        ids = ids.filter((other) => other !== id)
+        stack.remove(id)
+      },
+      depth: () => stack.depth(),
+    }
+  }, [stack])
+  return <BackStackContext.Provider value={own}>{children}</BackStackContext.Provider>
 }
 
 /** While `active`, Back (system or [‹]) runs `onBack`; layers opened later close first. */

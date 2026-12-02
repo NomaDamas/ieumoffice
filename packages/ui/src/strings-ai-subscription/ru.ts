@@ -47,6 +47,8 @@ export const ru = {
   connectBody:
     'ИИ работает по вашей существующей подписке Claude, ChatGPT или Google Antigravity. API-ключ не нужен.',
   connectProviderTitle: 'Подключение {provider} сейчас недоступно',
+  connectRequestHeld:
+    'Запрос будет отправлен, как только подключение заработает. Если изменить текст, автоматической отправки не будет.',
   connectKeyBody:
     'Настройка {provider} не завершена. Завершите её в настройках или выберите другой ИИ.',
   errNotConnected:

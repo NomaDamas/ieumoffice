@@ -3,18 +3,10 @@
  * keeps the original cascade. Colors only reference @genoffice/ui/tokens.css variables. */
 
 /* Touch target: small-looking controls still take a --m-hit square press. */
-.mobile-pill-btn,
-.mobile-filter-pill,
-.mobile-toolbar-btn,
-.mobile-banner-close,
 .mobile-ai-send-btn,
 .mobile-toast-action {
   position: relative;
 }
-.mobile-pill-btn::before,
-.mobile-filter-pill::before,
-.mobile-toolbar-btn::before,
-.mobile-banner-close::before,
 .mobile-ai-send-btn::before,
 .mobile-toast-action::before {
   content: '';
@@ -43,6 +35,17 @@
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* waiting still has to look alive: the ring fades instead of turning */
+  .mobile-spinner {
+    animation: mobile-spinner-fade 1.6s ease-in-out infinite alternate !important;
+  }
+}
+
+@keyframes mobile-spinner-fade {
+  to {
+    opacity: 0.35;
   }
 }
 
@@ -74,8 +77,12 @@
   pointer-events: none;
   z-index: var(--m-z-sheet);
 }
+/* no dimmed page behind it, so a ring keeps the edge clear */
 .mobile-sheet-layer-nonmodal .mobile-sheet-surface {
   pointer-events: auto;
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--m-elev-3);
 }
 :root[data-window='medium'] .mobile-sheet-surface,
 :root[data-window='expanded'] .mobile-sheet-surface,

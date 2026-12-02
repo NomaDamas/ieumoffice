@@ -465,6 +465,7 @@ export {
 export {
   AI_SUBSCRIPTION_NOTICE_VERSION,
   aiConnectPromptChoice,
+  aiFailedCheckProviders,
   aiHeldRequestStep,
   aiHoldReason,
   aiSendGate,
@@ -473,6 +474,7 @@ export {
   changeStoredAiSettings,
   withAiContinueProvider,
   withAiSubscriptionNoticeSeen,
+  type AiConnectPromptChoice,
   type AiHeldReason,
   type AiHeldRequestStep,
   type AiSendGate,

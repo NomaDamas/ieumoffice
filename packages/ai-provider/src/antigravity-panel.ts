@@ -50,6 +50,7 @@ import {
   isAcpAuthRequiredError,
   parseAntigravityModels,
   parseAntigravityTier,
+  writeAntigravityMcpConfig,
   type AcpClient,
 } from './antigravity-acp'
 import { antigravitySessionSettings } from './agent-session/antigravity'
@@ -537,6 +538,18 @@ async function createPanelSession(
 
     if (tools.length > 0) {
       mcp = await startPanelMcpServer(tools)
+      await writeAntigravityMcpConfig(
+        geminiDir,
+        [
+          {
+            name: PANEL_MCP_SERVER_NAME,
+            url: mcp.url,
+            token: mcp.token,
+            tools: tools.map((tool) => tool.name),
+          },
+        ],
+        PANEL_TURN_TIMEOUT_MS,
+      )
     }
 
     const args = antigravityAcpLaunchArgs({
@@ -630,24 +643,14 @@ async function createPanelSession(
       PANEL_REQUEST_TIMEOUT_MS,
     )
 
-    const mcpServers = mcp
-      ? [
-          {
-            type: 'http' as const,
-            name: PANEL_MCP_SERVER_NAME,
-            url: mcp.url,
-            headers: [{ name: 'Authorization', value: `Bearer ${mcp.token}` }],
-          },
-        ]
-      : []
-
     let sessionRes: unknown
     try {
       sessionRes = await client.request(
         'session/new',
         {
           cwd: workDir,
-          mcpServers,
+          // the panel server is in the session's own mcp_config.json (see antigravityMcpConfig)
+          mcpServers: [],
           _meta: {
             antigravity: {
               systemPrompt: { append: buildPanelSystemAppend(system, tools) },

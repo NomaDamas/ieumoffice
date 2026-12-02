@@ -10,6 +10,7 @@
  * Keeping the screen on while a tool runs is wired via T6's
  * `useKeepScreenOn(host.client, phase === 'running')`.
  */
+import { Button, EmptyState, IconButton, StickyActions, iconPx } from '../../ds'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   checkOptions,
@@ -23,6 +24,7 @@ import {
   sharePdfToolResult,
 } from '@genoffice/mobile-bridge/pdf-tools'
 import { isMobileCommandError, type MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import { pdfToolsIcons } from '../../components/icons/pdfTools'
 import { IconBack } from '../../components/MobileIcons'
 import type { HomeHost } from '../../home/homeHost'
 import { useKeepScreenOn } from '../../home/keepScreenOn'
@@ -59,6 +61,8 @@ type HostWithCopy = HomeHost & {
     bytesBase64: string
   }): Promise<boolean | void>
 }
+
+const BlankIcon = pdfToolsIcons.blankPages
 
 type Phase = 'files' | 'options' | 'running' | 'review' | 'result'
 
@@ -512,9 +516,13 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     body = (
       <div className="pdf-tools-review" data-testid="pdf-tools-review">
         {blank.candidates.length === 0 ? (
-          <p className="pdf-tools-notice" role="status">
-            {t('pdfToolsBlankNone')}
-          </p>
+          <div role="status">
+            <EmptyState
+              plain
+              icon={<BlankIcon size={iconPx('xl')} />}
+              title={t('pdfToolsBlankNone')}
+            />
+          </div>
         ) : (
           <>
             <p className="mobile-muted">
@@ -534,16 +542,15 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
           </>
         )}
         {notice && <ProblemNote role="alert">{t(notice)}</ProblemNote>}
-        <div className="pdf-tools-step-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
+        <StickyActions>
+          <Button
+            variant="primary"
             disabled={chosen.size === 0 || allChosen}
             onClick={removeChosen}
           >
             {t('pdfToolsRemoveChosenPages')}
-          </button>
-        </div>
+          </Button>
+        </StickyActions>
       </div>
     )
   } else {
@@ -569,15 +576,11 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   return (
     <div className="pdf-tools-flow" data-testid="pdf-tools-flow">
       <header className="mobile-appbar">
-        <button
-          type="button"
-          className="mobile-icon-btn"
+        <IconButton
           onClick={onAppBarBack}
-          aria-label={t('back')}
-          title={t('back')}
-        >
-          <IconBack size={22} />
-        </button>
+          label={t('back')}
+          icon={<IconBack size={iconPx('m')} />}
+        />
         <h1 ref={titleRef} className="mobile-appbar-title" tabIndex={-1}>
           {title}
         </h1>

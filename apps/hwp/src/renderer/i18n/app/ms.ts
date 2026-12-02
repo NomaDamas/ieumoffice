@@ -333,4 +333,21 @@ export const ms = {
     'Aksara dikira termasuk ruang. Tanpa ruang: seluruh dokumen {totalNoSpace}. Seperti dalam Maklumat Dokumen, pengepala, pengaki, nota kaki dan nota akhir tidak dikira.',
   charCountHintSelected:
     'Dengan ruang: dipilih {selected} / seluruh dokumen {total}. Tanpa ruang: dipilih {selectedNoSpace} / seluruh dokumen {totalNoSpace}. Seperti dalam Maklumat Dokumen, pengepala, pengaki, nota kaki dan nota akhir tidak dikira.',
+  checkRuleSetLabel: 'Set peraturan',
+  checkPageFitTitle: 'Pelarasan halaman',
+  checkPageFitMinimal: 'Minimum',
+  checkPageFitReadable: 'Mudah dibaca',
+  checkPageFitGongmun: 'Rasmi padat',
+  checkPageFitRun: 'Kemaskan halaman',
+  checkPageFitDone: '{applied} pelarasan ({before} → {after} hlm.)',
+  checkPageFitNoChange: 'Tiada pelarasan diperlukan.',
+  checkFormGuard: 'Semak pemegang tempat',
+  checkFormGuardOk: 'Tiada pemegang tempat berbaki.',
+  checkFormGuardHits: '{count} pemegang tempat berbaki',
+  aiPrivacyOff: 'Samaran privasi: Mati',
+  aiPrivacyStandard: 'Samaran privasi: Standard',
+  aiPrivacyStrict: 'Samaran privasi: Ketat',
+  aiPrivacyTip:
+    'Menggantikan data peribadi yang dikesan secara setempat dengan tag samaran sebelum dihantar ke AI dan memulihkannya semasa menulis (berasaskan peraturan).',
+  aiPrivacyCount: 'Dilindungi: {count}',
 } satisfies Record<keyof typeof zh, string>

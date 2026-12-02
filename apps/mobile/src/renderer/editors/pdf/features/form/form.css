@@ -5,13 +5,13 @@
 .m-pdf-form-layer {
   --m-pdf-form-border: rgb(60 120 216 / 55%);
   --m-pdf-form-bg: rgb(235 243 255 / 55%);
+  --m-pdf-form-selected: rgb(56 108 255 / 90%);
   --m-pdf-form-ink: #222;
   --m-pdf-form-error: #d13438;
-  --m-pdf-form-selected: rgb(56 108 255 / 90%);
 
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--m-z-page-2);
   pointer-events: none;
 }
 
@@ -89,7 +89,7 @@
   border-radius: 50%;
 }
 
-.m-pdf-form-radio[aria-checked='true'] > span {
+.m-pdf-form-radio > span {
   width: 50%;
   height: 50%;
   border-radius: 50%;
@@ -112,6 +112,8 @@
 }
 
 .m-pdf-form-mark {
+  --m-selected-ring: var(--m-pdf-form-selected);
+
   border: 1px solid transparent;
   background: transparent;
   touch-action: manipulation;
@@ -125,7 +127,7 @@
 }
 
 .m-pdf-form-mark.is-selected {
-  border: 1px dashed var(--m-pdf-form-selected);
+  border: 1px dashed var(--m-selected-ring);
   touch-action: none;
 }
 
@@ -151,7 +153,7 @@
   border-radius: var(--m-radius-full);
   color: var(--text-primary);
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--m-elev-2);
 }
 
 .m-pdf-form-bar-text {
@@ -161,14 +163,4 @@
 .m-pdf-form-text-input {
   /* 16px or more: the webview does not zoom the page when the field takes focus */
   font-size: var(--m-text-body);
-}
-
-.m-pdf-form-choices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-space-2);
-}
-
-.m-pdf-form-option {
-  text-align: start;
 }

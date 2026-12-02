@@ -1,3 +1,4 @@
+import { SwitchRow } from '../ds'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AI_MEDIA_PROVIDERS } from '@genoffice/ai-provider/browser'
 import type {
@@ -147,37 +148,25 @@ export function AiToolsCard({ keysVersion }: AiToolsCardProps) {
     <div className="mobile-card" data-testid="ai-tools-card">
       <h3 className="mobile-card-subtitle">{t('aiToolsTitle')}</h3>
 
-      <label className="ai-set-switch-row">
-        <span className="ai-set-switch-text">
-          <span className="mobile-set-label">{t('aiToolsInternet')}</span>
-          <span className="ai-set-hint">{t('aiToolsInternetHint')}</span>
-        </span>
-        <input
-          type="checkbox"
-          className="mobile-switch"
-          checked={settings?.internetTools === true}
-          disabled={busy || settings === null}
-          onChange={(e) => void save({ internetTools: e.target.checked })}
-          data-testid="ai-tools-internet-toggle"
-        />
-      </label>
+      <SwitchRow
+        title={t('aiToolsInternet')}
+        hint={t('aiToolsInternetHint')}
+        checked={settings?.internetTools === true}
+        disabled={busy || settings === null}
+        onChange={(checked) => void save({ internetTools: checked })}
+        testId="ai-tools-internet-toggle"
+      />
 
       {MOBILE_IMAGE_GENERATION_RELEASED && (
         <>
-          <label className="ai-set-switch-row">
-            <span className="ai-set-switch-text">
-              <span className="mobile-set-label">{t('aiToolsImage')}</span>
-              <span className="ai-set-hint">{t('aiToolsImageHint')}</span>
-            </span>
-            <input
-              type="checkbox"
-              className="mobile-switch"
-              checked={imageOn}
-              disabled={busy || settings === null || (!imageOn && provider === null)}
-              onChange={(e) => void toggleImage(e.target.checked)}
-              data-testid="ai-tools-image-toggle"
-            />
-          </label>
+          <SwitchRow
+            title={t('aiToolsImage')}
+            hint={t('aiToolsImageHint')}
+            checked={imageOn}
+            disabled={busy || settings === null || (!imageOn && provider === null)}
+            onChange={(checked) => void toggleImage(checked)}
+            testId="ai-tools-image-toggle"
+          />
           {unavailable && (
             <p className="ai-set-hint" data-testid="ai-tools-image-unavailable">
               {t('aiToolsImageNoProvider')}

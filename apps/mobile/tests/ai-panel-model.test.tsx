@@ -94,6 +94,8 @@ describe('the model chip and sheet', () => {
     const rust = makeFakeAiRust({ snapshot: freeOpenRouter() })
     await mountAi(rust)
     await click(byTestId('ai-model-chip'))
+    expect(rust.commands.filter((c) => c.command === 'mobile_set_ai_settings')).toHaveLength(0)
+    expect(byTestId('ai-model-option')?.classList.contains('home-frame-chip')).toBe(false)
     const other = options().find((m) => m !== FREE_MODEL)!
     await click(document.querySelector(`[data-testid="ai-model-option"][data-model="${other}"]`))
     await settle()
@@ -133,6 +135,7 @@ describe('the model chip and sheet', () => {
     })
     await mountAi(rust)
     expect(byTestId('ai-connect-prompt')).not.toBeNull()
+    expect(byTestId('mobile-ai-panel')?.querySelector('.mobile-ai-empty')).toBeNull()
     expect(byTestId('ai-model-chip')).toBeNull()
   })
 })

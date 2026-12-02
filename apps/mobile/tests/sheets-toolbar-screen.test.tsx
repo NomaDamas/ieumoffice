@@ -270,6 +270,80 @@ describe('the sheets edit toolbar on screen', () => {
     phone.uninstall()
   }, 180_000)
 
+  it('keeps the focus where it is, and the arrow keys of a list change no cell', async () => {
+    const phone = boot()
+    seed(phone.sheet)
+    phone.workbook.setActiveRange(phone.sheet.getRange('B1'))
+    const el = render({
+      host: fakeHost(),
+      grid: gridOf(phone),
+      mode: 'edit',
+      aiEnabled: false,
+      onGridPress() {},
+    })
+    act(() => {
+      el.querySelector<HTMLElement>('[data-testid="sheets-toolbar-format"]')!.click()
+    })
+    const bold = await waitFor(() =>
+      el.querySelector<HTMLButtonElement>('[data-testid="sheets-tb-bold"]'),
+    )
+    const panel = bold.closest('.m-sheets-tb-panel')!
+    const pressed = (target: Element) =>
+      target.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }))
+    for (const button of panel.querySelectorAll('button')) expect(pressed(button)).toBe(false)
+    expect(pressed(panel)).toBe(true)
+
+    const openList = async () => {
+      act(() => {
+        el.querySelector<HTMLElement>('[data-testid="sheets-tb-picker-fontSize"]')!.click()
+      })
+      return waitFor(() => el.querySelector<HTMLElement>('[data-testid="sheets-tb-list-fontSize"]'))
+    }
+    const size = (value: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+        (button) => button.textContent === value,
+      )!
+    const arrow = () =>
+      act(() => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        )
+      })
+    const cellSize = () => phone.sheet.getRange('B1').getCellStyleData()?.fs
+    const before = cellSize()
+    const edits = phone.state.editJournal.cells.size
+
+    // Looking through the sizes and going back leaves the cell alone.
+    let list = await openList()
+    size('11').focus()
+    arrow()
+    arrow()
+    expect(document.activeElement).toBe(size('14'))
+    expect(size('11').getAttribute('aria-checked')).toBe('true')
+    phone.executed.length = 0
+    await settle()
+    expect(phone.executed).toEqual([])
+    expect(cellSize()).toBe(before)
+    expect(phone.state.editJournal.cells.size).toBe(edits)
+    act(() => list.querySelector<HTMLButtonElement>('.m-sheets-tb-back button')!.click())
+    expect(list.isConnected).toBe(false)
+    expect(cellSize()).toBe(before)
+
+    // Choosing applies once: one undo takes it back.
+    list = await openList()
+    size('11').focus()
+    arrow()
+    arrow()
+    act(() => size('14').click())
+    await settle()
+    expect(cellSize()).toBe(14)
+    expect(list.isConnected).toBe(false)
+    await act(async () => void (await phone.runtime.univerAPI.undo()))
+    await settle()
+    expect(cellSize()).toBe(before)
+    phone.uninstall()
+  }, 180_000)
+
   it('offers no edit command for charts, pivots or conditional formatting in any sheet', async () => {
     const phone = boot()
     const el = render({

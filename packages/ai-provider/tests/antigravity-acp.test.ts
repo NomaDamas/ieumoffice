@@ -5,13 +5,17 @@
  * Every process test spawns Node itself with a tiny fake ACP stdio script so
  * no test ever launches the real `agy` CLI or consumes user quota.
  */
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   antigravityAcpLaunchArgs,
+  attachAcpClient,
   clearAntigravityModelCache,
   isAcpAuthRequiredError,
   listAntigravitySubscriptionModels,
@@ -387,6 +391,23 @@ describe('routing boundary (Phase 2 ToS policy)', () => {
     const chatRes = await chatForProvider('antigravity', config, 'hi', 'hi')
     expect(chatRes.ok).toBe(false)
     if (!chatRes.ok) expect(chatRes.error).toMatch(/ACP/i)
+  })
+})
+
+describe('attachAcpClient', () => {
+  it('takes a broken pipe to the program as the end of the program, not as a crash', async () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      stderr: new PassThrough(),
+      exitCode: null,
+    })
+    const client = attachAcpClient(child as unknown as ChildProcessWithoutNullStreams)
+    const request = client.request('initialize', {})
+    // an 'error' event nobody listens to is thrown
+    expect(() => child.stdin.emit('error', new Error('write EPIPE'))).not.toThrow()
+    child.emit('close', 1, null)
+    await expect(request).rejects.toThrow('exited with code 1')
   })
 })
 
