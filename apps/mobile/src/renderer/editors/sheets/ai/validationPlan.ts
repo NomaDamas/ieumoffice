@@ -10,12 +10,21 @@
  * `stillHolds` tells, at the moment the plan lands, whether the rules it was judged by are still the same.
  */
 import { CellValueType, DataValidationErrorStyle, UniverInstanceType } from '@univerjs/core'
-import { IUniverInstanceService, type IDataValidationRule, type Workbook } from '@univerjs/core'
+import {
+  IUniverInstanceService,
+  type ICellData,
+  type IDataValidationRule,
+  type Workbook,
+} from '@univerjs/core'
 import { DataValidatorRegistryService } from '@univerjs/data-validation'
 import { columnLabel, parseAddress, parseRange } from '@genoffice/xlsx-gateway/domain/cell-address'
 import type { ChangePlan } from '@genoffice/xlsx-gateway/domain/workbook.types'
 import { SheetDataValidationModel } from '@univerjs/sheets-data-validation'
-import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
+import { excelAcceptsEntry } from '../../../../../../sheets/src/renderer/data-validation-defaults'
+import type {
+  LazyWorkbookState,
+  UniverRuntime,
+} from '../../../../../../sheets/src/renderer/univer-state'
 
 export interface PlanValidation {
   /** For the model, when a value is refused; null when none is. */
@@ -54,6 +63,13 @@ function tableHeaders(
   return written
 }
 
+/** The cell a plan's value makes, as the entry check reads one. */
+function planCell(value: Written['value']): ICellData | null {
+  if (value === null || value === '') return null
+  if (typeof value === 'boolean') return { v: value ? 1 : 0, t: CellValueType.BOOLEAN }
+  return { v: value, t: typeof value === 'number' ? CellValueType.NUMBER : CellValueType.STRING }
+}
+
 /** Marks the questions asked for a plan (Univer asks the same validators for its own drawing). */
 export const ASKED_FOR_PLAN = 'askedForPlan'
 
@@ -62,6 +78,7 @@ const NO_RULES: PlanValidation = { refusal: null, stillHolds: () => true }
 export async function validatePlan(
   plan: Pick<ChangePlan, 'cellChanges' | 'structuralChanges'>,
   runtime: UniverRuntime,
+  state: LazyWorkbookState | null = null,
 ): Promise<PlanValidation> {
   const injector = runtime.univer.__getInjector()
   // without the validation plugins (tests of other things) there are no rules
@@ -97,6 +114,8 @@ export async function validatePlan(
     const worksheet = unit.getSheetBySheetId(write.sheetId)
     if (!rule || !validator || !worksheet) continue
     const { sheetId, row, column, value } = write
+    // what Excel takes and Univer's validators would not, as for typing
+    if (excelAcceptsEntry(rule, planCell(value), { workbook: unit, sheetId, state })) continue
     const valid = await validator
       .validator(
         {
