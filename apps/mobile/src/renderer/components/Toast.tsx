@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { iconPx } from '../ds/sizes'
 import { IconCheck } from './MobileIcons'
 
 export interface ToastAction {
@@ -75,7 +76,7 @@ export function ToastHost({ toast, onDismiss }: ToastHostProps) {
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      {!isError && <IconCheck size={15} />}
+      {!isError && <IconCheck size={iconPx('s')} />}
       <span className="mobile-toast-text">{toast.message}</span>
       {toast.action && (
         <button

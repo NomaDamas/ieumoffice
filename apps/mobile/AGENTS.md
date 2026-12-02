@@ -38,11 +38,44 @@
 - **Android 상태 표시줄 안전 영역**: `IeumFilePlugin.kt`가 WebView를 상태 표시줄 뒤까지 그리게 하고 그 높이를 `--m-safe-top`으로 주입한다. 홈·설정·편집 화면이 각각 상단 바 색을 뒤까지 이어 쓰며, 제목과 단추 위치는 공용 안전 영역 토큰을 따른다.
 - **앱 화면 글꼴**: `assets/fonts/ui-font.css`가 OFL-1.1 Pretendard Regular·Bold를 등록한다. `mobile-tokens.css`의 `--m-font-ui`가 앱 화면에서 쓰고, 이 글꼴이 덮지 못하는 문자는 기기 글꼴로 표시한다. 문서 본문은 읽기·편집기에서 글꼴을 정한다.
 
+## 글을 잃지 않는 규칙 (2판 바탕, 결정 0193의 8~12번)
+
+증상과 까닭은 `docs/engineering-notes.md`의 "모바일 편집기의 글 잃음"에 있다.
+
+- **잃은 한글 문서는 되돌아오지 않는다.** 쪽 편집기의 틀이 새로 로드되면 `hwpKind.tsx`의 `lost`가 서고 다시 내려가지 않는다. 그 뒤로 저장·다른 이름으로 저장·공유·PDF·복구 사본·보기 바꾸기·편집을 막는다. 이미 시작한 파일 쓰기는 끝까지 간다. 저절로 다시 열지 않고 사람이 [다시 열기]를 누른다(`EditorHost.reopen` → `App.tsx`의 `reopenLostRef`). 바뀐 것이 있고 복구 사본이 있거나, 이름 없는 문서이면 홈으로 가고, 사본을 지우지 않으며 저장할지 묻지 않는다. 다시 연 문서는 닫을 때 돌아갈 곳(설정 탭)도 이어받는다. 읽기 화면 아래 숨은 쪽 편집기만 사라졌고 읽기 화면이 모두 갖고 있으면 잃은 것이 아니다(`dropHiddenStudio`).
+- **쪽 편집기에는 `askEditor`로 묻는다**(`HwpMobileEditor.tsx`). 문서가 들어간 뒤에 묻고, 틀이 바뀌었으면 답을 버린다. 플러그인은 `callPlugin`, 저장 직전은 `beginSave`, 떠나기 전의 바뀜 확인은 `settleDirty`다. 바이트나 문서 내용을 `editorRef.current`에 바로 묻지 않는다. 답이 없으면 바뀐 것으로 본다.
+- **바뀐 수는 `beginSave`부터 센다.** 저장이 끝났을 때 그 뒤의 변경이 있으면 문서는 저장 안 됨으로 남는다. 저장이 실패하면 전에 있던 변경도 저장 안 됨으로 남는다. 저장 성공을 이유로 `markDirty(false)`를 무조건 부르지 않는다(마크다운·HTML은 쓴 글과 지금 글을 비교한다).
+- **입력 문(`editors/inputGate.ts`)은 닫은 쪽이 자기 것만 연다.** `close()`가 준 `ClosedInput`의 `release()`나 `releaseOnLoad()`를 모든 나가는 길에서 부른다. 모두 놓았을 때 열린다. 조합이 끝나지 않으면 `close()`는 `null`이고, 그때는 하려던 일을 하지 않는다. 모두를 여는 `openInput()`은 문서를 닫을 때만 부른다(틀을 잃거나 새로 만들 때는 편집기가 스스로 연다).
+- **문서 전체를 바꾸는 일(쪽 번호 등)은 `changeWholeDocument`로 한다.** 바이트를 꺼내기 전부터 다시 로드할 때까지 흐름 화면과 쪽 편집기의 입력을 닫고, 그 사이 문서가 바뀌었으면 하지 않는다. 보기 바꾸기는 `leaveView`가 같은 방식으로 한다. 늦게 온 바이트는 부탁한 때와 변경 수·편집 시작·보기가 같을 때만 쓴다.
+- **편집 화면은 설정 아래에 그대로 있다**(위의 `EditorLayer`). 창 전체의 키를 듣는 읽기 화면(EPUB, PPT, 슬라이드 쇼)은 `useEditorKeys`가 참일 때만 키를 받는다. 새 창 단위 키 청취자도 같다.
+- **복구 사본은 순서를 지키는 길로만 쓴다.** 앱이 쓰는 client는 `recoveryOrder.ts`의 `orderRecovery`를 거친 것이고, 앱이 부르는 사본은 `copy`로 만든다. 원래 client나 transport로 `mobile_recovery_write`·`mobile_recovery_discard`를 부르지 않는다. 새 저장 명령이나 새 사본 명령을 더하면 그 파일의 `SAVES`·`SAVES_AS`·`WRITES`에 넣는다. 다른 이름으로 저장 명령이면 `documentClient.ts`의 `SAVE_AS`에도 넣는다.
+- **문서 하나의 말은 그 문서가 열려 있을 때만 듣는다.** `EditorHost`의 `markDirty`·`updateSession`·`setNotice`·`contentChanged`는 연 차례(`openSeqRef`)가 같을 때만 적용된다. 기다린 뒤에 문서를 닫거나 바꾸는 코드는 여전히 그 문서인지 다시 본다(`closeActive(stillOpen)`). 떠날 때는 다른 이름으로 저장을 `SAVE_AS_WAIT_MS`(10초)까지 기다린다(`settleWrites`).
+- **엑셀은 저장하는 동안 편집을 거절한다**(`editors/sheets/grid/editHold.ts`). 저장은 `grid.edits.hold()`로 시작하고, 입력 중인 칸이 확정되지 않으면 `null`이라 저장하지 않는다. 여러 걸음의 편집(AI 도구)은 `edits.run()`으로 한다. 저장 중에는 편집 기록이 듣는 변경, 확대, 틀 고정, 모든 되돌리기를 취소하고 알린다(`viewModeGuard.ts`).
+- 시험: `hwp-frame-lost`·`hwp-lost-app`·`hwp-dirty-after-save`·`hwp-leave-app`·`hwp-settings-app`·`editor-cover-keys`·`input-gate`·`recovery-order`·`document-client`·`text-save-while-typing`·`sheets-commit-cell`·`sheets-save-held`·`sheets-close-after-save`.
+
 ## 테스트와 빌드
 
 - TS 타입·단위·통합: `npm run typecheck -w @genoffice/mobile`, `npm run test -w @genoffice/mobile`
 - Rust 백엔드: `cargo test --manifest-path apps/mobile/src-tauri/Cargo.toml`, `cargo check --manifest-path apps/mobile/src-tauri/Cargo.toml`
 - 웹 번들(한글 스튜디오 포함): `npm run studio -w @genoffice/hwp && npm run build -w @genoffice/mobile`
+
+## 디자인 시스템 부품 (`src/renderer/ds/`)
+
+**새 편집기와 새 화면은 처음부터 `ds/` 부품을 쓴다.** 부품 목록과 쓰는 규칙은 `docs/plans/mobile-v1/DSN.md`, 떠 있는 줄의 규칙은 `docs/plans/mobile-design-system.md` 5.15, 결정 0193.
+
+- 단추·칩·선택지·견본·스위치·목록·더보기·빈 상태·아래 고정 줄·알림 띠·진행·편집 막대·선택 손잡이와 메뉴·값 조절·쪽 격자가 모두 `ds/index.ts`에 있다. 부품은 글을 갖지 않으므로 문구는 부르는 쪽 묶음에서 넘긴다. 빠진 부품은 편집기 폴더에 따로 만들지 않고 `ds/`에 더한다. `ds/`는 편집기 폴더·엔진·PC 파일을 가져오지 않는다.
+- **`tests/ds-guard.test.ts`에 허용·고정 목록이 없다.** 선 아이콘 숫자 크기, 직접 `z-index`·그림자, 고른 상태의 직접 색은 새 파일에서도 바로 실패한다. `tests/ds-guard/`에는 비교 도구 `lib/pins.ts`만 있고, 목록 파일(`ds-guard/<묶음>.ts`)을 다시 만들지 않는다.
+- **떠 있는 줄**: 공통 틀(`shell/EditorShell.tsx`)이 문서 영역을 `FloatingVisibilityProvider`·`FloatingRow`로 감싸고 보기 도구(`viewTools`)와 AI 원형을 그린다. 편집기는 `PageIndicator`만 그린다. 자리를 계산하거나 `position: fixed`로 아래에 단추를 따로 띄우지 않는다. 840px을 기준으로 한쪽에만 두는 도구와 [⋯] 줄은 `only: 'wide' | 'narrow'`, 휴대폰의 짧은 글은 `shortLabel`(낭독 이름은 `label`), 잠깐 없는 도구는 `visible: false`(자리는 잰다)로 적는다.
+- **숨김 알리기**: 스크롤하는 보기 화면은 `useFloatingSurface`(셸을 스스로 그리면 `<FloatingSurface>`), 틀(iframe) 문서는 `useFloatingReporter().attach(문서, …)`를 쓴다. 코드로 스크롤하기 바로 전에 `programScroll()`, 두 손가락 확대는 `zooming()`, 선택을 스스로 다루면 `selection: 'reported'`와 `selecting()`을 쓴다. 자기 동작이 있는 곳은 `data-own-tap`이나 `isBlank`로 알린다. 대화 상자가 아닌 찾기 막대는 `<FloatingFreeze active />`를 둔다. 판정은 `ds/floatingVisibility.ts` 한 곳이고 숫자는 `FLOATING_TUNING`이다.
+- **문서 끝 여백**: CSS `var(--ds-floating-reserved, 0px)`, 틀 문서는 `useFloatingRow().reservedPx`. 화면에만 두고 저장·내보내기·인쇄·쪽 수에 넣지 않는다. 자기 여백을 두는 편집기는 `progress`에서 그 여백을 뺀다(EPUB `scrollAxis.ts`).
+- **낭독·외부 키보드**(`shell/useInputAccess.ts`, 다리 `@genoffice/mobile-bridge/input-access`, Rust `commands/input_access.rs`의 `mobile_input_access`, 네이티브 `InputAccessMonitor`): 읽기만 하고 권한이 없으며 저장하거나 밖으로 보내지 않는다. 모르면 `null`이다. 바뀜은 창 이벤트 `ieum:input-access`로 알린다. 켜져 있으면 떠 있는 줄을 숨기지 않는다.
+- **고르면 문서가 바로 바뀌는 `ChoiceGroup`은 `activation="manual"`**로 둔다(화살표 키가 움직일 때마다 문서를 바꾸지 않게).
+- **한글 쪽 화면의 보기 모드**는 누르기·끌기·키를 쪽 편집기에 넘기지 않는다(`HwpMobileEditor.tsx`의 `attachStudioReadOnlyGuard`). 링크만 떼는 순간에 넘긴다. 새 보기 기능을 넣을 때 이 막기를 풀지 않는다.
+- 시험: `tests/ds-*.test.ts(x)`, `floating-shell`·`floating-editors`·`sheets-floating`·`web-html-floating`·`input-access`.
+
+## 2판 갈래 자리
+
+2판 바탕은 main에 들어 있다(결정 0193, 2026-12-02). 2판 갈래는 가지에서 만들어 주인 확인 뒤 main에 넣는다. 마인드맵(V1)과 스캔(V2)의 빈 자리가 있고 나머지 갈래는 아래 1판 자리를 쓴다. 자리 표, 순서, 쓰는 법은 `docs/plans/mobile-v2/README.md`다. 표시 주석은 `V1 mindmap`·`V2 scan`이고, 쓰는 법은 1판 자리와 같다. 자리가 있어도 새 형식은 등록되지 않았다(`.xmind`는 열리지 않는다). 2판 시험 앱은 `IEUM_ANDROID_V2_TEST=1`로 만든다(`docs/mobile-android-signing.md`).
 
 ## 1판 트랙 자리
 
@@ -93,7 +126,7 @@ PDF 보기·주석·그리기·서명·양식·글자 넣기와 고치기·쪽 �
 - **구조**: 종류 `editors/pdf/kind.ts`(가벼움, 화면은 `open()` 안 동적 import) → 보기 `view/`(PDF.js, 이어 넘기기, 보이는 쪽 ±1만 그림, 찾기·목차·링크, 암호 시트) → 편집 틀 `edit/`(PC `edit-ops` 연산과 되돌리기, `SavePdfRequest` 만들기, 저장·다른 이름으로 저장(주석 그대로·굽기·빼기)·공유·복구 사본) → 기능 `features/<annot|draw|sign|form|text|pages|link>/`(각자 `PdfFeature` 하나, 쓰기는 `services.dispatch`만) → AI `ai/`(PC `pdf-skill.ts`의 `surface: 'mobile'`). 편집 막대는 [펜][형광펜][글상자][서명]·[AI]이고, 쪽 정리·링크 넣기·체크 표시는 [⋯]에 있다.
 - **지킬 것**: 고친 것이 없으면 쓰지 않는다(원본 바이트 그대로). 주석 굽기·빼기는 다른 이름으로 저장에서만, 암호 문서의 사본은 늘 그대로 두기. 암호 문서는 복구 사본을 쓰지 않는다. 읽기 전용(권한·손상·쓸 수 없는 파일)은 `editable: false`, `encrypted`는 권한 때문에 읽기 전용인 암호 PDF에만. 다른 PDF에서 쪽 가져오기는 확인을 받고 먼저 저장한 뒤 파일에 바로 쓴다. 파일 고르기는 웹뷰 파일 입력이다(`pickOpenFile`을 쓰면 열린 세션이 바뀐다). 열린 글상자는 저장·공유 전에 확정한다(`services.registerDraft`). 펜을 한 번 쓰면 펜은 그리고 손가락은 화면을 옮긴다(`features/draw/penInput.ts`, 기기에 기억, 스위치로 손가락도 그림). AI 도구는 15개만 내놓고 `apply_ops`는 정한 13개 연산만 받는다.
 
-- **PDF 길게 누르기와 폭 맞춤**: `view/PdfTextSelection.tsx`와 `view/textSelectionModel.ts`가 보기·편집 모드의 텍스트 런 선택과 손잡이, 문맥 메뉴를 맡는다. 이미지 전용 쪽에는 선택할 텍스트 런이 없고, 펜·서명 입력은 각 도구가 처리한다. 메뉴의 편집·지우기는 기존 텍스트 편집 초안으로 이어진다. 손잡이는 같은 쪽에서 범위를 바꾼다. 문서 전체 글은 [모두 선택] 뒤 [복사]로 가져올 수 있다. 한글과 PDF 쪽 보기의 [폭 맞춤]은 글자가 보이는 단추이며 확대 뒤 문서를 화면 폭에 맞춘다. PDF 선택은 `tests/pdf-text-selection.test.tsx`에서 확인한다.
+- **PDF 길게 누르기와 폭 맞춤**: `view/PdfTextSelection.tsx`와 `view/textSelectionModel.ts`가 보기·편집 모드의 텍스트 런 선택과 손잡이, 문맥 메뉴를 맡는다. 이미지 전용 쪽에는 선택할 텍스트 런이 없고, 펜·서명 입력은 각 도구가 처리한다. 메뉴의 편집·지우기는 기존 텍스트 편집 초안으로 이어진다. 손잡이는 같은 쪽에서 범위를 바꾼다. 문서 전체 글은 [모두 선택] 뒤 [복사]로 가져올 수 있다. 한글·워드 쪽 화면과 PDF의 [폭 맞춤]은 글자가 보이는 단추이며, 840px 미만에서는 배율이 화면 폭과 어긋났을 때만 보인다. PDF 선택은 `tests/pdf-text-selection.test.tsx`에서 확인한다.
 
 ### T3 PDF 도구 (1판)
 

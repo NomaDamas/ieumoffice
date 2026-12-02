@@ -16,7 +16,7 @@
 .home-folders-row-line {
   display: flex;
   align-items: center;
-  padding-right: var(--m-space-1);
+  padding-inline-end: var(--m-space-1);
 }
 
 .home-folders-row-open,
@@ -27,14 +27,6 @@
 
 .home-folders-row-static {
   cursor: default;
-}
-
-.home-folders-empty-title {
-  margin: 0;
-  font-size: var(--m-text-title-m);
-  font-weight: 600;
-  color: var(--text-primary);
-  text-align: center;
 }
 
 .home-folders-actions {

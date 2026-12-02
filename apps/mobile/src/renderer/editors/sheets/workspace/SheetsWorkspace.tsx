@@ -5,6 +5,7 @@
  * Later tasks change their area's slot file, not this one.
  */
 import { Suspense, lazy, useCallback, type ComponentType } from 'react'
+import { DocSkeleton } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import { EditorShell } from '../../../shell/EditorShell'
 import type { EditorHost, EditorWorkspaceProps } from '../../editorKind'
@@ -41,13 +42,7 @@ export function createSheetsWorkspace(
         viewTools={items.viewTools}
         onFitToWidth={() => grid.handle?.resetZoom()}
       >
-        <Suspense
-          fallback={
-            <div className="m-sheets-loading" role="status">
-              {t('sheetsLoading')}
-            </div>
-          }
-        >
+        <Suspense fallback={<DocSkeleton label={t('sheetsLoading')} active />}>
           <SheetsGridView
             opened={opened}
             host={host}

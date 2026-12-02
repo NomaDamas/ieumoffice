@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const pt = {
+  homeSetGeneralTitle: 'Geral',
   homeSetEditorsTitle: 'Editores',
   homeSetEditorsHint:
     'Os editores desligados saem da lista de novos documentos. Desligar todos equivale a deixar todos ligados.',

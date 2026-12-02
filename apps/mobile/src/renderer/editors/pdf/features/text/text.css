@@ -4,6 +4,8 @@
 .m-pdf-text-layer {
   /* document content: default ink of a run whose own color is unknown */
   --m-pdf-text-ink: #000;
+  /* edge of the box being typed in: on paper, so it does not follow the theme */
+  --m-pdf-text-edge: #232425;
 
   position: absolute;
   inset: 0;
@@ -13,7 +15,7 @@
 .m-pdf-text-catcher {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--m-z-page-2);
   pointer-events: auto;
   /* one finger still scrolls the page; a pan cancels the tap */
   touch-action: pan-x pan-y;
@@ -22,14 +24,14 @@
 
 .m-pdf-text-cover {
   position: absolute;
-  z-index: 3;
+  z-index: var(--m-z-page-3);
   background: var(--m-pdf-paper);
   pointer-events: none;
 }
 
 .m-pdf-text-edit-preview {
   position: absolute;
-  z-index: 3;
+  z-index: var(--m-z-page-3);
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -41,7 +43,7 @@
 
 .m-pdf-text-insert-preview {
   position: absolute;
-  z-index: 4;
+  z-index: var(--m-z-page-4);
   min-width: 2px;
   color: var(--m-pdf-text-ink);
 }
@@ -64,12 +66,12 @@
 
 .m-pdf-text-draft {
   position: absolute;
-  z-index: 5;
+  z-index: var(--m-z-page-5);
   margin: 0;
   padding: 0;
   border: none;
   border-radius: 0;
-  outline: 2px solid var(--color-btn-primary);
+  outline: 2px solid var(--m-pdf-text-edge);
   outline-offset: 2px;
   background: var(--m-pdf-paper);
   color: var(--m-pdf-text-ink);
@@ -89,7 +91,7 @@
 }
 
 .m-pdf-text-draft-cover {
-  z-index: 4;
+  z-index: var(--m-z-page-4);
 }
 
 /* ── secondary bar while typing (design system 5.4) ──
@@ -109,7 +111,7 @@
     calc(var(--m-space-1) + var(--m-safe-left));
   background: var(--m-surface-raised);
   border-top: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 .m-pdf-text-bar-scroll {
@@ -136,11 +138,9 @@
   color: var(--text-primary);
 }
 
-.m-pdf-text-btn[aria-pressed='true'],
-.m-pdf-text-btn[aria-checked='true'],
-.m-pdf-text-font-chip[aria-checked='true'] {
-  background: var(--active-bg);
-  color: var(--color-btn-primary);
+.m-pdf-text-btn[aria-pressed='true'] {
+  background: var(--m-selected-bg);
+  color: var(--m-selected-ring);
 }
 
 .m-pdf-text-btn:disabled {
@@ -148,7 +148,7 @@
 }
 
 .m-pdf-text-btn-primary {
-  color: var(--color-btn-primary);
+  color: var(--m-selected-ring);
 }
 
 .m-pdf-text-btn-danger {
@@ -161,7 +161,11 @@
   flex: none;
 }
 
-.m-pdf-text-size-value {
+.m-pdf-text-size .ds-stepper {
+  gap: 0;
+}
+
+.m-pdf-text-size .ds-stepper-value {
   min-width: 2.5em;
   text-align: center;
   font-size: var(--m-text-body-s);
@@ -193,14 +197,16 @@
   text-underline-offset: 3px;
 }
 
-.m-pdf-text-font-chip {
-  flex: none;
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-full);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--m-text-body-s);
+.m-pdf-stage:has(.m-pdf-text-bar) .ds-page-indicator {
+  margin-bottom: var(--m-kbbar-h);
+}
+.m-pdf-text-bar-scroll .ds-choice-group-row {
+  flex-wrap: nowrap;
+}
+.m-pdf-text-bar-scroll .ds-choice {
   white-space: nowrap;
+}
+
+.m-pdf-text-bar-scroll .ds-swatch {
+  flex: none;
 }

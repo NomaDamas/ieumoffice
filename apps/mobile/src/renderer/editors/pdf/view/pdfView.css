@@ -26,10 +26,10 @@
 }
 
 .m-pdf-viewport .m-pdf-selection {
-  z-index: 4;
+  z-index: var(--m-z-page-4);
 }
 
-.m-pdf-selection .mobile-hwp-selection-menu button {
+.m-pdf-selection .ds-selection-menu-btn {
   min-height: var(--m-hit);
 }
 
@@ -37,6 +37,8 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  /* room under the last page for the floating row; pages are placed from the top */
+  padding-bottom: var(--ds-floating-reserved, 0px);
   overflow: auto;
   overscroll-behavior: contain;
   /* one finger scrolls natively; two-finger zoom is handled by the viewer */
@@ -60,7 +62,7 @@
   position: absolute;
   overflow: hidden;
   background: var(--m-pdf-paper);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 .m-pdf-page-content {
@@ -133,7 +135,7 @@
 
 .m-pdf-page .textLayer > :not(.markedContent),
 .m-pdf-page .textLayer .markedContent span:not(.markedContent) {
-  z-index: 1;
+  z-index: var(--m-z-page-1);
   --font-height: 0;
   font-size: calc(var(--text-scale-factor) * var(--font-height));
   --scale-x: 1;
@@ -157,7 +159,7 @@
 /* ── search hits and links ── */
 .m-pdf-hit {
   position: absolute;
-  z-index: 2;
+  z-index: var(--m-z-page-2);
   pointer-events: none;
   background: var(--search-hit-bg);
   mix-blend-mode: multiply;
@@ -172,7 +174,7 @@
 .m-pdf-link-layer {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: var(--m-z-page-3);
   pointer-events: none;
 }
 
@@ -241,26 +243,6 @@
   font-size: var(--m-text-caption);
   color: var(--text-tertiary);
   white-space: nowrap;
-}
-
-/* ── page indicator ── */
-.m-pdf-page-chip {
-  position: absolute;
-  left: calc(var(--m-space-4) + var(--m-safe-left));
-  bottom: calc(var(--m-space-5) + var(--m-safe-bottom));
-  z-index: var(--m-z-toolbar);
-  min-width: var(--m-hit);
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-full);
-  font: inherit;
-  font-size: var(--m-text-body-s);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
 }
 
 /* ── sheets ── */

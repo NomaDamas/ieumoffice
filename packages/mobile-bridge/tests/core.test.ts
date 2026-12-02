@@ -103,6 +103,32 @@ describe('MobileSessionController unsaved switch guard', () => {
     expect(memory.getDocKey()).toBeNull()
   })
 
+  it('does not let go of the document that became active while closing another one', async () => {
+    const answers: Array<(choice: 'discard') => void> = []
+    const discarded: string[] = []
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: () => new Promise((resolve) => answers.push(resolve)),
+      saveCurrentDocument: async () => true,
+      discardRecovery: async (docKey) => void discarded.push(docKey),
+    })
+    const first = makeSession({ sessionId: 's1', docKey: 'doc-a' })
+    const second = makeSession({ sessionId: 's2', docKey: 'doc-b' })
+    await controller.switchTo(async () => ({ session: first }))
+    controller.markDirty(true)
+    const closing = controller.closeActive()
+    const switching = controller.switchTo(async () => ({ session: second }))
+    answers[1]('discard')
+    await switching
+    answers[0]('discard')
+    expect((await closing).switched).toBe(false)
+    expect(controller.getActive()?.session.sessionId).toBe('s2')
+    // nor does the answer throw away the recovery copy of that one
+    expect(discarded).toEqual(['doc-a'])
+    // and the last word right before it is let go is the caller's
+    expect((await controller.closeActive(() => false)).switched).toBe(false)
+    expect(controller.getActive()?.session.sessionId).toBe('s2')
+  })
+
   it('keeps a document that was changed while it was saved, with its recovery copy', async () => {
     const discarded: string[] = []
     let late = true
@@ -495,5 +521,34 @@ describe('AI projection, selectAiProvider, aiSendGate, and stream transport', ()
     expect(deltas.join('')).toBe('Hello mobile')
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(cancelledIds).toEqual([])
+  })
+})
+
+describe('a save on the way out that ends late', () => {
+  it('lets nothing go when another document was opened meanwhile', async () => {
+    let end = (_saved: boolean) => {}
+    const dropped: string[] = []
+    let choice: 'save' | 'discard' = 'save'
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: async () => choice,
+      saveCurrentDocument: () =>
+        new Promise((resolve) => {
+          end = resolve
+        }),
+      discardRecovery: async (docKey) => void dropped.push(docKey),
+    })
+    const named = (name: string) => ({
+      session: { ...makeSession(), sessionId: name, docKey: name },
+    })
+    await controller.switchTo(async () => named('one'))
+    controller.markDirty(true)
+    const leaving = controller.switchTo(async () => named('late'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    choice = 'discard'
+    await controller.switchTo(async () => named('two'))
+    end(true)
+    expect(await leaving).toEqual({ switched: false, reason: 'cancelled' })
+    expect(controller.getActive()!.session.sessionId).toBe('two')
+    expect(dropped).toEqual(['one'])
   })
 })

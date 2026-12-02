@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const ru = {
+  homeSetGeneralTitle: 'Общие',
   homeSetEditorsTitle: 'Редакторы',
   homeSetEditorsHint:
     'Выключенные редакторы пропадают из списка новых документов. Если выключить все, все считаются включёнными.',

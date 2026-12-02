@@ -1,7 +1,7 @@
 import { HomeFramePlusIcon } from '../../components/icons/home'
 import { IconFileText, IconFolderOpen } from '../../components/MobileIcons'
+import { Button, EmptyState, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
-import './homeFrame.css'
 
 export interface HomeEmptyProps {
   readonly onOpenFile: () => void
@@ -13,32 +13,30 @@ export interface HomeEmptyProps {
 export function HomeEmpty({ onOpenFile, onCreate }: HomeEmptyProps) {
   const { t } = useMobileLocale()
   return (
-    <div className="mobile-empty-state home-frame-empty" data-testid="home-empty">
-      <span className="mobile-empty-icon" aria-hidden="true">
-        <IconFileText size={26} />
-      </span>
-      <p className="mobile-muted">{t('homeEmptyText')}</p>
-      <div className="home-frame-empty-actions">
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-primary"
+    <EmptyState
+      testId="home-empty"
+      icon={<IconFileText size={iconPx('xl')} />}
+      title={t('homeEmptyText')}
+      action={
+        <Button
+          variant="primary"
+          icon={<IconFolderOpen size={iconPx('m')} />}
           data-testid="home-empty-open"
           onClick={onOpenFile}
         >
-          <IconFolderOpen size={18} />
-          <span>{t('openFile')}</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
+          {t('openFile')}
+        </Button>
+      }
+      secondaryAction={
+        <Button
+          icon={<HomeFramePlusIcon size={iconPx('m')} />}
           data-testid="home-empty-create"
           aria-haspopup="dialog"
           onClick={onCreate}
         >
-          <HomeFramePlusIcon size={18} />
-          <span>{t('homeEmptyCreate')}</span>
-        </button>
-      </div>
-    </div>
+          {t('homeEmptyCreate')}
+        </Button>
+      }
+    />
   )
 }

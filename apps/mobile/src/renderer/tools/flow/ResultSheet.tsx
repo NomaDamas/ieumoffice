@@ -4,6 +4,7 @@
  * share or save. Closing with results neither saved nor shared asks first;
  * the flow owns that question.
  */
+import { Button, IconButton, iconPx } from '../../ds'
 import { IconFolderOpen, IconSave, IconShare } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
 import { useMobileLocale } from '../../i18n'
@@ -77,52 +78,27 @@ export function ResultSheet({
             </p>
             <div className="pdf-tools-step-actions">
               {canOpen(files[0]!) && (
-                <button
-                  type="button"
-                  className="mobile-touch-btn mobile-btn-secondary"
-                  disabled={busy}
-                  onClick={() => onOpen(0)}
-                >
+                <Button variant="secondary" disabled={busy} onClick={() => onOpen(0)}>
                   {t('pdfToolsOpen')}
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-secondary"
-                disabled={busy}
-                onClick={() => onShare(0)}
-              >
+              <Button variant="secondary" disabled={busy} onClick={() => onShare(0)}>
                 {t('pdfToolsShare')}
-              </button>
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-primary"
-                disabled={busy}
-                onClick={() => onSave(0)}
-              >
+              </Button>
+              <Button variant="primary" disabled={busy} onClick={() => onSave(0)}>
                 {t('pdfToolsSaveCopy')}
-              </button>
+              </Button>
             </div>
           </>
         ) : (
           <>
             <div className="pdf-tools-step-actions">
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-secondary"
-                disabled={busy}
-                onClick={onZipShare}
-              >
+              <Button variant="secondary" disabled={busy} onClick={onZipShare}>
                 {t('pdfToolsZipShareAll')}
-              </button>
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-primary"
-                disabled={busy}
-                onClick={onZipSave}
-              >
+              </Button>
+              <Button variant="primary" disabled={busy} onClick={onZipSave}>
                 {t('pdfToolsZipSaveAll')}
-              </button>
+              </Button>
             </div>
             <ul className="pdf-tools-file-list">
               {files.map((file, index) => {
@@ -141,40 +117,28 @@ export function ResultSheet({
                     </div>
                     <div className="pdf-tools-file-actions">
                       {canOpen(file) && (
-                        <button
-                          type="button"
-                          className="mobile-icon-btn"
-                          aria-label={t('pdfToolsOpen')}
-                          title={t('pdfToolsOpen')}
+                        <IconButton
+                          label={t('pdfToolsOpen')}
                           aria-describedby={nameId}
                           disabled={busy}
                           onClick={() => onOpen(index)}
-                        >
-                          <IconFolderOpen size={20} />
-                        </button>
+                          icon={<IconFolderOpen size={iconPx('m')} />}
+                        />
                       )}
-                      <button
-                        type="button"
-                        className="mobile-icon-btn"
-                        aria-label={t('pdfToolsShare')}
-                        title={t('pdfToolsShare')}
+                      <IconButton
+                        label={t('pdfToolsShare')}
                         aria-describedby={nameId}
                         disabled={busy}
                         onClick={() => onShare(index)}
-                      >
-                        <IconShare size={20} />
-                      </button>
-                      <button
-                        type="button"
-                        className="mobile-icon-btn"
-                        aria-label={t('pdfToolsSaveCopy')}
-                        title={t('pdfToolsSaveCopy')}
+                        icon={<IconShare size={iconPx('m')} />}
+                      />
+                      <IconButton
+                        label={t('pdfToolsSaveCopy')}
                         aria-describedby={nameId}
                         disabled={busy}
                         onClick={() => onSave(index)}
-                      >
-                        <IconSave size={20} />
-                      </button>
+                        icon={<IconSave size={iconPx('m')} />}
+                      />
                     </div>
                   </li>
                 )

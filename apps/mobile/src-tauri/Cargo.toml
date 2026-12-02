@@ -47,6 +47,10 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 
 # T7 ai
 
+# V1 mindmap
+
+# V2 scan
+
 [dev-dependencies]
 cfb = "0.15"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

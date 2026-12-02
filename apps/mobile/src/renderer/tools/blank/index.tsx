@@ -12,6 +12,7 @@
  * and thumbnails are painted only when they come near the screen (one shared
  * IntersectionObserver; without one they are painted at once). No list is cut.
  */
+import { Button } from '../../ds'
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useMobileLocale } from '../../i18n'
 import type { BlankCandidateView } from '../engine/types'
@@ -157,22 +158,16 @@ export function BlankReview({ candidates, chosen, onChange }: BlankReviewProps) 
         <p className="pdf-tools-blank-count" aria-live="polite" data-testid="pdf-tools-blank-count">
           {t('pdfToolsBlankChosenCount', { n: count })}
         </p>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
+        <Button
+          variant="secondary"
           disabled={count === pages.length}
           onClick={() => onChange(new Set(pages))}
         >
           {t('pdfToolsSelectAll')}
-        </button>
-        <button
-          type="button"
-          className="mobile-touch-btn mobile-btn-secondary"
-          disabled={count === 0}
-          onClick={() => onChange(new Set())}
-        >
+        </Button>
+        <Button variant="secondary" disabled={count === 0} onClick={() => onChange(new Set())}>
           {t('pdfToolsSelectNone')}
-        </button>
+        </Button>
       </div>
       <ul className="pdf-tools-blank-grid">
         {candidates.map((c) => (

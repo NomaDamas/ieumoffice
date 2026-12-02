@@ -10,6 +10,7 @@ import { ThemeService } from '@univerjs/core'
 import type { Lang } from '@genoffice/i18n'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { MobileTheme } from '@genoffice/mobile-bridge/transport'
+import { useFloatingReporter } from '../../../ds'
 import { isResolvedThemeDark, useNativeSystemDark } from '../../../theme'
 import type { EditorHost } from '../../editorKind'
 import type { OpenedSheetsWorkbook } from '../session'
@@ -18,6 +19,7 @@ import { FormulaKeyboardBar } from './FormulaKeyboardBar'
 import { HeaderMenuSheet } from './HeaderMenuSheet'
 import { SheetSwitcher } from './SheetSwitcher'
 import { applyFreeze } from './ViewMenuSheet'
+import { installFloatingReports } from './floatingReports'
 import { selectHeaderLine, type HeaderAxis } from './headerMenu'
 import { createMobileGrid, type MobileGrid } from './mobileGrid'
 import { toastUnlessStatus } from '../journal/statusLines'
@@ -111,6 +113,9 @@ export default function SheetsGridView({
       live.element.remove()
     }
   }, [opened, host, access, lang])
+
+  const reporter = useFloatingReporter()
+  useEffect(() => (grid ? installFloatingReports(grid, reporter) : undefined), [grid, reporter])
 
   // Keep the persistent Univer grid's darkMode synced when switching theme in Settings or OS night mode.
   useEffect(() => {

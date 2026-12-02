@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FlowMemo } from '../editors/flowEditing'
+import { Button, EmptyState, iconPx } from '../ds'
 import { useMobileLocale } from '../i18n'
+import { IconMemo } from './MobileIcons'
 import { Sheet } from './Sheet'
 
 /** The memo author name is kept on the device and offered next time. */
@@ -108,34 +110,32 @@ export function MemoSheet({
       {canEdit && memo.editable && (
         <div className="mobile-memo-actions">
           {!reply && (
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-ghost"
+            <Button
+              variant="ghost"
               onClick={() => {
                 setDraft({ kind: 'reply', id: memo.id })
                 setText('')
               }}
             >
               {t('memoReply')}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost"
+          <Button
+            variant="ghost"
             onClick={() => {
               setDraft({ kind: 'edit', id: memo.id })
               setText(memo.text)
             }}
           >
             {t('memoEdit')}
-          </button>
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost mobile-btn-danger-text"
+          </Button>
+          <Button
+            variant="ghost"
+            className="mobile-btn-danger-text"
             onClick={() => onRemove(memo.id)}
           >
             {t('memoDelete')}
-          </button>
+          </Button>
         </div>
       )}
     </li>
@@ -151,7 +151,7 @@ export function MemoSheet({
     >
       <div className="mobile-memo-sheet">
         {tops.length === 0 ? (
-          <p className="mobile-memo-empty">{t('memoEmpty')}</p>
+          <EmptyState plain icon={<IconMemo size={iconPx('xl')} />} title={t('memoEmpty')} />
         ) : (
           <ul className="mobile-memo-list">
             {tops.map((memo) => [
@@ -186,20 +186,18 @@ export function MemoSheet({
             )}
             <div className="mobile-memo-actions">
               {draft.kind !== 'add' && (
-                <button
-                  type="button"
-                  className="mobile-pill-btn mobile-btn-ghost"
+                <Button
+                  variant="ghost"
                   onClick={() => {
                     setDraft({ kind: 'add' })
                     setText('')
                   }}
                 >
                   {t('cancel')}
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="mobile-pill-btn mobile-btn-primary"
+              <Button
+                variant="primary"
                 disabled={!text.trim()}
                 onClick={submit}
                 data-testid="hwp-memo-submit"
@@ -209,7 +207,7 @@ export function MemoSheet({
                   : draft.kind === 'reply'
                     ? t('memoReply')
                     : t('save')}
-              </button>
+              </Button>
             </div>
           </div>
         )}

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   IconBold,
   IconItalic,
@@ -13,6 +13,7 @@ import {
   IconUndo,
 } from '../../../components/MobileIcons'
 import { Sheet } from '../../../components/Sheet'
+import { EditBar, iconPx, type EditBarItem } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { DocxSelectionState, DocxToolbarProps } from '../contract'
 import { createDocxCompositionGuard } from './compositionGuard'
@@ -21,36 +22,7 @@ import './docxToolbar.css'
 
 type Panel = 'format' | 'insert' | 'table'
 
-function Tool({
-  name,
-  children,
-  onClick,
-  pressed,
-  expanded,
-  disabled,
-}: {
-  readonly name: string
-  readonly children: ReactNode
-  readonly onClick: () => void
-  readonly pressed?: boolean
-  readonly expanded?: boolean
-  readonly disabled?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      className="mobile-quick-icon-btn"
-      aria-label={name}
-      title={name}
-      aria-pressed={pressed ?? expanded}
-      aria-expanded={expanded}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  )
-}
+const ICON = iconPx('m')
 
 export function DocxToolbar({ handle, pickImage }: DocxToolbarProps) {
   const { t } = useMobileLocale()
@@ -58,6 +30,7 @@ export function DocxToolbar({ handle, pickImage }: DocxToolbarProps) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [imageState, setImageState] = useState<'idle' | 'busy' | 'failed'>('idle')
   const [keyboardOpen, setKeyboardOpen] = useState(false)
+  const panelId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const composition = useRef<ReturnType<typeof createDocxCompositionGuard> | null>(null)
   const imageRequest = useRef<object | null>(null)
@@ -129,7 +102,6 @@ export function DocxToolbar({ handle, pickImage }: DocxToolbarProps) {
       if (!allowed || allowed(handle.getSelectionState())) action()
     })
   }
-  const toggle = (next: Panel) => setPanel((old) => (old === next ? null : next))
   const insertImage = async () => {
     if (imageRequest.current) return
     const request = {}
@@ -155,106 +127,96 @@ export function DocxToolbar({ handle, pickImage }: DocxToolbarProps) {
     if (active instanceof HTMLElement && active.isContentEditable) active.blur()
   }
 
+  const toggle = (
+    id: string,
+    label: string,
+    icon: ReactNode,
+    pressed: boolean,
+    action: () => void,
+  ): EditBarItem => ({ id, kind: 'toggle', label, icon, pressed, onPress: () => run(action) })
+  const opener = (id: Panel, label: string, icon: ReactNode): EditBarItem => ({
+    id,
+    kind: 'disclosure',
+    label,
+    icon,
+    expanded: panel === id,
+    controls: panel === id ? panelId : undefined,
+    onPress: () => setPanel((old) => (old === id ? null : id)),
+  })
+  const items: EditBarItem[] = [
+    toggle('bold', t('bold'), <IconBold size={ICON} />, selection.bold, () =>
+      commands.toggleBold(),
+    ),
+    toggle('italic', t('italic'), <IconItalic size={ICON} />, selection.italic, () =>
+      commands.toggleItalic(),
+    ),
+    toggle('underline', t('underline'), <IconUnderline size={ICON} />, selection.underline, () =>
+      commands.toggleUnderline(),
+    ),
+    toggle(
+      'bullet-list',
+      t('bulletList'),
+      <IconList size={ICON} />,
+      selection.list === 'bullet',
+      () => commands.toggleList('bullet'),
+    ),
+    toggle(
+      'numbered-list',
+      t('numberedList'),
+      <IconNumberedList size={ICON} />,
+      selection.list === 'ordered',
+      () => commands.toggleList('ordered'),
+    ),
+    {
+      id: 'undo',
+      label: t('undo'),
+      icon: <IconUndo size={ICON} />,
+      disabled: !selection.canUndo,
+      onPress: () =>
+        run(
+          () => commands.undo(),
+          (state) => state.canUndo,
+        ),
+    },
+    {
+      id: 'redo',
+      label: t('redo'),
+      icon: <IconRedo size={ICON} />,
+      disabled: !selection.canRedo,
+      onPress: () =>
+        run(
+          () => commands.redo(),
+          (state) => state.canRedo,
+        ),
+    },
+  ]
+  if (selection.inTable) {
+    items.push(opener('table', t('docxUiTable'), <IconTable size={ICON} />))
+  }
+  const trailing: EditBarItem[] = [
+    opener('insert', t('insertPanel'), <IconPlus size={ICON} />),
+    opener('format', t('formatPanel'), <IconTextFormat size={ICON} />),
+  ]
+  if (keyboardOpen) {
+    trailing.push({
+      id: 'hide-keyboard',
+      label: t('hideKeyboard'),
+      icon: <IconKeyboardHide size={ICON} />,
+      onPress: hideKeyboard,
+    })
+  }
+
   return (
     <div
       ref={rootRef}
       className="docx-toolbar"
+      // the bar keeps the text focus itself; this covers the buttons of the sheet
       onPointerDownCapture={(event) => {
         if (event.target instanceof Element && event.target.closest('button'))
           event.preventDefault()
       }}
     >
-      <div className="mobile-quick-toolbar" role="toolbar" aria-label={t('docxUiToolbar')}>
-        <div className="mobile-quick-scroll">
-          <Tool
-            name={t('bold')}
-            pressed={selection.bold}
-            onClick={() => run(() => commands.toggleBold())}
-          >
-            <IconBold size={20} />
-          </Tool>
-          <Tool
-            name={t('italic')}
-            pressed={selection.italic}
-            onClick={() => run(() => commands.toggleItalic())}
-          >
-            <IconItalic size={20} />
-          </Tool>
-          <Tool
-            name={t('underline')}
-            pressed={selection.underline}
-            onClick={() => run(() => commands.toggleUnderline())}
-          >
-            <IconUnderline size={20} />
-          </Tool>
-          <Tool
-            name={t('bulletList')}
-            pressed={selection.list === 'bullet'}
-            onClick={() => run(() => commands.toggleList('bullet'))}
-          >
-            <IconList size={20} />
-          </Tool>
-          <Tool
-            name={t('numberedList')}
-            pressed={selection.list === 'ordered'}
-            onClick={() => run(() => commands.toggleList('ordered'))}
-          >
-            <IconNumberedList size={20} />
-          </Tool>
-          <Tool
-            name={t('undo')}
-            disabled={!selection.canUndo}
-            onClick={() =>
-              run(
-                () => commands.undo(),
-                (state) => state.canUndo,
-              )
-            }
-          >
-            <IconUndo size={20} />
-          </Tool>
-          <Tool
-            name={t('redo')}
-            disabled={!selection.canRedo}
-            onClick={() =>
-              run(
-                () => commands.redo(),
-                (state) => state.canRedo,
-              )
-            }
-          >
-            <IconRedo size={20} />
-          </Tool>
-          {selection.inTable && (
-            <Tool
-              name={t('docxUiTable')}
-              expanded={panel === 'table'}
-              onClick={() => toggle('table')}
-            >
-              <IconTable size={20} />
-            </Tool>
-          )}
-        </div>
-        <Tool
-          name={t('insertPanel')}
-          expanded={panel === 'insert'}
-          onClick={() => toggle('insert')}
-        >
-          <IconPlus size={20} />
-        </Tool>
-        <Tool
-          name={t('formatPanel')}
-          expanded={panel === 'format'}
-          onClick={() => toggle('format')}
-        >
-          <IconTextFormat size={20} />
-        </Tool>
-        {keyboardOpen && (
-          <Tool name={t('hideKeyboard')} onClick={hideKeyboard}>
-            <IconKeyboardHide size={20} />
-          </Tool>
-        )}
-      </div>
+      <EditBar label={t('docxUiToolbar')} items={items} trailing={trailing} aboveKeyboard />
       <Sheet
         open={panel !== null}
         title={t(
@@ -266,23 +228,30 @@ export function DocxToolbar({ handle, pickImage }: DocxToolbarProps) {
         initialDetent={panel === 'format' ? 'medium' : 'auto'}
         testId="docx-toolbar-sheet"
       >
-        {panel === 'format' && <FormatPanel commands={commands} selection={selection} run={run} />}
-        {panel === 'insert' && (
-          <InsertPanel
-            onTable={(rows, columns) =>
-              run(() => {
-                commands.insertTable(rows, columns)
-                close()
-              })
-            }
-            onImage={() => run(() => void insertImage())}
-            imageBusy={imageState === 'busy'}
-            imageFailed={imageState === 'failed'}
-          />
-        )}
-        {panel === 'table' && (
-          <TablePanel commands={commands} run={(action) => run(action, (state) => state.inTable)} />
-        )}
+        <div id={panelId} className="docx-panel">
+          {panel === 'format' && (
+            <FormatPanel commands={commands} selection={selection} run={run} />
+          )}
+          {panel === 'insert' && (
+            <InsertPanel
+              onTable={(rows, columns) =>
+                run(() => {
+                  commands.insertTable(rows, columns)
+                  close()
+                })
+              }
+              onImage={() => run(() => void insertImage())}
+              imageBusy={imageState === 'busy'}
+              imageFailed={imageState === 'failed'}
+            />
+          )}
+          {panel === 'table' && (
+            <TablePanel
+              commands={commands}
+              run={(action) => run(action, (state) => state.inTable)}
+            />
+          )}
+        </div>
       </Sheet>
     </div>
   )

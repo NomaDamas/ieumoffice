@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { act } from 'react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { preloadMobileKeyProviderProtocols } from '@genoffice/mobile-bridge/ai-bridge'
@@ -107,6 +109,20 @@ describe('the queue strip', () => {
     expect(queueTexts()).toEqual(['second'])
     expect(byTestId('ai-queue-strip')?.dataset.paused).toBe('true')
 
+    const head = byTestId('ai-queue-count')!.closest('.mobile-ai-queue-head')!
+    const style = document.createElement('style')
+    style.textContent = readFileSync(
+      resolve(import.meta.dirname, '../src/renderer/ai/aiPanelParts.css'),
+      'utf8',
+    )
+    document.head.append(style)
+    try {
+      expect(getComputedStyle(head).flexWrap).toBe('wrap')
+    } finally {
+      style.remove()
+    }
+    expect(head.contains(byTestId('ai-queue-clear'))).toBe(true)
+    expect(head.querySelector('[data-testid="ai-queue-resume"] .ds-btn-icon svg')).not.toBeNull()
     await click(byTestId('ai-queue-resume'))
     await waitFor(() => rust.relayStarts.length === 2)
     expect(lastUserText(rust.relayStarts[1]!.body)).toContain('second')

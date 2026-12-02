@@ -5,6 +5,7 @@
 // The eraser removes drawings that are not saved yet. Strokes and shapes already in
 // the file stay: the PC save code can delete saved markups, notes and polygons only
 // (`AnnotDeleteInput.subtype`), not saved Ink/Square/Circle/Line annotations.
+import { iconPx } from '../../../../ds'
 import './draw.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -126,7 +127,7 @@ export function useDrawFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
           title={t('pdfDrawSettings')}
           data-testid="pdf-draw-settings"
         >
-          <ToolIcon size={20} />
+          <ToolIcon size={iconPx('m')} />
           {tool !== 'eraser' && (
             <span
               className="m-pdf-draw-swatch-dot"

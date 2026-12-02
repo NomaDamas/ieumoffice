@@ -1,7 +1,7 @@
 <!-- IEUM_MOBILE_NATIVE_CONFIG_START -->
 <provider
     android:name="androidx.core.content.FileProvider"
-    android:authorities="com.ieumoffice.mobile.fileprovider"
+    android:authorities="${applicationId}.fileprovider"
     android:exported="false"
     android:grantUriPermissions="true">
     <meta-data

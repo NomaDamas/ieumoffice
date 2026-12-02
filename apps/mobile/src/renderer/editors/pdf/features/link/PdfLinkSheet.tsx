@@ -1,5 +1,6 @@
 // The link target sheet (spec 3.10, PC LinkDialog): an outside address or a page of
 // this document; typing one clears the other. Editing a pending link adds Delete.
+import { Button } from '../../../../ds'
 import { useState } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../../components/Sheet'
@@ -103,22 +104,18 @@ export function PdfLinkSheet({
         )}
         <div className="mobile-row-actions">
           {onDelete && (
-            <button
+            <Button
               type="button"
-              className="mobile-touch-btn"
+              variant="secondary"
               onClick={onDelete}
               data-testid="pdf-link-delete"
             >
               {t('pdfLinkDelete')}
-            </button>
+            </Button>
           )}
-          <button
-            type="submit"
-            className="mobile-touch-btn mobile-btn-primary"
-            data-testid="pdf-link-apply"
-          >
+          <Button type="submit" variant="primary" data-testid="pdf-link-apply">
             {t(onDelete ? 'pdfLinkUpdate' : 'pdfLinkApply')}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

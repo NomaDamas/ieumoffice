@@ -683,6 +683,7 @@ describe('slide view', () => {
     await waitFor(ready)
     expect(testId('pptx-no-slides')!.textContent).toContain(t('readersPptxNoSlides'))
     expect(testId('view-tool-pptxSlideList')).toBeNull()
+    expect(testId('pptx-position')).toBeNull()
     expect(testId('view-tool-pptxPresent')).toBeNull()
     expect(testId('view-tool-pptxSearch')).not.toBeNull()
     expect(spy.keepScreenOn.at(-1)).toBe(false)
@@ -711,9 +712,9 @@ describe('slide list and search', () => {
       const bridge = makeBridge(toBase64(await sixBytes()))
       await openReader(bridge)
       await waitFor(ready)
-      await click(testId('view-tool-pptxSlideList'))
+      await click(testId('pptx-position'))
       const sheet = testId('pptx-slide-list-sheet')!
-      expect(sheet.querySelectorAll('.mobile-pptx-grid-cell')).toHaveLength(6)
+      expect(sheet.querySelectorAll('.ds-thumb-cell')).toHaveLength(6)
       expect(observed).toHaveLength(6)
       expect(sheet.querySelectorAll('[data-testid="slide-thumb"]')).toHaveLength(0)
       await act(async () => {
@@ -744,12 +745,14 @@ describe('slide list and search', () => {
       const input = testId('pptx-search-input') as HTMLInputElement
       await typeInto(input, '   ')
       await tick(300)
-      expect(q('.mobile-pptx-search-status')!.textContent).toBe('')
+      expect(testId('pptx-search-status')!.textContent).toBe('')
 
       await typeInto(input, 'BRAVO')
       await waitFor(() => document.querySelectorAll('[data-testid="pptx-search-hit"]').length > 0)
       const hits = [...document.querySelectorAll('[data-testid="pptx-search-hit"]')]
-      expect(hits.map((h) => h.querySelector('.mobile-pptx-search-slide')!.textContent)).toEqual([
+      expect(
+        hits.map((h) => h.querySelector('[data-testid="pptx-search-slide"]')!.textContent),
+      ).toEqual([
         t('readersPptxSlideLabel', { n: 2 }),
         `${t('readersPptxSlideLabel', { n: 4 })} · ${t('readersPptxNotes')}`,
       ])

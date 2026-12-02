@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const de = {
+  homeSetGeneralTitle: 'Allgemein',
   homeSetEditorsTitle: 'Editoren',
   homeSetEditorsHint:
     'Ausgeschaltete Editoren fehlen in der Liste für neue Dokumente. Sind alle aus, gelten alle als an.',

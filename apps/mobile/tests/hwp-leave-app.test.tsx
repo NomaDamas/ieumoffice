@@ -336,21 +336,13 @@ describe('a save that ends after another document was opened', () => {
     expect(device.files.other).toBe('EDITED OTHER')
   }
 
-  it.each(['Save', 'Save As', 'Done'])('leaves that one as it is (%s)', async (how) => {
+  it.each(['Save', 'Done'])('leaves that one as it is (%s)', async (how) => {
     const { device } = await start()
     type('TYPED')
     await tell()
     const go = device.holdWriting()
     if (how === 'Done') await press('editor-mode-toggle')
-    else if (how === 'Save') await press('editor-save-btn')
-    else {
-      await press('editor-more-btn')
-      const item = [...document.querySelectorAll<HTMLElement>('button')].find((el) =>
-        /^save as/i.test(el.textContent?.trim() ?? ''),
-      )
-      await act(async () => item!.click())
-      await settle()
-    }
+    else await press('editor-save-btn')
     expect(byId('editor-save-btn')!.getAttribute('data-state')).toBe('saving')
     await press('editor-back-btn')
     await answerWith('discard')

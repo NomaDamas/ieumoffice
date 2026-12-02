@@ -134,8 +134,11 @@ export class MobileSessionController {
     return this.switchTo(async () => incoming)
   }
 
-  /** Closes the active document back to Home after resolving unsaved edits. */
-  async closeActive(): Promise<SwitchOutcome> {
+  /**
+   * Closes the active document back to Home after resolving unsaved edits. `mayClose` is asked last,
+   * right before the document is let go: another one may have become the active one meanwhile.
+   */
+  async closeActive(mayClose?: () => boolean): Promise<SwitchOutcome> {
     if (!this.current) return { switched: true, next: null }
     const gate = await this.resolveUnsavedBeforeRelease()
     // closed while it was asked about
@@ -143,6 +146,7 @@ export class MobileSessionController {
     if (!prev) return { switched: true, next: null }
     if (gate === 'cancelled') return { switched: false, reason: 'cancelled' }
     if (gate === 'save-failed') return { switched: false, reason: 'save-failed' }
+    if (mayClose && !mayClose()) return { switched: false, reason: 'cancelled' }
 
     this.current = null
     this.opening += 1

@@ -86,9 +86,19 @@ function mount(model: PdfOpenedDocument, run?: () => void, enabled = true) {
   return pages[0]!
 }
 
-function finger(target: Element, type: string, x: number, y: number, primary = true) {
+function finger(
+  target: Element,
+  type: string,
+  x: number,
+  y: number,
+  primary = true,
+  timeStamp = performance.now(),
+  samples: Pick<PointerEvent, 'timeStamp' | 'clientX' | 'clientY'>[] = [],
+) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
   Object.defineProperties(event, {
+    timeStamp: { value: timeStamp },
+    getCoalescedEvents: { value: () => samples },
     pointerType: { value: 'touch' },
     pointerId: { value: primary ? 1 : 2 },
     isPrimary: { value: primary },
@@ -198,6 +208,43 @@ describe('direct PDF text selection', () => {
     const blocked = mount(fixture(), undefined, false)
     expect((await hold(blocked)).defaultPrevented).toBe(false)
     expect(find('pdf-text-selection')).toBeNull()
+  })
+
+  it('lets an early swipe scroll when the move arrives after the hold timer', async () => {
+    const page = mount(fixture())
+    finger(page, 'pointerdown', 65, 95, true, 1000)
+    await act(async () => vi.advanceTimersByTimeAsync(500))
+    expect(finger(page, 'pointermove', 65, 140, true, 1050).defaultPrevented).toBe(false)
+    expect(finger(page, 'pointerup', 65, 140, true, 1100).defaultPrevented).toBe(false)
+    expect(find('pdf-text-selection')).toBeNull()
+  })
+
+  it('clears a held selection on a quick tap without a compatibility click', async () => {
+    const page = mount(fixture())
+    await hold(page)
+    expect(find('pdf-selection-menu')).toBeTruthy()
+    finger(page, 'pointerdown', 65, 95)
+    finger(page, 'pointercancel', 65, 95)
+    expect(find('pdf-selection-menu')).toBeTruthy()
+    finger(page, 'pointerdown', 65, 95)
+    finger(page, 'pointerup', 65, 95)
+    expect(find('pdf-text-selection')).toBeNull()
+  })
+
+  it('uses the first coalesced sample outside the slop and accepts the next hold', async () => {
+    const page = mount(fixture())
+    finger(page, 'pointerdown', 65, 95, true, 1000)
+    await act(async () => vi.advanceTimersByTimeAsync(550))
+    const move = finger(page, 'pointermove', 66, 95, true, 1510, [
+      { clientX: 67, clientY: 95, timeStamp: 1010 },
+      { clientX: 84, clientY: 95, timeStamp: 1050 },
+      { clientX: 66, clientY: 95, timeStamp: 1510 },
+    ])
+    expect(move.defaultPrevented).toBe(false)
+    finger(page, 'pointerup', 66, 95, true, 1520)
+    expect(find('pdf-text-selection')).toBeNull()
+    expect((await hold(page)).defaultPrevented).toBe(true)
+    expect(find('pdf-selection-menu')).toBeTruthy()
   })
 
   it('shows no handles on an image-only page', async () => {

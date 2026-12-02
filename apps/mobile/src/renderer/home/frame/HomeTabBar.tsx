@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { HomeFrameToolsIcon } from '../../components/icons/home'
 import { IconFolderOpen, IconHistory, IconSettings } from '../../components/MobileIcons'
+import { iconPx } from '../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import type { HomeTabDef, HomeTabId } from '../homeTabs'
 import './homeFrame.css'
@@ -15,13 +16,13 @@ const TAB_LABELS: Readonly<Record<HomeTabId, MobileStringKey>> = {
 function tabIcon(id: HomeTabId): ReactNode {
   switch (id) {
     case 'recent':
-      return <IconHistory size={22} />
+      return <IconHistory size={iconPx('m')} />
     case 'folders':
-      return <IconFolderOpen size={22} />
+      return <IconFolderOpen size={iconPx('m')} />
     case 'tools':
-      return <HomeFrameToolsIcon size={22} />
+      return <HomeFrameToolsIcon size={iconPx('m')} />
     case 'settings':
-      return <IconSettings size={22} />
+      return <IconSettings size={iconPx('m')} />
   }
 }
 
@@ -35,7 +36,7 @@ export interface HomeTabBarProps {
 
 /**
  * The home's four destinations (spec 3.1, design system 5.10). A navigation landmark whose current
- * item carries aria-current; [Settings] leaves the home, so it never shows as current.
+ * item carries aria-current.
  */
 export function HomeTabBar({ tabs, current, variant, onSelect }: HomeTabBarProps) {
   const { t } = useMobileLocale()
@@ -53,7 +54,6 @@ export function HomeTabBar({ tabs, current, variant, onSelect }: HomeTabBarProps
             type="button"
             className="home-frame-tab"
             data-testid={`home-tab-${tab.id}`}
-            data-active={active ? 'true' : undefined}
             aria-current={active ? 'page' : undefined}
             onClick={() => onSelect(tab.id)}
           >

@@ -1,3 +1,4 @@
+import { iconPx, Button, IconButton } from '../ds'
 import {
   useCallback,
   useEffect,
@@ -267,28 +268,20 @@ export function MarkdownFindSheet({
           <span className="web-find-count" aria-live="polite" data-testid="web-find-count">
             {countText}
           </span>
-          <button
-            type="button"
-            className="mobile-icon-btn"
-            aria-label={t('webFindPrev')}
-            title={t('webFindPrev')}
+          <IconButton
+            label={t('webFindPrev')}
             disabled={total === 0}
             data-testid="web-find-prev"
             onClick={() => step(-1)}
-          >
-            <IconWebFindPrev size={20} />
-          </button>
-          <button
-            type="button"
-            className="mobile-icon-btn"
-            aria-label={t('webFindNext')}
-            title={t('webFindNext')}
+            icon={<IconWebFindPrev size={iconPx('m')} />}
+          />
+          <IconButton
+            label={t('webFindNext')}
             disabled={total === 0}
             data-testid="web-find-next"
             onClick={() => step(1)}
-          >
-            <IconWebFindNext size={20} />
-          </button>
+            icon={<IconWebFindNext size={iconPx('m')} />}
+          />
         </div>
         {canReplace ? (
           <div className="web-find-row">
@@ -302,30 +295,27 @@ export function MarkdownFindSheet({
               data-testid="web-find-replacement"
               onChange={(e) => setReplacement(e.target.value)}
             />
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-ghost"
+            <Button
+              variant="ghost"
               disabled={shown < 0}
               data-testid="web-find-replace-one"
               onClick={replaceCurrent}
             >
               {t('webFindReplaceOne')}
-            </button>
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-primary"
+            </Button>
+            <Button
+              variant="primary"
               disabled={total === 0}
               data-testid="web-find-replace-all"
               onClick={replaceAll}
             >
               {t('webFindReplaceAll')}
-            </button>
+            </Button>
           </div>
         ) : mode === 'view' && canEdit ? (
           <div className="web-find-row web-find-row-end">
-            <button
-              type="button"
-              className="mobile-pill-btn mobile-btn-ghost"
+            <Button
+              variant="ghost"
               data-testid="web-find-edit-to-replace"
               onClick={() => {
                 focusReplacementRef.current = true
@@ -333,7 +323,7 @@ export function MarkdownFindSheet({
               }}
             >
               {t('webFindEditToReplace')}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>

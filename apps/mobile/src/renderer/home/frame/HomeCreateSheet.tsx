@@ -6,6 +6,7 @@ import {
 } from '../../components/icons/home'
 import { DocTypeIcon, IconFolderOpen } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
+import { iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import type { HomeCardItem } from '../../settings/sections/homeSettingsModel'
 import { homeCardTitle } from './HomeCards'
@@ -29,7 +30,7 @@ export function HomeFab({ onPress }: HomeFabProps) {
       title={t('homeCreateFab')}
       onClick={onPress}
     >
-      <HomeFramePlusIcon size={26} />
+      <HomeFramePlusIcon size={iconPx('l')} />
     </button>
   )
 }
@@ -79,7 +80,7 @@ export function HomeCreateSheet({
     >
       {locationLabel && (
         <div className="home-frame-create-location" data-testid="home-create-location">
-          <IconFolderOpen size={16} />
+          <IconFolderOpen size={iconPx('s')} />
           <span className="home-frame-create-location-text">
             {t('homeCreateLocation', { name: locationLabel })}
           </span>
@@ -101,9 +102,8 @@ export function HomeCreateSheet({
                 }}
               >
                 <DocTypeIcon format={format} size={34} />
-                <span className="home-frame-create-tile-title">
-                  {homeCardTitle(item, format, t)}
-                </span>
+                <span className="home-frame-create-tile-title">{homeCardTitle(item, t)}</span>
+                <span className="mobile-quick-card-sub">.{format}</span>
               </button>
             )
           })}
@@ -119,7 +119,7 @@ export function HomeCreateSheet({
             onOpenFile()
           }}
         >
-          <IconFolderOpen size={20} />
+          <IconFolderOpen size={iconPx('m')} />
           <span className="home-frame-create-action-title">{t('openFile')}</span>
         </button>
         {pdfToolsReady && (
@@ -132,7 +132,7 @@ export function HomeCreateSheet({
               onOpenPdfTools()
             }}
           >
-            <HomeFrameToolsIcon size={20} />
+            <HomeFrameToolsIcon size={iconPx('m')} />
             <span className="home-frame-create-action-title">{t('homeCreatePdfTools')}</span>
           </button>
         )}
@@ -146,7 +146,7 @@ export function HomeCreateSheet({
               onAddFolder()
             }}
           >
-            <HomeFrameFolderPlusIcon size={20} />
+            <HomeFrameFolderPlusIcon size={iconPx('m')} />
             <span className="home-frame-create-action-title">{t('homeCreateAddFolder')}</span>
           </button>
         )}

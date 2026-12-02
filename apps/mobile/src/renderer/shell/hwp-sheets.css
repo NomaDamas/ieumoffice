@@ -29,6 +29,13 @@
   pointer-events: none;
 }
 
+/* the page-shaped placeholder fills the width while a document opens */
+.mobile-hwp-loading > .ds-doc-skeleton {
+  flex: 1;
+  align-self: flex-start;
+  min-width: 0;
+}
+
 /* HWP memo sheet */
 .mobile-memo-sheet {
   display: flex;
@@ -84,6 +91,7 @@
 
 .mobile-memo-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--m-space-1);
   padding: 0 var(--m-space-2) var(--m-space-2);
@@ -121,17 +129,11 @@
   gap: var(--m-space-3);
 }
 
-.mobile-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--m-hit) * 2.5), 1fr));
-  gap: var(--m-space-2);
-}
-
 .mobile-choice-btn {
-  min-height: var(--m-hit);
+  min-height: var(--m-control-h);
   padding: var(--m-space-2) var(--m-space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-8);
+  border: 1px solid var(--border);
+  border-radius: var(--m-radius-control);
   background: var(--surface);
   color: var(--text-primary);
   font: inherit;
@@ -140,8 +142,8 @@
 }
 
 .mobile-choice-btn[aria-checked='true'] {
-  border-color: var(--color-btn-primary);
-  box-shadow: inset 0 0 0 1px var(--color-btn-primary);
+  border-color: var(--m-selected-ring);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
   font-weight: 700;
 }
 

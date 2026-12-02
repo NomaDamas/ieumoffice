@@ -117,7 +117,11 @@
   --m-selected-fg: var(--text-primary);
   --m-selected-ring: var(--color-btn-primary);
   --m-selected-ring-w: 2px;
-  --m-selected-border: var(--border-strong);
+  --m-selected-border: var(--text-tertiary);
+
+  /* outline of a control whose fill is close to its background (switch off, swatch):
+   * at least 3:1 on every chrome surface, both themes */
+  --m-control-edge: var(--text-tertiary);
 
   /* elevation: 0 bars and cards, 1 floating buttons, 2 attached menus and tips, 3 sheets */
   --m-elev-0: none;
@@ -203,17 +207,20 @@ button {
   min-width: var(--m-hit);
   user-select: none;
   -webkit-user-select: none;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    opacity var(--transition-fast),
-    transform var(--transition-fast);
+  transition-property: background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--m-motion-fast);
+  transition-timing-function: var(--m-ease-standard);
 }
 
 button:active:not(:disabled) {
-  transform: scale(0.98);
   opacity: 0.88;
+}
+
+/* the press shrinks only where motion is welcome; otherwise it just dims */
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }
 
 button:disabled {

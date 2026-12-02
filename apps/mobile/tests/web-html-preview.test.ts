@@ -165,3 +165,14 @@ describe('the frame guards', () => {
     expect(pressed).toEqual([7])
   })
 })
+
+it('keeps the preview and source at the full available width', () => {
+  const css = readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), '../src/renderer/editors/html/htmlEditor.css'),
+    'utf8',
+  )
+  for (const selector of ['web-html-viewport', 'web-html-frame', 'web-html-source']) {
+    const rule = css.match(new RegExp('\\.' + selector + ' \\{([^}]+)'))?.[1]
+    expect(rule).toContain('max-width: none')
+  }
+})

@@ -211,7 +211,9 @@ const openBackups = async () => {
   expect(inSettings()).toBe(true)
 }
 const leaveSettings = async () => {
-  const back = byId('mobile-settings-screen')!.querySelector<HTMLElement>('.mobile-appbar button')
+  const back = byId('mobile-settings-screen')!
+    .closest('.mobile-page')!
+    .querySelector<HTMLElement>('header button')
   await act(async () => back!.click())
   await settle()
   expect(inSettings()).toBe(false)
@@ -297,6 +299,24 @@ describe('settings over the page editor', () => {
     type('TYPED')
     await openBackups()
     await chooseKorean()
+    await leaveSettings()
+    expect(studio.started).toBe(1)
+    await press('editor-mode-toggle')
+    expect(device.files.session).toBe('TYPED')
+  })
+
+  it('keeps it when the device is turned meanwhile', async () => {
+    const { device } = await start()
+    type('TYPED')
+    await openBackups()
+    for (const width of [1024, 390]) {
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true })
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+        window.dispatchEvent(new Event('orientationchange'))
+      })
+      await settle()
+    }
     await leaveSettings()
     expect(studio.started).toBe(1)
     await press('editor-mode-toggle')

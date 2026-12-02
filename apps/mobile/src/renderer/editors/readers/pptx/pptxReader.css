@@ -8,9 +8,9 @@
   background: var(--canvas);
 }
 
-/* the phone's floating view tools sit over the bottom right: keep the nav line clear of them */
+/* the phone's floating view tools have a row of their own under the notes, hidden or not */
 .mobile-shell-phone .mobile-pptx {
-  padding-bottom: calc(var(--m-hit) + var(--m-space-5) + var(--m-safe-bottom));
+  padding-bottom: var(--ds-floating-reserved, 0px);
 }
 
 .mobile-pptx[data-notes='side'] {
@@ -48,7 +48,7 @@
 
 .mobile-pptx-slide {
   position: relative;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--m-elev-1);
 }
 
 .mobile-pptx-slide-picture {
@@ -68,21 +68,17 @@
   text-align: center;
 }
 
+/* the pill's own row: it covers neither the slide nor the notes */
 .mobile-pptx-nav {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--m-space-2);
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-4);
+  flex-direction: column;
+  padding: var(--m-space-1) calc(var(--m-floating-inset) + var(--m-safe-right)) var(--m-space-2)
+    calc(var(--m-floating-inset) + var(--m-safe-left));
 }
 
-.mobile-pptx-position {
-  min-width: calc(var(--m-hit) * 2);
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: var(--m-text-body-s);
-  font-variant-numeric: tabular-nums;
+/* with the notes beside the slide the row is at the bottom of the window */
+.mobile-pptx[data-notes='side'] .mobile-pptx-nav {
+  padding-bottom: var(--m-floating-bottom);
 }
 
 /* notes: under the slide on phones, a right column from expanded windows */
@@ -102,7 +98,7 @@
   width: var(--m-panel-w);
   max-height: none;
   border-top: none;
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
 }
 
 .mobile-pptx-notes-toggle {
@@ -117,7 +113,7 @@
   color: var(--text);
   font-size: var(--m-text-body-s);
   font-weight: 600;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -157,56 +153,14 @@
 }
 
 /* slide list */
-.mobile-pptx-grid {
-  list-style: none;
-  margin: 0;
-  padding: var(--m-space-2) 0 var(--m-space-6);
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--m-panel-w) / 2.5), 1fr));
-  gap: var(--m-space-3);
-}
-
-.mobile-pptx-grid-cell {
+.mobile-pptx-thumb {
+  display: block;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--m-space-1);
-  min-height: var(--m-hit);
-  padding: var(--m-space-1);
-  border: 2px solid transparent;
-  border-radius: var(--m-radius-control);
-  background: transparent;
-  color: var(--text);
-  cursor: pointer;
+  height: 100%;
 }
 
-.mobile-pptx-grid-cell[aria-current='true'] {
-  border-color: var(--m-accent);
-}
-
-.mobile-pptx-grid-cell[data-hidden='true'] .mobile-pptx-grid-thumb {
-  opacity: 0.4;
-}
-
-.mobile-pptx-grid-thumb {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: var(--m-space-1);
-  background: var(--surface-subtle);
-}
-
-.mobile-pptx-grid-thumb .mobile-pptx-slide {
+.mobile-pptx-thumb .mobile-pptx-slide {
   box-shadow: none;
-}
-
-.mobile-pptx-grid-label {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--m-space-1);
-  font-size: var(--m-text-caption);
-  color: var(--text-secondary);
 }
 
 .mobile-pptx-badge {
@@ -224,54 +178,13 @@
   gap: var(--m-space-2);
 }
 
-.mobile-pptx-search-input {
-  min-height: var(--m-hit);
-  padding: 0 var(--m-space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--m-radius-control);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--m-text-body);
-}
-
-.mobile-pptx-search-status {
-  margin: 0;
-  min-height: var(--m-line-body);
-  color: var(--text-secondary);
-  font-size: var(--m-text-body-s);
-}
-
 .mobile-pptx-search-results {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.mobile-pptx-search-hit {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--m-space-half);
-  min-height: var(--m-hit);
-  padding: var(--m-space-2) var(--m-space-1);
-  border: none;
-  border-bottom: 1px solid var(--border-subtle);
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.mobile-pptx-search-slide {
-  font-size: var(--m-text-caption);
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
 .mobile-pptx-search-snippet {
-  font-size: var(--m-text-body-s);
-  line-height: var(--m-line-body);
   overflow-wrap: anywhere;
 }
 
@@ -322,18 +235,11 @@
   opacity: 0.7;
 }
 
-.mobile-pptx-show-close {
+.mobile-pptx-show .mobile-pptx-show-close {
   position: absolute;
   top: calc(var(--m-space-2) + var(--m-safe-top));
   right: calc(var(--m-space-2) + var(--m-safe-right));
-  width: var(--m-hit);
-  height: var(--m-hit);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
   border-radius: var(--m-radius-full);
-  background: transparent;
   color: var(--pptx-show-ink);
   opacity: 0.6;
   cursor: pointer;

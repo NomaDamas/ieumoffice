@@ -9,6 +9,7 @@ import type {
 } from '@genoffice/mobile-bridge/transport'
 import { useMobileLocale } from '../../i18n'
 import { IconChevronDown } from '../../components/MobileIcons'
+import { iconPx, SettingsGroup } from '../../ds'
 import { EditorsRows } from './EditorsRows'
 import { HomeKindsRows } from './HomeKindsRows'
 import { KeepScreenOnRow } from './KeepScreenOnRow'
@@ -55,14 +56,14 @@ export function GeneralSection({ prefs, onUpdatePrefs, children }: GeneralSectio
         : t('themeSystem')
 
   return (
-    <section className="mobile-set-card">
+    <SettingsGroup title={t('homeSetGeneralTitle')}>
       <label className="mobile-set-row">
         <span className="mobile-set-label">{t('settingsLanguage')}</span>
         <span className="mobile-set-select-wrap">
           <span className="mobile-set-select-text">
             {LANG_NATIVE_LABELS[prefs.lang as Lang] ?? prefs.lang}
           </span>
-          <IconChevronDown size={15} className="mobile-chevron" />
+          <IconChevronDown size={iconPx('s')} className="mobile-chevron" />
           <select
             className="mobile-set-select-native"
             value={prefs.lang}
@@ -82,7 +83,7 @@ export function GeneralSection({ prefs, onUpdatePrefs, children }: GeneralSectio
         <span className="mobile-set-label">{t('settingsTheme')}</span>
         <span className="mobile-set-select-wrap">
           <span className="mobile-set-select-text">{themeDisplay}</span>
-          <IconChevronDown size={15} className="mobile-chevron" />
+          <IconChevronDown size={iconPx('s')} className="mobile-chevron" />
           <select
             className="mobile-set-select-native"
             value={prefs.theme}
@@ -100,7 +101,7 @@ export function GeneralSection({ prefs, onUpdatePrefs, children }: GeneralSectio
         <span className="mobile-set-label">{t('settingsHwpFormat')}</span>
         <span className="mobile-set-select-wrap">
           <span className="mobile-set-select-text">.{prefs.hwpDefaultFormat}</span>
-          <IconChevronDown size={15} className="mobile-chevron" />
+          <IconChevronDown size={iconPx('s')} className="mobile-chevron" />
           <select
             className="mobile-set-select-native"
             value={prefs.hwpDefaultFormat}
@@ -118,6 +119,6 @@ export function GeneralSection({ prefs, onUpdatePrefs, children }: GeneralSectio
       <KeepScreenOnRow />
 
       {children}
-    </section>
+    </SettingsGroup>
   )
 }

@@ -1,6 +1,7 @@
 // The "Send feedback" confirm dialog (track T6, spec 3.11): the PC wording, the details that get
 // copied (version, OS, UI language), then [Open survey] copies them and opens the survey.
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import { useHomeRuntime } from '../homeRuntime'
@@ -125,33 +126,22 @@ function FeedbackDialogBody({ onClose }: { readonly onClose: () => void }) {
         )}
         <div className="home-help-dialog-actions" data-platform={info?.platform ?? 'other'}>
           {phase === 'copyFailed' ? (
-            <button
-              type="button"
-              className="mobile-touch-btn mobile-btn-secondary"
-              onClick={onClose}
-              data-testid="home-help-feedback-close"
-            >
+            <Button onClick={onClose} data-testid="home-help-feedback-close">
               {t('homeHelpClose')}
-            </button>
+            </Button>
           ) : (
             <>
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-secondary"
-                onClick={onClose}
-                data-testid="home-help-feedback-cancel"
-              >
+              <Button onClick={onClose} data-testid="home-help-feedback-cancel">
                 {t('homeHelpFeedbackCancel')}
-              </button>
-              <button
-                type="button"
-                className="mobile-touch-btn mobile-btn-primary"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={() => void onOpenSurvey()}
                 disabled={phase === 'busy'}
                 data-testid="home-help-feedback-open"
               >
                 {t('homeHelpFeedbackOpen')}
-              </button>
+              </Button>
             </>
           )}
         </div>

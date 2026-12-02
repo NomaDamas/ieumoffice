@@ -7,6 +7,7 @@ import {
   HomeActUncheckedIcon,
 } from '../../components/icons/home'
 import { DocTypeIcon, IconFileText, IconImage, IconMore } from '../../components/MobileIcons'
+import { IconButton, iconPx } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { isPictureItem, splitFileName } from './items'
 import type { HomeFileItem } from './types'
@@ -73,6 +74,12 @@ export function HomeFileRow({
   const typeLabel = (item.format ?? splitFileName(item.name).ext.slice(1)).toUpperCase()
   const meta = [typeLabel, time, item.location ?? ''].filter((part) => part.length > 0)
 
+  const glyph = isPictureItem(item) ? (
+    <IconImage size={iconPx('m')} />
+  ) : (
+    <IconFileText size={iconPx('m')} />
+  )
+
   const onClick = () => {
     if (longPress.consumeClick()) return
     if (selecting) onToggleSelect()
@@ -98,7 +105,11 @@ export function HomeFileRow({
         >
           {selecting && (
             <span className="home-act-row-check" aria-hidden="true">
-              {selected ? <HomeActCheckedIcon size={22} /> : <HomeActUncheckedIcon size={22} />}
+              {selected ? (
+                <HomeActCheckedIcon size={iconPx('m')} />
+              ) : (
+                <HomeActUncheckedIcon size={iconPx('m')} />
+              )}
             </span>
           )}
           <span
@@ -126,18 +137,14 @@ export function HomeFileRow({
                   {item.format ? (
                     <DocTypeIcon format={item.format} size={34} />
                   ) : (
-                    <span className="home-act-row-glyph">
-                      {isPictureItem(item) ? <IconImage size={20} /> : <IconFileText size={20} />}
-                    </span>
+                    <span className="home-act-row-glyph">{glyph}</span>
                   )}
                 </span>
               </>
             ) : item.format ? (
               <DocTypeIcon format={item.format} size={34} />
             ) : (
-              <span className="home-act-row-glyph">
-                {isPictureItem(item) ? <IconImage size={20} /> : <IconFileText size={20} />}
-              </span>
+              <span className="home-act-row-glyph">{glyph}</span>
             )}
             {thumbnail.kind !== 'none' && typeLabel && (
               <span className="home-act-thumb-badge">{typeLabel}</span>
@@ -150,23 +157,19 @@ export function HomeFileRow({
             </span>
             {item.favorite && (
               <span className="home-act-star" role="img" aria-label={t('homeActFavoriteMark')}>
-                <HomeActStarIcon size={16} fill="currentColor" />
+                <HomeActStarIcon size={iconPx('s')} fill="currentColor" />
               </span>
             )}
           </span>
         </button>
         {!selecting && (
-          <button
-            type="button"
-            className="mobile-icon-btn"
+          <IconButton
+            label={t('homeActRowMenu', { name: item.name })}
+            icon={<IconMore size={iconPx('m')} />}
             data-testid={`home-file-row-more-${item.key}`}
             aria-haspopup="dialog"
-            aria-label={t('homeActRowMenu', { name: item.name })}
-            title={t('homeActRowMenu', { name: item.name })}
             onClick={onOpenMenu}
-          >
-            <IconMore size={20} />
-          </button>
+          />
         )}
       </div>
       {footer}

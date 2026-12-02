@@ -1,6 +1,7 @@
 // The page organizer sheet (spec 3.9): thumbnails in the pending order, tap to pick
 // pages (several at once), drag a page by its grip to move it (the picked pages move
 // together when it is one of them), and the actions on the picked pages.
+import { Button, iconPx } from '../../../../ds'
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { Sheet } from '../../../../components/Sheet'
@@ -141,14 +142,14 @@ export function PagesSheet(props: PagesSheetProps) {
           <span className="m-pdf-pages-count" data-testid="pdf-pages-count">
             {none ? t('pdfPagesNoneSelected') : t('pdfPagesSelected', { n: selected.length })}
           </span>
-          <button
+          <Button
             type="button"
-            className="mobile-touch-btn mobile-btn-ghost"
+            variant="ghost"
             onClick={none ? props.onSelectAll : props.onClearSelection}
             data-testid="pdf-pages-select-all"
           >
             {none ? t('pdfPagesSelectAll') : t('pdfPagesClearSelection')}
-          </button>
+          </Button>
         </div>
 
         <ol className="m-pdf-pages-grid" data-testid="pdf-pages-grid">
@@ -209,7 +210,7 @@ export function PagesSheet(props: PagesSheetProps) {
                     </span>
                     {on ? (
                       <span className="m-pdf-pages-check" aria-hidden="true">
-                        <IconPagesCheck size={16} />
+                        <IconPagesCheck size={iconPx('s')} />
                       </span>
                     ) : null}
                   </span>
@@ -229,7 +230,7 @@ export function PagesSheet(props: PagesSheetProps) {
                     onPointerCancel={() => setDrag(null)}
                     data-testid={`pdf-pages-grip-${page}`}
                   >
-                    <IconPagesGrip size={18} />
+                    <IconPagesGrip size={iconPx('m')} />
                   </span>
                 </span>
               </li>
@@ -240,14 +241,14 @@ export function PagesSheet(props: PagesSheetProps) {
         <div className="m-pdf-pages-actions" role="toolbar" aria-label={t('pdfEditPages')}>
           <Action
             label={t('pdfPagesRotate')}
-            icon={<IconPagesRotate size={20} />}
+            icon={<IconPagesRotate size={iconPx('m')} />}
             disabled={busy || none}
             onPress={props.onRotate}
             testId="pdf-pages-rotate"
           />
           <Action
             label={t('pdfPagesDelete')}
-            icon={<IconPagesDelete size={20} />}
+            icon={<IconPagesDelete size={iconPx('m')} />}
             disabled={busy || none}
             onPress={props.onDelete}
             testId="pdf-pages-delete"
@@ -255,28 +256,28 @@ export function PagesSheet(props: PagesSheetProps) {
           />
           <Action
             label={t('pdfPagesMoveEarlier')}
-            icon={<IconPagesEarlier size={20} />}
+            icon={<IconPagesEarlier size={iconPx('m')} />}
             disabled={busy || none || (block && firstPos === 0)}
             onPress={props.onMoveEarlier}
             testId="pdf-pages-earlier"
           />
           <Action
             label={t('pdfPagesMoveLater')}
-            icon={<IconPagesLater size={20} />}
+            icon={<IconPagesLater size={iconPx('m')} />}
             disabled={busy || none || (block && lastPos === visible.length - 1)}
             onPress={props.onMoveLater}
             testId="pdf-pages-later"
           />
           <Action
             label={t('pdfPagesBlankBefore')}
-            icon={<IconPagesBlankBefore size={20} />}
+            icon={<IconPagesBlankBefore size={iconPx('m')} />}
             disabled={busy}
             onPress={() => props.onBlank('before')}
             testId="pdf-pages-blank-before"
           />
           <Action
             label={t('pdfPagesBlankAfter')}
-            icon={<IconPagesBlankAfter size={20} />}
+            icon={<IconPagesBlankAfter size={iconPx('m')} />}
             disabled={busy}
             onPress={() => props.onBlank('after')}
             testId="pdf-pages-blank-after"
@@ -284,7 +285,7 @@ export function PagesSheet(props: PagesSheetProps) {
           {props.onImport ? (
             <Action
               label={t('pdfPagesImport')}
-              icon={<IconPagesImport size={20} />}
+              icon={<IconPagesImport size={iconPx('m')} />}
               disabled={busy}
               onPress={props.onImport}
               testId="pdf-pages-import"

@@ -1,6 +1,7 @@
 // The first-run guide (track T6): a single welcome screen over the home. No folder picker,
 // no AI question, no account, no OS permission prompt. Folder linking lives in the [Folders] tab.
 import { useEffect, useRef } from 'react'
+import { Button } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import './layer.css'
@@ -37,14 +38,9 @@ export function FirstRunOverlay({ onFinish }: FirstRunOverlayProps) {
         </h2>
         <p className="home-run-first-body">{t('homeRunWelcomeBody')}</p>
         <div className="home-run-first-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            data-testid="home-run-first-start"
-            onClick={onFinish}
-          >
+          <Button variant="primary" data-testid="home-run-first-start" onClick={onFinish}>
             {t('homeRunStart')}
-          </button>
+          </Button>
         </div>
       </section>
     </div>
