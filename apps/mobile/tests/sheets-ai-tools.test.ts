@@ -115,6 +115,8 @@ describe('the spreadsheet AI tools on the phone', () => {
       expect(executor, op).toContain(`.op === '${op}'`)
     }
     expect(phoneUnavailableOpsError([{ op: 'set_cell' }])).toBeNull()
+    expect(phoneUnavailableOpsError([{ op: 'add_conditional_format' }])).toBeNull()
+    expect(phoneUnavailableOpsError([{ op: 'clear_conditional_formats' }])).toBeNull()
     expect(phoneUnavailableOpsError([{ op: 'set_cell' }, { op: 'add_image' }])).toContain(
       'Not available in the phone app: add_image',
     )

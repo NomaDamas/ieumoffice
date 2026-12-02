@@ -42,4 +42,9 @@ export const ja = {
   sheetsValidationStopWaiting: '中止',
   sheetsValidationPendingEdit:
     'セルの入力規則をまだ確認しています。確認が終わってから編集するか、保存を選んで「中止」を押してください。',
+  sheetsCellMenuCut: '切り取り',
+  sheetsCellMenuCopy: 'コピー',
+  sheetsCellMenuInsertDelete: '挿入・削除',
+  sheetsCellMenuFormat: 'セルの書式',
+  sheetsCellMenuFilterNoMatch: '選択したセルではフィルターを適用できません。',
 } as const satisfies Record<keyof typeof zh, string>

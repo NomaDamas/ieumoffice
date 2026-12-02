@@ -11,12 +11,14 @@ import { UniverSheetsPlugin } from '@univerjs/sheets'
 import { UniverSheetsFilterPlugin } from '@univerjs/sheets-filter'
 import { UniverSheetsNumfmtPlugin } from '@univerjs/sheets-numfmt'
 import { UniverSheetsSortPlugin } from '@univerjs/sheets-sort'
+import { UniverSheetsConditionalFormattingPlugin } from '@univerjs/sheets-conditional-formatting'
 import sheetsEnUS from '@univerjs/sheets/locale/en-US'
 import { FWorkbook } from '@univerjs/sheets/facade'
 import '@univerjs/sheets-ui/facade'
 import '@univerjs/sheets-filter/facade'
 import '@univerjs/sheets-numfmt/facade'
 import '@univerjs/sheets-sort/facade'
+import '@univerjs/sheets-conditional-formatting/facade'
 import {
   AgentLoop,
   type AgentStreamCallbacks,
@@ -98,6 +100,7 @@ function boot() {
   univer.registerPlugin(UniverSheetsNumfmtPlugin)
   univer.registerPlugin(UniverSheetsFilterPlugin)
   univer.registerPlugin(UniverSheetsSortPlugin)
+  univer.registerPlugin(UniverSheetsConditionalFormattingPlugin)
   const univerAPI = FUniver.newAPI(univer)
   const runtime = { univer, univerAPI } as unknown as UniverRuntime
   const file = structuredClone(FILE)
@@ -408,6 +411,56 @@ describe('the phone spreadsheet AI run', () => {
       'Not available in the phone app: add_image',
     )
     expect(ai.undo()).toBeNull()
+  }, 180_000)
+
+  it('applies and clears conditional formatting through AI propose_operations (V5 Q2)', async () => {
+    const { runtime, lazyWorkbookRef, sheet, grid } = boot()
+    const { host } = fakeHost()
+    const ai = aiContext()
+    await runScript(documentContext(grid, host), ai.ctx, [
+      [
+        {
+          id: 'call-cf-add',
+          name: 'propose_operations',
+          input: {
+            summary: 'Highlight high values',
+            operations: [
+              {
+                op: 'add_conditional_format',
+                sheetId: 'sheet-1',
+                range: 'A1:A5',
+                rule: {
+                  kind: 'number',
+                  operator: 'greaterThan',
+                  value: 50,
+                  format: { fillColor: '#FFC7CE', fontColor: '#9C0006' },
+                },
+              },
+            ],
+          },
+        },
+      ],
+      'Done.',
+    ])
+    expect(sheet.getConditionalFormattingRules()).toHaveLength(1)
+    const req = await saveRequest(runtime, lazyWorkbookRef)
+    expect(req.cfStates).toHaveLength(1)
+    expect(req.cfStates[0]!.rules).toHaveLength(1)
+
+    await runScript(documentContext(grid, host), ai.ctx, [
+      [
+        {
+          id: 'call-cf-clear',
+          name: 'propose_operations',
+          input: {
+            summary: 'Clear conditional formats',
+            operations: [{ op: 'clear_conditional_formats', sheetId: 'sheet-1' }],
+          },
+        },
+      ],
+      'Done.',
+    ])
+    expect(sheet.getConditionalFormattingRules()).toHaveLength(0)
   }, 180_000)
 
   it('clears the marks when the workbook goes away', async () => {

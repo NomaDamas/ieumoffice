@@ -166,6 +166,20 @@ describe('a protected sheet', () => {
     ['a move out of locked cells', { op: 'move_range', source: 'A1', target: 'B3' }],
     ['a format', { op: 'format_range', range: 'B3', format: { bold: true } }],
     ['a new row', { op: 'insert_rows', row: 2, count: 1 }],
+    [
+      'a conditional format',
+      {
+        op: 'add_conditional_format',
+        range: 'B3:B4',
+        rule: {
+          kind: 'number',
+          operator: 'greaterThan',
+          value: 10,
+          format: { fillColor: '#FFC7CE' },
+        },
+      },
+    ],
+    ['clearing conditional formats', { op: 'clear_conditional_formats' }],
   ])(
     'refuses the AI %s, and tells it so',
     async (_name, op) => {

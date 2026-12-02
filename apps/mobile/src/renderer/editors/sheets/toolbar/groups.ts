@@ -43,7 +43,8 @@ export interface ToolbarItem {
 }
 
 /** A row that opens a picker inside the same sheet instead of sending a command. */
-export type ToolbarPicker = 'fontFamily' | 'fontSize' | 'numberFormat' | 'find' | 'replace'
+export type ToolbarPicker =
+  'fontFamily' | 'fontSize' | 'numberFormat' | 'conditionalFormat' | 'find' | 'replace'
 
 export interface ToolbarSection {
   readonly id: string
@@ -231,6 +232,12 @@ export function toolbarGroups(lang: Lang): readonly ToolbarGroup[] {
             item('decimalInc', 'decimal-inc', pc('appIncreaseDecimal'), { face: '.0+' }),
             item('decimalDec', 'decimal-dec', pc('appDecreaseDecimal'), { face: '.0−' }),
           ],
+        },
+        {
+          id: 'conditionalFormat',
+          title: pc('appConditionalFormatting'),
+          pickers: ['conditionalFormat'],
+          items: [],
         },
       ],
     },
