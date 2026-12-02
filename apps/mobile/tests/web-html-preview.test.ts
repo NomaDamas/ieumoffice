@@ -180,11 +180,21 @@ describe('the frame guards', () => {
     attachFrameGuards(doc, (sid) => pressed.push(sid))
 
     doc.querySelector('rect')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    doc.querySelector(`[${SID_ATTR}="17"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    doc.querySelector(`[${SID_ATTR}="22"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    doc.querySelector(`[${SID_ATTR}="31"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    doc.querySelector(`[${SID_ATTR}="43"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    doc.querySelector(`[${SID_ATTR}="52"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc
+      .querySelector(`[${SID_ATTR}="17"]`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc
+      .querySelector(`[${SID_ATTR}="22"]`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc
+      .querySelector(`[${SID_ATTR}="31"]`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc
+      .querySelector(`[${SID_ATTR}="43"]`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    doc
+      .querySelector(`[${SID_ATTR}="52"]`)!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }))
 
     expect(pressed).toEqual([10, 15, 20, 30, 40, 50])
   })
