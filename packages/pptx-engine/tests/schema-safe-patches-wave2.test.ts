@@ -228,18 +228,20 @@ describe.skipIf(!available && !process.env.CI)('schema-safe patches, wave 2', ()
   it('formatted notes edits and newly created notesSlide parts stay schema-clean', async () => {
     const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'notes')
 
-    const formatted = await openPptx(
-      readFileSync(join(fixturesDir, '01-powerpoint-formatted-notes.pptx')),
-    )
+    const formatted = await openPptx(readFileSync(join(fixturesDir, '01-formatted-notes.pptx')))
     expect(setSlideNotes(formatted, 0, '인사말\n핵심 수치: 45%\n질의응답 5분')).toBe(true)
     expect(await validatePptx(await savePptx(formatted))).toEqual([])
 
-    const hancom = await openPptx(readFileSync(join(fixturesDir, '02-hancom-empty-br-notes.pptx')))
+    const emptyBr = await openPptx(readFileSync(join(fixturesDir, '02-empty-br-notes.pptx')))
     expect(
-      setSlideNotes(hancom, 0, '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄'),
+      setSlideNotes(
+        emptyBr,
+        0,
+        '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄',
+      ),
     ).toBe(true)
-    expect(setSlideNotes(hancom, 1, '두 번째 슬라이드 새 발표자 노트')).toBe(true)
-    expect(await validatePptx(await savePptx(hancom))).toEqual([])
+    expect(setSlideNotes(emptyBr, 1, '두 번째 슬라이드 새 발표자 노트')).toBe(true)
+    expect(await validatePptx(await savePptx(emptyBr))).toEqual([])
 
     const noNotes = await openPptx(readFileSync(join(fixturesDir, '03-no-notes-deck.pptx')))
     expect(setSlideNotes(noNotes, 0, 'Welcome everyone\nKey point & <summary>')).toBe(true)

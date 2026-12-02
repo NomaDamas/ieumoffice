@@ -76,7 +76,15 @@ interface ParsedParagraph {
 const PARA_RE = /<a:p(?:\s[^>]*)?\/>|<a:p(?:\s[^>]*)?>([\s\S]*?)<\/a:p>/g
 const TEXT_RE = /<a:t(?:\s[^>]*)?\/>|<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g
 const RUN_RE = /<a:r(?:\s[^>]*)?>([\s\S]*?)<\/a:r>/g
+const RPR_RE = /<a:rPr(?:\s[^>]*)?\/>|<a:rPr(?:\s[^>]*)?>[\s\S]*?<\/a:rPr>/
+const BR_RE = /<a:br(?:\s[^>]*)?\/>|<a:br(?:\s[^>]*)?>[\s\S]*?<\/a:br>/g
+const PARA_CHILD_RE =
+  /<a:r(?:\s[^>]*)?>([\s\S]*?)<\/a:r>|<a:br(?:\s[^>]*)?\/>|<a:br(?:\s[^>]*)?>([\s\S]*?)<\/a:br>|<a:fld(?:\s[^>]*)?\/>|<a:fld(?:\s[^>]*)?>([\s\S]*?)<\/a:fld>/g
 const TXBODY_RE = /(<p:txBody(?:\s[^>]*)?>)([\s\S]*?)(<\/p:txBody>)/
+const SELF_CLOSING_TXBODY_RE = /<p:txBody(?:\s[^>]*)?\/>/
+const SPPR_RE = /<p:spPr(?:\s[^>]*)?\/>|<p:spPr(?:\s[^>]*)?>[\s\S]*?<\/p:spPr>/
+const STYLE_AFTER_RE = /^(\s*(?:<p:style(?:\s[^>]*)?\/>|<p:style(?:\s[^>]*)?>[\s\S]*?<\/p:style>))/
+const BODYPR_RE = /<a:bodyPr(?:\s[^>]*)?\/>|<a:bodyPr(?:\s[^>]*)?>[\s\S]*?<\/a:bodyPr>/
 const LANG_RE = /\blang=["']([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)["']/
 
 function extractParagraphText(paraInner: string | undefined): string {
@@ -124,10 +132,8 @@ export function getSlideNotes(archive: PackageArchive, slidePath: string): strin
 }
 
 function formatTextTag(text: string): string {
-  const escaped = escapeXmlText(text)
-  return /^\s|\s$/.test(text)
-    ? `<a:t xml:space="preserve">${escaped}</a:t>`
-    : `<a:t>${escaped}</a:t>`
+  // DrawingML a:t is xsd:string with no attributes; whitespace is preserved as written.
+  return `<a:t>${escapeXmlText(text)}</a:t>`
 }
 
 function stripHyperlink(rPrXml: string): string {
@@ -235,7 +241,13 @@ function splitParagraphParts(paraRaw: string): {
 
 function extractFirstRPr(middle: string): string | null {
   for (const m of middle.matchAll(RUN_RE)) {
-    const rPr = /<a:rPr(?:\s[^>]*)?\/>|<a:rPr(?:\s[^>]*)?>[\s\S]*?<\/a:rPr>/.exec(m[1]!)?.[0]
+    const rPr = RPR_RE.exec(m[1]!)?.[0]
+    if (rPr) return stripHyperlink(rPr)
+  }
+  for (const m of middle.matchAll(PARA_CHILD_RE)) {
+    const inner = m[1] ?? m[3]
+    if (!inner) continue
+    const rPr = RPR_RE.exec(inner)?.[0]
     if (rPr) return stripHyperlink(rPr)
   }
   return null
@@ -276,7 +288,8 @@ function buildNewParagraph(line: string, template: ParaTemplate): string {
   return `<a:p>${template.pPr}<a:r>${template.rPr}${formatTextTag(line)}</a:r>${template.endParaRPr}</a:p>`
 }
 
-interface ParsedRun {
+interface ParaToken {
+  readonly kind: 'run' | 'br' | 'fld'
   readonly raw: string
   readonly rPr: string
   readonly text: string
@@ -298,6 +311,160 @@ function commonSuffixLen(a: string, b: string, prefixLen: number): number {
   return i
 }
 
+function parseParaTokens(middle: string): ParaToken[] | null {
+  if (middle.replace(PARA_CHILD_RE, '').trim() !== '') return null
+  const tokens: ParaToken[] = []
+  let offset = 0
+  for (const m of middle.matchAll(PARA_CHILD_RE)) {
+    const raw = m[0]
+    if (m[1] !== undefined) {
+      const inner = m[1]
+      const rPr = RPR_RE.exec(inner)?.[0] ?? ''
+      const text = extractParagraphText(inner)
+      tokens.push({ kind: 'run', raw, rPr, text, start: offset, end: offset + text.length })
+      offset += text.length
+    } else if (raw.startsWith('<a:br')) {
+      const inner = m[2] ?? ''
+      const rPr = inner ? (RPR_RE.exec(inner)?.[0] ?? '') : ''
+      tokens.push({ kind: 'br', raw, rPr, text: '', start: offset, end: offset })
+    } else {
+      const inner = m[3] ?? ''
+      const rPr = inner ? (RPR_RE.exec(inner)?.[0] ?? '') : ''
+      const text = extractParagraphText(inner)
+      tokens.push({ kind: 'fld', raw, rPr, text, start: offset, end: offset + text.length })
+      offset += text.length
+    }
+  }
+  return tokens
+}
+
+function pickStyleRPr(tokens: readonly ParaToken[], idx: number, fallbackRPr: string): string {
+  if (idx < tokens.length && tokens[idx]!.kind === 'run') {
+    return tokens[idx]!.rPr ? stripHyperlink(tokens[idx]!.rPr) : ''
+  }
+  for (let i = Math.min(idx - 1, tokens.length - 1); i >= 0; i -= 1) {
+    if (tokens[i]!.kind === 'run') {
+      return tokens[i]!.rPr ? stripHyperlink(tokens[i]!.rPr) : ''
+    }
+  }
+  for (let i = Math.max(idx, 0); i < tokens.length; i += 1) {
+    if (tokens[i]!.kind === 'run') {
+      return tokens[i]!.rPr ? stripHyperlink(tokens[i]!.rPr) : ''
+    }
+  }
+  for (let i = Math.min(idx - 1, tokens.length - 1); i >= 0; i -= 1) {
+    if (tokens[i]!.rPr) return stripHyperlink(tokens[i]!.rPr)
+  }
+  for (let i = Math.max(idx, 0); i < tokens.length; i += 1) {
+    if (tokens[i]!.rPr) return stripHyperlink(tokens[i]!.rPr)
+  }
+  return fallbackRPr ? stripHyperlink(fallbackRPr) : ''
+}
+
+function patchTokenSlice(
+  tokens: readonly ParaToken[],
+  newText: string,
+  fallbackRPr: string,
+): string {
+  if (tokens.length === 0) {
+    if (newText.length === 0) return ''
+    const cleanRPr = fallbackRPr ? stripHyperlink(fallbackRPr) : ''
+    return `<a:r>${cleanRPr}${formatTextTag(newText)}</a:r>`
+  }
+
+  const oldText = tokens.map((t) => t.text).join('')
+  if (oldText === newText) {
+    return tokens.map((t) => t.raw).join('')
+  }
+
+  const base = tokens[0]!.start
+  const cp = commonPrefixLen(oldText, newText)
+  const cs = commonSuffixLen(oldText, newText, cp)
+  const suffixBoundary = oldText.length - cs
+
+  let prefixTok = 0
+  while (prefixTok < tokens.length && tokens[prefixTok]!.end - base <= cp) prefixTok += 1
+
+  let suffixTok = tokens.length
+  while (suffixTok > prefixTok && tokens[suffixTok - 1]!.start - base >= suffixBoundary) {
+    suffixTok -= 1
+  }
+
+  const keptPrefixChars = prefixTok > 0 ? tokens[prefixTok - 1]!.end - base : 0
+  const keptSuffixChars =
+    suffixTok < tokens.length ? oldText.length - (tokens[suffixTok]!.start - base) : 0
+  const midTokens = tokens.slice(prefixTok, suffixTok)
+  const midText = newText.slice(keptPrefixChars, newText.length - keptSuffixChars)
+
+  const out: string[] = []
+  for (let i = 0; i < prefixTok; i += 1) out.push(tokens[i]!.raw)
+
+  const hasAnchor = midTokens.some((t) => t.kind === 'br' || t.kind === 'fld')
+  if (!hasAnchor) {
+    if (midText.length > 0) {
+      const cleanRPr = pickStyleRPr(tokens, prefixTok, fallbackRPr)
+      out.push(`<a:r>${cleanRPr}${formatTextTag(midText)}</a:r>`)
+    }
+  } else {
+    const fldIndices: number[] = []
+    for (let i = 0; i < midTokens.length; i += 1) {
+      if (midTokens[i]!.kind === 'fld') fldIndices.push(i)
+    }
+
+    let matchedFlds: Array<{ readonly tokIdx: number; readonly pos: number }> | null = null
+    if (fldIndices.length > 0) {
+      const matches: Array<{ readonly tokIdx: number; readonly pos: number }> = []
+      let cursor = 0
+      let ok = true
+      for (const tokIdx of fldIndices) {
+        const fldText = midTokens[tokIdx]!.text
+        if (fldText.length === 0) {
+          matches.push({ tokIdx, pos: cursor })
+        } else {
+          const pos = midText.indexOf(fldText, cursor)
+          if (pos < 0) {
+            ok = false
+            break
+          }
+          matches.push({ tokIdx, pos })
+          cursor = pos + fldText.length
+        }
+      }
+      if (ok) matchedFlds = matches
+    }
+
+    if (matchedFlds) {
+      let prevTok = 0
+      let prevPos = 0
+      for (const { tokIdx, pos } of matchedFlds) {
+        out.push(
+          patchTokenSlice(
+            midTokens.slice(prevTok, tokIdx),
+            midText.slice(prevPos, pos),
+            fallbackRPr,
+          ),
+        )
+        out.push(midTokens[tokIdx]!.raw)
+        prevTok = tokIdx + 1
+        prevPos = pos + midTokens[tokIdx]!.text.length
+      }
+      out.push(patchTokenSlice(midTokens.slice(prevTok), midText.slice(prevPos), fallbackRPr))
+    } else {
+      // Unmatchable span across anchors: rewrite text with a run while keeping every <a:br> intact
+      const cleanRPr = pickStyleRPr(tokens, prefixTok, fallbackRPr)
+      if (midText.length > 0) {
+        out.push(`<a:r>${cleanRPr}${formatTextTag(midText)}</a:r>`)
+      }
+      for (const tok of midTokens) {
+        if (tok.kind === 'br') out.push(tok.raw)
+      }
+    }
+  }
+
+  for (let i = suffixTok; i < tokens.length; i += 1) out.push(tokens[i]!.raw)
+  return out.join('')
+}
+
 function patchParagraph(paraRaw: string, newText: string, template: ParaTemplate): string {
   const parts = splitParagraphParts(paraRaw)
   if (parts.selfClosing) {
@@ -308,54 +475,15 @@ function patchParagraph(paraRaw: string, newText: string, template: ParaTemplate
     return `${parts.openTag}${parts.pPr}${parts.endParaRPr || template.endParaRPr}</a:p>`
   }
 
-  // Check if the paragraph body consists solely of <a:r> runs so we can keep untouched runs verbatim
-  const runsOnly = parts.middle.replace(RUN_RE, '').trim() === ''
-  const runs: ParsedRun[] = []
-  if (runsOnly) {
-    let offset = 0
-    for (const m of parts.middle.matchAll(RUN_RE)) {
-      const inner = m[1]!
-      const rPr =
-        /<a:rPr(?:\s[^>]*)?\/>|<a:rPr(?:\s[^>]*)?>[\s\S]*?<\/a:rPr>/.exec(inner)?.[0] ?? ''
-      const text = extractParagraphText(inner)
-      runs.push({ raw: m[0], rPr, text, start: offset, end: offset + text.length })
-      offset += text.length
-    }
-  }
-
-  if (runs.length > 0) {
-    const oldText = runs.map((r) => r.text).join('')
-    const cp = commonPrefixLen(oldText, newText)
-    const cs = commonSuffixLen(oldText, newText, cp)
-
-    let prefixCount = 0
-    while (prefixCount < runs.length && runs[prefixCount]!.end <= cp) prefixCount += 1
-
-    let suffixStart = runs.length
-    const suffixBoundary = oldText.length - cs
-    while (suffixStart > prefixCount && runs[suffixStart - 1]!.start >= suffixBoundary) {
-      suffixStart -= 1
-    }
-
-    const keptPrefixChars = prefixCount > 0 ? runs[prefixCount - 1]!.end : 0
-    const keptSuffixChars =
-      suffixStart < runs.length ? oldText.length - runs[suffixStart]!.start : 0
-    const middleText = newText.slice(keptPrefixChars, newText.length - keptSuffixChars)
-
-    const outRuns: string[] = []
-    for (let i = 0; i < prefixCount; i += 1) outRuns.push(runs[i]!.raw)
-    if (middleText.length > 0) {
-      const styleSource =
-        prefixCount < suffixStart ? runs[prefixCount]! : runs[Math.max(0, prefixCount - 1)]!
-      const cleanRPr = styleSource.rPr ? stripHyperlink(styleSource.rPr) : ''
-      outRuns.push(`<a:r>${cleanRPr}${formatTextTag(middleText)}</a:r>`)
-    }
-    for (let i = suffixStart; i < runs.length; i += 1) outRuns.push(runs[i]!.raw)
-    return `${parts.openTag}${parts.pPr}${outRuns.join('')}${parts.endParaRPr}</a:p>`
-  }
-
   const fallbackRPr = extractFirstRPr(parts.middle) ?? template.rPr
-  return `${parts.openTag}${parts.pPr}<a:r>${fallbackRPr}${formatTextTag(newText)}</a:r>${parts.endParaRPr}</a:p>`
+  const tokens = parseParaTokens(parts.middle)
+  if (tokens && tokens.length > 0) {
+    const patchedMiddle = patchTokenSlice(tokens, newText, fallbackRPr)
+    return `${parts.openTag}${parts.pPr}${patchedMiddle}${parts.endParaRPr}</a:p>`
+  }
+
+  const keptBrs = parts.middle.match(BR_RE)?.join('') ?? ''
+  return `${parts.openTag}${parts.pPr}<a:r>${fallbackRPr}${formatTextTag(newText)}</a:r>${keptBrs}${parts.endParaRPr}</a:p>`
 }
 
 /** Longest common subsequence anchors between oldTexts and newLines (within bounded DP budget). */
@@ -409,10 +537,12 @@ function patchNotesTxBody(
   if (allOldParas.length === 0) {
     const fresh = buildNotesTxBody(text, fallbackLang)
     const freshParas = TXBODY_RE.exec(fresh)?.[2]?.replace(/^<a:bodyPr\/><a:lstStyle\/>/, '') ?? ''
-    return `${txOpen}${txInner}${freshParas}${txClose}`
+    const bodyPrPrefix = BODYPR_RE.test(txInner!) ? '' : '<a:bodyPr/>'
+    return `${txOpen}${bodyPrPrefix}${txInner}${freshParas}${txClose}`
   }
 
   const txPrefix = txInner!.slice(0, allOldParas[0]!.start)
+  const bodyPrPrefix = BODYPR_RE.test(txPrefix) ? '' : '<a:bodyPr/>'
   const txSuffix = txInner!.slice(allOldParas[allOldParas.length - 1]!.end)
   const paraSep =
     allOldParas.length >= 2 ? txInner!.slice(allOldParas[0]!.end, allOldParas[1]!.start) : ''
@@ -424,7 +554,7 @@ function patchNotesTxBody(
 
   const newLines = text.split(/\r\n|\r|\n/)
   if (newLines.every((l) => l === '')) {
-    return `${txOpen}${txPrefix}<a:p>${firstTemplate.pPr}${firstTemplate.endParaRPr}</a:p>${txSuffix}${txClose}`
+    return `${txOpen}${bodyPrPrefix}${txPrefix}<a:p>${firstTemplate.pPr}${firstTemplate.endParaRPr}</a:p>${txSuffix}${txClose}`
   }
 
   // Drop trailing empty placeholder paragraphs only when they exceed the target line count
@@ -506,7 +636,22 @@ function patchNotesTxBody(
     outParas.push(oldParas[i]!.raw)
   }
 
-  return `${txOpen}${txPrefix}${outParas.join(paraSep)}${txSuffix}${txClose}`
+  return `${txOpen}${bodyPrPrefix}${txPrefix}${outParas.join(paraSep)}${txSuffix}${txClose}`
+}
+
+/** Insert or replace <p:txBody> in a <p:sp> at the CT_Shape schema slot (after spPr/style, before extLst). */
+function insertTxBodyInSp(spXml: string, txBody: string): string {
+  if (SELF_CLOSING_TXBODY_RE.test(spXml)) {
+    return spXml.replace(SELF_CLOSING_TXBODY_RE, () => txBody)
+  }
+  const spPr = SPPR_RE.exec(spXml)
+  if (spPr) {
+    let insertAt = spPr.index + spPr[0].length
+    const styleAfter = STYLE_AFTER_RE.exec(spXml.slice(insertAt))
+    if (styleAfter) insertAt += styleAfter[1]!.length
+    return spXml.slice(0, insertAt) + txBody + spXml.slice(insertAt)
+  }
+  return spXml.replace('</p:sp>', () => `${txBody}</p:sp>`)
 }
 
 const NOTES_BODY_SP_OPEN =
@@ -542,7 +687,7 @@ export function setSlideNotes(opened: OpenedPptx, slideIndex: number, text: stri
       : buildNotesTxBody(text, fallbackLang)
     const patched = existingTx
       ? body.xml.replace(TXBODY_RE, () => txBody)
-      : body.xml.replace('</p:sp>', () => `${txBody}</p:sp>`)
+      : insertTxBodyInSp(body.xml, txBody)
     next = xml.slice(0, body.start) + patched + xml.slice(body.end)
   } else {
     const txBody = buildNotesTxBody(text, fallbackLang)

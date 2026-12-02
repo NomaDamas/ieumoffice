@@ -223,13 +223,13 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
   const noteFx = (name: string) => readFileSync(join(here, 'fixtures', 'notes', name))
 
   it('reads attributed <a:p ...> paragraphs and preserves untouched paragraphs and rich formatting', async () => {
-    const opened = await openPptx(noteFx('01-powerpoint-formatted-notes.pptx'))
+    const opened = await openPptx(noteFx('01-formatted-notes.pptx'))
     const slide0 = opened.deck.slides[0]!.path
     const slide1 = opened.deck.slides[1]!.path
     const origNotes1 = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
     const origNotes2 = opened.archive.readText('ppt/notesSlides/notesSlide2.xml')!
 
-    // Reads all 3 paragraphs including <a:p a14:paraId="1A2B3C4D">
+    // Reads all 3 paragraphs including <a:p xmlns:a="...">
     expect(getSlideNotes(opened.archive, slide0)).toBe('인사말\n핵심 수치: 42%\n질의응답 5분')
 
     // Edit only P1 ("42%" -> "45%"); P0 and P2 stay untouched
@@ -252,18 +252,22 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     // Untouched P0 (bold red C00000 + Malgun Gothic) preserved byte-for-byte
     const p0Orig = /<a:p><a:pPr algn="l"[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
     expect(afterNotes1).toContain(p0Orig)
-    // Untouched P2 (attributed <a:p a14:paraId="1A2B3C4D">) preserved byte-for-byte
-    const p2Orig = /<a:p a14:paraId="1A2B3C4D"[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
+    // Untouched P2 (attributed <a:p xmlns:a="...">) preserved byte-for-byte
+    const p2Orig =
+      /<a:p xmlns:a="http:\/\/schemas\.openxmlformats\.org\/drawingml\/2006\/main"[\s\S]*?<\/a:p>/.exec(
+        origNotes1,
+      )![0]
     expect(afterNotes1).toContain(p2Orig)
-    // Edited P1 keeps its bullet pPr, first run, and bold second run with "45%"
+    // Edited P1 keeps its bullet pPr, first run, and bold second run with "45%" without invalid xml:space
     expect(afterNotes1).toContain('<a:pPr lvl="1"><a:buChar char="•"/></a:pPr>')
-    expect(afterNotes1).toContain('<a:t xml:space="preserve">핵심 수치: </a:t>')
+    expect(afterNotes1).toContain('<a:t>핵심 수치: </a:t>')
     expect(afterNotes1).toContain('<a:rPr lang="ko-KR" sz="1200" b="1"/><a:t>45%</a:t>')
+    expect(afterNotes1).not.toContain('xml:space')
     expect(afterNotes1).not.toContain('zh-CN')
   })
 
   it('reads self-closing <a:p/>, preserves <a:br> in untouched paragraphs, and inherits font on appended lines', async () => {
-    const opened = await openPptx(noteFx('02-hancom-empty-br-notes.pptx'))
+    const opened = await openPptx(noteFx('02-empty-br-notes.pptx'))
     const slide0 = opened.deck.slides[0]!.path
     const origNotes1 = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
 
@@ -288,15 +292,16 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     // Untouched <a:br> paragraph preserved byte-for-byte
     const brParaOrig = /<a:p>[\s\S]*?<a:br[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
     expect(afterNotes1).toContain(brParaOrig)
-    // Leading-space paragraph preserved byte-for-byte
-    expect(afterNotes1).toContain('<a:t xml:space="preserve">  들여쓰기 첫 줄</a:t>')
-    // Appended paragraph inherits ko-KR and Hancom font from preceding paragraph
+    // Leading-space paragraph preserved byte-for-byte with plain <a:t>
+    expect(afterNotes1).toContain('<a:t>  들여쓰기 첫 줄</a:t>')
+    expect(afterNotes1).not.toContain('xml:space')
+    // Appended paragraph inherits ko-KR and East Asian font from preceding paragraph
     expect(afterNotes1).toContain('<a:ea typeface="함초롬바탕"/></a:rPr><a:t>새로 붙인 줄</a:t>')
     expect(afterNotes1).not.toContain('zh-CN')
   })
 
   it('leaves notesSlide byte-identical on no-op write and avoids creating parts when setting empty notes on a slide without notes', async () => {
-    const withNotes = await openPptx(noteFx('01-powerpoint-formatted-notes.pptx'))
+    const withNotes = await openPptx(noteFx('01-formatted-notes.pptx'))
     const origXml = withNotes.archive.readText('ppt/notesSlides/notesSlide1.xml')!
     expect(setSlideNotes(withNotes, 0, '인사말\n핵심 수치: 42%\n질의응답 5분')).toBe(true)
     expect(withNotes.archive.readText('ppt/notesSlides/notesSlide1.xml')).toBe(origXml)
@@ -311,7 +316,7 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
 
   it('infers deck/slide lang for newly created notes and omits lang when none can be inferred (no hardcoded zh-CN)', async () => {
     // Korean deck: slide 1 has no notesSlide yet -> infers ko-KR
-    const koDeck = await openPptx(noteFx('02-hancom-empty-br-notes.pptx'))
+    const koDeck = await openPptx(noteFx('02-empty-br-notes.pptx'))
     expect(setSlideNotes(koDeck, 1, '두 번째 슬라이드 새 발표자 노트')).toBe(true)
     const koNotes2 = koDeck.archive.readText('ppt/notesSlides/notesSlide2.xml')!
     expect(koNotes2).toContain('lang="ko-KR"')
@@ -340,7 +345,7 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     expect(setSlideNotes(defDeck, 0, '発表メモ')).toBe(true)
     expect(defDeck.archive.readText('ppt/notesSlides/notesSlide1.xml')).toContain('lang="ja-JP"')
 
-    // Deck with no lang attribute anywhere -> omits lang attribute completely
+    // Deck with no lang attribute anywhere -> omits lang attribute completely, keeps whitespace without xml:space
     const bare = await openPptx(await createBlankPptx())
     for (const path of [...bare.archive.entries.keys()]) {
       if (path.endsWith('.xml')) {
@@ -353,12 +358,13 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     expect(setSlideNotes(bare, 0, 'Neutral line\n  spaced  ')).toBe(true)
     const bareNotes = bare.archive.readText('ppt/notesSlides/notesSlide1.xml')!
     expect(bareNotes).not.toContain('lang=')
-    expect(bareNotes).toContain('<a:t xml:space="preserve">  spaced  </a:t>')
+    expect(bareNotes).toContain('<a:t>  spaced  </a:t>')
+    expect(bareNotes).not.toContain('xml:space')
     expect(getSlideNotes(bare.archive, bare.deck.slides[0]!.path)).toBe('Neutral line\n  spaced  ')
   })
 
-  it('handles attributed <p:sp ...>, strips hyperlinks on newly cloned paragraphs, and preserves xml:space on edited runs', async () => {
-    const opened = await openPptx(noteFx('01-powerpoint-formatted-notes.pptx'))
+  it('handles attributed <p:sp ...>, strips hyperlinks on newly cloned paragraphs, and keeps plain <a:t> on spaced text', async () => {
+    const opened = await openPptx(noteFx('01-formatted-notes.pptx'))
     const notesPath = 'ppt/notesSlides/notesSlide1.xml'
     const xml = opened.archive
       .readText(notesPath)!
@@ -380,9 +386,138 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     expect(updated).toContain('<p:sp useBgFill="0">')
     // Original linked paragraph stays untouched with its hyperlink
     expect(updated).toContain('<a:hlinkClick r:id="rId9"/></a:rPr><a:t>질의응답 5분</a:t>')
-    // Newly appended paragraph does not inherit the hyperlink and preserves leading space and $&
-    expect(updated).toContain('<a:t xml:space="preserve">  후속 메모 $&amp;</a:t>')
+    // Newly appended paragraph does not inherit the hyperlink and preserves leading space and $& without xml:space
+    expect(updated).toContain('<a:t>  후속 메모 $&amp;</a:t>')
+    expect(updated).not.toContain('xml:space')
     const appendedPara = updated.slice(updated.lastIndexOf('<a:p'))
     expect(appendedPara).not.toContain('hlinkClick')
+  })
+
+  it('preserves <a:br> and run formatting when editing a paragraph with line breaks', async () => {
+    const opened = await openPptx(await createBlankPptx())
+    const slidePath = opened.deck.slides[0]!.path
+    setSlideNotes(opened, 0, 'seed')
+    const notesPath = 'ppt/notesSlides/notesSlide1.xml'
+    const base = opened.archive.readText(notesPath)!
+    const brTx =
+      '<p:txBody><a:bodyPr/><a:lstStyle/>' +
+      '<a:p>' +
+      '<a:r><a:rPr lang="ko-KR" b="1"/><a:t>A</a:t></a:r>' +
+      '<a:br><a:rPr lang="ko-KR"/></a:br>' +
+      '<a:r><a:rPr lang="ko-KR"/><a:t>B</a:t></a:r>' +
+      '</a:p></p:txBody>'
+    opened.archive.entries.set(
+      notesPath,
+      Buffer.from(
+        base.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, () => brTx),
+        'utf8',
+      ),
+    )
+
+    // Append "x" to "[bold A]<a:br>[B]" -> A stays bold, <a:br> survives, B and x stay non-bold
+    expect(setSlideNotes(opened, 0, 'ABx')).toBe(true)
+    const afterAppend = opened.archive.readText(notesPath)!
+    expect(afterAppend).toContain('<a:r><a:rPr lang="ko-KR" b="1"/><a:t>A</a:t></a:r>')
+    expect(afterAppend).toContain('<a:br><a:rPr lang="ko-KR"/></a:br>')
+    expect(afterAppend).toContain('<a:r><a:rPr lang="ko-KR"/><a:t>B</a:t></a:r>')
+    expect(afterAppend).toContain('<a:r><a:rPr lang="ko-KR"/><a:t>x</a:t></a:r>')
+    expect(afterAppend.match(/b="1"/g)).toHaveLength(1)
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('ABx')
+
+    // Complete rewrite when neither side matches still keeps <a:br/>
+    expect(setSlideNotes(opened, 0, 'ZZ')).toBe(true)
+    const afterRewrite = opened.archive.readText(notesPath)!
+    expect(afterRewrite).toMatch(/<a:br(?:\s[^>]*)?(?:\/>|>[\s\S]*?<\/a:br>)/)
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('ZZ')
+  })
+
+  it('preserves <a:fld> fields when editing text around them', async () => {
+    const opened = await openPptx(await createBlankPptx())
+    const slidePath = opened.deck.slides[0]!.path
+    setSlideNotes(opened, 0, 'seed')
+    const notesPath = 'ppt/notesSlides/notesSlide1.xml'
+    const base = opened.archive.readText(notesPath)!
+    const fldXml =
+      '<a:fld id="{11111111-1111-1111-1111-111111111111}" type="slidenum"><a:rPr lang="ko-KR"/><a:t>3</a:t></a:fld>'
+    const fldTx =
+      '<p:txBody><a:bodyPr/><a:lstStyle/>' +
+      `<a:p>${fldXml}<a:r><a:rPr lang="ko-KR"/><a:t> page</a:t></a:r></a:p>` +
+      `<a:p><a:r><a:rPr lang="ko-KR" b="1"/><a:t>Page </a:t></a:r>${fldXml}<a:r><a:rPr lang="ko-KR"/><a:t> of 10</a:t></a:r></a:p>` +
+      '</p:txBody>'
+    opened.archive.entries.set(
+      notesPath,
+      Buffer.from(
+        base.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, () => fldTx),
+        'utf8',
+      ),
+    )
+
+    // Edit trailing run after field, and edit both sides around field on paragraph 2
+    expect(setSlideNotes(opened, 0, '3 pages\nSlide 3 of 12')).toBe(true)
+    const after = opened.archive.readText(notesPath)!
+    expect(after.match(/<a:fld\b[^>]*type="slidenum"/g)).toHaveLength(2)
+    expect(after).toContain(fldXml)
+    expect(after).toContain('<a:r><a:rPr lang="ko-KR" b="1"/><a:t>Slide </a:t></a:r>')
+    expect(after).toContain('<a:r><a:rPr lang="ko-KR"/><a:t> of 12</a:t></a:r>')
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('3 pages\nSlide 3 of 12')
+
+    // Explicitly overwriting the field value falls back cleanly so readback matches
+    expect(setSlideNotes(opened, 0, '4 pages\nSlide 3 of 12')).toBe(true)
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('4 pages\nSlide 3 of 12')
+  })
+
+  it('inserts missing txBody in CT_Shape schema order, replaces self-closing <p:txBody/>, and adds missing <a:bodyPr/>', async () => {
+    // 1) Missing txBody with shape-level <p:extLst> (and nvPr <p:extLst>) + <p:style>
+    const d1 = await openPptx(await createBlankPptx())
+    setSlideNotes(d1, 0, 'seed')
+    const notesPath = 'ppt/notesSlides/notesSlide1.xml'
+    const base = d1.archive.readText(notesPath)!
+    const spNoTx =
+      '<p:sp><p:nvSpPr><p:cNvPr id="3" name="Notes Placeholder"/>' +
+      '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>' +
+      '<p:nvPr><p:ph type="body" idx="1"/><p:extLst><p:ext uri="{11111111-1111-1111-1111-111111111111}"/></p:extLst></p:nvPr></p:nvSpPr>' +
+      '<p:spPr/>' +
+      '<p:style><a:lnRef idx="0"><a:scrgbClr r="0" g="0" b="0"/></a:lnRef><a:fillRef idx="0"><a:scrgbClr r="0" g="0" b="0"/></a:fillRef><a:effectRef idx="0"><a:scrgbClr r="0" g="0" b="0"/></a:effectRef><a:fontRef idx="minor"><a:schemeClr val="tx1"/></a:fontRef></p:style>' +
+      '<p:extLst><p:ext uri="{22222222-2222-2222-2222-222222222222}"/></p:extLst></p:sp>'
+    d1.archive.entries.set(
+      notesPath,
+      Buffer.from(
+        base.replace(/<p:sp><p:nvSpPr><p:cNvPr id="3"[\s\S]*?<\/p:sp>/, () => spNoTx),
+        'utf8',
+      ),
+    )
+    expect(setSlideNotes(d1, 0, 'inserted in order')).toBe(true)
+    const out1 = d1.archive.readText(notesPath)!
+    expect(out1).toMatch(/<\/p:style><p:txBody>[\s\S]*?<\/p:txBody><p:extLst>/)
+    expect(getSlideNotes(d1.archive, d1.deck.slides[0]!.path)).toBe('inserted in order')
+
+    // 2) Self-closing <p:txBody/> is replaced instead of duplicated
+    const d2 = await openPptx(await createBlankPptx())
+    setSlideNotes(d2, 0, 'seed')
+    const base2 = d2.archive.readText(notesPath)!
+    d2.archive.entries.set(
+      notesPath,
+      Buffer.from(base2.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, '<p:txBody/>'), 'utf8'),
+    )
+    expect(setSlideNotes(d2, 0, 'replaced self closing')).toBe(true)
+    const out2 = d2.archive.readText(notesPath)!
+    expect(out2.match(/<p:txBody\b/g)).toHaveLength(1)
+    expect(getSlideNotes(d2.archive, d2.deck.slides[0]!.path)).toBe('replaced self closing')
+
+    // 3) Empty <p:txBody><a:lstStyle/></p:txBody> with no paragraphs and no bodyPr gets <a:bodyPr/>
+    const d3 = await openPptx(await createBlankPptx())
+    setSlideNotes(d3, 0, 'seed')
+    const base3 = d3.archive.readText(notesPath)!
+    d3.archive.entries.set(
+      notesPath,
+      Buffer.from(
+        base3.replace(/<p:txBody>[\s\S]*?<\/p:txBody>/, '<p:txBody><a:lstStyle/></p:txBody>'),
+        'utf8',
+      ),
+    )
+    expect(setSlideNotes(d3, 0, 'added bodyPr')).toBe(true)
+    const out3 = d3.archive.readText(notesPath)!
+    expect(out3).toContain('<p:txBody><a:bodyPr/><a:lstStyle/><a:p>')
+    expect(getSlideNotes(d3.archive, d3.deck.slides[0]!.path)).toBe('added bodyPr')
   })
 })
