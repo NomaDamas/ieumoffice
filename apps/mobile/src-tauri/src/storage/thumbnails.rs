@@ -124,6 +124,7 @@ pub fn extract_thumbnail_from_bytes(
         MobileDocFormat::Md | MobileDocFormat::Txt => extract_markdown_or_text_thumbnail(bytes),
         MobileDocFormat::Html => extract_html_thumbnail(bytes),
         MobileDocFormat::Csv => extract_csv_thumbnail(bytes),
+        MobileDocFormat::Xmind => extract_xmind_thumbnail(bytes),
         MobileDocFormat::Pdf | MobileDocFormat::Xls | MobileDocFormat::Docx => ThumbnailPayload::None,
     }
 }
@@ -192,6 +193,28 @@ fn extract_hwpx_thumbnail(bytes: &[u8]) -> ThumbnailPayload {
 /// compound container (indicating password encryption).
 pub(crate) fn is_ole2_encrypted_ooxml(bytes: &[u8]) -> bool {
     bytes.starts_with(OLE2_SIG)
+}
+
+fn extract_xmind_thumbnail(bytes: &[u8]) -> ThumbnailPayload {
+    let Ok(mut archive) = open_safe_zip(bytes) else {
+        return ThumbnailPayload::None;
+    };
+    if let Some(manifest) = read_zip_entry_bounded(&mut archive, "manifest.json", MAX_XML_BYTES) {
+        let text = String::from_utf8_lossy(&manifest);
+        if text.contains("encryption-data") {
+            return ThumbnailPayload::None;
+        }
+    }
+    if archive_has_hwpx_encryption(&mut archive) {
+        return ThumbnailPayload::None;
+    }
+    if let Some(img) =
+        read_zip_entry_bounded(&mut archive, "Thumbnails/thumbnail.png", MAX_THUMB_IMAGE_BYTES)
+        && let Some(payload) = image_payload(&img)
+    {
+        return payload;
+    }
+    ThumbnailPayload::None
 }
 
 fn extract_ooxml_thumbnail(bytes: &[u8]) -> ThumbnailPayload {

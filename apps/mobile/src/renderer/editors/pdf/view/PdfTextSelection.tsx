@@ -55,6 +55,8 @@ export interface PdfSelectionOptions {
   readonly enabled: boolean
   readonly modeKey: string
   readonly actions?: readonly PdfSelectionAction[]
+  /** Called when a long-press lands on a page that has no selectable text layer. */
+  readonly onNoTextAtHold?: () => void
 }
 
 interface Selection {
@@ -120,6 +122,8 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
   const grip = useRef<{ id: number; edge: 'start' | 'end'; dx: number; dy: number } | null>(null)
   const geometry = useRef(rotationDeltas)
   geometry.current = rotationDeltas
+  const noTextRef = useRef(options.onNoTextAtHold)
+  noTextRef.current = options.onNoTextAtHold
 
   const publish = useCallback((next: Selection | null) => {
     current.current = next
@@ -242,6 +246,7 @@ export function PdfTextSelection({ scrollRef, model, layout, rotationDeltas, opt
           if (request !== generation.current || page !== pageElement(surface, pageIndex)) return
           p.word = wordAt(list, ...at)
           if (!p.word) {
+            if (list.length === 0) noTextRef.current?.()
             clear()
             return
           }

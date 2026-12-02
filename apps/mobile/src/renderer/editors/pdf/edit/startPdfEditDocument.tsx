@@ -71,6 +71,7 @@ export function startPdfEditDocument(
 
   return {
     editSession,
+    lost: () => editSession.isLost(),
     save: (doc, forceSaveAs) => editSession.save(doc, forceSaveAs),
     share: (doc) => editSession.share(doc),
     exportPdf: (doc, target) => editSession.exportPdf(doc, target),

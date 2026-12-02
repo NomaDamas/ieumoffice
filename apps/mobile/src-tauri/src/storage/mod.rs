@@ -217,6 +217,39 @@ impl SessionSlots {
     }
 }
 
+fn local_path_from_uri(uri: &str) -> Option<PathBuf> {
+    if let Some(rest) = uri.strip_prefix("file://") {
+        // On Windows file:///C:/... has a leading slash before drive letter.
+        #[cfg(windows)]
+        let trimmed = rest.strip_prefix('/').filter(|s| s.as_bytes().get(1) == Some(&b':')).unwrap_or(rest);
+        #[cfg(not(windows))]
+        let trimmed = rest;
+        return Some(PathBuf::from(trimmed));
+    }
+    if uri.contains("://") {
+        return None;
+    }
+    Some(PathBuf::from(uri))
+}
+
+fn is_same_document_target(prev: &ActiveSession, picked: &PickedFile) -> bool {
+    if !picked.ephemeral && persistent_doc_key(&picked.uri) == prev.session.doc_key {
+        return true;
+    }
+    let Some(prev_uri) = prev.uri.as_deref() else {
+        return false;
+    };
+    if prev_uri == picked.uri {
+        return true;
+    }
+    if let (Some(a), Some(b)) = (local_path_from_uri(prev_uri), local_path_from_uri(&picked.uri))
+        && let (Ok(ca), Ok(cb)) = (std::fs::canonicalize(&a), std::fs::canonicalize(&b))
+    {
+        return ca == cb;
+    }
+    false
+}
+
 fn io_error(e: std::io::Error) -> MobileError {
     MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.to_string())
 }
@@ -984,6 +1017,25 @@ impl MobileFileService {
         bytes_base64: &str,
         hwp_fix: Option<HwpFixPayload>,
     ) -> MobileResult<MobileDocSession> {
+        self.save_as_file_bytes_with_guard(
+            session_id,
+            suggested_name,
+            format,
+            bytes_base64,
+            hwp_fix,
+            false,
+        )
+    }
+
+    pub fn save_as_file_bytes_with_guard(
+        &self,
+        session_id: Option<&str>,
+        suggested_name: &str,
+        format: MobileDocFormat,
+        bytes_base64: &str,
+        hwp_fix: Option<HwpFixPayload>,
+        forbid_same_target: bool,
+    ) -> MobileResult<MobileDocSession> {
         let prev_active = self.lookup_prev_session(session_id);
         if let Some(prev) = &prev_active
             && (prev.encrypted || prev.distribution)
@@ -997,7 +1049,14 @@ impl MobileFileService {
         let raw_bytes = B64.decode(bytes_base64).map_err(|e| {
             MobileError::with_detail(MobileErrorCode::InvalidArgument, "mobile.decode.base64", e.to_string())
         })?;
-        self.save_as_checked(prev_active, suggested_name, format, raw_bytes, hwp_fix)
+        self.save_as_checked(
+            prev_active,
+            suggested_name,
+            format,
+            raw_bytes,
+            hwp_fix,
+            forbid_same_target,
+        )
     }
 
     fn save_as_decoded(
@@ -1018,7 +1077,7 @@ impl MobileFileService {
                 "encrypted or distribution HWP documents cannot be saved",
             ));
         }
-        self.save_as_checked(prev_active, suggested_name, format, raw_bytes, hwp_fix)
+        self.save_as_checked(prev_active, suggested_name, format, raw_bytes, hwp_fix, false)
     }
 
     fn save_as_checked(
@@ -1028,6 +1087,7 @@ impl MobileFileService {
         format: MobileDocFormat,
         raw_bytes: Vec<u8>,
         hwp_fix: Option<HwpFixPayload>,
+        forbid_same_target: bool,
     ) -> MobileResult<MobileDocSession> {
 
         let mut final_bytes = raw_bytes;
@@ -1054,6 +1114,17 @@ impl MobileFileService {
             .bridge
             .create_save_file(suggested_name, format.mime())
             .map_err(map_fs_error)?;
+        if forbid_same_target
+            && prev_active
+                .as_ref()
+                .is_some_and(|prev| is_same_document_target(prev, &picked))
+        {
+            return Err(MobileError::with_detail(
+                MobileErrorCode::InvalidArgument,
+                "mobile.saveAs.sameAsOriginal",
+                "cannot overwrite the original document; choose a different file",
+            ));
+        }
         self.bridge
             .write_uri_bytes_atomic(&picked.uri, &final_bytes)
             .map_err(map_fs_error)?;

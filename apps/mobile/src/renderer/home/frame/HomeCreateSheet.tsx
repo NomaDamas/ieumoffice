@@ -4,6 +4,7 @@ import {
   HomeFramePlusIcon,
   HomeFrameToolsIcon,
 } from '../../components/icons/home'
+import { ScanDocumentIcon } from '../../components/icons/scan'
 import { DocTypeIcon, IconFolderOpen } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
 import { iconPx } from '../../ds'
@@ -47,13 +48,15 @@ export interface HomeCreateSheetProps {
   readonly onCreate: (format: MobileDocFormat) => void
   readonly onOpenFile: () => void
   readonly onOpenPdfTools: () => void
+  /** Opens Document Scan (shown only when PDF tools are enabled). */
+  readonly onOpenScan?: () => void
   /** Links a new folder via the system folder picker; omitted when no bridge client is present. */
   readonly onAddFolder?: () => void
 }
 
 /**
  * The create sheet behind [+] (spec 3.1): optional folder context line, a 2-column grid of
- * new-document format tiles, and a 2-column secondary action grid (Open file, PDF tools, Add folder).
+ * new-document format tiles, and a 2-column secondary action grid (Open file, PDF tools, Scan, Add folder).
  * Every choice closes the sheet first.
  */
 export function HomeCreateSheet({
@@ -66,6 +69,7 @@ export function HomeCreateSheet({
   onCreate,
   onOpenFile,
   onOpenPdfTools,
+  onOpenScan,
   onAddFolder,
 }: HomeCreateSheetProps) {
   const { t } = useMobileLocale()
@@ -134,6 +138,20 @@ export function HomeCreateSheet({
           >
             <HomeFrameToolsIcon size={iconPx('m')} />
             <span className="home-frame-create-action-title">{t('homeCreatePdfTools')}</span>
+          </button>
+        )}
+        {pdfToolsReady && onOpenScan && (
+          <button
+            type="button"
+            className="home-frame-create-action"
+            data-testid="home-create-scan"
+            onClick={() => {
+              onClose()
+              onOpenScan()
+            }}
+          >
+            <ScanDocumentIcon size={iconPx('m')} />
+            <span className="home-frame-create-action-title">{t('scanHomeCreateAction')}</span>
           </button>
         )}
         {onAddFolder && (

@@ -31,7 +31,7 @@ function encodeChunkBase64(bytes: Uint8Array): string {
 }
 
 const KNOWN_DOC_EXT_RE =
-  /\.(?:hwp|hwpx|md|markdown|txt|html|htm|xlsx|xlsm|xls|csv|pdf|pptx|epub|docx|odt)$/i
+  /\.(?:hwp|hwpx|md|markdown|txt|html|htm|xlsx|xlsm|xls|csv|pdf|pptx|epub|docx|odt|xmind)$/i
 
 /** Replaces a known document extension with `.pdf` while preserving dots in versioned names. */
 export function pdfSuggestedName(originalName: string): string {

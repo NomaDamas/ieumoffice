@@ -98,3 +98,16 @@ const DESC_KEYS: Readonly<Record<MobilePdfToolId, MobileStringKey>> = {
 
 export const toolNameKey = (tool: MobilePdfToolId): MobileStringKey => NAME_KEYS[tool]
 export const toolDescKey = (tool: MobilePdfToolId): MobileStringKey => DESC_KEYS[tool]
+
+/** Top mobile-only Document Scan card shown above the PDF tool groups (v2 track V2). */
+export const SCAN_TOOL_CARD = {
+  id: 'scan',
+  groupTitleKey: 'scanGroupTitle',
+  titleKey: 'scanTitle',
+  descKey: 'scanCardDesc',
+} as const satisfies {
+  readonly id: 'scan'
+  readonly groupTitleKey: MobileStringKey
+  readonly titleKey: MobileStringKey
+  readonly descKey: MobileStringKey
+}
