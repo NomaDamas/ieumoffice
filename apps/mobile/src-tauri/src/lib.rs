@@ -55,6 +55,9 @@ pub fn run() {
             // T7 ai state
 
             // V1 mindmap state
+            app.manage(Arc::new(commands::mindmap::MobileMindmapState::new(
+                resolve_file_bridge(app.handle()),
+            )));
 
             // V2 scan state
 
@@ -188,6 +191,8 @@ pub fn run() {
             commands::ai::report::mobile_ai_report_send,
 
             // V1 mindmap
+            commands::mindmap::mobile_mindmap_save_export,
+            commands::mindmap::mobile_mindmap_share_export,
 
             // V2 scan
         ])
