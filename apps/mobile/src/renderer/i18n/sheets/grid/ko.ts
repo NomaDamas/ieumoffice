@@ -41,5 +41,5 @@ export const ko = {
   sheetsValidationChecking: '셀의 데이터 유효성 검사를 확인하는 중…',
   sheetsValidationStopWaiting: '그만',
   sheetsValidationPendingEdit:
-    '셀의 데이터 유효성 검사를 아직 확인하는 중입니다. 기다리거나 그 셀을 고치세요.',
+    '셀의 데이터 유효성 검사를 아직 확인하는 중입니다. 확인이 끝난 뒤에 고쳐 주세요.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -158,34 +158,53 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
         ? null
         : translateMobile(options.lang, 'sheetsValidationRefused'),
     keepTyped: (place, take) => openCell.keepTyped(place, take, composition),
-    stillJudged: () => translateMobile(options.lang, 'sheetsValidationPendingEdit'),
   })
-  const edits = createEditHold(async () => {
-    let stop = () => {}
-    const stopped = new Promise<void>((resolve) => {
-      stop = resolve
-    })
-    // shown only when the answer is not there at once
-    let hide = () => {}
-    const shown = setTimeout(() => {
-      if (!validation.waiting()) return
-      const message = translateMobile(options.lang, 'sheetsValidationChecking')
-      hide = options.onRuleWait?.(message, stop) ?? hide
-    })
-    try {
-      return (
-        (await commitOpenCell(openCell, composition, stopped)) &&
-        (await validation.settled(stopped))
-      )
-    } finally {
-      clearTimeout(shown)
-      hide()
-    }
-  })
+  // While a rule's answer is out the workbook takes no edit, as while a save runs: nothing can come
+  // between the value and its taking back. The ways on are the answer and Stop.
+  const busy = () => edits.held() || validation.waiting()
+  const refuseBusy = () => {
+    if (validation.waiting()) notice(translateMobile(options.lang, 'sheetsValidationPendingEdit'))
+    else options.onEditHeld?.()
+  }
+  const edits = createEditHold(
+    async () => {
+      let stop = () => {}
+      const stopped = new Promise<void>((resolve) => {
+        stop = () => {
+          // the answers still out are only told when they come; the edits go on
+          validation.abandon()
+          resolve()
+        }
+      })
+      // shown only when the answer is not there at once
+      let hide = () => {}
+      const shown = setTimeout(() => {
+        if (!validation.waiting()) return
+        const message = translateMobile(options.lang, 'sheetsValidationChecking')
+        hide = options.onRuleWait?.(message, stop) ?? hide
+      })
+      try {
+        return (
+          (await commitOpenCell(openCell, composition, stopped)) &&
+          (await validation.settled(stopped))
+        )
+      } finally {
+        clearTimeout(shown)
+        hide()
+      }
+    },
+    () => validation.settled(),
+  )
   const viewGuard = installViewModeGuard(runtime, {
     initialView: viewMode,
-    held: edits.held,
-    ...(options.onEditHeld ? { onHeld: options.onEditHeld } : {}),
+    held: busy,
+    onHeld: refuseBusy,
+  })
+  // the open editor keeps its text: Enter does not close it over a write that would be refused
+  const beforeEditEnd = api.addEvent(api.Event.BeforeSheetEditEnd, (params) => {
+    if (!validation.waiting()) return
+    params.cancel = true
+    refuseBusy()
   })
   const gestures = installGestureLayer(element, runtime, {
     isViewMode: () => viewMode,
@@ -205,9 +224,9 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       params.cancel = true
       return
     }
-    if (edits.held()) {
+    if (busy()) {
       params.cancel = true
-      options.onEditHeld?.()
+      refuseBusy()
       return
     }
     if (!viewMode) return
@@ -268,6 +287,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       composition.dispose()
       keyboard.dispose()
       beforeEdit.dispose()
+      beforeEditEnd.dispose()
       protection.dispose()
       validation.dispose()
       openCell.dispose()

@@ -40,5 +40,5 @@ export const zhTW = {
   sheetsValidationRefused: '此值不符合儲存格的資料驗證規則。',
   sheetsValidationChecking: '正在檢查儲存格的資料驗證…',
   sheetsValidationStopWaiting: '停止',
-  sheetsValidationPendingEdit: '仍在檢查儲存格的資料驗證。請稍候，或修改該儲存格。',
+  sheetsValidationPendingEdit: '仍在檢查儲存格的資料驗證。完成後再編輯。',
 } as const satisfies Record<keyof typeof zh, string>

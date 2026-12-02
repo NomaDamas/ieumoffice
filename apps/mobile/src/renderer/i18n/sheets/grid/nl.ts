@@ -41,5 +41,5 @@ export const nl = {
   sheetsValidationChecking: 'Gegevensvalidatie van de cel wordt gecontroleerd…',
   sheetsValidationStopWaiting: 'Stoppen',
   sheetsValidationPendingEdit:
-    'De gegevensvalidatie van de cel wordt nog gecontroleerd. Wacht of wijzig die cel.',
+    'De gegevensvalidatie van de cel wordt nog gecontroleerd. Bewerk opnieuw als die klaar is.',
 } as const satisfies Record<keyof typeof zh, string>

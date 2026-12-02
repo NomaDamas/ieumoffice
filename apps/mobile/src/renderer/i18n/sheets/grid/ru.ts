@@ -41,5 +41,5 @@ export const ru = {
   sheetsValidationChecking: 'Проверка данных ячейки…',
   sheetsValidationStopWaiting: 'Остановить',
   sheetsValidationPendingEdit:
-    'Проверка данных ячейки ещё идёт. Подождите или измените эту ячейку.',
+    'Проверка данных ячейки ещё идёт. Продолжите редактирование, когда она завершится.',
 } as const satisfies Record<keyof typeof zh, string>

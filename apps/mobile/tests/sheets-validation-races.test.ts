@@ -107,97 +107,28 @@ describe('while a rule has not answered', () => {
     TIMEOUT,
   )
 
-  it.each(['an edited cell', 'two edited cells, one of them pending'])(
-    'another cell is edited (%s): it stays, the refused value goes',
-    async (which) => {
+  it(
+    'another cell does not open until the answer, and then keeps what is typed in it',
+    async () => {
       const app = await start()
       app.typing(0, '999')
       const refused = app.enter()
-      app.typing(6, 'kept')
-      await app.enter()
-      let second: Promise<boolean> | null = null
-      if (which.startsWith('two')) {
-        app.typing(1, '5')
-        second = app.enter()
-      }
+      await vi.waitFor(() => expect(app.asked).toHaveLength(1))
+      expect(app.typing(6, 'kept')).toBe(false)
+      expect(app.notices.at(-1)).toBe(translateMobile('en', 'sheetsValidationPendingEdit'))
       await app.answer(false)
       expect(await refused).toBe(false)
-      if (second) {
-        await app.answer(true)
-        expect(await second).toBe(true)
-      }
+      expect(app.typing(6, 'kept')).toBe(true)
+      await app.enter()
       expect([app.value(0, 0) ?? null, app.value(6, 0)]).toEqual([null, 'kept'])
-      expect(app.sent()).toEqual([[6, 'kept'], ...(second ? [[1, 5]] : [])])
-      // and later edits are still undone one by one, the refused value not among them
-      const steps = second ? 2 : 1
-      for (let i = 0; i < steps; i += 1) await app.undo()
-      await tick()
-      expect([app.value(0, 0) ?? null, app.value(6, 0) ?? null, app.value(1, 0) ?? null]).toEqual([
-        null,
-        null,
-        null,
-      ])
-      expect(app.sent()).toEqual([])
-    },
-    TIMEOUT,
-  )
-
-  it(
-    'the other one is refused, the first is not',
-    async () => {
-      const app = await start()
-      app.typing(0, '5')
-      const first = app.enter()
-      app.typing(1, '999')
-      const second = app.enter()
-      await vi.waitFor(() => expect(app.asked).toHaveLength(2))
-      const [answerFirst, answerSecond] = app.asked.splice(0)
-      answerSecond!(false)
-      expect(await second).toBe(false)
-      answerFirst!(true)
-      expect(await first).toBe(true)
-      await tick()
-      expect([app.value(0, 0), app.value(1, 0) ?? null]).toEqual([5, null])
-      expect(app.sent()).toEqual([[0, 5]])
-    },
-    TIMEOUT,
-  )
-
-  it(
-    'the same cell gets a newer value: that one stays, and the refused one never comes back',
-    async () => {
-      const app = await start()
-      app.typing(0, '999')
-      const refused = app.enter()
-      app.typing(0, '7')
-      const newer = app.enter()
-      await app.answer(false)
-      await app.answer(true)
-      expect([await refused, await newer]).toEqual([false, true])
-      expect([app.value(0, 0), app.sent()]).toEqual([7, [[0, 7]]])
-      // its undo goes back to before both
+      expect(app.sent()).toEqual([[6, 'kept']])
       await app.undo()
       await tick()
-      expect([app.value(0, 0) ?? null, app.sent()]).toEqual([null, []])
-      await app.grid.runtime.univerAPI.redo()
-      await tick()
-      expect([app.value(0, 0), app.sent()]).toEqual([7, [[0, 7]]])
-    },
-    TIMEOUT,
-  )
-
-  it(
-    'both values of one cell are refused: the cell is as it was',
-    async () => {
-      const app = await start()
-      app.typing(0, '999')
-      const first = app.enter()
-      app.typing(0, '888')
-      const second = app.enter()
-      await app.answer(false)
-      await app.answer(false)
-      expect([await first, await second]).toEqual([false, false])
-      expect([app.value(0, 0) ?? null, app.sent()]).toEqual([null, []])
+      expect([app.value(0, 0) ?? null, app.value(6, 0) ?? null, app.sent()]).toEqual([
+        null,
+        null,
+        [],
+      ])
     },
     TIMEOUT,
   )
@@ -246,34 +177,35 @@ describe('while a rule has not answered', () => {
     TIMEOUT,
   )
 
-  it.each(['first', 'in the middle'])(
-    'it was a step of a batch (AI), %s: the cell goes back, the batch stays, and undo does not bring it',
-    async (where) => {
+  it(
+    'it was a step of a batch (AI): the cell goes back, the batch stays, and undo does not bring it',
+    async () => {
       const app = await start()
       const service = app.injector.get(IUndoRedoService)
       const batch = service.__tempBatchingUndoRedo(app.workbook.getId())
-      if (where !== 'first') app.sheet.getRange(6, 0).setValue('keep')
+      app.sheet.getRange(6, 0).setValue('keep')
       app.typing(0, '999')
       const refused = app.enter()
-      // written by now
+      // written by now; the batch takes no more steps until the answer
       await vi.waitFor(() => expect(app.asked).toHaveLength(1))
-      if (where === 'first') app.sheet.getRange(6, 0).setValue('keep')
-      app.sheet.getRange(7, 0).setValue('keep too')
+      try {
+        app.sheet.getRange(7, 0).setValue('later')
+      } catch {
+        // refused
+      }
+      expect(app.value(7, 0) ?? null).toBe(null)
       batch.dispose()
       await app.answer(false)
       expect(await refused).toBe(false)
       const cells = () => [0, 6, 7].map((row) => app.value(row, 0) ?? null)
-      expect(cells()).toEqual([null, 'keep', 'keep too'])
-      expect(app.sent()).toEqual([
-        [6, 'keep'],
-        [7, 'keep too'],
-      ])
+      expect(cells()).toEqual([null, 'keep', null])
+      expect(app.sent()).toEqual([[6, 'keep']])
       await app.undo()
       await tick()
       expect(cells()).toEqual([null, null, null])
       await app.grid.runtime.univerAPI.redo()
       await tick()
-      expect(cells()).toEqual([null, 'keep', 'keep too'])
+      expect(cells()).toEqual([null, 'keep', null])
     },
     TIMEOUT,
   )
@@ -316,48 +248,6 @@ describe('the open editor, when the answer comes', () => {
   )
 
   it(
-    'keeps what was typed in it since it was opened anew',
-    async () => {
-      const app = await start()
-      app.typing(0, '999')
-      const saving = app.save()
-      await tick()
-      app.escape()
-      await tick()
-      app.typing(0, '4')
-      await app.answer(false)
-      expect(await saving).toBe(false)
-      expect([app.editing(), app.textOf(), app.value(0, 0) ?? null]).toEqual([true, '4', null])
-    },
-    TIMEOUT,
-  )
-
-  it(
-    'does not get the refused text in another cell, nor when it was opened anew and left alone',
-    async () => {
-      const app = await start()
-      app.typing(0, '999')
-      const saving = app.save()
-      await tick()
-      app.escape()
-      app.typing(6, 'other')
-      await app.answer(false)
-      await saving
-      expect(app.textOf()).toBe('other')
-      app.escape()
-      app.typing(0, '999')
-      const second = app.save()
-      await tick()
-      app.escape()
-      app.open(0)
-      await app.answer(false)
-      await second
-      expect([app.textOf(), app.value(0, 0) ?? null]).toEqual(['', null])
-    },
-    TIMEOUT,
-  )
-
-  it(
     'has its composition ended first',
     async () => {
       const app = await start()
@@ -377,22 +267,6 @@ describe('the open editor, when the answer comes', () => {
       expect(await saving).toBe(false)
       expect(textWhenEnded).toBe('999')
       expect([app.textOf(), app.value(0, 0) ?? null]).toEqual(['9998', null])
-    },
-    TIMEOUT,
-  )
-
-  it(
-    'of another workbook is left alone',
-    async () => {
-      const app = await start()
-      app.typing(0, '999')
-      const saving = app.save()
-      await tick()
-      app.otherWorkbook()
-      app.typing(0, 'theirs')
-      await app.answer(false)
-      await saving.catch(() => false)
-      expect(app.textOf()).toBe('theirs')
     },
     TIMEOUT,
   )

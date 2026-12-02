@@ -40,6 +40,5 @@ export const ar = {
   sheetsValidationRefused: 'لا تتوافق هذه القيمة مع قاعدة التحقق من صحة البيانات في الخلية.',
   sheetsValidationChecking: 'جارٍ التحقق من صحة بيانات الخلية…',
   sheetsValidationStopWaiting: 'إيقاف',
-  sheetsValidationPendingEdit:
-    'لا يزال التحقق من صحة بيانات الخلية جاريًا. انتظر أو غيّر تلك الخلية.',
+  sheetsValidationPendingEdit: 'لا يزال التحقق من صحة بيانات الخلية جاريًا. عدّل بعد انتهائه.',
 } as const satisfies Record<keyof typeof zh, string>

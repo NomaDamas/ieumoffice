@@ -53,7 +53,7 @@ const checking = translateMobile('en', 'sheetsValidationChecking')
 
 describe('an answer that does not come', () => {
   it(
-    'leaves a save waiting that says so, and that can be stopped; changing the cell ends it',
+    'leaves a save waiting that says so, and that can be stopped; then the edits go on',
     async () => {
       const app = await start()
       app.late()
@@ -66,11 +66,7 @@ describe('an answer that does not come', () => {
       app.waits[0]!.stop()
       expect(await saving).toBe(false)
       expect(app.requests).toEqual([])
-      // rows wait, and say why
-      app.sheet.insertRowBefore(3)
-      expect(app.state.editJournal.structuralOps.size).toBe(0)
-      expect(app.notices.at(-1)).toBe(translateMobile('en', 'sheetsValidationPendingEdit'))
-      // the cell changed: what was asked does not hold anything up
+      // stopped: the edits go on
       app.onTime()
       app.typing(0, '5')
       expect(await app.enter()).toBe(true)
@@ -92,10 +88,14 @@ describe('an answer that does not come', () => {
       app.waits[0]!.stop()
       expect(await saving).toBe(false)
       expect([app.editing(), app.textOf(), app.requests]).toEqual([true, '999', []])
-      // the answer comes after all
+      // the answer comes after all: it is told, and nothing is taken
       app.asked.shift()!(false)
       await tick()
-      expect([app.value(0, 0) ?? null, app.textOf()]).toEqual([null, '999'])
+      expect([app.value(0, 0), app.textOf(), app.notices.at(-1)]).toEqual([
+        999,
+        '999',
+        'From 1 to 10.',
+      ])
     },
     TIMEOUT,
   )
@@ -112,45 +112,15 @@ describe('an answer that does not come', () => {
   )
 })
 
-describe('two values typed into one cell without waiting', () => {
-  it.each(['in order', 'the newer one first'])(
-    'the refused one does not come back with an undo (%s)',
-    async (order) => {
-      const app = await start()
-      app.late()
-      app.typing(0, '999')
-      const first = app.enter()
-      app.typing(0, '7')
-      const second = app.enter()
-      await vi.waitFor(() => expect(app.asked).toHaveLength(2))
-      const [answerFirst, answerSecond] = app.asked.splice(0)
-      if (order === 'in order') {
-        answerFirst!(false)
-        await tick()
-        answerSecond!(true)
-      } else {
-        answerSecond!(true)
-        await tick()
-        answerFirst!(false)
-      }
-      expect([await first, await second]).toEqual([false, true])
-      expect(app.value(0, 0)).toBe(7)
-      await app.grid.runtime.univerAPI.undo()
-      await tick()
-      expect([app.value(0, 0) ?? null, app.sent()]).toEqual([null, []])
-    },
-    TIMEOUT,
-  )
-
+describe('a value typed after a refused one', () => {
   it(
-    'with the rules answering at once',
+    'with the rules answering at once: undo goes back to before both',
     async () => {
       const app = await start()
       app.typing(0, '999')
-      const first = app.enter()
+      expect(await app.enter()).toBe(false)
       app.typing(0, '7')
-      const second = app.enter()
-      expect([await first, await second]).toEqual([false, true])
+      expect(await app.enter()).toBe(true)
       await app.grid.runtime.univerAPI.undo()
       await tick()
       expect([app.value(0, 0) ?? null, app.sent()]).toEqual([null, []])

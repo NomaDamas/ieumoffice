@@ -40,5 +40,5 @@ export const ms = {
   sheetsValidationRefused: 'Nilai ini tidak mematuhi peraturan pengesahan data sel.',
   sheetsValidationChecking: 'Menyemak pengesahan data sel…',
   sheetsValidationStopWaiting: 'Henti',
-  sheetsValidationPendingEdit: 'Pengesahan data sel masih disemak. Tunggu, atau ubah sel itu.',
+  sheetsValidationPendingEdit: 'Pengesahan data sel masih disemak. Edit semula selepas selesai.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -41,5 +41,5 @@ export const de = {
   sheetsValidationChecking: 'Datenüberprüfung der Zelle läuft…',
   sheetsValidationStopWaiting: 'Abbrechen',
   sheetsValidationPendingEdit:
-    'Die Datenüberprüfung der Zelle läuft noch. Warten Sie oder ändern Sie diese Zelle.',
+    'Die Datenüberprüfung der Zelle läuft noch. Bearbeiten Sie weiter, wenn sie fertig ist.',
 } as const satisfies Record<keyof typeof zh, string>

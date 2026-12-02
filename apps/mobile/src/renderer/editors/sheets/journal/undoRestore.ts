@@ -100,18 +100,6 @@ export interface CellKey {
   readonly column: number
 }
 
-const merging = new WeakMap<UniverRuntime, (newer: object, older: object, key: string) => void>()
-
-/** The undo of `place` in `older` is now done by `newer`: so is its journal entry. */
-export function mergeUndoEntries(
-  runtime: UniverRuntime,
-  newer: object,
-  older: object,
-  place: CellKey,
-): void {
-  merging.get(runtime)?.(newer, older, keyOf(place.sheetId, place.row, place.column))
-}
-
 const taking = new WeakMap<UniverRuntime, (item: object, key: string, undo: () => void) => void>()
 
 /** Runs `undo`, the part of `item` that undoes `place`, and puts the cell's journal entry back. */
@@ -245,16 +233,6 @@ export function installUndoRestore(
     snapshot?.cells.delete(key)
     return snapshot && cell ? { journal: snapshot.journal, cell } : null
   }
-  merging.set(runtime, (newer, older, key) => {
-    const taken = takeKey(older, key)
-    const later = snapshots.get(newer)
-    if (!later) return
-    const next = later.cells.get(key)
-    // the undo of both goes back to before the older one
-    if (next && taken && taken.journal === later.journal && next.before === taken.cell.after) {
-      later.cells.set(key, { ...next, before: taken.cell.before })
-    } else later.cells.delete(key)
-  })
   taking.set(runtime, (item, key, undo) => {
     const live = journal()
     const taken = takeKey(item, key)
@@ -277,6 +255,5 @@ export function installUndoRestore(
     executed.dispose()
     status.unsubscribe()
     taking.delete(runtime)
-    merging.delete(runtime)
   }
 }

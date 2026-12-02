@@ -41,5 +41,5 @@ export const en = {
   sheetsValidationChecking: "Checking the cell's data validation…",
   sheetsValidationStopWaiting: 'Stop',
   sheetsValidationPendingEdit:
-    "The cell's data validation is still being checked. Wait, or change that cell.",
+    "The cell's data validation is still being checked. Edit again when it is done.",
 } as const satisfies Record<keyof typeof zh, string>

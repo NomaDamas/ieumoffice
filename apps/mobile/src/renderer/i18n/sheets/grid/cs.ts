@@ -40,5 +40,5 @@ export const cs = {
   sheetsValidationRefused: 'Tato hodnota nevyhovuje pravidlu ověření dat buňky.',
   sheetsValidationChecking: 'Kontroluje se ověření dat buňky…',
   sheetsValidationStopWaiting: 'Zastavit',
-  sheetsValidationPendingEdit: 'Ověření dat buňky stále probíhá. Počkejte, nebo tuto buňku změňte.',
+  sheetsValidationPendingEdit: 'Ověření dat buňky stále probíhá. Upravujte, až skončí.',
 } as const satisfies Record<keyof typeof zh, string>

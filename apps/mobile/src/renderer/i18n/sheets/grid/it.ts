@@ -42,5 +42,5 @@ export const it = {
   sheetsValidationChecking: 'Verifica della convalida dei dati della cella…',
   sheetsValidationStopWaiting: 'Interrompi',
   sheetsValidationPendingEdit:
-    'La convalida dei dati della cella è ancora in corso. Attendi o modifica quella cella.',
+    'La convalida dei dati della cella è ancora in corso. Modifica di nuovo quando è terminata.',
 } as const satisfies Record<keyof typeof zh, string>
