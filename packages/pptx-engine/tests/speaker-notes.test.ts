@@ -218,3 +218,171 @@ describe('notes body placeholder matching', () => {
     expect(getSlideNotes(opened.archive, slidePath)).toBe('added')
   })
 })
+
+describe('speaker notes format preservation and attributed paragraphs (Decision 0194 #2)', () => {
+  const noteFx = (name: string) => readFileSync(join(here, 'fixtures', 'notes', name))
+
+  it('reads attributed <a:p ...> paragraphs and preserves untouched paragraphs and rich formatting', async () => {
+    const opened = await openPptx(noteFx('01-powerpoint-formatted-notes.pptx'))
+    const slide0 = opened.deck.slides[0]!.path
+    const slide1 = opened.deck.slides[1]!.path
+    const origNotes1 = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    const origNotes2 = opened.archive.readText('ppt/notesSlides/notesSlide2.xml')!
+
+    // Reads all 3 paragraphs including <a:p a14:paraId="1A2B3C4D">
+    expect(getSlideNotes(opened.archive, slide0)).toBe('인사말\n핵심 수치: 42%\n질의응답 5분')
+
+    // Edit only P1 ("42%" -> "45%"); P0 and P2 stay untouched
+    expect(setSlideNotes(opened, 0, '인사말\n핵심 수치: 45%\n질의응답 5분')).toBe(true)
+
+    const reopened = await openPptx(await savePptx(opened))
+    expect(getSlideNotes(reopened.archive, slide0)).toBe('인사말\n핵심 수치: 45%\n질의응답 5분')
+
+    const afterNotes1 = reopened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    const afterNotes2 = reopened.archive.readText('ppt/notesSlides/notesSlide2.xml')!
+
+    // Untouched slide 2 notesSlide is byte-identical
+    expect(afterNotes2).toBe(origNotes2)
+    expect(getSlideNotes(reopened.archive, slide1)).toBe('두 번째 슬라이드 원문')
+    // bodyPr and lstStyle preserved verbatim
+    expect(afterNotes1).toContain('<a:bodyPr wrap="square"/>')
+    expect(afterNotes1).toContain(
+      '<a:lstStyle><a:lvl1pPr marL="228600" indent="-228600"/></a:lstStyle>',
+    )
+    // Untouched P0 (bold red C00000 + Malgun Gothic) preserved byte-for-byte
+    const p0Orig = /<a:p><a:pPr algn="l"[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
+    expect(afterNotes1).toContain(p0Orig)
+    // Untouched P2 (attributed <a:p a14:paraId="1A2B3C4D">) preserved byte-for-byte
+    const p2Orig = /<a:p a14:paraId="1A2B3C4D"[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
+    expect(afterNotes1).toContain(p2Orig)
+    // Edited P1 keeps its bullet pPr, first run, and bold second run with "45%"
+    expect(afterNotes1).toContain('<a:pPr lvl="1"><a:buChar char="•"/></a:pPr>')
+    expect(afterNotes1).toContain('<a:t xml:space="preserve">핵심 수치: </a:t>')
+    expect(afterNotes1).toContain('<a:rPr lang="ko-KR" sz="1200" b="1"/><a:t>45%</a:t>')
+    expect(afterNotes1).not.toContain('zh-CN')
+  })
+
+  it('reads self-closing <a:p/>, preserves <a:br> in untouched paragraphs, and inherits font on appended lines', async () => {
+    const opened = await openPptx(noteFx('02-hancom-empty-br-notes.pptx'))
+    const slide0 = opened.deck.slides[0]!.path
+    const origNotes1 = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+
+    // <a:p/> reads as blank line; <a:br> reading is unchanged per Q3
+    expect(getSlideNotes(opened.archive, slide0)).toBe(
+      '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단',
+    )
+
+    // Append a new paragraph; existing 4 paragraphs stay untouched
+    expect(
+      setSlideNotes(opened, 0, '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄'),
+    ).toBe(true)
+
+    const reopened = await openPptx(await savePptx(opened))
+    expect(getSlideNotes(reopened.archive, slide0)).toBe(
+      '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄',
+    )
+
+    const afterNotes1 = reopened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    // <a:p/> preserved verbatim
+    expect(afterNotes1).toContain('<a:p/>')
+    // Untouched <a:br> paragraph preserved byte-for-byte
+    const brParaOrig = /<a:p>[\s\S]*?<a:br[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
+    expect(afterNotes1).toContain(brParaOrig)
+    // Leading-space paragraph preserved byte-for-byte
+    expect(afterNotes1).toContain('<a:t xml:space="preserve">  들여쓰기 첫 줄</a:t>')
+    // Appended paragraph inherits ko-KR and Hancom font from preceding paragraph
+    expect(afterNotes1).toContain('<a:ea typeface="함초롬바탕"/></a:rPr><a:t>새로 붙인 줄</a:t>')
+    expect(afterNotes1).not.toContain('zh-CN')
+  })
+
+  it('leaves notesSlide byte-identical on no-op write and avoids creating parts when setting empty notes on a slide without notes', async () => {
+    const withNotes = await openPptx(noteFx('01-powerpoint-formatted-notes.pptx'))
+    const origXml = withNotes.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    expect(setSlideNotes(withNotes, 0, '인사말\n핵심 수치: 42%\n질의응답 5분')).toBe(true)
+    expect(withNotes.archive.readText('ppt/notesSlides/notesSlide1.xml')).toBe(origXml)
+
+    const noNotes = await openPptx(noteFx('03-no-notes-deck.pptx'))
+    const entriesBefore = [...noNotes.archive.entries.keys()].sort()
+    expect(setSlideNotes(noNotes, 0, '')).toBe(true)
+    expect(setSlideNotes(noNotes, 0, '\n\n')).toBe(true)
+    expect([...noNotes.archive.entries.keys()].sort()).toEqual(entriesBefore)
+    expect(noNotes.archive.has('ppt/notesMasters/notesMaster1.xml')).toBe(false)
+  })
+
+  it('infers deck/slide lang for newly created notes and omits lang when none can be inferred (no hardcoded zh-CN)', async () => {
+    // Korean deck: slide 1 has no notesSlide yet -> infers ko-KR
+    const koDeck = await openPptx(noteFx('02-hancom-empty-br-notes.pptx'))
+    expect(setSlideNotes(koDeck, 1, '두 번째 슬라이드 새 발표자 노트')).toBe(true)
+    const koNotes2 = koDeck.archive.readText('ppt/notesSlides/notesSlide2.xml')!
+    expect(koNotes2).toContain('lang="ko-KR"')
+    expect(koNotes2).not.toContain('zh-CN')
+
+    // English deck without notesMaster -> infers en-US
+    const enDeck = await openPptx(noteFx('03-no-notes-deck.pptx'))
+    expect(setSlideNotes(enDeck, 0, 'Welcome everyone\nKey point & <summary>')).toBe(true)
+    const enNotes1 = enDeck.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    expect(enNotes1).toContain('lang="en-US"')
+    expect(enNotes1).not.toContain('zh-CN')
+
+    // Deck with presentation defaultTextStyle lang -> infers from defaultTextStyle first
+    const defDeck = await openPptx(await createBlankPptx())
+    const presXml = defDeck.archive.readText('ppt/presentation.xml')!
+    defDeck.archive.entries.set(
+      'ppt/presentation.xml',
+      Buffer.from(
+        presXml.replace(
+          '</p:presentation>',
+          '<p:defaultTextStyle><a:defPPr><a:defRPr lang="ja-JP"/></a:defPPr></p:defaultTextStyle></p:presentation>',
+        ),
+        'utf8',
+      ),
+    )
+    expect(setSlideNotes(defDeck, 0, '発表メモ')).toBe(true)
+    expect(defDeck.archive.readText('ppt/notesSlides/notesSlide1.xml')).toContain('lang="ja-JP"')
+
+    // Deck with no lang attribute anywhere -> omits lang attribute completely
+    const bare = await openPptx(await createBlankPptx())
+    for (const path of [...bare.archive.entries.keys()]) {
+      if (path.endsWith('.xml')) {
+        bare.archive.entries.set(
+          path,
+          Buffer.from(bare.archive.readText(path)!.replace(/\s+lang=["'][^"']*["']/g, ''), 'utf8'),
+        )
+      }
+    }
+    expect(setSlideNotes(bare, 0, 'Neutral line\n  spaced  ')).toBe(true)
+    const bareNotes = bare.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    expect(bareNotes).not.toContain('lang=')
+    expect(bareNotes).toContain('<a:t xml:space="preserve">  spaced  </a:t>')
+    expect(getSlideNotes(bare.archive, bare.deck.slides[0]!.path)).toBe('Neutral line\n  spaced  ')
+  })
+
+  it('handles attributed <p:sp ...>, strips hyperlinks on newly cloned paragraphs, and preserves xml:space on edited runs', async () => {
+    const opened = await openPptx(noteFx('01-powerpoint-formatted-notes.pptx'))
+    const notesPath = 'ppt/notesSlides/notesSlide1.xml'
+    const xml = opened.archive
+      .readText(notesPath)!
+      .replace('<p:sp><p:nvSpPr><p:cNvPr id="3"', '<p:sp useBgFill="0"><p:nvSpPr><p:cNvPr id="3"')
+      .replace(
+        '<a:rPr lang="ko-KR" i="1"/>',
+        '<a:rPr lang="ko-KR" i="1"><a:hlinkClick r:id="rId9"/></a:rPr>',
+      )
+    opened.archive.entries.set(notesPath, Buffer.from(xml, 'utf8'))
+
+    expect(getSlideNotes(opened.archive, opened.deck.slides[0]!.path)).toBe(
+      '인사말\n핵심 수치: 42%\n질의응답 5분',
+    )
+    expect(setSlideNotes(opened, 0, '인사말\n핵심 수치: 42%\n질의응답 5분\n  후속 메모 $&')).toBe(
+      true,
+    )
+
+    const updated = opened.archive.readText(notesPath)!
+    expect(updated).toContain('<p:sp useBgFill="0">')
+    // Original linked paragraph stays untouched with its hyperlink
+    expect(updated).toContain('<a:hlinkClick r:id="rId9"/></a:rPr><a:t>질의응답 5분</a:t>')
+    // Newly appended paragraph does not inherit the hyperlink and preserves leading space and $&
+    expect(updated).toContain('<a:t xml:space="preserve">  후속 메모 $&amp;</a:t>')
+    const appendedPara = updated.slice(updated.lastIndexOf('<a:p'))
+    expect(appendedPara).not.toContain('hlinkClick')
+  })
+})
