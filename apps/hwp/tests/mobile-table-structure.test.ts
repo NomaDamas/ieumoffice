@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -19,6 +19,22 @@ import {
 const require = createRequire(import.meta.url)
 const FIXTURES = join(import.meta.dirname, 'fixtures')
 const BLANK_HWP = join(import.meta.dirname, '../src/renderer/assets/blank.hwp')
+const CORE_MANIFEST = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../../vendor/rhwp-core/package.json'), 'utf8'),
+)
+const STUDIO_TABLE_COMMANDS = join(
+  import.meta.dirname,
+  '..',
+  'node_modules',
+  '.cache',
+  'rhwp-studio',
+  CORE_MANIFEST.rhwp.tag,
+  'rhwp-studio',
+  'src',
+  'command',
+  'commands',
+  'table.ts',
+)
 
 beforeAll(async () => {
   const wasm = join(dirname(require.resolve('@rhwp/core')), 'rhwp_bg.wasm')
@@ -391,10 +407,18 @@ function createRealBridge(doc: HwpDocument) {
 }
 
 /**
- * Studio harness over a real HwpDocument with snapshot undo stack and PC command dispatcher.
+ * Test-local studio harness over a real `@rhwp/core` HwpDocument.
+ *
+ * rhwp-studio's `src/command/commands/table.ts` imports browser dialog modules
+ * and `@/` Vite aliases and cannot be imported directly in Node vitest, so this
+ * harness provides a minimal command dispatcher stand-in for mobile actions and
+ * records every dispatched command ID. Reference parity assertions below execute
+ * directly against raw `@rhwp/core` HwpDocument APIs rather than reusing this
+ * stand-in dispatcher.
  */
 function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
   const bridge = createRealBridge(doc)
+  const dispatchedCommands: string[] = []
   let pos: CursorPos = { ...initialPos }
   let inCellSelection = false
   let cellPhase = 1
@@ -762,7 +786,10 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
       }
     },
     dispatcher: {
-      dispatch: (id: string) => runCommand(id, services),
+      dispatch: (id: string) => {
+        dispatchedCommands.push(id)
+        return runCommand(id, services)
+      },
       isEnabled: () => true,
     },
   }
@@ -776,6 +803,7 @@ function createStudioHarness(doc: HwpDocument, initialPos: CursorPos) {
     bridge,
     ih,
     services,
+    dispatchedCommands,
     setPos(next: CursorPos) {
       pos = { ...next }
     },
@@ -1009,73 +1037,102 @@ describe('mobile-table-structure state reading and guards', () => {
   })
 })
 
-describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as PC commands', () => {
-  it('matches PC on insertRowAbove, insertRowBelow (merged), insertColLeft/Right, deleteRow/Col, merge, split, equalize, and undo', async () => {
-    const { bytes, pos } = makeDocWithTable(3, 3)
+describe('mobile table structure: command routing and @rhwp/core engine API parity', () => {
+  it.skipIf(!existsSync(STUDIO_TABLE_COMMANDS))(
+    'dispatches only command IDs that exist in the pinned rhwp-studio table command registry',
+    () => {
+      const tableCommandsSource = readFileSync(STUDIO_TABLE_COMMANDS, 'utf8')
+      const expectedIds = [
+        'table:insert-row-above',
+        'table:insert-row-below',
+        'table:insert-col-left',
+        'table:insert-col-right',
+        'table:delete-row',
+        'table:delete-col',
+        'table:cell-merge',
+        'table:delete',
+      ]
+      for (const id of expectedIds) {
+        expect(tableCommandsSource).toContain(`id: '${id}'`)
+      }
+    },
+  )
 
-    const pcDoc = new HwpDocument(bytes)
+  it('routes to PC command IDs and matches direct @rhwp/core engine API output on row/col insert & delete, merge, split, equalize, undo, and deleteTable', async () => {
+    const { bytes, pos } = makeDocWithTable(3, 3)
+    const ppi = pos.parentParaIndex!
+    const ci = pos.controlIndex!
+
+    const refDoc = new HwpDocument(bytes)
+    const refBridge = createRealBridge(refDoc)
+    const refServicesForPluginHelpers = {
+      wasm: refBridge,
+      getInputHandler: () => ({
+        wasm: refBridge,
+        cursor: {
+          getPosition: () => pos,
+          isInCellSelectionMode: () => false,
+          getSelectedCellRange: () => null,
+          getCellTableContext: () => null,
+          getExcludedCells: () => new Set<string>(),
+        },
+        getCursorPosition: () => pos,
+        getSelectedTableRef: () => null,
+        getSelectedCellRange: () => null,
+        getCellTableContext: () => null,
+        isInCellSelectionMode: () => false,
+        executeOperation: (desc: { operation: (w: typeof refBridge) => CursorPos | null }) => {
+          desc.operation(refBridge)
+        },
+      }),
+    }
     const mobDoc = new HwpDocument(bytes)
-    const pc = createStudioHarness(pcDoc, pos)
     const mob = createStudioHarness(mobDoc, pos)
     const run = createMobileTableStructure()
 
-    // 1. Insert row above
-    pc.ih.dispatcher.dispatch('table:insert-row-above')
+    // 1. Insert row above: routes to table:insert-row-above and matches direct engine API
+    refDoc.insertTableRow(0, ppi, ci, 0, false)
     expect(run(mob.services, { action: 'insertRowAbove' }).ok).toBe(true)
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:insert-row-above')
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
-    // 2. Merge cells (0,0)-(0,1)
-    pc.ih.cursor.enterCellSelectionMode()
-    pc.ih.cursor.setCellSelectionAnchor(0, 0)
-    pc.ih.cursor.setCellSelectionFocus(0, 1)
-    pc.ih.dispatcher.dispatch('table:cell-merge')
-
+    // 2. Merge cells (0,0)-(0,1): routes to table:cell-merge and matches direct engine API
+    refDoc.mergeTableCells(0, ppi, ci, 0, 0, 0, 1)
     run(mob.services, { action: 'enterCellSelect' })
     mob.ih.cursor.setCellSelectionAnchor(0, 0)
     mob.ih.cursor.setCellSelectionFocus(0, 1)
     expect(run(mob.services, { action: 'mergeCells' }).ok).toBe(true)
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:cell-merge')
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
-    // 3. Insert row below under the merged cell (shares studio-merged-row-below / insertRowBelow)
-    pc.ih.dispatcher.dispatch('table:insert-row-below')
+    // 3. Insert row below under the merged cell: routes to table:insert-row-below (real PC insertRowBelow in hancom-keys.mjs)
+    expect(insertRowBelow(refServicesForPluginHelpers)).toBe(true)
     expect(run(mob.services, { action: 'insertRowBelow' }).ok).toBe(true)
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:insert-row-below')
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
-    // 4. Insert column left and right
-    pc.ih.dispatcher.dispatch('table:insert-col-left')
+    // 4. Insert column left and right: routes to table:insert-col-left/right and matches direct engine API
+    refDoc.insertTableColumn(0, ppi, ci, 0, false)
     expect(run(mob.services, { action: 'insertColLeft' }).ok).toBe(true)
-    pc.ih.dispatcher.dispatch('table:insert-col-right')
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:insert-col-left')
+    refDoc.insertTableColumn(0, ppi, ci, 0, true)
     expect(run(mob.services, { action: 'insertColRight' }).ok).toBe(true)
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:insert-col-right')
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
     // 5. Split current cell into 2 rows x 2 cols (equalHeight=true, mergeFirst=false)
-    const pcInfo = pc.bridge.getCellInfo(0, pos.parentParaIndex!, pos.controlIndex!, 0)
-    pc.ih.executeOperation({
-      kind: 'snapshot',
-      operationType: 'splitTableCell',
-      operation: (w) => {
-        w.splitTableCellInto(
-          0,
-          pos.parentParaIndex!,
-          pos.controlIndex!,
-          pcInfo.row,
-          pcInfo.col,
-          2,
-          2,
-          true,
-          false,
-        )
-        return pc.ih.getCursorPosition()
-      },
-    })
+    const refCell0 = parseJsonResult<{ row: number; col: number }>(
+      refDoc.getCellInfo(0, ppi, ci, 0),
+    )
+    refDoc.splitTableCellInto(0, ppi, ci, refCell0.row, refCell0.col, 2, 2, true, false)
     expect(
       run(mob.services, {
         action: 'splitCells',
@@ -1086,85 +1143,84 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
       }).ok,
     ).toBe(true)
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
-    // 6. Equalize column widths and row heights (make row 0 taller first so row heights differ)
-    equalizeTableCells(pc.services, 'width', false)
+    // 6. Equalize column widths and row heights (real PC equalizeTableCells on the reference doc)
+    equalizeTableCells(refServicesForPluginHelpers, 'width', false)
     expect(run(mob.services, { action: 'equalWidth' }).ok).toBe(true)
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
-    const growRow0 = (b: ReturnType<typeof createRealBridge>) => {
-      const dims = b.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!)
+    const growRow0 = (doc: HwpDocument) => {
+      const dims = parseJsonResult<{ cellCount: number }>(doc.getTableDimensions(0, ppi, ci))
       const updates: Array<{ cellIdx: number; heightDelta: number }> = []
       for (let i = 0; i < dims.cellCount; i += 1) {
-        const info = b.getCellInfo(0, pos.parentParaIndex!, pos.controlIndex!, i)
+        const info = parseJsonResult<{ row: number }>(doc.getCellInfo(0, ppi, ci, i))
         if (info.row === 0) updates.push({ cellIdx: i, heightDelta: 2400 })
       }
-      b.resizeTableCells(0, pos.parentParaIndex!, pos.controlIndex!, updates)
+      doc.resizeTableCells(0, ppi, ci, JSON.stringify(updates))
     }
-    growRow0(pc.bridge)
-    growRow0(mob.bridge)
-    expect(equalizeTableCells(pc.services, 'height', false)).toBe(true)
+    growRow0(refDoc)
+    growRow0(mob.bridge.doc)
+    expect(equalizeTableCells(refServicesForPluginHelpers, 'height', false)).toBe(true)
     expect(run(mob.services, { action: 'equalHeight' }).ok).toBe(true)
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
-    // 7. Delete single row and column
-    pc.ih.dispatcher.dispatch('table:delete-row')
+    // 7. Delete single row and column: routes to table:delete-row/col and matches direct engine API
+    const refCurBeforeDel = parseJsonResult<{ row: number; col: number }>(
+      refDoc.getCellInfo(0, ppi, ci, 0),
+    )
+    refDoc.deleteTableRow(0, ppi, ci, refCurBeforeDel.row)
     expect(run(mob.services, { action: 'deleteRow' }).ok).toBe(true)
-    pc.ih.dispatcher.dispatch('table:delete-col')
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:delete-row')
+    const refCurBeforeColDel = parseJsonResult<{ row: number; col: number }>(
+      refDoc.getCellInfo(0, ppi, ci, 0),
+    )
+    refDoc.deleteTableColumn(0, ppi, ci, refCurBeforeColDel.col)
     expect(run(mob.services, { action: 'deleteCol' }).ok).toBe(true)
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:delete-col')
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
     // 8. Export HWP and verify exact byte parity and re-openable dimensions/page count
     const mobHwp = mob.bridge.doc.exportHwp()
-    const pcHwp = pc.bridge.doc.exportHwp()
-    expect(Buffer.compare(Buffer.from(mobHwp), Buffer.from(pcHwp))).toBe(0)
+    const refHwp = refDoc.exportHwp()
+    expect(Buffer.compare(Buffer.from(mobHwp), Buffer.from(refHwp))).toBe(0)
     const reopenedMob = new HwpDocument(mobHwp)
-    const reopenedPc = new HwpDocument(pcHwp)
-    expect(reopenedMob.pageCount).toBe(reopenedPc.pageCount)
-    expect(
-      parseJsonResult(reopenedMob.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!)),
-    ).toEqual(
-      parseJsonResult(reopenedPc.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!)),
+    const reopenedRef = new HwpDocument(refHwp)
+    expect(reopenedMob.pageCount).toBe(reopenedRef.pageCount)
+    expect(parseJsonResult(reopenedMob.getTableDimensions(0, ppi, ci))).toEqual(
+      parseJsonResult(reopenedRef.getTableDimensions(0, ppi, ci)),
     )
     reopenedMob.free()
-    reopenedPc.free()
+    reopenedRef.free()
 
     // 9. Undo round-trip restores exact previous dimensions
-    const beforeDeleteRowCount = mob.bridge.getTableDimensions(
-      0,
-      pos.parentParaIndex!,
-      pos.controlIndex!,
-    ).rowCount
+    const beforeDeleteRowCount = mob.bridge.getTableDimensions(0, ppi, ci).rowCount
     expect(run(mob.services, { action: 'insertRowBelow' }).ok).toBe(true)
-    expect(mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount).toBe(
-      beforeDeleteRowCount + 1,
-    )
+    expect(mob.bridge.getTableDimensions(0, ppi, ci).rowCount).toBe(beforeDeleteRowCount + 1)
     expect(mob.undo()).toBe(true)
-    expect(mob.bridge.getTableDimensions(0, pos.parentParaIndex!, pos.controlIndex!).rowCount).toBe(
-      beforeDeleteRowCount,
-    )
+    expect(mob.bridge.getTableDimensions(0, ppi, ci).rowCount).toBe(beforeDeleteRowCount)
 
-    // 10. Delete whole table
-    pc.ih.dispatcher.dispatch('table:delete')
+    // 10. Delete whole table: routes to table:delete and matches direct engine API
+    refDoc.deleteTableControl(0, ppi, ci)
     expect(run(mob.services, { action: 'deleteTable' }).ok).toBe(true)
+    expect(mob.dispatchedCommands.at(-1)).toBe('table:delete')
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
     expect(readMobileTableState(mob.services)).toBeNull()
 
-    pc.bridge.doc.free()
+    refDoc.free()
     mob.bridge.doc.free()
   })
 
-  it('matches PC on nested table (table inside a table) and table inside a text box', async () => {
+  it('matches direct @rhwp/core path APIs on nested table (table inside a table) and table inside a text box', async () => {
     const run = createMobileTableStructure()
 
     // Case A: table inside a table (nested-depth2.hwp, para 1, path [0,0] -> [0,0])
@@ -1182,23 +1238,29 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
         { controlIndex: 0, cellIndex: 0, cellParaIndex: 0 },
       ],
     }
-    const pcNested = createStudioHarness(new HwpDocument(nestedBytes), nestedPos)
+    const refNested = new HwpDocument(nestedBytes)
     const mobNested = createStudioHarness(new HwpDocument(nestedBytes), nestedPos)
 
     expect(readMobileTableState(mobNested.services)?.isNested).toBe(true)
-    pcNested.ih.dispatcher.dispatch('table:insert-row-below')
+    const innerTablePath = JSON.stringify(nestedPos.cellPath)
+    refNested.insertTableRowByPath(0, 1, innerTablePath, 0, true)
     expect(run(mobNested.services, { action: 'insertRowBelow' }).ok).toBe(true)
+    expect(mobNested.dispatchedCommands.at(-1)).toBe('table:insert-row-below')
     expect(await sectionXml(mobNested.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pcNested.bridge.doc.exportHwpx()),
+      await sectionXml(refNested.exportHwpx()),
     )
 
-    // Deleting inner table leaves outer table intact
-    pcNested.ih.dispatcher.dispatch('table:delete')
-    expect(run(mobNested.services, { action: 'deleteTable' }).ok).toBe(true)
+    // Deleting inner table leaves outer table intact and returns ok:true as depth drops from 2 to 1
+    const outerCellPath = JSON.stringify([{ controlIndex: 0, cellIndex: 0, cellParaIndex: 0 }])
+    refNested.deleteCellTableControlByPath(0, 1, outerCellPath, 0)
+    const delNested = run(mobNested.services, { action: 'deleteTable' })
+    expect(delNested.ok).toBe(true)
+    expect(delNested.state?.isNested).toBe(false)
+    expect(mobNested.dispatchedCommands.at(-1)).toBe('table:delete')
     expect(await sectionXml(mobNested.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pcNested.bridge.doc.exportHwpx()),
+      await sectionXml(refNested.exportHwpx()),
     )
-    pcNested.bridge.doc.free()
+    refNested.free()
     mobNested.bridge.doc.free()
 
     // Case B: table inside a text box (textbox-table.hwp, para 0, path [2,0] -> [0,0])
@@ -1217,20 +1279,22 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
       ],
       isTextBox: true,
     }
-    const pcTb = createStudioHarness(new HwpDocument(tbBytes), tbPos)
+    const refTb = new HwpDocument(tbBytes)
     const mobTb = createStudioHarness(new HwpDocument(tbBytes), tbPos)
 
     const tbState = readMobileTableState(mobTb.services)
     expect(tbState?.inTable).toBe(true)
     expect(tbState?.isNested).toBe(true)
 
-    pcTb.ih.dispatcher.dispatch('table:insert-col-right')
+    const tbTablePath = JSON.stringify(tbPos.cellPath)
+    refTb.insertTableColumnByPath(0, 0, tbTablePath, 0, true)
     expect(run(mobTb.services, { action: 'insertColRight' }).ok).toBe(true)
+    expect(mobTb.dispatchedCommands.at(-1)).toBe('table:insert-col-right')
     expect(await sectionXml(mobTb.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pcTb.bridge.doc.exportHwpx()),
+      await sectionXml(refTb.exportHwpx()),
     )
 
-    pcTb.bridge.doc.free()
+    refTb.free()
     mobTb.bridge.doc.free()
   })
 
@@ -1304,22 +1368,15 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
     h.bridge.doc.free()
   })
 
-  it('deletes multiple selected rows in a single undo step matching PC block deletion', async () => {
+  it('mobile extension (not in PC studio): deletes multiple selected rows in a single undo step matching sequential engine row deletions', async () => {
     const { bytes, pos } = makeDocWithTable(4, 2)
-    const pc = createStudioHarness(new HwpDocument(bytes), pos)
+    const refDoc = new HwpDocument(bytes)
     const mob = createStudioHarness(new HwpDocument(bytes), pos)
     const run = createMobileTableStructure()
 
-    // PC deletes rows 1..2 from bottom to top in one snapshot
-    pc.ih.executeOperation({
-      kind: 'snapshot',
-      operationType: 'deleteCellBlock',
-      operation: (w) => {
-        w.deleteTableRow(0, pos.parentParaIndex!, pos.controlIndex!, 2)
-        w.deleteTableRow(0, pos.parentParaIndex!, pos.controlIndex!, 1)
-        return pos
-      },
-    })
+    // Reference: direct engine API deletes rows 2 then 1
+    refDoc.deleteTableRow(0, pos.parentParaIndex!, pos.controlIndex!, 2)
+    refDoc.deleteTableRow(0, pos.parentParaIndex!, pos.controlIndex!, 1)
 
     run(mob.services, { action: 'enterCellSelect' })
     mob.ih.cursor.setCellSelectionAnchor(1, 0)
@@ -1331,7 +1388,7 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
     expect(res.state?.inCellSelectionMode).toBe(false)
     expect(mob.undoCount()).toBe(beforeUndos + 1)
     expect(await sectionXml(mob.bridge.doc.exportHwpx())).toBe(
-      await sectionXml(pc.bridge.doc.exportHwpx()),
+      await sectionXml(refDoc.exportHwpx()),
     )
 
     // Single undo brings back all 4 rows
@@ -1340,7 +1397,61 @@ describe('PC parity: mobile table structure produces identical HWPX/HWP bytes as
       4,
     )
 
-    pc.bridge.doc.free()
+    refDoc.free()
     mob.bridge.doc.free()
+  })
+
+  it('reports ok:false when dispatcher swallows a safeTableOp failure without mutating the table', () => {
+    const { bytes, pos } = makeDocWithTable(3, 3)
+    const h = createStudioHarness(new HwpDocument(bytes), pos)
+    const run = createMobileTableStructure()
+
+    // Simulate rhwp-studio safeTableOp swallowing an exception: dispatch returns true (not false)
+    // while leaving the document completely unchanged.
+    h.ih.dispatcher.dispatch = () => true
+
+    expect(run(h.services, { action: 'insertRowAbove' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(run(h.services, { action: 'insertRowBelow' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(run(h.services, { action: 'insertColLeft' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(run(h.services, { action: 'insertColRight' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(run(h.services, { action: 'deleteRow' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(run(h.services, { action: 'deleteCol' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(run(h.services, { action: 'deleteTable' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+
+    // Merge also returns ok:false even if the command exited cell selection without changing cellCount
+    run(h.services, { action: 'enterCellSelect' })
+    h.ih.cursor.setCellSelectionAnchor(0, 0)
+    h.ih.cursor.setCellSelectionFocus(0, 1)
+    h.ih.dispatcher.dispatch = () => {
+      h.ih.exitCellSelectionMode()
+      return true
+    }
+    expect(run(h.services, { action: 'mergeCells' })).toMatchObject({
+      ok: false,
+      reason: 'failed',
+    })
+
+    h.bridge.doc.free()
   })
 })

@@ -9050,6 +9050,9 @@ export const agentPlugin = {
       }
       host.events.on('cursor-rect-updated', syncMobileTableState)
       host.events.on('document-swapped', syncMobileTableState)
+      onDocumentEdit(host, () => {
+        globalThis.dispatchEvent?.(new CustomEvent('ieum:mobile-document-edited'))
+      })
       globalThis.document?.addEventListener?.('keyup', syncMobileTableState, true)
       globalThis.document?.addEventListener?.('mouseup', syncMobileTableState, true)
       syncMobileTableState()

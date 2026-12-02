@@ -225,6 +225,21 @@ function exitBlockIfActive(ih, cursor) {
   }
 }
 
+function readCellCount(bridge, sec, ppi, ci) {
+  try {
+    const dims = bridge.getTableDimensions(sec, ppi, ci)
+    return Number.isFinite(dims?.cellCount) ? dims.cellCount : null
+  } catch {
+    return null
+  }
+}
+
+function tablePathDepth(services) {
+  const ctx = tableContext(services)
+  if (!ctx) return 0
+  return Math.max(1, ctx.pos?.cellPath?.length ?? 1)
+}
+
 function dispatchCommand(ih, commandId) {
   if (!ih.dispatcher?.dispatch) return false
   if (ih.dispatcher.isEnabled && !ih.dispatcher.isEnabled(commandId)) return false
@@ -402,18 +417,29 @@ export function createMobileTableStructure() {
 
     switch (request.action) {
       case 'insertRowAbove':
-      case 'insertRowBelow':
+      case 'insertRowBelow': {
+        const commandId =
+          request.action === 'insertRowAbove' ? 'table:insert-row-above' : 'table:insert-row-below'
+        const dispatched = dispatchCommand(ih, commandId)
+        const stateAfter = readMobileTableState(services)
+        const ok = Boolean(
+          dispatched && stateAfter !== null && stateAfter.rowCount > stateBefore.rowCount,
+        )
+        if (ok && cursor.isInCellSelectionMode?.()) ih.updateCellSelection?.()
+        return { ok, reason: ok ? undefined : 'failed', state: stateAfter }
+      }
+
       case 'insertColLeft':
       case 'insertColRight': {
-        const commandMap = {
-          insertRowAbove: 'table:insert-row-above',
-          insertRowBelow: 'table:insert-row-below',
-          insertColLeft: 'table:insert-col-left',
-          insertColRight: 'table:insert-col-right',
-        }
-        const ok = dispatchCommand(ih, commandMap[request.action])
+        const commandId =
+          request.action === 'insertColLeft' ? 'table:insert-col-left' : 'table:insert-col-right'
+        const dispatched = dispatchCommand(ih, commandId)
+        const stateAfter = readMobileTableState(services)
+        const ok = Boolean(
+          dispatched && stateAfter !== null && stateAfter.colCount > stateBefore.colCount,
+        )
         if (ok && cursor.isInCellSelectionMode?.()) ih.updateCellSelection?.()
-        return { ok, reason: ok ? undefined : 'failed', state: readMobileTableState(services) }
+        return { ok, reason: ok ? undefined : 'failed', state: stateAfter }
       }
 
       case 'deleteRow': {
@@ -427,8 +453,12 @@ export function createMobileTableStructure() {
           return { ...res, state: readMobileTableState(services) }
         }
         if (inBlock) exitBlockIfActive(ih, cursor)
-        const ok = dispatchCommand(ih, 'table:delete-row')
-        return { ok, reason: ok ? undefined : 'failed', state: readMobileTableState(services) }
+        const dispatched = dispatchCommand(ih, 'table:delete-row')
+        const stateAfter = readMobileTableState(services)
+        const ok = Boolean(
+          dispatched && stateAfter !== null && stateAfter.rowCount < stateBefore.rowCount,
+        )
+        return { ok, reason: ok ? undefined : 'failed', state: stateAfter }
       }
 
       case 'deleteCol': {
@@ -442,22 +472,43 @@ export function createMobileTableStructure() {
           return { ...res, state: readMobileTableState(services) }
         }
         if (inBlock) exitBlockIfActive(ih, cursor)
-        const ok = dispatchCommand(ih, 'table:delete-col')
-        return { ok, reason: ok ? undefined : 'failed', state: readMobileTableState(services) }
+        const dispatched = dispatchCommand(ih, 'table:delete-col')
+        const stateAfter = readMobileTableState(services)
+        const ok = Boolean(
+          dispatched && stateAfter !== null && stateAfter.colCount < stateBefore.colCount,
+        )
+        return { ok, reason: ok ? undefined : 'failed', state: stateAfter }
       }
 
       case 'deleteTable': {
+        const depthBefore = Math.max(1, ctx.pos?.cellPath?.length ?? 1)
         if (inBlock) exitBlockIfActive(ih, cursor)
-        const ok = dispatchCommand(ih, 'table:delete')
-        return { ok, reason: ok ? undefined : 'failed', state: readMobileTableState(services) }
+        const dispatched = dispatchCommand(ih, 'table:delete')
+        const stateAfter = readMobileTableState(services)
+        const depthAfter = tablePathDepth(services)
+        const ok = Boolean(dispatched && (stateAfter === null || depthAfter < depthBefore))
+        return { ok, reason: ok ? undefined : 'failed', state: stateAfter }
       }
 
       case 'mergeCells': {
         if (!stateBefore.inCellSelectionMode || !stateBefore.hasMultiCellSelection) {
           return { ok: false, reason: 'need_multi_cells', state: stateBefore }
         }
-        const ok = dispatchCommand(ih, 'table:cell-merge')
-        return { ok, reason: ok ? undefined : 'failed', state: readMobileTableState(services) }
+        const cellsBefore = readCellCount(bridge, sec, ppi, ci)
+        const dispatched = dispatchCommand(ih, 'table:cell-merge')
+        const stateAfter = readMobileTableState(services)
+        const cellsAfter = readCellCount(bridge, sec, ppi, ci)
+        const merged =
+          cellsBefore !== null && cellsAfter !== null
+            ? cellsAfter < cellsBefore
+            : Boolean(
+                stateAfter &&
+                (stateAfter.rowSpan > stateBefore.rowSpan ||
+                  stateAfter.colSpan > stateBefore.colSpan ||
+                  (stateAfter.isMergedCell && !stateBefore.isMergedCell)),
+              )
+        const ok = Boolean(dispatched && merged)
+        return { ok, reason: ok ? undefined : 'failed', state: stateAfter }
       }
 
       case 'splitCells': {
