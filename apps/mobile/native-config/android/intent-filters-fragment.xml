@@ -41,6 +41,8 @@
     <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
 
     <!-- V1 mindmap MIME types -->
+    <data android:mimeType="application/vnd.xmind.workbook" />
+    <data android:mimeType="application/x-xmind" />
 </intent-filter>
 
 <intent-filter>
@@ -86,5 +88,7 @@
     <data android:mimeType="image/*" />
 
     <!-- V1 mindmap MIME types -->
+    <data android:mimeType="application/vnd.xmind.workbook" />
+    <data android:mimeType="application/x-xmind" />
 </intent-filter>
 <!-- IEUM_MOBILE_INTENT_FILTERS_END -->

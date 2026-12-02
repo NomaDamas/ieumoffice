@@ -18,6 +18,7 @@ export function chipLabel(chip: HomeChip, t: Translate): string {
     case 'family':
       if (chip.family === 'hwp') return t('homeListFamilyHwp')
       if (chip.family === 'md') return t('homeListFamilyMd')
+      if (chip.family === 'xmind') return t('mindmapKindLabel')
       return chip.family.toUpperCase()
   }
 }
