@@ -20,8 +20,7 @@ export const hi = {
     'स्कैनर के लिए Google Play सेवाएं आवश्यक हैं। आप फ़ोटो आयात करके PDF बना सकते हैं।',
   scanUnavailableLowMemory:
     'इस डिवाइस में स्कैनर के लिए पर्याप्त मेमोरी नहीं है। आप फ़ोटो आयात कर सकते हैं।',
-  scanUnavailableNoCamera:
-    'इस डिवाइस पर कोई कैमरा नहीं मिला। आप फ़ोटो आयात कर सकते हैं।',
+  scanUnavailableNoCamera: 'इस डिवाइस पर कोई कैमरा नहीं मिला। आप फ़ोटो आयात कर सकते हैं।',
   scanUnavailableGeneric: 'आप अपनी गैलरी से फ़ोटो चुनकर PDF बना सकते हैं।',
   scanUnavailableOfflineTitle: 'पहली बार सेटअप के लिए इंटरनेट आवश्यक है।',
   scanUnavailableOfflineBody:

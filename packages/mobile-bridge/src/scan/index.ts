@@ -6,20 +6,12 @@
  * widen `MobileClient`. The root `src/index.ts` does not re-export this module.
  */
 import { bytesToBase64 } from '../pdf-tools'
-import {
-  invokeMobileCommand,
-  isMobileCommandError,
-  type MobileClient,
-} from '../transport'
+import { invokeMobileCommand, isMobileCommandError, type MobileClient } from '../transport'
 
 export type ScanPlatform = 'android' | 'ios' | 'desktop'
 
 export type ScanUnavailableReason =
-  | 'permissionDenied'
-  | 'noCamera'
-  | 'noGooglePlayServices'
-  | 'lowMemory'
-  | 'unsupportedPlatform'
+  'permissionDenied' | 'noCamera' | 'noGooglePlayServices' | 'lowMemory' | 'unsupportedPlatform'
 
 export interface ScanCapability {
   readonly platform: ScanPlatform
@@ -64,11 +56,7 @@ export interface ScanOcrLine {
 }
 
 export type ScanAllowedMime =
-  | 'application/pdf'
-  | 'image/jpeg'
-  | 'text/plain'
-  | 'text/markdown'
-  | 'application/zip'
+  'application/pdf' | 'image/jpeg' | 'text/plain' | 'text/markdown' | 'application/zip'
 
 export interface ScanResultPayload {
   readonly name: string

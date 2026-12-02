@@ -13,12 +13,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import {
-  MARGIN_POINTS,
-  PAPER_POINTS,
-  imagesToPdfBytes,
-  readImageInfo,
-} from '@genoffice/pdf-ops'
+import { MARGIN_POINTS, PAPER_POINTS, imagesToPdfBytes, readImageInfo } from '@genoffice/pdf-ops'
 import { openPdfModel } from '../src/renderer/editors/pdf/view/openPdf'
 import { pcUnlockProbe } from '../src/renderer/editors/pdf/view/pcEngineHooks'
 import type { NormalizedOcrLine } from '../../pdf/src/shared/ocr-bake'
@@ -83,8 +78,8 @@ interface PdfiumExtractedPage {
 async function inspectWithPdfium(bytes: Uint8Array): Promise<PdfiumExtractedPage[]> {
   const { init } = await import('@embedpdf/pdfium')
   const wasmBinary = readFileSync(assetPath('pdfium.wasm'))
-  const wrapped = (await init({ wasmBinary, thisProgram: 'ieum-scan-test' })) as {
-    pdfium?: Record<string, (...args: number[]) => number>
+  const wrapped = (await init({ wasmBinary, thisProgram: 'ieum-scan-test' })) as unknown as {
+    pdfium?: unknown
   }
   const m = (wrapped.pdfium ?? wrapped) as unknown as {
     _PDFiumExt_Init(): void

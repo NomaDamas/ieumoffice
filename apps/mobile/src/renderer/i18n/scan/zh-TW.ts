@@ -20,8 +20,7 @@ export const zhTW = {
   scanUnavailableNoCamera: '在此裝置上找不到相機。您仍可從照片匯入並建立 PDF。',
   scanUnavailableGeneric: '您可以從相簿選取多張照片建立 PDF。',
   scanUnavailableOfflineTitle: '首次使用需要網路連線。',
-  scanUnavailableOfflineBody:
-    '首次使用需要連線下載掃描器元件。從照片匯入可離線直接使用。',
+  scanUnavailableOfflineBody: '首次使用需要連線下載掃描器元件。從照片匯入可離線直接使用。',
   scanRetry: '重試',
   scanPagesHeading: '已掃描頁面（{n} 頁）',
   scanPageLabel: '第 {n} 頁',

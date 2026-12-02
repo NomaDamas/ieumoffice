@@ -20,8 +20,7 @@ export const tr = {
     'Tarayıcı için Google Play Hizmetleri gerekir. Yine de fotoğraf içe aktararak PDF oluşturabilirsiniz.',
   scanUnavailableLowMemory:
     'Bu cihazda tarayıcı için yeterli bellek yok. Yine de fotoğraf içe aktarabilirsiniz.',
-  scanUnavailableNoCamera:
-    'Bu cihazda kamera bulunamadı. Yine de fotoğraf içe aktarabilirsiniz.',
+  scanUnavailableNoCamera: 'Bu cihazda kamera bulunamadı. Yine de fotoğraf içe aktarabilirsiniz.',
   scanUnavailableGeneric: 'Galerinizden fotoğraf seçerek PDF oluşturabilirsiniz.',
   scanUnavailableOfflineTitle: 'İlk kurulum için internet bağlantısı gerekiyor.',
   scanUnavailableOfflineBody:

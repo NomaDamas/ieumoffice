@@ -18,10 +18,8 @@ export const vi = {
   scanUnavailableDeviceTitle: 'Trình quét tài liệu không khả dụng trên thiết bị này.',
   scanUnavailableNoGms:
     'Cần Dịch vụ Google Play để mở trình quét. Bạn vẫn có thể nhập ảnh để tạo PDF.',
-  scanUnavailableLowMemory:
-    'Thiết bị này không đủ bộ nhớ cho trình quét. Bạn vẫn có thể nhập ảnh.',
-  scanUnavailableNoCamera:
-    'Không tìm thấy camera trên thiết bị này. Bạn vẫn có thể nhập ảnh.',
+  scanUnavailableLowMemory: 'Thiết bị này không đủ bộ nhớ cho trình quét. Bạn vẫn có thể nhập ảnh.',
+  scanUnavailableNoCamera: 'Không tìm thấy camera trên thiết bị này. Bạn vẫn có thể nhập ảnh.',
   scanUnavailableGeneric: 'Bạn có thể chọn ảnh từ thư viện để tạo PDF.',
   scanUnavailableOfflineTitle: 'Cần kết nối internet cho lần thiết lập đầu tiên.',
   scanUnavailableOfflineBody:

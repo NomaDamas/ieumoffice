@@ -103,15 +103,13 @@
 }
 
 /* Tablet (medium / expanded / large): 4-column thumbnail grid. */
-:root:is([data-window='medium'], [data-window='expanded'], [data-window='large'])
-  .scan-thumb-list {
+:root:is([data-window='medium'], [data-window='expanded'], [data-window='large']) .scan-thumb-list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   overflow-x: visible;
 }
 
-:root:is([data-window='medium'], [data-window='expanded'], [data-window='large'])
-  .scan-thumb-item {
+:root:is([data-window='medium'], [data-window='expanded'], [data-window='large']) .scan-thumb-item {
   width: auto;
 }
 

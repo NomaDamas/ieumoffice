@@ -63,11 +63,7 @@ function copyFor(reason: ScanFallbackKind): {
   }
 }
 
-export function ScanUnavailableView({
-  reason,
-  onImportPhotos,
-  onRetry,
-}: ScanUnavailableViewProps) {
+export function ScanUnavailableView({ reason, onImportPhotos, onRetry }: ScanUnavailableViewProps) {
   const { t } = useMobileLocale()
   const copy = copyFor(reason)
   return (

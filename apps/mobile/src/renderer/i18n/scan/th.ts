@@ -18,8 +18,7 @@ export const th = {
   scanUnavailableDeviceTitle: 'อุปกรณ์นี้ไม่รองรับเครื่องสแกนเอกสาร',
   scanUnavailableNoGms:
     'ต้องใช้บริการ Google Play เพื่อเปิดเครื่องสแกน คุณยังนำเข้ารูปเพื่อสร้าง PDF ได้',
-  scanUnavailableLowMemory:
-    'หน่วยความจำของอุปกรณ์ไม่เพียงพอสำหรับเครื่องสแกน คุณยังนำเข้ารูปได้',
+  scanUnavailableLowMemory: 'หน่วยความจำของอุปกรณ์ไม่เพียงพอสำหรับเครื่องสแกน คุณยังนำเข้ารูปได้',
   scanUnavailableNoCamera: 'ไม่พบกล้องบนอุปกรณ์นี้ คุณยังนำเข้ารูปได้',
   scanUnavailableGeneric: 'คุณสามารถเลือกรูปจากคลังเพื่อสร้าง PDF ได้',
   scanUnavailableOfflineTitle: 'ต้องใช้อินเทอร์เน็ตในการตั้งค่าครั้งแรก',

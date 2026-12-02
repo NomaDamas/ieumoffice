@@ -20,8 +20,7 @@ export const en = {
     'Google Play services is required for the scanner. You can still import photos to create a PDF.',
   scanUnavailableLowMemory:
     'This device does not have enough memory for the scanner. You can still import photos.',
-  scanUnavailableNoCamera:
-    'No camera was found on this device. You can still import photos.',
+  scanUnavailableNoCamera: 'No camera was found on this device. You can still import photos.',
   scanUnavailableGeneric: 'You can pick photos from your library to create a PDF.',
   scanUnavailableOfflineTitle: 'Internet connection needed for first-time setup.',
   scanUnavailableOfflineBody:

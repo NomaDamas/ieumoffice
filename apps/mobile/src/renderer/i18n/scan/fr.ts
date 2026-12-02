@@ -45,7 +45,8 @@ export const fr = {
   scanOcrTitle: 'Reconnaissance de texte sur l’appareil',
   scanOcrHintPdf: 'Reconnaît le texte sur l’appareil pour rechercher et copier',
   scanOcrHintJpeg: 'Les images JPEG n’incluent pas de couche texte',
-  scanOcrHintRequired: 'La reconnaissance de texte est requise pour enregistrer uniquement le texte',
+  scanOcrHintRequired:
+    'La reconnaissance de texte est requise pour enregistrer uniquement le texte',
   scanOcrHintIos15:
     'La reconnaissance du coréen nécessite iOS 16 ou ultérieur (anglais et chiffres uniquement sur iOS 15)',
   scanOcrHintMlKitSkipped: 'Création d’un PDF image sans reconnaissance de texte ML Kit',

@@ -42,11 +42,7 @@ export interface ScanReviewPage {
 export interface ScanResultFile {
   readonly name: string
   readonly mime:
-    | 'application/pdf'
-    | 'image/jpeg'
-    | 'text/plain'
-    | 'text/markdown'
-    | 'application/zip'
+    'application/pdf' | 'image/jpeg' | 'text/plain' | 'text/markdown' | 'application/zip'
   readonly bytes: Uint8Array
 }
 
@@ -99,8 +95,9 @@ export function defaultScanBaseName(prefix: string, now: Date = new Date()): str
 }
 
 export function sanitizeBaseName(raw: string, fallback: string): string {
-  const cleaned = raw
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+  const withoutControl = Array.from(raw, (ch) => (ch.charCodeAt(0) < 0x20 ? ' ' : ch)).join('')
+  const cleaned = withoutControl
+    .replace(/[\\/:*?"<>|]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^\.+|\.+$/g, '')
@@ -232,7 +229,10 @@ export function formatOcrPagesText(
     const rot = rotations[i] ?? 0
     const rotated = (ocrLinesPerPage[i] ?? []).map((line) => rotateOcrLineClockwise(line, rot))
     const sorted = sortLinesTopToBottom(rotated)
-    const body = sorted.map((line) => line.text.trim()).join('\n').trim()
+    const body = sorted
+      .map((line) => line.text.trim())
+      .join('\n')
+      .trim()
     pageTexts.push(body)
   }
   const hasAny = pageTexts.some((t) => t.length > 0)
@@ -266,7 +266,11 @@ async function defaultBakePdfText(
 }
 
 async function defaultRotateJpeg(bytes: Uint8Array, rotation: ScanRotation): Promise<Uint8Array> {
-  if (rotation === 0 || typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
+  if (
+    rotation === 0 ||
+    typeof document === 'undefined' ||
+    typeof createImageBitmap === 'undefined'
+  ) {
     return bytes
   }
   try {
@@ -311,9 +315,7 @@ export async function zipScanFiles(
     for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
       const dot = file.name.lastIndexOf('.')
       candidate =
-        dot > 0
-          ? `${file.name.slice(0, dot)} (${n})${file.name.slice(dot)}`
-          : `${file.name} (${n})`
+        dot > 0 ? `${file.name.slice(0, dot)} (${n})${file.name.slice(dot)}` : `${file.name} (${n})`
     }
     taken.add(candidate.toLowerCase())
     zip.file(candidate, file.bytes, { binary: true })

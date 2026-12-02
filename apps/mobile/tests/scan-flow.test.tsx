@@ -7,11 +7,7 @@ import type { ScanCapability } from '@genoffice/mobile-bridge/scan'
 import type { HomeHost } from '../src/renderer/home/homeHost'
 import { resetHomePrefsForTest, updateHomePrefs } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
-import {
-  SCAN_MLKIT_NOTICE_TIP_ID,
-  ScanEnvProvider,
-  type ScanEnv,
-} from '../src/renderer/tools/scan'
+import { SCAN_MLKIT_NOTICE_TIP_ID, ScanEnvProvider, type ScanEnv } from '../src/renderer/tools/scan'
 import ScanFlowScreen from '../src/renderer/tools/scan/ScanFlow'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -174,7 +170,9 @@ describe('V2 ScanFlow UI and flows', () => {
       expect(opts.ocrEnabled).toBe(false)
       return {
         ok: true as const,
-        files: [{ name: 'scan.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([1, 2]) }],
+        files: [
+          { name: 'scan.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([1, 2]) },
+        ],
       }
     })
     const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], 'photo.jpg', {
@@ -332,7 +330,9 @@ describe('V2 ScanFlow UI and flows', () => {
       expect(opts.ocrEnabled).toBe(false)
       return {
         ok: true as const,
-        files: [{ name: 'offline.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([9]) }],
+        files: [
+          { name: 'offline.pdf', mime: 'application/pdf' as const, bytes: new Uint8Array([9]) },
+        ],
       }
     })
 
@@ -370,10 +370,21 @@ describe('V2 ScanFlow UI and flows', () => {
         initialPhase: 'result',
         initialCapability: IOS16_CAP,
         initialPages: [
-          { id: 'p1', pageId: 'page-001.jpg', width: 1000, height: 1400, rotation: 0, thumbBase64: '' },
+          {
+            id: 'p1',
+            pageId: 'page-001.jpg',
+            width: 1000,
+            height: 1400,
+            rotation: 0,
+            thumbBase64: '',
+          },
         ],
         initialResults: [
-          { name: 'scan.pdf', mime: 'application/pdf', bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]) },
+          {
+            name: 'scan.pdf',
+            mime: 'application/pdf',
+            bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+          },
         ],
         saveCopy,
         share,

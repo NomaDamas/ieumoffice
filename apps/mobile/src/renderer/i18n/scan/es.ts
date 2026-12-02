@@ -20,8 +20,7 @@ export const es = {
     'Se requieren los Servicios de Google Play para usar el escáner. Aún puedes importar fotos para crear un PDF.',
   scanUnavailableLowMemory:
     'Este dispositivo no tiene suficiente memoria para el escáner. Aún puedes importar fotos.',
-  scanUnavailableNoCamera:
-    'No se encontró cámara en este dispositivo. Aún puedes importar fotos.',
+  scanUnavailableNoCamera: 'No se encontró cámara en este dispositivo. Aún puedes importar fotos.',
   scanUnavailableGeneric: 'Puedes elegir fotos de tu galería para crear un PDF.',
   scanUnavailableOfflineTitle: 'Se necesita conexión a internet la primera vez.',
   scanUnavailableOfflineBody:

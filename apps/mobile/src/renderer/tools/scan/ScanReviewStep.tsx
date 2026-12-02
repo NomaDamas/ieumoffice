@@ -103,8 +103,7 @@ export function ScanReviewStep({
       : format === 'txt' || format === 'md'
         ? true
         : ocrAllowed && ocrEnabled
-  const ocrSwitchDisabled =
-    !ocrAllowed || format === 'jpeg' || format === 'txt' || format === 'md'
+  const ocrSwitchDisabled = !ocrAllowed || format === 'jpeg' || format === 'txt' || format === 'md'
 
   let ocrHint: string
   if (!ocrAllowed) {
@@ -121,11 +120,12 @@ export function ScanReviewStep({
 
   return (
     <div className="scan-review" data-testid="scan-review-step">
-      <section className="scan-pages-section" aria-label={t('scanPagesHeading', { n: pages.length })}>
+      <section
+        className="scan-pages-section"
+        aria-label={t('scanPagesHeading', { n: pages.length })}
+      >
         <div className="scan-pages-header">
-          <h2 className="mobile-section-title">
-            {t('scanPagesHeading', { n: pages.length })}
-          </h2>
+          <h2 className="mobile-section-title">{t('scanPagesHeading', { n: pages.length })}</h2>
           <div className="scan-pages-add-actions">
             {canScanMore && (
               <Button variant="secondary" onClick={onScanMore} data-testid="scan-add-more">
@@ -247,11 +247,7 @@ export function ScanReviewStep({
         </div>
 
         {errorKey && (
-          <InlineNotice
-            tone="warning"
-            message={t(errorKey)}
-            testId="scan-review-error"
-          />
+          <InlineNotice tone="warning" message={t(errorKey)} testId="scan-review-error" />
         )}
       </section>
 

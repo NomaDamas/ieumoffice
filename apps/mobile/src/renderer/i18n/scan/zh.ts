@@ -18,8 +18,7 @@ export const zh = {
   scanUnavailableNoCamera: '未在此设备上找到相机。您仍可从照片导入并生成 PDF。',
   scanUnavailableGeneric: '您可以从相册选择多张照片生成 PDF。',
   scanUnavailableOfflineTitle: '首次使用需要联网。',
-  scanUnavailableOfflineBody:
-    '首次使用需要联网下载扫描仪组件。从照片导入可离线直接使用。',
+  scanUnavailableOfflineBody: '首次使用需要联网下载扫描仪组件。从照片导入可离线直接使用。',
   scanRetry: '重试',
   scanPagesHeading: '已扫描页面（{n} 页）',
   scanPageLabel: '第 {n} 页',
@@ -48,8 +47,7 @@ export const zh = {
   scanStop: '停止',
   scanStopConfirm: '要停止处理吗？',
   scanContinue: '继续',
-  scanOfflineOcrMessage:
-    '首次使用需要联网下载文字识别模型。您也可以不识别文字，直接生成图像 PDF。',
+  scanOfflineOcrMessage: '首次使用需要联网下载文字识别模型。您也可以不识别文字，直接生成图像 PDF。',
   scanCreateWithoutOcr: '不识别文字生成 PDF',
   scanResultTitle: '扫描完成',
   scanResultDoneOne: '已生成 {name}。',

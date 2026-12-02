@@ -7,7 +7,12 @@
 import { createElement, lazy, Suspense } from 'react'
 import type { ScanFlowProps } from './ScanFlow'
 
-export { SCAN_MLKIT_NOTICE_TIP_ID, ScanEnvProvider, type ScanEnv, type ScanFlowProps } from './ScanFlow'
+export {
+  SCAN_MLKIT_NOTICE_TIP_ID,
+  ScanEnvProvider,
+  type ScanEnv,
+  type ScanFlowProps,
+} from './ScanFlow'
 
 const LazyScanFlow = lazy(() => import('./ScanFlow'))
 

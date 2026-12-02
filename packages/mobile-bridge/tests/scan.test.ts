@@ -12,11 +12,7 @@ import {
   saveScanResultCopy,
   shareScanResult,
 } from '../src/scan'
-import {
-  MobileCommandError,
-  createMobileClient,
-  type MobileTransport,
-} from '../src/transport'
+import { MobileCommandError, createMobileClient, type MobileTransport } from '../src/transport'
 
 function fakeClient(impl: (command: string, args?: Record<string, unknown>) => Promise<unknown>) {
   const invoke = vi.fn(impl)

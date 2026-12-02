@@ -18,8 +18,7 @@ export const he = {
   scanUnavailableDeviceTitle: 'סורק המסמכים אינו זמין במכשיר זה.',
   scanUnavailableNoGms:
     'נדרשים שירותי Google Play כדי לפתוח את הסורק. עדיין ניתן לייבא תמונות ליצירת PDF.',
-  scanUnavailableLowMemory:
-    'אין מספיק זיכרון במכשיר זה לסורק. עדיין ניתן לייבא תמונות.',
+  scanUnavailableLowMemory: 'אין מספיק זיכרון במכשיר זה לסורק. עדיין ניתן לייבא תמונות.',
   scanUnavailableNoCamera: 'לא נמצאה מצלמה במכשיר זה. עדיין ניתן לייבא תמונות.',
   scanUnavailableGeneric: 'ניתן לבחור תמונות מהגלריה ליצירת PDF.',
   scanUnavailableOfflineTitle: 'נדרש חיבור לאינטרנט בהפעלה הראשונה.',
@@ -45,8 +44,7 @@ export const he = {
   scanOcrHintPdf: 'מזהה טקסט במכשיר כדי שניתן יהיה לחפש ולהעתיק',
   scanOcrHintJpeg: 'תמונות JPEG אינן כוללות שכבת טקסט',
   scanOcrHintRequired: 'נדרש זיהוי טקסט לשמירת טקסט בלבד',
-  scanOcrHintIos15:
-    'זיהוי טקסט בקוריאנית דורש iOS 16 ומעלה (אנגלית ומספרים בלבד ב-iOS 15)',
+  scanOcrHintIos15: 'זיהוי טקסט בקוריאנית דורש iOS 16 ומעלה (אנגלית ומספרים בלבד ב-iOS 15)',
   scanOcrHintMlKitSkipped: 'יוצר PDF תמונות ללא זיהוי טקסט של ML Kit',
   scanCreate: 'יצירה',
   scanProcessingOcr: 'קורא טקסט… {done} / {total}',

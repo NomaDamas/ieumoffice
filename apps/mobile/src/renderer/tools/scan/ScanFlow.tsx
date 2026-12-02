@@ -101,7 +101,11 @@ export interface ScanEnv {
   readonly initialPages?: readonly ScanReviewPage[]
   readonly initialResults?: readonly ScanResultFile[]
   readonly initialFallback?: ScanFallbackKind
-  readonly initialProgress?: { readonly stage: 'ocr' | 'build'; readonly done: number; readonly total: number }
+  readonly initialProgress?: {
+    readonly stage: 'ocr' | 'build'
+    readonly done: number
+    readonly total: number
+  }
 }
 
 const ScanEnvContext = createContext<ScanEnv>({})
@@ -528,12 +532,14 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
       setProgress({ stage: effectiveOcr ? 'ocr' : 'build', done: 0, total: pages.length })
       setPhase('processing')
 
-      const readFn =
-        env.readPage ?? ((h, sid, pid) => readScanPage(h.client, sid, pid))
+      const envReadPage = env.readPage
+      const envRecognizePage = env.recognizePage
+      const envBuildOutput = env.buildOutput
+      const readFn = envReadPage ?? ((h, sid, pid) => readScanPage(h.client, sid, pid))
       const ocrFn =
-        env.recognizePage ??
+        envRecognizePage ??
         ((h, sid, pid, langs) => recognizeScanPageText(h.client, sid, pid, langs))
-      const builder = env.buildOutput ?? buildScanOutput
+      const builder = envBuildOutput ?? buildScanOutput
 
       const outcome = await builder({
         baseName: fileName,
@@ -587,7 +593,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
       setReviewError(outcome.reason === 'too-large' ? 'scanErrTooLarge' : 'scanErrFailed')
       setPhase('review')
     },
-    [env.buildOutput, env.readPage, env.recognizePage, fileName, format, host, lang, ocrAllowed, ocrEnabled, pages],
+    [env, fileName, format, host, lang, ocrAllowed, ocrEnabled, pages],
   )
 
   const unhandledCount = () =>
@@ -618,8 +624,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
   }
 
   const askOpenResult = (index: number) => {
-    const otherUnhandled =
-      results?.some((_, i) => i !== index && !handled.has(i)) ?? false
+    const otherUnhandled = results?.some((_, i) => i !== index && !handled.has(i)) ?? false
     if (otherUnhandled) setConfirm({ kind: 'discard-open', index })
     else void openResult(index)
   }
@@ -750,7 +755,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
       <main className="pdf-tools-flow-body scan-flow-body">
         {(phase === 'checking' || phase === 'scanning') && (
           <div className="scan-loading" data-testid="scan-loading">
-            <Spinner />
+            <Spinner label={t('scanTitle')} />
           </div>
         )}
 
@@ -759,9 +764,7 @@ export default function ScanFlowScreen({ host, onClose }: ScanFlowProps) {
             reason={fallbackReason}
             onImportPhotos={() => void openPhotoPicker(false)}
             onRetry={
-              capability
-                ? () => void startNativeScan(capability, pages.length > 0)
-                : undefined
+              capability ? () => void startNativeScan(capability, pages.length > 0) : undefined
             }
           />
         )}
