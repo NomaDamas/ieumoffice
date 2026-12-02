@@ -408,13 +408,14 @@ describe('editing received documents', () => {
             div.textContent?.slice(0, 280),
           ).toContain(translateMobile('ko', 'docxReadProtected'))
         },
-        { timeout: 8000 },
+        // Reading the form document takes about 8 s on a loaded CI runner.
+        { timeout: 30000 },
       )
       expect(q(div, 'editor-header')?.nextElementSibling).toBe(q(div, 'editor-notice-banner'))
       expect(q(div, 'editor-mode-toggle')).toBeNull()
       expect(q(div, 'home-run-strip-copy')).toBeNull()
     },
-    14000,
+    40000,
   )
 
   it('edits a received Word file and returns to the saved page view from Done', async () => {
