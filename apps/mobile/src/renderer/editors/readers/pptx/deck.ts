@@ -8,7 +8,14 @@
  * go of that slide's media URLs. Load this module with a dynamic import: it pulls in the
  * engine.
  */
-import { getSlideHidden, getSlideNotes, openPptx, type OpenedPptx } from '@genoffice/pptx-engine'
+import {
+  getSlideHidden,
+  getSlideNotes,
+  openPptx,
+  savePptx,
+  setSlideNotes,
+  type OpenedPptx,
+} from '@genoffice/pptx-engine'
 import { buildRenderSlide, type RenderSlide } from '@genoffice/pptx-render'
 import { createSlideMediaStore, type SlideMediaStore } from './media'
 import { slideText } from './text'
@@ -45,6 +52,10 @@ export interface PptxDeck {
   releaseSlide(index: number): void
   /** Speaker notes, lines separated by LF ('' when none) */
   slideNotes(index: number): string
+  /** Writes speaker notes for one slide (plain text, lines separated by LF) */
+  setSlideNotes(index: number, text: string): boolean
+  /** Serializes the deck to .pptx bytes with the PC engine */
+  saveBytes(): Promise<Uint8Array>
   /** Hidden in slide shows (<p:sld show="0">) */
   isHidden(index: number): boolean
   /** Text of the slide's boxes, tables and groups, one paragraph per line */
@@ -122,6 +133,13 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
       const slide = slideAt(index)
       // Some writers keep CR LF inside a note paragraph; lines are LF for display and search
       return getSlideNotes(live().opened.archive, slide.path).replace(/\r\n?/g, '\n')
+    },
+    setSlideNotes(index, text) {
+      slideAt(index)
+      return setSlideNotes(live().opened, index, text)
+    },
+    saveBytes() {
+      return savePptx(live().opened)
     },
     isHidden: (index) => getSlideHidden(slideAt(index)),
     slideText(index) {
