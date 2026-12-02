@@ -242,6 +242,7 @@ export function startHtmlDocument(
   /**
    * Writes a new source. `patches` describe the change when it is a patch set; otherwise (undo,
    * redo, a whole-source replace) the selection follows the one patch between the two texts.
+   * `manual`: the edit did not come from the AI (the AI re-reads before it edits again).
    */
   const writeSource = (
     next: string,
@@ -626,6 +627,7 @@ export function startHtmlDocument(
   }
 
   // ---- Word and ODT export (spec 5.7): a new file; the open document stays as it is ----
+  /** The answer to the ODT confirm sheet that is open now. */
   let resolveOdtConfirm: ((save: boolean) => void) | null = null
   const confirmOdtReport = (report: ConversionReport) =>
     new Promise<boolean>((resolve) => {
@@ -640,16 +642,23 @@ export function startHtmlDocument(
     resolve?.(save)
   }
 
+  /** Converts on demand; the converter and its frame are a chunk loaded only here. */
   const convertHtml = async (
     format: HtmlExportFormat,
     html: string,
   ): Promise<{ bytes: Uint8Array; lostCaptures: number; report: ConversionReport | null }> => {
     const exporter = await import('./htmlExport')
+    // a picture without words that the phone cannot capture: a marker, not an English placeholder
     const options = { missingPictureText: tNow('webExportPictureMissing') }
     if (format === 'odt') return exporter.htmlToOdt(html, options)
     return { ...(await exporter.htmlToDocx(html, options)), report: null }
   }
 
+  /**
+   * The source on screen (unsaved edits included) as Word or ODT, written as a new file with the
+   * system save dialog. The document's session, source, undo history and dirty state stay as
+   * they are, so saving and sharing it go on to the original file.
+   */
   const exportHtml = async (format: HtmlExportFormat) => {
     const { source, version } = kept.get()
     const { working, failed } = EXPORT_TEXT[format]
@@ -670,6 +679,7 @@ export function startHtmlDocument(
         mime: WEB_EXPORT_MIME[format],
         bytes: converted.bytes,
       })
+      // pictures the phone could not capture are what the reader misses first (owner, 11-26 Q3)
       const doneKey: MobileStringKey =
         converted.lostCaptures > 0
           ? 'webExportSavedShapeLoss'
@@ -701,7 +711,9 @@ export function startHtmlDocument(
     )
     const [styleOpen, setStyleOpen] = useState(false)
     const [snapshot, setSnapshot] = useState<ComputedSnapshot | null>(null)
+    /** The hide sheet is open with this label offered first. */
     const [hideLabel, setHideLabel] = useState<string | null>(null)
+    // hiding means something to the model only: no entry while the AI is off (owner, 11-26 Q6)
     const hideAvailable = editing && frame.aiEnabled
 
     // Selecting is an edit-mode thing: leaving edit mode drops the selection and the sheets.
@@ -733,6 +745,7 @@ export function startHtmlDocument(
       try {
         return buildPreviewCopy(source, mapFor(source, version))
       } catch {
+        // no copy we can vouch for: show nothing rather than the document unguarded
         return ''
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps -- `frameRevision` gates iframe reloads
@@ -743,10 +756,12 @@ export function startHtmlDocument(
       [showSource, source, version],
     )
 
+    // hidden elements stay marked in the preview also with the AI off (owner, 11-26 Q6)
     const hiddenSids = useMemo(
       () => (showSource || !currentMap ? [] : hiddenElementSids(source, currentMap)),
       [showSource, source, currentMap],
     )
+    // read on every render: the source changes whenever the selected element's marks can
     const selectionHidden = selectedSid !== null && selectedIsHidden()
 
     const currentSelectedEntry =
@@ -780,6 +795,7 @@ export function startHtmlDocument(
           }
     }, [showSource, mode, t])
 
+    // Selection actions (edit text, style, duplicate, move, delete and hide) act on the selected element; none selected, none offered
     const hasSelection = selectedSid !== null
     const quickActions = useMemo((): EditorQuickActionItem[] => {
       const items: EditorQuickActionItem[] = [
@@ -869,6 +885,7 @@ export function startHtmlDocument(
       selectionHidden,
     ])
 
+    // Word and ODT in both modes, after "view source" in view mode
     const moreItems = useMemo((): EditorQuickActionItem[] => {
       const exports: EditorQuickActionItem[] = [
         {
@@ -925,6 +942,7 @@ export function startHtmlDocument(
               <HtmlPreviewFrame
                 srcDoc={previewCopy}
                 title={t('webHtmlFrameTitle')}
+                // view mode: a press selects nothing
                 onElementPress={editing ? selectElement : undefined}
                 selectedSid={selectedSid}
                 hiddenSids={hiddenSids}
@@ -972,6 +990,7 @@ export function startHtmlDocument(
         <HtmlTextEditSheet
           plan={editing ? (textPlan?.plan ?? null) : null}
           onApply={(values) => {
+            // a refused edit has told why in a toast; either way the sheet is done
             if (textPlan) applyTextEdit(textPlan, values)
             setTextPlan(null)
           }}
@@ -986,6 +1005,7 @@ export function startHtmlDocument(
           defaultLabel={hideLabel ?? ''}
           onConfirm={(label) => {
             setHideLabel(null)
+            // a refused mark has told why in a toast
             hideSelected(label)
           }}
           onCancel={() => setHideLabel(null)}
@@ -1005,7 +1025,9 @@ export function startHtmlDocument(
     editable: !readOnly,
 
     async createAiRun(ctx) {
+      // the desktop HTML skill and its strings load with the first run (AI is off by default)
       const { createMobileHtmlSkill } = await import('./htmlAi')
+      // one run goes back to the source it started from (spec 5.6, as in Markdown)
       const before = readSource()
       const skill = createMobileHtmlSkill(
         {
@@ -1021,6 +1043,7 @@ export function startHtmlDocument(
         },
         {
           getMode: () => ctx.getMode(),
+          // a document that is not UTF-8 is read-only whatever its file allows
           getCapabilities: () =>
             readOnly
               ? { ...ctx.getCapabilities(), writable: false, isUntitled: false }
@@ -1065,6 +1088,7 @@ export function startHtmlDocument(
     Workspace: HtmlWorkspace,
 
     dispose() {
+      // a confirm sheet still open when the document closes writes nothing
       answerOdtConfirm(false)
       mapCache = null
       mapSource = null
