@@ -460,7 +460,9 @@ export function createPdfEditSession(options: PdfEditSessionOptions): PdfEditSes
       let nextSession: MobileDocSession
       let savedAsNew = false
 
-      const classifySaveAsError = (err: unknown): Extract<PdfRedactionApplyResult, { ok: false }> => {
+      const classifySaveAsError = (
+        err: unknown,
+      ): Extract<PdfRedactionApplyResult, { ok: false }> => {
         if (isMobileCommandError(err)) {
           if (err.code === 'USER_CANCELLED') return { ok: false, reason: 'cancelled' }
           if (err.messageKey === 'mobile.saveAs.sameAsOriginal') {

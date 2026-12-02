@@ -175,10 +175,7 @@ export function startPdfDocument(
   function PdfWorkspace({ frame, mode, canEdit, lang }: EditorWorkspaceProps) {
     useKeepScreenOn(host.client, mode === 'view')
     const model = useSyncExternalStore(source.subscribeModel, source.getModel)
-    const lost = useSyncExternalStore(
-      source.subscribeModel,
-      () => source.isLost?.() ?? false,
-    )
+    const lost = useSyncExternalStore(source.subscribeModel, () => source.isLost?.() ?? false)
     const t = useCallback(
       (key: MobileStringKey, params?: Params) => translateMobile(lang, key, params),
       [lang],

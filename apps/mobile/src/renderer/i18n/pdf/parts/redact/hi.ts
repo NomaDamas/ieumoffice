@@ -76,7 +76,8 @@ export const hi = {
     '{count} छिपाव चिह्न अभी लागू नहीं हुए हैं। बाहर निकलने पर मूल सामग्री बनी रहेगी।',
   pdfRedactLeaveContinue: 'चिह्नित करते रहें',
   pdfRedactLeaveDiscard: 'छोड़ें और बाहर निकलें',
-  pdfRedactErrSameTarget: 'मूल फ़ाइल को अधिलेखित नहीं किया जा सकता। कृपया कोई दूसरा फ़ाइल नाम चुनें।',
+  pdfRedactErrSameTarget:
+    'मूल फ़ाइल को अधिलेखित नहीं किया जा सकता। कृपया कोई दूसरा फ़ाइल नाम चुनें।',
   pdfRedactSaveStructureFirst:
     'पेज संरचना में सहेजे न गए बदलाव हैं। स्थायी रूप से छुपाना शुरू करने से पहले उन्हें सहेजें।',
   pdfRedactMarksClearedAfterStructureSave:

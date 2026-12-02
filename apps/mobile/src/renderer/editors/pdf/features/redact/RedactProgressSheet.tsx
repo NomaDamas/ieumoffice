@@ -45,7 +45,12 @@ export function RedactProgressSheet({ stage, t, onStop }: RedactProgressSheetPro
         </p>
         {canStop && (
           <StickyActions>
-            <Button variant="secondary" wide onClick={onStop} data-testid="pdf-redact-progress-stop">
+            <Button
+              variant="secondary"
+              wide
+              onClick={onStop}
+              data-testid="pdf-redact-progress-stop"
+            >
               {t('pdfRedactFindStop')}
             </Button>
           </StickyActions>

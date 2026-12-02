@@ -70,12 +70,14 @@ function makeFakeHost(events: string[] = []) {
   const openedSessions: MobileDocSession[] = []
   let failSaveAs: unknown = null
   let failSaveInPlace: unknown = null
-  let saveAsHook: ((params: {
-    suggestedName: string
-    format: string
-    bytesBase64: string
-    forbidSameTarget?: boolean
-  }) => Promise<MobileDocSession>) | null = null
+  let saveAsHook:
+    | ((params: {
+        suggestedName: string
+        format: string
+        bytesBase64: string
+        forbidSameTarget?: boolean
+      }) => Promise<MobileDocSession>)
+    | null = null
   let openSessionHook: ((session: MobileDocSession) => Promise<void>) | null = null
 
   const client = {

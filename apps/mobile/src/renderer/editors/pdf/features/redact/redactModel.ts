@@ -367,14 +367,22 @@ function subSpanBoundingRect(geom: SpanGeom, lo: number, hi: number): PdfRect | 
   const y1 = Math.min(c0y, c1y, c2y, c3y)
   const x2 = Math.max(c0x, c1x, c2x, c3x)
   const y2 = Math.max(c0y, c1y, c2y, c3y)
-  if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) {
+  if (
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(x2) ||
+    !Number.isFinite(y2)
+  ) {
     return null
   }
   if (x2 - x1 < 0.01 || y2 - y1 < 0.01) return null
   return [x1, y1, x2, y2]
 }
 
-function rectsIntersect(a: readonly [number, number, number, number], b: readonly [number, number, number, number]): boolean {
+function rectsIntersect(
+  a: readonly [number, number, number, number],
+  b: readonly [number, number, number, number],
+): boolean {
   return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 }
 
