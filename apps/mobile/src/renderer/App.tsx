@@ -389,8 +389,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         if (openSeqRef.current === opening) setNoticeBanner(text)
       },
       showToast: (input) => showToast(input),
-      dismissToast: () => {
-        if (openSeqRef.current === opening) dismissToast()
+      dismissToast: (id) => {
+        if (openSeqRef.current === opening) dismissToast(id)
       },
       contentChanged: () => {
         if (openSeqRef.current === opening) setContentVersion((version) => version + 1)

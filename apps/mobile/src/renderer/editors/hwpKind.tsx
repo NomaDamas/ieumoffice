@@ -157,6 +157,9 @@ export const hwpEditorKind: EditorKind = {
   },
 }
 
+/** Id of the table-delete undo toast, so leaving edit mode takes down only that toast. */
+const TABLE_DELETE_UNDO_TOAST = 'hwp-table-delete-undo'
+
 function startHwpDocument(
   host: EditorHost,
   openedSession: MobileDocSession,
@@ -172,7 +175,7 @@ function startHwpDocument(
   const dismissTableDeleteUndo = () => {
     if (activeTableDeleteUndoToken === null) return
     activeTableDeleteUndoToken = null
-    host.dismissToast?.()
+    host.dismissToast?.(TABLE_DELETE_UNDO_TOAST)
   }
   const setNoticeBanner = host.setNotice
   const refreshHomeData = host.refreshHome
@@ -1065,6 +1068,7 @@ function startHwpDocument(
             const token = ++tableDeleteUndoToken
             activeTableDeleteUndoToken = token
             host.showToast({
+              id: TABLE_DELETE_UNDO_TOAST,
               message: translateHwpTable(lang, 'tableDeletedToast'),
               action: {
                 label: translateHwpTable(lang, 'undo'),

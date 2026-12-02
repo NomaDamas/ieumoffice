@@ -37,4 +37,9 @@ export const ar = {
   sheetsSheetNameTaken: 'توجد ورقة بهذا الاسم بالفعل.',
   sheetsNameBox: 'مربع الاسم',
   sheetsNameBoxDropdown: 'قائمة مربع الاسم',
+  sheetsValidationRefused: 'لا تتوافق هذه القيمة مع قاعدة التحقق من صحة البيانات في الخلية.',
+  sheetsValidationChecking: 'جارٍ التحقق من صحة بيانات الخلية…',
+  sheetsValidationStopWaiting: 'إيقاف',
+  sheetsValidationPendingEdit:
+    'لا يزال التحقق من صحة بيانات الخلية جاريًا. عدّل بعد انتهائه، أو اختر «حفظ» ثم «إيقاف» لترك الانتظار.',
 } as const satisfies Record<keyof typeof zh, string>

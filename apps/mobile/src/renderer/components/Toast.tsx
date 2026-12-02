@@ -11,6 +11,8 @@ export interface ToastRequest {
   readonly message: string
   readonly action?: ToastAction
   readonly tone?: 'info' | 'error'
+  /** Lets the one who showed it take it down (`dismissToast(id)`), and only it. */
+  readonly id?: string
 }
 
 interface ToastState extends ToastRequest {
@@ -24,7 +26,8 @@ export const TOAST_ACTION_MS = 8000
 export function useToast(): {
   readonly toast: ToastState | null
   readonly showToast: (request: ToastRequest | string) => void
-  readonly dismissToast: () => void
+  /** With an id: only that toast, if it is still the one shown. */
+  readonly dismissToast: (id?: string) => void
 } {
   const [toast, setToast] = useState<ToastState | null>(null)
   const seqRef = useRef(0)
@@ -33,7 +36,10 @@ export function useToast(): {
     const next = typeof request === 'string' ? { message: request } : request
     setToast({ ...next, key: seqRef.current })
   }, [])
-  const dismissToast = useCallback(() => setToast(null), [])
+  const dismissToast = useCallback(
+    (id?: string) => setToast((shown) => (id === undefined || shown?.id === id ? null : shown)),
+    [],
+  )
   return { toast, showToast, dismissToast }
 }
 

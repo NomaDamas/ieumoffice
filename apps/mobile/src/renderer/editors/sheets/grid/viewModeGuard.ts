@@ -47,6 +47,19 @@ export interface ViewModeGuard {
   dispose(): void
 }
 
+/** Takings back of a refused value under way (validationStop.ts): not an edit, in any mode. */
+let ruleTakeBacks = 0
+
+/** Runs the taking back of a value a rule refused: its mutations pass the guard. */
+export function withRuleTakeBack(run: () => void): void {
+  ruleTakeBacks += 1
+  try {
+    run()
+  } finally {
+    ruleTakeBacks -= 1
+  }
+}
+
 /** Undo/redo runs the AI panel's undo has open (it awaits Univer's undo, one step at a time). */
 let aiUndoRuns = 0
 
@@ -111,7 +124,7 @@ export function installViewModeGuard(
   }
   const disposable = api.addEvent(api.Event.BeforeCommandExecute, (event) => {
     const held = options.held?.() ?? false
-    if ((!viewMode && !held) || journalSuppression.active) return
+    if ((!viewMode && !held) || journalSuppression.active || ruleTakeBacks > 0) return
     // Undo and redo themselves: cancelled before they move the stacks,
     // unless the AI panel's undo sent them.
     if (isUndoOrRedo(event.id)) {

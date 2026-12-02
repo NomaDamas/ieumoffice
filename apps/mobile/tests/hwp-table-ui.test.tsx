@@ -128,7 +128,7 @@ async function mountHwp({
   const noop = () => {}
   let showToastRef:
     ((req: Parameters<ReturnType<typeof useToast>['showToast']>[0]) => void) | null = null
-  let dismissToastRef: (() => void) | null = null
+  let dismissToastRef: ((id?: string) => void) | null = null
   let lastToastAction: (() => void) | null = null
   const started = opened.start({
     client,
@@ -139,7 +139,7 @@ async function mountHwp({
       lastToastAction = typeof req === 'string' ? null : (req.action?.onPress ?? null)
       showToastRef?.(req)
     },
-    dismissToast: () => dismissToastRef?.(),
+    dismissToast: (id: string) => dismissToastRef?.(id),
     contentChanged: noop,
     refreshHome: async () => {},
     openSession: async () => {},

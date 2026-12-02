@@ -43,7 +43,7 @@ function start() {
   }
   const commits: string[] = []
   /** What becomes of the cell that is being typed in. */
-  const cell = { commit: async (): Promise<boolean> => true }
+  const cell = { commit: async (): Promise<boolean> => true, notice: null as string | null }
   const edits = createEditHold(async () => {
     commits.push('commit')
     return cell.commit()
@@ -58,6 +58,11 @@ function start() {
     runtime,
     lazyWorkbookRef,
     edits,
+    takeNotice: () => {
+      const taken = cell.notice
+      cell.notice = null
+      return taken
+    },
     async load(next: WorkbookFile) {
       // as openLazyWorkbookOnPhone: the file as it was saved
       pcUniverSync.clearLazyState(lazyWorkbookRef.current)
@@ -227,6 +232,21 @@ describe('a workbook that is being saved', () => {
     expect(app.requests[0].edits).toHaveLength(2)
     await app.written()
     expect(await again).toBe(true)
+  })
+
+  it('says what refused the cell being typed in', async () => {
+    const app = start()
+    await app.type(0, 'ONE')
+    app.cell.notice = 'a notice of before'
+    app.cell.commit = async () => {
+      app.cell.notice = 'From 1 to 10.'
+      return false
+    }
+    expect(await app.save()).toBe(false)
+    expect(app.toasts).toEqual(['From 1 to 10. (sheetsSaveFailed)'])
+    app.cell.commit = async () => false
+    await app.save()
+    expect(app.toasts.at(-1)).toBe('sheetsSaveFailed')
   })
 
   it.each(['fails', 'cancelled'] as const)('is edited again when the save %s', async (how) => {

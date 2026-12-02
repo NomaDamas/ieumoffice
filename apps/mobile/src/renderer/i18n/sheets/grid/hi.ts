@@ -37,4 +37,9 @@ export const hi = {
   sheetsSheetNameTaken: 'इस नाम की शीट पहले से है।',
   sheetsNameBox: 'नाम बॉक्स',
   sheetsNameBoxDropdown: 'नाम बॉक्स सूची',
+  sheetsValidationRefused: 'यह मान सेल के डेटा सत्यापन नियम से मेल नहीं खाता।',
+  sheetsValidationChecking: 'सेल का डेटा सत्यापन जाँचा जा रहा है…',
+  sheetsValidationStopWaiting: 'रोकें',
+  sheetsValidationPendingEdit:
+    'सेल का डेटा सत्यापन अभी जाँचा जा रहा है। पूरा होने पर फिर से संपादित करें, या सहेजें चुनकर रोकें दबाएँ।',
 } as const satisfies Record<keyof typeof zh, string>
