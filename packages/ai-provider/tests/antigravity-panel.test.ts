@@ -11,6 +11,7 @@ import {
   streamAntigravityPanel,
   type AntigravityPanelDeps,
 } from '../src/antigravity-panel'
+import { antigravityMcpConfig } from '../src/antigravity-acp'
 import { AiRunError } from '../src/run-error'
 import type { SubscriptionProgram } from '../src/subscription/locate'
 import type { SubscriptionSpawn } from '../src/subscription/process'
@@ -47,6 +48,8 @@ async function createFakePanelAcpServer(mode: string): Promise<{
   const scriptPath = join(dir, 'fake-agy-panel.mjs')
   const code = `
 import { createInterface } from 'node:readline'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const mode = ${JSON.stringify(mode)}
 const rl = createInterface({ input: process.stdin })
@@ -97,12 +100,15 @@ rl.on('line', async (line) => {
   }
 
   if (msg.method === 'session/new') {
-    const servers = msg.params?.mcpServers ?? []
-    const panel = servers.find((s) => s.name === '${PANEL_MCP_SERVER_NAME}')
+    // the program reads its servers from the session's private configuration
+    const geminiDir = process.argv[process.argv.indexOf('--gemini-dir') + 1]
+    const configFile = join(geminiDir, 'config', 'mcp_config.json')
+    const panel = existsSync(configFile)
+      ? JSON.parse(readFileSync(configFile, 'utf8')).mcpServers['${PANEL_MCP_SERVER_NAME}']
+      : undefined
     if (panel) {
-      mcpUrl = panel.url
-      const hdr = (panel.headers ?? []).find((h) => h.name === 'Authorization')
-      mcpAuth = hdr?.value ?? ''
+      mcpUrl = panel.serverUrl
+      mcpAuth = panel.headers?.Authorization ?? ''
     }
     const tierId = mode === 'metered-tier' ? 'unknown-paygo-tier' : 'g1-ultra-tier'
     send({
@@ -283,7 +289,11 @@ rl.on('line', async (line) => {
 
   const spawn: SubscriptionSpawn = ((_cmd: string, args: readonly string[], options: unknown) => {
     spawns.push([...args])
-    return nodeSpawn(process.execPath, [scriptPath], options as Parameters<typeof nodeSpawn>[2])
+    return nodeSpawn(
+      process.execPath,
+      [scriptPath, ...args],
+      options as Parameters<typeof nodeSpawn>[2],
+    )
   }) as unknown as SubscriptionSpawn
 
   const deps: AntigravityPanelDeps = {
@@ -340,6 +350,31 @@ describe('matchPanelMcpTool', () => {
     expect(matchPanelMcpTool('search_web', allowed)).toBeUndefined()
     expect(matchPanelMcpTool('mcp_ieumoffice_panel_delete_all', allowed)).toBeUndefined()
     expect(matchPanelMcpTool('mcp_other_insert_heading', allowed)).toBeUndefined()
+  })
+})
+
+describe('antigravityMcpConfig', () => {
+  it('lets a tool wait for the person as long as a turn may run, under the names the check knows', () => {
+    const config = antigravityMcpConfig(
+      [
+        {
+          name: 'ieumoffice_panel',
+          url: 'http://127.0.0.1:5/mcp',
+          token: 'tok',
+          tools: SAMPLE_TOOLS.map((tool) => tool.name),
+        },
+      ],
+      3_600_000,
+    )
+    const server = (config.mcpServers as Record<string, Record<string, unknown>>)[
+      PANEL_MCP_SERVER_NAME
+    ]!
+    expect(server.serverUrl).toBe('http://127.0.0.1:5/mcp')
+    expect(server.headers).toEqual({ Authorization: 'Bearer tok' })
+    // the program's default is 180 seconds for a call
+    expect(server.timeoutSeconds).toBe(3600)
+    for (const tool of SAMPLE_TOOLS)
+      expect(server.tools).toHaveProperty(tool.name, { eager: true, background: 'off' })
   })
 })
 

@@ -668,6 +668,7 @@ export function AiPanel({
     settings: aiSettings,
     statuses: connection.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => send(held.text, held.scope, held.skillUse),
     acknowledgeNoticeExtra: (latest) => ({
       ...latest,

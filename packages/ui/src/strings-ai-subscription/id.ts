@@ -46,6 +46,8 @@ export const id = {
   connectBody:
     'AI berjalan dengan langganan Claude, ChatGPT, atau Google Antigravity yang sudah Anda miliki. Tidak perlu kunci API.',
   connectProviderTitle: 'Koneksi {provider} belum bisa dipakai saat ini',
+  connectRequestHeld:
+    'Permintaan Anda akan dikirim setelah koneksi berfungsi. Jika Anda mengubah teksnya, permintaan tidak akan dikirim otomatis.',
   connectKeyBody:
     'Penyiapan {provider} belum selesai. Selesaikan di Pengaturan, atau pilih AI lain.',
   errNotConnected:

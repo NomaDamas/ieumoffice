@@ -876,6 +876,7 @@ function AiPanelInner({
     settings,
     statuses: subscription.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) =>
       runWith(
         held.instruction,

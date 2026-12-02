@@ -50,6 +50,8 @@ export const de = {
   connectBody:
     'Die KI läuft über Ihr bestehendes Claude-, ChatGPT- oder Google-Antigravity-Abonnement. Ein API-Schlüssel ist nicht erforderlich.',
   connectProviderTitle: 'Die Verbindung {provider} ist derzeit nicht nutzbar',
+  connectRequestHeld:
+    'Ihre Anfrage wird gesendet, sobald die Verbindung funktioniert. Wenn Sie den Text ändern, wird sie nicht automatisch gesendet.',
   connectKeyBody:
     'Die Einrichtung von {provider} ist noch nicht abgeschlossen. Schließen Sie sie in den Einstellungen ab oder wählen Sie eine andere KI.',
   errNotConnected:
