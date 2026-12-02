@@ -118,18 +118,21 @@
   cursor: nwse-resize;
 }
 
-.m-pdf-redact-delete-pill {
+button.ds-btn.m-pdf-redact-delete-pill {
   position: absolute;
   left: 50%;
   top: calc(-1 * var(--m-hit) - var(--m-space-2));
   transform: translateX(-50%);
+  width: max-content;
+  max-width: none;
+  max-inline-size: none;
   z-index: calc(var(--m-z-page-5) + 2);
   pointer-events: auto;
   white-space: nowrap;
   box-shadow: var(--m-elev-2);
 }
 
-.m-pdf-redact-delete-pill[data-below='true'] {
+button.ds-btn.m-pdf-redact-delete-pill[data-below='true'] {
   top: calc(100% + var(--m-space-2));
 }
 
@@ -161,6 +164,11 @@
 
 .m-pdf-redact-bar-modes {
   width: 100%;
+}
+
+.m-pdf-redact-bar-modes .ds-choice {
+  white-space: nowrap;
+  padding-inline: var(--m-space-3);
 }
 
 .m-pdf-redact-bar-actions {

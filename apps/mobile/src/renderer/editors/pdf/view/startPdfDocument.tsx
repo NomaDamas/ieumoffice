@@ -320,7 +320,7 @@ export function startPdfDocument(
             textSelection={{ enabled: true, modeKey: mode, ...chrome.textSelection, lang }}
             labels={labels}
           />
-          {pageCount > 0 && (
+          {pageCount > 0 && chrome.showDefaultEditToolbar !== false && (
             <PageIndicator
               text={`${currentPage + 1} / ${pageCount}`}
               label={t('pdfViewPageIndicator', { page: currentPage + 1, count: pageCount })}

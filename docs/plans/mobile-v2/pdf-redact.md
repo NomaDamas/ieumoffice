@@ -1,6 +1,6 @@
 # V7 — 모바일 PDF 영구 가림 설계
 
-상태: **구현 중(주인 결정 반영, 2026-12-02)** · 갈래: V7 (`feat/mobile-v2-pdf-redact`) · 자리: 1판 T2 PDF 편집기 자리(`apps/mobile/src/renderer/editors/pdf/**`).  
+상태: **구현 완료(주인 결정 Q1~Q5 반영, 2026-12-02)** · 갈래: V7 (`feat/mobile-v2-pdf-redact`) · 자리: 1판 T2 PDF 편집기 자리(`apps/mobile/src/renderer/editors/pdf/**`).  
 근거: [mobile-scope.md](../mobile-scope.md)(PDF 줄 · C절 127행), [mobile-v2/README.md](README.md), [mobile-design-system.md](../mobile-design-system.md), [DSN.md](../mobile-v1/DSN.md), 결정 [0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md)·[0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md), PC 영구 가림 코드(`apps/pdf/src/main/redaction.ts`, `save-pdf.ts`, `pdf-main.ts`, `RedactionLayer.tsx`), 1판 모바일 PDF 편집기([T2.md](../mobile-v1/T2.md)).
 
 ---
