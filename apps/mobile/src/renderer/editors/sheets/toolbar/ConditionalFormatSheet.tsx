@@ -378,101 +378,103 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
         testId="sheets-toolbar-sheet-conditionalFormat"
       >
         {view.kind === 'list' ? (
-          <div className="m-sheets-cf-panel">
-            <ChoiceGroup
-              label={pcT('appConditionalFormatting')}
-              layout="row"
-              value={scope}
-              onChange={setScope}
-              testId="sheets-cf-scope"
-              options={[
-                {
-                  value: 'selection',
-                  label: t('sheetsCfScopeSelection', { range: selectionLabel }),
-                  testId: 'sheets-cf-scope-selection',
-                },
-                {
-                  value: 'sheet',
-                  label: t('sheetsCfScopeSheet'),
-                  testId: 'sheets-cf-scope-sheet',
-                },
-              ]}
-            />
-
-            {visibleRules.length === 0 ? (
-              <EmptyState
-                plain
-                icon={<IconConditionalFormat size={iconPx('xl')} />}
-                title={t('sheetsCfEmpty')}
-                testId="sheets-cf-empty"
-                action={
-                  <Button
-                    variant="primary"
-                    icon={<IconPlusRule size={iconPx('m')} />}
-                    onClick={openNew}
-                    data-testid="sheets-cf-empty-new"
-                  >
-                    {t('sheetsCfNewRule')}
-                  </Button>
-                }
+          <>
+            <div className="m-sheets-cf-panel">
+              <ChoiceGroup
+                label={pcT('appConditionalFormatting')}
+                layout="row"
+                value={scope}
+                onChange={setScope}
+                testId="sheets-cf-scope"
+                options={[
+                  {
+                    value: 'selection',
+                    label: t('sheetsCfScopeSelection', { range: selectionLabel }),
+                    testId: 'sheets-cf-scope-selection',
+                  },
+                  {
+                    value: 'sheet',
+                    label: t('sheetsCfScopeSheet'),
+                    testId: 'sheets-cf-scope-sheet',
+                  },
+                ]}
               />
-            ) : (
-              <ul className="m-sheets-cf-list" data-testid="sheets-cf-list">
-                {visibleRules.map((rule) => {
-                  const fullIndex = allRules.findIndex((r) => r.cfId === rule.cfId)
-                  const editable = isRuleEditable(rule)
-                  const meta = [
-                    formatCfRanges(rule.ranges),
-                    ...(rule.stopIfTrue ? [t('sheetsCfStopIfTrue')] : []),
-                    ...(!editable ? [t('sheetsCfExtendedReadOnly')] : []),
-                  ].join(' · ')
-                  return (
-                    <li
-                      key={rule.cfId}
-                      className="m-sheets-cf-card"
-                      data-testid={`sheets-cf-card-${rule.cfId}`}
+
+              {visibleRules.length === 0 ? (
+                <EmptyState
+                  plain
+                  icon={<IconConditionalFormat size={iconPx('xl')} />}
+                  title={t('sheetsCfEmpty')}
+                  testId="sheets-cf-empty"
+                  action={
+                    <Button
+                      variant="primary"
+                      icon={<IconPlusRule size={iconPx('m')} />}
+                      onClick={openNew}
+                      data-testid="sheets-cf-empty-new"
                     >
-                      <button
-                        type="button"
-                        className="m-sheets-cf-card-body"
-                        disabled={!editable}
-                        onClick={() => openEdit(rule)}
-                        data-testid={`sheets-cf-card-body-${rule.cfId}`}
+                      {t('sheetsCfNewRule')}
+                    </Button>
+                  }
+                />
+              ) : (
+                <ul className="m-sheets-cf-list" data-testid="sheets-cf-list">
+                  {visibleRules.map((rule) => {
+                    const fullIndex = allRules.findIndex((r) => r.cfId === rule.cfId)
+                    const editable = isRuleEditable(rule)
+                    const meta = [
+                      formatCfRanges(rule.ranges),
+                      ...(rule.stopIfTrue ? [t('sheetsCfStopIfTrue')] : []),
+                      ...(!editable ? [t('sheetsCfExtendedReadOnly')] : []),
+                    ].join(' · ')
+                    return (
+                      <li
+                        key={rule.cfId}
+                        className="m-sheets-cf-card"
+                        data-testid={`sheets-cf-card-${rule.cfId}`}
                       >
-                        <RulePreview rule={rule} sample={t('sheetsCfPreviewSample')} />
-                        <span className="m-sheets-cf-card-text">
-                          <span className="m-sheets-cf-card-title">{summarizeRule(rule, t)}</span>
-                          <span className="m-sheets-cf-card-meta">{meta}</span>
-                        </span>
-                      </button>
-                      <div className="m-sheets-cf-card-actions">
-                        <IconButton
-                          label={t('sheetsCfMoveUp')}
-                          icon={<IconMoveUp size={iconPx('m')} />}
-                          disabled={fullIndex <= 0}
-                          onClick={() => void handleMove(rule.cfId, 'up')}
-                          data-testid={`sheets-cf-up-${rule.cfId}`}
-                        />
-                        <IconButton
-                          label={t('sheetsCfMoveDown')}
-                          icon={<IconMoveDown size={iconPx('m')} />}
-                          disabled={fullIndex < 0 || fullIndex >= allRules.length - 1}
-                          onClick={() => void handleMove(rule.cfId, 'down')}
-                          data-testid={`sheets-cf-down-${rule.cfId}`}
-                        />
-                        <IconButton
-                          className="m-sheets-cf-delete-btn"
-                          label={t('sheetsCfDeleteRule')}
-                          icon={<IconTrashRule size={iconPx('m')} />}
-                          onClick={() => void handleDelete(rule.cfId)}
-                          data-testid={`sheets-cf-delete-${rule.cfId}`}
-                        />
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+                        <button
+                          type="button"
+                          className="m-sheets-cf-card-body"
+                          disabled={!editable}
+                          onClick={() => openEdit(rule)}
+                          data-testid={`sheets-cf-card-body-${rule.cfId}`}
+                        >
+                          <RulePreview rule={rule} sample={t('sheetsCfPreviewSample')} />
+                          <span className="m-sheets-cf-card-text">
+                            <span className="m-sheets-cf-card-title">{summarizeRule(rule, t)}</span>
+                            <span className="m-sheets-cf-card-meta">{meta}</span>
+                          </span>
+                        </button>
+                        <div className="m-sheets-cf-card-actions">
+                          <IconButton
+                            label={t('sheetsCfMoveUp')}
+                            icon={<IconMoveUp size={iconPx('m')} />}
+                            disabled={fullIndex <= 0}
+                            onClick={() => void handleMove(rule.cfId, 'up')}
+                            data-testid={`sheets-cf-up-${rule.cfId}`}
+                          />
+                          <IconButton
+                            label={t('sheetsCfMoveDown')}
+                            icon={<IconMoveDown size={iconPx('m')} />}
+                            disabled={fullIndex < 0 || fullIndex >= allRules.length - 1}
+                            onClick={() => void handleMove(rule.cfId, 'down')}
+                            data-testid={`sheets-cf-down-${rule.cfId}`}
+                          />
+                          <IconButton
+                            className="m-sheets-cf-delete-btn"
+                            label={t('sheetsCfDeleteRule')}
+                            icon={<IconTrashRule size={iconPx('m')} />}
+                            onClick={() => void handleDelete(rule.cfId)}
+                            data-testid={`sheets-cf-delete-${rule.cfId}`}
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
 
             <StickyActions testId="sheets-cf-footer">
               <Button
@@ -492,7 +494,7 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
                 {t('sheetsCfNewRule')}
               </Button>
             </StickyActions>
-          </div>
+          </>
         ) : (
           <RuleEditorForm
             draft={draft}
@@ -552,19 +554,19 @@ export function ConditionalFormatSheet({ grid, lang, onClose }: ConditionalForma
             <p className="m-sheets-tb-body">
               {t('sheetsCfClearSheetConfirm', { count: allRules.length })}
             </p>
-            <StickyActions>
-              <Button variant="ghost" onClick={() => setClearModal(null)}>
-                {t('cancel')}
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => void handleClearSheet()}
-                data-testid="sheets-cf-clear-confirm-ok"
-              >
-                {pcT('dlgRangeDelete')}
-              </Button>
-            </StickyActions>
           </div>
+          <StickyActions>
+            <Button variant="ghost" onClick={() => setClearModal(null)}>
+              {t('cancel')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void handleClearSheet()}
+              data-testid="sheets-cf-clear-confirm-ok"
+            >
+              {pcT('dlgRangeDelete')}
+            </Button>
+          </StickyActions>
         </Sheet>
       )}
     </>
@@ -616,66 +618,68 @@ function RuleEditorForm({
   ]
 
   return (
-    <div className="m-sheets-cf-panel" data-testid="sheets-cf-editor">
-      <div className="m-sheets-tb-back">
-        <Button
-          variant="ghost"
-          icon={<IconChevronPrevious size={iconPx('m')} className="m-sheets-tb-chevron" />}
-          onClick={onCancel}
-          data-testid="sheets-cf-back"
-        >
-          {t('back')}
-        </Button>
-        <span className="m-sheets-tb-back-title">
-          {t(isEditing ? 'sheetsCfEditRule' : 'sheetsCfNewRule')}
-        </span>
-      </div>
-
-      <label className="m-sheets-tb-field">
-        <span>{t('sheetsCfRangeLabel')}</span>
-        <input
-          className="mobile-input"
-          type="text"
-          value={draft.rangeText}
-          onChange={(e) => onChange({ rangeText: e.target.value })}
-          data-testid="sheets-cf-range"
-        />
-        {!rangeValid && (
-          <span className="m-sheets-cf-error" role="alert">
-            {t('sheetsCfRangeInvalid')}
+    <>
+      <div className="m-sheets-cf-panel" data-testid="sheets-cf-editor">
+        <div className="m-sheets-tb-back">
+          <Button
+            variant="ghost"
+            icon={<IconChevronPrevious size={iconPx('m')} className="m-sheets-tb-chevron" />}
+            onClick={onCancel}
+            data-testid="sheets-cf-back"
+          >
+            {t('back')}
+          </Button>
+          <span className="m-sheets-tb-back-title">
+            {t(isEditing ? 'sheetsCfEditRule' : 'sheetsCfNewRule')}
           </span>
-        )}
-      </label>
+        </div>
 
-      <ChoiceGroup
-        label={pcT('appConditionalFormatting')}
-        layout="grid"
-        value={draft.type}
-        onChange={(type) => onChange({ type })}
-        options={typeOptions}
-        testId="sheets-cf-type-group"
-      />
+        <label className="m-sheets-tb-field">
+          <span>{t('sheetsCfRangeLabel')}</span>
+          <input
+            className="mobile-input"
+            type="text"
+            value={draft.rangeText}
+            onChange={(e) => onChange({ rangeText: e.target.value })}
+            data-testid="sheets-cf-range"
+          />
+          {!rangeValid && (
+            <span className="m-sheets-cf-error" role="alert">
+              {t('sheetsCfRangeInvalid')}
+            </span>
+          )}
+        </label>
 
-      {draft.type === CFRuleType.highlightCell && (
-        <HighlightSection draft={draft} t={t} pcT={pcT} onChange={onChange} />
-      )}
-      {draft.type === CFRuleType.dataBar && (
-        <DataBarSection draft={draft} t={t} onChange={onChange} />
-      )}
-      {draft.type === CFRuleType.colorScale && (
-        <ColorScaleSection draft={draft} t={t} onChange={onChange} />
-      )}
-      {draft.type === CFRuleType.iconSet && (
-        <IconSetSection draft={draft} t={t} onChange={onChange} />
-      )}
-
-      <div className="mobile-set-card">
-        <SwitchRow
-          title={t('sheetsCfStopIfTrue')}
-          checked={draft.stopIfTrue}
-          onChange={(stopIfTrue) => onChange({ stopIfTrue })}
-          testId="sheets-cf-stop-if-true"
+        <ChoiceGroup
+          label={pcT('appConditionalFormatting')}
+          layout="grid"
+          value={draft.type}
+          onChange={(type) => onChange({ type })}
+          options={typeOptions}
+          testId="sheets-cf-type-group"
         />
+
+        {draft.type === CFRuleType.highlightCell && (
+          <HighlightSection draft={draft} t={t} pcT={pcT} onChange={onChange} />
+        )}
+        {draft.type === CFRuleType.dataBar && (
+          <DataBarSection draft={draft} t={t} onChange={onChange} />
+        )}
+        {draft.type === CFRuleType.colorScale && (
+          <ColorScaleSection draft={draft} t={t} onChange={onChange} />
+        )}
+        {draft.type === CFRuleType.iconSet && (
+          <IconSetSection draft={draft} t={t} onChange={onChange} />
+        )}
+
+        <div className="mobile-set-card">
+          <SwitchRow
+            title={t('sheetsCfStopIfTrue')}
+            checked={draft.stopIfTrue}
+            onChange={(stopIfTrue) => onChange({ stopIfTrue })}
+            testId="sheets-cf-stop-if-true"
+          />
+        </div>
       </div>
 
       <StickyActions>
@@ -691,7 +695,7 @@ function RuleEditorForm({
           {t('sheetsCfApply')}
         </Button>
       </StickyActions>
-    </div>
+    </>
   )
 }
 
