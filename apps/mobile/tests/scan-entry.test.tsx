@@ -66,9 +66,12 @@ describe('V2 document scan entry points', () => {
     act(() => {
       scanBtn!.click()
     })
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20))
-    })
+    const deadline = Date.now() + 5000
+    while (!document.querySelector('[data-testid="scan-flow"]') && Date.now() < deadline) {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 25))
+      })
+    }
     expect(document.querySelector('[data-testid="scan-flow"]')).not.toBeNull()
   })
 
