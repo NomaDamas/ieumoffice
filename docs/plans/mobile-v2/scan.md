@@ -1,6 +1,6 @@
 # 모바일 2판 V2 — 문서 스캔과 기기 안 글자 인식 설계
 
-상태: **1단계 설계·시안 (구현 전, 2026-12-02)** · 가지 `feat/mobile-v2-scan` · 기준: [mobile-scope.md](../mobile-scope.md) D-1, [mobile-v2/README.md](README.md), [mobile-design-system.md](../mobile-design-system.md), [DSN](../mobile-v1/DSN.md), [결정 0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md), [결정 0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md).
+상태: **확정 (주인 승인 2026-12-02, 2단계 구현 진행)** · 가지 `feat/mobile-v2-scan` · 기준: [mobile-scope.md](../mobile-scope.md) D-1, [mobile-v2/README.md](README.md), [mobile-design-system.md](../mobile-design-system.md), [DSN](../mobile-v1/DSN.md), [결정 0193](../../tracking/decisions/0193-mobile-v2-base-floating-row-and-test-app.md), [결정 0194](../../tracking/decisions/0194-mobile-v2-track-owner-decisions.md).
 
 ---
 
@@ -10,7 +10,7 @@
 
 - **기기 안에서만 처리한다.** 찍은 사진, 보정된 쪽 이미지, 인식한 글자는 앱이 기기 밖으로 보내지 않는다.
 - **AI를 쓰지 않는다.** 글자 인식(OCR)도 기기 안 모델만 쓰며, 설정의 "AI 사용"이 꺼져 있어도 그대로 동작한다.
-- **결과는 늘 새 파일이다.** 열린 문서 세션·최근 목록·복구 사본을 건드리지 않는다(단, PDF 편집기 안 "스캔해서 넣기"는 기존 "쪽 가져오기"와 같은 확인을 거쳐 열린 PDF에 쪽을 넣는다).
+- **결과는 늘 새 파일이다.** 열린 문서 세션·최근 목록·복구 사본을 건드리지 않는다.
 - **Android ML Kit 지표 고지(결정 0194).** Android는 Google ML Kit(문서 스캐너·글자 인식)을 쓴다. 사진과 인식 글자는 나가지 않지만 ML Kit SDK가 사용·진단 지표를 Google로 보내며 끄는 방법이 없다. 이 사실을 `PRIVACY.md`·`README`·Google Play 데이터 보안 신고에 사실대로 적고, 스캔을 처음 누를 때 안내와 `[사진에서 가져오기]` 대안을 보인다. iOS는 Apple OS 내장 기능(`VisionKit`·`Vision`)만 쓰므로 ML Kit을 넣지 않는다.
 
 ---
@@ -28,13 +28,14 @@
   3. **글자만(`.txt` 또는 `.md`)**: 글자 인식이 켜져 있을 때만 고를 수 있으며, 인식된 글자가 없으면 거절 안내.
 - **결과 시트**: `[열기]`(PDF 편집기에서 이름 없는 문서로 열어 서명·주석·편집 바로 가능) · `[공유]` · `[다른 곳에 저장]` + `[이어 찍기]`.
 - **첫 사용 안내와 대체 길**: Android 첫 사용 안내 시트(ML Kit 지표 고지), 권한 거절·미지원 기기(Google Play 서비스 없음, Android RAM 1.7 GB 미만, 카메라 없음)에서 `[사진에서 가져오기]`로 막힘 없이 이어가기.
-- **진입점**: 홈 `[도구]` 탭 맨 위 카드, 홈 `[+]` 만들기 시트, (주인 결정 시) PDF 편집기 `[쪽 정리]` 시트의 "스캔해서 넣기". 편집기 고르기에서 "PDF 도구"를 끄면 스캔도 모두 숨는다.
+- **진입점**: 홈 `[도구]` 탭 맨 위 카드, 홈 `[+]` 만들기 시트. 편집기 고르기에서 "PDF 도구"를 끄면 스캔도 모두 숨는다. (PDF 편집기 `[쪽 정리]` 시트의 "스캔해서 넣기"는 주인 결정 5에 따라 이번 PR에서 제외하고 후속 PR로 분리한다.)
 
 ### 하지 않는다 (V2 1단계 범위 밖)
 
 - **책 스캔 모드**(휜 쪽 펴기, 두 쪽 나누기, 손가락 메우기, 쪽 넘김 자동 촬영): 2판 2단계.
 - **앱 아이콘 길게 누르기 바로가기("스캔")**: 2판 2단계(`mobile-v2/README.md`).
 - **기존 스캔 PDF에 나중에 글자 인식 일괄 적용**(PC "PDF 도구 > 스캔 PDF 글자 인식"): 이번 갈래 밖. 필요하면 PDF 도구 후속 항목으로 분리.
+- **PDF 편집기 `[쪽 정리]` "스캔해서 넣기"**: 이번 PR에서 제외하고 V2 병합 뒤 별도 PR로 분리(주인 결정 5).
 - **클라우드 OCR·AI 정리·외부 저장소 직접 업로드**: 약속 위반.
 
 ### PC 기능과의 대응표
@@ -348,35 +349,28 @@ export interface NormalizedOcrLine {
 
 ---
 
-## 9. 주인에게 물을 것 (정해야 하는 선택지와 권장안)
+## 9. 주인 결정 기록 (2026-12-02, 6건 모두 권장안 확정)
 
-구현을 시작하기 전에 아래 6가지를 정해 주세요.
+구현 전 질문 6건에 대해 주인이 모두 권장안(선택지 A)을 확정했다.
 
-1. **Android ML Kit 첫 사용 안내와 지표 전송 시점**
-   - 시제품에서 `MlKitInitProvider`가 앱 시작 직후 지표를 보내는지, 스캔을 처음 누를 때만 보내는지 먼저 실측합니다.
-   - **선택지 A (권장)**: 스캔 첫 호출 때만 나간다면 스캔 첫 실행 시 1회 안내 시트(`[문서 스캔 시작]` / `[사진에서 가져오기]`)로 고지하고 확인 기록을 남긴다. 만약 앱 시작 직후부터 나간다면 구현을 멈추고 주인에게 실측 결과를 보고해 계속 진행할지(또는 `MlKitInitProvider` 제거·다른 대안) 다시 결정한다.
-   - **선택지 B**: 지표 시점과 무관하게 명시적 동의 체크박스를 두고, 설정에서 철회할 수 있게 한다(단, ML Kit 자체는 끄는 API가 없어 동의 철회는 스캔 메뉴 비활성으로만 동작).
-
-2. **Android ML Kit 글자 인식 언어 모듈 범위**
-   - **선택지 A (권장)**: 우선 `play-services-mlkit-text-recognition-korean:16.0.2` 하나만 넣는다(한국어+라틴/영문 동시 인식, 앱 증가 약 260 KB). 일본어·중국어·데바나가리는 요청이 확인되면 unbundled 모듈로 추가한다.
-   - **선택지 B**: 한국어·일본어·중국어·라틴 4종을 처음부터 모두 넣는다(약 1 MB 증가, 스캔 설정에 언어 선택 추가 필요).
-
-3. **iOS 15 지원 정책 (한국어 OCR은 iOS 16+)**
-   - 현재 `tauri.conf.json`의 `minimumSystemVersion`은 `15.0`이다. Apple Vision 한국어(`ko-KR`)는 `VNRecognizeTextRequestRevision3`(iOS 16.0+)부터 지원된다.
-   - **선택지 A (권장)**: 최소 지원 버전 `15.0`을 유지한다. iOS 16 이상은 한국어+영어 OCR, iOS 15는 문서 스캔은 그대로 되고 글자 인식 스위치 아래에 "iOS 16 이상에서 한국어 글자 인식을 지원합니다(영문·숫자만 인식)" 안내를 보인다.
-   - **선택지 B**: 앱 전체 iOS 최소 버전을 `16.0`으로 올린다.
-
-4. **`[사진에서 가져오기]` 대체 길의 동작**
-   - **선택지 A (권장)**: 스캔 검토·설정 화면으로 사진을 불러와 회전·순서 바꾸기·**기기 안 글자 인식(OCR)**·PDF/글자만 저장까지 스캔과 똑같이 쓸 수 있게 한다(단, Android 안내 시트에서 "ML Kit을 쓰지 않기 위해" `[사진에서 가져오기]`를 고른 경우에만 OCR 없이 기존 T3 `imagesToPdf`로 바로 보낸다).
-   - **선택지 B**: 어느 경로에서든 `[사진에서 가져오기]`는 기존 T3 "이미지로 PDF 만들기"로 바로 넘긴다(구현 단순, 대신 사진에서 가져온 파일에는 OCR 불가).
-
-5. **PDF 편집기 `[쪽 정리] → 스캔해서 넣기` 포함 시점**
-   - **선택지 A (권장)**: 이번 V2 PR은 홈 `[도구]` 탭·`[+]` 만들기 시트 중심의 독립 스캔 흐름에 집중하고(공용 `editors/pdf/` 무수정, V7과 충돌 0), PDF 편집기 "스캔해서 넣기"는 V2 병합 직후 작은 후속 PR로 붙인다.
-   - **선택지 B**: 이번 V2 PR에 `editors/pdf/features/pages/PagesSheet.tsx`·`usePagesFeature.tsx` 수정까지 함께 넣는다.
-
-6. **스캔 PDF의 기본 용지 크기와 Android 모델 사전 다운로드**
-   - **용지 크기**: **권장안** — 스캔 PDF는 `A4` 폭 맞춤(`margin: 'none'`, 세로/가로는 쪽 비율에 맞춰 자동 결정)을 기본으로 두어 인쇄·다른 PDF와 병합할 때 쪽 크기가 들쭉날쭉하지 않게 한다(대안: 촬영 픽셀 비율 그대로 `image` 크기).
-   - **Android `com.google.mlkit.vision.DEPENDENCIES` 메타데이터**: **권장안** — 매니페스트에 넣지 않고 스캔 첫 실행 시 Play 서비스에서 동적 다운로드한다(스캔을 안 쓰는 사용자 기기에 불필요한 통신·저장 없음). 대안: 매니페스트에 `ocr_korean` 선언(설치 시 미리 내려받아 첫 실행부터 오프라인 가능).
+1. **Android ML Kit 첫 사용 안내와 지표 전송 시점 — 선택지 A 확정**
+   - ML Kit 연결은 스캔 기능 안에서만 지연 초기화한다.
+   - 빌드한 APK의 병합 매니페스트에서 `MlKitInitProvider`가 앱 시작 때 도는지 확인하고, 앱 시작 때 돈다면 끄는 방법(`tools:node="remove"` 등)과 영향을 조사해 보고한다. 실제 지표 전송 시점 실측은 조율 세션이 에뮬레이터로 진행한다.
+   - 스캔 첫 실행 때만 지표가 나간다면 첫 사용 안내 시트(`[문서 스캔 시작]` / `[사진에서 가져오기]`)로 고지하고 확인 기록(`prefs.tipsSeen`)을 남긴다. 앱 시작 때부터 나가면 멈추고 다시 결정한다.
+2. **Android ML Kit 글자 인식 언어 모듈 범위 — 선택지 A 확정**
+   - `com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2` 하나만 넣는다(한국어+라틴/영문 동시 인식).
+3. **iOS 15 지원 정책 — 선택지 A 확정**
+   - `minimumSystemVersion` `15.0`을 유지한다. iOS 16 이상은 한국어+영어 OCR, iOS 15는 스캔은 그대로 되고 영문·숫자 OCR만 지원하며 글자 인식 스위치 아래에 안내를 보인다.
+4. **`[사진에서 가져오기]` 대체 길의 동작 — 선택지 A 확정**
+   - 권한 거절·미지원 기기에서는 `[사진에서 가져오기]`로 사진을 스캔 검토 화면에 불러와 회전·순서 바꾸기·기기 안 OCR·PDF/글자만 저장까지 그대로 쓸 수 있게 한다.
+   - 단, Android 첫 사용 안내 시트에서 ML Kit을 쓰지 않기 위해 `[사진에서 가져오기]`를 고른 경우에는 ML Kit을 호출하지 않고 OCR 없이 이미지→PDF(검토 화면에서 OCR 비활성 또는 이미지 PDF 생성)로 진행한다.
+5. **PDF 편집기 `[쪽 정리] → 스캔해서 넣기` 포함 시점 — 선택지 A 확정**
+   - 이번 PR에서 제외하고 별도 후속 PR로 분리한다(`apps/mobile/src/renderer/editors/pdf/features/pages/` 무수정).
+6. **스캔 PDF의 기본 용지 크기와 Android 모델 사전 다운로드 — 권장안 확정**
+   - 기본 용지 크기는 A4 폭 맞춤(`paper: 'a4'`, `margin: 'none'`, 쪽 비율에 맞춰 세로/가로 결정).
+   - Android `com.google.mlkit.vision.DEPENDENCIES` 메타데이터는 넣지 않고 스캔 첫 사용 때 Play 서비스에서 동적 다운로드한다.
+   - 승인된 새 의존: `com.google.android.gms:play-services-mlkit-document-scanner:16.0.0`, `com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2`, iOS 시스템 `VisionKit`·`Vision`·`AVFoundation`.
+   - 승인된 새 선언: iOS `NSCameraUsageDescription` 1개(플랫폼 문자열 규칙대로).
 
 ---
 
