@@ -85,7 +85,7 @@ import {
   phoneUnavailableOpsError,
 } from './phoneLimits'
 import { protectedPlanRefusal } from './protectedPlan'
-import { validationPlanRefusal } from './validationPlan'
+import { validatePlan, type PlanValidation } from './validationPlan'
 
 /** The grid the agent works on (`MobileGrid` carries more; this is what the AI reads). */
 export interface SheetsAgentGrid {
@@ -265,6 +265,7 @@ export function createMobileSheetsAgent(
   async function lazyApply(
     state: LazyWorkbookState,
     onVerified: () => void,
+    validation?: PlanValidation,
   ): Promise<ApplyOutcome> {
     const stored = lazyPreviewRef.current
     if (!stored) return { ok: false, reason: t('appApplyTxFailed') }
@@ -294,6 +295,14 @@ export function createMobileSheetsAgent(
           } catch {
             stillMatches = false
           }
+          // the rules may have changed while the values were judged
+          if (validation && !validation.stillHolds()) {
+            return {
+              ok: false,
+              reason:
+                'The data validation rules changed while the values were checked — the workbook is UNCHANGED; propose the change again.',
+            }
+          }
           if (stillMatches) {
             const refused =
               grid.protection &&
@@ -317,8 +326,8 @@ export function createMobileSheetsAgent(
     }
     const state = lazyWorkbookRef.current
     if (!state) return { ok: false, reason: t('appNoWorkbookOpen') }
-    const invalid = await validationPlanRefusal(plan, runtime)
-    if (invalid) return { ok: false, reason: invalid }
+    const validation = await validatePlan(plan, runtime)
+    if (validation.refusal) return { ok: false, reason: validation.refusal }
     const opCount =
       plan.cellChanges.length +
       plan.formatChanges.length +
@@ -326,9 +335,13 @@ export function createMobileSheetsAgent(
       plan.structuralChanges.length
     const planned = planMarkRanges(plan)
     let undoBefore: readonly unknown[] = []
-    const applying = lazyApply(state, () => {
-      undoBefore = undoStackItems(runtime)
-    })
+    const applying = lazyApply(
+      state,
+      () => {
+        undoBefore = undoStackItems(runtime)
+      },
+      validation,
+    )
     const apply = marks.holdDuring(applying).then((outcome) => {
       if (outcome.ok) {
         const span = univerApplyGuard(undoBefore, undoStackItems(runtime))
