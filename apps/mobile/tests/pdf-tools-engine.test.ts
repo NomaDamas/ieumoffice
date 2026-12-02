@@ -144,7 +144,7 @@ function file(name: string, bytes: Uint8Array, mime = 'application/pdf', reads?:
   }
 }
 
-const pcEngine = mirrorPageEngine(loadNodePdfium)
+const mirrorEngine = mirrorPageEngine(loadNodePdfium)
 
 function checked(
   tool: PdfToolId,
@@ -157,8 +157,8 @@ function checked(
   return result.options
 }
 
-/** What the PC runner makes for the same input */
-const pc = (
+/** What runPdfTool makes with mirrorPageEngine (held to PC's save-pdf.ts in packages/pdf-ops/tests/mirror-pages.test.ts) */
+const mirror = (
   tool: PdfToolId,
   inputs: Uint8Array[],
   raw: PdfToolOptions,
@@ -166,7 +166,7 @@ const pc = (
   backgroundPages = 1,
 ) =>
   runPdfTool(tool, inputs, checked(tool, raw, pages, backgroundPages), {
-    engine: pcEngine,
+    engine: mirrorEngine,
     recode: fakeRecoder,
   })
 
@@ -259,7 +259,7 @@ describe('page tools', () => {
     const files = inputs.map((bytes, i) => file(`f${i}.pdf`, bytes, 'application/pdf', reads))
     const outcome = await core().run('merge', files, {}, (d, t) => progress.push([d, t]))
     const [made] = okFiles(outcome)
-    same(made!.bytes, (await pc('merge', inputs, {}, 3))[0]!)
+    same(made!.bytes, (await mirror('merge', inputs, {}, 3))[0]!)
     expect(made!.name).toBe('f0-merged.pdf')
     expect(made!.mime).toBe('application/pdf')
     expect(reads.order).toEqual(['f0.pdf', 'f1.pdf', 'f2.pdf', 'f3.pdf'])
@@ -309,7 +309,7 @@ describe('page tools', () => {
     ]
     for (const [tool, options, name] of cases) {
       const [made] = okFiles(await c.run(tool, [file('a.pdf', s.rich)], options))
-      same(made!.bytes, (await pc(tool, [s.rich], options, 8))[0]!)
+      same(made!.bytes, (await mirror(tool, [s.rich], options, 8))[0]!)
       expect(made!.name).toBe(name)
     }
   })
@@ -329,7 +329,7 @@ describe('page tools', () => {
     ]
     for (const [tool, options, name] of cases) {
       const [made] = okFiles(await c.run(tool, [file('a.pdf', s.rich)], options))
-      same(made!.bytes, (await pc(tool, [s.rich], options, 8))[0]!)
+      same(made!.bytes, (await mirror(tool, [s.rich], options, 8))[0]!)
       expect(made!.name).toBe(name)
     }
   })
@@ -338,7 +338,7 @@ describe('page tools', () => {
     const c = core()
     // single odd-page file padded to even
     const [single] = okFiles(await c.run('duplex', [file('odd.pdf', s.text3)], { sheetPages: 1 }))
-    same(single!.bytes, (await pc('duplex', [s.text3], { sheetPages: 1 }, 3))[0]!)
+    same(single!.bytes, (await mirror('duplex', [s.text3], { sheetPages: 1 }, 3))[0]!)
     expect(single!.name).toBe('odd-duplex.pdf')
     expect(await pageCount(single!.bytes)).toBe(4)
 
@@ -350,7 +350,7 @@ describe('page tools', () => {
     const [merged] = okFiles(
       await c.run('duplex', files, { sheetPages: 2 }, (d, t) => progress.push([d, t])),
     )
-    same(merged!.bytes, (await pc('duplex', inputs, { sheetPages: 2 }, 3))[0]!)
+    same(merged!.bytes, (await mirror('duplex', inputs, { sheetPages: 2 }, 3))[0]!)
     expect(merged!.name).toBe('doc0-duplex.pdf')
     expect(reads.order).toEqual(['doc0.pdf', 'doc1.pdf', 'doc2.pdf'])
     expect(reads.most).toBe(1)
@@ -372,7 +372,7 @@ describe('page tools', () => {
     same(
       nupFromDuplex!.bytes,
       (
-        await pc(
+        await mirror(
           'nup',
           [merged!.bytes],
           { perSheet: 2, direction: 'horizontal', separator: true },
@@ -395,7 +395,7 @@ describe('page tools', () => {
       const [made] = okFiles(
         await c.run('overlay', [file('report.pdf', s.rich), file('bg.pdf', bg3)], options),
       )
-      same(made!.bytes, (await pc('overlay', [s.rich, bg3], options, 8, 3))[0]!)
+      same(made!.bytes, (await mirror('overlay', [s.rich, bg3], options, 8, 3))[0]!)
       expect(made!.name).toBe('report-background.pdf')
     }
 
@@ -485,7 +485,7 @@ describe('page tools', () => {
     )
     same(
       made!.bytes,
-      (await pc('blankPages', [s.blank], { removePages: chosen }, direct.pageCount))[0]!,
+      (await mirror('blankPages', [s.blank], { removePages: chosen }, direct.pageCount))[0]!,
     )
     expect(made!.name).toBe('scan-no-blank.pdf')
   }, 30_000)
@@ -515,7 +515,7 @@ describe('images to PDF', () => {
         file(`IMG_${i}.${i === 1 ? 'jpg' : 'png'}`, bytes, 'image/png', reads),
       )
       const [made] = okFiles(await c.run('imagesToPdf', files, options))
-      same(made!.bytes, (await pc('imagesToPdf', images, options, 1))[0]!)
+      same(made!.bytes, (await mirror('imagesToPdf', images, options, 1))[0]!)
       expect(made!.name).toBe('IMG_0.pdf')
       expect(reads).toEqual({ order: ['IMG_0.png', 'IMG_1.jpg', 'IMG_2.png'], most: 1 })
     }
@@ -560,7 +560,7 @@ describe('images to PDF', () => {
         { imagePaper: 'A4', margin: 'small' },
       ),
     )
-    same(made!.bytes, (await pc('imagesToPdf', [jpeg(64, 48), first], {}, 1))[0]!)
+    same(made!.bytes, (await mirror('imagesToPdf', [jpeg(64, 48), first], {}, 1))[0]!)
     expect(made!.name).toBe('photo.pdf')
     expect(qualities).toEqual([PHOTO_JPEG_QUALITY])
     expect(decoded).toEqual(['image/heic HEIC', 'image/heic JUNK', 'image/heic HEIC'])
@@ -577,7 +577,7 @@ describe('text, compress, annotations', () => {
   it('saves the text as UTF-8 plain text, and refuses a file with none', async () => {
     const c = core()
     const [made] = okFiles(await c.run('toText', [file('notes.pdf', s.text3)], {}))
-    same(made!.bytes, (await pc('toText', [s.text3], {}, 3))[0]!)
+    same(made!.bytes, (await mirror('toText', [s.text3], {}, 3))[0]!)
     expect(made!.mime).toBe('text/plain')
     expect(made!.name).toBe('notes.txt')
     expect(new TextDecoder().decode(made!.bytes)).toBe('Page one\n\nPage three\n')
@@ -592,7 +592,7 @@ describe('text, compress, annotations', () => {
     for (const compressLevel of ['light', 'medium', 'strong'] as const) {
       const outcome = await c.run('compress', [file('big.pdf', s.compress)], { compressLevel })
       const [made] = okFiles(outcome)
-      same(made!.bytes, (await pc('compress', [s.compress], { compressLevel }, 2))[0]!)
+      same(made!.bytes, (await mirror('compress', [s.compress], { compressLevel }, 2))[0]!)
       expect(made!.name).toBe('big-smaller.pdf')
       expect(outcome.ok && outcome.sizeBefore).toBe(s.compress.length)
     }
@@ -617,7 +617,9 @@ describe('text, compress, annotations', () => {
     let made = 0
     for (const options of choices) {
       const outcome = await c.run('stripAnnots', [file('a.pdf', s.rich)], options)
-      const expected = await pc('stripAnnots', [s.rich], options, 8).catch((err: unknown) => err)
+      const expected = await mirror('stripAnnots', [s.rich], options, 8).catch(
+        (err: unknown) => err,
+      )
       if (expected instanceof PdfToolRefusal) {
         expect(outcome).toEqual({ ok: false, reason: expected.reason })
         continue
