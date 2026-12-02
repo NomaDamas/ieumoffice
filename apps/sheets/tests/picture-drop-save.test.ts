@@ -82,6 +82,12 @@ function setup() {
 
 const decoded = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 20))
 
+/** Waits until the dropped picture's read has finished, however slow the runner is. */
+const dropSettled = async (hold: { hold(): Promise<(() => void) | null> }): Promise<void> => {
+  const release = await hold.hold()
+  release?.()
+}
+
 describe('a picture dropped around a save', () => {
   it('a save started during the drop waits until the picture is in', async () => {
     const { state, hold, ctx, file } = setup()
@@ -103,22 +109,22 @@ describe('a picture dropped around a save', () => {
   })
 
   it('a picture is not inserted into a workbook opened during the drop', async () => {
-    const { state, ctx, file } = setup()
+    const { state, hold, ctx, file } = setup()
     handleInsertPictureFile(ctx, file)
     const other = { ...state, editJournal: createEditJournal() }
     ctx.lazyWorkbookRef.current = other as never
-    await decoded()
+    await dropSettled(hold)
     expect(state.editJournal.visualAdds).toHaveLength(0)
     expect(other.editJournal.visualAdds).toHaveLength(0)
   })
 
   it('lands on the sheet and cell it was dropped on, whatever is active when it is read', async () => {
-    const { state, ctx, file, view } = setup()
+    const { state, hold, ctx, file, view } = setup()
     view.row = 4
     handleInsertPictureFile(ctx, file)
     view.active = 'sheet-2'
     view.row = 9
-    await decoded()
+    await dropSettled(hold)
     expect(state.editJournal.visualAdds).toHaveLength(1)
     expect(state.editJournal.visualAdds[0]).toMatchObject({
       sheetId: 'sheet-1',
@@ -127,10 +133,10 @@ describe('a picture dropped around a save', () => {
   })
 
   it('is refused with a notice when its sheet was deleted while it was read', async () => {
-    const { state, ctx, file, sheets, messages } = setup()
+    const { state, hold, ctx, file, sheets, messages } = setup()
     handleInsertPictureFile(ctx, file)
     delete sheets['sheet-1']
-    await decoded()
+    await dropSettled(hold)
     expect(state.editJournal.visualAdds).toHaveLength(0)
     expect(messages.at(-1)).toBe(t('appPictureSheetGone'))
   })
