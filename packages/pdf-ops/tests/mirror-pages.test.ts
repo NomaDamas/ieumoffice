@@ -354,10 +354,30 @@ describe('splitPdfPages', () => {
   }
 })
 
+/** Pre-streaming PC duplex merge kept here so the streaming test is not circular */
+async function referenceDuplexMerge(files: Uint8Array[], multiple: number): Promise<Uint8Array> {
+  const unit = Math.max(1, Math.floor(multiple))
+  const out = await PDFDocument.create()
+  for (const bytes of files) {
+    const src = await PDFDocument.load(bytes, { updateMetadata: false })
+    const copied = await out.copyPages(src, src.getPageIndices())
+    for (const page of copied) out.addPage(page)
+    const last = copied[copied.length - 1]
+    if (!last) continue
+    const pad = (unit - (copied.length % unit)) % unit
+    for (let i = pad; i > 0; i--) {
+      const blank = out.addPage([last.getWidth(), last.getHeight()])
+      blank.setRotation(last.getRotation())
+    }
+  }
+  return out.save({ useObjectStreams: false })
+}
+
 describe('duplexMergeFrom', () => {
-  it('reads one input at a time and writes the exact duplexMergeBytes bytes', async () => {
+  it('reads one input at a time and matches the pre-streaming reference bytes', async () => {
     const files = [await plainPages(1), await rotatedPages(), await plainPages(3, 200)]
-    const want = await duplexMergeBytes(files, 4)
+    const want = await referenceDuplexMerge(files, 4)
+    same(await duplexMergeBytes(files, 4), want)
     const load = vi.spyOn(PDFDocument, 'load')
     const loadsAtPull: number[] = []
     let pulling = false
