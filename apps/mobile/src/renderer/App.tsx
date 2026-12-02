@@ -389,6 +389,9 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         if (openSeqRef.current === opening) setNoticeBanner(text)
       },
       showToast: (input) => showToast(input),
+      dismissToast: () => {
+        if (openSeqRef.current === opening) dismissToast()
+      },
       contentChanged: () => {
         if (openSeqRef.current === opening) setContentVersion((version) => version + 1)
       },
@@ -400,7 +403,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       translate: (key, params) => translateMobile(langRef.current, key, params),
       windowClass: () => windowClassRef.current,
     }),
-    [knowSession, refreshHomeData, showToast],
+    [dismissToast, knowSession, refreshHomeData, showToast],
   )
 
   const openLoadedSession = useCallback(
