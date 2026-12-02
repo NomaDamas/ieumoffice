@@ -30,6 +30,11 @@ import {
 } from './doc-marks.mjs'
 import { installDialogTheme } from './dialog-theme.mjs'
 import { createMobileTextSelection } from './mobile-text-selection.mjs'
+import {
+  MOBILE_TABLE_STATE_EVENT,
+  createMobileTableStructure,
+  readMobileTableState,
+} from './mobile-table-structure.mjs'
 import { checkFormGuard, snapshotFormStructure } from './form-guard.mjs'
 import { applyPageFit, inspectPageFit, PAGEFIT_PROFILES } from './pagefit.mjs'
 import {
@@ -260,6 +265,7 @@ const FILE_MENU = [
 /** The command that reads what the user has selected in the editor. */
 const SELECTION_COMMAND = 'ext:ieum-selection'
 const MOBILE_TEXT_SELECTION_COMMAND = 'ext:ieum-mobile-text-selection'
+const MOBILE_TABLE_STRUCTURE_COMMAND = 'ext:ieum-mobile-table-structure'
 /** The command that counts the document's characters for the status bar (char-count.mjs). */
 const COUNT_COMMAND = 'ext:ieum-count-characters'
 /**
@@ -8993,6 +8999,64 @@ export const agentPlugin = {
     } catch {
       // The host may not offer automation commands.
     }
+    let mobileTableStructureResult = null
+    const runMobileTableStructure = createMobileTableStructure()
+    let lastMobileTableKey = null
+    const publishMobileTableState = (state) => {
+      const nextKey = state ? JSON.stringify(state) : ''
+      if (nextKey === lastMobileTableKey) return
+      lastMobileTableKey = nextKey
+      globalThis.dispatchEvent?.(new CustomEvent(MOBILE_TABLE_STATE_EVENT, { detail: state }))
+    }
+    try {
+      host.automation.registerCommand({
+        id: MOBILE_TABLE_STRUCTURE_COMMAND,
+        label: 'Mobile table structure',
+        execute: (services, request) => {
+          if (request?.action === 'read') {
+            const state = readMobileTableState(services)
+            mobileTableStructureResult = state
+            publishMobileTableState(state)
+          } else {
+            const res = runMobileTableStructure(services, request)
+            mobileTableStructureResult = res
+            publishMobileTableState(res?.state ?? null)
+          }
+        },
+      })
+    } catch {
+      // The host may not offer automation commands.
+    }
+    const isMobileStudioHost = (() => {
+      try {
+        return new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile'
+      } catch {
+        return false
+      }
+    })()
+    if (isMobileStudioHost) {
+      let tableStateQueued = false
+      const syncMobileTableState = () => {
+        if (tableStateQueued) return
+        tableStateQueued = true
+        queueMicrotask(() => {
+          tableStateQueued = false
+          try {
+            host.automation.execute(MOBILE_TABLE_STRUCTURE_COMMAND, { action: 'read' })
+          } catch {
+            // Ignore when the document is mid-teardown.
+          }
+        })
+      }
+      host.events.on('cursor-rect-updated', syncMobileTableState)
+      host.events.on('document-swapped', syncMobileTableState)
+      onDocumentEdit(host, () => {
+        globalThis.dispatchEvent?.(new CustomEvent('ieum:mobile-document-edited'))
+      })
+      globalThis.document?.addEventListener?.('keyup', syncMobileTableState, true)
+      globalThis.document?.addEventListener?.('mouseup', syncMobileTableState, true)
+      syncMobileTableState()
+    }
     try {
       host.automation.registerCommand({
         id: SELECTION_COMMAND,
@@ -13220,6 +13284,18 @@ export const agentPlugin = {
         mobileTextSelectionResult = null
         host.automation.execute(MOBILE_TEXT_SELECTION_COMMAND, request)
         return mobileTextSelectionResult
+      }),
+
+      readMobileTableState: guarded(() => {
+        mobileTableStructureResult = null
+        host.automation.execute(MOBILE_TABLE_STRUCTURE_COMMAND, { action: 'read' })
+        return mobileTableStructureResult
+      }),
+
+      mobileTableAction: guarded((request) => {
+        mobileTableStructureResult = null
+        host.automation.execute(MOBILE_TABLE_STRUCTURE_COMMAND, request)
+        return mobileTableStructureResult
       }),
 
       /**
