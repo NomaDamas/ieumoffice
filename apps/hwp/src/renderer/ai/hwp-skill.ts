@@ -9,6 +9,7 @@ import {
   type ToolExecution,
 } from '@genoffice/agent-core'
 import { brandText, type Params } from '@genoffice/i18n'
+import { lookupHwpGuide, type HwpGuideTopic } from './hwp-guide-index'
 import type {
   AgentBatchStyle,
   AgentNumberedMark,
@@ -1818,6 +1819,101 @@ const TOOLS: HwpToolDef[] = [
     description:
       'Show how many pages the document has and where its body falls on them as printed: first what to mind (a heading or caption left alone at the foot of a page, tables past the foot or over two pages, text past the foot, empty pages, marked lines (1., 가., □, ○) whose second line does not start under their words, lines set in with typed spaces), then per page the first words of its first and of its last paragraph on it ("continues" when that paragraph began on the page before). Also the columns its text starts in and the line between them (changes_within: a later part, such as the body under the head of a test-paper form, runs in other columns), the line round its pages, its page number (place, shape, dashes or not) and the text of its header and footer; plain says whether set_header_footer may rewrite it.',
     inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'inspect_page_fit',
+    edits: false,
+    description:
+      'Diagnose page fit and readability without changing the document: page fill percentages, orphan headings, broken reading units (table+caption/intro/notes, attach~closing), unrepeated multi-page table headers, reading-order risks on whole block tables, bottom-border gaps, and short trailing lines.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        profile: {
+          type: 'string',
+          enum: ['minimal', 'readable', 'gongmun'],
+          description:
+            'minimal (least change), readable (keep reading units), or gongmun (dense official document, >=85% fill); default readable',
+        },
+        adjust_tracking: {
+          type: 'boolean',
+          description:
+            'check short trailing lines that can be tightened by tracking; default follows profile',
+        },
+      },
+    },
+  },
+  {
+    name: 'fit_pages',
+    edits: true,
+    description:
+      'Deterministically fit pages and tidy readability in one undo step without changing text, font families, font sizes, margins or order: sets heading keep_with_next, widow/orphan control, fixes keep-chain page breaks, repeats headers on multi-page tables, sets keepWithAnchor on whole block tables, splits oversized tables across rows when a large gap would remain, migrates bottom-border gaps, and optionally tightens short trailing lines (up to -8% tracking).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        profile: {
+          type: 'string',
+          enum: ['minimal', 'readable', 'gongmun'],
+          description:
+            'minimal, readable (default), or gongmun (dense Korean report/official document)',
+        },
+        dry_run: {
+          type: 'boolean',
+          description: 'when true, report what would be checked without modifying the document',
+        },
+        adjust_tracking: {
+          type: 'boolean',
+          description:
+            'allow micro-tightening letter spacing (-1% to -8%) to pull back short trailing lines; default follows profile',
+        },
+        check_layout: {
+          type: 'boolean',
+          description:
+            'when true, also run a table overflow layout check in the same turn and attach the summary',
+        },
+      },
+    },
+  },
+  {
+    name: 'check_form_guard',
+    edits: false,
+    description:
+      'Verify a filled form: check for leftover placeholder tokens (○○, □□, OOO, (예시), YYYY, 홍길동) or caller-supplied forbidden strings across body text, table cells, click-here fields and document summary metadata. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        forbid: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'optional strings that must no longer appear anywhere in the document (e.g. an old agency name or previous year)',
+        },
+        check_placeholders: {
+          type: 'boolean',
+          description: 'scan for standard unfilled placeholders (default true)',
+        },
+      },
+    },
+  },
+  {
+    name: 'lookup_hwp_guide',
+    edits: false,
+    description:
+      'Look up compact Hangul formatting, pagefit, table flow, Korean official-document notation, equation syntax, or form-guard rules on demand without loading a long guide.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description:
+            'search keywords (e.g. "pagefit", "공문 날짜", "keepWithAnchor", "equation", "form")',
+        },
+        topic: {
+          type: 'string',
+          enum: ['layout', 'tables', 'pagefit', 'official', 'equations', 'forms'],
+          description: 'optional topic filter',
+        },
+      },
+    },
   },
   {
     name: 'set_columns',
@@ -6905,6 +7001,84 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         const { map, ...layout } = await bridge.pageLayout()
         return {
           output: [JSON.stringify(inDeclaredNames(layout)), ...pageMapLines(map)].join('\n'),
+          summary: label('aiToolLayoutRead'),
+        }
+      }
+      case 'inspect_page_fit': {
+        const opts = {
+          ...(typeof call.input.profile === 'string'
+            ? { profile: call.input.profile as 'minimal' | 'readable' | 'gongmun' }
+            : {}),
+          ...(typeof call.input.adjust_tracking === 'boolean'
+            ? { adjustTracking: call.input.adjust_tracking }
+            : {}),
+        }
+        const report = await bridge.inspectPageFit(opts)
+        return {
+          output: JSON.stringify(report),
+          summary: label('aiToolLayoutRead'),
+        }
+      }
+      case 'fit_pages': {
+        const opts = {
+          ...(typeof call.input.profile === 'string'
+            ? { profile: call.input.profile as 'minimal' | 'readable' | 'gongmun' }
+            : {}),
+          ...(call.input.dry_run === true ? { dryRun: true } : {}),
+          ...(typeof call.input.adjust_tracking === 'boolean'
+            ? { adjustTracking: call.input.adjust_tracking }
+            : {}),
+        }
+        const result = await bridge.fitPages(opts)
+        const totalApplied = result.applied.reduce((sum, item) => sum + item.count, 0)
+        if (!result.dryRun && totalApplied > 0) {
+          deps.onChange({
+            kind: 'format',
+            from: label('aiPageSetup'),
+            to: `${result.profile} (${result.pagesBefore} -> ${result.pagesAfter})`,
+            count: totalApplied,
+          })
+        }
+        let layoutSummary: unknown
+        if (call.input.check_layout === true) {
+          try {
+            const check = await bridge.checkLayout()
+            layoutSummary = {
+              overflowCount: check.cells.length,
+              pastFootCount: check.past.length,
+            }
+          } catch {}
+        }
+        return {
+          output: JSON.stringify(
+            layoutSummary ? { ...result, layoutCheck: layoutSummary } : result,
+          ),
+          mutated: !result.dryRun && totalApplied > 0,
+          summary: label('aiToolPageSetupSet'),
+        }
+      }
+      case 'check_form_guard': {
+        const forbidWords = Array.isArray(call.input.forbid)
+          ? call.input.forbid.filter((w): w is string => typeof w === 'string' && w.trim() !== '')
+          : []
+        const checkPlaceholders = call.input.check_placeholders !== false
+        const guard = await bridge.checkFormGuard({ forbidWords, checkPlaceholders })
+        return {
+          output: JSON.stringify(guard),
+          summary: label('aiToolLayoutRead'),
+        }
+      }
+      case 'lookup_hwp_guide': {
+        const query = typeof call.input.query === 'string' ? call.input.query : ''
+        const topic =
+          typeof call.input.topic === 'string' ? (call.input.topic as HwpGuideTopic) : undefined
+        const found = lookupHwpGuide(query, topic)
+        const text =
+          found.matches.length > 0
+            ? found.matches.map((m) => `## ${m.title} [${m.topic}]\n${m.body}`).join('\n\n')
+            : `No guide entries matched "${query}". Available topics: ${found.topics.join(', ')}`
+        return {
+          output: text,
           summary: label('aiToolLayoutRead'),
         }
       }

@@ -326,4 +326,21 @@ export const ar = {
     'تُعدّ الأحرف مع المسافات. بدون مسافات: المستند كله {totalNoSpace}. كما في معلومات المستند، لا تُحسب الرؤوس والتذييلات والحواشي السفلية والختامية.',
   charCountHintSelected:
     'مع المسافات: المحدد {selected} / المستند كله {total}. بدون مسافات: المحدد {selectedNoSpace} / المستند كله {totalNoSpace}. كما في معلومات المستند، لا تُحسب الرؤوس والتذييلات والحواشي السفلية والختامية.',
+  checkRuleSetLabel: 'مجموعة القواعد',
+  checkPageFitTitle: 'ضبط الصفحات',
+  checkPageFitMinimal: 'الحد الأدنى',
+  checkPageFitReadable: 'مقروء',
+  checkPageFitGongmun: 'رسمي مكثف',
+  checkPageFitRun: 'ضبط الصفحات',
+  checkPageFitDone: 'تم ضبط {applied} موضعاً ({before} ← {after} ص)',
+  checkPageFitNoChange: 'لا توجد مواضع تحتاج إلى تعديل.',
+  checkFormGuard: 'فحص العناصر النائبة',
+  checkFormGuardOk: 'لم يتم العثور على عناصر نائبة متبقية.',
+  checkFormGuardHits: '{count} عناصر نائبة متبقية',
+  aiPrivacyOff: 'إخفاء الهوية: متوقف',
+  aiPrivacyStandard: 'إخفاء الهوية: قياسي',
+  aiPrivacyStrict: 'إخفاء الهوية: صارم',
+  aiPrivacyTip:
+    'يستبدل البيانات الشخصية المكتشفة محلياً بوسوم مستعارة قبل الإرسال إلى الذكاء الاصطناعي ويعيدها عند الكتابة (وفق قواعد).',
+  aiPrivacyCount: 'محمي: {count}',
 } satisfies Record<keyof typeof zh, string>

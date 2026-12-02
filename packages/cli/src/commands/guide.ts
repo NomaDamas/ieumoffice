@@ -70,6 +70,20 @@ export const guideCommand: CommandDef = {
     if (domain === 'slides' && topic === 'templates') {
       return templatesGuide(args.positionals[2], json)
     }
+    if (domain === 'hwp' && topic === 'lookup') {
+      const { lookupHwpGuide } =
+        await import('../../../../apps/hwp/src/renderer/ai/hwp-guide-index')
+      const query = args.positionals.slice(2).join(' ')
+      const found = lookupHwpGuide(query)
+      const lines =
+        found.matches.length > 0
+          ? found.matches.flatMap((e) => [`## ${e.title} [${e.topic}]`, e.body, ''])
+          : [`No HWP guide entries matched "${query}". Topics: ${found.topics.join(', ')}`]
+      return {
+        summary: lines.join('\n').trim(),
+        ...(json ? { detail: { query, matches: found.matches, topics: found.topics } } : {}),
+      }
+    }
     const { catalog, text } = await load(domain, topic, flagBool(args, 'index'))
     if (!topic) return { summary: text(), ...(json ? { detail: { ...catalog } } : {}) }
     const group = catalog.groups.find((g) => g.name === topic)

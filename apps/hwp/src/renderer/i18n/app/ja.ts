@@ -331,4 +331,21 @@ export const ja = {
     'スペースを含めて数えます。スペース除く：全体 {totalNoSpace}。 文書情報と同じく、ヘッダー・フッター・脚注・文末脚注は数えません。',
   charCountHintSelected:
     'スペース含む：選択 {selected} / 全体 {total}。スペース除く：選択 {selectedNoSpace} / 全体 {totalNoSpace}。 文書情報と同じく、ヘッダー・フッター・脚注・文末脚注は数えません。',
+  checkRuleSetLabel: '検査ルールセット',
+  checkPageFitTitle: 'ページ調整・体裁整理',
+  checkPageFitMinimal: '最小調整',
+  checkPageFitReadable: '読みやすく',
+  checkPageFitGongmun: '公文書・高密度',
+  checkPageFitRun: 'ページを整える',
+  checkPageFitDone: '{applied}か所を調整（{before} → {after}ページ）',
+  checkPageFitNoChange: '調整が必要な箇所はありません。',
+  checkFormGuard: '未記入プレースホルダー確認',
+  checkFormGuardOk: '未記入のプレースホルダーはありません。',
+  checkFormGuardHits: '未記入プレースホルダー {count}か所',
+  aiPrivacyOff: '個人情報仮名化：オフ',
+  aiPrivacyStandard: '個人情報仮名化：標準',
+  aiPrivacyStrict: '個人情報仮名化：厳格',
+  aiPrivacyTip:
+    '文書や会話内の個人情報をローカルで仮名タグに置換してから AI に送信し、書き込み時に元に戻します（ルールベース）。',
+  aiPrivacyCount: '保護中 {count}件',
 } satisfies Record<keyof typeof zh, string>
