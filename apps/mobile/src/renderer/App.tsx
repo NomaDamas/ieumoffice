@@ -87,11 +87,14 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const [openedDoc, setOpenedDoc] = useState<OpenedDocument | null>(null)
   const openedDocRef = useRef<OpenedDocument | null>(null)
   const openSeqRef = useRef(0)
+  /** The opening whose [Done] is saving. */
+  const doneRef = useRef<number | null>(null)
   // Bumped on every content change the document reports: restarts the recovery idle timer.
   const [contentVersion, setContentVersion] = useState(0)
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null)
   const { toast, showToast, dismissToast } = useToast()
-  const [saving, setSaving] = useState(false)
+  /** The opening whose save is under way. */
+  const [savingSeq, setSavingSeq] = useState<number | null>(null)
   const saveAsNoticeFor = useRef<number | null>(null)
 
   const [unsavedPromptDoc, setUnsavedPromptDoc] = useState<string | null>(null)
@@ -193,11 +196,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   /** Saves the active document and keeps the app bar's save state in step. */
   const runSave = useCallback(
     async (doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean> => {
-      setSaving(true)
+      const opening = openSeqRef.current
+      setSavingSeq(opening)
       try {
         return await saveDocumentInternal(doc, forceSaveAs)
       } finally {
-        setSaving(false)
+        setSavingSeq((seq) => (seq === opening ? null : seq))
       }
     },
     [saveDocumentInternal],
@@ -206,10 +210,20 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   /** [완료]: write the original only when there are changes, then go back to view mode. */
   const handleDone = useCallback(async () => {
     const doc = activeDocRef.current
+    const opening = openSeqRef.current
     if (doc?.dirty) {
-      const ok = await runSave(doc, false)
-      if (!ok) return
+      // pressed again while its save is written: not another save
+      if (doneRef.current === opening) return
+      doneRef.current = opening
+      try {
+        const ok = await runSave(doc, false)
+        if (!ok) return
+      } finally {
+        if (doneRef.current === opening) doneRef.current = null
+      }
     }
+    // the save may have ended after another document was opened
+    if (openSeqRef.current !== opening) return
     setMode('view')
   }, [runSave])
 
@@ -246,15 +260,27 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     async () => false,
   )
 
-  /** What App lends the open document (stable; reads the latest state through refs). */
-  const editorHost = useMemo<EditorHost>(
-    () => ({
+  /**
+   * What App lends an open document (reads the latest state through refs). What it says about itself
+   * counts only while it is the open one: a save may end after another document was opened.
+   */
+  const editorHostOf = useCallback(
+    (opening: number): EditorHost => ({
       client,
-      markDirty: (dirty) => sessionControllerRef.current?.markDirty(dirty),
-      updateSession: (meta) => sessionControllerRef.current?.updateSessionMetadata(meta),
-      setNotice: (text) => setNoticeBanner(text),
+      markDirty: (dirty) => {
+        if (openSeqRef.current === opening) sessionControllerRef.current?.markDirty(dirty)
+      },
+      updateSession: (meta) => {
+        if (openSeqRef.current === opening)
+          sessionControllerRef.current?.updateSessionMetadata(meta)
+      },
+      setNotice: (text) => {
+        if (openSeqRef.current === opening) setNoticeBanner(text)
+      },
       showToast: (input) => showToast(input),
-      contentChanged: () => setContentVersion((version) => version + 1),
+      contentChanged: () => {
+        if (openSeqRef.current === opening) setContentVersion((version) => version + 1)
+      },
       refreshHome: () => refreshHomeData(),
       openSession: async (session) => {
         await openLoadedSessionRef.current(session)
@@ -303,13 +329,18 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         throw err
       }
 
-      const outcome = await controller.switchTo(async () => ({
-        session,
-        encrypted: opened.encrypted,
-        distribution: opened.distribution,
-        trackingDropped: opened.trackingDropped,
-        isUntitled,
-      }))
+      await openedDocRef.current?.doc.changesKnown?.()
+      const outcome = await controller.switchTo(async () => {
+        // from here on the document before this one has nothing more to say
+        openSeqRef.current += 1
+        return {
+          session,
+          encrypted: opened.encrypted,
+          distribution: opened.distribution,
+          trackingDropped: opened.trackingDropped,
+          isUntitled,
+        }
+      })
       if (!outcome.switched) {
         opened.discard?.()
         discardStaged()
@@ -317,12 +348,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       }
       void commitMobileSession(client, session.sessionId).catch(() => {})
       openedDocRef.current?.doc.dispose?.()
-      openSeqRef.current += 1
-      const next: OpenedDocument = {
-        kind,
-        doc: opened.start(editorHost),
-        seq: openSeqRef.current,
-      }
+      const seq = openSeqRef.current
+      const next: OpenedDocument = { kind, doc: opened.start(editorHostOf(seq)), seq }
       openedDocRef.current = next
       setOpenedDoc(next)
       // a read-only kind or document opens in view mode, even when untitled
@@ -334,7 +361,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       await refreshHomeData()
       return true
     },
-    [client, editorHost, notifyNotOpenable, refreshHomeData],
+    [client, editorHostOf, notifyNotOpenable, refreshHomeData],
   )
   openLoadedSessionRef.current = openLoadedSession
 
@@ -690,7 +717,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
             frame={{
               docTitle: activeDoc.session.name,
               docFormat: activeDoc.session.format,
-              saveState: editorSaveState(saving, activeDoc.dirty),
+              saveState: editorSaveState(savingSeq === openedDoc.seq, activeDoc.dirty),
               mode,
               canEdit: canEditActive,
               aiEnabled:

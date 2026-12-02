@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { PRODUCT_NAME } from '@genoffice/i18n'
 import {
   createMobileHwpApi,
@@ -311,6 +319,10 @@ function startHwpDocument(
       }
       kept.set({ hwpLayout: 'page', studioMounted: true })
     } else {
+      // the page editor goes: what was typed last is asked for before that
+      const asked = hwpEditorRef.current?.settleDirty()
+      if (asked) await asked
+      if (disposed) return
       const needsExport = studioEditedRef.current || (kept.get().flowBytes?.byteLength ?? 0) === 0
       if (needsExport && doc) {
         const port = hwpEditorRef.current?.getSavePort()
@@ -336,6 +348,16 @@ function startHwpDocument(
       }
     }
     if (doc) rememberLayout(window.localStorage, doc.session.docKey, next)
+  }
+
+  /** Counts the changes of the document, wherever they were made. */
+  let changes = 0
+  let disposed = false
+  /** [Back] or [Done] waits for the page editor's answer. */
+  let leaving = false
+  const noteChange = () => {
+    changes += 1
+    host.markDirty(true)
   }
 
   // HWP / HWPX save pipeline
@@ -364,21 +386,39 @@ function startHwpDocument(
       targetFormat === 'hwpx' && session.name.toLowerCase().endsWith('.hwp')
         ? `${session.name.slice(0, -4)}.hwpx`
         : session.name
+    // A change after this is taken for one that is not in the file, however late the save ends.
+    // The bytes are made later, so what came in between is in the file and still called unsaved;
+    // never the other way round.
+    let saved: number | null = changes
+    const beginSave = async () => {
+      try {
+        if (port === hwpPort) await hwpEditorRef.current?.beginSave()
+        saved = changes
+      } catch {
+        // It keeps counting from before: the file is written, but not taken for all there is.
+        saved = null
+      }
+    }
+    const savePort: MobileHwpEditorPort = {
+      ...port,
+      exportHwp: () => beginSave().then(() => port.exportHwp()),
+      exportHwpx: () => beginSave().then(() => port.exportHwpx()),
+    }
     const outcome =
       forceSaveAs || !session.writable || session.ephemeral
-        ? await hwpApi.saveAsDocument(session, suggestedName, targetFormat, port, flags)
-        : await hwpApi.saveDocument(session, port, flags)
+        ? await hwpApi.saveAsDocument(session, suggestedName, targetFormat, savePort, flags)
+        : await hwpApi.saveDocument(session, savePort, flags)
 
     if (outcome.kind === 'saved') {
       setHwpVerifyFailed(false)
       if (outcome.session) {
         updateSessionMetadata({
           session: outcome.session,
-          dirty: false,
+          dirty: changes !== saved,
           isUntitled: false,
         })
       } else {
-        host.markDirty(false)
+        host.markDirty(changes !== saved)
       }
       showToast(tNow('savedNotice'))
       await refreshHomeData()
@@ -402,7 +442,7 @@ function startHwpDocument(
   const handleHwpDirty = () => {
     if (suppressStudioDirtyRef.current) return
     studioEditedRef.current = true
-    host.markDirty(true)
+    noteChange()
     // the page editor changed while the flow is on screen (e.g. AI): follow it
     if (hwpLayoutRef.current === 'flow') {
       if (flowRefreshTimerRef.current) clearTimeout(flowRefreshTimerRef.current)
@@ -411,7 +451,7 @@ function startHwpDocument(
   }
 
   const handleFlowEdit = () => {
-    host.markDirty(true)
+    noteChange()
   }
 
   const handleStudioReady = () => {
@@ -451,7 +491,7 @@ function startHwpDocument(
     if (studio) await studio.loadBytes(changed)
     kept.set({ hwpBytes: changed, flowBytes: changed })
     studioEditedRef.current = false
-    host.markDirty(true)
+    noteChange()
   }
 
   /** What the document is made of, read by the page editor plugin after flow edits are handed over. */
@@ -493,7 +533,7 @@ function startHwpDocument(
     const studio = await ensureStudioMounted()
     await flushFlowToStudio()
     await studio.callPlugin('replaceFont', from, to)
-    host.markDirty(true)
+    noteChange()
     refreshFlowFromStudio()
   }
 
@@ -554,6 +594,34 @@ function startHwpDocument(
       seenModeRef.current = mode
       if (mode === 'view' && studioEditedRef.current) refreshFlowFromStudio()
     }, [mode])
+
+    /** Leaves the editor once the app knows of what was typed last. */
+    const nowRef = useRef<{ frame: EditorWorkspaceProps['frame']; mode: typeof mode } | null>(null)
+    useLayoutEffect(() => {
+      nowRef.current = { frame, mode }
+      return () => {
+        nowRef.current = null
+      }
+    }, [frame, mode])
+    const afterDirtyCheck = (leave: 'onBack' | 'onDone') => {
+      if (leaving) return
+      const asked = hwpEditorRef.current?.settleDirty() ?? null
+      if (!asked) {
+        frame[leave]()
+        return
+      }
+      leaving = true
+      const { sessionId } = currentSession
+      void asked.then(() =>
+        // the app has taken the report over by the next task
+        setTimeout(() => {
+          leaving = false
+          const now = nowRef.current
+          if (disposed || now?.mode !== mode || currentSession.sessionId !== sessionId) return
+          now.frame[leave]()
+        }, 0),
+      )
+    }
 
     const [docCheckOpen, setDocCheckOpen] = useState(false)
     const [pageThumbOpen, setPageThumbOpen] = useState(false)
@@ -838,6 +906,8 @@ function startHwpDocument(
       <>
         <EditorShell
           {...frame}
+          onBack={() => afterDirtyCheck('onBack')}
+          onDone={() => afterDirtyCheck('onDone')}
           quickActions={quickActions}
           formatGroups={formatGroups}
           moreItems={[
@@ -1071,7 +1141,7 @@ function startHwpDocument(
           if (changed) {
             // the page editor changed: the flow view follows, and the change can be taken back
             studioEditedRef.current = true
-            host.markDirty(true)
+            noteChange()
             if (hwpLayoutRef.current === 'flow') refreshFlowFromStudio()
             ctx.setUndo({
               summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', { count: changed.places }),
@@ -1093,9 +1163,14 @@ function startHwpDocument(
       }
     },
 
+    async changesKnown() {
+      await hwpEditorRef.current?.settleDirty()
+    },
+
     Workspace: HwpWorkspace,
 
     dispose() {
+      disposed = true
       if (flowRefreshTimerRef.current) {
         clearTimeout(flowRefreshTimerRef.current)
         flowRefreshTimerRef.current = null

@@ -76,7 +76,11 @@ export class MobileSessionController {
     if (choice === 'save') {
       const saved = await this.hooks.saveCurrentDocument(this.current)
       if (!saved) return 'save-failed'
+      // changed while it was written: that is not in the file
+      if (this.current?.dirty) return 'save-failed'
       await this.hooks.discardRecovery?.(this.current.session.docKey)
+      // or while its recovery copy was removed; the change gets a new copy
+      if (this.current?.dirty) return 'save-failed'
       return 'proceed'
     }
     await this.hooks.discardRecovery?.(this.current.session.docKey)

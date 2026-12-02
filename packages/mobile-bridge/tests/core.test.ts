@@ -103,6 +103,50 @@ describe('MobileSessionController unsaved switch guard', () => {
     expect(memory.getDocKey()).toBeNull()
   })
 
+  it('keeps a document that was changed while it was saved, with its recovery copy', async () => {
+    const discarded: string[] = []
+    let late = true
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: async () => 'save',
+      saveCurrentDocument: async () => {
+        controller.markDirty(late)
+        return true
+      },
+      discardRecovery: async (docKey) => void discarded.push(docKey),
+    })
+    const first = makeSession({ sessionId: 's1', docKey: 'doc-a' })
+    const second = makeSession({ sessionId: 's2', docKey: 'doc-b' })
+    await controller.switchTo(async () => ({ session: first }))
+    controller.markDirty(true)
+    const loader = vi.fn(async () => ({ session: second }))
+    expect(await controller.switchTo(loader)).toEqual({ switched: false, reason: 'save-failed' })
+    expect(await controller.closeActive()).toEqual({ switched: false, reason: 'save-failed' })
+    expect(loader).not.toHaveBeenCalled()
+    expect(discarded).toEqual([])
+    expect(controller.getActive()?.session.sessionId).toBe('s1')
+    late = false
+    expect((await controller.closeActive()).switched).toBe(true)
+    expect(discarded).toEqual(['doc-a'])
+  })
+
+  it('keeps a document that was changed while its recovery copy was removed', async () => {
+    let late = true
+    const controller = createMobileSessionController({
+      confirmUnsavedSwitch: async () => 'save',
+      saveCurrentDocument: async () => {
+        controller.markDirty(false)
+        return true
+      },
+      discardRecovery: async () => controller.markDirty(late),
+    })
+    await controller.switchTo(async () => ({ session: makeSession({ sessionId: 's1' }) }))
+    controller.markDirty(true)
+    expect(await controller.closeActive()).toEqual({ switched: false, reason: 'save-failed' })
+    expect(controller.getActive()?.dirty).toBe(true)
+    late = false
+    expect((await controller.closeActive()).switched).toBe(true)
+  })
+
   it('aborts switch if save fails during dirty transition', async () => {
     const controller = createMobileSessionController({
       confirmUnsavedSwitch: async () => 'save',
