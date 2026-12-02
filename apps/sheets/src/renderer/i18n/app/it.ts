@@ -613,6 +613,7 @@ export const it = {
     'Una modifica fatta durante il salvataggio non è stata mantenuta. Ripetila.',
   appSaveOtherWorkbook:
     'Questo salvataggio riguardava una cartella di lavoro non più aperta ed è stato annullato.',
+  appPictureSheetGone: 'Il foglio su cui è stata rilasciata l’immagine non esiste più.',
   appSaveFailed: 'Impossibile salvare la cartella di lavoro.',
   appCfRuleUnsaveable:
     'Questa regola di formattazione condizionale non può essere salvata in xlsx — usa un altro tipo di regola.',

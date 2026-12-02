@@ -577,6 +577,7 @@ export const ms = {
   appChangeWhileSavingLost:
     'Perubahan yang dibuat semasa menyimpan tidak dikekalkan. Sila buat semula.',
   appSaveOtherWorkbook: 'Simpanan ini untuk buku kerja yang tidak lagi dibuka, jadi ia dibatalkan.',
+  appPictureSheetGone: 'Helaian tempat gambar dilepaskan tidak lagi wujud.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Peraturan pemformatan bersyarat ini tidak boleh disimpan ke xlsx — gunakan jenis peraturan lain.',

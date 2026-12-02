@@ -34,7 +34,6 @@ export function createSaveHold(deps: {
   const running = new Set<Promise<unknown>>()
   /** The edits that waited for a save go one after another, in the order they came. */
   let queue: Promise<void> = Promise.resolve()
-  let queued = 0
   const free = async (): Promise<void> => {
     if (!held) return
     const document = deps.document()
@@ -55,14 +54,15 @@ export function createSaveHold(deps: {
     held: () => held !== null,
     free,
     async run(edits) {
-      if (!held && queued === 0) return start(edits)
+      // Nothing held: at once. This is also every run inside a running edit
+      // (a save does not begin while edits run), so nesting cannot wait on itself.
+      if (!held) return start(edits)
       const document = deps.document()
       const turn = queue
       let done = (): void => {}
       queue = new Promise<void>((resolve) => {
         done = resolve
       })
-      queued += 1
       try {
         await turn
         // nothing may begin between this and the line that counts the edits in
@@ -70,7 +70,6 @@ export function createSaveHold(deps: {
         if (deps.document() !== document) throw new Error(deps.replacedMessage())
         return await start(edits)
       } finally {
-        queued -= 1
         done()
       }
     },
@@ -108,15 +107,44 @@ export function editsWaitForSave(
 }
 
 /**
- * A save request that may wait behind another one: it runs only for the
- * document it was asked for. Saving later reads the open workbook, which may be
- * another one by then.
+ * A save request that may wait behind another one, and then for the edits
+ * under way: it runs only for the document it was asked for. Saving reads the
+ * open workbook when it starts, which may be another one by then, so the
+ * document is checked when the request leaves the queue, and again by the save
+ * itself through `stillAsked` once it holds the edits.
  */
 export function forDocument<T>(
   document: () => unknown,
   refused: () => T,
-  task: () => Promise<T>,
+  task: (stillAsked: () => boolean) => Promise<T>,
 ): () => Promise<T> {
   const asked = document()
-  return () => (document() === asked ? task() : Promise.resolve(refused()))
+  const stillAsked = (): boolean => document() === asked
+  return () => (stillAsked() ? task(stillAsked) : Promise.resolve(refused()))
+}
+
+/** A save that reopens what it wrote: under the hold, for the document still asked for. */
+export async function saveUnderHold<T>(
+  hold: SaveHold,
+  stillAsked: () => boolean,
+  refused: () => T,
+  failed: () => T,
+  save: () => Promise<T>,
+): Promise<T> {
+  const release = await hold.hold()
+  if (!release) return failed()
+  try {
+    return stillAsked() ? await save() : refused()
+  } finally {
+    release()
+  }
+}
+
+/** A save on close succeeded when it wrote this document and left nothing unsaved. */
+export function closeSaveSucceeded(
+  outcome: { ok: boolean },
+  sameDocument: boolean,
+  pendingEdits: number,
+): boolean {
+  return outcome.ok && sameDocument && pendingEdits === 0
 }

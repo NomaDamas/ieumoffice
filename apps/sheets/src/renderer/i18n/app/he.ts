@@ -529,6 +529,7 @@ export const he = {
   appTypedWhileSaving: 'תאים שהוקלדו בזמן השמירה עדיין לא נשמרו.',
   appChangeWhileSavingLost: 'שינוי שבוצע בזמן השמירה לא נשמר. נא לבצע אותו שוב.',
   appSaveOtherWorkbook: 'השמירה הזו הייתה לחוברת עבודה שכבר אינה פתוחה, ולכן בוטלה.',
+  appPictureSheetGone: 'הגיליון שעליו שוחררה התמונה כבר לא קיים.',
   appSaveFailed: 'לא ניתן לשמור את חוברת העבודה.',
   appCfRuleUnsaveable: 'לא ניתן לשמור כלל עיצוב מותנה זה בקובץ xlsx — השתמשו בסוג כלל אחר.',
   appSaveErrMultiSelectList:

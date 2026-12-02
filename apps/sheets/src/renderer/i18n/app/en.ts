@@ -557,6 +557,7 @@ export const en = {
   appTypedWhileSaving: 'Cells typed during the save are not saved yet.',
   appChangeWhileSavingLost: 'A change made during the save was not kept. Please make it again.',
   appSaveOtherWorkbook: 'This save was for a workbook that is no longer open, so it was cancelled.',
+  appPictureSheetGone: 'The sheet the picture was dropped on no longer exists.',
   appSaveFailed: 'Unable to save the workbook.',
   appCfRuleUnsaveable:
     'This conditional formatting rule cannot be saved to xlsx — switch to another rule type.',

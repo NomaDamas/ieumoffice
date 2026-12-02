@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createEditJournal } from '../src/renderer/edit-journal'
+import { t } from '../src/renderer/i18n/locale'
 import { createSaveHold } from '../src/renderer/save-hold'
 import { handleInsertPictureFile, type VisualActionContext } from '../src/renderer/visual-actions'
 
@@ -29,27 +30,44 @@ afterEach(() => {
 
 function setup() {
   const state = { editJournal: createEditJournal(), file: { visuals: [] } }
-  const worksheet = { getSheetId: () => 'sheet-1' }
+  const sheets: Record<string, { getSheetId: () => string }> = {
+    'sheet-1': { getSheetId: () => 'sheet-1' },
+    'sheet-2': { getSheetId: () => 'sheet-2' },
+  }
+  const view = { active: 'sheet-1', row: 0 }
   const workbook = {
     getId: () => 'file-a',
-    getActiveSheet: () => worksheet,
-    getActiveRange: () => ({ getRow: () => 0, getColumn: () => 0 }),
+    getActiveSheet: () => sheets[view.active],
+    getSheetBySheetId: (id: string) => sheets[id] ?? null,
+    getActiveRange: () => ({ getRow: () => view.row, getColumn: () => 0 }),
   }
-  const runtime = { univerAPI: { getActiveWorkbook: () => workbook } }
+  const services = {
+    pushUndoRedo: () => {},
+    registerCommand: () => ({ dispose() {} }),
+    getRenderById: () => null,
+  }
+  const runtime = {
+    univerAPI: { getActiveWorkbook: () => workbook },
+    univer: { __getInjector: () => ({ get: () => services }) },
+  }
   const hold = createSaveHold({
     commitOpenCell: async () => true,
     document: () => state,
     replacedMessage: () => 'another workbook',
   })
   const refused: string[] = []
+  const messages: string[] = []
   const ctx = {
     univerRef: { current: runtime },
     lazyWorkbookRef: { current: state },
-    setMessage: () => {},
+    setMessage: (message: string) => messages.push(message),
     setPendingEdits: () => {},
     refreshLazyVisuals: () => {},
     visualDisposablesRef: { current: [] },
     visualInstallTimerRef: { current: null },
+    chartEditRef: { current: () => {} },
+    chartVectorRef: { current: async () => ({}) },
+    shapeEditRef: { current: () => {} },
     runEdit: (edit: () => Promise<void>) => {
       if (hold.held()) {
         refused.push('refused')
@@ -59,8 +77,10 @@ function setup() {
     },
   } as unknown as VisualActionContext
   const file = new File([new Uint8Array([137, 80, 78, 71])], 'dot.png', { type: 'image/png' })
-  return { state, hold, ctx, file, refused }
+  return { state, hold, ctx, file, refused, messages, sheets, view }
 }
+
+const decoded = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 20))
 
 describe('a picture dropped around a save', () => {
   it('a save started during the drop waits until the picture is in', async () => {
@@ -76,7 +96,7 @@ describe('a picture dropped around a save', () => {
     const { state, hold, ctx, file, refused } = setup()
     const release = (await hold.hold())!
     handleInsertPictureFile(ctx, file)
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await decoded()
     expect(refused).toEqual(['refused'])
     expect(state.editJournal.visualAdds).toHaveLength(0)
     release()
@@ -87,8 +107,31 @@ describe('a picture dropped around a save', () => {
     handleInsertPictureFile(ctx, file)
     const other = { ...state, editJournal: createEditJournal() }
     ctx.lazyWorkbookRef.current = other as never
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await decoded()
     expect(state.editJournal.visualAdds).toHaveLength(0)
     expect(other.editJournal.visualAdds).toHaveLength(0)
+  })
+
+  it('lands on the sheet and cell it was dropped on, whatever is active when it is read', async () => {
+    const { state, ctx, file, view } = setup()
+    view.row = 4
+    handleInsertPictureFile(ctx, file)
+    view.active = 'sheet-2'
+    view.row = 9
+    await decoded()
+    expect(state.editJournal.visualAdds).toHaveLength(1)
+    expect(state.editJournal.visualAdds[0]).toMatchObject({
+      sheetId: 'sheet-1',
+      anchor: { fromRow: 4, fromColumn: 0 },
+    })
+  })
+
+  it('is refused with a notice when its sheet was deleted while it was read', async () => {
+    const { state, ctx, file, sheets, messages } = setup()
+    handleInsertPictureFile(ctx, file)
+    delete sheets['sheet-1']
+    await decoded()
+    expect(state.editJournal.visualAdds).toHaveLength(0)
+    expect(messages.at(-1)).toBe(t('appPictureSheetGone'))
   })
 })

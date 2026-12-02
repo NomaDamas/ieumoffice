@@ -1,57 +1,88 @@
 /**
- * The cell being typed in when a save's reopen replaces the workbook goes into
- * the journal that is carried over, also when committing it fails.
+ * The cell being typed in when a save's reopen replaces the workbook: committed
+ * into the journal that is carried, or — when that fails — opened again on the
+ * reopened workbook with its text, so its commit converts it as typing does.
  */
 import { describe, expect, it, vi } from 'vitest'
 
-import { createEditJournal } from '../src/renderer/edit-journal'
-import { commitOrKeepOpenCell, type OpenCellEditor } from '../src/renderer/open-cell'
+import {
+  commitOrTakeOpenCell,
+  reopenCell,
+  type CellEditorHost,
+  type OpenCell,
+} from '../src/renderer/open-cell'
 
-function editor(commit: () => Promise<boolean>, text: string | null) {
-  const discard = vi.fn(async () => {})
-  const fake: OpenCellEditor = {
-    commit,
-    read: () => (text === null ? null : { sheetId: 'sheet-1', row: 1, column: 0, text }),
-    discard,
-  }
-  return { fake, discard }
-}
+const cell = (text: string): OpenCell => ({ sheetId: 'sheet-1', row: 1, column: 0, text })
 
-describe('commitOrKeepOpenCell', () => {
+describe('commitOrTakeOpenCell', () => {
   it('leaves a committed cell to the commit', async () => {
-    const journal = createEditJournal()
-    const { fake, discard } = editor(async () => true, 'typed')
-    expect(await commitOrKeepOpenCell(fake, journal)).toBe(true)
-    expect(journal.cells.size).toBe(0)
-    expect(discard).not.toHaveBeenCalled()
+    expect(await commitOrTakeOpenCell({ commit: async () => true, read: () => cell('12%') })).toBe(
+      null,
+    )
   })
 
   it.each([
     ['is refused', async (): Promise<boolean> => false],
     ['throws', async (): Promise<boolean> => Promise.reject(new Error('no'))],
-  ])('keeps the typed text when committing %s', async (_how, commit) => {
-    const journal = createEditJournal()
-    const { fake, discard } = editor(commit, 'typed')
-    expect(await commitOrKeepOpenCell(fake, journal)).toBe(true)
-    expect(journal.cells.get('sheet-1')?.get('1:0')?.value).toBe('typed')
-    expect(discard).toHaveBeenCalled()
+  ])('takes the cell as the editor holds it after the commit %s', async (_how, commit) => {
+    let text = '12'
+    const kept = await commitOrTakeOpenCell({
+      commit: async () => {
+        // typed while the commit ran
+        text = '12%'
+        return commit()
+      },
+      read: () => cell(text),
+    })
+    expect(kept).toEqual(cell('12%'))
   })
 
-  it.each([
-    ['42', 42, undefined],
-    ['=A1*2', undefined, '=A1*2'],
-    ['', null, undefined],
-  ])('writes %j as Excel would read it', async (text, value, formula) => {
-    const journal = createEditJournal()
-    await commitOrKeepOpenCell(editor(async () => false, text).fake, journal)
-    const entry = journal.cells.get('sheet-1')?.get('1:0')
-    if (formula) expect(entry?.formula).toBe(formula)
-    else expect(entry?.value).toBe(value)
+  it('falls back to the text before the commit when the failure closed the editor', async () => {
+    let open = true
+    const kept = await commitOrTakeOpenCell({
+      commit: async () => {
+        open = false
+        return false
+      },
+      read: () => (open ? cell("'00123") : null),
+    })
+    expect(kept).toEqual(cell("'00123"))
+  })
+})
+
+describe('reopenCell', () => {
+  function host(sheet: boolean, starts = true) {
+    const calls: string[] = []
+    const fake: CellEditorHost = {
+      workbook: () => ({
+        getSheetBySheetId: (id) =>
+          sheet ? { getRange: (row, column) => `${id}!${row}:${column}` } : null,
+        setActiveSheet: () => calls.push('sheet'),
+        setActiveRange: (range) => calls.push(`range ${String(range)}`),
+        startEditing: () => {
+          calls.push('edit')
+          return starts
+        },
+      }),
+      replaceText: vi.fn((text: string) => {
+        calls.push(`text ${text}`)
+        return true
+      }),
+    }
+    return { fake, calls }
+  }
+
+  it('opens the editor on the same cell with the text as it was, unconverted', () => {
+    const { fake, calls } = host(true)
+    for (const text of ['12%', '00123', "'00123", '2026-12-02']) {
+      calls.length = 0
+      expect(reopenCell(fake, cell(text))).toBe(true)
+      expect(calls).toEqual(['sheet', 'range sheet-1!1:0', 'edit', `text ${text}`])
+    }
   })
 
-  it('says so when nothing could be read', async () => {
-    const journal = createEditJournal()
-    expect(await commitOrKeepOpenCell(editor(async () => false, null).fake, journal)).toBe(false)
-    expect(journal.cells.size).toBe(0)
+  it('says so when the sheet is gone or the editor does not open', () => {
+    expect(reopenCell(host(false).fake, cell('x'))).toBe(false)
+    expect(reopenCell(host(true, false).fake, cell('x'))).toBe(false)
   })
 })

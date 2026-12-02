@@ -518,6 +518,7 @@ export const zh = {
   appTypedWhileSaving: '保存期间输入的单元格尚未保存。',
   appChangeWhileSavingLost: '保存期间的一项更改未能保留，请重新操作。',
   appSaveOtherWorkbook: '这次保存属于已不再打开的工作簿，已取消。',
+  appPictureSheetGone: '放入图片的工作表已不存在。',
   appSaveFailed: '无法保存工作簿。',
   appCfRuleUnsaveable: '这种条件格式规则无法保存到 xlsx——请换用其他规则类型。',
   appSaveErrMultiSelectList: '多选列表验证无法保存到 xlsx——请先删除该规则再保存。',

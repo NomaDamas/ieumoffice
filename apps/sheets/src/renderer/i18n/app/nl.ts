@@ -611,6 +611,7 @@ export const nl = {
   appChangeWhileSavingLost:
     'Een wijziging tijdens het opslaan is niet behouden. Voer deze opnieuw uit.',
   appSaveOtherWorkbook: 'Deze opslag was voor een werkmap die niet meer open is en is geannuleerd.',
+  appPictureSheetGone: 'Het blad waarop de afbeelding is neergezet, bestaat niet meer.',
   appSaveFailed: 'Kan de werkmap niet opslaan.',
   appCfRuleUnsaveable:
     'Deze regel voor voorwaardelijke opmaak kan niet in xlsx worden opgeslagen — gebruik een ander regeltype.',

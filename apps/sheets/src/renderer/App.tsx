@@ -93,8 +93,20 @@ import {
   type AiRunReceipt,
 } from './ai/ai-run-receipt'
 import { installSaveEditGate, READING_COMMANDS } from './save-edit-gate'
-import { createSaveHold, editsWaitForSave, forDocument } from './save-hold'
-import { commitOrKeepOpenCell, readOpenCell } from './open-cell'
+import {
+  closeSaveSucceeded,
+  createSaveHold,
+  editsWaitForSave,
+  forDocument,
+  saveUnderHold,
+} from './save-hold'
+import {
+  cellEditorHost,
+  commitOrTakeOpenCell,
+  readOpenCell,
+  reopenCell,
+  type OpenCell,
+} from './open-cell'
 import { createSaveGate, shouldRunSaveTick } from './save-scheduler'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -1157,20 +1169,16 @@ export function App({
     if (refuseWhileSaving()) return Promise.resolve()
     return saveHold.run(edit)
   }
-  /** Commits the open cell into `journal`, or writes its text there when committing fails. */
-  function commitOpenCellInto(journal: EditJournal | undefined): Promise<boolean> {
-    return commitOrKeepOpenCell(
-      {
-        commit: commitActiveEditor,
-        read: () => readOpenCell(univerRef.current),
-        discard: async () => {
-          const workbook = univerRef.current?.univerAPI.getActiveWorkbook() as
-            ActiveCellEditor | null | undefined
-          await workbook?.endEditingAsync(false)
-        },
-      },
-      journal,
-    )
+  /** A cell whose commit failed during a save's reopen: opened again on the reopened workbook. */
+  const reopenedCellRef = useRef<OpenCell | null>(null)
+  /** Commits the open cell; false when that failed (the cell is kept in reopenedCellRef). */
+  async function commitOrKeepOpenCell(): Promise<boolean> {
+    const kept = await commitOrTakeOpenCell({
+      commit: commitActiveEditor,
+      read: () => readOpenCell(univerRef.current),
+    })
+    if (kept) reopenedCellRef.current = kept
+    return kept === null
   }
   const refreshSelectionFormatRef = useRef<() => void>(() => {})
   const chartEditRef = useRef<(chartPath: string, edit: ChartEditData) => void>(() => {})
@@ -5157,12 +5165,11 @@ export function App({
     },
   ): Promise<boolean> {
     // A save's reopen: the saved file is open in the main process and the old
-    // session gone, so the swap goes on; the open cell is carried either way.
-    const editing = opts?.continueChat ? lazyWorkbookRef.current?.editJournal : undefined
-    if (!(await commitOpenCellInto(editing))) {
-      if (!opts?.continueChat) return false
-      showToast(t('appChangeWhileSavingLost'), 'error')
-    }
+    // session gone, so the swap goes on; a cell that did not commit is opened
+    // again once the reopened workbook shows (open-cell.ts).
+    reopenedCellRef.current = null
+    if (opts?.continueChat) await commitOrKeepOpenCell()
+    else if (!(await commitActiveEditor())) return false
     // the bundled faces this workbook names, before its first skeleton measures
     // (the Normal font's digit width sizes every column); bounded like boot fonts
     await Promise.all([
@@ -5175,9 +5182,7 @@ export function App({
     if (opts?.continueChat) {
       chatContinuesRef.current = true
       // a cell opened while the fonts loaded: its text must be in the journal that is carried
-      if (!(await commitOpenCellInto(lazyWorkbookRef.current?.editJournal))) {
-        showToast(t('appChangeWhileSavingLost'), 'error')
-      }
+      await commitOrKeepOpenCell()
     } else {
       documentRef.current = {}
       // another workbook: the marks named this one's cells (a save's reopen keeps them)
@@ -5490,13 +5495,23 @@ export function App({
           restore && restoredSheet
             ? { row: restore.viewRow, column: restore.viewColumn }
             : undefined,
-        ).then(
-          () => opts?.onInitialRangeLoaded?.(),
-          (error: unknown) => {
-            setMessage(error instanceof Error ? error.message : t('appLoadRangeFailed'))
-            opts?.onInitialRangeLoaded?.()
-          },
         )
+          .then(
+            () => opts?.onInitialRangeLoaded?.(),
+            (error: unknown) => {
+              setMessage(error instanceof Error ? error.message : t('appLoadRangeFailed'))
+              opts?.onInitialRangeLoaded?.()
+            },
+          )
+          .then(() => {
+            // with the cell's own format installed, so its commit converts as typing does
+            const kept = reopenedCellRef.current
+            reopenedCellRef.current = null
+            if (!kept || lazyWorkbookRef.current !== state) return
+            if (!reopenCell(cellEditorHost(runtime), kept)) {
+              showToast(t('appChangeWhileSavingLost'), 'error')
+            }
+          })
         if (state.formulaMode) {
           void startFullLoad(runtime, lazyWorkbookRef, setMessage)
         } else {
@@ -5584,6 +5599,11 @@ export function App({
     // written beside a real save would outlive it as a phantom Restore prompt.
     const gate = saveGateRef.current
     if (mode === 'recovery' && gate.busy) return { ok: false }
+    const otherWorkbook = (): SaveOutcome => {
+      const error = t('appSaveOtherWorkbook')
+      if (mode !== 'recovery' && mode !== 'template' && mode !== 'ods') setMessage(error)
+      return { ok: false, error }
+    }
     // A Save As that ends on the ODS format exports after the gate has let
     // the save go (see saveThenExportOds).
     return saveThenExportOds(
@@ -5592,24 +5612,21 @@ export function App({
           // a save queued behind another must still be this document's
           forDocument(
             () => documentRef.current,
-            (): SaveOutcome => {
-              const error = t('appSaveOtherWorkbook')
-              if (mode !== 'recovery' && mode !== 'template' && mode !== 'ods') setMessage(error)
-              return { ok: false, error }
-            },
-            async (): Promise<SaveOutcome> => {
+            otherWorkbook,
+            async (stillAsked): Promise<SaveOutcome> => {
               if (mode !== 'save' && mode !== 'save-as') {
                 if (!(await commitActiveEditor())) return { ok: false }
+                if (!stillAsked()) return otherWorkbook()
                 return handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
               }
               // These reopen the file they wrote (see save-hold.ts)
-              const release = await saveHold.hold()
-              if (!release) return { ok: false }
-              try {
-                return await handleSaveImpl(saveContext(), mode, quiet, explicitTarget)
-              } finally {
-                release()
-              }
+              return saveUnderHold(
+                saveHold,
+                stillAsked,
+                otherWorkbook,
+                () => ({ ok: false }),
+                () => handleSaveImpl(saveContext(), mode, quiet, explicitTarget),
+              )
             },
           ),
         ),
@@ -5626,12 +5643,17 @@ export function App({
       window.desktopApi?.reportCloseSaveResult?.(true)
       return
     }
-    await handleSave('save')
-    // handleSave swallows errors into the status bar; a drained journal
-    // (fresh state after openLazyWorkbook) is the success signal.
+    const document = documentRef.current
+    const outcome = await handleSave('save')
+    // the save wrote this document and left nothing unsaved (cells typed
+    // while it was written stay pending)
     const after = lazyWorkbookRef.current
     window.desktopApi?.reportCloseSaveResult?.(
-      after === null || journalSize(after.editJournal) === 0,
+      closeSaveSucceeded(
+        outcome,
+        documentRef.current === document,
+        after ? journalSize(after.editJournal) : 0,
+      ),
     )
   }
   function sortColumnOptions(): { label: string; colIndex: number }[] {

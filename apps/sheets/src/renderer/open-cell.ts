@@ -1,13 +1,16 @@
 /**
  * The cell being typed in when a save's reopen replaces the workbook. The
- * editor is committed into the journal that is carried over; when that fails,
- * its text is written into the journal as typed, so it is carried all the same
- * instead of going with the old workbook.
+ * editor is committed into the journal that is carried over. When that fails,
+ * nothing is guessed from its text: the cell and text are taken as the editor
+ * holds them at that moment and the editor is opened on the same cell of the
+ * reopened workbook with that text, so the person's own Enter commits it the
+ * usual way (number formats, text-formatted cells, a leading apostrophe, an
+ * undo entry) — or Esc drops it, as before the save.
  */
 import { DOCS_NORMAL_EDITOR_UNIT_ID_KEY, IUniverInstanceService } from '@univerjs/core'
+import { IEditorService } from '@univerjs/docs-ui'
 import { IEditorBridgeService } from '@univerjs/sheets-ui'
 
-import { recordSetRangeValues, type EditJournal } from './edit-journal'
 import type { UniverRuntime } from './univer-state'
 
 export interface OpenCell {
@@ -21,26 +24,17 @@ export interface OpenCellEditor {
   commit(): Promise<boolean>
   /** The open editor's cell and text; null when no editor is open or it cannot be read. */
   read(): OpenCell | null
-  /** Closes the editor without writing its text. */
-  discard(): Promise<void>
 }
 
-/** True when nothing typed is left behind in the editor. */
-export async function commitOrKeepOpenCell(
-  editor: OpenCellEditor,
-  journal: EditJournal | undefined,
-): Promise<boolean> {
-  const open = editor.read()
-  if (await editor.commit().catch(() => false)) return true
-  if (!open || !journal) return false
-  const text = open.text
-  const number = text.trim() === '' ? NaN : Number(text)
-  const cell = text.startsWith('=')
-    ? { f: text }
-    : { v: text === '' ? null : Number.isFinite(number) ? number : text }
-  recordSetRangeValues(journal, open.sheetId, { [open.row]: { [open.column]: cell } })
-  await editor.discard().catch(() => undefined)
-  return true
+/**
+ * Commits the open cell. Null when that worked or no editor was open; else the
+ * cell to open again, read after the failed commit (before it, if the failure
+ * closed the editor).
+ */
+export async function commitOrTakeOpenCell(editor: OpenCellEditor): Promise<OpenCell | null> {
+  const before = editor.read()
+  if (await editor.commit().catch(() => false)) return null
+  return editor.read() ?? before
 }
 
 export function readOpenCell(runtime: UniverRuntime | null): OpenCell | null {
@@ -62,5 +56,47 @@ export function readOpenCell(runtime: UniverRuntime | null): OpenCell | null {
     }
   } catch {
     return null
+  }
+}
+
+/** The slice of the facade reopenCell drives (Insert Function's cancel does the same). */
+export interface CellEditorHost {
+  workbook(): {
+    getSheetBySheetId(sheetId: string): { getRange(row: number, column: number): unknown } | null
+    setActiveSheet(sheet: never): unknown
+    setActiveRange(range: never): unknown
+    startEditing(): boolean
+  } | null
+  replaceText(text: string): boolean
+}
+
+/** Opens the editor on the cell again with its text; false when that could not be done. */
+export function reopenCell(host: CellEditorHost, cell: OpenCell): boolean {
+  try {
+    const workbook = host.workbook()
+    const sheet = workbook?.getSheetBySheetId(cell.sheetId)
+    if (!workbook || !sheet) return false
+    workbook.setActiveSheet(sheet as never)
+    workbook.setActiveRange(sheet.getRange(cell.row, cell.column) as never)
+    if (!workbook.startEditing()) return false
+    return host.replaceText(cell.text)
+  } catch {
+    return false
+  }
+}
+
+export function cellEditorHost(runtime: UniverRuntime): CellEditorHost {
+  return {
+    workbook: () =>
+      runtime.univerAPI.getActiveWorkbook() as unknown as ReturnType<CellEditorHost['workbook']>,
+    replaceText: (text) => {
+      const editor = runtime.univer
+        .__getInjector()
+        .get(IEditorService)
+        .getEditor(DOCS_NORMAL_EDITOR_UNIT_ID_KEY)
+      if (!editor) return false
+      editor.replaceText(text, true)
+      return true
+    },
   }
 }

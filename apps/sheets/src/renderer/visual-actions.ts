@@ -713,13 +713,22 @@ export function handleInsertPictureFile(
   }
   const mediaType = pictureMediaType(file.type)
   const state = ctx.lazyWorkbookRef.current
+  // the sheet and cell the picture was dropped on, whatever is active once it is read
+  const workbook = ctx.univerRef.current?.univerAPI.getActiveWorkbook()
+  const sheetId = workbook?.getActiveSheet()?.getSheetId()
+  const range = workbook?.getActiveRange()
+  if (!sheetId || (!anchor && !range)) {
+    ctx.setMessage(t('appSelectCellFirst'))
+    return
+  }
+  const target = { sheetId, ...(anchor ?? { row: range!.getRow(), column: range!.getColumn() }) }
   const insert = async (): Promise<void> => {
     const dataUrl = await readAsDataUrl(file)
     if (!dataUrl) return
     const size = await measureImage(dataUrl)
     // the workbook the picture was dropped on
     if (ctx.lazyWorkbookRef.current !== state) return
-    insertPictureVisual(ctx, dataUrl, mediaType, file.name, size.width, size.height, anchor)
+    insertPictureVisual(ctx, dataUrl, mediaType, file.name, size.width, size.height, null, target)
   }
   void (ctx.runEdit ? ctx.runEdit(insert) : insert())
 }
@@ -834,22 +843,33 @@ function insertPictureVisual(
   naturalWidth: number,
   naturalHeight: number,
   anchor: PictureAnchor | null = null,
+  /** where a picture read in the background was dropped, rather than the active cell now */
+  target?: { readonly sheetId: string; readonly row: number; readonly column: number },
 ): void {
   const runtime = ctx.univerRef.current
   const state = ctx.lazyWorkbookRef.current
   if (!runtime || !state) return
   const workbook = runtime.univerAPI.getActiveWorkbook()
+  if (target) {
+    if (
+      !workbook?.getSheetBySheetId(target.sheetId) ||
+      isSheetRemoved(state.editJournal, target.sheetId)
+    ) {
+      ctx.setMessage(t('appPictureSheetGone'))
+      return
+    }
+  }
   const worksheet = workbook?.getActiveSheet()
   const range = workbook?.getActiveRange()
-  if (!workbook || !worksheet || !range) {
+  if (!target && (!workbook || !worksheet || !range)) {
     ctx.setMessage(t('appSelectCellFirst'))
     return
   }
-  const sheetId = worksheet.getSheetId()
+  const sheetId = target?.sheetId ?? worksheet!.getSheetId()
   if (isSheetRemoved(state.editJournal, sheetId)) return
   const { columns, rows } = fitPictureFrame(naturalWidth, naturalHeight)
-  const row = anchor?.row ?? range.getRow()
-  const column = anchor?.column ?? range.getColumn()
+  const row = target?.row ?? anchor?.row ?? range!.getRow()
+  const column = target?.column ?? anchor?.column ?? range!.getColumn()
   const visual: WorkbookVisualObject = {
     id: `added-image-${Date.now().toString(36)}-${state.editJournal.visualAdds.length + 1}`,
     sheetId,

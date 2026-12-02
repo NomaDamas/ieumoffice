@@ -601,6 +601,7 @@ export const pl = {
     'Zmiana wprowadzona podczas zapisywania nie została zachowana. Wprowadź ją ponownie.',
   appSaveOtherWorkbook:
     'Ten zapis dotyczył skoroszytu, który nie jest już otwarty, więc został anulowany.',
+  appPictureSheetGone: 'Arkusz, na który upuszczono obraz, już nie istnieje.',
   appSaveFailed: 'Nie można zapisać skoroszytu.',
   appCfRuleUnsaveable:
     'Tej reguły formatowania warunkowego nie można zapisać w xlsx — użyj innego typu reguły.',

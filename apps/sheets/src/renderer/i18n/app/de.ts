@@ -626,6 +626,7 @@ export const de = {
     'Eine Änderung während des Speicherns wurde nicht übernommen. Bitte nehmen Sie sie erneut vor.',
   appSaveOtherWorkbook:
     'Dieses Speichern galt einer Arbeitsmappe, die nicht mehr geöffnet ist, und wurde abgebrochen.',
+  appPictureSheetGone: 'Das Blatt, auf das das Bild gezogen wurde, existiert nicht mehr.',
   appSaveFailed: 'Die Arbeitsmappe kann nicht gespeichert werden.',
   appCfRuleUnsaveable:
     'Diese Regel für bedingte Formatierung kann nicht in xlsx gespeichert werden — verwenden Sie einen anderen Regeltyp.',

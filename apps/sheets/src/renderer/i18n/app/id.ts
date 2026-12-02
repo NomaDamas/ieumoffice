@@ -578,6 +578,7 @@ export const id = {
     'Perubahan yang dibuat saat menyimpan tidak dipertahankan. Silakan lakukan lagi.',
   appSaveOtherWorkbook:
     'Penyimpanan ini untuk buku kerja yang tidak lagi terbuka, jadi dibatalkan.',
+  appPictureSheetGone: 'Lembar tempat gambar dijatuhkan sudah tidak ada.',
   appSaveFailed: 'Tidak dapat menyimpan buku kerja.',
   appCfRuleUnsaveable:
     'Aturan pemformatan bersyarat ini tidak dapat disimpan ke xlsx — gunakan jenis aturan lain.',

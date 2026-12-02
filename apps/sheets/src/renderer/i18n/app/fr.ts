@@ -638,6 +638,7 @@ export const fr = {
     'Une modification faite pendant l’enregistrement n’a pas été conservée. Veuillez la refaire.',
   appSaveOtherWorkbook:
     'Cet enregistrement concernait un classeur qui n’est plus ouvert ; il a été annulé.',
+  appPictureSheetGone: 'La feuille sur laquelle l’image a été déposée n’existe plus.',
   appSaveFailed: "Impossible d'enregistrer le classeur.",
   appCfRuleUnsaveable:
     'Cette règle de mise en forme conditionnelle ne peut pas être enregistrée en xlsx — utilisez un autre type de règle.',

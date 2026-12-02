@@ -581,6 +581,7 @@ export const tr = {
     'Kaydetme sırasında yapılan bir değişiklik korunamadı. Lütfen yeniden yapın.',
   appSaveOtherWorkbook:
     'Bu kaydetme artık açık olmayan bir çalışma kitabına aitti, bu yüzden iptal edildi.',
+  appPictureSheetGone: 'Resmin bırakıldığı sayfa artık yok.',
   appSaveFailed: 'Çalışma kitabı kaydedilemedi.',
   appCfRuleUnsaveable:
     'Bu koşullu biçimlendirme kuralı xlsx biçimine kaydedilemiyor — başka bir kural türüne geçin.',

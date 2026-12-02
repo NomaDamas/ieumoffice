@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest'
 import type { AgentSkill } from '@genoffice/agent-core'
 
 import { createSaveGate } from '../src/renderer/save-scheduler'
-import { createSaveHold, editsWaitForSave, forDocument } from '../src/renderer/save-hold'
+import {
+  closeSaveSucceeded,
+  createSaveHold,
+  editsWaitForSave,
+  forDocument,
+  saveUnderHold,
+} from '../src/renderer/save-hold'
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
@@ -56,17 +62,32 @@ describe('createSaveHold', () => {
     const first = hold.run(batch('first'))
     const second = hold.run(batch('second'))
     release()
-    // an edit that comes after the save, before the queue is through, keeps its place too
-    const third = hold.run(batch('third'))
-    await Promise.all([first, second, third])
-    expect(log).toEqual([
-      'first begins',
-      'first ends',
-      'second begins',
-      'second ends',
-      'third begins',
-      'third ends',
+    await Promise.all([first, second])
+    expect(log).toEqual(['first begins', 'first ends', 'second begins', 'second ends'])
+  })
+
+  it('an edit that waited can run nested edits without waiting for itself', async () => {
+    const { hold } = setup()
+    const release = (await hold.hold())!
+    const log: string[] = []
+    // like propose_operations (waits) -> autoApplySafePlan -> runUiOps
+    const outer = hold.run(async () => {
+      log.push('outer')
+      await hold.run(async () => {
+        log.push('inner')
+        await hold.run(() => log.push('innermost'))
+      })
+    })
+    // and another edit waiting behind it
+    const behind = hold.run(() => log.push('behind'))
+    release()
+    await Promise.race([
+      Promise.all([outer, behind]),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('deadlock')), 2000)),
     ])
+    expect(log).toEqual(['outer', 'inner', 'innermost', 'behind'])
+    // and the next save is not stuck behind them
+    ;(await hold.hold())!()
   })
 
   it('a save waits for the edits under way, nested ones included', async () => {
@@ -187,5 +208,62 @@ describe('forDocument', () => {
     expect(await first).toBe('first saved')
     expect(await second).toBe('refused')
     expect(wrote).toEqual([])
+  })
+})
+
+describe('saveUnderHold', () => {
+  it('a save checks its document again once it holds the edits', async () => {
+    const { doc, hold } = setup()
+    let finishEdit = (): void => {}
+    void hold.run(
+      () =>
+        new Promise<void>((resolve) => {
+          finishEdit = resolve
+        }),
+    )
+    const asked = doc.current
+    const wrote: string[] = []
+    const saving = saveUnderHold(
+      hold,
+      () => doc.current === asked,
+      () => 'refused',
+      () => 'failed',
+      async () => {
+        wrote.push('saved')
+        return 'saved'
+      },
+    )
+    await settle()
+    // another workbook opens while the save waits for the edit
+    doc.current = {}
+    finishEdit()
+    expect(await saving).toBe('refused')
+    expect(wrote).toEqual([])
+    expect(hold.held()).toBe(false)
+  })
+
+  it('lets the edits go when the save throws', async () => {
+    const { hold } = setup()
+    await expect(
+      saveUnderHold(
+        hold,
+        () => true,
+        () => 'refused',
+        () => 'failed',
+        async () => {
+          throw new Error('disk')
+        },
+      ),
+    ).rejects.toThrow('disk')
+    expect(hold.held()).toBe(false)
+  })
+})
+
+describe('closeSaveSucceeded', () => {
+  it('only when the save wrote this document and left nothing unsaved', () => {
+    expect(closeSaveSucceeded({ ok: true }, true, 0)).toBe(true)
+    expect(closeSaveSucceeded({ ok: false }, true, 0)).toBe(false)
+    expect(closeSaveSucceeded({ ok: true }, false, 0)).toBe(false)
+    expect(closeSaveSucceeded({ ok: true }, true, 2)).toBe(false)
   })
 })
