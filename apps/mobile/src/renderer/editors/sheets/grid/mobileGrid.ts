@@ -3,7 +3,10 @@ import { DeviceInputEventType } from '@univerjs/engine-render'
 import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
 import { disposeFormulaStreamHold } from '../../../../../../sheets/src/renderer/formula-stream-hold'
 import { setModuleLang } from '../../../../../../sheets/src/renderer/i18n/locale'
-import { applyUniverLocale } from '../../../../../../sheets/src/renderer/univer-locales'
+import {
+  applyUniverLocale,
+  univerLocaleFor,
+} from '../../../../../../sheets/src/renderer/univer-locales'
 import type {
   LazyWorkbookState,
   UniverRuntime,
@@ -20,6 +23,8 @@ import { pcUniverSync } from './pcGridModules'
 import { installEditJournal } from '../journal/editJournal'
 import { installEditReveal } from './editReveal'
 import { installGestureLayer } from './gestureLayer'
+import { installProtectionGuard, type ProtectionGuard } from './protectionGuard'
+import { installValidationStop } from './validationStop'
 import { installViewModeGuard } from './viewModeGuard'
 import { holdKeyboardDuringLoad, installKeyboardOnlyWhileEditing } from './keyboardHold'
 import type { HeaderAxis } from './headerMenu'
@@ -69,6 +74,11 @@ export interface MobileGridOptions {
   readonly onEditHeld?: () => void
   /** An edit gate refused a command (the desktop's status-bar text). */
   readonly onNotice?: (message: string) => void
+  /**
+   * A save waits for a data-validation rule's answer: `message` says so, `stop` ends the save unsaved.
+   * Returns what takes it off the screen.
+   */
+  readonly onRuleWait?: (message: string, stop: () => void) => () => void
   /** A long press on a row or column header in edit mode (the line menu). */
   readonly onHeaderLongPress?: (axis: HeaderAxis, index: number, wasSelected: boolean) => void
 }
@@ -84,6 +94,10 @@ export interface MobileGrid {
   readonly lazyWorkbookRef: { current: LazyWorkbookState | null }
   /** Holds the edits while a save runs. */
   readonly edits: EditHold
+  /** What a protected sheet refuses. */
+  readonly protection: Pick<ProtectionGuard, 'refusal'>
+  /** The last refusal's notice since this was asked. */
+  takeNotice(): string | null
   load(file: WorkbookFile): Promise<void>
   setViewMode(view: boolean): void
   /** Re-measure after the element moved or the viewport changed size. */
@@ -121,9 +135,14 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   void applyUniverLocale(runtime, options.lang)
   const disposeStreaming = installViewportStreaming(runtime, lazyWorkbookRef, options.onMessage)
   const disposePinch = installPinchZoom(element, runtime)
+  let lastNotice: string | null = null
+  const notice = (message: string) => {
+    lastNotice = message
+    options.onNotice?.(message)
+  }
   const disposeJournal = installEditJournal(runtime, lazyWorkbookRef, {
     ...(options.onEdited ? { onRecorded: options.onEdited } : {}),
-    ...(options.onNotice ? { onMessage: options.onNotice } : {}),
+    onMessage: (message) => notice(message),
     onStatus: options.onMessage,
   })
 
@@ -131,11 +150,61 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   const api = runtime.univerAPI
   const composition = createCompositionTracker()
   const openCell = univerCellEditing(runtime)
-  const edits = createEditHold(() => commitOpenCell(openCell, composition))
+  const validation = installValidationStop(runtime, {
+    notify: notice,
+    // languages Univer ships no texts for read English there
+    fallback: () =>
+      options.lang === 'en' || univerLocaleFor(options.lang)
+        ? null
+        : translateMobile(options.lang, 'sheetsValidationRefused'),
+    keepTyped: (place, take) => openCell.keepTyped(place, take, composition),
+  })
+  // While a rule's answer is out the workbook takes no edit, as while a save runs: nothing can come
+  // between the value and its taking back. The ways on are the answer and Stop.
+  const busy = () => edits.held() || validation.waiting()
+  const refuseBusy = () => {
+    if (validation.waiting()) notice(translateMobile(options.lang, 'sheetsValidationPendingEdit'))
+    else options.onEditHeld?.()
+  }
+  const edits = createEditHold(
+    async () => {
+      let stop = () => {}
+      const stopped = new Promise<void>((resolve) => {
+        stop = () => {
+          // the answers still out are only told when they come; the edits go on
+          validation.abandon()
+          resolve()
+        }
+      })
+      // shown only when the answer is not there at once
+      let hide = () => {}
+      const shown = setTimeout(() => {
+        if (!validation.waiting()) return
+        const message = translateMobile(options.lang, 'sheetsValidationChecking')
+        hide = options.onRuleWait?.(message, stop) ?? hide
+      })
+      try {
+        return (
+          (await commitOpenCell(openCell, composition, stopped)) &&
+          (await validation.settled(stopped))
+        )
+      } finally {
+        clearTimeout(shown)
+        hide()
+      }
+    },
+    () => validation.settled(),
+  )
   const viewGuard = installViewModeGuard(runtime, {
     initialView: viewMode,
-    held: edits.held,
-    ...(options.onEditHeld ? { onHeld: options.onEditHeld } : {}),
+    held: busy,
+    onHeld: refuseBusy,
+  })
+  // the open editor keeps its text: Enter does not close it over a write that would be refused
+  const beforeEditEnd = api.addEvent(api.Event.BeforeSheetEditEnd, (params) => {
+    if (!validation.waiting()) return
+    params.cancel = true
+    refuseBusy()
   })
   const gestures = installGestureLayer(element, runtime, {
     isViewMode: () => viewMode,
@@ -143,6 +212,11 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       options.onHeaderLongPress?.(axis, index, wasSelected),
   })
   const disposeReveal = installEditReveal(runtime, element)
+  const protection = installProtectionGuard(runtime, {
+    getState: () => lazyWorkbookRef.current,
+    isViewMode: () => viewMode,
+    notify: notice,
+  })
   const beforeEdit = api.addEvent(api.Event.BeforeSheetEditStart, (params) => {
     // Univer reads two quick presses as a double click even when the first
     // was a swipe; only a judged double tap opens the editor (spec 2.8-1).
@@ -150,9 +224,9 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       params.cancel = true
       return
     }
-    if (edits.held()) {
+    if (busy()) {
       params.cancel = true
-      options.onEditHeld?.()
+      refuseBusy()
       return
     }
     if (!viewMode) return
@@ -178,6 +252,12 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
     runtime,
     lazyWorkbookRef,
     edits,
+    protection,
+    takeNotice() {
+      const taken = lastNotice
+      lastNotice = null
+      return taken
+    },
     async load(file) {
       quietFocus?.end()
       const quiet = holdKeyboardDuringLoad(element, () => cellEditing)
@@ -207,6 +287,10 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       composition.dispose()
       keyboard.dispose()
       beforeEdit.dispose()
+      beforeEditEnd.dispose()
+      protection.dispose()
+      validation.dispose()
+      openCell.dispose()
       viewGuard.dispose()
       gestures.dispose()
       disposeReveal()

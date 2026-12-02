@@ -7,11 +7,14 @@
  * the editor open; only when it was taken, and is still what the editor holds, is the editor closed.
  */
 import {
+  DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY,
   DOCS_NORMAL_EDITOR_UNIT_ID_KEY,
   ICommandService,
   IUniverInstanceService,
+  Tools,
 } from '@univerjs/core'
-import type { DocumentDataModel } from '@univerjs/core'
+import type { DocumentDataModel, IDocumentBody } from '@univerjs/core'
+import { ReplaceSnapshotCommand } from '@univerjs/docs-ui'
 import { IRenderManagerService } from '@univerjs/engine-render'
 import {
   SetRangeValuesCommand,
@@ -32,8 +35,18 @@ export interface CellEditing {
    * Writes the text, with the editor open, and tells what it holds then (`editing`): Univer puts the
    * written cell back into it, not always as it was typed. Null: it was refused.
    */
-  submit(): Promise<string | null>
+  submit(stop?: Promise<unknown>): Promise<string | null>
   close(): Promise<unknown>
+}
+
+/** The cell editor, where a refused value is taken back from under it (validationStop.ts). */
+export interface UniverCellEditing extends CellEditing {
+  keepTyped(
+    place: CellPlace,
+    take: () => void,
+    composition: Pick<CompositionTracker, 'composing' | 'afterComposition'>,
+  ): Promise<void>
+  dispose(): void
 }
 
 /** More may be typed, or another cell opened, while one is written. */
@@ -43,6 +56,8 @@ const MAX_WRITES = 3
 export async function commitOpenCell(
   cell: CellEditing,
   composition: Pick<CompositionTracker, 'composing' | 'afterComposition'>,
+  /** Ends a wait for a rule's answer: nothing is committed, the editor stays. */
+  stop?: Promise<unknown>,
 ): Promise<boolean> {
   for (let i = 0; i < MAX_WRITES; i += 1) {
     if (!cell.open()) return true
@@ -51,7 +66,7 @@ export async function commitOpenCell(
     if (!ended) return false
     if (!cell.open()) return true
     try {
-      const written = await cell.submit()
+      const written = await cell.submit(stop)
       if (written === null) return false
       // closing drops what was not written
       if (composition.composing || cell.editing() !== written) continue
@@ -121,7 +136,7 @@ export async function writeTaken(
   }
 }
 
-export function univerCellEditing(runtime: UniverRuntime): CellEditing {
+export function univerCellEditing(runtime: UniverRuntime): UniverCellEditing {
   const workbook = () => runtime.univerAPI.getActiveWorkbook()
   const state = () => runtime.univer.__getInjector().get(IEditorBridgeService).getEditCellState()
   const document = () =>
@@ -137,10 +152,43 @@ export function univerCellEditing(runtime: UniverRuntime): CellEditing {
     const { unitId, sheetId, row, column } = cell
     return JSON.stringify([unitId, sheetId, row, column, body, drawingsOrder])
   }
+  /** Which opening of the editor this is. */
+  let opening = 0
+  const opened = runtime.univerAPI.addEvent(runtime.univerAPI.Event.SheetEditStarted, () => {
+    opening += 1
+  })
+  /** What `submit` hands over, until its answer: the typed text, and the editor right after the write. */
+  let submitted: { opening: number; typed: IDocumentBody | undefined; held: string } | null = null
+  const at = (place: CellPlace) => {
+    const cell = state()
+    return (
+      isOpen() &&
+      cell?.unitId === place.unitId &&
+      cell.sheetId === place.sheetId &&
+      cell.row === place.row &&
+      cell.column === place.column
+    )
+  }
+  const putText = (body: IDocumentBody) => {
+    const injector = runtime.univer.__getInjector()
+    const end = Math.max(0, body.dataStream.length - 2)
+    for (const unitId of [DOCS_NORMAL_EDITOR_UNIT_ID_KEY, DOCS_FORMULA_BAR_EDITOR_UNIT_ID_KEY]) {
+      const snapshot = injector
+        .get(IUniverInstanceService)
+        .getUnit<DocumentDataModel>(unitId)
+        ?.getSnapshot()
+      if (!snapshot || JSON.stringify(snapshot.body) === JSON.stringify(body)) continue
+      injector.get(ICommandService).syncExecuteCommand(ReplaceSnapshotCommand.id, {
+        unitId,
+        snapshot: { ...snapshot, body },
+        textRanges: [{ startOffset: end, endOffset: end, collapsed: true }],
+      })
+    }
+  }
   return {
     open: isOpen,
     editing,
-    async submit() {
+    async submit(stop) {
       const injector = runtime.univer.__getInjector()
       const before = state()
       if (!before) return null
@@ -165,15 +213,45 @@ export function univerCellEditing(runtime: UniverRuntime): CellEditing {
       const picture = cell.documentLayoutObject.documentModel?.getSnapshot().drawingsOrder
       const empty = text.getSnapshot().body?.dataStream.length === 2
       if (empty && picture && picture.length > 0) return editing()
+      const typedBody = Tools.deepClone(text.getSnapshot().body)
+      const session = opening
       let held = ''
-      const taken = await writeTaken(runtime, { unitId, sheetId, row, column }, () => {
-        const writing = controller.submitCellData(text)
+      const writing = writeTaken(runtime, { unitId, sheetId, row, column }, () => {
+        const submitting = controller.submitCellData(text)
         // the cell is written by now; what comes after is typed
         held = editing()
-        return writing
+        submitted = { opening: session, typed: typedBody, held }
+        return submitting
+      }).finally(() => {
+        submitted = null
       })
+      const taken = await (stop ? Promise.race([writing, stop.then(() => false)]) : writing)
       return taken ? held : null
     },
+    async keepTyped(place, take, composition) {
+      // Univer puts the cell as it is into its open editor, which a composition does not survive
+      if (at(place) && composition.composing) {
+        await new Promise<void>((resolve) => composition.afterComposition(() => resolve()))
+      }
+      if (!at(place)) {
+        take()
+        return
+      }
+      // The typed text is gone from the editor, and the next save would go on without it: it is put back, to
+      // be corrected. What was typed since then goes first; a newly opened editor that was left alone
+      // follows the cell.
+      const now = Tools.deepClone(document()?.getSnapshot().body)
+      const same = submitted?.opening === opening && submitted.held === editing()
+      const dirty = runtime.univer.__getInjector().get(IEditorBridgeService).getEditorDirty()
+      const text = same
+        ? submitted?.typed
+        : submitted?.opening === opening || dirty
+          ? now
+          : undefined
+      take()
+      if (text && at(place)) putText(text)
+    },
+    dispose: () => opened.dispose(),
     close: async () => workbook()?.endEditingAsync(false),
   }
 }
