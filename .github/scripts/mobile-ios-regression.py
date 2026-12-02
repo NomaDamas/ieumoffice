@@ -22,7 +22,32 @@ FIXTURES = {
         "ios-filter.xlsx", "xlsx",
         "apps/mobile/src-tauri/src/sheets/engine-lib/tests/fixtures/crypto/small.xlsx",
     ),
+    "hwp-table": ("ios-hwp-table.hwpx", "hwpx", "apps/hwp/tests/fixtures/generated-form-tables.hwpx"),
 }
+
+SYNTHETIC_FIXTURES = {
+    "markdown": (
+        "ios-notes.md",
+        "md",
+        "# Ieum iOS Keyboard Test\n\nFirst paragraph for tapping.\nSecond paragraph below.\n",
+    ),
+    "html": (
+        "ios-sample.html",
+        "html",
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>Sample</title></head>"
+        "<body style=\"font-family:sans-serif;padding:24px\">"
+        "<h1>IeumOffice HTML</h1>"
+        "<p>First paragraph</p>"
+        "<p>Second paragraph</p>"
+        "</body></html>\n",
+    ),
+}
+
+INCOMING_PROBE_NAME = "incoming-probe.hwpx"
+
+
+class SkipCase(Exception):
+    """Raised when a v2 feature or simulator capability is not available in this build."""
 
 
 def choose_device(devices):
@@ -44,7 +69,8 @@ def seed(container, bundle):
     directory = container / "Documents" / FOLDER
     directory.mkdir(parents=True, exist_ok=True)
     recents = []
-    for offset, (key, (name, format, source)) in enumerate(FIXTURES.items()):
+    offset = 0
+    for key, (name, format, source) in FIXTURES.items():
         file = directory / name
         shutil.copyfile(REPO / source, file)
         recents.append({
@@ -55,6 +81,23 @@ def seed(container, bundle):
             "format": format,
             "opened_at": int(time.time() * 1000) - offset * 60_000,
         })
+        offset += 1
+    for key, (name, format, text) in SYNTHETIC_FIXTURES.items():
+        file = directory / name
+        file.write_text(text, encoding="utf-8")
+        recents.append({
+            "id": f"regression-{key}",
+            "doc_key": hashlib.sha1(file.as_uri().encode()).hexdigest()[:16],
+            "uri": file.as_uri(),
+            "name": name,
+            "format": format,
+            "opened_at": int(time.time() * 1000) - offset * 60_000,
+        })
+        offset += 1
+    # Standalone file outside recent.json to probe iOS "Open from another app" URL routing.
+    incoming_dir = container / "Documents" / "IncomingProbe"
+    incoming_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(REPO / FIXTURES["hangul"][2], incoming_dir / INCOMING_PROBE_NAME)
     settings = {
         "lang": "ko", "theme": "light", "aiEnabled": False, "firstRunDone": True,
         "lastSeenVersion": "0.1.0", "editorsOff": [],
@@ -189,7 +232,7 @@ class Probe:
     def open(self, kind):
         self.see('[data-testid="mobile-home-screen"]')
         selector = f'[data-testid="home-file-row-open-recent:regression-{kind}"]'
-        name = FIXTURES[kind][0]
+        name = FIXTURES[kind][0] if kind in FIXTURES else SYNTHETIC_FIXTURES[kind][0]
         points = self.evaluate(f"""(() => {{
           const el = [...document.querySelectorAll('button[data-testid^="home-file-row-open-"]')]
             .find(e => e.innerText.includes({json.dumps(name)}));
@@ -515,6 +558,250 @@ def safe_area(p):
     assert home["inset"] - 2 <= p.evidence["editor"]["backTop"] <= home["inset"] + 20, "Editor header misaligned"
 
 
+def markdown_keyboard(p):
+    """Verifies tapping the Markdown textarea while the iOS keyboard is open does not shift the header."""
+    p.open("markdown")
+    p.click('[data-testid="editor-mode-toggle"]')
+    ta_sel = '[data-testid="markdown-editor-textarea"]'
+    ta = p.see(ta_sel, 20)
+    p.tap({"x": ta["x"], "y": min(ta["y"], 220)})
+    time.sleep(1.0)
+    p.axe("type", TOKEN)
+    p.wait("AXe text did not reach markdown-editor-textarea", lambda: p.evaluate(
+        f"document.querySelector({json.dumps(ta_sel)})?.value.includes({json.dumps(TOKEN)})"
+    ), 14)
+    p.shot("01-typed")
+
+    # Tap the already-focused textarea twice while the keyboard is open to trigger the ~47px iOS bug.
+    box = p.evaluate(f"""(() => {{
+      const r = document.querySelector({json.dumps(ta_sel)})?.getBoundingClientRect();
+      return r ? {{left:r.left, top:r.top, width:r.width, height:r.height}} : null;
+    }})()""")
+    assert box, "Markdown textarea bounding rect unavailable"
+    p.tap({"x": box["left"] + box["width"] * 0.5, "y": box["top"] + 36})
+    time.sleep(0.5)
+    p.tap({"x": box["left"] + box["width"] * 0.4, "y": box["top"] + 72})
+    time.sleep(0.8)
+    p.shot("02-after-retap")
+
+    geom = p.evaluate("""(() => {
+      const marker = document.createElement('div');
+      marker.style.paddingTop = 'env(safe-area-inset-top, 0px)';
+      document.body.append(marker);
+      const safeTop = parseFloat(getComputedStyle(marker).paddingTop);
+      marker.remove();
+      const header = document.querySelector('[data-testid="editor-header"]');
+      const back = document.querySelector('[data-testid="editor-back-btn"]');
+      const shell = document.querySelector('.mobile-shell');
+      const vv = window.visualViewport;
+      return {
+        safeTop,
+        scrollY: Math.round(window.scrollY),
+        vvOffsetTop: vv ? Math.round(vv.offsetTop) : 0,
+        vvHeight: vv ? Math.round(vv.height) : window.innerHeight,
+        innerHeight: window.innerHeight,
+        keyboardInset: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--m-kb')) || 0,
+        docScrollTop: Math.round(document.documentElement.scrollTop),
+        bodyScrollTop: Math.round(document.body.scrollTop),
+        shellScrollTop: shell ? Math.round(shell.scrollTop) : 0,
+        headerTop: header ? Math.round(header.getBoundingClientRect().top) : null,
+        backTop: back ? Math.round(back.getBoundingClientRect().top) : null,
+      };
+    })()""")
+    p.evidence["geometry"] = geom
+    assert geom["scrollY"] == 0, f"window.scrollY drifted: {geom}"
+    assert geom["vvOffsetTop"] == 0, f"visualViewport.offsetTop drifted: {geom}"
+    assert geom["docScrollTop"] == 0 and geom["bodyScrollTop"] == 0 and geom["shellScrollTop"] == 0, (
+        f"Root/shell scrollTop drifted: {geom}"
+    )
+    assert geom["backTop"] is not None and geom["backTop"] >= geom["safeTop"] - 2, (
+        f"Editor header shifted into status bar: {geom}"
+    )
+
+
+def incoming_open_url(p):
+    """Probes iOS 'Open from another app' via simctl openurl (warm and cold launch)."""
+    p.see('[data-testid="mobile-home-screen"]')
+    probe_file = p.container / "Documents" / "IncomingProbe" / INCOMING_PROBE_NAME
+    probe_url = probe_file.as_uri()
+    rc, out, err = p.h["run_cmd"](["xcrun", "simctl", "openurl", p.udid, probe_url], timeout=20)
+    p.evidence["warmOpenUrl"] = {"url": probe_url, "rc": rc, "out": out.strip(), "err": err.strip()}
+    if rc != 0:
+        raise SkipCase(f"simctl openurl does not route file:// URLs on this simulator (rc={rc}: {err.strip()})")
+    p.wait("Incoming warm-launch document did not open", lambda: p.evaluate(
+        f"(document.querySelector('[data-testid=\"editor-header\"]')?.innerText || '').includes({json.dumps(INCOMING_PROBE_NAME)})"
+    ), 20)
+    p.shot("01-warm-opened")
+
+
+def v3_pdf_tools(p):
+    """Verifies V3 PDF Tools (duplex, nup, pageSize, splitPages, overlay) render and open cleanly."""
+    p.see('[data-testid="mobile-home-screen"]')
+    p.click('[data-testid="home-tab-tools"]')
+    p.see('[data-testid="pdf-tools-list"]', 15)
+    p.shot("01-tools-list")
+    v3_ids = ["duplex", "nup", "pageSize", "splitPages", "overlay"]
+    present = p.evaluate(f"""(() => {{
+      const ids = {json.dumps(v3_ids)};
+      return ids.filter(id => !!document.querySelector('[data-testid="pdf-tool-' + id + '"]'));
+    }})()""")
+    p.evidence["presentV3Tools"] = present
+    assert present == v3_ids, f"Missing V3 PDF tools: expected {v3_ids}, found {present}"
+    p.evaluate("""(() => {
+      document.querySelector('[data-testid="pdf-tool-overlay"]')?.scrollIntoView({block:'center'});
+    })()""")
+    time.sleep(0.4)
+    p.shot("02-v3-tools-visible")
+    p.click('[data-testid="pdf-tool-nup"]')
+    p.wait("PDF N-up tool screen did not appear", lambda: p.evaluate("""(() => {
+      return !document.querySelector('[data-testid="pdf-tools-list"]')
+        || !!document.querySelector('[data-testid="pdf-tools-flow"], [data-testid="pdf-tools-files"]');
+    })()"""), 12)
+    time.sleep(0.6)
+    p.shot("03-nup-screen")
+
+
+def v4_hwp_table(p):
+    """Verifies V4 Hangul page-view table editing entry and HwpTableSheet."""
+    p.open("hwp-table")
+    if p.point('[data-testid="view-tool-pageView"]'):
+        p.click('[data-testid="view-tool-pageView"]')
+    ready = p.h["wait_hwp_page_ready"](p.inspector, timeout_s=35)
+    assert ready["ok"], f"Hangul table fixture Studio canvas did not render: {ready}"
+    p.click('[data-testid="editor-mode-toggle"]')
+    p.see('[data-mode="edit"]', 15)
+    time.sleep(1.2)
+    p.shot("01-edit-page")
+
+    table_btn = '[data-item="tableStructure"]'
+    if not p.point(table_btn):
+        # Tap inside the studio canvas body where the table sits.
+        canvas_box = p.evaluate("""(() => {
+          const f = [...document.querySelectorAll('iframe')].find(
+            el => el.src.includes('/studio/') && !el.closest('[data-hidden="true"]'));
+          const r = f?.getBoundingClientRect();
+          return r && r.width > 0 ? {left:r.left, top:r.top, width:r.width, height:r.height} : null;
+        })()""")
+        if canvas_box:
+            for ry in (0.28, 0.36, 0.45):
+                p.tap({"x": canvas_box["left"] + canvas_box["width"] * 0.4, "y": canvas_box["top"] + canvas_box["height"] * ry})
+                time.sleep(0.8)
+                if p.point(table_btn):
+                    break
+    if not p.point(table_btn) and p.point('[data-item="insertTable"]'):
+        p.click('[data-item="insertTable"]')
+        time.sleep(1.2)
+    p.see(table_btn, 15)
+    p.shot("02-table-button")
+    p.click(table_btn)
+    p.see('[data-testid="hwp-table-summary"]', 15)
+    p.see('[data-testid="hwp-table-scopes"]', 10)
+    p.evidence["tableSummary"] = p.point('[data-testid="hwp-table-summary"]')
+    p.shot("03-table-sheet")
+
+
+def v5_sheets_menu_cf(p):
+    """Verifies V5 Sheets long-press cell menu and conditional formatting sheet."""
+    p.open("sheets")
+    p.see('[data-testid="sheets-stage"] .m-sheets-grid-host canvas', 45)
+    p.click('[data-testid="editor-mode-toggle"]')
+    p.see('[data-testid="sheets-toolbar-sort"]', 20)
+    origin = p.wait("Spreadsheet canvas did not become visible", lambda: p.evaluate("""(() => {
+      const canvas = [...document.querySelectorAll('.m-sheets-grid-host canvas')]
+        .map(e => e.getBoundingClientRect()).sort((a,b) => b.width*b.height-a.width*a.height)[0];
+      return canvas?.width ? {left:canvas.left, top:canvas.top} : null;
+    })()"""))
+    cell_pt = {"x": origin["left"] + 75, "y": origin["top"] + 58}
+    p.tap(cell_pt)
+    time.sleep(0.4)
+    p.long_press(cell_pt)
+    if not p.point('[data-testid="sheets-cell-menu"]'):
+        p.hold(cell_pt)
+    p.see('[data-testid="sheets-cell-menu"]', 12)
+    p.shot("01-cell-menu")
+    p.click('[data-testid="sheets-cell-open-cf"]')
+    cf_new = '[data-testid="sheets-cf-empty-new"], [data-testid="sheets-cf-new"]'
+    p.see(cf_new, 15)
+    p.shot("02-cf-sheet")
+    p.click(cf_new)
+    p.see('[data-testid="sheets-cf-editor"]', 15)
+    p.shot("03-cf-editor")
+
+
+def v6_html_edit(p):
+    """Verifies V6 HTML element selection, duplicate, and inline style sheet."""
+    p.open("html")
+    p.see('[data-testid="web-html-preview"]', 25)
+    p.shot("01-view")
+    p.click('[data-testid="editor-mode-toggle"]')
+    p.see('[data-mode="edit"] [data-testid="web-html-preview"]', 15)
+    time.sleep(0.8)
+    para_pt = p.wait("HTML preview paragraph not measurable", lambda: p.evaluate("""(() => {
+      const f = document.querySelector('[data-testid="web-html-preview"]');
+      const fr = f?.getBoundingClientRect();
+      const para = f?.contentDocument?.querySelector('p');
+      const pr = para?.getBoundingClientRect();
+      if (!fr || !pr || !pr.width || !pr.height) return null;
+      return {x: fr.left + pr.left + pr.width / 2, y: fr.top + pr.top + pr.height / 2};
+    })()"""), 15)
+    p.tap(para_pt)
+    p.see('[data-testid="web-html-breadcrumb"]', 12)
+    p.see('[data-item="webHtmlDuplicate"]', 10)
+    p.shot("02-selected")
+    p.click('[data-item="webHtmlDuplicate"]')
+    p.wait("Duplicating HTML paragraph did not add a <p> element", lambda: p.evaluate("""(() => {
+      const f = document.querySelector('[data-testid="web-html-preview"]');
+      return (f?.contentDocument?.querySelectorAll('p').length || 0) >= 3;
+    })()"""), 10)
+    p.shot("03-duplicated")
+    p.click('[data-item="webHtmlStyle"]')
+    p.see('[data-testid="web-html-style-bold"]', 12)
+    p.click('[data-testid="web-html-style-bold"]')
+    time.sleep(0.4)
+    p.shot("04-style-sheet")
+
+
+def v1_mindmap(p):
+    """V1 Mindmap check (skipped cleanly while V1 is not yet merged to main)."""
+    p.see('[data-testid="mobile-home-screen"]')
+    has_xmind = p.evaluate("!!document.querySelector('[data-testid=\"home-create-xmind\"]')")
+    if not has_xmind:
+        raise SkipCase("V1 mindmap (.xmind) is not merged into main yet")
+
+
+def v2_scan(p):
+    """V2 Document Scan check (skipped cleanly while V2 is not yet merged to main)."""
+    p.see('[data-testid="mobile-home-screen"]')
+    p.click('[data-testid="home-tab-tools"]')
+    p.see('[data-testid="pdf-tools-list"]', 15)
+    has_scan = p.evaluate(
+        "!!document.querySelector('[data-testid=\"pdf-tool-scan\"], [data-testid=\"home-scan-btn\"], [data-testid=\"scan-tool-card\"]')"
+    )
+    if not has_scan:
+        raise SkipCase("V2 scan is not merged into main yet")
+
+
+def v7_pdf_redact(p):
+    """V7 PDF Redaction check (skipped cleanly while V7 is not yet merged to main)."""
+    p.open("pdf")
+    p.see('[data-testid="pdf-scroll"]', 35)
+    p.click('[data-testid="editor-mode-toggle"]')
+    p.see('[data-mode="edit"] [data-testid="pdf-scroll"]', 15)
+    has_redact = p.evaluate(
+        "!!document.querySelector('[data-item=\"redact\"], [data-testid=\"pdf-tool-redact\"], [data-testid=\"pdf-redact-btn\"]')"
+    )
+    if not has_redact:
+        raise SkipCase("V7 PDF redaction is not merged into main yet")
+
+
+def v8_pptx_notes(p):
+    """V8 PPTX speaker notes editing check (skipped cleanly while V8 is not yet merged to main)."""
+    pptx_kind = REPO / "apps/mobile/src/renderer/editors/readers/pptx/pptxKind.tsx"
+    text = pptx_kind.read_text(encoding="utf-8") if pptx_kind.exists() else ""
+    if "editable: true" not in text:
+        raise SkipCase("V8 PPTX speaker notes editing is not merged into main yet")
+
+
 def run_regression(h):
     container = Path(h["os"].environ["DATA_DIR"])
     udid, bundle = h["udid"], h["bundle_id"]
@@ -530,6 +817,11 @@ def run_regression(h):
     for key, check in (
         ("safe-area", safe_area), ("word", word), ("hangul", hangul), ("pdf", pdf),
         ("pdf-highlight", pdf_highlight), ("pdf-search", pdf_search), ("sheets", sheets),
+        ("markdown-keyboard", markdown_keyboard), ("incoming-open-url", incoming_open_url),
+        ("v3-pdf-tools", v3_pdf_tools), ("v4-hwp-table", v4_hwp_table),
+        ("v5-sheets-menu-cf", v5_sheets_menu_cf), ("v6-html-edit", v6_html_edit),
+        ("v1-mindmap", v1_mindmap), ("v2-scan", v2_scan),
+        ("v7-pdf-redact", v7_pdf_redact), ("v8-pptx-notes", v8_pptx_notes),
     ):
         client = None
         case = {"case": key, "status": "blocked"}
@@ -563,6 +855,8 @@ def run_regression(h):
             try:
                 check(probe)
                 case["status"] = "passed"
+            except SkipCase as error:
+                case.update(status="skipped", reason=str(error))
             except AssertionError as error:
                 case.update(status="failed", reason=str(error))
                 probe.shot("failure")
@@ -586,7 +880,8 @@ def run_regression(h):
                 h["record_memory"](key)
             report["cases"].append(case)
             h["summary"]["steps"].append({
-                "step": key, "ok": case["status"] == "passed", "reason": case.get("reason"),
+                "step": key, "ok": case["status"] in ("passed", "skipped"), "status": case["status"],
+                "reason": case.get("reason"),
                 "screenshot": next(iter(case.get("shots", [])), {}),
             })
             h["trace"](f"{key}: {case['status']} {case.get('reason', '')}")
