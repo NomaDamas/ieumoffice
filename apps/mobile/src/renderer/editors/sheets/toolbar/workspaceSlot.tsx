@@ -29,7 +29,7 @@ import './toolbar.css'
 const ToolbarSheets = lazy(() => import('./ToolbarSheets'))
 
 const GROUP_BUTTONS: readonly {
-  readonly panel: Exclude<ToolbarPanel, 'find'>
+  readonly panel: Exclude<ToolbarPanel, 'find' | 'conditionalFormat'>
   readonly label: MobileStringKey
   readonly Icon: typeof IconCellFormat
 }[] = [
@@ -49,6 +49,14 @@ export const useToolbarWorkspaceItems: SheetsWorkspaceSlot = ({ host, grid, mode
   useEffect(() => {
     if (!editing) setPanel((open) => (open === 'find' ? open : null))
   }, [editing])
+
+  // Expose panel opener to the grid's CellMenuSheet ("Cell format" and "Conditional formatting").
+  useEffect(() => {
+    grid.openPanel = setPanel
+    return () => {
+      if (grid.openPanel === setPanel) grid.openPanel = null
+    }
+  }, [grid])
 
   const quickActions = useMemo((): EditorQuickActionItem[] => {
     // The formula bar takes the keyboard's bar while a cell is typed in (XLS-T8).

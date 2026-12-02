@@ -16,6 +16,7 @@ import {
 } from '../../../../../../sheets/src/shared/desktop-api'
 import { callSheetsEngine, type SheetsEngineClient } from './engine'
 import type { MobileWorkbookSessions } from './sessions'
+import { clearSessionX14CfRules, recordFileX14CfRules } from '../journal/x14Cf'
 
 /** The read side of the desktop API the PC grid modules call (univer-sync, lazy find, outline). */
 export type MobileDesktopReadApi = Pick<
@@ -64,7 +65,11 @@ export function createMobileReadApi(
       const request = workbookRangeRequestSchema.parse(input)
       sessions.get(request.sessionId)
       const result = await callSheetsEngine(client, 'read_range', request)
-      return workbookRangeResultSchema.parse(result)
+      const parsed = workbookRangeResultSchema.parse(result)
+      if (parsed.indexingComplete) {
+        recordFileX14CfRules(request.sessionId, request.sheetId, parsed.conditionalRules)
+      }
+      return parsed
     },
 
     async readWorkbookFormulas(input) {
@@ -142,6 +147,7 @@ export function createMobileReadApi(
 
     async closeWorkbook(sessionId) {
       const validated = z.string().uuid().parse(sessionId)
+      clearSessionX14CfRules(validated)
       const session = sessions.delete(validated)
       if (!session) return
       await callSheetsEngine(client, 'close', { sessionId: validated }).catch(() => undefined)

@@ -162,3 +162,76 @@
   min-width: var(--m-hit);
   min-height: var(--m-hit);
 }
+
+/* Cell long-press / right-click menu sheet (V5). */
+.m-sheets-cell-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-2);
+}
+
+.m-sheets-cell-tiles {
+  padding: 0 var(--m-space-3) var(--m-space-2);
+}
+
+.m-sheets-cell-tiles .ds-action-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--m-space-2);
+}
+
+.m-sheets-cell-tiles .ds-action-tile {
+  min-height: calc(var(--m-hit) + var(--m-space-2));
+}
+
+.m-sheets-cell-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-sheets-cell-divider {
+  margin: var(--m-space-1) var(--m-space-3);
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.m-sheets-cell-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-space-2);
+  padding: 0 var(--m-space-3) var(--m-space-1);
+}
+
+.m-sheets-cell-subtitle {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--m-text-body-s);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+[dir='rtl'] .m-sheets-cell-chevron {
+  transform: scaleX(-1);
+}
+
+.m-sheets-cell-full-load {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-4);
+  padding: 0 var(--m-space-4) var(--m-space-4);
+}
+
+.m-sheets-cell-full-load-body {
+  margin: 0;
+  font-size: var(--m-text-body-s);
+  line-height: var(--m-line-body);
+  color: var(--text-secondary);
+}
+
+.m-sheets-cell-full-load-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--m-space-2);
+}

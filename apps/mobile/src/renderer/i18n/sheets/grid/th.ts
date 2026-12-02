@@ -42,4 +42,9 @@ export const th = {
   sheetsValidationStopWaiting: 'หยุด',
   sheetsValidationPendingEdit:
     'ยังตรวจสอบข้อมูลของเซลล์อยู่ แก้ไขอีกครั้งเมื่อตรวจเสร็จ หรือเลือกบันทึกแล้วแตะหยุด',
+  sheetsCellMenuCut: 'ตัด',
+  sheetsCellMenuCopy: 'คัดลอก',
+  sheetsCellMenuInsertDelete: 'แทรกและลบ',
+  sheetsCellMenuFormat: 'รูปแบบเซลล์',
+  sheetsCellMenuFilterNoMatch: 'ไม่สามารถกรองตามเซลล์ที่เลือกได้',
 } as const satisfies Record<keyof typeof zh, string>

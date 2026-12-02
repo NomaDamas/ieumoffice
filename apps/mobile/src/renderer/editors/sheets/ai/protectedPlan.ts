@@ -43,6 +43,8 @@ export const OP_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   set_filter: ['sheet.command.set-filter-range'],
   clear_filter: ['sheet.command.remove-sheet-filter'],
   set_filter_criteria: ['sheet.command.set-filter-criteria'],
+  add_conditional_format: ['sheet.command.add-conditional-rule'],
+  clear_conditional_formats: ['sheet.command.clear-range-conditional-rule'],
 }
 
 /** Operations judged by the plan's own lists of cells and formats. */

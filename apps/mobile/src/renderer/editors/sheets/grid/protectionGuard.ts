@@ -28,6 +28,11 @@ import type {
 /** Univer's id of a command → the id the desktop's guard lists for it. */
 export const COMMAND_ALIASES: ReadonlyMap<string, string> = new Map([
   [CutCommand.id, 'sheet.command.cut'],
+  ['sheet.command.move-conditional-rule', 'sheet.command.set-conditional-rule'],
+  ['sheet.command.insert-range-move-right', 'sheet.command.insert-range-move-right-confirm'],
+  ['sheet.command.insert-range-move-down', 'sheet.command.insert-range-move-down-confirm'],
+  ['sheet.command.delete-range-move-left', 'sheet.command.delete-range-move-left-confirm'],
+  ['sheet.command.delete-range-move-up', 'sheet.command.delete-range-move-up-confirm'],
   ...[
     SetNumfmtCommand.id,
     SetCurrencyCommand.id,
