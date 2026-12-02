@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
+import com.google.mlkit.common.MlKit
 import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -33,8 +34,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Isolated Google ML Kit runtime. Loaded and initialized only when the user actually runs
- * Document Scan or on-device OCR.
+ * Isolated Google ML Kit runtime. MlKitInitProvider is stripped from the Android manifest so ML Kit
+ * is never initialized at app startup; this object initializes ML Kit lazily via
+ * [MlKit.initialize] only when the user actually runs Document Scan or on-device OCR.
  */
 internal object MlKitScanRuntime {
     private const val THUMB_MAX_PX = 320
@@ -42,7 +44,26 @@ internal object MlKitScanRuntime {
     private val launchCounter = AtomicInteger(0)
 
     @Volatile
+    private var mlKitInitialized = false
+
+    @Volatile
     private var koreanRecognizer: TextRecognizer? = null
+
+    private fun ensureMlKitInitialized(context: Context) {
+        if (mlKitInitialized) return
+        synchronized(this) {
+            if (mlKitInitialized) return
+            try {
+                MlKit.initialize(context.applicationContext)
+            } catch (err: IllegalStateException) {
+                // Treat an already-initialized MlKitContext as a safe no-op.
+                if (err.message?.contains("already initialized", ignoreCase = true) != true) {
+                    throw err
+                }
+            }
+            mlKitInitialized = true
+        }
+    }
 
     private fun getKoreanRecognizer(): TextRecognizer {
         val existing = koreanRecognizer
@@ -67,6 +88,13 @@ internal object MlKitScanRuntime {
         val componentActivity = activity as? ComponentActivity
         if (componentActivity == null) {
             invoke.reject("INTERNAL_ERROR: host activity is not a ComponentActivity")
+            return
+        }
+
+        try {
+            ensureMlKitInitialized(activity.applicationContext)
+        } catch (err: Exception) {
+            invoke.reject(classifyMlKitError(err, "failed to initialize ML Kit"))
             return
         }
 
@@ -155,6 +183,7 @@ internal object MlKitScanRuntime {
                     invoke.reject("IO_ERROR: scan image file not found")
                     return@execute
                 }
+                ensureMlKitInitialized(context.applicationContext)
                 val inputImage = InputImage.fromFilePath(context, Uri.fromFile(file))
                 val rot = inputImage.rotationDegrees
                 val displayW = if (rot == 90 || rot == 270) inputImage.height else inputImage.width
