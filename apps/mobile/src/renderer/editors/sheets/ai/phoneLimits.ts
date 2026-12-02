@@ -7,9 +7,10 @@
  * reading, image search, image generation and attachments never exist here.
  * Inside the workbook skill the phone drops `create_document` (no new files
  * or tabs) and refuses the `propose_operations` operations a phone cannot do
- * or keeps view-only in 1판: inserting images, and editing charts, shapes,
- * sparklines, pivot tables and conditional formats (spec 3), and
- * duplicating a sheet (the phone journal blocks copy-sheet).
+ * or keeps view-only: inserting images, and editing charts, shapes,
+ * sparklines and pivot tables (spec 3), and duplicating a sheet (the phone
+ * journal blocks copy-sheet). Conditional formatting operations are enabled
+ * in V5 (Q2).
  */
 
 /** Workbook tools the phone leaves out of the list the model sees. */
@@ -26,8 +27,6 @@ export const PHONE_UNAVAILABLE_OPS: ReadonlySet<string> = new Set([
   'add_sparkline',
   'add_pivot',
   'refresh_pivot',
-  'add_conditional_format',
-  'clear_conditional_formats',
   'duplicate_sheet',
 ])
 
