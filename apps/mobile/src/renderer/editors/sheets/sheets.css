@@ -21,13 +21,6 @@
   height: 100%;
 }
 
-.m-sheets-loading {
-  margin: auto;
-  padding: var(--m-space-10) var(--m-space-4);
-  color: var(--text-secondary);
-  font-size: var(--m-text-body-s);
-}
-
 .m-sheets-kbbar {
   position: fixed;
   left: 0;
@@ -58,25 +51,13 @@
   display: none;
 }
 
-.m-sheets-kbbar-key,
-.m-sheets-kbbar-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--m-hit);
-  min-height: var(--m-hit);
+/* the keys stand closer together than a full edit bar's */
+.m-sheets-kbbar .ds-edit-bar-btn {
   padding: 0 var(--m-space-2);
-  border: 0;
-  border-radius: var(--m-radius-control);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--m-text-body);
-  flex-shrink: 0;
-  cursor: pointer;
 }
 
-.m-sheets-kbbar-key[aria-pressed='true'] {
-  background: var(--bg-hover-subtle);
+.m-sheets-kbbar-keys .ds-edit-bar-btn {
+  font-size: var(--m-text-body);
 }
 
 .m-sheets-kbbar-fixed {
@@ -86,11 +67,10 @@
   flex-shrink: 0;
 }
 
-.m-sheets-kbbar-action {
-  font-size: var(--m-text-body-s);
+.m-sheets-kbbar-fixed .ds-edit-bar-btn {
   font-weight: 600;
 }
 
-.m-sheets-kbbar-confirm {
+.m-sheets-kbbar .ds-edit-bar-btn[data-item='confirm'] {
   color: var(--m-accent);
 }

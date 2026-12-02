@@ -14,6 +14,9 @@
  *   whatever sent it. Cancelling the first mutation stops the command before
  *   it changes anything, so nothing reaches the undo stack or the journal.
  *
+ * The same list is refused in edit mode while a save runs (editHold.ts), and then zoom, freeze and
+ * every undo with it.
+ *
  * Let through in view mode:
  * - the lazy loader's own writes (`journalSuppression`) and formula results
  *   (`fromFormula`), which are not edits;
@@ -42,6 +45,19 @@ export interface ContextMenuSwitch {
 export interface ViewModeGuard {
   setViewMode(view: boolean): void
   dispose(): void
+}
+
+/** Takings back of a refused value under way (validationStop.ts): not an edit, in any mode. */
+let ruleTakeBacks = 0
+
+/** Runs the taking back of a value a rule refused: its mutations pass the guard. */
+export function withRuleTakeBack(run: () => void): void {
+  ruleTakeBacks += 1
+  try {
+    run()
+  } finally {
+    ruleTakeBacks -= 1
+  }
 }
 
 /** Undo/redo runs the AI panel's undo has open (it awaits Univer's undo, one step at a time). */
@@ -87,7 +103,14 @@ function univerContextMenu(runtime: UniverRuntime): ContextMenuSwitch | null {
 
 export function installViewModeGuard(
   runtime: UniverRuntime,
-  options: { readonly initialView: boolean; readonly contextMenu?: ContextMenuSwitch | null },
+  options: {
+    readonly initialView: boolean
+    readonly contextMenu?: ContextMenuSwitch | null
+    /** A save runs (editHold.ts): nothing that a save writes changes, in any mode. */
+    readonly held?: () => boolean
+    /** An edit was refused because of that. */
+    readonly onHeld?: () => void
+  },
 ): ViewModeGuard {
   let viewMode = options.initialView
   const contextMenu =
@@ -95,16 +118,27 @@ export function installViewModeGuard(
   const applyMenu = () => (viewMode ? contextMenu?.disable() : contextMenu?.enable())
   applyMenu()
   const api = runtime.univerAPI
+  const refuse = (event: { cancel?: boolean }) => {
+    event.cancel = true
+    options.onHeld?.()
+  }
   const disposable = api.addEvent(api.Event.BeforeCommandExecute, (event) => {
-    if (!viewMode || journalSuppression.active) return
+    const held = options.held?.() ?? false
+    if ((!viewMode && !held) || journalSuppression.active || ruleTakeBacks > 0) return
     // Undo and redo themselves: cancelled before they move the stacks,
     // unless the AI panel's undo sent them.
     if (isUndoOrRedo(event.id)) {
-      if (aiUndoRuns === 0) event.cancel = true
+      if (held) refuse(event)
+      else if (aiUndoRuns === 0) event.cancel = true
       return
     }
     const executeOptions = event.options as { fromFormula?: boolean } | undefined
     if (executeOptions?.fromFormula) return
+    if (held) {
+      // zoom and freeze are in the file too
+      if (isViewModeEdit(event.id) || journalListensTo(event.id)) refuse(event)
+      return
+    }
     if (!isViewModeEdit(event.id)) return
     // Mutations carry the command that sent them (Univer's command stack).
     const trigger = (event.params as { trigger?: string } | undefined)?.trigger

@@ -1,3 +1,5 @@
+import { iconPx } from '../ds'
+import { IconFileText } from '../components/MobileIcons'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ConversionReport } from '@genoffice/odt-engine'
 import { WEB_EXPORT_MIME, saveNewFile } from '@genoffice/mobile-bridge/html'
@@ -166,6 +168,13 @@ function startMarkdownDocument(
     host.contentChanged()
   }
 
+  /** The file holds `text`; what was typed since is unsaved, and gets a recovery copy again. */
+  const changedSince = (text: string): boolean => {
+    const changed = readMarkdown() !== text
+    if (changed) host.contentChanged()
+    return changed
+  }
+
   const saveDocumentInternal: NonNullable<EditorDocument['save']> = async (
     doc,
     forceSaveAs = false,
@@ -177,7 +186,7 @@ function startMarkdownDocument(
         const nextSession = await markdownApi.saveAsDocument(session, session.name, currentText)
         updateSessionMetadata({
           session: nextSession,
-          dirty: false,
+          dirty: changedSince(currentText),
           isUntitled: false,
         })
         showToast(tNow('savedNotice'))
@@ -191,7 +200,7 @@ function startMarkdownDocument(
     }
     try {
       await markdownApi.saveDocument(session, currentText)
-      host.markDirty(false)
+      host.markDirty(changedSince(currentText))
       showToast(tNow('savedNotice'))
       await refreshHomeData()
       return true
@@ -348,13 +357,13 @@ function startMarkdownDocument(
         ? {
             id: 'webUnhide',
             label: tNow('webUnhide'),
-            icon: <IconWebUnhide size={19} />,
+            icon: <IconWebUnhide size={iconPx('m')} />,
             onPress: pressHide,
           }
         : {
             id: 'webHideFromAi',
             label: tNow('webHideFromAi'),
-            icon: <IconWebHide size={19} />,
+            icon: <IconWebHide size={iconPx('m')} />,
             onPress: pressHide,
           }
     }, [hideAvailable, caretInHidden, tNow, pressHide])
@@ -426,7 +435,7 @@ function startMarkdownDocument(
             {
               id: 'webFindReplace',
               label: tNow('webFindReplace'),
-              icon: <IconWebFind size={19} />,
+              icon: <IconWebFind size={iconPx('m')} />,
               onPress: () => setFindOpen(true),
             },
             ...(hideItem ? [hideItem] : []),
@@ -435,18 +444,21 @@ function startMarkdownDocument(
                   {
                     id: 'markdownToHwp',
                     label: tNow('markdownToHwp'),
+                    icon: <IconFileText size={iconPx('m')} />,
                     section: 'file' as const,
                     onPress: () => void exportMarkdown('hwpx'),
                   },
                   {
                     id: 'webExportDocx',
                     label: tNow('webExportDocx'),
+                    icon: <IconFileText size={iconPx('m')} />,
                     section: 'file' as const,
                     onPress: () => void exportMarkdown('docx'),
                   },
                   {
                     id: 'webExportOdt',
                     label: tNow('webExportOdt'),
+                    icon: <IconFileText size={iconPx('m')} />,
                     section: 'file' as const,
                     onPress: () => void exportMarkdown('odt'),
                   },

@@ -178,6 +178,8 @@
         <string>org.openxmlformats.wordprocessingml.document</string>
       </array>
     </dict>
+
+    <!-- V1 mindmap document types -->
   </array>
   <key>UTImportedTypeDeclarations</key>
   <array>
@@ -278,5 +280,9 @@
     </dict>
 
     <!-- T5 readers imported types -->
+
+    <!-- V1 mindmap imported types -->
   </array>
+
+  <!-- V2 scan usage descriptions -->
 <!-- IEUM_MOBILE_IOS_PLIST_END -->

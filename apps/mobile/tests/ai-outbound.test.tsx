@@ -145,6 +145,8 @@ describe('the address question', () => {
     expect(sheet!.textContent).toContain('https://unknown.example/a')
     expect(sheet!.textContent).toContain('주소에 문서 내용')
     const allow = document.querySelector<HTMLButtonElement>('[data-testid="ai-outbound-allow"]')
+    expect(document.activeElement).toBe(document.querySelector('[data-testid="ai-outbound-block"]'))
+    expect(allow!.classList.contains('ds-btn')).toBe(true)
     await act(async () => allow!.click())
     expect(await pending).toMatchObject({ output: 'ran read_url' })
     expect(document.querySelector('[data-testid="ai-outbound-sheet"]')).toBeNull()

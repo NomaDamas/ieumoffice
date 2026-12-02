@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type UIEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type UIEvent } from 'react'
 import { linkFolder, openFavorite, type FavoriteEntry } from '@genoffice/mobile-bridge/home'
 import {
   isMobileCommandError,
@@ -6,6 +6,7 @@ import {
   type RecentDocEntry,
   type RecoveryEntry,
 } from '@genoffice/mobile-bridge/transport'
+import { Button, EmptyState, IconButton, iconPx } from '../ds'
 import { EDITOR_KINDS } from '../editors/registry'
 import {
   favoriteFileItem,
@@ -47,10 +48,21 @@ import { HOME_TABS, visibleHomeTabs, type HomeTabId } from '../home/homeTabs'
 import { usePdfToolsLink, type PdfToolStart } from '../home/pdfToolsLink'
 import { ensureLoaded, PDF_TOOLS_ID, useHomePrefs } from '../home/prefsStore'
 import { useMobileLocale } from '../i18n'
+import { useBackLayer } from '../shell/backStack'
 import { useViewportLayout } from '../shell/useViewportLayout'
+import { HomeActGroupIcon, HomeActStarIcon } from './icons/home'
 import { DocTypeIcon, IconSettings, IeumAppIcon } from './MobileIcons'
 
 const NO_ITEMS: readonly HomeFileItem[] = []
+
+/** The settings drawn inside the home. App owns `open`, so a document can come back to them. */
+export interface HomeSettingsTab {
+  readonly open: boolean
+  readonly onOpen: () => void
+  readonly onClose: () => void
+  /** `goToRecent` shows the recent tab (the welcome guide appears over it). */
+  readonly render: (goToRecent: () => void) => ReactNode
+}
 
 export interface HomeScreenProps {
   readonly recentDocs: readonly RecentDocEntry[]
@@ -64,7 +76,10 @@ export interface HomeScreenProps {
   readonly onRemoveRecent: (id: string) => void
   readonly onRestoreRecovery: (entry: RecoveryEntry) => void
   readonly onDiscardRecovery: (docKey: string) => void
+  /** Opens the settings as a Back screen: the home without tabs has a settings button. */
   readonly onOpenSettings: () => void
+  /** Without it the [Settings] tab opens the Back screen through `host`. */
+  readonly settingsTab?: HomeSettingsTab
   /**
    * What the tabs, lists and sheets ask of the app. Without it the home draws only the recent tab
    * (cards, recent list, create sheet) and leaves out what needs the bridge.
@@ -88,6 +103,7 @@ export function HomeScreen({
   onRestoreRecovery,
   onDiscardRecovery,
   onOpenSettings,
+  settingsTab,
   host,
 }: HomeScreenProps) {
   const { t } = useMobileLocale()
@@ -108,7 +124,9 @@ export function HomeScreen({
   const [tabState, setTabState] = useState<HomeContentTabId>(() =>
     host ? getLastHomeTab() : 'recent',
   )
-  const tab: HomeContentTabId = tabs.some((def) => def.id === tabState) ? tabState : 'recent'
+  const settingsOpen = tabs.length > 0 && settingsTab?.open === true
+  const contentTab = tabs.some((def) => def.id === tabState) ? tabState : 'recent'
+  const tab: HomeTabId = settingsOpen ? 'settings' : contentTab
   const rail = tabs.length > 0 && windowClass !== 'compact'
 
   // ── Cards, sheet, tools ──
@@ -239,14 +257,19 @@ export function HomeScreen({
 
   const selectTab = (id: HomeTabId) => {
     if (id === 'settings') {
-      if (host) host.openSettings()
-      else onOpenSettings()
+      selection.clear()
+      if (!settingsTab) host?.openSettings()
+      else if (!settingsOpen) settingsTab.onOpen()
       return
     }
     selection.clear()
     rememberHomeTab(id)
     setTabState(id)
+    settingsTab?.onClose()
   }
+
+  // Back from [Settings] shows the tab that was there before it; sheets over it close first.
+  useBackLayer(settingsOpen, () => settingsTab?.onClose())
 
   const selectChip = (id: string) => {
     selection.clear()
@@ -268,7 +291,7 @@ export function HomeScreen({
   const listCount = showFavorites ? shownFavorites.length : recent.length
 
   const recentBody = (
-    <main className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
+    <main key="recent" className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
       {recoveryEntries.length > 0 && (
         <section
           className="mobile-card mobile-recovery-banner"
@@ -287,20 +310,12 @@ export function HomeScreen({
                   </div>
                 </div>
                 <div className="mobile-row-actions">
-                  <button
-                    type="button"
-                    className="mobile-touch-btn mobile-btn-primary"
-                    onClick={() => onRestoreRecovery(entry)}
-                  >
+                  <Button variant="primary" onClick={() => onRestoreRecovery(entry)}>
                     {t('recoveryRestore')}
-                  </button>
-                  <button
-                    type="button"
-                    className="mobile-touch-btn mobile-btn-ghost"
-                    onClick={() => onDiscardRecovery(entry.docKey)}
-                  >
+                  </Button>
+                  <Button variant="ghost" onClick={() => onDiscardRecovery(entry.docKey)}>
                     {t('recoveryDiscard')}
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -328,9 +343,18 @@ export function HomeScreen({
         {!showFavorites && recent.length === 0 ? (
           <HomeEmpty onOpenFile={onOpenFile} onCreate={() => setCreateOpen(true)} />
         ) : items.length === 0 ? (
-          <p className="mobile-muted home-frame-list-empty" data-testid="home-list-empty">
-            {chip.kind === 'group' ? t('homeListGroupEmpty') : t('homeListFavoritesEmpty')}
-          </p>
+          <EmptyState
+            testId="home-list-empty"
+            icon={
+              chip.kind === 'group' ? (
+                <HomeActGroupIcon size={iconPx('xl')} />
+              ) : (
+                <HomeActStarIcon size={iconPx('xl')} />
+              )
+            }
+            title={chip.kind === 'group' ? t('homeListGroupEmpty') : t('homeListFavoritesEmpty')}
+            body={chip.kind === 'group' ? undefined : t('homeListFavoritesEmptyHow')}
+          />
         ) : (
           <ul
             className="mobile-doc-list"
@@ -360,20 +384,10 @@ export function HomeScreen({
                       >
                         <p className="mobile-alert-text">{t('recentPermissionExpired')}</p>
                         <div className="mobile-row-actions">
-                          <button
-                            type="button"
-                            className="mobile-touch-btn mobile-btn-secondary"
-                            onClick={onOpenFile}
-                          >
-                            {t('repickFile')}
-                          </button>
-                          <button
-                            type="button"
-                            className="mobile-touch-btn mobile-btn-ghost"
-                            onClick={() => onRemoveRecent(entry.id)}
-                          >
+                          <Button onClick={onOpenFile}>{t('repickFile')}</Button>
+                          <Button variant="ghost" onClick={() => onRemoveRecent(entry.id)}>
                             {t('removeFromRecent')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ) : undefined
@@ -422,22 +436,29 @@ export function HomeScreen({
               <h1 className="mobile-appbar-title">{t('appTitle')}</h1>
             </div>
             {tabs.length === 0 && (
-              <button
-                type="button"
-                className="mobile-icon-btn"
+              <IconButton
+                label={t('settings')}
+                icon={<IconSettings size={iconPx('m')} />}
                 onClick={onOpenSettings}
-                aria-label={t('settings')}
-                title={t('settings')}
                 data-testid="home-settings-btn"
-              >
-                <IconSettings size={21} />
-              </button>
+              />
             )}
           </header>
         )}
 
-        {TabContent && host ? (
+        {settingsOpen && settingsTab ? (
           <main
+            key="settings"
+            className="home-frame-panel"
+            data-testid="home-panel-settings"
+            aria-label={t('settingsTitle')}
+            onScroll={handleBodyScroll}
+          >
+            {settingsTab.render(() => selectTab('recent'))}
+          </main>
+        ) : TabContent && host ? (
+          <main
+            key={tab}
             className="home-frame-panel"
             data-testid={`home-panel-${tab}`}
             onScroll={handleBodyScroll}

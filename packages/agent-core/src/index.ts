@@ -256,3 +256,5 @@ export type {
 } from './user-mcp-skill'
 export * from './skill-mcp-refs'
 export * from './skill-editors'
+export * from './pseudonym'
+export { isOutboundToolName } from './outbound'

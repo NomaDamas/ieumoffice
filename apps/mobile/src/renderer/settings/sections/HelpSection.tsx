@@ -1,6 +1,7 @@
 // Owner: track T6 (help: how-to articles, replay first run, feedback, what's new).
 import { useCallback, useState } from 'react'
 import { IconChevronRight } from '../../components/MobileIcons'
+import { iconPx, ListRow, SettingsGroup } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { HELP_ARTICLES, type HelpArticle } from '../../home/help/articles'
 import { FeedbackDialog } from '../../home/help/FeedbackDialog'
@@ -10,7 +11,7 @@ import { latestWhatsNewEntry, WHATS_NEW_ENTRIES } from '../../home/help/whatsNew
 import { WhatsNewSheet } from '../../home/help/WhatsNewSheet'
 import { useHomeRuntime } from '../../home/homeRuntime'
 import { updateHomePrefs } from '../../home/prefsStore'
-import '../../home/help/help.css'
+import './homeSettings.css'
 
 export interface HelpSectionProps {
   /** Closes the settings screen (the same way as its back button). */
@@ -50,70 +51,55 @@ export function HelpSection({ onClose }: HelpSectionProps) {
   }
 
   const latest = latestWhatsNewEntry(info?.version ?? null, WHATS_NEW_ENTRIES)
-  const title = t('homeHelpSection')
+  const chevron = <IconChevronRight size={iconPx('s')} className="mobile-chevron" />
 
   return (
-    <section className="mobile-section" aria-label={title} data-testid="settings-help-section">
-      <h2 className="mobile-section-heading">{title}</h2>
-      <div className="mobile-card home-help-card">
-        <div className="mobile-menu-stack">
-          {HELP_ARTICLES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="mobile-menu-row-btn home-help-row"
-              onClick={() => setArticle(item)}
-              data-testid={`home-help-article-${item.id}`}
-            >
-              <span className="home-help-row-label">{t(item.titleKey)}</span>
-              <IconChevronRight size={18} className="mobile-chevron" />
-            </button>
-          ))}
-        </div>
-        <div className="mobile-menu-stack home-help-actions">
-          <button
-            type="button"
-            className="mobile-menu-row-btn home-help-row"
-            onClick={() => void replayFirstRun()}
-            data-testid="home-help-replay"
-          >
-            <span className="home-help-row-label">{t('homeHelpReplay')}</span>
-          </button>
-          <button
-            type="button"
-            className="mobile-menu-row-btn home-help-row"
-            onClick={() => setFeedbackOpen(true)}
-            aria-haspopup="dialog"
-            data-testid="home-help-feedback"
-          >
-            <span className="home-help-row-label">{t('homeHelpFeedback')}</span>
-            <IconChevronRight size={18} className="mobile-chevron" />
-          </button>
-          <button
-            type="button"
-            className="mobile-menu-row-btn home-help-row"
-            onClick={() => setWhatsNewOpen(true)}
-            aria-haspopup="dialog"
-            data-testid="home-help-whats-new"
-          >
-            <span className="home-help-row-label">{t('homeHelpWhatsNew')}</span>
-            <IconChevronRight size={18} className="mobile-chevron" />
-          </button>
-          <button
-            type="button"
-            className="mobile-menu-row-btn home-help-row"
-            onClick={() => void openPrivacy()}
-            data-testid="home-help-privacy"
-          >
-            <span className="home-help-row-label">{t('homeHelpPrivacy')}</span>
-            <IconChevronRight size={18} className="mobile-chevron" />
-          </button>
-        </div>
-      </div>
+    <>
+      <SettingsGroup title={t('homeHelpSection')} testId="settings-help-section">
+        {HELP_ARTICLES.map((item) => (
+          <ListRow
+            key={item.id}
+            variant="settings"
+            title={t(item.titleKey)}
+            trailing={chevron}
+            onPress={() => setArticle(item)}
+            testId={`home-help-article-${item.id}`}
+          />
+        ))}
+        <ListRow
+          variant="settings"
+          title={t('homeHelpReplay')}
+          onPress={() => void replayFirstRun()}
+          testId="home-help-replay"
+        />
+        <ListRow
+          variant="settings"
+          title={t('homeHelpFeedback')}
+          trailing={chevron}
+          onPress={() => setFeedbackOpen(true)}
+          hasPopup="dialog"
+          testId="home-help-feedback"
+        />
+        <ListRow
+          variant="settings"
+          title={t('homeHelpWhatsNew')}
+          trailing={chevron}
+          onPress={() => setWhatsNewOpen(true)}
+          hasPopup="dialog"
+          testId="home-help-whats-new"
+        />
+        <ListRow
+          variant="settings"
+          title={t('homeHelpPrivacy')}
+          trailing={chevron}
+          onPress={() => void openPrivacy()}
+          testId="home-help-privacy"
+        />
+      </SettingsGroup>
 
       <HelpArticleSheet article={article} onClose={closeArticle} />
       <FeedbackDialog open={feedbackOpen} onClose={closeFeedback} />
       <WhatsNewSheet open={whatsNewOpen} entries={latest ? [latest] : []} onClose={closeWhatsNew} />
-    </section>
+    </>
   )
 }

@@ -30,6 +30,7 @@ import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,6 +48,7 @@ import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -159,6 +161,8 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     @Volatile private var activeWebView: WebView? = null
     @Volatile private var appTheme: String = "system"
     private var configCallbacks: ComponentCallbacks? = null
+    private val inputAccessMonitor = InputAccessMonitor(activity.applicationContext)
+    private var frontActivity: WeakReference<Activity>? = null
 
     // One worker for received files: copies run in arrival order, and a batch query queued
     // after them answers only once they are done.
@@ -187,6 +191,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         }
         applySystemBarInsets()
         installDarkModeObserver(webView)
+        inputAccessMonitor.start(webView)
         captureIncomingIntent(activity.intent, notifyWebView = false)
         // The page may not exist yet on the first push; repeat while it loads.
         for (delay in longArrayOf(0, 150, 400, 1500, 3000)) {
@@ -342,6 +347,32 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
         pushSafeTop(webView)
+    }
+
+    /** In front again: listen again, and have the web side read again what changed meanwhile. */
+    override fun onResume(activity: AppCompatActivity) {
+        super.onResume(activity)
+        frontActivity = WeakReference(activity)
+        val webView = activeWebView ?: return
+        inputAccessMonitor.start(webView)
+        inputAccessMonitor.announce()
+    }
+
+    /** Out of sight: nothing listens until the app is in front again. */
+    override fun onStop(activity: AppCompatActivity) {
+        super.onStop(activity)
+        stopInputAccessMonitor(activity)
+    }
+
+    override fun onDestroy(activity: AppCompatActivity) {
+        super.onDestroy(activity)
+        stopInputAccessMonitor(activity)
+    }
+
+    /** A leaving activity can report its stop after its replacement already came to the front. */
+    private fun stopInputAccessMonitor(leaving: Activity) {
+        val front = frontActivity?.get()
+        if (front == null || front === leaving) inputAccessMonitor.stop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -941,6 +972,17 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         // bar height then, because the timed pushes can all come before a slow first load.
         activeWebView?.let { pushSafeTop(it) }
         invoke.resolve(JSObject().apply { put("ok", true) })
+    }
+
+    /** Read-only: is a screen reader on, is an external keyboard attached (a missing key is unknown). */
+    @Command
+    fun inputAccess(invoke: Invoke) {
+        val screenReader = inputAccessMonitor.screenReaderOn()
+        val hardwareKeyboard = inputAccessMonitor.externalKeyboardAttached()
+        invoke.resolve(JSObject().apply {
+            if (screenReader != null) put("screenReader", screenReader)
+            if (hardwareKeyboard != null) put("hardwareKeyboard", hardwareKeyboard)
+        })
     }
 
     @Command

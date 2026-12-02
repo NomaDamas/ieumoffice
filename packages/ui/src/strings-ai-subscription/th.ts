@@ -46,6 +46,8 @@ export const th = {
   connectBody:
     'AI ทำงานด้วยการสมัครสมาชิก Claude, ChatGPT หรือ Google Antigravity ที่คุณมีอยู่แล้ว ไม่ต้องใช้คีย์ API',
   connectProviderTitle: 'การเชื่อมต่อ {provider} ยังใช้งานไม่ได้ในขณะนี้',
+  connectRequestHeld:
+    'คำขอของคุณจะถูกส่งเมื่อเชื่อมต่อได้ หากแก้ไขข้อความ ระบบจะไม่ส่งให้โดยอัตโนมัติ',
   connectKeyBody:
     'การตั้งค่า {provider} ยังไม่เสร็จสมบูรณ์ โปรดตั้งค่าให้เสร็จในการตั้งค่า หรือเลือก AI อื่น',
   errNotConnected:

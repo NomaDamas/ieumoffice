@@ -4,6 +4,7 @@
 // The PC mark painter (static-form-fill.ts) names its result type through the PC
 // SignatureDialog module; its window globals are declared in src/env/pdf.d.ts for the
 // type checker only, and nothing here calls them.
+import { iconPx } from '../../../../ds'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { renderStaticFormMark } from '../../../../../../../pdf/src/renderer/static-form-fill'
 import type { FormValueInput, StaticFormFillRecord } from '../../../../../../../pdf/src/shared/ipc'
@@ -182,7 +183,12 @@ export function createUseFormFeature(deps: FormFeatureDeps = {}) {
       ? (['check', 'cross'] as const).map((kind) => ({
           id: kind === 'check' ? 'pdfFormCheck' : 'pdfFormCross',
           label: t(kind === 'check' ? 'pdfFormAddCheck' : 'pdfFormAddCross'),
-          icon: kind === 'check' ? <IconFormCheck size={19} /> : <IconFormCross size={19} />,
+          icon:
+            kind === 'check' ? (
+              <IconFormCheck size={iconPx('m')} />
+            ) : (
+              <IconFormCross size={iconPx('m')} />
+            ),
           onPress: () => {
             ctx.setActiveTool(null)
             setSelectedMark(null)

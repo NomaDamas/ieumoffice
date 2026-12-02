@@ -330,4 +330,21 @@ export const en = {
     'Characters are counted with spaces. Without spaces: whole document {totalNoSpace}. As in Document Information, headers, footers, footnotes and endnotes are not counted.',
   charCountHintSelected:
     'With spaces: selected {selected} / whole document {total}. Without spaces: selected {selectedNoSpace} / whole document {totalNoSpace}. As in Document Information, headers, footers, footnotes and endnotes are not counted.',
+  checkRuleSetLabel: 'Rule set',
+  checkPageFitTitle: 'Page fit & tidy',
+  checkPageFitMinimal: 'Minimal',
+  checkPageFitReadable: 'Readable',
+  checkPageFitGongmun: 'Official dense',
+  checkPageFitRun: 'Tidy pages',
+  checkPageFitDone: 'Tidied {applied} items ({before} → {after} pages)',
+  checkPageFitNoChange: 'Nothing needed adjustment.',
+  checkFormGuard: 'Check placeholders',
+  checkFormGuardOk: 'No leftover placeholders found.',
+  checkFormGuardHits: '{count} leftover placeholders',
+  aiPrivacyOff: 'Privacy shield: Off',
+  aiPrivacyStandard: 'Privacy shield: Standard',
+  aiPrivacyStrict: 'Privacy shield: Strict',
+  aiPrivacyTip:
+    'Replaces detected personal data locally with pseudonym tags before sending to AI and restores real values on write (rule-based).',
+  aiPrivacyCount: 'Masked {count}',
 } satisfies Record<keyof typeof zh, string>

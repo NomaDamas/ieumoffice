@@ -8,8 +8,10 @@ import { useEffect, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { columnLabel } from '@genoffice/xlsx-gateway/domain/cell-address'
 import { Sheet } from '../../../components/Sheet'
+import { ActionList, Button } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
+import { HeaderActionIcon } from './HeaderMenuIcons'
 import {
   HEADER_SIZE_MAX,
   HEADER_SIZE_MIN,
@@ -94,24 +96,16 @@ export function HeaderMenuSheet({ runtime, axis, lang, onClose }: HeaderMenuShee
       onClose={onClose}
       testId="sheets-header-menu"
     >
-      <div className="mobile-menu-stack" role="menu" aria-label={title}>
-        {ENTRY_ORDER.map((action) => (
-          <button
-            key={action}
-            type="button"
-            role="menuitem"
-            className={
-              action === 'remove'
-                ? 'mobile-menu-row-btn m-sheets-danger-row'
-                : 'mobile-menu-row-btn'
-            }
-            onClick={() => run(action)}
-            data-testid={`sheets-header-${action}`}
-          >
-            <span>{t(ENTRY_KEYS[axis][action])}</span>
-          </button>
-        ))}
-      </div>
+      <ActionList
+        testId="sheets-header-actions"
+        items={ENTRY_ORDER.map((action) => ({
+          id: `sheets-header-${action}`,
+          label: t(ENTRY_KEYS[axis][action]),
+          icon: <HeaderActionIcon axis={axis} action={action} />,
+          danger: action === 'remove',
+          onSelect: () => run(action),
+        }))}
+      />
       <form
         className="m-sheets-size-row"
         onSubmit={(event) => {
@@ -137,14 +131,9 @@ export function HeaderMenuSheet({ runtime, axis, lang, onClose }: HeaderMenuShee
           <span className="m-sheets-size-unit" aria-hidden="true">
             px
           </span>
-          <button
-            type="submit"
-            className="mobile-touch-btn mobile-btn-secondary"
-            disabled={size === null}
-            data-testid="sheets-header-size"
-          >
+          <Button type="submit" disabled={size === null} data-testid="sheets-header-size">
             {t('sheetsApplySize')}
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

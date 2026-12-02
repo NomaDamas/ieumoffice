@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { Sheet } from '../../../components/Sheet'
-import { SvgIcon } from '../../../components/icons/svgIcon'
+import { Button, Icon, IconButton } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
 import {
@@ -119,18 +119,17 @@ export function SheetSwitcher({ runtime, mode, lang }: SheetSwitcherProps) {
         })}
       </div>
       {isEdit && (
-        <button
-          type="button"
-          className="mobile-icon-btn m-sheets-tab-add"
-          aria-label={t('sheetsAddSheet')}
-          title={t('sheetsAddSheet')}
+        <IconButton
+          className="m-sheets-tab-add"
+          label={t('sheetsAddSheet')}
+          icon={
+            <Icon size="m">
+              <path d="M12 5v14M5 12h14" />
+            </Icon>
+          }
           onClick={() => void addSheet(runtime)}
           data-testid="sheets-add-sheet"
-        >
-          <SvgIcon size={20}>
-            <path d="M12 5v14M5 12h14" />
-          </SvgIcon>
-        </button>
+        />
       )}
       <Sheet
         open={renaming !== null}
@@ -168,13 +167,9 @@ export function SheetSwitcher({ runtime, mode, lang }: SheetSwitcherProps) {
                 {t(PROBLEM_KEYS[problem])}
               </p>
             )}
-            <button
-              type="submit"
-              className="mobile-touch-btn mobile-btn-primary"
-              data-testid="sheets-rename-submit"
-            >
+            <Button type="submit" variant="primary" data-testid="sheets-rename-submit">
               {t('sheetsRename')}
-            </button>
+            </Button>
           </form>
         )}
       </Sheet>

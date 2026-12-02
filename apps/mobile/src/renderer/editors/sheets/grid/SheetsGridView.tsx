@@ -10,6 +10,7 @@ import { ThemeService } from '@univerjs/core'
 import type { Lang } from '@genoffice/i18n'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { MobileTheme } from '@genoffice/mobile-bridge/transport'
+import { useFloatingReporter } from '../../../ds'
 import { isResolvedThemeDark, useNativeSystemDark } from '../../../theme'
 import type { EditorHost } from '../../editorKind'
 import type { OpenedSheetsWorkbook } from '../session'
@@ -18,8 +19,10 @@ import { FormulaKeyboardBar } from './FormulaKeyboardBar'
 import { HeaderMenuSheet } from './HeaderMenuSheet'
 import { SheetSwitcher } from './SheetSwitcher'
 import { applyFreeze } from './ViewMenuSheet'
+import { installFloatingReports } from './floatingReports'
 import { selectHeaderLine, type HeaderAxis } from './headerMenu'
 import { createMobileGrid, type MobileGrid } from './mobileGrid'
+import { showRuleWait } from './ruleWaitToast'
 import { toastUnlessStatus } from '../journal/statusLines'
 import '../sheets.css'
 import './grid.css'
@@ -75,8 +78,12 @@ export default function SheetsGridView({
           host.markDirty(true)
           host.contentChanged()
         },
+        onEditHeld: () =>
+          host.showToast({ message: host.translate('sheetsSaveBusy'), tone: 'error' }),
         // Gate refusals; a desktop status line that comes this way stays out of the toasts.
         onNotice: toastUnlessStatus((message) => host.showToast(message)),
+        // kept on the screen while the save waits, with the way out; gone when the wait ends
+        onRuleWait: (message, stop) => showRuleWait(host, message, stop),
         onHeaderLongPress: (axis, index, wasSelected) => {
           const live = access.grid
           if (!live) return
@@ -109,6 +116,9 @@ export default function SheetsGridView({
       live.element.remove()
     }
   }, [opened, host, access, lang])
+
+  const reporter = useFloatingReporter()
+  useEffect(() => (grid ? installFloatingReports(grid, reporter) : undefined), [grid, reporter])
 
   // Keep the persistent Univer grid's darkMode synced when switching theme in Settings or OS night mode.
   useEffect(() => {

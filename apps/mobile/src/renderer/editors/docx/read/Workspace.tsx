@@ -9,9 +9,10 @@ import {
   type CSSProperties,
 } from 'react'
 import { Sheet } from '../../../components/Sheet'
+import { Button, DocSkeleton, FloatingSurface, iconPx, useFloatingReporter } from '../../../ds'
 import { useMobileLocale } from '../../../i18n'
 import type { MobileStringKey } from '../../../i18n/strings'
-import { EditorShell } from '../../../shell/EditorShell'
+import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { EditorWorkspaceProps } from '../../editorKind'
 import { clearFindHighlights, findInRenderedText, paintFindHighlights } from '../../markdownFind'
 import type {
@@ -31,7 +32,22 @@ import './flow.css'
 
 const PageView = lazy(() => import('../page/PageView'))
 
+function FindHighlight({ matches, current }: { matches: Range[]; current: number }) {
+  const floating = useFloatingReporter()
+  useEffect(() => {
+    const match = matches[current]
+    if (!match) return
+    paintFindHighlights(window, matches, current)
+    floating.programScroll()
+    match.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+    return () => clearFindHighlights(window)
+  }, [matches, current, floating])
+  return null
+}
+
 interface Props extends EditorWorkspaceProps {
+  /** When the document started opening (Date.now()). */
+  openedAt: number
   docKey: string
   savedPageBytes: Uint8Array | null
   result: Promise<DocxReadResult | null>
@@ -64,6 +80,7 @@ export default function Workspace({
   pickImage,
   editability,
   docKey,
+  openedAt,
   savedPageBytes,
 }: Props) {
   const { t } = useMobileLocale()
@@ -77,6 +94,9 @@ export default function Workspace({
   const [query, setQuery] = useState('')
   const [matches, setMatches] = useState<Range[]>([])
   const [current, setCurrent] = useState(0)
+  const [fitted, setFitted] = useState(true)
+  // what the placeholder waits for: the opening, later the other view
+  const [waitingSince, setWaitingSince] = useState(openedAt)
   const [layout, setLayout] = useState(() => docxViewLayout(window.localStorage, docKey))
   const layoutKey = useRef(docKey)
   const pageView = useRef<DocxPageHandle>(null)
@@ -99,8 +119,24 @@ export default function Workspace({
   const switchLayout = () => {
     const next = layout === 'page' ? 'flow' : 'page'
     setFind(false)
+    setWaitingSince(Date.now())
     setLayout(next)
     rememberDocxViewLayout(window.localStorage, docKey, next)
+  }
+
+  const pageThumbs = (only: 'wide' | 'narrow'): EditorQuickActionItem => ({
+    id: 'pageThumbs',
+    label: t('homePageThumbnails'),
+    icon: <HomePageGridIcon size={iconPx('m')} />,
+    only,
+    onPress: () => pageView.current?.showThumbnails(),
+  })
+  const toPages: EditorQuickActionItem = {
+    id: 'pageView',
+    label: t('pageView'),
+    shortLabel: t('pageViewShort'),
+    showLabel: true,
+    onPress: switchLayout,
   }
 
   useEffect(() => {
@@ -195,13 +231,6 @@ export default function Workspace({
     setCurrent(0)
   }, [query, find, flowReady, editor])
 
-  useEffect(() => {
-    if (!find || !matches.length) return
-    paintFindHighlights(window, matches, current)
-    matches[current]?.startContainer.parentElement?.scrollIntoView({ block: 'center' })
-    return () => clearFindHighlights(window)
-  }, [matches, current, find])
-
   return (
     <EditorShell
       {...frame}
@@ -217,22 +246,24 @@ export default function Workspace({
           ? []
           : showingPages
             ? [
-                {
-                  id: 'pageThumbs',
-                  label: t('homePageThumbnails'),
-                  icon: <HomePageGridIcon size={19} />,
-                  onPress: () => pageView.current?.showThumbnails(),
-                },
+                pageThumbs('wide'),
                 {
                   id: 'fitWidth',
                   label: t('fitToWidth'),
                   showLabel: true,
+                  visible: !fitted,
                   onPress: () => pageView.current?.fitToWidth(),
                 },
-                { id: 'flowView', label: t('flowView'), showLabel: true, onPress: switchLayout },
+                {
+                  id: 'flowView',
+                  label: t('flowView'),
+                  shortLabel: t('flowViewShort'),
+                  showLabel: true,
+                  onPress: switchLayout,
+                },
               ]
             : editor
-              ? [{ id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout }]
+              ? [toPages]
               : [
                   {
                     id: 'fontSmaller',
@@ -244,31 +275,36 @@ export default function Workspace({
                     label: t('fontBigger'),
                     onPress: () => setZoom((v) => Math.min(2.4, v + 0.15)),
                   },
-                  { id: 'pageView', label: t('pageView'), showLabel: true, onPress: switchLayout },
+                  toPages,
                 ]
       }
       moreItems={
-        flowReady && !editor && !showingPages
-          ? [{ id: 'docx-find', label: t('webFindQuery'), onPress: () => setFind(true) }]
-          : []
+        showingPages && parsed
+          ? [pageThumbs('narrow')]
+          : flowReady && !editor && !showingPages
+            ? [{ id: 'docx-find', label: t('webFindQuery'), onPress: () => setFind(true) }]
+            : []
       }
       onFitToWidth={() => (showingPages ? pageView.current?.fitToWidth() : setZoom(1.2))}
     >
-      <div className="m-docx-workspace" data-testid="docx-workspace">
-        {!loaded && (
-          <p className="m-docx-message" role="status">
-            {t('checkRunning')}
-          </p>
-        )}
+      <div
+        className="m-docx-workspace"
+        data-testid="docx-workspace"
+        style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
+      >
+        {!loaded && <DocSkeleton active since={waitingSince} label={t('checkRunning')} />}
         {showingPages && parsed && (
           <Suspense
-            fallback={
-              <p className="m-docx-message" role="status">
-                {t('checkRunning')}
-              </p>
-            }
+            fallback={<DocSkeleton active since={waitingSince} label={t('checkRunning')} />}
           >
-            <PageView ref={pageView} parsed={parsed} savedBytes={savedPageBytes} lang={lang} />
+            <PageView
+              ref={pageView}
+              parsed={parsed}
+              savedBytes={savedPageBytes}
+              lang={lang}
+              since={waitingSince}
+              onFitChange={setFitted}
+            />
           </Suspense>
         )}
         {editor ? (
@@ -279,9 +315,13 @@ export default function Workspace({
             data-testid="docx-read-view"
             ref={flow}
             hidden={showingPages}
-            style={{ '--docx-text-size': `${zoom}rem` } as CSSProperties}
           />
         )}
+        <FloatingSurface
+          key={editor ? 'editor' : 'flow'}
+          target={editor ? editorHost : flow}
+          active={!showingPages}
+        />
         {Toolbar && editor && editing && <Toolbar handle={editor} pickImage={pickImage} />}
       </div>
       <Sheet
@@ -293,6 +333,7 @@ export default function Workspace({
         initialDetent="auto"
         testId="docx-find-sheet"
       >
+        <FindHighlight matches={matches} current={current} />
         <div className="m-docx-find">
           <input
             type="search"
@@ -308,22 +349,18 @@ export default function Workspace({
                 ? t('webFindNoMatch')
                 : ''}
           </output>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          <Button
             disabled={!matches.length}
             onClick={() => setCurrent((value) => (value + matches.length - 1) % matches.length)}
           >
             {t('webFindPrev')}
-          </button>
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-secondary"
+          </Button>
+          <Button
             disabled={!matches.length}
             onClick={() => setCurrent((value) => (value + 1) % matches.length)}
           >
             {t('webFindNext')}
-          </button>
+          </Button>
         </div>
       </Sheet>
     </EditorShell>

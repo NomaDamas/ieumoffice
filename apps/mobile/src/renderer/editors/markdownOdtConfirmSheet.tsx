@@ -1,3 +1,4 @@
+import { Button } from '../ds'
 import type { ReportFeature, ReportItem } from '@genoffice/odt-engine'
 import { Sheet } from '../components/Sheet'
 import { useMobileLocale, type MobileStringKey } from '../i18n'
@@ -74,22 +75,12 @@ export function OdtConfirmSheet({ open, items, onConfirm, onCancel }: OdtConfirm
         {section('converted', 'webOdtChanges')}
         {section('dropped', 'webOdtLeftOut')}
         <div className="mobile-memo-actions">
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-ghost"
-            data-testid="web-odt-confirm-cancel"
-            onClick={onCancel}
-          >
+          <Button variant="ghost" data-testid="web-odt-confirm-cancel" onClick={onCancel}>
             {t('webOdtCancel')}
-          </button>
-          <button
-            type="button"
-            className="mobile-pill-btn mobile-btn-primary"
-            data-testid="web-odt-confirm-save"
-            onClick={onConfirm}
-          >
+          </Button>
+          <Button variant="primary" data-testid="web-odt-confirm-save" onClick={onConfirm}>
             {t('webOdtSave')}
-          </button>
+          </Button>
         </div>
       </div>
     </Sheet>

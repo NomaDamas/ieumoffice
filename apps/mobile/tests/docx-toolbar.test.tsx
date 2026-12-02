@@ -195,12 +195,20 @@ describe('DOCX toolbar', () => {
     click('Format')
     expect(button('Format').getAttribute('aria-expanded')).toBe('true')
     expect(sheet()?.getAttribute('aria-label')).toBe('Format')
+    // arrow keys of an external keyboard move on without changing the document
+    act(
+      () =>
+        void button('Heading 1').dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+        ),
+    )
+    expect(fake.commands.setHeading).not.toHaveBeenCalled()
     click('Heading 2')
     click('Center')
     expect(fake.commands.setHeading).toHaveBeenCalledWith(2)
     expect(fake.commands.setAlign).toHaveBeenCalledWith('center')
     act(() => fake.setSelection({ heading: 2, align: 'center' }))
-    expect(button('Heading 2').getAttribute('aria-pressed')).toBe('true')
+    expect(button('Heading 2').getAttribute('aria-checked')).toBe('true')
     click('Close')
     expect(sheet()).toBeNull()
 

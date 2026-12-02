@@ -49,6 +49,8 @@ export const nl = {
   connectBody:
     'De AI werkt met het Claude-, ChatGPT- of Google Antigravity-abonnement dat je al hebt. Er is geen API-sleutel nodig.',
   connectProviderTitle: 'De verbinding {provider} is nu niet bruikbaar',
+  connectRequestHeld:
+    'Uw verzoek wordt verzonden zodra de verbinding werkt. Als u de tekst wijzigt, wordt het niet automatisch verzonden.',
   connectKeyBody:
     'De configuratie van {provider} is nog niet af. Rond die af in Instellingen of kies een andere AI.',
   errNotConnected:

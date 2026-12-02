@@ -1,4 +1,15 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import type { Lang } from '@genoffice/i18n'
+import { DocSkeleton, useFloatingReporter, useFloatingRow } from '../ds'
+import { translateMobile } from '../i18n'
 import {
   createFlowEditor,
   type FlowEditDocument,
@@ -9,6 +20,7 @@ import {
   type FlowPicture,
 } from './flowEditing'
 import { buildFlowDocument, buildFlowHtml } from './hwpFlow'
+import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import type { FlowEngineDocument } from './rhwpEngine'
 
@@ -25,16 +37,22 @@ export interface HwpFlowViewHandle {
   reveal(at: BlockAddress): void
   undo(): void
   redo(): void
+  /** Refuses input from now on, until it is released; null when a composition does not end. */
+  closeInput(): Promise<ClosedInput | null>
+  /** Opens input, whoever closed it. */
+  openInput(): void
   /** True when the flow holds edits the page editor has not received yet. */
   hasPendingEdits(): boolean
   /** Exports the flow's document and marks it as handed over. */
   takeBytes(format: 'hwp' | 'hwpx'): Uint8Array | null
+  /** What was taken did not arrive: the page editor has not received it. */
+  keepPending(): void
 }
 
 export interface HwpFlowViewProps {
   readonly bytes: Uint8Array | null
   readonly title: string
-  readonly lang: string
+  readonly lang: Lang
   /** Text scale; document sizes are in pt, so the whole frame is zoomed. */
   readonly zoom: number
   readonly minZoom?: number
@@ -59,24 +77,17 @@ type EngineDocument = FlowEngineDocument &
     exportHwpx(): Uint8Array
   }
 
-const TABLET_MIN_WIDTH = 840
-/** Physical px needed at the end of the document to clear the floating view FAB bar. */
-const VIEW_FAB_CLEARANCE_PX = 104
-const COMPACT_EDIT_CLEARANCE_PX = 32
+/** Space after the text, before the safe area or the floating row. */
+const END_SPACE_PX = 32
 
-function computeFlowBottomPadPx(editable: boolean): number {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return editable ? COMPACT_EDIT_CLEARANCE_PX : VIEW_FAB_CLEARANCE_PX
-  }
+/** Room at the end of the document in its frame; `reservedPx` covers the safe area as well. */
+function flowBottomPadPx(reservedPx: number): number {
   const rawSafe = getComputedStyle(document.documentElement)
     .getPropertyValue('--m-safe-bottom')
     .trim()
   const safeBottom = Number.parseFloat(rawSafe)
   const safePx = Number.isFinite(safeBottom) && safeBottom > 0 ? safeBottom : 0
-  const hasFloatingViewBar = !editable && window.innerWidth < TABLET_MIN_WIDTH
-  return Math.round(
-    (hasFloatingViewBar ? VIEW_FAB_CLEARANCE_PX : COMPACT_EDIT_CLEARANCE_PX) + safePx,
-  )
+  return Math.round(END_SPACE_PX + Math.max(safePx, reservedPx))
 }
 
 /**
@@ -106,9 +117,22 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   const docRef = useRef<EngineDocument | null>(null)
   const editorRef = useRef<FlowEditor | null>(null)
   const pinchDisposeRef = useRef<(() => void) | null>(null)
+  const unwatchRef = useRef<(() => void) | null>(null)
+  const floating = useFloatingReporter()
+  const { reservedPx } = useFloatingRow()
+  const reservedRef = useRef(reservedPx)
+  reservedRef.current = reservedPx
+  const [inputGate] = useState(createInputGate)
+  const detachGateRef = useRef<(() => void) | null>(null)
+  const bytesRef = useRef(bytes)
+  bytesRef.current = bytes
+  /** The bytes the frame is built from. */
+  const builtFromRef = useRef<Uint8Array | null>(null)
   const pendingRef = useRef(false)
   const zoomRef = useRef(zoom)
   zoomRef.current = zoom
+  const langRef = useRef(lang)
+  langRef.current = lang
   const minZoomRef = useRef(minZoom)
   minZoomRef.current = minZoom
   const maxZoomRef = useRef(maxZoom)
@@ -141,14 +165,18 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         docRef.current = doc
         pendingRef.current = false
         setBody(buildFlowHtml(doc))
+        builtFromRef.current = bytes
       } catch (err) {
         if (!cancelled) onUnavailable?.(err instanceof Error ? err.message : String(err))
       }
     })()
     return () => {
       cancelled = true
+      unwatchRef.current?.()
+      unwatchRef.current = null
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
+      // input closed for this stays so until the next frame is there
       editorRef.current?.dispose()
       editorRef.current = null
       if (opened && docRef.current === opened) docRef.current = null
@@ -158,8 +186,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bytes, openDocument])
 
-  // The frame is rebuilt only when the document changes; zoom, bottom clearance,
-  // and editing are applied in place so the reading position and the caret stay put.
+  // The frame is rebuilt only when the document changes; zoom, bottom clearance, language,
+  // and editing are applied in place so the edits, the reading position and the caret stay put.
   const srcDoc = useMemo(
     () =>
       body === null
@@ -167,10 +195,10 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         : buildFlowDocument(
             body,
             zoomRef.current,
-            lang,
-            computeFlowBottomPadPx(editableRef.current),
+            langRef.current,
+            flowBottomPadPx(reservedRef.current),
           ),
-    [body, lang],
+    [body],
   )
 
   const syncBottomPad = () => {
@@ -178,7 +206,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     if (!frameDoc) return
     frameDoc.documentElement.style.setProperty(
       '--flow-bottom-pad',
-      `${computeFlowBottomPadPx(editableRef.current)}px`,
+      `${flowBottomPadPx(reservedRef.current)}px`,
     )
   }
 
@@ -186,7 +214,10 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     const frameDoc = frameRef.current?.contentDocument
     if (!frameDoc) return
     frameDoc.documentElement.style.setProperty('--flow-zoom', String(zoomRef.current))
+    frameDoc.documentElement.lang = langRef.current
     syncBottomPad()
+    unwatchRef.current?.()
+    unwatchRef.current = floating.attach(frameDoc)
     pinchDisposeRef.current?.()
     pinchDisposeRef.current = attachPinchZoom(frameDoc, {
       getScale: () => zoomRef.current,
@@ -200,9 +231,14 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         frameDoc.documentElement.style.setProperty('--flow-zoom', String(next))
         onZoomChangeRef.current?.(next)
       },
+      onGestureStart: () => floating.zooming(true),
+      onGestureEnd: () => floating.zooming(false),
     })
     editorRef.current?.dispose()
     editorRef.current = null
+    detachGateRef.current?.()
+    detachGateRef.current = frameDoc.defaultView ? inputGate.attach(frameDoc.defaultView) : null
+    if (builtFromRef.current === bytesRef.current) inputGate.loaded()
     const doc = docRef.current
     if (!doc) return
     editorRef.current = createFlowEditor({
@@ -219,6 +255,10 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
 
   useEffect(
     () => () => {
+      unwatchRef.current?.()
+      unwatchRef.current = null
+      detachGateRef.current?.()
+      detachGateRef.current = null
       pinchDisposeRef.current?.()
       pinchDisposeRef.current = null
       const iframe = frameRef.current
@@ -242,9 +282,15 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   }, [zoom])
 
   useEffect(() => {
+    const frameDoc = frameRef.current?.contentDocument
+    if (frameDoc) frameDoc.documentElement.lang = lang
+  }, [lang])
+
+  useEffect(() => {
     editorRef.current?.setEditable(editable)
-    syncBottomPad()
   }, [editable])
+
+  useEffect(syncBottomPad, [reservedPx])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -257,21 +303,34 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     }
   }, [])
 
+  /** The editor, unless its input is closed. */
+  const changeable = useCallback(
+    () => (inputGate.isClosed() ? null : editorRef.current),
+    [inputGate],
+  )
   useImperativeHandle(
     ref,
     () => ({
-      runFormat: (action) => editorRef.current?.runFormat(action),
-      insertPicture: (picture) => editorRef.current?.insertPicture(picture) ?? false,
+      runFormat: (action) => changeable()?.runFormat(action),
+      insertPicture: (picture) => changeable()?.insertPicture(picture) ?? false,
       memos: () => editorRef.current?.memos() ?? [],
-      addMemo: (text, author) => editorRef.current?.addMemo(text, author) ?? false,
+      addMemo: (text, author) => changeable()?.addMemo(text, author) ?? false,
       replyMemo: (parentId, text, author) =>
-        editorRef.current?.replyMemo(parentId, text, author) ?? false,
-      editMemo: (id, text) => editorRef.current?.editMemo(id, text) ?? false,
-      removeMemo: (id) => editorRef.current?.removeMemo(id) ?? false,
-      revealMemo: (id) => editorRef.current?.revealMemo(id),
-      reveal: (at) => editorRef.current?.reveal(at),
-      undo: () => editorRef.current?.undo(),
-      redo: () => editorRef.current?.redo(),
+        changeable()?.replyMemo(parentId, text, author) ?? false,
+      editMemo: (id, text) => changeable()?.editMemo(id, text) ?? false,
+      removeMemo: (id) => changeable()?.removeMemo(id) ?? false,
+      revealMemo(id) {
+        floating.programScroll()
+        editorRef.current?.revealMemo(id)
+      },
+      reveal(at) {
+        floating.programScroll()
+        editorRef.current?.reveal(at)
+      },
+      undo: () => changeable()?.undo(),
+      redo: () => changeable()?.redo(),
+      closeInput: () => inputGate.close(),
+      openInput: () => inputGate.open(),
       hasPendingEdits: () => pendingRef.current,
       takeBytes(format) {
         const doc = docRef.current
@@ -280,8 +339,11 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         pendingRef.current = false
         return out
       },
+      keepPending: () => {
+        if (docRef.current) pendingRef.current = true
+      },
     }),
-    [],
+    [changeable, floating, inputGate],
   )
 
   return (
@@ -293,7 +355,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     >
       {body === null ? (
         <div className="mobile-hwp-loading" aria-live="polite">
-          <div className="mobile-spinner" aria-hidden="true" />
+          <DocSkeleton active label={translateMobile(lang, 'checkRunning')} />
         </div>
       ) : (
         <iframe

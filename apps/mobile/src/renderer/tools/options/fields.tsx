@@ -5,6 +5,7 @@
  * option error is drawn under the field it belongs to and tied to it with
  * aria-describedby (the sheet announces it once, so this copy does not).
  */
+import { SwitchRow } from '../../ds'
 import { useId, type ReactNode } from 'react'
 import { useMobileLocale } from '../../i18n'
 import { optionsErrorKey } from '../flow/format'
@@ -107,8 +108,10 @@ export interface ChoiceGroupProps<T> {
   readonly choices: readonly Choice<T>[]
   readonly value: T
   onPick(value: T): void
-  /** two choices a row for short labels */
-  readonly columns?: 1 | 2
+  /** two or three choices a row for short labels */
+  readonly columns?: 1 | 2 | 3
+  /** put the first choice on its own full-width row (e.g. "Not merged" above 2..16) */
+  readonly wideFirst?: boolean
 }
 
 /** One choice of several: native radios, so arrow keys move between them */
@@ -119,6 +122,7 @@ export function ChoiceGroup<T extends string | number>({
   value,
   onPick,
   columns = 1,
+  wideFirst = false,
 }: ChoiceGroupProps<T>) {
   const group = useId()
   return (
@@ -129,8 +133,15 @@ export function ChoiceGroup<T extends string | number>({
     >
       {legend && <legend className="pdf-tools-field-label">{legend}</legend>}
       <div className="pdf-tools-choice-list">
-        {choices.map((choice) => (
-          <label key={String(choice.value)} className="pdf-tools-choice">
+        {choices.map((choice, index) => (
+          <label
+            key={String(choice.value)}
+            className={
+              wideFirst && index === 0
+                ? 'pdf-tools-choice pdf-tools-choice-wide'
+                : 'pdf-tools-choice'
+            }
+          >
             <input
               type="radio"
               name={group}
@@ -194,18 +205,7 @@ export interface ToggleRowProps {
 
 /** An on/off option: the label on the left, a switch on the right, the whole row taps */
 export function ToggleRow({ label, checked, onChange }: ToggleRowProps) {
-  return (
-    <label className="pdf-tools-toggle">
-      <span className="pdf-tools-toggle-text">{label}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        className="mobile-switch"
-        checked={checked}
-        onChange={(e) => onChange(e.currentTarget.checked)}
-      />
-    </label>
-  )
+  return <SwitchRow title={label} checked={checked} onChange={onChange} />
 }
 
 /** A note under a group of options */

@@ -7,6 +7,7 @@
  */
 import { useCallback, useMemo, useState } from 'react'
 import { IconFreezeRow } from '../../../components/icons/sheets'
+import { iconPx } from '../../../ds'
 import type { EditorQuickActionItem } from '../../../shell/EditorShell'
 import type { SheetsWorkspaceSlot } from '../workspace/slots'
 import { ViewMenuSheet } from './ViewMenuSheet'
@@ -28,7 +29,7 @@ export const useGridWorkspaceItems: SheetsWorkspaceSlot = ({ grid, canEdit, lang
             {
               id: 'sheetsViewMenu',
               label: t('sheetsViewMenu'),
-              icon: <IconFreezeRow size={19} />,
+              icon: <IconFreezeRow size={iconPx('m')} />,
               onPress: () => setViewMenuOpen(true),
             },
           ]

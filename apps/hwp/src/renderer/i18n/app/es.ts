@@ -338,4 +338,21 @@ export const es = {
     'Se cuentan los caracteres con espacios. Sin espacios: documento completo {totalNoSpace}. Como en la información del documento, no se cuentan encabezados, pies de página, notas al pie ni notas finales.',
   charCountHintSelected:
     'Con espacios: selección {selected} / documento completo {total}. Sin espacios: selección {selectedNoSpace} / documento completo {totalNoSpace}. Como en la información del documento, no se cuentan encabezados, pies de página, notas al pie ni notas finales.',
+  checkRuleSetLabel: 'Conjunto de reglas',
+  checkPageFitTitle: 'Ajuste de páginas',
+  checkPageFitMinimal: 'Mínimo',
+  checkPageFitReadable: 'Legible',
+  checkPageFitGongmun: 'Informe denso',
+  checkPageFitRun: 'Ajustar páginas',
+  checkPageFitDone: '{applied} ajustes aplicados ({before} → {after} pág.)',
+  checkPageFitNoChange: 'No se necesitaron ajustes.',
+  checkFormGuard: 'Revisar marcadores',
+  checkFormGuardOk: 'No quedan marcadores sin rellenar.',
+  checkFormGuardHits: '{count} marcadores pendientes',
+  aiPrivacyOff: 'Seudonimización: No',
+  aiPrivacyStandard: 'Seudonimización: Estándar',
+  aiPrivacyStrict: 'Seudonimización: Estricta',
+  aiPrivacyTip:
+    'Reemplaza localmente los datos personales detectados por etiquetas antes de enviarlos a la IA y los restaura al escribir (basado en reglas).',
+  aiPrivacyCount: 'Protegidos: {count}',
 } satisfies Record<keyof typeof zh, string>

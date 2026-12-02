@@ -326,4 +326,21 @@ export const he = {
     'התווים נספרים כולל רווחים. ללא רווחים: כל המסמך {totalNoSpace}. כמו במידע על המסמך, כותרות עליונות ותחתונות, הערות שוליים והערות סיום אינן נספרות.',
   charCountHintSelected:
     'כולל רווחים: נבחר {selected} / כל המסמך {total}. ללא רווחים: נבחר {selectedNoSpace} / כל המסמך {totalNoSpace}. כמו במידע על המסמך, כותרות עליונות ותחתונות, הערות שוליים והערות סיום אינן נספרות.',
+  checkRuleSetLabel: 'ערכת כללים',
+  checkPageFitTitle: 'התאמת עמודים',
+  checkPageFitMinimal: 'מינימלי',
+  checkPageFitReadable: 'קריא',
+  checkPageFitGongmun: 'רשמי צפוף',
+  checkPageFitRun: 'סדר עמודים',
+  checkPageFitDone: 'עודכנו {applied} פריטים ({before} ← {after} עמ׳)',
+  checkPageFitNoChange: 'אין צורך בהתאמות.',
+  checkFormGuard: 'בדיקת מצייני מיקום',
+  checkFormGuardOk: 'לא נמצאו מצייני מיקום ריקים.',
+  checkFormGuardHits: 'נותרו {count} מצייני מיקום',
+  aiPrivacyOff: 'פסאודונימיזציה: כבוי',
+  aiPrivacyStandard: 'פסאודונימיזציה: רגיל',
+  aiPrivacyStrict: 'פסאודונימיזציה: מחמיר',
+  aiPrivacyTip:
+    'מחליף מקומית פרטים מזהים בתגיות לפני השליחה ל-AI ומשחזר אותם בכתיבה למסמך (מבוסס כללים).',
+  aiPrivacyCount: 'מוסתרים: {count}',
 } satisfies Record<keyof typeof zh, string>

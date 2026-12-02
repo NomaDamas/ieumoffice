@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const fr = {
+  homeSetGeneralTitle: 'Général',
   homeSetEditorsTitle: 'Éditeurs',
   homeSetEditorsHint:
     'Les éditeurs désactivés disparaissent de la liste des nouveaux documents. Tout désactiver revient à tout activer.',

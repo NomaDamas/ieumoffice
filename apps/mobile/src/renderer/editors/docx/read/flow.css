@@ -11,6 +11,8 @@
 .m-docx-editor {
   flex: 1;
   min-height: 0;
+  /* room after the text for the floating row */
+  padding-bottom: var(--ds-floating-reserved, 0px);
   overflow: auto;
 }
 

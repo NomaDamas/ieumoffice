@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react'
 import { isMobileCommandError, MobileCommandError } from '@genoffice/mobile-bridge/transport'
 import { base64ToBytes } from '@genoffice/mobile-bridge/html'
 import { bytesToBase64 } from '@genoffice/mobile-bridge/pdf-tools'
+import { DocSkeleton } from '../../ds'
+import './read/flow.css'
 import { EditorShell } from '../../shell/EditorShell'
 import type { EditorDocument, EditorKind } from '../editorKind'
 import { pickImageFile } from '../pickPicture'
@@ -61,6 +63,7 @@ export function createDocxEditorKind(
     hasAi: false,
     recoveryFormat: () => 'docx',
     async open({ session, client, recoveryBytesBase64, isUntitled, lang = 'en' }) {
+      const openedAt = Date.now()
       const [parts, data] = await Promise.all([
         (options.loadParts ?? loadParts)(),
         recoveryBytesBase64 ??
@@ -173,12 +176,20 @@ export function createDocxEditorKind(
                       quickActions={[]}
                       viewTools={[]}
                       onFitToWidth={() => {}}
-                      children={null}
-                    />
+                    >
+                      <div className="m-docx-workspace">
+                        <DocSkeleton
+                          active
+                          since={openedAt}
+                          label={host.translate('checkRunning')}
+                        />
+                      </div>
+                    </EditorShell>
                   }
                 >
                   <ReadWorkspace
                     {...props}
+                    openedAt={openedAt}
                     docKey={pageDocKey}
                     savedPageBytes={persisted !== original ? persisted : null}
                     result={parse.result}

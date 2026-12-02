@@ -333,4 +333,21 @@ export const hi = {
     'अक्षर रिक्त स्थान सहित गिने जाते हैं। रिक्त स्थान के बिना: पूरा दस्तावेज़ {totalNoSpace}। दस्तावेज़ जानकारी की तरह, हेडर, फ़ुटर, फ़ुटनोट और एंडनोट नहीं गिने जाते।',
   charCountHintSelected:
     'रिक्त स्थान सहित: चुने गए {selected} / पूरा दस्तावेज़ {total}। रिक्त स्थान के बिना: चुने गए {selectedNoSpace} / पूरा दस्तावेज़ {totalNoSpace}। दस्तावेज़ जानकारी की तरह, हेडर, फ़ुटर, फ़ुटनोट और एंडनोट नहीं गिने जाते।',
+  checkRuleSetLabel: 'नियम समूह',
+  checkPageFitTitle: 'पृष्ठ समायोजन',
+  checkPageFitMinimal: 'न्यूनतम',
+  checkPageFitReadable: 'पठनीय',
+  checkPageFitGongmun: 'आधिकारिक सघन',
+  checkPageFitRun: 'पृष्ठ सँवारें',
+  checkPageFitDone: '{applied} स्थान समायोजित ({before} → {after} पृष्ठ)',
+  checkPageFitNoChange: 'किसी समायोजन की आवश्यकता नहीं है।',
+  checkFormGuard: 'प्लेसहोल्डर जाँचें',
+  checkFormGuardOk: 'कोई अधूरा प्लेसहोल्डर नहीं मिला।',
+  checkFormGuardHits: '{count} अधूरे प्लेसहोल्डर',
+  aiPrivacyOff: 'गोपनीयता सुरक्षा: बंद',
+  aiPrivacyStandard: 'गोपनीयता सुरक्षा: मानक',
+  aiPrivacyStrict: 'गोपनीयता सुरक्षा: सख्त',
+  aiPrivacyTip:
+    'एआई को भेजने से पहले व्यक्तिगत जानकारी को स्थानीय रूप से छद्म टैग में बदलता है और लिखते समय मूल मान लौटाता है (नियम-आधारित)।',
+  aiPrivacyCount: 'सुरक्षित: {count}',
 } satisfies Record<keyof typeof zh, string>

@@ -10,6 +10,7 @@
  * Keeping the screen on while a tool runs is wired via T6's
  * `useKeepScreenOn(host.client, phase === 'running')`.
  */
+import { Button, EmptyState, IconButton, StickyActions, iconPx } from '../../ds'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   checkOptions,
@@ -23,6 +24,7 @@ import {
   sharePdfToolResult,
 } from '@genoffice/mobile-bridge/pdf-tools'
 import { isMobileCommandError, type MobileDocFormat } from '@genoffice/mobile-bridge/transport'
+import { pdfToolsIcons } from '../../components/icons/pdfTools'
 import { IconBack } from '../../components/MobileIcons'
 import type { HomeHost } from '../../home/homeHost'
 import { useKeepScreenOn } from '../../home/keepScreenOn'
@@ -60,6 +62,8 @@ type HostWithCopy = HomeHost & {
   }): Promise<boolean | void>
 }
 
+const BlankIcon = pdfToolsIcons.blankPages
+
 type Phase = 'files' | 'options' | 'running' | 'review' | 'result'
 
 interface Results {
@@ -85,8 +89,9 @@ function validate(
   tool: MobilePdfToolId,
   raw: Record<string, unknown>,
   pageCount: number,
+  backgroundPageCount = 1,
 ): Validated {
-  const checked = checkOptions(tool, raw, pageCount)
+  const checked = checkOptions(tool, raw, pageCount, backgroundPageCount)
   if (!checked.ok) return checked
   if (
     tool === 'encrypt' &&
@@ -147,6 +152,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
       ? start.inputs.map((input) => makeEntry(input, input.sizeBytes ?? null))
       : [],
   )
+  const [backgroundEntry, setBackgroundEntry] = useState<FileEntry | null>(null)
   const [phase, setPhase] = useState<Phase>('files')
   const [raw, setRaw] = useState<Record<string, unknown>>(() =>
     firstTool ? initialToolOptions(firstTool) : {},
@@ -172,6 +178,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   }, [env.createEngine])
   // the inspection under way: its own token, so an answer from a disposed engine is dropped
   const checkingRef = useRef<object | null>(null)
+  const [inspecting, setInspecting] = useState(false)
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -181,6 +188,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
       // StrictMode mounts twice in development: the disposed engine's inspection
       // is let go here, and the remount inspects the same file with a new engine
       checkingRef.current = null
+      setInspecting(false)
     }
   }, [])
 
@@ -189,15 +197,21 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     titleRef.current?.focus()
   }, [tool])
 
-  // inspect the picked files one at a time
+  // inspect the picked files one at a time (including overlay's background PDF)
   useEffect(() => {
-    if (!tool || checkingRef.current !== null) return
-    const next = entries.find((entry) => entry.check === 'pending')
-    if (!next) return
+    if (!tool || inspecting || checkingRef.current !== null) return
+    const nextEntry = entries.find((entry) => entry.check === 'pending')
+    const target: { kind: 'entry' | 'background'; entry: FileEntry } | null = nextEntry
+      ? { kind: 'entry', entry: nextEntry }
+      : backgroundEntry?.check === 'pending'
+        ? { kind: 'background', entry: backgroundEntry }
+        : null
+    if (!target) return
     const token = {}
     checkingRef.current = token
+    setInspecting(true)
     void getEngine()
-      .inspect(next.file, tool)
+      .inspect(target.entry.file, tool)
       .then(
         (found) => found,
         () => null,
@@ -207,23 +221,28 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
         if (checkingRef.current !== token) return
         checkingRef.current = null
         if (!mountedRef.current) return
-        setEntries((list) =>
-          list.map((entry) =>
-            entry.id !== next.id
-              ? entry
-              : {
-                  ...entry,
-                  sizeBytes: entry.sizeBytes ?? found?.sizeBytes ?? null,
-                  check: found
-                    ? found.ok
-                      ? { ok: true, pages: found.pages }
-                      : { ok: false, problem: found.problem }
-                    : { ok: false, problem: 'unreadable' },
-                },
-          ),
-        )
+        const applyCheck = (entry: FileEntry): FileEntry => ({
+          ...entry,
+          sizeBytes: entry.sizeBytes ?? found?.sizeBytes ?? null,
+          check: found
+            ? found.ok
+              ? { ok: true, pages: found.pages }
+              : { ok: false, problem: found.problem }
+            : { ok: false, problem: 'unreadable' },
+        })
+        if (target.kind === 'entry') {
+          setEntries((list) =>
+            list.map((entry) => (entry.id !== target.entry.id ? entry : applyCheck(entry))),
+          )
+        } else {
+          setBackgroundEntry((current) =>
+            current && current.id === target.entry.id ? applyCheck(current) : current,
+          )
+        }
+        // always re-render when the check ends so a replacement picked mid-flight gets inspected
+        setInspecting(false)
       })
-  }, [entries, tool, getEngine])
+  }, [entries, backgroundEntry, tool, getEngine, inspecting])
 
   const usable = useMemo(
     () => entries.filter((entry) => entry.check !== 'pending' && entry.check.ok),
@@ -233,18 +252,26 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     const first = usable[0]?.check
     return first && first !== 'pending' && first.ok ? first.pages : 1
   })()
+  const backgroundUsable =
+    backgroundEntry !== null && backgroundEntry.check !== 'pending' && backgroundEntry.check.ok
+  const backgroundPageCount =
+    backgroundEntry !== null && backgroundEntry.check !== 'pending' && backgroundEntry.check.ok
+      ? backgroundEntry.check.pages
+      : 1
   const takesMany = tool ? toolTakesMany(tool) : false
   const canNext =
     tool !== null &&
     entries.every((entry) => entry.check !== 'pending') &&
-    usable.length >= toolMinInputs(tool)
+    usable.length >= toolMinInputs(tool) &&
+    (tool !== 'overlay' || backgroundUsable)
 
-  const validated = tool ? validate(tool, raw, pageCount) : null
+  const validated = tool ? validate(tool, raw, pageCount, backgroundPageCount) : null
   const optionsError = attempted && validated && !validated.ok ? validated.error : null
 
   const resetTool = (next: MobilePdfToolId | null) => {
     setTool(next)
     setEntries([])
+    setBackgroundEntry(null)
     setRaw(next ? initialToolOptions(next) : {})
     setAttempted(false)
     setNotice(null)
@@ -283,6 +310,10 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     const made = picked.map((file) => makeEntry(toolFileOf(file), file.size))
     setEntries((list) => (takesMany ? [...list, ...made] : made.slice(0, 1)))
   }
+  const pickBackground = (file: File) => {
+    setBackgroundEntry(makeEntry(toolFileOf(file), file.size))
+    setRaw((current) => ({ ...current, backgroundPage: 1 }))
+  }
   const moveFile = (id: number, by: -1 | 1) => {
     setEntries((list) => {
       const from = list.findIndex((entry) => entry.id === id)
@@ -314,14 +345,13 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     setFinding(false)
     setProgress(null)
     setPhase('running')
-    const outcome = await getEngine().run(
-      tool,
-      usable.map((entry) => entry.file),
-      options,
-      (done, total) => {
-        if (mountedRef.current) setProgress({ done, total })
-      },
-    )
+    const runFiles =
+      tool === 'overlay' && backgroundEntry && usable[0]
+        ? [usable[0].file, backgroundEntry.file]
+        : usable.map((entry) => entry.file)
+    const outcome = await getEngine().run(tool, runFiles, options, (done, total) => {
+      if (mountedRef.current) setProgress({ done, total })
+    })
     if (!mountedRef.current) return
     setRaw(withoutPasswords)
     setAttempted(false)
@@ -512,9 +542,13 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
     body = (
       <div className="pdf-tools-review" data-testid="pdf-tools-review">
         {blank.candidates.length === 0 ? (
-          <p className="pdf-tools-notice" role="status">
-            {t('pdfToolsBlankNone')}
-          </p>
+          <div role="status">
+            <EmptyState
+              plain
+              icon={<BlankIcon size={iconPx('xl')} />}
+              title={t('pdfToolsBlankNone')}
+            />
+          </div>
         ) : (
           <>
             <p className="mobile-muted">
@@ -534,16 +568,15 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
           </>
         )}
         {notice && <ProblemNote role="alert">{t(notice)}</ProblemNote>}
-        <div className="pdf-tools-step-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
+        <StickyActions>
+          <Button
+            variant="primary"
             disabled={chosen.size === 0 || allChosen}
             onClick={removeChosen}
           >
             {t('pdfToolsRemoveChosenPages')}
-          </button>
-        </div>
+          </Button>
+        </StickyActions>
       </div>
     )
   } else {
@@ -551,10 +584,12 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
       <FilesStep
         tool={tool}
         entries={entries}
+        backgroundEntry={backgroundEntry}
         takesMany={takesMany}
         inputKind={toolInputKind(tool)}
         canNext={canNext}
         onAdd={addFiles}
+        onPickBackground={pickBackground}
         onMove={moveFile}
         onRemove={removeFile}
         onNext={() => {
@@ -569,15 +604,11 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
   return (
     <div className="pdf-tools-flow" data-testid="pdf-tools-flow">
       <header className="mobile-appbar">
-        <button
-          type="button"
-          className="mobile-icon-btn"
+        <IconButton
           onClick={onAppBarBack}
-          aria-label={t('back')}
-          title={t('back')}
-        >
-          <IconBack size={22} />
-        </button>
+          label={t('back')}
+          icon={<IconBack size={iconPx('m')} />}
+        />
         <h1 ref={titleRef} className="mobile-appbar-title" tabIndex={-1}>
           {title}
         </h1>
@@ -599,6 +630,7 @@ export default function PdfToolsFlowScreen({ host, start, onClose }: PdfToolsFlo
             <ToolOptionsForm
               tool={tool}
               pageCount={pageCount}
+              backgroundPageCount={backgroundPageCount}
               input={usable[0]?.file ?? null}
               raw={raw}
               onChange={(next) => {

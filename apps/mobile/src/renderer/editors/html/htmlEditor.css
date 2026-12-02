@@ -1,6 +1,7 @@
 /* HTML editor (spec 5.2, 5.3): the preview frame fills the document area at the screen width;
  * a page wider than that scrolls sideways inside the frame. */
 .web-html-viewport {
+  max-width: none;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -11,6 +12,7 @@
 /* An HTML page is drawn on the browser's own light canvas in every app theme, as on the desktop:
  * a page without its own colours stays readable in the dark theme. */
 .web-html-frame {
+  max-width: none;
   flex: 1;
   width: 100%;
   min-height: 0;
@@ -64,6 +66,7 @@
 }
 
 .web-html-source {
+  max-width: none;
   flex: 1;
   width: 100%;
   min-height: 100%;
@@ -84,4 +87,8 @@
 .web-html-source:focus,
 .web-html-source:focus-visible {
   outline: none;
+}
+
+.web-html-source:read-only {
+  padding-bottom: max(var(--m-space-10), var(--ds-floating-reserved, 0px));
 }

@@ -298,7 +298,7 @@ async function toRunning(start: PdfToolsFlowStart, setup: Omit<FlowSetup, 'start
   const made = await renderFlow({ start, ...setup })
   // from the list: the reverse tool
   if (start.kind === 'menu')
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="reverse"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-reverse"]')!)
   if (rows().length === 0)
     await pickFiles([new File(['%PDF'], 'a.pdf', { type: 'application/pdf' })])
   await click(button(en('pdfToolsNext')))
@@ -309,7 +309,7 @@ async function toRunning(start: PdfToolsFlowStart, setup: Omit<FlowSetup, 'start
 // ---- tests
 
 describe('tools list', () => {
-  it('shows the intro, the four groups and every first-version tool, without the edit card when no PDF editor is registered', async () => {
+  it('shows the intro, the six groups and every mobile tool, without the edit card when no PDF editor is registered', async () => {
     const { host } = makeHost()
     await render(<ToolsList host={host} onPickTool={() => {}} />, {})
     expect(body().textContent).toContain(en('pdfToolsIntro'))
@@ -320,13 +320,15 @@ describe('tools list', () => {
       en('pdfToolsGroupConvert'),
       en('pdfToolsGroupSizeSecurity'),
       en('pdfToolsGroupClean'),
+      en('pdfToolsGroupPrint'),
+      en('pdfToolsGroupDecorate'),
     ])
-    const cards = [...body().querySelectorAll<HTMLElement>('.pdf-tools-card')]
-    expect(cards.map((c) => c.dataset.tool)).toEqual([...MOBILE_PDF_TOOLS])
+    const cards = [...body().querySelectorAll<HTMLElement>('[data-testid^="pdf-tool-"]')]
+    expect(cards.map((c) => c.dataset.testid?.slice(9))).toEqual([...MOBILE_PDF_TOOLS])
     expect(cards[0]!.textContent).toContain(en('pdfToolsToolMerge'))
     expect(cards[0]!.textContent).toContain(en('pdfToolsDescMerge'))
     expect(cards[0]!.querySelector('svg')).not.toBeNull()
-    expect(body().querySelector('[data-tool="edit"]')).toBeNull()
+    expect(body().querySelector('[data-testid="pdf-tool-edit"]')).toBeNull()
   })
 
   it('shows the edit card once the registry has an editor that opens .pdf', async () => {
@@ -335,7 +337,7 @@ describe('tools list', () => {
       const { host } = makeHost()
       await render(<ToolsList host={host} onPickTool={() => {}} />, {})
       expect(body().textContent).toContain(en('pdfToolsGroupEditor'))
-      expect(body().querySelector('[data-tool="edit"]')).not.toBeNull()
+      expect(body().querySelector('[data-testid="pdf-tool-edit"]')).not.toBeNull()
     } finally {
       registry.withPdf = false
     }
@@ -351,20 +353,20 @@ describe('tools list', () => {
       editorOpens: (ext) => ext === 'pdf',
     })
     expect(body().textContent).toContain(en('pdfToolsGroupEditor'))
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="edit"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-edit"]')!)
     expect(host.client.pickOpenFile).toHaveBeenCalledWith(['pdf'])
     expect(host.openSession).toHaveBeenCalledWith(session)
     expect(onLeave).toHaveBeenCalledTimes(1)
 
     // a closed picker is silent; another failure is told
     host.client.pickOpenFile.mockRejectedValueOnce(parseMobileCommandError(cancelled))
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="edit"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-edit"]')!)
     expect(host.showToast).not.toHaveBeenCalled()
     host.client.pickOpenFile.mockRejectedValueOnce(new Error('boom'))
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="edit"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-edit"]')!)
     expect(host.showToast).toHaveBeenCalledWith({ message: en('pdfToolsErrFailed'), tone: 'error' })
 
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="compress"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-compress"]')!)
     expect(onPickTool).toHaveBeenCalledWith('compress')
   })
 })
@@ -374,7 +376,7 @@ describe('flow starts', () => {
     const { onClose } = await renderFlow({ start: { kind: 'menu' } })
     expect(title()).toBe(en('pdfToolsWindowTitle'))
     expect(body().querySelector('[data-testid="pdf-tools-list"]')).not.toBeNull()
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="reverse"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-reverse"]')!)
     expect(title()).toBe(en('pdfToolsToolReverse'))
     expect(body().querySelector('[data-testid="pdf-tools-files"]')).not.toBeNull()
     await systemBack()
@@ -513,6 +515,154 @@ describe('files step', () => {
     expect(rowNames()).toEqual(['locked.pdf'])
     expect(button(en('pdfToolsNext')).disabled).toBe(false)
   })
+
+  it('duplex: enables [Next] with one usable PDF, reorders multiple, and runs with sheetPages', async () => {
+    const { engine } = await renderFlow({ start: { kind: 'tool', tool: 'duplex' } })
+    expect(body().textContent).toContain(en('pdfToolsHintDuplex'))
+    const picker = body().querySelector<HTMLInputElement>('[data-testid="pdf-tools-file-input"]')!
+    expect(picker.multiple).toBe(true)
+    expect(button(en('pdfToolsNext')).disabled).toBe(true)
+
+    await pickFiles([new File(['1'], 'part1.pdf', { type: 'application/pdf' })])
+    expect(button(en('pdfToolsNext')).disabled).toBe(false)
+
+    await pickFiles([new File(['2'], 'part2.pdf', { type: 'application/pdf' })])
+    expect(rowNames()).toEqual(['part1.pdf', 'part2.pdf'])
+    const up = rows()[1]!.querySelector<HTMLButtonElement>(
+      `[aria-label="${en('pdfToolsMoveUp')}"]`,
+    )!
+    await click(up)
+    expect(rowNames()).toEqual(['part2.pdf', 'part1.pdf'])
+
+    await click(button(en('pdfToolsNext')))
+    expect(optionsSheet()).not.toBeNull()
+    await click(button(en('pdfToolsStart')))
+    expect(engine.runs).toHaveLength(1)
+    expect(engine.runs[0]!.tool).toBe('duplex')
+    expect(engine.runs[0]!.files.map((f) => f.name)).toEqual(['part2.pdf', 'part1.pdf'])
+    expect(engine.runs[0]!.options).toEqual({ sheetPages: 1 })
+  })
+})
+
+describe('overlay two-slot files and flow', () => {
+  async function pickBackground(files: File[]) {
+    const picker = body().querySelector<HTMLInputElement>(
+      '[data-testid="pdf-tools-background-input"]',
+    )!
+    Object.defineProperty(picker, 'files', { value: files, configurable: true })
+    await act(async () => {
+      picker.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+  }
+
+  it('shows two slots, requires both document and background PDFs, rejects broken background, and runs with [doc, bg]', async () => {
+    const engine = makeEngine({
+      'doc.pdf': { ok: true, pages: 5 },
+      'locked-bg.pdf': { ok: false, problem: 'encrypted' },
+      'bg-multi.pdf': { ok: true, pages: 4 },
+      'bg-one.pdf': { ok: true, pages: 1 },
+    })
+    await renderFlow({ start: { kind: 'tool', tool: 'overlay' }, engine })
+
+    expect(body().textContent).toContain(en('pdfToolsHintOverlay'))
+    const docSlot = body().querySelector('[data-testid="pdf-tools-overlay-document"]')!
+    const bgSlot = body().querySelector('[data-testid="pdf-tools-overlay-background"]')!
+    expect(docSlot.textContent).toContain(en('pdfToolsLabelDocument'))
+    expect(bgSlot.textContent).toContain(en('pdfToolsLabelBackground'))
+    expect(button(en('pdfToolsPickFiles'))).toBeTruthy()
+    expect(button(en('pdfToolsPickBackground'))).toBeTruthy()
+    expect(button(en('pdfToolsNext')).disabled).toBe(true)
+
+    // picking only document is not enough
+    await pickFiles([new File(['1'], 'doc.pdf', { type: 'application/pdf' })])
+    expect(docSlot.textContent).toContain('doc.pdf')
+    expect(docSlot.textContent).toContain(en('pdfToolsReplaceFile'))
+    expect(button(en('pdfToolsNext')).disabled).toBe(true)
+
+    // picking an encrypted background shows a problem in the background slot and keeps [Next] disabled
+    await pickBackground([new File(['2'], 'locked-bg.pdf', { type: 'application/pdf' })])
+    expect(bgSlot.textContent).toContain('locked-bg.pdf')
+    expect(bgSlot.textContent).toContain(en('pdfToolsProblemEncrypted'))
+    expect(button(en('pdfToolsNext')).disabled).toBe(true)
+
+    // replacing with a valid multi-page background enables [Next]
+    await pickBackground([new File(['3'], 'bg-multi.pdf', { type: 'application/pdf' })])
+    expect(bgSlot.textContent).toContain('bg-multi.pdf')
+    expect(bgSlot.textContent).toContain(en('pdfToolsPageCount', { n: 4 }))
+    expect(bgSlot.textContent).toContain(en('pdfToolsReplaceBackground'))
+    expect(button(en('pdfToolsNext')).disabled).toBe(false)
+
+    // options sheet exposes the numeric background page input for multi-page background
+    await click(button(en('pdfToolsNext')))
+    expect(optionsSheet()).not.toBeNull()
+    const bgInputLabel = [
+      ...optionsSheet()!.querySelectorAll<HTMLLabelElement>('label.pdf-tools-field-label'),
+    ].find((l) => l.textContent?.trim() === en('pdfToolsOptBackgroundPage'))!
+    const bgPageInput = document.getElementById(bgInputLabel.htmlFor) as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    await act(async () => {
+      setter.call(bgPageInput, '3')
+      bgPageInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    // going back to files and replacing with a 1-page background resets backgroundPage to 1 and hides the field
+    await click(button(en('pdfToolsClose')))
+    expect(optionsSheet()).toBeNull()
+    await pickBackground([new File(['4'], 'bg-one.pdf', { type: 'application/pdf' })])
+    await click(button(en('pdfToolsNext')))
+    expect(
+      [...optionsSheet()!.querySelectorAll<HTMLLabelElement>('label.pdf-tools-field-label')].find(
+        (l) => l.textContent?.trim() === en('pdfToolsOptBackgroundPage'),
+      ),
+    ).toBeUndefined()
+
+    await click(button(en('pdfToolsStart')))
+    expect(engine.runs).toHaveLength(1)
+    expect(engine.runs[0]!.tool).toBe('overlay')
+    expect(engine.runs[0]!.files.map((f) => f.name)).toEqual(['doc.pdf', 'bg-one.pdf'])
+    expect(engine.runs[0]!.options).toEqual({ layer: 'behind', backgroundPage: 1, applyPages: '' })
+
+    await act(async () =>
+      engine.runs[0]!.done.resolve({ ok: true, files: [pdfResult('doc-overlay.pdf', 1024)] }),
+    )
+    await flush()
+    expect(resultSheet()).not.toBeNull()
+    expect(resultSheet()!.textContent).toContain(en('pdfToolsDoneOne', { name: 'doc-overlay.pdf' }))
+  })
+
+  it('inspects the replacement background when swapped while the first check is in flight', async () => {
+    const engine = makeEngine({
+      'doc.pdf': { ok: true, pages: 3 },
+      'bg1.pdf': { ok: true, pages: 2 },
+      'bg2.pdf': { ok: true, pages: 5 },
+    })
+    await renderFlow({ start: { kind: 'tool', tool: 'overlay' }, engine })
+    await pickFiles([new File(['1'], 'doc.pdf', { type: 'application/pdf' })])
+
+    const gate = engine.holdInspections()
+    await pickBackground([new File(['2'], 'bg1.pdf', { type: 'application/pdf' })])
+    expect(gate.pending()).toBe(1)
+    expect(
+      body().querySelector('[data-testid="pdf-tools-background-row"]')?.getAttribute('aria-busy'),
+    ).toBe('true')
+    expect(button(en('pdfToolsNext')).disabled).toBe(true)
+
+    // replace the background before bg1.pdf finishes inspecting
+    await pickBackground([new File(['3'], 'bg2.pdf', { type: 'application/pdf' })])
+    await act(async () => gate.release())
+    await flush()
+    expect(gate.pending()).toBe(1)
+    await act(async () => gate.release())
+    await flush()
+
+    const bgRow = body().querySelector('[data-testid="pdf-tools-background-row"]')!
+    expect(engine.inspected).toContain('bg2.pdf')
+    expect(bgRow.getAttribute('aria-busy')).toBeNull()
+    expect(bgRow.textContent).toContain('bg2.pdf')
+    expect(bgRow.textContent).toContain(en('pdfToolsPageCount', { n: 5 }))
+    expect(button(en('pdfToolsNext')).disabled).toBe(false)
+  })
 })
 
 describe('options and running', () => {
@@ -541,10 +691,10 @@ describe('options and running', () => {
     expect(run.files.map((f) => f.name)).toEqual(['a.pdf'])
     expect(run.options).toEqual({ rotation: 90 })
     const bar = body().querySelector('[role="progressbar"]')!
-    expect(bar.getAttribute('data-indeterminate')).toBe('true')
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false)
     await act(async () => run.onProgress?.(1, 3))
-    expect(bar.getAttribute('aria-valuenow')).toBe('1')
-    expect(bar.getAttribute('aria-valuemax')).toBe('3')
+    expect(bar.getAttribute('aria-valuenow')).toBe('33')
+    expect(bar.getAttribute('aria-valuemax')).toBe('100')
     expect(body().textContent).toContain(en('pdfToolsWorkingProgress', { done: 1, total: 3 }))
     await act(async () => run.done.resolve({ ok: true, files: [pdfResult('a-rotated.pdf', 2048)] }))
     await flush()
@@ -859,7 +1009,7 @@ describe('home [Tools] tab', () => {
     })
     expect(body().querySelector('[data-testid="pdf-tools-list"]')).not.toBeNull()
     expect(body().querySelector('[data-testid="pdf-tools-flow"]')).toBeNull()
-    await click(body().querySelector<HTMLButtonElement>('[data-tool="merge"]')!)
+    await click(body().querySelector<HTMLButtonElement>('[data-testid="pdf-tool-merge"]')!)
     for (let i = 0; i < 50 && !body().querySelector('[data-testid="pdf-tools-flow"]'); i++)
       await flush(1)
     expect(title()).toBe(en('pdfToolsToolMerge'))

@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const vi = {
+  homeSetGeneralTitle: 'Chung',
   homeSetEditorsTitle: 'Trình soạn thảo',
   homeSetEditorsHint:
     'Trình soạn thảo đã tắt sẽ không có trong danh sách tài liệu mới. Tắt hết thì xem như bật hết.',

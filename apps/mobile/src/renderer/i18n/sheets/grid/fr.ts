@@ -37,4 +37,10 @@ export const fr = {
   sheetsSheetNameTaken: 'Une feuille porte déjà ce nom.',
   sheetsNameBox: 'Zone Nom',
   sheetsNameBoxDropdown: 'Liste de la zone Nom',
+  sheetsValidationRefused:
+    'Cette valeur ne respecte pas la règle de validation des données de la cellule.',
+  sheetsValidationChecking: 'Vérification de la validation des données de la cellule…',
+  sheetsValidationStopWaiting: 'Arrêter',
+  sheetsValidationPendingEdit:
+    'La validation des données de la cellule est encore en cours. Modifiez de nouveau une fois terminée, ou choisissez Enregistrer puis Arrêter.',
 } as const satisfies Record<keyof typeof zh, string>

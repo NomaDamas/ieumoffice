@@ -911,7 +911,7 @@ describe('feature slots', () => {
     act(() => host.querySelector<HTMLElement>('[data-testid="pdf-tool-pen"]')!.click())
     expect(seen.at(-1)!.toolActive).toBe(true)
     expect(seen.at(-1)!.activeTool).toBe('pen')
-    expect(host.querySelector('[data-testid="pdf-tool-pen"]')?.getAttribute('data-active')).toBe(
+    expect(host.querySelector('[data-testid="pdf-tool-pen"]')?.getAttribute('aria-pressed')).toBe(
       'true',
     )
     expect(host.querySelector('[data-testid="probe-stage"]')?.textContent).toBe('1')

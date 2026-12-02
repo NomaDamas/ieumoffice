@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const th = {
+  homeSetGeneralTitle: 'ทั่วไป',
   homeSetEditorsTitle: 'ตัวแก้ไข',
   homeSetEditorsHint:
     'ตัวแก้ไขที่ปิดไว้จะไม่อยู่ในรายการเอกสารใหม่ ถ้าปิดทั้งหมดจะถือว่าเปิดทั้งหมด',

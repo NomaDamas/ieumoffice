@@ -59,7 +59,6 @@ import { MobileLocaleProvider } from '../src/renderer/i18n'
 
 let host: HTMLDivElement
 let root: Root
-const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
 const studioDoc = () => studio.frame!.contentDocument!
 const surface = () => studioDoc().getElementById('scroll-container')!
 const canvas = () => studioDoc().querySelector('#scroll-content canvas')!
@@ -233,42 +232,5 @@ describe('HWP view mode', () => {
     press()
     release()
     expect(seen()).toEqual(['mousedown', 'mouseup'])
-  })
-})
-
-describe('HWP page previews', () => {
-  it('go to the first paragraph of the page that was picked', async () => {
-    studio.invoke.mockImplementation(async (_plugin, method) =>
-      method === 'pageCount'
-        ? 3
-        : method === 'pageTarget'
-          ? { ok: true, page: 2, target: { kind: 'body_paragraph', section: 1, paragraph: 4 } }
-          : null,
-    )
-    await draw()
-    await act(async () => byId('view-tool-pageThumbs')!.click())
-    await settle()
-    act(() => byId('hwp-page-thumb-2')!.click())
-    await settle(10)
-    expect(studio.invoke).toHaveBeenCalledWith('ieum-agent', 'pageTarget', [2])
-    expect(studio.invoke).toHaveBeenCalledWith('ieum-agent', 'reveal', [
-      { sec: 1, para: 4, offset: 0, length: 0 },
-    ])
-  })
-
-  it('stay where they are for a page without a paragraph of its own', async () => {
-    studio.invoke.mockImplementation(async (_plugin, method) =>
-      method === 'pageCount'
-        ? 3
-        : method === 'pageTarget'
-          ? { ok: false, reason: 'no_paragraph' }
-          : null,
-    )
-    await draw()
-    await act(async () => byId('view-tool-pageThumbs')!.click())
-    await settle()
-    act(() => byId('hwp-page-thumb-1')!.click())
-    await settle(10)
-    expect(studio.invoke.mock.calls.some(([, method]) => method === 'reveal')).toBe(false)
   })
 })

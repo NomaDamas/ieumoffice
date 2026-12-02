@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const pl = {
+  homeSetGeneralTitle: 'Ogólne',
   homeSetEditorsTitle: 'Edytory',
   homeSetEditorsHint:
     'Wyłączone edytory znikają z listy nowych dokumentów. Wyłączenie wszystkich oznacza, że wszystkie są włączone.',

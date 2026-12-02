@@ -14,7 +14,17 @@ function makeTransport(invoke: MobileTransport['invoke']): MobileTransport {
   }
 }
 
-const TRACK_SUBPATHS = ['sheets', 'pdf', 'pdf-tools', 'html', 'readers', 'home'] as const
+const TRACK_SUBPATHS = [
+  'sheets',
+  'pdf',
+  'pdf-tools',
+  'html',
+  'readers',
+  'home',
+  'mindmap',
+  'scan',
+  'input-access',
+] as const
 
 describe('invokeMobileCommand', () => {
   it('returns the value the transport resolves with', async () => {
@@ -73,6 +83,9 @@ describe('track subpath modules', () => {
       import('@genoffice/mobile-bridge/html'),
       import('@genoffice/mobile-bridge/readers'),
       import('@genoffice/mobile-bridge/home'),
+      import('@genoffice/mobile-bridge/mindmap'),
+      import('@genoffice/mobile-bridge/scan'),
+      import('@genoffice/mobile-bridge/input-access'),
     ])
     expect(loaded).toHaveLength(TRACK_SUBPATHS.length)
     for (const mod of loaded) expect(typeof mod).toBe('object')

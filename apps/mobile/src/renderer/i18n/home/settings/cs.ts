@@ -1,6 +1,7 @@
 import type { zh } from './zh'
 
 export const cs = {
+  homeSetGeneralTitle: 'Obecné',
   homeSetEditorsTitle: 'Editory',
   homeSetEditorsHint:
     'Vypnuté editory zmizí ze seznamu nových dokumentů. Když vypnete všechny, berou se všechny jako zapnuté.',

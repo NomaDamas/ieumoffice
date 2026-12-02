@@ -2,15 +2,37 @@
  * Moved verbatim from mobile-tokens.css (design system split); the import order there
  * keeps the original cascade. Colors only reference @genoffice/ui/tokens.css variables. */
 
+/* ── Settings groups, one column (the home's tab and the Back screen) ── */
+
+.mobile-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-6);
+}
+
+/* Wide windows: the Back screen's column, the same width as in the home's tab. */
+:root[data-window='expanded'] .mobile-settings-body,
+:root[data-window='large'] .mobile-settings-body {
+  padding-left: max(
+    calc(var(--m-space-6) + var(--m-safe-left)),
+    calc((100% - var(--m-content-max)) / 2)
+  );
+  padding-right: max(
+    calc(var(--m-space-6) + var(--m-safe-right)),
+    calc((100% - var(--m-content-max)) / 2)
+  );
+}
+
 /* ── Settings Controls (IeumOffice settings.css label-left / control-right) ─ */
 
 .mobile-set-card {
   display: flex;
   flex-direction: column;
   padding: 0 var(--m-space-4);
-  border-radius: var(--radius-12);
+  border-radius: var(--m-radius-card);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--m-surface-raised);
+  box-shadow: var(--m-elev-0);
 }
 
 .mobile-set-row {
@@ -18,7 +40,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--m-space-4);
-  min-height: 54px;
+  min-height: var(--m-row-h);
   padding: var(--m-space-2) 0;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -39,9 +61,9 @@
   align-items: center;
   gap: var(--m-space-1);
   min-width: var(--m-hit);
-  min-height: var(--m-hit);
+  min-height: var(--m-control-h);
   padding: var(--m-space-2) var(--m-space-2);
-  border-radius: var(--radius-8);
+  border-radius: var(--m-radius-control);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -70,9 +92,9 @@
 
 .mobile-input {
   width: 100%;
-  min-height: var(--m-hit);
+  min-height: var(--m-control-h);
   padding: var(--m-space-2) var(--m-space-3);
-  border-radius: var(--radius-8);
+  border-radius: var(--m-radius-control);
   border: 1px solid var(--border-strong);
   background: var(--ai-composer-bg);
   color: var(--text-primary);
@@ -103,9 +125,10 @@
   left: 2px;
   width: 44px;
   height: 24px;
-  border-radius: 12px;
+  border-radius: var(--m-radius-full);
   background: var(--bg-hover-strong);
-  transition: background-color var(--transition-fast);
+  box-shadow: inset 0 0 0 1px var(--m-control-edge);
+  transition: background-color var(--m-motion-fast) var(--m-ease-standard);
 }
 
 .mobile-switch::after {
@@ -115,18 +138,27 @@
   left: 4px;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--shadow-btn-hover);
-  transition: transform var(--transition-fast);
+  border-radius: var(--m-radius-full);
+  background: var(--m-control-edge);
+  box-shadow: var(--m-elev-1);
+  transition:
+    background-color var(--m-motion-fast) var(--m-ease-standard),
+    transform var(--m-motion-fast) var(--m-ease-standard);
 }
 
 .mobile-switch:checked::before {
-  background: var(--color-btn-primary);
+  background: var(--m-primary);
+  box-shadow: none;
 }
 
 .mobile-switch:checked::after {
+  background: var(--m-on-primary);
   transform: translateX(20px);
+}
+
+.mobile-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .mobile-accordion-group {
@@ -147,7 +179,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--m-space-2);
-  min-height: 48px;
+  min-height: var(--m-btn-h);
   padding: var(--m-space-3) var(--m-space-3);
   border: 0;
   background: var(--surface);

@@ -15,11 +15,15 @@ import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   extractPdfPages,
+  mergePagesPdf,
   mergePdfInOrder,
   mirrorPageEngine,
   removePdfPages,
   rotateAllPdfPages,
+  setPdfPageSize,
+  splitPdfPages,
 } from '../src/mirror-pages'
+import { duplexMergeBytes, duplexMergeFrom } from '../src/print-prep'
 
 const FIXED_NOW = new Date('2026-01-02T03:04:05Z')
 
@@ -48,6 +52,12 @@ interface PcSavePdf {
   ): Promise<{ merged: Uint8Array; appended: number }>
   extractPagesBytes(bytes: Uint8Array, pages: number[]): Promise<Uint8Array>
   applySaveRequest(bytes: Uint8Array, request: PcSaveRequest): Promise<{ bytes: Uint8Array }>
+  mergePagesBytes(
+    bytes: Uint8Array,
+    options: { perSheet: number; direction: 'horizontal' | 'vertical'; separator: boolean },
+  ): Promise<Uint8Array>
+  setPageSizeBytes(bytes: Uint8Array, targetW: number, targetH: number): Promise<Uint8Array>
+  splitPagesBytes(bytes: Uint8Array, perPage: 2 | 4 | 9): Promise<Uint8Array>
 }
 
 let pc: PcSavePdf
@@ -282,8 +292,119 @@ describe('removePdfPages', () => {
   })
 })
 
+/** a page with no content stream (e.g. a blank page inserted by duplexMergeBytes) and a cropped page */
+async function blankAndCroppedPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const p1 = doc.addPage([595, 842])
+  p1.drawText('Page 1', { x: 40, y: 760, size: 12, font })
+  p1.setCropBox(20, 30, 500, 740)
+  // blank page with no Contents entry
+  const p2 = doc.addPage([595, 842])
+  p2.setRotation(degrees(90))
+  const p3 = doc.addPage([420, 595])
+  p3.drawText('Page 3', { x: 20, y: 520, size: 12, font })
+  p3.setRotation(degrees(270))
+  return doc.save({ useObjectStreams: false })
+}
+
+describe('mergePagesPdf', () => {
+  for (const sample of [...SAMPLES, { name: 'blank and cropped', make: blankAndCroppedPdf }]) {
+    it(`writes the bytes mergePagesBytes writes: ${sample.name}`, async () => {
+      const bytes = await sample.make()
+      const cases = [
+        { perSheet: 2, direction: 'horizontal' as const, separator: false },
+        { perSheet: 4, direction: 'vertical' as const, separator: true },
+        { perSheet: 6, direction: 'horizontal' as const, separator: true },
+        { perSheet: 9, direction: 'vertical' as const, separator: false },
+        { perSheet: 16, direction: 'horizontal' as const, separator: false },
+      ]
+      for (const opts of cases) {
+        same(await mergePagesPdf(bytes, opts), await pc.mergePagesBytes(bytes, opts))
+      }
+    })
+  }
+})
+
+describe('setPdfPageSize', () => {
+  for (const sample of [...SAMPLES, { name: 'blank and cropped', make: blankAndCroppedPdf }]) {
+    it(`writes the bytes setPageSizeBytes writes: ${sample.name}`, async () => {
+      const bytes = await sample.make()
+      for (const [w, h] of [
+        [595, 842],
+        [612, 792],
+        [420, 595],
+        [842, 1191],
+        [612, 1008],
+      ] as const) {
+        same(await setPdfPageSize(bytes, w, h), await pc.setPageSizeBytes(bytes, w, h))
+      }
+    })
+  }
+})
+
+describe('splitPdfPages', () => {
+  for (const sample of [...SAMPLES, { name: 'blank and cropped', make: blankAndCroppedPdf }]) {
+    it(`writes the bytes splitPagesBytes writes: ${sample.name}`, async () => {
+      const bytes = await sample.make()
+      for (const perPage of [2, 4, 9] as const) {
+        same(await splitPdfPages(bytes, perPage), await pc.splitPagesBytes(bytes, perPage))
+      }
+    })
+  }
+})
+
+/** Pre-streaming PC duplex merge kept here so the streaming test is not circular */
+async function referenceDuplexMerge(files: Uint8Array[], multiple: number): Promise<Uint8Array> {
+  const unit = Math.max(1, Math.floor(multiple))
+  const out = await PDFDocument.create()
+  for (const bytes of files) {
+    const src = await PDFDocument.load(bytes, { updateMetadata: false })
+    const copied = await out.copyPages(src, src.getPageIndices())
+    for (const page of copied) out.addPage(page)
+    const last = copied[copied.length - 1]
+    if (!last) continue
+    const pad = (unit - (copied.length % unit)) % unit
+    for (let i = pad; i > 0; i--) {
+      const blank = out.addPage([last.getWidth(), last.getHeight()])
+      blank.setRotation(last.getRotation())
+    }
+  }
+  return out.save({ useObjectStreams: false })
+}
+
+describe('duplexMergeFrom', () => {
+  it('reads one input at a time and matches the pre-streaming reference bytes', async () => {
+    const files = [await plainPages(1), await rotatedPages(), await plainPages(3, 200)]
+    const want = await referenceDuplexMerge(files, 4)
+    same(await duplexMergeBytes(files, 4), want)
+    const load = vi.spyOn(PDFDocument, 'load')
+    const loadsAtPull: number[] = []
+    let pulling = false
+    const inputs: AsyncIterable<Uint8Array> = {
+      [Symbol.asyncIterator]() {
+        let i = 0
+        return {
+          async next() {
+            expect(pulling).toBe(false)
+            pulling = true
+            loadsAtPull.push(load.mock.calls.length)
+            await Promise.resolve()
+            pulling = false
+            const value = files[i++]
+            return value ? { done: false, value } : { done: true, value: undefined }
+          },
+        }
+      },
+    }
+    const got = await duplexMergeFrom(inputs, 4)
+    expect(loadsAtPull).toEqual([0, 1, 2, 3])
+    same(got, want)
+  })
+})
+
 describe('mirrorPageEngine', () => {
-  it('uses the mirrors for page work and leaves the later tools out', async () => {
+  it('uses the mirrors for every page tool and matches PC bytes', async () => {
     const loadPdfium = vi.fn(async () => {
       throw new Error('not asked for')
     })
@@ -297,10 +418,13 @@ describe('mirrorPageEngine', () => {
     same(await engine.extractPagesBytes(b, [2, 0]), await pc.extractPagesBytes(b, [2, 0]))
     same(await engine.rotateAllPages(b, 270), await pcRotate(b, 270))
     same(await engine.removePages(b, [1]), await pcRemove(b, [1]))
+    same(
+      await engine.mergePagesBytes!(b, { perSheet: 4, direction: 'horizontal', separator: true }),
+      await pc.mergePagesBytes(b, { perSheet: 4, direction: 'horizontal', separator: true }),
+    )
+    same(await engine.setPageSizeBytes!(b, 595, 842), await pc.setPageSizeBytes(b, 595, 842))
+    same(await engine.splitPagesBytes!(b, 4), await pc.splitPagesBytes(b, 4))
     // PDFium is loaded only for text
     expect(loadPdfium).not.toHaveBeenCalled()
-    expect(engine.mergePagesBytes).toBeUndefined()
-    expect(engine.setPageSizeBytes).toBeUndefined()
-    expect(engine.splitPagesBytes).toBeUndefined()
   })
 })

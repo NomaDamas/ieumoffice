@@ -13,6 +13,7 @@ import {
   createMobileDesktopApi,
   openMobileWorkbook,
 } from '../src/renderer/editors/sheets/desktop-api'
+import { createEditHold } from '../src/renderer/editors/sheets/grid/editHold'
 import type { MobileGrid } from '../src/renderer/editors/sheets/grid/mobileGrid'
 import { unlockWorkingCopy } from '../src/renderer/editors/sheets/open/unlock'
 import {
@@ -149,6 +150,8 @@ async function harness(
   const grid = {
     runtime: {},
     lazyWorkbookRef,
+    edits: createEditHold(async () => true),
+    takeNotice: () => null,
     async load(next: WorkbookFile) {
       lazyWorkbookRef.current = { ...lazyWorkbookRef.current, file: next }
     },

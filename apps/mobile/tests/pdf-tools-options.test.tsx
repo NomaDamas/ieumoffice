@@ -72,6 +72,7 @@ async function mount(node: ReactNode): Promise<HTMLElement> {
 interface FormSetup {
   tool: MobilePdfToolId
   pageCount?: number
+  backgroundPageCount?: number
   raw?: Record<string, unknown>
   error?: ToolOptionsError | null
   inputName?: string
@@ -94,6 +95,7 @@ async function renderForm(setup: FormSetup) {
       <ToolOptionsForm
         tool={setup.tool}
         pageCount={setup.pageCount ?? 10}
+        backgroundPageCount={setup.backgroundPageCount}
         input={input}
         raw={raw}
         onChange={(next) => {
@@ -108,7 +110,8 @@ async function renderForm(setup: FormSetup) {
   return {
     el,
     raw: () => state.raw,
-    checked: () => checkOptions(setup.tool, state.raw, setup.pageCount ?? 10),
+    checked: () =>
+      checkOptions(setup.tool, state.raw, setup.pageCount ?? 10, setup.backgroundPageCount ?? 1),
     showError: async (error: ToolOptionsError | null) => {
       await act(async () => state.setError(error))
     },
@@ -119,7 +122,7 @@ async function renderForm(setup: FormSetup) {
 
 /** The radio, checkbox or switch a visible label wrapping it names */
 function control(root: HTMLElement, text: string): HTMLInputElement {
-  const label = [...root.querySelectorAll('label.pdf-tools-choice, label.pdf-tools-toggle')].find(
+  const label = [...root.querySelectorAll('label:has(input)')].find(
     (l) => l.textContent?.trim() === text,
   )
   const target = label?.querySelector('input')
@@ -207,6 +210,26 @@ describe('defaults', () => {
     expect(checkOptions('imagesToPdf', initialToolOptions('imagesToPdf'), 1)).toEqual({
       ok: true,
       options: { imagePaper: 'A4', margin: 'small' },
+    })
+    expect(checkOptions('duplex', initialToolOptions('duplex'), 3)).toEqual({
+      ok: true,
+      options: { sheetPages: 1 },
+    })
+    expect(checkOptions('nup', initialToolOptions('nup'), 4)).toEqual({
+      ok: true,
+      options: { perSheet: 2, direction: 'horizontal', separator: false },
+    })
+    expect(checkOptions('pageSize', initialToolOptions('pageSize'), 3)).toEqual({
+      ok: true,
+      options: { paper: 'A4' },
+    })
+    expect(checkOptions('splitPages', initialToolOptions('splitPages'), 3)).toEqual({
+      ok: true,
+      options: { perPage: 2 },
+    })
+    expect(checkOptions('overlay', initialToolOptions('overlay'), 5, 3)).toEqual({
+      ok: true,
+      options: { layer: 'behind', backgroundPage: 1, applyPages: '' },
     })
     expect(initialToolOptions('split')).toMatchObject({
       splitMode: 'ranges',
@@ -615,6 +638,126 @@ describe('stripAnnots and imagesToPdf', () => {
     for (const label of form.el.querySelectorAll('label')) {
       expect(label.className).toMatch(/pdf-tools-(choice|toggle)/)
     }
+  })
+})
+
+describe('print prep and overlay', () => {
+  it('duplex: puts "not merged" on a full-width first row above the 2x3 grid of 2..16', async () => {
+    const form = await renderForm({ tool: 'duplex', pageCount: 3 })
+    const group = radiosOf(form.el, en('pdfToolsOptSheetPages'))
+    expect(group.getAttribute('data-columns')).toBe('2')
+    const labels = [...group.querySelectorAll('label')]
+    expect(labels.map((l) => l.textContent?.trim())).toEqual([
+      en('pdfToolsOptNoNup'),
+      '2',
+      '4',
+      '6',
+      '8',
+      '9',
+      '16',
+    ])
+    expect(labels[0]!.classList.contains('pdf-tools-choice-wide')).toBe(true)
+    expect(labels[1]!.classList.contains('pdf-tools-choice-wide')).toBe(false)
+    expect(control(form.el, en('pdfToolsOptNoNup')).checked).toBe(true)
+    await click(control(form.el, '4'))
+    expect(form.checked()).toEqual({ ok: true, options: { sheetPages: 4 } })
+    await click(control(form.el, '16'))
+    expect(form.checked()).toEqual({ ok: true, options: { sheetPages: 16 } })
+    expect(form.el.textContent).toContain(en('pdfToolsNoteDuplex'))
+  })
+
+  it('nup: offers 2..16 pages per sheet, direction and separator switch', async () => {
+    const form = await renderForm({ tool: 'nup', pageCount: 8 })
+    const perSheet = radiosOf(form.el, en('pdfToolsOptPerSheet'))
+    expect(perSheet.getAttribute('data-columns')).toBe('3')
+    expect([...perSheet.querySelectorAll('label')].map((l) => l.textContent?.trim())).toEqual([
+      '2',
+      '4',
+      '6',
+      '8',
+      '9',
+      '16',
+    ])
+    expect(control(form.el, '2').checked).toBe(true)
+    expect(control(form.el, en('pdfToolsOptHorizontal')).checked).toBe(true)
+    const sep = control(form.el, en('pdfToolsOptSeparator'))
+    expect(sep.type).toBe('checkbox')
+    expect(sep.checked).toBe(false)
+
+    await click(control(form.el, '6'))
+    await click(control(form.el, en('pdfToolsOptVertical')))
+    await click(sep)
+    expect(form.checked()).toEqual({
+      ok: true,
+      options: { perSheet: 6, direction: 'vertical', separator: true },
+    })
+  })
+
+  it('pageSize: offers the five standard paper sizes, A4 first chosen', async () => {
+    const form = await renderForm({ tool: 'pageSize', pageCount: 3 })
+    const papers = radiosOf(form.el, en('pdfToolsOptPaper'))
+    expect([...papers.querySelectorAll('label')].map((l) => l.textContent?.trim())).toEqual([
+      'A3',
+      'A4',
+      'A5',
+      'Letter',
+      'Legal',
+    ])
+    expect(control(form.el, 'A4').checked).toBe(true)
+    await click(control(form.el, 'Letter'))
+    expect(form.checked()).toEqual({ ok: true, options: { paper: 'Letter' } })
+  })
+
+  it('splitPages: offers 2, 4 and 9 cuts per page, 2 first chosen', async () => {
+    const form = await renderForm({ tool: 'splitPages', pageCount: 3 })
+    const cuts = radiosOf(form.el, en('pdfToolsOptPerPage'))
+    expect(cuts.getAttribute('data-columns')).toBe('3')
+    expect([...cuts.querySelectorAll('label')].map((l) => l.textContent?.trim())).toEqual([
+      '2',
+      '4',
+      '9',
+    ])
+    expect(control(form.el, '2').checked).toBe(true)
+    await click(control(form.el, '4'))
+    expect(form.checked()).toEqual({ ok: true, options: { perPage: 4 } })
+    await click(control(form.el, '9'))
+    expect(form.checked()).toEqual({ ok: true, options: { perPage: 9 } })
+  })
+
+  it('overlay: hides background page for 1-page backgrounds, clamps numeric input for multi-page backgrounds, and checks applyPages', async () => {
+    const single = await renderForm({ tool: 'overlay', pageCount: 6, backgroundPageCount: 1 })
+    expect(control(single.el, en('pdfToolsOptBehind')).checked).toBe(true)
+    expect(hasField(single.el, en('pdfToolsOptBackgroundPage'))).toBe(false)
+    expect(single.el.textContent).toContain(en('pdfToolsNoteOverlay'))
+
+    const multi = await renderForm({ tool: 'overlay', pageCount: 6, backgroundPageCount: 4 })
+    const bgPage = field(multi.el, en('pdfToolsOptBackgroundPage'))
+    expect(bgPage.inputMode).toBe('numeric')
+    expect(bgPage.value).toBe('1')
+    expect(multi.el.textContent).toContain(en('pdfToolsPageCount', { n: 4 }))
+
+    await type(bgPage, '3')
+    expect(multi.raw().backgroundPage).toBe(3)
+    await type(bgPage, '9')
+    expect(multi.raw().backgroundPage).toBe(4)
+    expect(bgPage.value).toBe('4')
+    await type(bgPage, '')
+    expect(multi.raw().backgroundPage).toBe(4)
+    await blur(bgPage)
+    expect(bgPage.value).toBe('4')
+
+    await click(control(multi.el, en('pdfToolsOptFront')))
+    const apply = field(multi.el, en('pdfToolsOptApplyPages'))
+    await type(apply, '1-2, 5')
+    expect(multi.checked()).toEqual({
+      ok: true,
+      options: { layer: 'front', backgroundPage: 4, applyPages: '1,2,5' },
+    })
+
+    await type(apply, '99')
+    expect(multi.checked()).toEqual({ ok: false, error: 'range' })
+    await multi.showError('range')
+    expect(errorOf(apply)).toBe(en('pdfToolsErrRange'))
   })
 })
 

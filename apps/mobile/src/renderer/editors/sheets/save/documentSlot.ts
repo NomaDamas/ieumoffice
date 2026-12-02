@@ -302,6 +302,37 @@ export function createSheetsSaveActions(
     return { result, messages }
   }
 
+  /** A save that opens the saved file in place of the workbook: nothing is edited meanwhile. */
+  async function whileHeld(grid: MobileGrid, run: () => Promise<boolean>): Promise<boolean> {
+    return held(grid, run, false, 'sheetsSaveFailed')
+  }
+
+  /**
+   * `run` once the cell being typed in is committed and the rules have answered (or `failed`, after
+   * saying why), with nothing edited meanwhile: so a save, a shared or an exported copy never holds a
+   * value about to be refused.
+   */
+  async function held<T>(
+    grid: MobileGrid,
+    run: () => Promise<T>,
+    failed: T,
+    failKey: MobileStringKey,
+  ): Promise<T> {
+    grid.takeNotice()
+    const letGo = await grid.edits.hold()
+    if (!letGo) {
+      // the cell being typed in was refused: it stays open, and nothing is written without it
+      const why = grid.takeNotice()
+      fail(why ? `${why} (${t(failKey)})` : t(failKey))
+      return failed
+    }
+    try {
+      return await run()
+    } finally {
+      letGo()
+    }
+  }
+
   /** After an unsuccessful desktop save: its last sentence, if it said anything. */
   function reportFailure(result: PcSaveOutcome, messages: readonly string[]): void {
     const message = messages.at(-1)
@@ -451,15 +482,24 @@ export function createSheetsSaveActions(
   async function exportCsvCopy(grid: MobileGrid): Promise<boolean> {
     const messages: string[] = []
     let saveAsInstead = false
-    await modules.handleExportCsv({
-      univerRef: { current: grid.runtime },
-      lazyWorkbookRef: grid.lazyWorkbookRef,
-      setMessage: (message) => messages.push(message),
-      requestSaveAs: () => {
-        saveAsInstead = true
+    const exported = await held(
+      grid,
+      async () => {
+        await modules.handleExportCsv({
+          univerRef: { current: grid.runtime },
+          lazyWorkbookRef: grid.lazyWorkbookRef,
+          setMessage: (message) => messages.push(message),
+          requestSaveAs: () => {
+            saveAsInstead = true
+          },
+        })
+        return true
       },
-    })
-    if (saveAsInstead) return saveAsWorkbook(grid)
+      false,
+      'sheetsSaveFailed',
+    )
+    if (!exported) return false
+    if (saveAsInstead) return whileHeld(grid, () => saveAsWorkbook(grid))
     const message = messages.at(-1)
     if (message && message !== (await modules.pcText('appCsvExportCanceled'))) {
       host.showToast(message)
@@ -641,15 +681,21 @@ export function createSheetsSaveActions(
           })
           switch (format) {
             case 'workbook':
-              return saveAsWorkbook(grid)
+              return whileHeld(grid, () => saveAsWorkbook(grid))
             case 'csv':
               return exportCsvCopy(grid)
             case 'ods':
-              await exportOdsCopy(grid, document)
+              await held(grid, () => exportOdsCopy(grid, document), undefined, 'sheetsSaveFailed')
               return false
             case 'pdf':
-              await exportPdf(grid, document, (path, name) =>
-                writeCopy(path, name, 'application/pdf'),
+              await held(
+                grid,
+                () =>
+                  exportPdf(grid, document, (path, name) =>
+                    writeCopy(path, name, 'application/pdf'),
+                  ),
+                undefined,
+                'sheetsSaveFailed',
               )
               return false
             default:
@@ -659,11 +705,11 @@ export function createSheetsSaveActions(
         if (isCsvDocument(document)) {
           const answer = await sheetsSavePrompts().askCsvSave()
           if (answer === 'cancel') return false
-          if (answer === 'xlsx') return saveAsWorkbook(grid)
-          return saveCsv(grid, document, csvGoesToCopy(doc))
+          if (answer === 'xlsx') return whileHeld(grid, () => saveAsWorkbook(grid))
+          return whileHeld(grid, () => saveCsv(grid, document, csvGoesToCopy(doc)))
         }
-        if (saveGoesToSaveAs(doc, document)) return saveAsWorkbook(grid)
-        return saveInPlace(grid)
+        const toNewFile = saveGoesToSaveAs(doc, document)
+        return whileHeld(grid, () => (toNewFile ? saveAsWorkbook(grid) : saveInPlace(grid)))
       })
     },
 
@@ -678,7 +724,7 @@ export function createSheetsSaveActions(
         if (format === null) return
         const grid = context.grid.grid
         try {
-          if (format === 'workbook') {
+          if (format === 'workbook' && !grid) {
             await shareWorkbook(doc, grid)
             return
           }
@@ -686,18 +732,22 @@ export function createSheetsSaveActions(
             fail(t('sheetsShareFailed'))
             return
           }
-          if (format === 'csv') await shareCsv(doc, grid, document)
-          else if (format === 'ods') await shareOds(doc, grid, document)
-          else {
-            await exportPdf(grid, document, async (path, name) => {
-              await sheetsShareFile(client, {
-                sessionId: doc.session.sessionId,
-                path,
-                suggestedName: name,
+          const copy = async () => {
+            if (format === 'workbook') await shareWorkbook(doc, grid)
+            else if (format === 'csv') await shareCsv(doc, grid, document)
+            else if (format === 'ods') await shareOds(doc, grid, document)
+            else {
+              await exportPdf(grid, document, async (path, name) => {
+                await sheetsShareFile(client, {
+                  sessionId: doc.session.sessionId,
+                  path,
+                  suggestedName: name,
+                })
+                return null
               })
-              return null
-            })
+            }
           }
+          await held(grid, copy, undefined, 'sheetsShareFailed')
         } catch (error) {
           copyFailed(error, 'sheetsShareFailed')
         }
@@ -724,7 +774,13 @@ export function createSheetsSaveActions(
           fail(t('homePdfExportFailed'))
           return null
         }
-        const result = await modules.activeSheetPdf(grid, document.name)
+        const result = await held(
+          grid,
+          () => modules.activeSheetPdf(grid, document.name),
+          null,
+          'homePdfExportFailed',
+        )
+        if (!result) return null
         return {
           kind: 'bytes' as const,
           bytes: result.bytes,

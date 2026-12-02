@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { iconPx } from '../ds/sizes'
 import { useBackLayer } from '../shell/backStack'
+import { useEditorCovered } from '../shell/EditorLayer'
 import { IconClose } from './MobileIcons'
 
 export type SheetDetent = 'auto' | 'medium' | 'large'
@@ -12,6 +14,8 @@ export interface SheetProps {
   /** Modal sheets dim and block the page behind; non-modal ones let the document stay usable. */
   readonly modal?: boolean
   readonly initialDetent?: SheetDetent
+  /** Id of the dialog, for `aria-controls` of the button that opens it. */
+  readonly id?: string
   readonly testId?: string
   readonly children: ReactNode
 }
@@ -31,6 +35,7 @@ export function Sheet({
   closeLabel,
   modal = true,
   initialDetent = 'medium',
+  id,
   testId = 'mobile-bottom-sheet',
   children,
 }: SheetProps) {
@@ -40,6 +45,9 @@ export function Sheet({
   const surfaceRef = useRef<HTMLElement | null>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+
+  const coveredRef = useRef(false)
+  coveredRef.current = useEditorCovered()
 
   useBackLayer(open, onClose)
 
@@ -55,7 +63,7 @@ export function Sheet({
       modal && document.activeElement instanceof HTMLElement ? document.activeElement : null
     if (modal) surfaceRef.current?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
+      if (e.key === 'Escape' && !coveredRef.current) onCloseRef.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
@@ -90,6 +98,7 @@ export function Sheet({
   const surface = (
     <section
       ref={surfaceRef}
+      id={id}
       className="mobile-sheet-surface"
       role="dialog"
       aria-modal={modal}
@@ -118,7 +127,7 @@ export function Sheet({
             aria-label={closeLabel}
             title={closeLabel}
           >
-            <IconClose size={20} />
+            <IconClose size={iconPx('m')} />
           </button>
         </header>
       </div>
