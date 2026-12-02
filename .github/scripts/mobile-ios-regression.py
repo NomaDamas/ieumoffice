@@ -913,7 +913,17 @@ def run_regression(h):
             if not h["axe_ready"]:
                 raise RuntimeError("AXe was unavailable")
             h["run_cmd"](["xcrun", "simctl", "terminate", udid, bundle])
-            rc, out, error = h["run_cmd"](["xcrun", "simctl", "launch", udid, bundle, "-AppleLanguages", "(ko-KR)", "-AppleLocale", "ko_KR"], timeout=30)
+            rc, out, error = 1, "", ""
+            for launch_try in range(2):
+                rc, out, error = h["run_cmd"](
+                    ["xcrun", "simctl", "launch", udid, bundle, "-AppleLanguages", "(ko-KR)", "-AppleLocale", "ko_KR"],
+                    timeout=60,
+                )
+                if rc == 0:
+                    break
+                if launch_try == 0:
+                    h["run_cmd"](["xcrun", "simctl", "terminate", udid, bundle])
+                    time.sleep(2.0)
             if rc:
                 raise RuntimeError(f"Simulator app launch failed: {error or out}")
             started_pid = out.strip().split()[-1] if out.strip() else ""
