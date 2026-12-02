@@ -146,15 +146,29 @@ function file(name: string, bytes: Uint8Array, mime = 'application/pdf', reads?:
 
 const pcEngine = mirrorPageEngine(loadNodePdfium)
 
-function checked(tool: PdfToolId, raw: PdfToolOptions, pages: number): PdfToolOptions {
-  const result = checkOptions(tool, raw, pages)
+function checked(
+  tool: PdfToolId,
+  raw: PdfToolOptions,
+  pages: number,
+  backgroundPages = 1,
+): PdfToolOptions {
+  const result = checkOptions(tool, raw, pages, backgroundPages)
   if (!result.ok) throw new Error(`options refused: ${result.error}`)
   return result.options
 }
 
 /** What the PC runner makes for the same input */
-const pc = (tool: PdfToolId, inputs: Uint8Array[], raw: PdfToolOptions, pages: number) =>
-  runPdfTool(tool, inputs, checked(tool, raw, pages), { engine: pcEngine, recode: fakeRecoder })
+const pc = (
+  tool: PdfToolId,
+  inputs: Uint8Array[],
+  raw: PdfToolOptions,
+  pages: number,
+  backgroundPages = 1,
+) =>
+  runPdfTool(tool, inputs, checked(tool, raw, pages, backgroundPages), {
+    engine: pcEngine,
+    recode: fakeRecoder,
+  })
 
 function okFiles(outcome: ToolRunOutcome) {
   if (!outcome.ok) throw new Error(`the tool failed: ${outcome.reason}`)
@@ -298,6 +312,104 @@ describe('page tools', () => {
       same(made!.bytes, (await pc(tool, [s.rich], options, 8))[0]!)
       expect(made!.name).toBe(name)
     }
+  })
+
+  it('runs nup, pageSize and splitPages to the PC runner bytes', async () => {
+    const c = core()
+    const cases: [PdfToolId, PdfToolOptions, string][] = [
+      ['nup', { perSheet: 2, direction: 'horizontal', separator: false }, 'a-2up.pdf'],
+      ['nup', { perSheet: 4, direction: 'vertical', separator: true }, 'a-4up.pdf'],
+      ['nup', { perSheet: 9, direction: 'horizontal', separator: true }, 'a-9up.pdf'],
+      ['pageSize', { paper: 'A4' }, 'a-A4.pdf'],
+      ['pageSize', { paper: 'Letter' }, 'a-Letter.pdf'],
+      ['pageSize', { paper: 'A3' }, 'a-A3.pdf'],
+      ['splitPages', { perPage: 2 }, 'a-split.pdf'],
+      ['splitPages', { perPage: 4 }, 'a-split.pdf'],
+      ['splitPages', { perPage: 9 }, 'a-split.pdf'],
+    ]
+    for (const [tool, options, name] of cases) {
+      const [made] = okFiles(await c.run(tool, [file('a.pdf', s.rich)], options))
+      same(made!.bytes, (await pc(tool, [s.rich], options, 8))[0]!)
+      expect(made!.name).toBe(name)
+    }
+  })
+
+  it('runs duplex on one or more files, reading sequentially and matching PC bytes', async () => {
+    const c = core()
+    // single odd-page file padded to even
+    const [single] = okFiles(await c.run('duplex', [file('odd.pdf', s.text3)], { sheetPages: 1 }))
+    same(single!.bytes, (await pc('duplex', [s.text3], { sheetPages: 1 }, 3))[0]!)
+    expect(single!.name).toBe('odd-duplex.pdf')
+    expect(await pageCount(single!.bytes)).toBe(4)
+
+    // multiple files read one at a time with progress and N-up padding
+    const reads: Reads = { order: [], most: 0 }
+    const progress: [number, number][] = []
+    const inputs = [s.text3, s.plain6, s.rich]
+    const files = inputs.map((bytes, i) => file(`doc${i}.pdf`, bytes, 'application/pdf', reads))
+    const [merged] = okFiles(
+      await c.run('duplex', files, { sheetPages: 2 }, (d, t) => progress.push([d, t])),
+    )
+    same(merged!.bytes, (await pc('duplex', inputs, { sheetPages: 2 }, 3))[0]!)
+    expect(merged!.name).toBe('doc0-duplex.pdf')
+    expect(reads.order).toEqual(['doc0.pdf', 'doc1.pdf', 'doc2.pdf'])
+    expect(reads.most).toBe(1)
+    expect(progress).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ])
+
+    // duplex output (contains inserted blank pages without Contents) fed directly into nup
+    const [nupFromDuplex] = okFiles(
+      await c.run('nup', [file('doc0-duplex.pdf', merged!.bytes)], {
+        perSheet: 2,
+        direction: 'horizontal',
+        separator: true,
+      }),
+    )
+    const duplexPages = await pageCount(merged!.bytes)
+    same(
+      nupFromDuplex!.bytes,
+      (
+        await pc(
+          'nup',
+          [merged!.bytes],
+          { perSheet: 2, direction: 'horizontal', separator: true },
+          duplexPages,
+        )
+      )[0]!,
+    )
+  })
+
+  it('runs overlay with document + background PDF to the PC runner bytes and validates background', async () => {
+    const c = core()
+    const bg3 = s.text3 // 3 pages (page 2 is blank, page 1 and 3 have content)
+    const cases: PdfToolOptions[] = [
+      { layer: 'behind', backgroundPage: 1, applyPages: '' },
+      { layer: 'front', backgroundPage: 3, applyPages: '1-3,6' },
+      // blank background page writes a copy without crashing
+      { layer: 'behind', backgroundPage: 2, applyPages: '' },
+    ]
+    for (const options of cases) {
+      const [made] = okFiles(
+        await c.run('overlay', [file('report.pdf', s.rich), file('bg.pdf', bg3)], options),
+      )
+      same(made!.bytes, (await pc('overlay', [s.rich, bg3], options, 8, 3))[0]!)
+      expect(made!.name).toBe('report-background.pdf')
+    }
+
+    // missing, encrypted, or unreadable background fails cleanly
+    expect(await c.run('overlay', [file('report.pdf', s.rich)], {})).toEqual({
+      ok: false,
+      reason: 'failed',
+    })
+    expect(
+      await c.run('overlay', [file('report.pdf', s.rich), file('locked.pdf', s.enc256)], {}),
+    ).toEqual({ ok: false, reason: 'failed' })
+    expect(
+      await c.run('overlay', [file('report.pdf', s.rich), file('bad.pdf', s.junk)], {}),
+    ).toEqual({ ok: false, reason: 'failed' })
   })
 
   it('splits in every mode to the PC split, names and all', async () => {

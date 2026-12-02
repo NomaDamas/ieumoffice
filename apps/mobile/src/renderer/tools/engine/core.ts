@@ -14,6 +14,7 @@ import {
   WrongPasswordError,
   checkOptions,
   checkToolResult,
+  duplexMergeFrom,
   findBlankPages as findBlankPagesIn,
   imagesToPdfFrom,
   inspectToolInput,
@@ -222,10 +223,11 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
     tool: PdfToolId,
     files: readonly ToolFile[],
     held: { bytes: Uint8Array | null },
+    background: Uint8Array | null,
     options: PdfToolOptions,
     onProgress?: (done: number, total: number) => void,
   ): Promise<ToolRunOutcome> {
-    // merge and images to PDF take the first input from `held` and drop it once it is used
+    // merge, duplex and images to PDF take the first input from `held` and drop it once used
     const first = () => held.bytes!
     switch (tool) {
       case 'merge': {
@@ -233,6 +235,18 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
           oneAtATime(held, files.slice(1), async (bytes) => bytes, onProgress),
         )
         return { ok: true, files: [pdf(merged)] }
+      }
+      case 'duplex': {
+        const made = await duplexMergeFrom(
+          oneAtATime(held, files.slice(1), async (bytes) => bytes, onProgress),
+          2 * (options.sheetPages ?? 1),
+        )
+        return { ok: true, files: [pdf(made)] }
+      }
+      case 'overlay': {
+        if (!background) throw new Error('no background')
+        const made = await runPdfTool('overlay', [first(), background], options, { engine })
+        return { ok: true, files: made.map(pdf) }
       }
       case 'imagesToPdf': {
         const paper = options.imagePaper ?? 'A4'
@@ -312,8 +326,13 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
 
     async run(tool, files, raw, onProgress) {
       try {
-        const used = toolTakesMany(tool) ? files : files.slice(0, 1)
-        if (used.length === 0 || used.length < toolMinInputs(tool)) return FAILED
+        const used = toolTakesMany(tool)
+          ? files
+          : tool === 'overlay'
+            ? files.slice(0, 2)
+            : files.slice(0, 1)
+        const minInputs = tool === 'overlay' ? 2 : toolMinInputs(tool)
+        if (used.length === 0 || used.length < minInputs) return FAILED
         const held: { bytes: Uint8Array | null } = { bytes: await used[0]!.readBytes() }
         // the options are checked again against the file as it is now (the PC does the same)
         const kind = toolInputKind(tool)
@@ -323,9 +342,17 @@ export function createEngineCore(deps: CoreDeps): EngineCore {
           if (!info.ok) return FAILED
           pages = info.pages
         }
-        const checked = checkOptions(tool, raw, pages)
+        let background: Uint8Array | null = null
+        let backgroundPages = 1
+        if (tool === 'overlay') {
+          background = await used[1]!.readBytes()
+          const bgInfo = await inspectToolInput(background, 'pdf', 'pdf')
+          if (!bgInfo.ok) return FAILED
+          backgroundPages = bgInfo.pages
+        }
+        const checked = checkOptions(tool, raw, pages, backgroundPages)
         if (!checked.ok) return FAILED
-        const outcome = await runChecked(tool, used, held, checked.options, onProgress)
+        const outcome = await runChecked(tool, used, held, background, checked.options, onProgress)
         if (!outcome.ok || tool === 'split') return outcome
         const names = outputNames(tool, used[0]!.name, outcome.files.length, checked.options)
         return { ...outcome, files: outcome.files.map((f, i) => ({ ...f, name: names[i]! })) }
