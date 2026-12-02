@@ -6,7 +6,7 @@
 import type { PdfToolId } from '@genoffice/pdf-ops/tool-ids'
 import type { MobileStringKey } from '../i18n'
 
-/** The tools of the first mobile version */
+/** The tools the phone offers */
 export type MobilePdfToolId = Extract<
   PdfToolId,
   | 'merge'
@@ -22,6 +22,11 @@ export type MobilePdfToolId = Extract<
   | 'decrypt'
   | 'repair'
   | 'stripAnnots'
+  | 'duplex'
+  | 'nup'
+  | 'pageSize'
+  | 'splitPages'
+  | 'overlay'
 >
 
 export interface ToolGroup {
@@ -29,7 +34,7 @@ export interface ToolGroup {
   readonly tools: readonly MobilePdfToolId[]
 }
 
-/** The four groups of the tools list, in the PC window's order */
+/** The six groups of the tools list (v1 four groups, then print prep and decorate) */
 export const TOOL_GROUPS: readonly ToolGroup[] = [
   {
     titleKey: 'pdfToolsGroupOrganize',
@@ -38,6 +43,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   { titleKey: 'pdfToolsGroupConvert', tools: ['imagesToPdf', 'toText'] },
   { titleKey: 'pdfToolsGroupSizeSecurity', tools: ['compress', 'encrypt', 'decrypt', 'repair'] },
   { titleKey: 'pdfToolsGroupClean', tools: ['stripAnnots'] },
+  { titleKey: 'pdfToolsGroupPrint', tools: ['duplex', 'nup', 'pageSize', 'splitPages'] },
+  { titleKey: 'pdfToolsGroupDecorate', tools: ['overlay'] },
 ]
 
 /** Every tool of the list, in order */
@@ -61,6 +68,11 @@ const NAME_KEYS: Readonly<Record<MobilePdfToolId, MobileStringKey>> = {
   decrypt: 'pdfToolsToolDecrypt',
   repair: 'pdfToolsToolRepair',
   stripAnnots: 'pdfToolsToolStripAnnots',
+  duplex: 'pdfToolsToolDuplex',
+  nup: 'pdfToolsToolNup',
+  pageSize: 'pdfToolsToolPageSize',
+  splitPages: 'pdfToolsToolSplitPages',
+  overlay: 'pdfToolsToolOverlay',
 }
 
 const DESC_KEYS: Readonly<Record<MobilePdfToolId, MobileStringKey>> = {
@@ -77,6 +89,11 @@ const DESC_KEYS: Readonly<Record<MobilePdfToolId, MobileStringKey>> = {
   decrypt: 'pdfToolsDescDecrypt',
   repair: 'pdfToolsDescRepair',
   stripAnnots: 'pdfToolsDescStripAnnots',
+  duplex: 'pdfToolsDescDuplex',
+  nup: 'pdfToolsDescNup',
+  pageSize: 'pdfToolsDescPageSize',
+  splitPages: 'pdfToolsDescSplitPages',
+  overlay: 'pdfToolsDescOverlay',
 }
 
 export const toolNameKey = (tool: MobilePdfToolId): MobileStringKey => NAME_KEYS[tool]
