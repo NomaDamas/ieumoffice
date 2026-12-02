@@ -85,6 +85,7 @@ import {
   phoneUnavailableOpsError,
 } from './phoneLimits'
 import { protectedPlanRefusal } from './protectedPlan'
+import { validationPlanRefusal } from './validationPlan'
 
 /** The grid the agent works on (`MobileGrid` carries more; this is what the AI reads). */
 export interface SheetsAgentGrid {
@@ -316,6 +317,8 @@ export function createMobileSheetsAgent(
     }
     const state = lazyWorkbookRef.current
     if (!state) return { ok: false, reason: t('appNoWorkbookOpen') }
+    const invalid = await validationPlanRefusal(plan, runtime)
+    if (invalid) return { ok: false, reason: invalid }
     const opCount =
       plan.cellChanges.length +
       plan.formatChanges.length +

@@ -76,4 +76,38 @@ describe('a rule that stops', () => {
     expect(words).toHaveLength(22)
     expect(new Set(words).size).toBe(22)
   })
+
+  it(
+    'refuses an AI batch that writes a value it refuses, and tells the AI why',
+    async () => {
+      const app = await withRule(DataValidationErrorStyle.STOP, 'From 1 to 10.')
+      app.sheet.getRange('A7').setValue('keep')
+      app.state.editJournal.cells.clear()
+      const answer = await app.ask({
+        op: 'set_range',
+        sheetId: 'sheet-1',
+        start: 'A1',
+        values: [[5], [999], ['x']],
+      })
+      expect(answer.isError).toBe(true)
+      expect(answer.output).toContain('UNCHANGED')
+      expect(answer.output).toContain('A2: From 1 to 10.')
+      expect(answer.output).toContain('A3: From 1 to 10.')
+      expect([app.value(0, 0), app.value(1, 0), app.value(6, 0)]).toEqual([
+        undefined,
+        undefined,
+        'keep',
+      ])
+      expect(app.edits()).toEqual([])
+      const allowed = await app.ask({
+        op: 'set_range',
+        sheetId: 'sheet-1',
+        start: 'A1',
+        values: [[5], [7]],
+      })
+      expect(allowed.mutated).toBe(true)
+      expect([app.value(0, 0), app.value(1, 0)]).toEqual([5, 7])
+    },
+    TIMEOUT,
+  )
 })
