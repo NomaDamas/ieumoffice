@@ -303,13 +303,14 @@ describe('web HTML hide from AI', () => {
     expect(await h.source()).toBe(PAGE)
   })
 
-  it('refuses the document body with its own notice', async () => {
+  it('tapping the document body clears the selection and offers no hide action (V6 Q5)', async () => {
     const h = await setup(PAGE, { aiEnabled: true, mode: 'edit' })
     const frameDoc = await loadFrame(h)
+    await press(frameDoc, '#who')
+    expect(toolbarButton(h, 'webHideFromAi')).not.toBeNull()
     await press(frameDoc, 'body')
-    await click(toolbarButton(h, 'webHideFromAi'))
+    expect(toolbarButton(h, 'webHideFromAi')).toBeNull()
     expect(sheet()).toBeNull()
-    expect(h.toasts).toContainEqual({ message: ko('webHtmlCannotHide'), tone: 'error' })
     expect(await h.source()).toBe(PAGE)
   })
 

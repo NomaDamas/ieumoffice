@@ -244,7 +244,9 @@ export type ElementOpResult =
 function nonStructuralEntry(
   map: ParseMap,
   sid: number,
-): { readonly ok: true; readonly entry: ElementEntry } | { readonly ok: false; readonly reason: 'structural' | 'missing' } {
+):
+  | { readonly ok: true; readonly entry: ElementEntry }
+  | { readonly ok: false; readonly reason: 'structural' | 'missing' } {
   const entry = map.bySid.get(sid)
   if (!entry) return { ok: false, reason: 'missing' }
   if (STRUCTURAL_TAGS.has(entry.tag)) return { ok: false, reason: 'structural' }
@@ -417,8 +419,5 @@ export function elementBreadcrumbLabel(source: string, entry: ElementEntry): str
 export function elementAncestors(map: ParseMap, sid: number): readonly ElementEntry[] {
   const current = map.bySid.get(sid)
   if (!current || STRUCTURAL_TAGS.has(current.tag)) return []
-  return [
-    ...ancestorsOf(map, sid).filter((e) => !STRUCTURAL_TAGS.has(e.tag)),
-    current,
-  ]
+  return [...ancestorsOf(map, sid).filter((e) => !STRUCTURAL_TAGS.has(e.tag)), current]
 }

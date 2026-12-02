@@ -291,7 +291,13 @@ describe('PC byte-for-byte save parity (BOM + CRLF + untouched markup)', () => {
       },
     ])
     mobRun(
-      compileMoveTo(mobText, mobMap, entry(mobMap, 'section').sid, 'after', entry(mobMap, 'div').sid),
+      compileMoveTo(
+        mobText,
+        mobMap,
+        entry(mobMap, 'section').sid,
+        'after',
+        entry(mobMap, 'div').sid,
+      ),
     )
     expectSameBody()
 
@@ -320,10 +326,12 @@ describe('style undo coalescing rule', () => {
 
   it('coalesces repeated edits on the same element and same property set within the window', () => {
     expect(
-      shouldCoalesceStyleUndo(
-        prev,
-        { start: 120, tag: 'h2', propsKey: 'font-size', atMs: 10_000 + STYLE_UNDO_COALESCE_MS },
-      ),
+      shouldCoalesceStyleUndo(prev, {
+        start: 120,
+        tag: 'h2',
+        propsKey: 'font-size',
+        atMs: 10_000 + STYLE_UNDO_COALESCE_MS,
+      }),
     ).toBe(true)
   })
 

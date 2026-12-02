@@ -124,8 +124,9 @@ describe('htmlDragDrop geometry, edge guard and drop target rules', () => {
     vi.spyOn(col2, 'getBoundingClientRect').mockReturnValue(rect(180, 300, 140, 60))
 
     // Vertical split: top half -> before, bottom half -> after
-    ;(document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint =
-      () => [p2, root, document.body]
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [p2, root, document.body]
     expect(resolveDropTarget(document, p1, 100, 110)).toMatchObject({
       refSid: 12,
       position: 'before',
@@ -138,27 +139,31 @@ describe('htmlDragDrop geometry, edge guard and drop target rules', () => {
     })
 
     // Dragging a non-list block over an <li> lands next to the whole <ul>
-    ;(document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint =
-      () => [li2, ul, root, document.body]
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [li2, ul, root, document.body]
     expect(resolveDropTarget(document, p1, 100, 220)).toMatchObject({
       refSid: 20,
       position: 'after',
     })
 
     // Dragging an <li> only pairs with another <li>, not with a <p>
-    ;(document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint =
-      () => [p2, root, document.body]
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [p2, root, document.body]
     expect(resolveDropTarget(document, li1, 100, 110)).toBeNull()
-    ;(document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint =
-      () => [li2, ul, root, document.body]
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [li2, ul, root, document.body]
     expect(resolveDropTarget(document, li1, 100, 225)).toMatchObject({
       refSid: 22,
       position: 'after',
     })
 
     // Horizontal flex row splits left/right
-    ;(document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint =
-      () => [col2, root, document.body]
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [col2, root, document.body]
     expect(resolveDropTarget(document, col1, 200, 330)).toMatchObject({
       refSid: 32,
       position: 'before',
@@ -172,8 +177,9 @@ describe('htmlDragDrop geometry, edge guard and drop target rules', () => {
 
     // Dragging a parent over its own descendant returns null
     const section = root.querySelector(`[${SID_ATTR}="10"]`)!
-    ;(document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }).elementsFromPoint =
-      () => [p2, section, document.body]
+    ;(
+      document as unknown as { elementsFromPoint: (x: number, y: number) => Element[] }
+    ).elementsFromPoint = () => [p2, section, document.body]
     expect(resolveDropTarget(document, section, 100, 110)).toBeNull()
 
     root.remove()

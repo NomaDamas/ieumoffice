@@ -1,0 +1,686 @@
+// Non-modal style sheet (phone/medium) and right-hand docked style panel (tablet >=840px)
+// for the selected HTML element. Reuses desktop background-style, image-style and float-position
+// helpers so authored inline CSS matches the desktop HTML editor byte for byte.
+import { useEffect, useState } from 'react'
+import { STANDARD_COLORS, THEME_COLORS, colorSwatchName, type ColorSwatch } from '@genoffice/ui'
+import { backgroundPickStyles } from '../../../../../html/src/renderer/document/background-style'
+import { parseDeclarations } from '../../../../../html/src/renderer/document/float-position'
+import {
+  flipImage,
+  imageAlignOf,
+  imageAlignStyles,
+  parseImageTransform,
+  rotateImage,
+  transformStyles,
+} from '../../../../../html/src/renderer/document/image-style'
+import { IconClose } from '../../components/MobileIcons'
+import { Sheet } from '../../components/Sheet'
+import {
+  IconWebChevronDown,
+  IconWebFlipH,
+  IconWebFlipV,
+  IconWebRotateLeft,
+  IconWebRotateRight,
+} from '../../components/icons/web'
+import {
+  ActionTiles,
+  Button,
+  ChoiceGroup,
+  IconButton,
+  Stepper,
+  Swatch,
+  SwitchRow,
+  iconPx,
+} from '../../ds'
+import { useMobileLocale } from '../../i18n'
+import { useBackLayer } from '../../shell/backStack'
+import { parsePxNumber, type ComputedSnapshot } from './htmlComputedStyle'
+import './htmlStyleSheet.css'
+
+/** Document text and background swatches from the shared @genoffice/ui palette (22 languages). */
+const TEXT_SWATCHES: readonly ColorSwatch[] = [
+  ...THEME_COLORS.slice(1, 2), // Black
+  ...THEME_COLORS.slice(3, 5), // Dark blue-gray, Blue
+  ...STANDARD_COLORS.slice(0, 1), // Dark red
+  ...STANDARD_COLORS.slice(1, 2), // Red
+  ...STANDARD_COLORS.slice(5, 6), // Green
+  ...STANDARD_COLORS.slice(7, 8), // Blue
+  ...STANDARD_COLORS.slice(9, 10), // Purple
+]
+
+const BG_SWATCHES: readonly ColorSwatch[] = [
+  ...THEME_COLORS.slice(0, 1), // White
+  ...THEME_COLORS.slice(2, 3), // Light gray
+  ...STANDARD_COLORS.slice(3, 4), // Yellow
+  ...STANDARD_COLORS.slice(4, 5), // Light green
+  ...STANDARD_COLORS.slice(6, 7), // Light blue
+  ...THEME_COLORS.slice(5, 6), // Orange
+  ...THEME_COLORS.slice(3, 4), // Dark blue-gray
+]
+
+function swatchHex(swatch: ColorSwatch): string {
+  return `#${swatch.hex.toLowerCase()}`
+}
+
+const IMAGE_FITS = ['fill', 'contain', 'cover', 'none'] as const
+type ImageFit = (typeof IMAGE_FITS)[number]
+
+const MIN_FONT_PX = 8
+const MAX_FONT_PX = 200
+const FONT_STEP_PX = 2
+const MAX_DIMENSION_PX = 5000
+
+export interface HtmlStyleSheetProps {
+  readonly open: boolean
+  /** >= 840px: render as a right-hand docked panel instead of a bottom sheet. */
+  readonly isTablet: boolean
+  readonly tag: string
+  readonly tagLabel: string
+  readonly snapshot: ComputedSnapshot
+  readonly onStyle: (styles: Record<string, string | null>) => void
+  readonly onAttr: (name: string, value: string | null) => void
+  readonly onClose: () => void
+}
+
+function ColorCustomButton({
+  label,
+  value,
+  onPick,
+  testId,
+}: {
+  readonly label: string
+  readonly value: string
+  readonly onPick: (hex: string) => void
+  readonly testId: string
+}) {
+  return (
+    <label className="web-html-color-custom" aria-label={label} title={label}>
+      <input
+        type="color"
+        className="web-html-color-native"
+        value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#111827'}
+        onChange={(e) => onPick(e.target.value.toLowerCase())}
+        data-testid={testId}
+      />
+      <span className="web-html-color-custom-ring" aria-hidden="true">
+        +
+      </span>
+    </label>
+  )
+}
+
+function ImageStyleSections({
+  snapshot,
+  onStyle,
+  onAttr,
+}: Pick<HtmlStyleSheetProps, 'snapshot' | 'onStyle' | 'onAttr'>) {
+  const { t } = useMobileLocale()
+  const [lockRatio, setLockRatio] = useState(true)
+  const [altDraft, setAltDraft] = useState(snapshot.image?.alt ?? '')
+
+  useEffect(() => {
+    setAltDraft(snapshot.image?.alt ?? '')
+  }, [snapshot.image?.alt])
+
+  const currentTransform = parseImageTransform(snapshot.transform)
+  const currentAlign = imageAlignOf(snapshot.marginLeft, snapshot.marginRight)
+  const currentFit: ImageFit = (IMAGE_FITS as readonly string[]).includes(snapshot.objectFit)
+    ? (snapshot.objectFit as ImageFit)
+    : 'fill'
+  const wNum = parsePxNumber(snapshot.width, 0)
+  const hNum = parsePxNumber(snapshot.height, 0)
+
+  const applyDimension = (axis: 'width' | 'height', raw: string) => {
+    const n = Number(raw)
+    if (raw === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return
+    if (lockRatio && wNum > 0 && hNum > 0) {
+      if (axis === 'width') {
+        onStyle({ width: `${Math.round(n)}px`, height: `${Math.round((n * hNum) / wNum)}px` })
+      } else {
+        onStyle({ height: `${Math.round(n)}px`, width: `${Math.round((n * wNum) / hNum)}px` })
+      }
+      return
+    }
+    onStyle({ [axis]: `${Math.round(n)}px` })
+  }
+
+  const natural = snapshot.image
+  const sizeHeading =
+    natural && natural.naturalWidth > 0
+      ? `${t('webHtmlStyleSizeSection')} (${t('webHtmlStyleImageNatural', {
+          w: natural.naturalWidth,
+          h: natural.naturalHeight,
+        })})`
+      : t('webHtmlStyleSizeSection')
+
+  return (
+    <div className="web-html-style-panel">
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleImageSection')}>
+        <h3 className="web-html-style-heading">{t('webHtmlStyleImageSection')}</h3>
+        <ActionTiles
+          items={[
+            {
+              id: 'flipH',
+              label: t('webHtmlStyleImageFlipH'),
+              icon: <IconWebFlipH size={iconPx('m')} />,
+              onPress: () => onStyle(transformStyles(flipImage(currentTransform, 'h'))),
+              testId: 'web-html-img-flip-h',
+            },
+            {
+              id: 'flipV',
+              label: t('webHtmlStyleImageFlipV'),
+              icon: <IconWebFlipV size={iconPx('m')} />,
+              onPress: () => onStyle(transformStyles(flipImage(currentTransform, 'v'))),
+              testId: 'web-html-img-flip-v',
+            },
+            {
+              id: 'rotL',
+              label: t('webHtmlStyleImageRotateL'),
+              icon: <IconWebRotateLeft size={iconPx('m')} />,
+              onPress: () => onStyle(transformStyles(rotateImage(currentTransform, -1))),
+              testId: 'web-html-img-rot-l',
+            },
+            {
+              id: 'rotR',
+              label: t('webHtmlStyleImageRotateR'),
+              icon: <IconWebRotateRight size={iconPx('m')} />,
+              onPress: () => onStyle(transformStyles(rotateImage(currentTransform, 1))),
+              testId: 'web-html-img-rot-r',
+            },
+          ]}
+        />
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleImageAlign')}>
+        <h3 className="web-html-style-heading">{t('webHtmlStyleImageAlign')}</h3>
+        <ChoiceGroup
+          label={t('webHtmlStyleImageAlign')}
+          layout="row"
+          activation="manual"
+          value={currentAlign}
+          options={[
+            {
+              value: 'left',
+              label: t('webHtmlStyleAlignLeft'),
+              testId: 'web-html-img-align-left',
+            },
+            {
+              value: 'center',
+              label: t('webHtmlStyleAlignCenter'),
+              testId: 'web-html-img-align-center',
+            },
+            {
+              value: 'right',
+              label: t('webHtmlStyleAlignRight'),
+              testId: 'web-html-img-align-right',
+            },
+          ]}
+          onChange={(val) => onStyle(imageAlignStyles(val))}
+        />
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleImageFit')}>
+        <h3 className="web-html-style-heading">{t('webHtmlStyleImageFit')}</h3>
+        <ChoiceGroup
+          label={t('webHtmlStyleImageFit')}
+          activation="manual"
+          value={currentFit}
+          options={[
+            { value: 'fill', label: t('webHtmlStyleImageFitFill'), testId: 'web-html-fit-fill' },
+            {
+              value: 'contain',
+              label: t('webHtmlStyleImageFitContain'),
+              testId: 'web-html-fit-contain',
+            },
+            { value: 'cover', label: t('webHtmlStyleImageFitCover'), testId: 'web-html-fit-cover' },
+            { value: 'none', label: t('webHtmlStyleImageFitNone'), testId: 'web-html-fit-none' },
+          ]}
+          onChange={(val) => onStyle({ 'object-fit': val })}
+        />
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleSizeSection')}>
+        <div className="web-html-style-row">
+          <h3 className="web-html-style-heading">{sizeHeading}</h3>
+          <Button
+            variant="ghost"
+            onClick={() => onStyle({ width: null, height: null })}
+            data-testid="web-html-img-reset-size"
+          >
+            {t('webHtmlStyleImageResetSize')}
+          </Button>
+        </div>
+        <div className="web-html-switch-card">
+          <SwitchRow
+            title={t('webHtmlStyleImageLockRatio')}
+            checked={lockRatio}
+            onChange={setLockRatio}
+            testId="web-html-img-lock-ratio"
+          />
+        </div>
+        <div className="web-html-size-grid">
+          <label className="web-html-field">
+            <span className="web-html-field-label">{t('webHtmlStyleWidth')}</span>
+            <span className="web-html-input-wrap">
+              <input
+                type="number"
+                className="web-html-input"
+                min={0}
+                max={MAX_DIMENSION_PX}
+                value={snapshot.width}
+                onChange={(e) => applyDimension('width', e.target.value)}
+                data-testid="web-html-size-width"
+              />
+              <span className="web-html-input-unit">px</span>
+            </span>
+          </label>
+          <label className="web-html-field">
+            <span className="web-html-field-label">{t('webHtmlStyleHeight')}</span>
+            <span className="web-html-input-wrap">
+              <input
+                type="number"
+                className="web-html-input"
+                min={0}
+                max={MAX_DIMENSION_PX}
+                value={snapshot.height}
+                onChange={(e) => applyDimension('height', e.target.value)}
+                data-testid="web-html-size-height"
+              />
+              <span className="web-html-input-unit">px</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleImageAlt')}>
+        <h3 className="web-html-style-heading">{t('webHtmlStyleImageAlt')}</h3>
+        <div className="web-html-css-row">
+          <span className="web-html-input-wrap">
+            <input
+              type="text"
+              className="web-html-input"
+              value={altDraft}
+              onChange={(e) => setAltDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  onAttr('alt', altDraft)
+                }
+              }}
+              aria-label={t('webHtmlStyleImageAlt')}
+              data-testid="web-html-img-alt-input"
+            />
+          </span>
+          <Button
+            variant="primary"
+            onClick={() => onAttr('alt', altDraft)}
+            data-testid="web-html-img-alt-apply"
+          >
+            {t('webHtmlStyleCustomCssApply')}
+          </Button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function TextBoxStyleSections({
+  snapshot,
+  onStyle,
+}: Pick<HtmlStyleSheetProps, 'snapshot' | 'onStyle'>) {
+  const { t, lang } = useMobileLocale()
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [cssDraft, setCssDraft] = useState('')
+
+  const bold = Number(snapshot.fontWeight) >= 600
+  const italic = snapshot.fontStyle === 'italic'
+  const fontSize = Math.max(MIN_FONT_PX, Math.round(parsePxNumber(snapshot.fontSize, 16)))
+  const padding = Math.max(0, Math.round(parsePxNumber(snapshot.padding, 0)))
+  const radius = Math.max(0, Math.round(parsePxNumber(snapshot.borderRadius, 0)))
+  const opacityRaw = Number.parseFloat(snapshot.opacity)
+  const opacityPct = Number.isFinite(opacityRaw)
+    ? Math.max(0, Math.min(100, Math.round(opacityRaw * 100)))
+    : 100
+  const align = ['left', 'center', 'right', 'justify'].includes(snapshot.textAlign)
+    ? (snapshot.textAlign as 'left' | 'center' | 'right' | 'justify')
+    : 'left'
+
+  const applyDimension = (axis: 'width' | 'height', raw: string) => {
+    const n = Number(raw)
+    if (raw === '' || !Number.isFinite(n) || n < 0 || n > MAX_DIMENSION_PX) return
+    onStyle({ [axis]: `${Math.round(n)}px` })
+  }
+
+  const applyCustomCss = () => {
+    const decls = parseDeclarations(cssDraft.trim())
+    if (Object.keys(decls).length === 0) return
+    onStyle(decls)
+    setCssDraft('')
+  }
+
+  return (
+    <div className="web-html-style-panel">
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleTextSection')}>
+        <h3 className="web-html-style-heading">{t('webHtmlStyleTextSection')}</h3>
+        <div className="web-html-style-row">
+          <div className="web-html-toggle-pair">
+            <Button
+              pressed={bold}
+              onClick={() => onStyle({ 'font-weight': bold ? '400' : '700' })}
+              data-testid="web-html-style-bold"
+            >
+              <b>{t('webHtmlStyleBold')}</b>
+            </Button>
+            <Button
+              pressed={italic}
+              onClick={() => onStyle({ 'font-style': italic ? 'normal' : 'italic' })}
+              data-testid="web-html-style-italic"
+            >
+              <i>{t('webHtmlStyleItalic')}</i>
+            </Button>
+          </div>
+          <Stepper
+            label={t('webHtmlStyleFontSize')}
+            value={fontSize}
+            min={MIN_FONT_PX}
+            max={MAX_FONT_PX}
+            step={FONT_STEP_PX}
+            formatValue={(v) => `${v}px`}
+            decreaseLabel={t('webHtmlStyleFontSizeDec')}
+            increaseLabel={t('webHtmlStyleFontSizeInc')}
+            onChange={(v) => onStyle({ 'font-size': `${v}px` })}
+            testId="web-html-style-fontsize"
+            decreaseTestId="web-html-style-fontsize-dec"
+            increaseTestId="web-html-style-fontsize-inc"
+          />
+        </div>
+
+        <ChoiceGroup
+          label={t('webHtmlStyleAlign')}
+          layout="row"
+          activation="manual"
+          value={align}
+          options={[
+            { value: 'left', label: t('webHtmlStyleAlignLeft'), testId: 'web-html-align-left' },
+            {
+              value: 'center',
+              label: t('webHtmlStyleAlignCenter'),
+              testId: 'web-html-align-center',
+            },
+            { value: 'right', label: t('webHtmlStyleAlignRight'), testId: 'web-html-align-right' },
+            {
+              value: 'justify',
+              label: t('webHtmlStyleAlignJustify'),
+              testId: 'web-html-align-justify',
+            },
+          ]}
+          onChange={(val) => onStyle({ 'text-align': val })}
+        />
+
+        <div className="web-html-field">
+          <span className="web-html-field-label">{t('webHtmlStyleColor')}</span>
+          <div className="web-html-swatch-row">
+            {TEXT_SWATCHES.map((swatch) => {
+              const hex = swatchHex(swatch)
+              return (
+                <Swatch
+                  key={hex}
+                  label={colorSwatchName(lang, swatch)}
+                  color={hex}
+                  selected={snapshot.color.toLowerCase() === hex}
+                  onSelect={() => onStyle({ color: hex })}
+                  testId={`web-html-color-${swatch.hex.toLowerCase()}`}
+                />
+              )
+            })}
+            <ColorCustomButton
+              label={t('webHtmlStyleColorCustom')}
+              value={snapshot.color}
+              onPick={(hex) => onStyle({ color: hex })}
+              testId="web-html-color-custom"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleBoxSection')}>
+        <h3 className="web-html-style-heading">{t('webHtmlStyleBoxSection')}</h3>
+        <div className="web-html-field">
+          <span className="web-html-field-label">{t('webHtmlStyleBgColor')}</span>
+          <div className="web-html-swatch-row">
+            <button
+              type="button"
+              className="ds-swatch"
+              aria-label={t('webHtmlStyleColorNone')}
+              title={t('webHtmlStyleColorNone')}
+              aria-pressed={snapshot.background === ''}
+              onClick={() => onStyle(backgroundPickStyles(null, snapshot.backgroundImage))}
+              data-testid="web-html-bg-none"
+            >
+              <span className="ds-swatch-face web-html-swatch-none" aria-hidden="true" />
+            </button>
+            {BG_SWATCHES.map((swatch) => {
+              const hex = swatchHex(swatch)
+              return (
+                <Swatch
+                  key={hex}
+                  label={colorSwatchName(lang, swatch)}
+                  color={hex}
+                  selected={snapshot.background.toLowerCase() === hex}
+                  onSelect={() => onStyle(backgroundPickStyles(hex, snapshot.backgroundImage))}
+                  testId={`web-html-bg-${swatch.hex.toLowerCase()}`}
+                />
+              )
+            })}
+            <ColorCustomButton
+              label={t('webHtmlStyleColorCustom')}
+              value={snapshot.background}
+              onPick={(hex) => onStyle(backgroundPickStyles(hex, snapshot.backgroundImage))}
+              testId="web-html-bg-custom"
+            />
+          </div>
+        </div>
+
+        <div className="web-html-style-row">
+          <span className="web-html-row-label">{t('webHtmlStylePadding')}</span>
+          <Stepper
+            label={t('webHtmlStylePadding')}
+            value={padding}
+            min={0}
+            max={200}
+            step={4}
+            formatValue={(v) => `${v}px`}
+            decreaseLabel={`${t('webHtmlStylePadding')} ${t('webHtmlStyleDecrease')}`}
+            increaseLabel={`${t('webHtmlStylePadding')} ${t('webHtmlStyleIncrease')}`}
+            onChange={(v) => onStyle({ padding: `${v}px` })}
+            testId="web-html-style-padding"
+            decreaseTestId="web-html-style-padding-dec"
+            increaseTestId="web-html-style-padding-inc"
+          />
+        </div>
+
+        <div className="web-html-style-row">
+          <span className="web-html-row-label">{t('webHtmlStyleRadius')}</span>
+          <Stepper
+            label={t('webHtmlStyleRadius')}
+            value={radius}
+            min={0}
+            max={100}
+            step={2}
+            formatValue={(v) => `${v}px`}
+            decreaseLabel={`${t('webHtmlStyleRadius')} ${t('webHtmlStyleDecrease')}`}
+            increaseLabel={`${t('webHtmlStyleRadius')} ${t('webHtmlStyleIncrease')}`}
+            onChange={(v) => onStyle({ 'border-radius': `${v}px` })}
+            testId="web-html-style-radius"
+            decreaseTestId="web-html-style-radius-dec"
+            increaseTestId="web-html-style-radius-inc"
+          />
+        </div>
+
+        <div className="web-html-style-row">
+          <span className="web-html-row-label">{t('webHtmlStyleOpacity')}</span>
+          <Stepper
+            label={t('webHtmlStyleOpacity')}
+            value={opacityPct}
+            min={0}
+            max={100}
+            step={10}
+            formatValue={(v) => `${v}%`}
+            decreaseLabel={`${t('webHtmlStyleOpacity')} ${t('webHtmlStyleDecrease')}`}
+            increaseLabel={`${t('webHtmlStyleOpacity')} ${t('webHtmlStyleIncrease')}`}
+            onChange={(v) => onStyle({ opacity: String(Number((v / 100).toFixed(2))) })}
+            testId="web-html-style-opacity"
+            decreaseTestId="web-html-style-opacity-dec"
+            increaseTestId="web-html-style-opacity-inc"
+          />
+        </div>
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleSizeSection')}>
+        <div className="web-html-style-row">
+          <h3 className="web-html-style-heading">{t('webHtmlStyleSizeSection')}</h3>
+          <Button
+            variant="ghost"
+            onClick={() => onStyle({ width: null, height: null })}
+            data-testid="web-html-size-auto"
+          >
+            {t('webHtmlStyleSizeAuto')}
+          </Button>
+        </div>
+        <div className="web-html-size-grid">
+          <label className="web-html-field">
+            <span className="web-html-field-label">{t('webHtmlStyleWidth')}</span>
+            <span className="web-html-input-wrap">
+              <input
+                type="number"
+                className="web-html-input"
+                min={0}
+                max={MAX_DIMENSION_PX}
+                value={snapshot.width}
+                onChange={(e) => applyDimension('width', e.target.value)}
+                data-testid="web-html-size-width"
+              />
+              <span className="web-html-input-unit">px</span>
+            </span>
+          </label>
+          <label className="web-html-field">
+            <span className="web-html-field-label">{t('webHtmlStyleHeight')}</span>
+            <span className="web-html-input-wrap">
+              <input
+                type="number"
+                className="web-html-input"
+                min={0}
+                max={MAX_DIMENSION_PX}
+                value={snapshot.height}
+                onChange={(e) => applyDimension('height', e.target.value)}
+                data-testid="web-html-size-height"
+              />
+              <span className="web-html-input-unit">px</span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section className="web-html-style-section" aria-label={t('webHtmlStyleCustomCss')}>
+        <button
+          type="button"
+          className="web-html-disclosure"
+          aria-expanded={advancedOpen}
+          onClick={() => setAdvancedOpen((prev) => !prev)}
+          data-testid="web-html-custom-css-toggle"
+        >
+          <span>{t('webHtmlStyleCustomCss')}</span>
+          <IconWebChevronDown size={iconPx('s')} />
+        </button>
+        {advancedOpen && (
+          <div className="web-html-css-row">
+            <span className="web-html-input-wrap">
+              <input
+                type="text"
+                className="web-html-input"
+                placeholder="letter-spacing: 1px; border: 1px solid #cbd5e1"
+                value={cssDraft}
+                onChange={(e) => setCssDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    applyCustomCss()
+                  }
+                }}
+                aria-label={t('webHtmlStyleCustomCss')}
+                data-testid="web-html-custom-css-input"
+              />
+            </span>
+            <Button
+              variant="primary"
+              onClick={applyCustomCss}
+              data-testid="web-html-custom-css-apply"
+            >
+              {t('webHtmlStyleCustomCssApply')}
+            </Button>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export function HtmlStyleSheet({
+  open,
+  isTablet,
+  tag,
+  tagLabel,
+  snapshot,
+  onStyle,
+  onAttr,
+  onClose,
+}: HtmlStyleSheetProps) {
+  const { t } = useMobileLocale()
+  useBackLayer(open && isTablet, onClose)
+
+  if (!open) return null
+
+  const body =
+    tag === 'img' ? (
+      <ImageStyleSections snapshot={snapshot} onStyle={onStyle} onAttr={onAttr} />
+    ) : (
+      <TextBoxStyleSections snapshot={snapshot} onStyle={onStyle} />
+    )
+
+  if (isTablet) {
+    return (
+      <aside
+        className="web-html-side-panel"
+        aria-label={t('webHtmlStyle')}
+        data-testid="web-html-style-panel"
+      >
+        <div className="web-html-side-panel-head">
+          <div className="mobile-sheet-title-wrap">
+            <h2 className="mobile-sheet-title">{t('webHtmlStyle')}</h2>
+            <span className="web-html-tag-pill">&lt;{tagLabel}&gt;</span>
+          </div>
+          <IconButton
+            label={t('webHtmlStyleClose')}
+            icon={<IconClose size={iconPx('m')} />}
+            onClick={onClose}
+            data-testid="web-html-style-close"
+          />
+        </div>
+        <div className="web-html-side-panel-body">{body}</div>
+      </aside>
+    )
+  }
+
+  return (
+    <Sheet
+      open
+      modal={false}
+      title={`${t('webHtmlStyle')} · <${tagLabel}>`}
+      closeLabel={t('webHtmlStyleClose')}
+      onClose={onClose}
+      testId="web-html-style-sheet"
+    >
+      {body}
+    </Sheet>
+  )
+}

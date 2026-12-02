@@ -40,7 +40,7 @@ export interface RectBox {
   readonly height: number
 }
 
-export interface GripBox extends RectBox {}
+export type GripBox = RectBox
 
 export interface DropTarget {
   readonly refSid: number
@@ -57,7 +57,10 @@ export function computeDragGripPosition(
   box: RectBox,
   stage: { readonly width: number; readonly height: number },
 ): GripBox {
-  const width = Math.max(GRIP_HIT_PX, Math.min(GRIP_WIDTH_PX, Math.max(GRIP_HIT_PX, stage.width - EDGE_GUARD_PX * 2)))
+  const width = Math.max(
+    GRIP_HIT_PX,
+    Math.min(GRIP_WIDTH_PX, Math.max(GRIP_HIT_PX, stage.width - EDGE_GUARD_PX * 2)),
+  )
   const height = GRIP_HIT_PX
   const maxLeft = Math.max(EDGE_GUARD_PX, stage.width - EDGE_GUARD_PX - width)
   const preferredLeft = box.left + box.width - width
