@@ -14,7 +14,10 @@ import { IEditorBridgeService, SheetCellEditorResizeService } from '@univerjs/sh
 import type { MobileClient } from '@genoffice/mobile-bridge/transport'
 import { vi } from 'vitest'
 import type { EditorHost } from '../../src/renderer/editors/editorKind'
-import { createSheetsSaveActions } from '../../src/renderer/editors/sheets/save/documentSlot'
+import {
+  createSheetsSaveActions,
+  pcSaveModules,
+} from '../../src/renderer/editors/sheets/save/documentSlot'
 import { sheetsSessions } from '../../src/renderer/editors/sheets/session'
 import { closeGrids, openGrid } from './sheetsPhoneGrid'
 
@@ -159,28 +162,46 @@ export async function startEditor() {
     writable: true,
     ephemeral: false,
   }
-  const actions = createSheetsSaveActions({
-    host: {
-      client: {} as MobileClient,
-      markDirty: (dirty: boolean) => marks.push(dirty),
-      updateSession: (meta: { dirty: boolean }) => marks.push(meta.dirty),
-      setNotice: () => {},
-      showToast: (input: string | { message: string }) =>
-        toasts.push(typeof input === 'string' ? input : input.message),
-      contentChanged: () => {},
-      refreshHome: async () => {},
-      openSession: async () => {},
-      translate: (key: string) => key,
-      windowClass: () => 'compact',
-    } as unknown as EditorHost,
-    opened: {
-      file: state.file,
-      document: { ...session, converted: false },
-      unlocked: false,
-      close: async () => {},
-    } as never,
-    grid: { grid, handle: null },
-  })
+  /** What each PDF export saw in A1 when it drew the sheet. */
+  const pdfSaw: unknown[] = []
+  const actions = createSheetsSaveActions(
+    {
+      host: {
+        client: {} as MobileClient,
+        markDirty: (dirty: boolean) => marks.push(dirty),
+        updateSession: (meta: { dirty: boolean }) => marks.push(meta.dirty),
+        setNotice: () => {},
+        showToast: (input: string | { message: string }) =>
+          toasts.push(typeof input === 'string' ? input : input.message),
+        contentChanged: () => {},
+        refreshHome: async () => {},
+        openSession: async () => {},
+        translate: (key: string) => key,
+        windowClass: () => 'compact',
+      } as unknown as EditorHost,
+      opened: {
+        file: state.file,
+        document: { ...session, converted: false },
+        unlocked: false,
+        close: async () => {},
+      } as never,
+      grid: { grid, handle: null },
+    },
+    {
+      ...pcSaveModules,
+      activeSheetPdf: async (drawn) => {
+        pdfSaw.push(
+          drawn.runtime.univerAPI.getActiveWorkbook()!.getActiveSheet().getRange('A1').getValue(),
+        )
+        return {
+          bytes: new Uint8Array(),
+          fileName: 'book.pdf',
+          skippedVisuals: 0,
+          missingGlyphs: 0,
+        }
+      },
+    },
+  )
   const doc = { session, dirty: true, encrypted: false, distribution: false, isUntitled: false }
   app.notices.length = 0
   return {
@@ -226,5 +247,8 @@ export async function startEditor() {
       return app.type(row, 0, text)
     },
     save: () => actions.save!(doc as never, false),
+    /** The home's PDF export of the sheet (as printing does). */
+    exportPdf: () => actions.exportPdf!(doc as never, 'print'),
+    pdfSaw,
   }
 }
