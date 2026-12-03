@@ -339,6 +339,33 @@ describe('continuous fill in the cell menu', () => {
   }
 
   it(
+    'follows the selection while open: a long press that collapsed it and then put it back',
+    async () => {
+      const app = await openGrid()
+      app.sheet.getRange('A1:A2').setValues([[1], [2]])
+      // what the menu sees first on a phone: Univer selected the pressed cell
+      app.select('A3')
+      const el = mount({
+        open: true,
+        grid: app.grid,
+        mode: 'edit',
+        lang: 'en',
+        onClose: () => undefined,
+      })
+      const down = () =>
+        el.querySelector<HTMLButtonElement>('[data-testid="sheets-cell-fillDown"]')!
+      expect(down().getAttribute('aria-disabled')).toBe('true')
+      // the gesture layer puts the range back
+      await act(async () => {
+        app.select('A1:A4')
+      })
+      await vi.waitFor(() => expect(down().getAttribute('aria-disabled')).toBeNull())
+      expect(el.textContent).toContain('A1:A4')
+    },
+    TIMEOUT,
+  )
+
+  it(
     'shows the two entries only in edit mode, dims a refused one, and toasts its reason when pressed',
     async () => {
       const app = await openGrid()

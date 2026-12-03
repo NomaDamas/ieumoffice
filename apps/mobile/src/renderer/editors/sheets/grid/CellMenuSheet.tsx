@@ -88,14 +88,28 @@ export function CellMenuSheet({
   useEffect(() => {
     if (!open) return
     setPage('main')
-    setLabel(selectionA1Label(grid.runtime))
-    if (mode === 'view') return
-    // An unloaded selection is not dimmed: pressing it offers the full load first.
-    const refused = (direction: ContinuousFillDirection) => {
-      const verdict = continuousFillVerdict(grid, direction)
-      return verdict !== 'needsLoad' && verdict.kind === 'refused'
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const read = () => {
+      setLabel(selectionA1Label(grid.runtime))
+      if (mode === 'view') return
+      // An unloaded selection is not dimmed: pressing it offers the full load first.
+      const refused = (direction: ContinuousFillDirection) => {
+        const verdict = continuousFillVerdict(grid, direction)
+        return verdict !== 'needsLoad' && verdict.kind === 'refused'
+      }
+      setFillRefused({ down: refused('down'), right: refused('right') })
     }
-    setFillRefused({ down: refused('down'), right: refused('right') })
+    read()
+    // The long press that opened the menu may still move the selection (Univer selects the
+    // pressed cell, the gesture layer puts the range back): follow it while the menu is open.
+    // (The event comes with the sheets UI facade; a grid without it has no long press either.)
+    const api = grid.runtime.univerAPI
+    const event = api.Event.SelectionChanged
+    const changed = event ? api.addEvent(event, read) : null
+    return () => changed?.dispose()
   }, [open, grid, mode])
 
   if (!open) return null
