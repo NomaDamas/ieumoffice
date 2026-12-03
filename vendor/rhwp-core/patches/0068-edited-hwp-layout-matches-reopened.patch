@@ -1,4 +1,4 @@
-From 2eb81628223e2b61391ff9a9b7b80860852bb587 Mon Sep 17 00:00:00 2001
+From ab48b2ece017cdda2a4d3af3fe926b7c51000607 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Tue, 1 Dec 2026 22:18:54 +0900
 Subject: [PATCH] fix(layout): lay out an edited document as the saved file
@@ -39,6 +39,19 @@ elsewhere.
   positions in step, so saving does not add a page break.
 - Cell text edits no longer set the in-memory reflow mark on HWP 5 tables, and
   saving no longer grows a floating table the edit already sized.
+- Heights an edit changes are synced before the pages are laid out: the
+  changed paragraphs are measured first, stored lines and table heights follow,
+  and the pages are laid out once. Only the place of a paragraph after a
+  multi-page table's tail waits for the laid-out pages. The table tail is
+  measured after the height sync, so a stale tail no longer takes another pass.
+- A floating table stretched to its stored height measures its stored height,
+  not its text. Shrinking it follows its text only, within what the edit grew;
+  following the measured difference shrank it by a fraction of a pixel every
+  pass and paginated up to 16 times per edit.
+- A paragraph whose page coordinates opening rebased and whose lines are not
+  saved (a sliced section) gets its page origin written to the saved copy when
+  it starts a page, so the reopened file does not run it on from the page
+  before.
 - A row stored lower than its text and cell margins opens at both: the rule
   that trusts the stored row height when every row measures "declared plus
   margins" now requires the text, at its font size, to fit.
@@ -53,22 +66,22 @@ elsewhere.
  src/document_core/hwpx_edit_sync.rs           |  841 ++++++++++++
  src/document_core/loaded_frame_restore.rs     |    4 +
  src/document_core/mod.rs                      |    8 +
- src/document_core/queries/rendering.rs        |   20 +
- src/document_core/tac_host_rows.rs            |  953 ++++++++++++-
+ src/document_core/queries/rendering.rs        |  131 +-
+ src/document_core/tac_host_rows.rs            | 1107 ++++++++++++++-
  src/model/document.rs                         |    2 +-
  src/model/paragraph.rs                        |    5 +
  src/model/provenance.rs                       |   13 +
  src/renderer/height_measurer.rs               |   19 +-
  src/renderer/layout.rs                        |    3 +
  src/renderer/layout/table_layout.rs           |   35 +-
- tests/cases/edited_layout_matches_reopened.rs |  108 ++
+ tests/cases/edited_layout_matches_reopened.rs |  133 ++
  tests/cases/hwp5_edit_sync_and_undo.rs        |  250 ++++
  tests/cases/hwpx_edit_section_page_number.rs  |   35 +
  .../hwpx_edited_layout_matches_reopened.rs    |  300 ++++
  tests/cases/hwpx_synthetic_host_row_undo.rs   |   49 +
  .../issue_7375_cell_shape_move_transform.rs   |    2 +-
  .../cases/tac_host_row_follows_cell_growth.rs |   15 +-
- 25 files changed, 4153 insertions(+), 60 deletions(-)
+ 25 files changed, 4424 insertions(+), 79 deletions(-)
  create mode 100644 src/document_core/hwp5_edit_session.rs
  create mode 100644 src/document_core/hwpx_edit_sync.rs
  create mode 100644 tests/cases/edited_layout_matches_reopened.rs
@@ -3028,7 +3041,7 @@ index 7b2576634..a1b9276f8 100644
              overflow_links_cache: RefCell::new(HashMap::new()),
              snapshot_store: Vec::new(),
 diff --git a/src/document_core/queries/rendering.rs b/src/document_core/queries/rendering.rs
-index 82264eda8..24f1bf814 100644
+index 82264eda8..291d37fa6 100644
 --- a/src/document_core/queries/rendering.rs
 +++ b/src/document_core/queries/rendering.rs
 @@ -4994,6 +4994,8 @@ impl DocumentCore {
@@ -3048,24 +3061,140 @@ index 82264eda8..24f1bf814 100644
              .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
              .with_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
          let column_def = Self::find_initial_column_def(paragraphs);
-@@ -5459,6 +5462,8 @@ impl DocumentCore {
+@@ -5414,6 +5417,90 @@ impl DocumentCore {
+         Ok(())
+     }
+ 
++    /// 쪽 나누기 측정기. 렌더 정규화를 다시 계산하면 새로 만든다.
++    fn pagination_height_measurer(&self, hwp3_origin_flow_spacing_before: bool) -> HeightMeasurer {
++        // [#2403] 소스분기 파생 일원화 — HWPX 시멘틱/HWP5→HWPX 마커/HWP3 변환본
++        // 판단은 Document::layout_profile 이 단일 소유 (Issue #1770 규칙 승계).
++        // 세션 호환 모드(hangul2024)는 effective_layout_profile 이 합성한다.
++        let profile = self.effective_layout_profile();
++        HeightMeasurer::new(self.dpi)
++            .with_hwp3_variant(profile.hwp3_layout())
++            .with_stored_geometry_policy(profile.stored_geometry_policy())
++            .with_native_hwp5(profile.hwp5_stored_pagination_layout())
++            .with_hwpx_stored_layout(profile.hwpx_stored_layout())
++            .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
++            .with_session_edited(profile.session_edited())
++            .with_session_floor(profile.session_floor())
++            .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
++            .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay))
++    }
++
++    /// 쪽을 짜기 전에 구역의 dirty 문단을 다시 재어 측정 캐시에 넣고 dirty 를 지운다. 쪽 나누기
++    /// 측정이 같은 문단을 두 번 재지 않는다.
++    fn premeasure_sections<S: crate::storage::Storage>(
++        &mut self,
++        sections: &[usize],
++        measurer: &HeightMeasurer,
++        storage: &S,
++    ) -> Result<(), S::Error> {
++        for &idx in sections {
++            let section = &self.document.sections[idx];
++            let _tabs = self
++                .styles
++                .section_tab_scope(section.section_def.default_tab_spacing, self.dpi);
++            let source_revision = self.render_normalization.section_revisions[idx];
++            let norm = self
++                .render_normalization
++                .sections
++                .get(idx)
++                .and_then(|section| section.as_ref())
++                .filter(|section| section.source_revision == source_revision);
++            let para_src: &[Paragraph] = match norm {
++                Some(normalized) => &normalized.paragraphs[..],
++                None => &section.paragraphs[..],
++            };
++            let composed: &[ComposedParagraph] = match norm {
++                Some(normalized) => &normalized.composed[..],
++                None => match self.composed.get(idx) {
++                    Some(composed) => &composed[..],
++                    None => continue,
++                },
++            };
++            measurer.set_section_column_spacing_hu(i32::from(section.section_def.column_spacing));
++            let dirty_paras = self
++                .dirty_paragraphs
++                .get(idx)
++                .and_then(|opt| opt.as_deref());
++            let column_def = Self::find_initial_column_def(para_src);
++            let layout = crate::renderer::page_layout::PageLayoutInfo::from_page_def_with_storage(
++                &section.section_def.page_def,
++                &column_def,
++                self.dpi,
++                storage,
++            )?;
++            let column_width = layout
++                .column_areas
++                .first()
++                .map(|a| a.width)
++                .unwrap_or(layout.body_area.width);
++            let measured = measurer.measure_section_selective_with_storage(
++                para_src,
++                composed,
++                &self.styles,
++                &self.measured_sections[idx],
++                dirty_paras,
++                Some(column_width),
++                storage,
++            )?;
++            self.measured_sections[idx] = measured;
++            // 구역 전체가 dirty 였어도 방금 모두 쟀으므로 문단별로 깨끗하게 바꾼다. 이 뒤에 맞춘
++            // 문단만 다시 dirty 가 된다.
++            let paragraph_count = self.document.sections[idx].paragraphs.len();
++            self.dirty_paragraphs[idx] = Some(storage.filled(paragraph_count, false)?);
++        }
++        Ok(())
++    }
++
+     pub(super) fn paginate_pass(&mut self, force_breaks: &[std::collections::HashSet<usize>]) {
+         match self.paginate_pass_with_storage(force_breaks, &crate::storage::Unbounded) {
+             Ok(v) => v,
+@@ -5458,7 +5545,9 @@ impl DocumentCore {
+             .map(|started| started.elapsed())
              .unwrap_or_default();
          // 이번에 바뀐 문단의 글자처럼 취급 표는 측정 뒤 저장 줄을 맞춘다(아래 끝).
-         let tac_host_rows = self.tac_host_row_candidates();
+-        let tac_host_rows = self.tac_host_row_candidates();
++        let mut tac_host_rows = self.tac_host_row_candidates();
 +        // HWP 5 중첩 표는 측정·쪽 나누기 전에 live 선언 높이와 부모 칸 저장 줄을 맞춘다.
 +        self.sync_hwp5_nested_tables(&tac_host_rows);
          // [#2308] #2004 revision cache와 #2195 sparse overlay를 source IR에서 갱신한다.
          let issue2424_normalize_started = issue2424_profile_enabled.then(std::time::Instant::now);
          self.compute_render_normalized_with_storage(storage)?;
-@@ -5479,6 +5484,7 @@ impl DocumentCore {
-             .with_hwpx_stored_layout(profile.hwpx_stored_layout())
-             .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
-             .with_session_edited(profile.session_edited())
-+            .with_session_floor(profile.session_floor())
-             .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
-             .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay));
+@@ -5468,19 +5557,18 @@ impl DocumentCore {
+         let issue2424_setup_started = issue2424_profile_enabled.then(std::time::Instant::now);
+         let paginator = Paginator::new(self.dpi);
+         let hwp3_origin_flow_spacing_before = uses_hwp3_origin_flow_spacing_before(&self.document);
+-        // [#2403] 소스분기 파생 일원화 — HWPX 시멘틱/HWP5→HWPX 마커/HWP3 변환본
+-        // 판단은 Document::layout_profile 이 단일 소유 (Issue #1770 규칙 승계).
+-        // 세션 호환 모드(hangul2024)는 effective_layout_profile 이 합성한다.
+         let profile = self.effective_layout_profile();
+-        let measurer = HeightMeasurer::new(self.dpi)
+-            .with_hwp3_variant(profile.hwp3_layout())
+-            .with_stored_geometry_policy(profile.stored_geometry_policy())
+-            .with_native_hwp5(profile.hwp5_stored_pagination_layout())
+-            .with_hwpx_stored_layout(profile.hwpx_stored_layout())
+-            .with_hwp5_origin_hwpx(profile.hwp5_origin_hwpx())
+-            .with_session_edited(profile.session_edited())
+-            .with_hwp3_origin_flow_spacing_before(hwp3_origin_flow_spacing_before)
+-            .with_render_normalization(std::sync::Arc::clone(&self.render_normalization.overlay));
++        let mut measurer = self.pagination_height_measurer(hwp3_origin_flow_spacing_before);
++        // [ieum] 편집한 HWP 5 문서는 바뀐 문단만 먼저 다시 재어 높이가 바뀐 표의 저장 줄을
++        // 쪽을 짜기 전에 맞춘다. 맞춘 문단은 다시 dirty 가 되어 아래 측정이 다시 잰다.
++        let presync_sections = self.presync_sections(&tac_host_rows);
++        if !presync_sections.is_empty() {
++            self.premeasure_sections(&presync_sections, &measurer, storage)?;
++            if self.presync_table_heights(&mut tac_host_rows, &presync_sections) {
++                self.compute_render_normalized_with_storage(storage)?;
++                measurer = self.pagination_height_measurer(hwp3_origin_flow_spacing_before);
++            }
++        }
  
-@@ -6042,6 +6048,14 @@ impl DocumentCore {
+         if self.document.sections.is_empty() {
+             self.pagination.clear();
+@@ -6042,6 +6130,14 @@ impl DocumentCore {
                          crate::storage::try_clone(&last.page_number_pos, storage)?;
                  }
                  carry_last_page_number = last.page_number;
@@ -3080,7 +3209,7 @@ index 82264eda8..24f1bf814 100644
              }
  
              // 같은 구역 내 머리말/꼬리말 재선택:
-@@ -6502,6 +6516,7 @@ impl DocumentCore {
+@@ -6502,6 +6598,7 @@ impl DocumentCore {
                                  .with_native_hwp5(profile.hwp5_stored_pagination_layout())
                                  .with_hwpx_stored_layout(profile.hwpx_stored_layout())
                                  .with_session_edited(profile.session_edited())
@@ -3088,23 +3217,26 @@ index 82264eda8..24f1bf814 100644
                                  .measure_table_with_storage(table, 0, ci, &self.styles, storage)?;
                              Ok((measured.total_height.is_finite() && measured.total_height > 0.0).then(|| crate::renderer::px_to_hwpunit(measured.total_height, self.dpi)))
                          }, storage)?;
-@@ -6938,6 +6953,11 @@ impl DocumentCore {
+@@ -6938,6 +7035,14 @@ impl DocumentCore {
          parent_para_idx: usize,
          control_idx: usize,
      ) -> Result<(), HwpError> {
 +        // HWP5는 줄 자료와 쪽 경계가 파일에 그대로 실린다. 파일에 실리지 않는 표식으로 편집한
 +        // 화면만 다르게 짜면 저장본을 다시 열 때 배치가 바뀐다.
-+        if self.effective_layout_profile().hwp5_stored_pagination_layout() {
++        if self
++            .effective_layout_profile()
++            .hwp5_stored_pagination_layout()
++        {
 +            return Ok(());
 +        }
          self.mark_table_text_reflowed_owner(section_idx, parent_para_idx, control_idx, true)
      }
  
 diff --git a/src/document_core/tac_host_rows.rs b/src/document_core/tac_host_rows.rs
-index 703e04665..43de121a1 100644
+index 703e04665..919f8c2ac 100644
 --- a/src/document_core/tac_host_rows.rs
 +++ b/src/document_core/tac_host_rows.rs
-@@ -15,15 +15,232 @@ use crate::renderer::pagination::{PageContent, PageItem};
+@@ -15,15 +15,235 @@ use crate::renderer::pagination::{PageContent, PageItem};
  use crate::renderer::px_to_hwpunit;
  
  /// px 왕복 반올림 오차는 높이 변화로 보지 않는다.
@@ -3124,6 +3256,8 @@ index 703e04665..43de121a1 100644
 +pub(crate) struct BeforePagination {
 +    pub(super) tables: Vec<TacHostRowCandidate>,
 +    pub(super) page_starts: Vec<Vec<usize>>,
++    /// 쪽을 짜기 전에 높이를 맞춘 표(`presync_table_heights`).
++    pub(super) presynced: Vec<(usize, usize, usize)>,
 +}
  
  impl DocumentCore {
@@ -3134,6 +3268,7 @@ index 703e04665..43de121a1 100644
 +        BeforePagination {
 +            tables: self.changed_tables(),
 +            page_starts: self.page_start_paragraphs(),
++            presynced: Vec::new(),
 +        }
 +    }
 +
@@ -3341,7 +3476,7 @@ index 703e04665..43de121a1 100644
          let mut candidates = Vec::new();
          for (section_idx, dirty) in self.dirty_paragraphs.iter().enumerate() {
              let (Some(dirty), Some(section), Some(measured)) = (
-@@ -48,6 +265,7 @@ impl DocumentCore {
+@@ -48,6 +268,7 @@ impl DocumentCore {
                              control_idx,
                              previous.total_height,
                              previous.session_rows.stored_height,
@@ -3349,7 +3484,7 @@ index 703e04665..43de121a1 100644
                          ));
                      }
                  }
-@@ -58,7 +276,7 @@ impl DocumentCore {
+@@ -58,7 +279,7 @@ impl DocumentCore {
          for &(section_idx, para_idx, control_idx) in &self.pending_format_tac_host_rows {
              if candidates
                  .iter()
@@ -3358,7 +3493,7 @@ index 703e04665..43de121a1 100644
              {
                  continue;
              }
-@@ -73,6 +291,7 @@ impl DocumentCore {
+@@ -73,6 +294,7 @@ impl DocumentCore {
                      control_idx,
                      previous.total_height,
                      previous.session_rows.stored_height,
@@ -3366,7 +3501,7 @@ index 703e04665..43de121a1 100644
                  ));
              }
          }
-@@ -81,11 +300,16 @@ impl DocumentCore {
+@@ -81,11 +303,16 @@ impl DocumentCore {
  
      /// 쪽 나누기가 방금 잰 높이가 직전과 달라진 표의 저장 줄을 맞춘다. 바꾼 것이 있으면 true다.
      /// 쪽 나누기와 같은 측정값을 쓰므로, 다시 쪽을 나누면 저장 줄 경로가 표를 받아들인다.
@@ -3386,7 +3521,7 @@ index 703e04665..43de121a1 100644
              let Some(current) = self
                  .measured_sections
                  .get(section_idx)
-@@ -94,18 +318,198 @@ impl DocumentCore {
+@@ -94,18 +321,315 @@ impl DocumentCore {
              else {
                  continue;
              };
@@ -3396,8 +3531,10 @@ index 703e04665..43de121a1 100644
 +                    || self.sync_hwpx_body_table_live(section_idx, para_idx, control_idx, stored))
 +            {
 +                changed = true;
-+                continue;
-+            }
+                 continue;
+             }
+-            changed |= if self.is_floating_table(section_idx, para_idx, control_idx) {
+-                self.shrink_floating_table(section_idx, para_idx, control_idx, previous, stored)
 +            // 표가 놓인 쪽 수가 바뀌면 표 바로 뒤 문단의 저장 쪽 시작도 낡은 것이다.
 +            // 여러 쪽에 걸친 표에서 앞선 편집이 이미 뒤 문단의 쪽 시작을 표 꼬리에 이었으면
 +            // (`joined_page_start.is_some()`), 전체 측정 높이가 그대로여도 셀 분할로 꼬리
@@ -3418,45 +3555,36 @@ index 703e04665..43de121a1 100644
 +                    .entry((section_idx, para_idx, control_idx))
 +                    .or_insert(pages);
 +            }
++            // 높이에 따른 칸 쪽 경계·저장 줄·표 높이를 꼬리 자리보다 먼저 맞춘다. 꼬리는 그린 표에서
++            // 재므로, 맞추기 전에 재면 옛 높이로 뒤 문단을 놓고 쪽을 한 번 더 나눠야 바로잡힌다.
++            let floating = self.is_floating_table(section_idx, para_idx, control_idx);
++            if height_changed {
++                changed |= self.sync_table_height(
++                    (section_idx, para_idx, control_idx),
++                    previous,
++                    current,
++                    stored,
++                    pages.max(pages_now) > 1,
++                );
++            } else if pages <= 1
++                && pages_now > 1
++                && before
++                    .presynced
++                    .contains(&(section_idx, para_idx, control_idx))
++            {
++                // 쪽을 짜기 전에 높이를 맞출 때는 한 쪽이던 표라 칸 쪽 경계를 보지 않았다.
++                changed |= self.drop_stale_cell_page_resets(section_idx, para_idx, control_idx);
++            }
 +            let placed = pages > 0
 +                && (pages != pages_now || follow_joined_tail)
 +                && self.place_after_table(section_idx, para_idx, control_idx, pages_now >= pages);
 +            changed |= placed;
-+            if !height_changed {
-                 continue;
-             }
-+            if pages.max(self.table_pages(section_idx, para_idx, control_idx)) > 1 {
-+                changed |= self.drop_stale_cell_page_resets(section_idx, para_idx, control_idx);
-+            }
-             changed |= if self.is_floating_table(section_idx, para_idx, control_idx) {
--                self.shrink_floating_table(section_idx, para_idx, control_idx, previous, stored)
++            if height_changed && floating && !placed && !follow_joined_tail {
 +                let down = px_to_hwpunit(current - previous, self.dpi);
-+                let moved = !placed
-+                    && !follow_joined_tail
-+                    && self.move_floating_table_followers(section_idx, para_idx, control_idx, down);
-+                let fitted = if down > 0 {
-+                    self.grow_floating_table(section_idx, para_idx, control_idx)
-+                } else {
-+                    self.shrink_floating_table(section_idx, para_idx, control_idx, previous, stored)
-+                };
-+                moved || fitted
-             } else {
--                self.sync_tac_host_row(section_idx, para_idx, control_idx, current)
-+                // 저장 줄이 표를 담지 않아 줄을 맞추지 못한 표도 높이는 바로 맞춘다.
-+                self.sync_tac_host_row(section_idx, para_idx, control_idx, current, stored)
-+                    || (current > previous
-+                        && self.grow_floating_table(section_idx, para_idx, control_idx))
-+                    || (current < previous
-+                        && self.grown_height(section_idx, para_idx, control_idx) > 0
-+                        && self.shrink_floating_table(
-+                            section_idx,
-+                            para_idx,
-+                            control_idx,
-+                            previous,
-+                            stored,
-+                        ))
-             };
-         }
++                changed |=
++                    self.move_floating_table_followers(section_idx, para_idx, control_idx, down);
++            }
++        }
 +        for &(section_idx, para_idx, control_idx, ..) in candidates {
 +            changed |= self.restore_hwp5_table_cell_ladders_if_baseline(
 +                section_idx,
@@ -3465,6 +3593,127 @@ index 703e04665..43de121a1 100644
 +            );
 +        }
 +        changed |= self.restore_hwp5_body_vpos_if_baseline();
++        changed
++    }
++
++    /// 높이가 바뀐 표의 칸 쪽 경계·저장 줄·표 높이를 맞춘다. 바꾼 것이 있으면 true다.
++    fn sync_table_height(
++        &mut self,
++        (section_idx, para_idx, control_idx): (usize, usize, usize),
++        previous: f64,
++        current: f64,
++        stored: u32,
++        multi_page: bool,
++    ) -> bool {
++        let mut changed = false;
++        if multi_page {
++            changed |= self.drop_stale_cell_page_resets(section_idx, para_idx, control_idx);
++        }
++        changed |= if self.is_floating_table(section_idx, para_idx, control_idx) {
++            if current > previous {
++                self.grow_floating_table(section_idx, para_idx, control_idx)
+             } else {
+-                self.sync_tac_host_row(section_idx, para_idx, control_idx, current)
++                self.shrink_floating_table(section_idx, para_idx, control_idx, previous, stored)
++            }
++        } else {
++            // 저장 줄이 표를 담지 않아 줄을 맞추지 못한 표도 높이는 바로 맞춘다.
++            self.sync_tac_host_row(section_idx, para_idx, control_idx, current, stored)
++                || (current > previous
++                    && self.grow_floating_table(section_idx, para_idx, control_idx))
++                || (current < previous
++                    && self.grown_height(section_idx, para_idx, control_idx) > 0
++                    && self.shrink_floating_table(
++                        section_idx,
++                        para_idx,
++                        control_idx,
++                        previous,
++                        stored,
++                    ))
++        };
++        changed
++    }
++
++    /// 쪽을 짜기 전에 맞출 수 있는 표가 든 구역: 편집한 HWP 5 문서에서 측정 캐시가 있는 구역.
++    /// 높이를 쪽을 짠 뒤에 맞추면 맞춘 줄로 쪽을 한 번 더 짜야 한다.
++    pub(crate) fn presync_sections(&self, before: &BeforePagination) -> Vec<usize> {
++        let profile = self.effective_layout_profile();
++        if !profile.session_floor()
++            || !profile.hwp5_stored_pagination_layout()
++            || self.hwp5_edit_session.skip_next_sync_after_restore
++        {
++            return Vec::new();
++        }
++        let mut sections: Vec<usize> = Vec::new();
++        for &(section_idx, ..) in &before.tables {
++            let warm = self
++                .dirty_sections
++                .get(section_idx)
++                .copied()
++                .unwrap_or(false)
++                && self.dirty_paragraphs.get(section_idx).is_some()
++                && self
++                    .measured_sections
++                    .get(section_idx)
++                    .is_some_and(|measured| !measured.fallback_paragraphs.is_empty());
++            if warm && !sections.contains(&section_idx) {
++                sections.push(section_idx);
++            }
++        }
++        sections
++    }
++
++    /// 쪽을 짜기 전에 다시 잰 높이(`premeasure_sections`)로 높이가 바뀐 표를 맞추고, 그 높이를
++    /// 비교 기준에 넣어 쪽을 짠 뒤에 같은 일을 하지 않게 한다. 쪽 수가 바뀌어야 알 수 있는 일
++    /// (표 꼬리 뒤 문단의 자리)은 쪽을 짠 뒤에 한다. 바꾼 것이 있으면 true다.
++    pub(crate) fn presync_table_heights(
++        &mut self,
++        before: &mut BeforePagination,
++        sections: &[usize],
++    ) -> bool {
++        let rounding = crate::renderer::hwpunit_to_px(ROUNDING_HU as i32, self.dpi);
++        let mut changed = false;
++        for index in 0..before.tables.len() {
++            let (section_idx, para_idx, control_idx, previous, stored, pages) =
++                before.tables[index];
++            if !sections.contains(&section_idx) {
++                continue;
++            }
++            let Some(current) = self
++                .measured_sections
++                .get(section_idx)
++                .and_then(|section| section.get_measured_table(para_idx, control_idx))
++                .map(|table| table.total_height)
++            else {
++                continue;
+             };
++            if (current - previous).abs() <= rounding {
++                continue;
++            }
++            let key = (section_idx, para_idx, control_idx);
++            changed |= self.sync_table_height(key, previous, current, stored, pages > 1);
++            // 표 바로 뒤 문단을 꼬리에 이은 여러 쪽 표는 쪽을 짠 뒤 꼬리 자리를 따른다.
++            let follow_joined_tail = pages > 1
++                && self
++                    .document
++                    .sections
++                    .get(section_idx)
++                    .and_then(|section| section.paragraphs.get(para_idx + 1))
++                    .is_some_and(|next| next.joined_page_start.is_some());
++            if self.is_floating_table(section_idx, para_idx, control_idx) && !follow_joined_tail {
++                let down = px_to_hwpunit(current - previous, self.dpi);
++                changed |=
++                    self.move_floating_table_followers(section_idx, para_idx, control_idx, down);
++            }
++            let stored_now = self
++                .measured_sections
++                .get(section_idx)
++                .and_then(|section| section.get_measured_table(para_idx, control_idx))
++                .map_or(stored, |table| table.session_rows.stored_height);
++            before.tables[index].3 = current;
++            before.tables[index].4 = stored_now;
++            before.presynced.push(key);
+         }
          changed
      }
  
@@ -3574,7 +3823,11 @@ index 703e04665..43de121a1 100644
 +        self.hwpx_edit_session
 +            .live_synced_body_tables
 +            .insert(table_key);
-+        if let Some(origin) = self.hwpx_edit_session.body_table_origins.get_mut(&table_key) {
++        if let Some(origin) = self
++            .hwpx_edit_session
++            .body_table_origins
++            .get_mut(&table_key)
++        {
 +            origin.last_synced_height = height;
 +            origin.grown = if restored_origin.is_some() {
 +                0
@@ -3588,7 +3841,7 @@ index 703e04665..43de121a1 100644
      fn is_floating_table(&self, section_idx: usize, para_idx: usize, control_idx: usize) -> bool {
          self.document
              .sections
-@@ -117,6 +521,226 @@ impl DocumentCore {
+@@ -117,6 +641,226 @@ impl DocumentCore {
              )
      }
  
@@ -3815,7 +4068,7 @@ index 703e04665..43de121a1 100644
      /// 칸 글이 줄어 낮아진 떠 있는 표의 선언 높이를 같은 차이만큼 낮춘다. 선언이 옛 높이로 남으면
      /// 그리기와 다시 열기가 그 높이까지 행을 늘려, 줄인 자리가 빈 공간으로 되살아난다. 커진 표의
      /// 선언은 저장할 때 적는다(`grown_table_heights`). 크기 편집은 선언을 스스로 정하므로, 직전
-@@ -161,7 +785,26 @@ impl DocumentCore {
+@@ -161,7 +905,36 @@ impl DocumentCore {
          if table.common.size_protect || declared != stored || down <= ROUNDING_HU {
              return false;
          }
@@ -3835,15 +4088,25 @@ index 703e04665..43de121a1 100644
 +                            px_to_hwpunit((now - then).abs(), self.dpi) <= ROUNDING_HU as i32
 +                        })
 +                });
++        // 선언 높이에 맞춰 행을 늘린 표의 측정 높이는 내용이 아니라 선언에서 온다. 그 차이를
++        // 내용이 준 것으로 보고 선언을 깎으면 다음 측정이 또 그만큼 작아져 쪽 나누기가 끝나지
++        // 않는다. 이런 표는 편집이 키운 몫 안에서 내용 높이까지만 줄인다.
++        let own = measured.session_rows.own_rows.iter().sum::<f64>()
++            + measured.cell_spacing * measured.session_rows.own_rows.len().saturating_sub(1) as f64;
++        let own = i64::from(px_to_hwpunit(own, self.dpi));
++        let stretched_content = (measured.session_rows.stretched && own + ROUNDING_HU < rows)
++            .then(|| own.max(i64::from(declared) - i64::from(grown)));
 +        let height = if restored {
 +            i64::from(declared) - i64::from(grown)
++        } else if let Some(content) = stretched_content {
++            content
 +        } else {
 +            (i64::from(declared) - down).max(rows)
 +        };
          if height <= 0 || i64::from(declared) - height <= ROUNDING_HU {
              return false;
          }
-@@ -169,6 +812,7 @@ impl DocumentCore {
+@@ -169,6 +942,7 @@ impl DocumentCore {
              return false;
          };
          table.sync_ctrl_height(height);
@@ -3851,22 +4114,44 @@ index 703e04665..43de121a1 100644
          // 다음 재측정이 이 변경을 사용자의 크기 편집으로 보지 않게 한다.
          measured.session_rows.stored_height = height;
          self.document.sections[section_idx].raw_stream = None;
-@@ -181,6 +825,14 @@ impl DocumentCore {
+@@ -181,6 +955,17 @@ impl DocumentCore {
      /// 앞 쪽에 이어 있는 자리: (구역, 문단).
      pub(crate) fn shifted_page_starts(&self) -> Vec<(usize, usize)> {
          let mut starts = Vec::new();
 +        // 편집한 HWP5·HWPX는 화면과 다시 연 문서가 같은 저장 줄을 같은 규칙으로 읽는다.
 +        // 저장 사본에만 쪽 원점을 적으면 뒤 쪽 시작까지 다르게 읽힌다.
++        // 다만 열 때 본문 좌표를 처음부터 다시 매기고 글 나눔을 다시 하게 한 문단
++        // (`layout_rebased_body_axis`, 글 나눔 dirty)은 줄이 저장되지 않는다. 다시 연 문서는
++        // 그 문단을 새로 짜고 뒤 문단의 이어 매긴 좌표를 쪽 원점 없는 저장 줄로 읽는다.
++        // 이런 문단이 쪽 맨 앞이면 그 자리를 쪽 원점으로 적는다.
 +        let profile = self.effective_layout_profile();
-+        if (profile.session_floor() && profile.hwp5_stored_pagination_layout())
-+            || profile.hwpx_container()
-+        {
++        if profile.hwpx_container() {
 +            return starts;
 +        }
++        let edited_hwp5 = profile.session_floor() && profile.hwp5_stored_pagination_layout();
          for (section_idx, result) in self.pagination.iter().enumerate() {
              let Some(section) = self.document.sections.get(section_idx) else {
                  continue;
-@@ -278,7 +930,24 @@ impl DocumentCore {
+@@ -193,11 +978,13 @@ impl DocumentCore {
+                 if page_has_paragraph(&pages[0], para_idx) {
+                     continue;
+                 }
+-                if section
+-                    .paragraphs
+-                    .get(para_idx)
+-                    .is_some_and(|para| para.stored_flow_shifted)
+-                    && continues_previous(&section.paragraphs, para_idx).is_some()
++                if section.paragraphs.get(para_idx).is_some_and(|para| {
++                    if edited_hwp5 {
++                        para.layout_rebased_body_axis && para.stored_text_partition_is_dirty()
++                    } else {
++                        para.stored_flow_shifted
++                    }
++                }) && continues_previous(&section.paragraphs, para_idx).is_some()
+                 {
+                     starts.push((section_idx, para_idx));
+                 }
+@@ -278,7 +1065,24 @@ impl DocumentCore {
          let Some(content) = self.tac_table_height(section_idx, para_idx, control_idx) else {
              return false;
          };
@@ -3892,7 +4177,7 @@ index 703e04665..43de121a1 100644
      }
  
      fn sync_tac_host_row(
-@@ -287,43 +956,114 @@ impl DocumentCore {
+@@ -287,43 +1091,114 @@ impl DocumentCore {
          para_idx: usize,
          control_idx: usize,
          measured_px: f64,
@@ -3941,15 +4226,15 @@ index 703e04665..43de121a1 100644
 +            return false;
 +        }
 +        if hwp5_track {
-+            if let Some(measured) = self
-+                .measured_sections
-+                .get_mut(section_idx)
-+                .and_then(|section| {
-+                    section
-+                        .tables
-+                        .iter_mut()
-+                        .find(|m| m.para_index == para_idx && m.control_index == control_idx)
-+                })
++            if let Some(measured) =
++                self.measured_sections
++                    .get_mut(section_idx)
++                    .and_then(|section| {
++                        section
++                            .tables
++                            .iter_mut()
++                            .find(|m| m.para_index == para_idx && m.control_index == control_idx)
++                    })
 +            {
 +                if let Ok(new_height) = u32::try_from(content) {
 +                    if !same_stored {
@@ -4024,12 +4309,19 @@ index 703e04665..43de121a1 100644
      }
  }
  
-@@ -338,6 +1078,17 @@ pub(crate) fn move_host_row(
+@@ -338,6 +1213,24 @@ pub(crate) fn move_host_row(
      control_idx: usize,
      declared: i64,
      content: i64,
 +) -> Option<Vec<usize>> {
-+    move_host_row_recording(paragraphs, para_idx, control_idx, declared, content, |_, _| {})
++    move_host_row_recording(
++        paragraphs,
++        para_idx,
++        control_idx,
++        declared,
++        content,
++        |_, _| {},
++    )
 +}
 +
 +fn move_host_row_recording(
@@ -4042,7 +4334,7 @@ index 703e04665..43de121a1 100644
  ) -> Option<Vec<usize>> {
      let para = paragraphs.get(para_idx)?;
      let Some(Control::Table(table)) = para.controls.get(control_idx) else {
-@@ -399,12 +1150,13 @@ pub(crate) fn move_host_row(
+@@ -399,12 +1292,13 @@ pub(crate) fn move_host_row(
      if !whole {
          return Some(Vec::new());
      }
@@ -4057,7 +4349,7 @@ index 703e04665..43de121a1 100644
      ))
  }
  
-@@ -441,11 +1193,29 @@ fn first_rewind(para: &Paragraph, from: usize) -> usize {
+@@ -441,11 +1335,29 @@ fn first_rewind(para: &Paragraph, from: usize) -> usize {
  /// 쪽·단 시작으로 vpos(HWPX는 원본 vpos도)가 앞 문단 끝보다 작아지는 문단, 문단 안에서
  /// 되감기는 줄부터는 저장 좌표를 그대로 둔다.
  fn shift_following(
@@ -4087,7 +4379,7 @@ index 703e04665..43de121a1 100644
  ) -> Vec<usize> {
      let mut shifted = Vec::new();
      for (index, next) in paragraphs.iter_mut().enumerate().skip(from) {
-@@ -462,6 +1232,7 @@ fn shift_following(
+@@ -462,6 +1374,7 @@ fn shift_following(
          if rewound {
              break;
          }
@@ -4095,7 +4387,7 @@ index 703e04665..43de121a1 100644
          previous_end = paragraph_flow_end(next);
          previous_source_end = source_flow_end(next);
          let rewind = first_rewind(next, 0);
-@@ -485,6 +1256,43 @@ fn page_has_paragraph(page: &PageContent, para_idx: usize) -> bool {
+@@ -485,6 +1398,43 @@ fn page_has_paragraph(page: &PageContent, para_idx: usize) -> bool {
          .any(|item| item.para_index() == para_idx)
  }
  
@@ -4139,7 +4431,7 @@ index 703e04665..43de121a1 100644
  /// 한 단짜리 쪽의 첫 항목이 문단 첫 줄에서 시작하면 그 문단.
  fn page_start_paragraph(page: &PageContent) -> Option<usize> {
      let [column] = page.column_contents.as_slice() else {
-@@ -512,7 +1320,11 @@ fn continues_previous(paragraphs: &[Paragraph], para_idx: usize) -> Option<(i32,
+@@ -512,7 +1462,11 @@ fn continues_previous(paragraphs: &[Paragraph], para_idx: usize) -> Option<(i32,
  }
  
  /// HWPX 저장이 되돌려 쓰는 원본 vpos도 같은 줄만큼 옮긴다.
@@ -4152,7 +4444,7 @@ index 703e04665..43de121a1 100644
      if let Some(positions) = para.source_line_seg_vertical_pos.as_mut() {
          for position in positions.iter_mut().take(lines.end).skip(lines.start) {
              *position = position.saturating_add(delta);
-@@ -641,3 +1453,80 @@ mod tests {
+@@ -641,3 +1595,80 @@ mod tests {
          assert_eq!(verified_pages(&doc), (1, 1));
      }
  }
@@ -4491,10 +4783,10 @@ index daaf52942..6aace542a 100644
              // 프레임이 paint에서 부활하여 조판과 실제 표 높이가 달라진다.
 diff --git a/tests/cases/edited_layout_matches_reopened.rs b/tests/cases/edited_layout_matches_reopened.rs
 new file mode 100644
-index 000000000..b6b750424
+index 000000000..42a8d2760
 --- /dev/null
 +++ b/tests/cases/edited_layout_matches_reopened.rs
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,133 @@
 +//! 편집한 HWP5 문서는 다시 연 문서와 같은 쪽·같은 표로 보인다.
 +//!
 +//! 편집하면 문서 전체의 배치 규칙이 바뀌어(세션 편집) 손대지 않은 표까지 다르게 짜였고, 저장해
@@ -4560,7 +4852,10 @@ index 000000000..b6b750424
 +#[test]
 +fn the_paragraph_after_a_table_that_took_one_more_page_continues_there() {
 +    // 표 뒤 문단의 옛 쪽 시작을 따르면 9쪽이 된다. 한/글 2024 는 8쪽이다.
-+    assert_eq!(grown_pages("samples/task2097/21217935_simsa_jipyo.hwp", 3, 0), 8);
++    assert_eq!(
++        grown_pages("samples/task2097/21217935_simsa_jipyo.hwp", 3, 0),
++        8
++    );
 +}
 +
 +#[test]
@@ -4599,6 +4894,28 @@ index 000000000..b6b750424
 +            .expect("줄 나누기");
 +    }
 +    assert_eq!(core.page_count(), 9);
++    let reopened =
++        DocumentCore::from_bytes(&core.export_hwp_native().expect("저장")).expect("다시 열기");
++    assert_eq!(page_words(&core), page_words(&reopened));
++}
++
++#[test]
++fn a_rebased_page_start_is_written_to_the_saved_copy() {
++    // 잘라 낸 구역이라 열 때 본문 좌표를 이어 매긴다. 칸 줄 간격을 줄인 저장본이 그 좌표만 실으면
++    // 다시 열 때 쪽 시작을 잃어 12쪽이 된다. 편집 화면과 한/글 2024 는 11쪽이다.
++    let mut core = load("samples/issue5701/1530000-200800002_slice_p139_tac_reset_tail.hwp");
++    let spacing =
++        r#"{"lineSpacing":100,"lineSpacingType":"Percent","spacingAfter":0,"spacingBefore":0}"#;
++    for cell in 0..40 {
++        let Ok(count) = core.get_cell_paragraph_count_native(0, 3, 0, cell) else {
++            continue;
++        };
++        for para in 0..count.min(8) {
++            core.apply_para_format_in_cell_native(0, 3, 0, cell, para, spacing)
++                .expect("줄 간격");
++        }
++    }
++    assert_eq!(core.page_count(), 11);
 +    let reopened =
 +        DocumentCore::from_bytes(&core.export_hwp_native().expect("저장")).expect("다시 열기");
 +    assert_eq!(page_words(&core), page_words(&reopened));
