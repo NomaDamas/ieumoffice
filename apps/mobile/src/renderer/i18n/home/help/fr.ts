@@ -39,7 +39,7 @@ export const fr = {
 
   homeHelpShareTitle: 'Partager et recevoir',
   homeHelpShareBody1:
-    'Pendant la lecture d’un document, touchez [Partager] pour envoyer l’original tel quel, ou dans un autre format comme PDF.',
+    'Pendant la lecture d’un document, touchez [Partager] pour envoyer l’original tel quel. Pour le partager ou l’enregistrer en PDF, touchez [Plus] > [Exporter en PDF].',
   homeHelpShareBody2:
     'Dans une liste de l’écran d’accueil, choisissez [⋯] > Partager pour envoyer le fichier d’origine. Appuyez longuement pour sélectionner plusieurs fichiers et les envoyer ensemble.',
   homeHelpShareBody3:
@@ -59,7 +59,7 @@ export const fr = {
   homeHelpAiBody2:
     'Pour l’utiliser, activez l’IA dans les Paramètres, puis ajoutez une clé API ou choisissez une connexion gratuite dans « Connexions IA ». Aucun compte n’est nécessaire pour cette app.',
   homeHelpAiBody3:
-    'Le contenu n’est envoyé au service d’IA choisi que lorsque vous demandez quelque chose à l’IA. Désactivez-la de nouveau et tous les boutons d’IA disparaissent.',
+    'Le contenu n’est envoyé au service d’IA choisi que lorsque vous demandez quelque chose à l’IA. Désactivez-la de nouveau et tous les boutons d’IA disparaissent. Dans les documents Word et PPT, les livres EPUB et les cartes mentales, l’IA lit et répond, mais ne peut pas encore modifier le document.',
 
   homeHelpFeedbackTitle: 'Envoyer un commentaire',
   homeHelpFeedbackBody:

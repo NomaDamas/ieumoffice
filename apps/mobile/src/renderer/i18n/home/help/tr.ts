@@ -40,7 +40,7 @@ export const tr = {
 
   homeHelpShareTitle: 'Paylaşma ve alma',
   homeHelpShareBody1:
-    'Bir belgeyi görüntülerken [Paylaş] düğmesine dokunarak aslını olduğu gibi ya da PDF gibi başka bir biçimde gönderin.',
+    'Bir belgeyi görüntülerken [Paylaş] düğmesine dokunarak aslını olduğu gibi gönderin. PDF olarak paylaşmak veya kaydetmek için [Diğer] > [PDF olarak dışa aktar] seçeneğine dokunun.',
   homeHelpShareBody2:
     'Ana ekrandaki bir listede asıl dosyayı göndermek için [⋯] > Paylaş seçeneğini kullanın. Birkaç dosyayı seçip birlikte göndermek için basılı tutun.',
   homeHelpShareBody3:
@@ -59,7 +59,7 @@ export const tr = {
   homeHelpAiBody2:
     'Kullanmak için Ayarlar bölümünde yapay zekâyı açın, ardından Yapay Zeka Bağlantıları altında bir API anahtarı ekleyin ya da ücretsiz bir bağlantı seçin. Bu uygulama için hesap gerekmez.',
   homeHelpAiBody3:
-    'İçerik, seçtiğiniz yapay zekâ hizmetine yalnızca yapay zekâdan bir şey istediğinizde gider. Yapay zekâyı yeniden kapatırsanız tüm yapay zekâ düğmeleri kaybolur.',
+    'İçerik, seçtiğiniz yapay zekâ hizmetine yalnızca yapay zekâdan bir şey istediğinizde gider. Yapay zekâyı yeniden kapatırsanız tüm yapay zekâ düğmeleri kaybolur. Word ve PPT belgelerinde, EPUB kitaplarında ve zihin haritalarında yapay zekâ içeriği okuyup yanıtlar, ancak belgeyi henüz değiştiremez.',
 
   homeHelpFeedbackTitle: 'Geri bildirim gönder',
   homeHelpFeedbackBody:

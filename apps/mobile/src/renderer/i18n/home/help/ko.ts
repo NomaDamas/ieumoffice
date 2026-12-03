@@ -33,7 +33,7 @@ export const ko = {
 
   homeHelpShareTitle: '공유와 받기',
   homeHelpShareBody1:
-    '문서를 보다가 [공유]를 누르면 원본 그대로 보내거나 PDF 같은 다른 형식으로 바꿔 보낼 수 있어요.',
+    '문서를 보다가 [공유]를 누르면 원본 그대로 보낼 수 있어요. PDF로 보내거나 저장하려면 [더보기] > [PDF로 내보내기]를 누르세요.',
   homeHelpShareBody2:
     '홈 목록에서 [⋯] > 공유를 고르면 원본 파일을 그대로 보내요. 길게 눌러 여러 개를 고르면 한 번에 보낼 수 있어요.',
   homeHelpShareBody3:
@@ -51,7 +51,7 @@ export const ko = {
   homeHelpAiBody2:
     '쓰려면 설정에서 AI를 켜고, AI 연결에서 API 키를 넣거나 무료 연결을 고르세요. 이 앱의 계정은 필요 없어요.',
   homeHelpAiBody3:
-    'AI에게 무언가를 부탁할 때만 그 내용이 고른 AI 서비스로 가요. 다시 끄면 AI 단추가 모두 사라져요.',
+    'AI에게 무언가를 부탁할 때만 그 내용이 고른 AI 서비스로 가요. 다시 끄면 AI 단추가 모두 사라져요. 워드, PPT, EPUB 책, 마인드맵에서는 AI가 내용을 읽고 답해 주지만, 아직 문서를 직접 고치지는 못해요.',
 
   homeHelpFeedbackTitle: '의견 보내기',
   homeHelpFeedbackBody:

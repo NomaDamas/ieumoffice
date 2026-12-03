@@ -37,7 +37,7 @@ export const en = {
 
   homeHelpShareTitle: 'Sharing and receiving',
   homeHelpShareBody1:
-    'While viewing a document, tap [Share] to send the original as it is, or in another format such as PDF.',
+    'While viewing a document, tap [Share] to send the original as it is. To share or save it as a PDF, tap [More] > [Export as PDF].',
   homeHelpShareBody2:
     'In a list on the home screen, choose [⋯] > Share to send the original file. Long-press to pick several files and send them together.',
   homeHelpShareBody3:
@@ -55,7 +55,7 @@ export const en = {
   homeHelpAiBody2:
     "To use it, turn AI on in Settings, then add an API key or choose a free connection under AI Connections. You don't need an account for this app.",
   homeHelpAiBody3:
-    'Content goes to the AI service you chose only when you ask the AI for something. Turn AI off again and every AI button disappears.',
+    'Content goes to the AI service you chose only when you ask the AI for something. Turn AI off again and every AI button disappears. In Word, PPT, EPUB books and mind maps, the AI reads and answers but cannot change the document yet.',
 
   homeHelpFeedbackTitle: 'Send feedback',
   homeHelpFeedbackBody:
