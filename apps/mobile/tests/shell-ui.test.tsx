@@ -365,4 +365,76 @@ describe('useViewportLayout root scroll reset', () => {
       }
     }
   })
+
+  it('resets root and shell scroll drift when tapping an already-focused textarea with keyboard open', () => {
+    vi.useFakeTimers()
+    const scrollToSpy = vi.fn()
+    const origScrollTo = window.scrollTo
+    const origVisualViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport')
+    const fakeVv = {
+      height: 510,
+      width: 420,
+      offsetTop: 0,
+      offsetLeft: 0,
+      scale: 1,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }
+
+    function Probe() {
+      useViewportLayout()
+      return (
+        <div className="mobile-shell" data-testid="probe-shell">
+          <textarea data-testid="probe-ta" defaultValue="hello" />
+        </div>
+      )
+    }
+
+    window.scrollTo = scrollToSpy
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: fakeVv,
+    })
+
+    try {
+      const container = renderInDom(<Probe />)
+      const ta = container.querySelector('[data-testid="probe-ta"]') as HTMLTextAreaElement
+      const shell = container.querySelector('[data-testid="probe-shell"]') as HTMLElement
+      ta.focus()
+      scrollToSpy.mockClear()
+
+      // Simulate iOS WKWebView shifting the visual viewport and outer scrollTop by 47px
+      // when tapping the already-focused textarea (no new focusin event fires).
+      fakeVv.offsetTop = 47
+      document.documentElement.scrollTop = 47
+      document.body.scrollTop = 47
+      shell.scrollTop = 47
+
+      act(() => {
+        ta.dispatchEvent(new Event('pointerup', { bubbles: true }))
+      })
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 0)
+      expect(document.documentElement.scrollTop).toBe(0)
+      expect(document.body.scrollTop).toBe(0)
+      expect(shell.scrollTop).toBe(0)
+
+      // Late post-animation drift (e.g. after keyboard animation settles at ~120ms) is also pinned.
+      scrollToSpy.mockClear()
+      fakeVv.offsetTop = 47
+      act(() => {
+        vi.advanceTimersByTime(150)
+      })
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 0)
+    } finally {
+      vi.useRealTimers()
+      document.documentElement.scrollTop = 0
+      document.body.scrollTop = 0
+      window.scrollTo = origScrollTo
+      if (origVisualViewport) {
+        Object.defineProperty(window, 'visualViewport', origVisualViewport)
+      } else {
+        delete (window as unknown as { visualViewport?: unknown }).visualViewport
+      }
+    }
+  })
 })

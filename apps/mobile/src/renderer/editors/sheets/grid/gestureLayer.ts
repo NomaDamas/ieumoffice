@@ -213,6 +213,10 @@ export function installGestureLayer(
   // long press; keep suppressing that trailing `contextmenu` if the press was
   // already handled or blocked.
   let cancelledSuppressContextMenu = false
+  // After a long-press opens a sheet while the finger is still down, lifting
+  // the finger can synthesize a stray click on the new sheet's backdrop.
+  // Swallow that single stray click until the next real pointerdown or timeout.
+  let suppressNextClickUntil = 0
 
   const clearLongPress = () => {
     if (longPressTimer) clearTimeout(longPressTimer)
@@ -221,6 +225,26 @@ export function installGestureLayer(
   const restore = () => {
     setEvented(switchedOff, true)
     switchedOff = []
+  }
+
+  const scheduleLongPress = (onTrigger: () => void) => {
+    const arm = (delayMs: number) => {
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null
+        const press = tracker.press
+        if (!press || press.upAt !== null || press.travel > TAP_SLOP_PX) return
+        const elapsed = now() - press.downAt
+        if (elapsed < LONG_PRESS_MS) {
+          // WebKit coarsens performance.now() and can wake setTimeout ~1ms early;
+          // wait the remaining time instead of dropping the long press.
+          arm(Math.max(1, Math.ceil(LONG_PRESS_MS - elapsed)))
+          return
+        }
+        if (!isLongPress(press, now())) return
+        onTrigger()
+      }, delayMs)
+    }
+    arm(LONG_PRESS_MS)
   }
 
   const onDown = (event: PointerEvent) => {
@@ -270,21 +294,12 @@ export function installGestureLayer(
         } catch {
           wasSelected = false
         }
-        longPressTimer = setTimeout(() => {
-          longPressTimer = null
-          const press = tracker.press
-          if (
-            !press ||
-            !isLongPress(press, now()) ||
-            options.isViewMode() ||
-            options.isCellEditing?.()
-          ) {
-            return
-          }
+        scheduleLongPress(() => {
+          if (options.isViewMode() || options.isCellEditing?.()) return
           longPressFired = true
           menuOpenedInPress = true
           options.onHeaderLongPress(line.axis, line.index, wasSelected)
-        }, LONG_PRESS_MS)
+        })
         return
       }
     }
@@ -304,14 +319,12 @@ export function installGestureLayer(
     } catch {
       wasSelected = false
     }
-    longPressTimer = setTimeout(() => {
-      longPressTimer = null
-      const press = tracker.press
-      if (!press || !isLongPress(press, now()) || options.isCellEditing?.()) return
+    scheduleLongPress(() => {
+      if (options.isCellEditing?.()) return
       longPressFired = true
       menuOpenedInPress = true
       options.onCellLongPress?.(cell.row, cell.column, wasSelected)
-    }, LONG_PRESS_MS)
+    })
   }
 
   const onContextMenu = (event: MouseEvent) => {
@@ -387,6 +400,9 @@ export function installGestureLayer(
   }
   const onUp = (event: PointerEvent) => {
     if (event.pointerId !== pointerId) return
+    if (longPressFired) {
+      suppressNextClickUntil = now() + 450
+    }
     tracker.up(now())
     clearLongPress()
     restore()
@@ -399,6 +415,9 @@ export function installGestureLayer(
     if (event.pointerId !== pointerId) return
     cancelledSuppressContextMenu =
       menuOpenedInPress || handleGrabbedInPress || longPressBlockedInPress
+    if (longPressFired) {
+      suppressNextClickUntil = now() + 450
+    }
     tracker.cancel()
     clearLongPress()
     restore()
@@ -412,7 +431,21 @@ export function installGestureLayer(
     cancelledSuppressContextMenu = false
     if (!longPressFired) return
     longPressFired = false
+    suppressNextClickUntil = now() + 450
     if (event.cancelable) event.preventDefault()
+  }
+
+  const onWindowPointerDown = () => {
+    suppressNextClickUntil = 0
+  }
+
+  const onWindowClick = (event: MouseEvent) => {
+    if (!suppressNextClickUntil) return
+    const active = now() <= suppressNextClickUntil
+    suppressNextClickUntil = 0
+    if (!active) return
+    event.preventDefault()
+    event.stopPropagation()
   }
 
   element.addEventListener('pointerdown', onDown, true)
@@ -421,17 +454,22 @@ export function installGestureLayer(
   element.addEventListener('pointermove', onMove, true)
   element.addEventListener('pointerup', onUp, true)
   element.addEventListener('pointercancel', onCancel, true)
+  window.addEventListener('pointerdown', onWindowPointerDown, true)
+  window.addEventListener('click', onWindowClick, true)
   return {
     acceptsDoubleTap: () => tracker.lastDoubleTap,
     dispose() {
       clearLongPress()
       restore()
+      suppressNextClickUntil = 0
       element.removeEventListener('pointerdown', onDown, true)
       element.removeEventListener('contextmenu', onContextMenu, true)
       element.removeEventListener('pointermove', onMove, true)
       element.removeEventListener('pointerup', onUp, true)
       element.removeEventListener('pointercancel', onCancel, true)
       element.removeEventListener('touchend', onTouchEnd, { capture: true })
+      window.removeEventListener('pointerdown', onWindowPointerDown, true)
+      window.removeEventListener('click', onWindowClick, true)
     },
   }
 }

@@ -58,7 +58,7 @@ export function PdfSearchBar({
   onGoRef.current = onGoToMatch
 
   useEffect(() => {
-    inputRef.current?.focus()
+    inputRef.current?.focus({ preventScroll: true })
   }, [])
 
   useEffect(() => {

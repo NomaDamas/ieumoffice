@@ -506,27 +506,125 @@ impl MobileFileService {
     }
 
     /// Reopens a document through a grant the app holds (its own, or the linked folder's when
-    /// `folder_id` is set), applies the open gate, and puts it at the top of the recent list.
+    /// `folder_id` is set), applies the open gate, persists refreshed stale bookmarks, and puts
+    /// it at the top of the recent list.
     pub(crate) fn open_document_uri(&self, uri: &str, folder_id: Option<&str>) -> MobileResult<MobileDocSession> {
+        let mut effective_uri = uri.to_string();
         if let Some(folder_id) = folder_id {
-            self.ensure_folder_alive(folder_id)?;
+            let old_folder_uri = self.folders.get(folder_id)?.map(|f| f.uri);
+            let folder = self.ensure_folder_alive(folder_id)?;
+            if let Some(old_folder_uri) = old_folder_uri
+                && old_folder_uri != folder.uri
+            {
+                let old_prefix = format!("ieum-tree:{old_folder_uri}#");
+                if let Some(suffix) = effective_uri.strip_prefix(&old_prefix) {
+                    effective_uri = format!("ieum-tree:{}#{suffix}", folder.uri);
+                }
+            }
         }
         let picked = self
             .bridge
-            .open_persistent_uri(uri)
+            .open_persistent_uri(&effective_uri)
             .map_err(|e| home::map_fs_error_in(e, folder_id.is_some()))?;
         self.ensure_openable_picked(&picked)?;
+        if picked.uri != effective_uri {
+            let old_key = persistent_doc_key(&effective_uri);
+            let _ = self.rekey_document(&old_key, &effective_uri, &picked.uri, &picked.name);
+        }
         self.activate_picked_in(picked, true, folder_id)
+    }
+
+    #[doc(hidden)]
+    pub fn open_document_uri_for_test(
+        &self,
+        uri: &str,
+        folder_id: Option<&str>,
+    ) -> MobileResult<MobileDocSession> {
+        self.open_document_uri(uri, folder_id)
+    }
+
+    /// Checks a linked folder's grant and persists a refreshed bookmark when iOS reports the
+    /// stored folder bookmark was stale. Returns the grant state and the current folder URI.
+    pub(crate) fn check_and_refresh_folder_grant(
+        &self,
+        folder: &home::StoredFolder,
+    ) -> (FolderGrantState, String) {
+        let (state, refreshed) = self.bridge.check_folder_grant_with_refresh(&folder.uri);
+        if state == FolderGrantState::Alive
+            && let Some(fresh_uri) = refreshed
+            && !fresh_uri.is_empty()
+            && fresh_uri != folder.uri
+        {
+            if self
+                .refresh_folder_uri(&folder.id, &folder.uri, &fresh_uri)
+                .is_ok()
+            {
+                return (state, fresh_uri);
+            }
+        }
+        (state, folder.uri.clone())
+    }
+
+    /// Replaces a stale linked-folder bookmark in `folders.json` and updates any `ieum-tree:`
+    /// recent, favorite, backup, recovery, and reader rows that point through that folder.
+    fn refresh_folder_uri(
+        &self,
+        folder_id: &str,
+        old_uri: &str,
+        new_uri: &str,
+    ) -> MobileResult<()> {
+        let updated = self.folders.update(|folders| {
+            let mut changed = false;
+            for entry in folders.iter_mut() {
+                if entry.id == folder_id && entry.uri == old_uri {
+                    entry.uri = new_uri.to_string();
+                    changed = true;
+                }
+            }
+            Ok(changed)
+        })?;
+        if !updated {
+            return Ok(());
+        }
+        let old_prefix = format!("ieum-tree:{old_uri}#");
+        let new_prefix = format!("ieum-tree:{new_uri}#");
+        let mut to_rekey: Vec<(String, String, String, String)> = Vec::new();
+        if let Ok(rows) = self.recent.rows() {
+            for row in rows {
+                if let Some(suffix) = row.uri.strip_prefix(&old_prefix) {
+                    let next_uri = format!("{new_prefix}{suffix}");
+                    to_rekey.push((row.doc_key, row.uri, next_uri, row.name));
+                }
+            }
+        }
+        if let Ok(favs) = self.favorites.load() {
+            for fav in favs.favorites {
+                if let Some(suffix) = fav.uri.strip_prefix(&old_prefix) {
+                    if !to_rekey.iter().any(|(_, u, _, _)| u == &fav.uri) {
+                        let next_uri = format!("{new_prefix}{suffix}");
+                        to_rekey.push((fav.doc_key, fav.uri, next_uri, fav.name));
+                    }
+                }
+            }
+        }
+        for (old_key, child_old_uri, child_new_uri, name) in to_rekey {
+            let _ = self.rekey_document(&old_key, &child_old_uri, &child_new_uri, &name);
+        }
+        Ok(())
     }
 
     /// Fails with `mobile.home.folderLost` when the linked folder is gone or its grant is lost.
     pub(crate) fn ensure_folder_alive(&self, folder_id: &str) -> MobileResult<home::StoredFolder> {
-        let folder = self
+        let mut folder = self
             .folders
             .get(folder_id)?
             .ok_or_else(|| home::folder_lost("folder is not linked"))?;
-        match self.bridge.check_folder_grant(&folder.uri) {
-            FolderGrantState::Alive => Ok(folder),
+        let (state, current_uri) = self.check_and_refresh_folder_grant(&folder);
+        match state {
+            FolderGrantState::Alive => {
+                folder.uri = current_uri;
+                Ok(folder)
+            }
             _ => Err(home::folder_lost("folder grant lost")),
         }
     }
