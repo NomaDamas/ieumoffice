@@ -1,6 +1,6 @@
 use crate::ai::http::{build_safe_http_client, enforce_https_url, extract_safe_error_code};
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
-use crate::secrets::SealedVault;
+use crate::secrets::{SealedVault, is_master_key_error};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use futures_util::StreamExt;
 use rand::RngCore;
@@ -22,7 +22,7 @@ pub const CHATGPT_MOBILE_REDIRECT_URI: &str = "https://ieumoffice.com/mobile/aut
 pub const CHATGPT_SCOPES: &str =
     "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 pub const CHATGPT_SHARING_SCOPE: &str = "chatgpt.tokens.use.direct";
-const VAULT_SLOT_CHATGPT: &str = "chatgpt-connection";
+pub(crate) const VAULT_SLOT_CHATGPT: &str = "chatgpt-connection";
 const MAX_STREAM_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
 const STREAM_TIMEOUT_SECS: u64 = 180;
 
@@ -520,9 +520,22 @@ impl ChatGptService {
                 login_failure: None,
             });
         }
-        let stored: Option<StoredChatGptSession> = self.vault.read_sealed(VAULT_SLOT_CHATGPT)?;
         let email = self.memory_email.lock().unwrap().clone();
         let failure = self.last_failure.lock().unwrap().clone();
+        let stored: Option<StoredChatGptSession> = match self.vault.read_sealed(VAULT_SLOT_CHATGPT) {
+            Ok(stored) => stored,
+            // The device key store is unreachable: the sign-in state is unknown for now.
+            // Nothing is deleted; the next status call checks again.
+            Err(e) if is_master_key_error(&e) => {
+                return Ok(MobileChatGptStatus {
+                    state: "error".to_string(),
+                    account: None,
+                    sharing: None,
+                    login_failure: None,
+                });
+            }
+            Err(e) => return Err(e),
+        };
         match stored {
             Some(sess) => {
                 let sharing = sess.scopes.iter().any(|s| s == CHATGPT_SHARING_SCOPE);

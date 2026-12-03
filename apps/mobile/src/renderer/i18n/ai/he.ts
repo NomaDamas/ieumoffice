@@ -113,4 +113,8 @@ export const he = {
   aiResultsClearBody: 'יימחקו העותקים הזמניים של תמונות שה-AI יצר או הביא ושל תמונות שצורפו.',
   aiResultsClearBusy: 'אי אפשר לנקות בזמן שה-AI עובד.',
   aiResultsClearFailed: 'הניקוי נכשל.',
+  aiVaultResetNotice:
+    'מפתח האבטחה של המכשיר השתנה, ולכן פרטי החיבור ל-AI שנשמרו נמחקו. יש להתחבר מחדש.',
+  aiKeyStoreUnavailable: 'אי אפשר לבדוק כרגע. נסו שוב.',
+  aiKeyStoreSaveBlocked: 'אי אפשר לשמור כרגע. נסו שוב בעוד רגע.',
 } as const satisfies Record<keyof typeof zh, string>

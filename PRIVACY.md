@@ -691,6 +691,14 @@ You can delete recovery copies, temporary files, HWP backups, and saved AI
 results from **Settings**, or remove all app-private data by uninstalling the
 app.
 
+On **Android**, the app's private data is excluded from Google backup and from
+device-to-device transfer, so uninstalling removes it for good and a reinstall
+starts empty. On **iOS**, app data follows your device backup, but sealed API
+keys and ChatGPT sign-in cannot be decrypted on another device because the
+Keychain master key never leaves the original device. If sealed keys can no
+longer be decrypted, the app deletes only those unreadable entries, keeps your
+non-secret AI settings, and asks you once to connect again.
+
 ## Builds from source and forks
 
 This page describes the code in this repository. A build that someone else

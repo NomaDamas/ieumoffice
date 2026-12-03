@@ -115,4 +115,8 @@ export const hi = {
     'AI द्वारा बनाए या लाए गए चित्रों और जोड़ी गई फ़ोटो की अस्थायी प्रतियाँ हटा दी जाएँगी।',
   aiResultsClearBusy: 'AI के काम करते समय साफ़ नहीं किया जा सकता।',
   aiResultsClearFailed: 'साफ़ नहीं किया जा सका।',
+  aiVaultResetNotice:
+    'डिवाइस की सुरक्षा कुंजी बदल गई, इसलिए सहेजी गई AI कनेक्शन जानकारी हटा दी गई है। कृपया फिर से कनेक्ट करें।',
+  aiKeyStoreUnavailable: 'अभी जाँच नहीं हो सकती। फिर से कोशिश करें।',
+  aiKeyStoreSaveBlocked: 'अभी सहेजा नहीं जा सकता। थोड़ी देर बाद फिर से कोशिश करें।',
 } as const satisfies Record<keyof typeof zh, string>

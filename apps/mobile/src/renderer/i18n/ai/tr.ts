@@ -119,4 +119,8 @@ export const tr = {
     'Yapay zekânın oluşturduğu veya getirdiği resimlerin ve eklenen fotoğrafların geçici kopyaları silinir.',
   aiResultsClearBusy: 'Yapay zekâ çalışırken temizlenemez.',
   aiResultsClearFailed: 'Temizlenemedi.',
+  aiVaultResetNotice:
+    'Cihazın güvenlik anahtarı değiştiği için kayıtlı yapay zekâ bağlantı bilgileri silindi. Lütfen yeniden bağlanın.',
+  aiKeyStoreUnavailable: 'Şu anda denetlenemiyor. Lütfen yeniden deneyin.',
+  aiKeyStoreSaveBlocked: 'Şu anda kaydedilemiyor. Lütfen birazdan yeniden deneyin.',
 } as const satisfies Record<keyof typeof zh, string>

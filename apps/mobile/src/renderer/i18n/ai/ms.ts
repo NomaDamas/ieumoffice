@@ -120,4 +120,8 @@ export const ms = {
     'Salinan sementara gambar yang dibuat atau diambil AI dan foto yang dilampirkan akan dipadam.',
   aiResultsClearBusy: 'Tidak boleh dikosongkan semasa AI bekerja.',
   aiResultsClearFailed: 'Tidak dapat dikosongkan.',
+  aiVaultResetNotice:
+    'Kunci keselamatan peranti telah berubah, jadi maklumat sambungan AI yang disimpan telah dipadam. Sila sambung semula.',
+  aiKeyStoreUnavailable: 'Tidak dapat menyemak sekarang. Cuba lagi.',
+  aiKeyStoreSaveBlocked: 'Tidak dapat menyimpan sekarang. Cuba lagi sebentar nanti.',
 } as const satisfies Record<keyof typeof zh, string>

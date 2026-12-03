@@ -109,4 +109,7 @@ export const zh = {
   aiResultsClearBody: '将删除 AI 生成或获取的图片以及附加照片的临时副本。',
   aiResultsClearBusy: 'AI 工作期间无法清除。',
   aiResultsClearFailed: '无法清除。',
+  aiVaultResetNotice: '设备的安全密钥已更改，已保存的 AI 连接信息已被删除。请重新连接。',
+  aiKeyStoreUnavailable: '暂时无法确认。请重试。',
+  aiKeyStoreSaveBlocked: '暂时无法保存。请稍后重试。',
 } as const

@@ -146,6 +146,26 @@ private data class ChildDoc(
     val isDir: Boolean get() = mime == DocumentsContract.Document.MIME_TYPE_DIR
 }
 
+/**
+ * MIME filter for the open-file picker, chosen from the extension list the app sends.
+ *
+ * General open keeps the any-type intent type and narrows with two wildcard families, which cover every
+ * format the app opens (hwp, hwpx, docx, pdf, xlsx, csv, md, txt, html, epub, pptx, xmind, ...)
+ * while hiding photos, videos, and music. Exact MIME lists are avoided on purpose: devices report
+ * different MIME types for hwp, and an exact list greys those files out.
+ */
+internal object OpenPickerFilter {
+    const val PDF_MIME = "application/pdf"
+    val GENERAL_MIME_TYPES: Array<String> = arrayOf("application/*", "text/*")
+
+    /** Lower-cased extensions without a leading dot; blank entries dropped. */
+    fun normalizeExts(exts: List<String>): List<String> =
+        exts.map { it.trim().trimStart('.').lowercase() }.filter { it.isNotEmpty() }
+
+    /** True when the call asks for PDF files only (the PDF tools). */
+    fun isPdfOnly(exts: List<String>): Boolean = normalizeExts(exts) == listOf("pdf")
+}
+
 /** A document under a linked folder, with the folder's persisted grant. */
 private class HomeDoc(val uri: Uri, val treeUri: Uri, val docId: String, val flags: Int)
 
@@ -515,17 +535,78 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun pickOpenFile(invoke: Invoke) {
+        val exts = try {
+            invoke.parseArgs(PickOpenArgs::class.java).exts
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val pdfOnly = OpenPickerFilter.isPdfOnly(exts)
+        val initialUri = openPickerInitialUri()
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
+            if (pdfOnly) {
+                type = OpenPickerFilter.PDF_MIME
+            } else {
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, OpenPickerFilter.GENERAL_MIME_TYPES)
+            }
+            // A start location is only a hint; a picker that ignores it still opens.
+            if (initialUri != null) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri)
+            }
             addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
             )
         }
-        startActivityForResult(invoke, intent, "handleDocumentPickerResult")
+        startActivityForResult(invoke, intent, "handleOpenPickerResult")
     }
+
+    /**
+     * Start location for the open picker: the last document opened through it, or the Downloads
+     * folder the first time. Returns null (no start location) when the stored value is broken or
+     * its grant is gone, so a bad value can never keep the picker from opening.
+     */
+    private fun openPickerInitialUri(): Uri? {
+        return try {
+            val stored = openPickerPrefs().getString(PREF_LAST_OPEN_URI, null)
+            if (stored == null) {
+                DOWNLOADS_INITIAL_URI
+            } else {
+                validLastOpenUri(stored)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun validLastOpenUri(stored: String): Uri? {
+        if (stored.isBlank()) return null
+        val uri = try {
+            Uri.parse(stored)
+        } catch (_: Exception) {
+            return null
+        }
+        if (uri.scheme != "content" || uri.authority.isNullOrBlank()) return null
+        if (!DocumentsContract.isDocumentUri(activity, uri)) return null
+        // Only persisted picks are stored; a revoked grant means the location is stale.
+        val granted = activity.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+        return if (granted) uri else null
+    }
+
+    private fun rememberLastOpenUri(uri: Uri) {
+        try {
+            openPickerPrefs().edit().putString(PREF_LAST_OPEN_URI, uri.toString()).apply()
+        } catch (_: Exception) {
+            // The start location is a convenience; failing to store it must not fail the open.
+        }
+    }
+
+    private fun openPickerPrefs() =
+        activity.applicationContext.getSharedPreferences(OPEN_PICKER_PREFS, Context.MODE_PRIVATE)
 
     @Command
     fun createSaveFile(invoke: Invoke) {
@@ -545,15 +626,29 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
 
     @ActivityCallback
     fun handleDocumentPickerResult(invoke: Invoke, result: ActivityResult) {
+        resolveDocumentPickerResult(invoke, result)
+    }
+
+    /** Open-picker result: same answer as above, and remembers the location for next time. */
+    @ActivityCallback
+    fun handleOpenPickerResult(invoke: Invoke, result: ActivityResult) {
+        val picked = resolveDocumentPickerResult(invoke, result) ?: return
+        if (picked.persisted) rememberLastOpenUri(picked.uri)
+    }
+
+    private class PickedDocument(val uri: Uri, val persisted: Boolean)
+
+    /** Resolves or rejects the call; returns the picked document when it resolved. */
+    private fun resolveDocumentPickerResult(invoke: Invoke, result: ActivityResult): PickedDocument? {
         if (result.resultCode != Activity.RESULT_OK) {
             invoke.reject("USER_CANCELLED: user cancelled document picker")
-            return
+            return null
         }
         val data = result.data
         val uri = data?.data
         if (uri == null) {
             invoke.reject("USER_CANCELLED: no URI returned")
-            return
+            return null
         }
         val flags = data.flags
         val writable = (flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0
@@ -573,6 +668,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
             put("ephemeral", !persisted)
         }
         invoke.resolve(payload)
+        return PickedDocument(uri, persisted)
     }
 
     @Command
@@ -1540,5 +1636,18 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     private companion object {
         /** Received files go to `<cache>/ieum-tmp/home/incoming/<batchId>/` (T6 temp area). */
         const val INCOMING_DIR = "ieum-tmp/home/incoming"
+
+        /** Plugin-private store for the open picker's last location. */
+        const val OPEN_PICKER_PREFS = "ieum_open_picker"
+        const val PREF_LAST_OPEN_URI = "last_open_document_uri"
+
+        /**
+         * First-time start location: the root document of the Downloads provider. Tunable; some
+         * devices ignore it, and the MIME filter alone still keeps the list to documents.
+         */
+        val DOWNLOADS_INITIAL_URI: Uri = DocumentsContract.buildDocumentUri(
+            "com.android.providers.downloads.documents",
+            "downloads",
+        )
     }
 }

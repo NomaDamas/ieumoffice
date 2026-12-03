@@ -113,4 +113,8 @@ export const th = {
   aiResultsClearBody: 'จะลบสำเนาชั่วคราวของรูปภาพที่ AI สร้างหรือดึงมา และของรูปถ่ายที่แนบไว้',
   aiResultsClearBusy: 'ล้างไม่ได้ขณะที่ AI ทำงานอยู่',
   aiResultsClearFailed: 'ล้างไม่ได้',
+  aiVaultResetNotice:
+    'คีย์ความปลอดภัยของอุปกรณ์เปลี่ยนไป จึงลบข้อมูลการเชื่อมต่อ AI ที่บันทึกไว้แล้ว โปรดเชื่อมต่ออีกครั้ง',
+  aiKeyStoreUnavailable: 'ตรวจสอบไม่ได้ในขณะนี้ โปรดลองอีกครั้ง',
+  aiKeyStoreSaveBlocked: 'บันทึกไม่ได้ในขณะนี้ โปรดลองอีกครั้งในอีกสักครู่',
 } as const satisfies Record<keyof typeof zh, string>

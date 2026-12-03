@@ -122,4 +122,8 @@ export const nl = {
     'De tijdelijke kopieën van afbeeldingen die de AI maakte of ophaalde en van bijgevoegde foto’s worden verwijderd.',
   aiResultsClearBusy: 'Wissen kan niet terwijl de AI bezig is.',
   aiResultsClearFailed: 'Wissen is mislukt.',
+  aiVaultResetNotice:
+    'De beveiligingssleutel van het apparaat is gewijzigd, dus de opgeslagen AI-verbindingsgegevens zijn verwijderd. Maak opnieuw verbinding.',
+  aiKeyStoreUnavailable: 'Kan nu niet controleren. Probeer het opnieuw.',
+  aiKeyStoreSaveBlocked: 'Kan nu niet opslaan. Probeer het zo opnieuw.',
 } as const satisfies Record<keyof typeof zh, string>

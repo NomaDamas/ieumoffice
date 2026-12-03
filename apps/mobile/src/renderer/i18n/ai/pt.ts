@@ -120,4 +120,8 @@ export const pt = {
     'As cópias temporárias das imagens que a IA criou ou buscou e das fotos anexadas serão apagadas.',
   aiResultsClearBusy: 'Não é possível limpar enquanto a IA trabalha.',
   aiResultsClearFailed: 'Não foi possível limpar.',
+  aiVaultResetNotice:
+    'A chave de segurança do dispositivo mudou, então os dados de conexão de IA salvos foram apagados. Conecte-se novamente.',
+  aiKeyStoreUnavailable: 'Não é possível verificar agora. Tente novamente.',
+  aiKeyStoreSaveBlocked: 'Não é possível salvar agora. Tente novamente em instantes.',
 } as const satisfies Record<keyof typeof zh, string>

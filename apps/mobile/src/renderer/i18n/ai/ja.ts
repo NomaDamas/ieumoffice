@@ -117,4 +117,8 @@ export const ja = {
   aiResultsClearBody: 'AI が作った・取得した画像と、添付した写真の一時コピーを削除します。',
   aiResultsClearBusy: 'AI の作業中は削除できません。',
   aiResultsClearFailed: '削除できませんでした。',
+  aiVaultResetNotice:
+    '端末のセキュリティキーが変わったため、保存していた AI の接続情報を削除しました。もう一度接続してください。',
+  aiKeyStoreUnavailable: 'いまは確認できません。もう一度お試しください。',
+  aiKeyStoreSaveBlocked: 'いまは保存できません。しばらくしてからもう一度お試しください。',
 } as const satisfies Record<keyof typeof zh, string>

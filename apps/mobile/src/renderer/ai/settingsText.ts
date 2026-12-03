@@ -15,6 +15,7 @@ const CUSTOM_REASONS: Readonly<Record<string, MobileStringKey>> = {
   'mobile.ai.customHttpsOnly': 'aiCustomHttpsOnly',
   'mobile.ai.customInvalidUrl': 'aiCustomInvalidUrl',
   'mobile.ai.customCredentials': 'aiCustomCredentials',
+  'mobile.vault.keystoreUnavailable': 'aiKeyStoreSaveBlocked',
 }
 
 /** Why the self-hosted server was not saved (anything unknown reads as a plain failure). */

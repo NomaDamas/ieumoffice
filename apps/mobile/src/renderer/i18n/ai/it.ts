@@ -119,4 +119,8 @@ export const it = {
     'Verranno eliminate le copie temporanee delle immagini create o recuperate dall’IA e delle foto allegate.',
   aiResultsClearBusy: 'Non si può cancellare mentre l’IA lavora.',
   aiResultsClearFailed: 'Impossibile cancellare.',
+  aiVaultResetNotice:
+    'La chiave di sicurezza del dispositivo è cambiata, quindi i dati di connessione IA salvati sono stati eliminati. Connettiti di nuovo.',
+  aiKeyStoreUnavailable: 'Impossibile verificare al momento. Riprova.',
+  aiKeyStoreSaveBlocked: 'Impossibile salvare al momento. Riprova tra poco.',
 } as const satisfies Record<keyof typeof zh, string>

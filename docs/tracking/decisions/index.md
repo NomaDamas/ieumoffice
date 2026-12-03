@@ -190,4 +190,5 @@
 | [0192](0192-antigravity-chat-only.md)                         | Antigravity는 사람이 시작한 에이전트 실행에만 쓰고, 글만 받아 오는 한 번짜리 호출은 막는다                        | 2026-12-01 |
 | [0193](0193-mobile-v2-base-floating-row-and-test-app.md)      | 모바일 2판 바탕: 떠 있는 줄·숨김 규칙, 넓은 창 폭, 지금 화면 우선, 2판 가지와 시험 앱(0182의 2·3번을 고침)        | 2026-12-01 |
 | [0194](0194-mobile-v2-track-owner-decisions.md)               | 모바일 2판 갈래: 스캔 ML Kit, PPT 노트의 좁은 엔진 수정, 엑셀 차트 보기 2단계, ChatGPT 바로 연결 제외             | 2026-12-01 |
+| [0197](0197-mobile-backup-exclusion-vault-recovery.md)        | 모바일: Android 앱 데이터를 백업에서 빼고, 풀 수 없게 된 AI 금고 칸은 스스로 지운 뒤 한 번 알린다                 | 2026-12-03 |
 | [0198](0198-mobile-read-only-ai-and-pdf-export.md)            | 모바일: 받은 파일 AI 편집, 워드·PPT·EPUB·마인드맵 읽기 AI, PDF 내보내기 한 흐름(0180을 고침)                      | 2026-12-03 |

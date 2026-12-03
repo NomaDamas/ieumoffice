@@ -122,4 +122,8 @@ export const fr = {
     'Les copies temporaires des images créées ou récupérées par l’IA et des photos jointes seront supprimées.',
   aiResultsClearBusy: 'Impossible d’effacer pendant que l’IA travaille.',
   aiResultsClearFailed: 'Impossible d’effacer.',
+  aiVaultResetNotice:
+    'La clé de sécurité de l’appareil a changé : les informations de connexion IA enregistrées ont été supprimées. Reconnectez-vous.',
+  aiKeyStoreUnavailable: 'Vérification impossible pour le moment. Réessayez.',
+  aiKeyStoreSaveBlocked: 'Enregistrement impossible pour le moment. Réessayez dans un instant.',
 } as const satisfies Record<keyof typeof zh, string>
