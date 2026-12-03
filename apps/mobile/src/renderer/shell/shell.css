@@ -131,6 +131,18 @@ html[dir='rtl'] .mobile-header-title {
   display: flex;
   flex-direction: column;
   padding: var(--m-space-3);
+  /* Lift the dock's bottom above the on-screen keyboard so the composer stays visible. */
+  padding-bottom: calc(var(--m-space-3) + var(--m-kb));
+  min-height: 0;
+}
+
+/* The dock's title row keeps its height; the AI panel takes only what is left below it. */
+.mobile-tablet-ai-dock > .mobile-sheet-header {
+  flex-shrink: 0;
+}
+
+.mobile-tablet-ai-dock > .mobile-ai-panel {
+  flex: 1 1 0;
   min-height: 0;
 }
 
