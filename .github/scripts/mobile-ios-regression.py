@@ -23,6 +23,8 @@ FIXTURES = {
         "apps/mobile/src-tauri/src/sheets/engine-lib/tests/fixtures/crypto/small.xlsx",
     ),
     "hwp-table": ("ios-hwp-table.hwpx", "hwpx", "apps/hwp/tests/fixtures/generated-form-tables.hwpx"),
+    # A PowerPoint-made deck without speaker notes: V8 adds the first note.
+    "pptx": ("ios-deck.pptx", "pptx", "packages/pptx-engine/tests/fixtures/01_standard_business.pptx"),
 }
 
 SYNTHETIC_FIXTURES = {
@@ -892,6 +894,32 @@ def v8_pptx_notes(p):
     text = pptx_kind.read_text(encoding="utf-8") if pptx_kind.exists() else ""
     if "editable: true" not in text:
         raise SkipCase("V8 PPTX speaker notes editing is not in this build")
+    p.open("pptx")
+    p.see('[data-testid="pptx-notes-toggle"]', 35)
+    p.click('[data-testid="pptx-notes-toggle"]')
+    p.see('[data-testid="pptx-notes-body"]', 15)
+    p.shot("01-notes-open")
+    entry = p.evaluate("""(() => {
+      const ids = ['pptx-notes-empty-edit', 'pptx-notes-edit-btn'];
+      return ids.find(id => document.querySelector('[data-testid="' + id + '"]')) || null;
+    })()""")
+    assert entry, "V8 notes are open but neither the edit button nor the empty-notes entry is shown"
+    p.evidence["notesEntry"] = entry
+    p.click(f'[data-testid="{entry}"]')
+    ta_sel = '[data-testid="pptx-notes-input"]'
+    ta = p.see(ta_sel, 15)
+    p.tap({"x": ta["x"], "y": ta["y"]})
+    time.sleep(1.0)
+    p.axe("type", TOKEN)
+    p.wait("AXe text did not reach the speaker notes input", lambda: p.evaluate(
+        f"document.querySelector({json.dumps(ta_sel)})?.value.includes({json.dumps(TOKEN)})"
+    ), 14)
+    p.shot("02-notes-typed")
+    p.click('[data-testid="editor-mode-toggle"]')
+    p.wait("Speaker notes did not show the typed text after Done", lambda: p.evaluate(
+        f"(document.querySelector('.mobile-pptx-notes-text')?.innerText || '').includes({json.dumps(TOKEN)})"
+    ), 20)
+    p.shot("03-notes-saved")
 
 
 def run_regression(h):
