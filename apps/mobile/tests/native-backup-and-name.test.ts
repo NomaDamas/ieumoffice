@@ -11,7 +11,17 @@ import {
 import { productName } from '../../../packages/i18n/src/product'
 
 const NATIVE_CONFIG = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'native-config')
-const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external']
+const DOMAINS = [
+  'root',
+  'file',
+  'database',
+  'sharedpref',
+  'external',
+  'device_root',
+  'device_file',
+  'device_database',
+  'device_sharedpref',
+]
 const BACKUP_ATTRIBUTES = [
   'android:allowBackup="false"',
   'android:dataExtractionRules="@xml/ieum_data_extraction_rules"',
