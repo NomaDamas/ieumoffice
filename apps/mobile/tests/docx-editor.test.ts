@@ -64,9 +64,7 @@ describe('mobile Word flow editor', () => {
     const body = element.querySelector<HTMLElement>('.ProseMirror')!
     vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 200))
     // Tapping the text is left to ProseMirror.
-    body.firstElementChild!.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, clientY: 100 }),
-    )
+    body.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 100 }))
     expect(document.activeElement).not.toBe(body)
     paper.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 500 }))
     await vi.waitFor(() => expect(document.activeElement).toBe(body))
