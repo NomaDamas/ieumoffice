@@ -924,6 +924,29 @@ html[dir='rtl'] .ds-page-indicator-physical {
   background: var(--pressed);
 }
 
+/* Two rows: text actions above, icon actions below. */
+.ds-selection-menu-rows {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ds-selection-menu-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ds-selection-menu-row + .ds-selection-menu-row {
+  border-top: 1px solid var(--border);
+}
+
+.ds-selection-menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--m-hit);
+}
+
 /* ── Stepper ── */
 .ds-stepper {
   display: inline-flex;

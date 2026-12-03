@@ -211,4 +211,44 @@ describe('mobile Studio text selection', () => {
     expect(invoke({ action: 'cut', version: initial.version })).toBe(true)
     expect(performDelete).toHaveBeenCalledOnce()
   })
+
+  it('keeps the range over a format the app applied to it, and only in edit mode', () => {
+    const { dataset, input, invoke } = studio()
+    dataset.ieumMobileTextSelection = 'edit'
+    const initial = invoke({ action: 'begin', x: 22, y: 18 }) as { version: number }
+    input.wasm.documentGeneration = 2
+    input.wasm.getSelectionRects.mockReturnValueOnce([
+      { pageIndex: 0, x: 0, y: 10, width: 60, height: 14 },
+    ])
+    const kept = invoke({ action: 'formatted', version: initial.version })
+    expect(kept).toMatchObject({ version: initial.version, end: { x: 110 + 20 } })
+    expect(input.cursor.getSelectionOrdered()).toEqual({ start: pos(0), end: pos(5) })
+    // the adopted generation holds for plain requests afterwards
+    expect(invoke({ action: 'layout' })).toEqual(kept)
+    // a stale version is refused
+    input.wasm.documentGeneration = 3
+    expect(invoke({ action: 'formatted', version: initial.version - 1 })).toBeNull()
+    expect(invoke({ action: 'layout' })).toBeNull()
+  })
+
+  it('still drops the range on any other document change and outside edit mode', () => {
+    const { dataset, input, invoke } = studio()
+    const initial = invoke({ action: 'begin', x: 22, y: 18 }) as { version: number }
+    input.wasm.documentGeneration = 2
+    expect(invoke({ action: 'formatted', version: initial.version })).toBeNull()
+    dataset.ieumMobileTextSelection = 'edit'
+    const next = invoke({ action: 'begin', x: 22, y: 18 }) as { version: number }
+    input.wasm.documentGeneration = 3
+    expect(invoke({ action: 'layout' })).toBeNull()
+    expect(invoke({ action: 'formatted', version: next.version })).toBeNull()
+  })
+
+  it('does not keep a range whose text moved under the format', () => {
+    const { dataset, input, invoke } = studio()
+    dataset.ieumMobileTextSelection = 'edit'
+    const initial = invoke({ action: 'begin', x: 22, y: 18 }) as { version: number }
+    input.wasm.documentGeneration = 2
+    input.cursor.moveTo(pos(4))
+    expect(invoke({ action: 'formatted', version: initial.version })).toBeNull()
+  })
 })
