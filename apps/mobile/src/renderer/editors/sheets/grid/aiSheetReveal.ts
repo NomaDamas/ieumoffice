@@ -15,6 +15,7 @@ import { IRenderManagerService, SHEET_VIEWPORT_KEY } from '@univerjs/engine-rend
 import { SheetsSelectionsService } from '@univerjs/sheets'
 import { SheetSkeletonManagerService } from '@univerjs/sheets-ui'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
+import { PROGRAM_SCROLL_PARAM } from './floatingReports'
 import { REVEAL_MARGIN_PX } from './revealCell'
 
 /** The AI sheet's surface: the backdrop carrying the test id covers the whole screen. */
@@ -114,7 +115,10 @@ export function installAiSheetReveal(
       panelTop: surface.getBoundingClientRect().top,
     })
     if (delta === 0) return
-    void api.executeCommand(SCROLL_RELATIVE_COMMAND, { offsetY: delta / (cell.scaleY || 1) })
+    void api.executeCommand(SCROLL_RELATIVE_COMMAND, {
+      offsetY: delta / (cell.scaleY || 1),
+      [PROGRAM_SCROLL_PARAM]: true,
+    })
   }
   // One pass per frame: the sheet's height eases between stops and reports every step.
   const schedule = () => {

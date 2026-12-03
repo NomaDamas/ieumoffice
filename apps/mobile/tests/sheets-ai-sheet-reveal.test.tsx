@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UniverRuntime } from '../../sheets/src/renderer/univer-state'
 import { Sheet } from '../src/renderer/components/Sheet'
-import { useFloatingReporter } from '../src/renderer/ds'
+import { FLOATING_TUNING, useFloatingReporter } from '../src/renderer/ds'
 import {
   aiSheetRevealDelta,
   installAiSheetReveal,
@@ -15,6 +15,7 @@ import {
 } from '../src/renderer/editors/sheets/grid/aiSheetReveal'
 import {
   installFloatingReports,
+  PROGRAM_SCROLL_PARAM,
   READER_SCROLL_COMMAND,
   type GridPlace,
 } from '../src/renderer/editors/sheets/grid/floatingReports'
@@ -92,13 +93,13 @@ function fakeGrid(options: { cellTop?: number; cellHeight?: number; scale?: numb
     },
     executeCommand(id: string, params: Record<string, unknown>) {
       commands.push({ id, params })
-      emit(Event.BeforeCommandExecute, { id })
+      emit(Event.BeforeCommandExecute, { id, params })
       if (id === READER_SCROLL_COMMAND) {
         const by = Number(params.offsetY ?? 0) * scale
         state.at = Math.min(state.max, Math.max(0, state.at + by))
       }
       emit(Event.Scroll)
-      emit(Event.CommandExecuted, { id })
+      emit(Event.CommandExecuted, { id, params })
       return Promise.resolve(true)
     },
   }
@@ -223,7 +224,7 @@ describe('the grid under the AI sheet', () => {
     drawSheets(grid, aiSheet(true))
     await settle()
     const delta = 730 - (450 - REVEAL_MARGIN_PX)
-    expect(grid.commands[0].params).toEqual({ offsetY: delta / 2 })
+    expect(grid.commands[0].params).toEqual({ offsetY: delta / 2, [PROGRAM_SCROLL_PARAM]: true })
     expect(grid.moved()).toBe(delta)
   })
 
@@ -427,6 +428,31 @@ describe('the floating AI button after the AI sheet', () => {
     )
     await settle()
     expect(document.querySelector('[data-testid="editor-ai-sheet"]')).toBeNull()
+    expect(row()).toBe('shown')
+  })
+
+  it('does not count the move the sheet made toward hiding the button afterwards', async () => {
+    // a short move (under the hide distance) that would otherwise stay counted
+    const grid = fakeGrid({ cellTop: 430 })
+    draw(grid)
+    act(() => host.querySelector<HTMLElement>('[data-testid="phone-view-ai-btn"]')!.click())
+    await settle()
+    const moved = grid.moved()
+    expect(moved).toBeGreaterThan(0)
+    expect(moved).toBeLessThan(FLOATING_TUNING.hideAfterPx)
+    act(() =>
+      document
+        .querySelector<HTMLElement>('[data-testid="editor-ai-sheet"] .mobile-sheet-header button')!
+        .click(),
+    )
+    await settle()
+    // the reader's own push, short of the hide distance by itself
+    act(() => {
+      void grid.runtime.univerAPI.executeCommand(READER_SCROLL_COMMAND, {
+        offsetY: FLOATING_TUNING.hideAfterPx - moved,
+      })
+    })
+    await settle()
     expect(row()).toBe('shown')
   })
 })
