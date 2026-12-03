@@ -20,6 +20,7 @@ import { installFormulaBarSync } from './formulaBarSync'
 import { installPinchZoom } from './pinchZoom'
 import { installViewportStreaming, openLazyWorkbookOnPhone } from './lazyWorkbook'
 import { pcUniverSync } from './pcGridModules'
+import { installNoAutoFillOptions } from './autoFillOptions'
 import { installSheetPictures } from './sheetPictures'
 import { installEditJournal } from '../journal/editJournal'
 import { installEditReveal } from './editReveal'
@@ -144,6 +145,8 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   const disposePinch = installPinchZoom(element, runtime)
   // The rendered sheet's pictures, read-only (decision 0194 narrowed: no charts or shapes).
   const pictures = installSheetPictures(runtime, lazyWorkbookRef)
+  // Univer's desktop fill-options button: off screen and too small on the phone.
+  const disposeAutoFillOptions = installNoAutoFillOptions(runtime)
   let lastNotice: string | null = null
   const notice = (message: string) => {
     lastNotice = message
@@ -316,6 +319,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       editEnded.dispose()
       disposePinch()
       pictures.dispose()
+      disposeAutoFillOptions()
       disposeJournal()
       disposeNameBoxA11y()
       formulaBar.dispose()

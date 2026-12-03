@@ -7,6 +7,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ICellData, IRange } from '@univerjs/core'
+import { IAutoFillService } from '@univerjs/sheets'
 import { t } from '../../sheets/src/renderer/i18n/locale'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import {
@@ -189,6 +190,26 @@ describe('continuous fill on the phone grid', () => {
 
       await app.grid.runtime.univerAPI.undo()
       expect([0, 1, 2, 3].map((row) => app.value(row, 0))).toEqual([1, 2, undefined, undefined])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    "does not leave Univer's desktop fill-options button up afterwards",
+    async () => {
+      const app = await openGrid()
+      app.sheet.getRange('A1:A2').setValues([[1], [2]])
+      app.select('A1:A4')
+      const autoFill = app.grid.runtime.univer.__getInjector().get(IAutoFillService)
+      const shown: boolean[] = []
+      const sub = autoFill.showMenu$.subscribe((show) => shown.push(show))
+      expect(await runCellMenuAction(app.grid, 'fillDown', { lang: 'en' })).toBe(true)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      sub.unsubscribe()
+      // Univer raised it inside the fill; the phone puts it straight back down.
+      expect(shown).toContain(true)
+      expect(shown.at(-1)).toBe(false)
+      expect([0, 1, 2, 3].map((row) => app.value(row, 0))).toEqual([1, 2, 3, 4])
     },
     TIMEOUT,
   )
