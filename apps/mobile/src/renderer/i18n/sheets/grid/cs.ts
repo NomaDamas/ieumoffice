@@ -47,4 +47,9 @@ export const cs = {
   sheetsCellMenuInsertDelete: 'Vložit a odstranit',
   sheetsCellMenuFormat: 'Formát buněk',
   sheetsCellMenuFilterNoMatch: 'Nelze filtrovat podle vybrané buňky.',
+  sheetsFillDown: 'Vyplnit řadu dolů',
+  sheetsFillRight: 'Vyplnit řadu doprava',
+  sheetsFillMultipleRanges: 'Pro vyplnění vyberte jedinou oblast',
+  sheetsFillNoValues: 'Nejsou žádné hodnoty k vyplnění',
+  sheetsFillNoEmptyCells: 'Nejsou žádné prázdné buňky k vyplnění',
 } as const satisfies Record<keyof typeof zh, string>

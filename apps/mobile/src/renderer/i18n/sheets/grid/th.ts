@@ -47,4 +47,9 @@ export const th = {
   sheetsCellMenuInsertDelete: 'แทรกและลบ',
   sheetsCellMenuFormat: 'รูปแบบเซลล์',
   sheetsCellMenuFilterNoMatch: 'ไม่สามารถกรองตามเซลล์ที่เลือกได้',
+  sheetsFillDown: 'เติมชุดข้อมูลลง',
+  sheetsFillRight: 'เติมชุดข้อมูลไปทางขวา',
+  sheetsFillMultipleRanges: 'เลือกช่วงเดียวเพื่อเติม',
+  sheetsFillNoValues: 'ไม่มีค่าที่จะเติม',
+  sheetsFillNoEmptyCells: 'ไม่มีเซลล์ว่างที่จะเติม',
 } as const satisfies Record<keyof typeof zh, string>

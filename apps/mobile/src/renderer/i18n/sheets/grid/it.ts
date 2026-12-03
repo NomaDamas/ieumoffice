@@ -48,4 +48,9 @@ export const it = {
   sheetsCellMenuInsertDelete: 'Inserisci ed elimina',
   sheetsCellMenuFormat: 'Formato celle',
   sheetsCellMenuFilterNoMatch: 'Impossibile filtrare in base alla cella selezionata.',
+  sheetsFillDown: 'Riempi serie in basso',
+  sheetsFillRight: 'Riempi serie a destra',
+  sheetsFillMultipleRanges: 'Seleziona un solo intervallo per riempire',
+  sheetsFillNoValues: 'Non ci sono valori da riempire',
+  sheetsFillNoEmptyCells: 'Non ci sono celle vuote da riempire',
 } as const satisfies Record<keyof typeof zh, string>

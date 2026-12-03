@@ -47,4 +47,9 @@ export const hi = {
   sheetsCellMenuInsertDelete: 'सम्मिलित करें और हटाएँ',
   sheetsCellMenuFormat: 'सेल फ़ॉर्मैट',
   sheetsCellMenuFilterNoMatch: 'चयनित सेल के अनुसार फ़िल्टर नहीं किया जा सकता।',
+  sheetsFillDown: 'नीचे शृंखला भरें',
+  sheetsFillRight: 'दाईं ओर शृंखला भरें',
+  sheetsFillMultipleRanges: 'भरने के लिए केवल एक श्रेणी चुनें',
+  sheetsFillNoValues: 'भरने के लिए कोई मान नहीं है',
+  sheetsFillNoEmptyCells: 'भरने के लिए कोई खाली सेल नहीं है',
 } as const satisfies Record<keyof typeof zh, string>
