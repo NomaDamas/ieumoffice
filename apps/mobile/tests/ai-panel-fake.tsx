@@ -17,6 +17,7 @@ import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 import type {
   EditorAiContext,
+  EditorAiEditing,
   EditorAiRun,
   EditorDocument,
 } from '../src/renderer/editors/editorKind'
@@ -275,6 +276,8 @@ export async function mountAi(
     aiEnabled?: boolean
     activeDoc?: ActiveDocState
     canMutate?: boolean
+    /** the active kind's `aiEditing` (absent: the kind does not say) */
+    aiEditing?: EditorAiEditing
   } = {},
 ): Promise<Mounted> {
   const contexts: EditorAiContext[] = []
@@ -305,6 +308,7 @@ export async function mountAi(
       canMutate: options.canMutate ?? true,
       getActiveDoc: () => options.activeDoc ?? DOC,
       getOpenedDocument: () => editorDoc(),
+      getAiEditing: () => options.aiEditing,
       getMode: () => 'edit',
       setModeEdit: () => {},
       getLang: () => options.lang ?? 'ko',

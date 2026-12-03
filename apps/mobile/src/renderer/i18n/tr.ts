@@ -128,7 +128,7 @@ export const tr = {
   aiPlaceholder: 'Belge hakkında soru sorun veya düzenleme isteyin…',
   aiSend: 'Gönder',
   aiStop: 'Durdur',
-  aiEmptyHint: 'Belgeyi özetleyin veya yapay zekadan metni düzenlemesini isteyin.',
+  aiEmptyHint: 'Bu belge hakkında istediğinizi sorun ya da aşağıdaki bir düğmeyle başlayın.',
   aiReadOnlyHint: 'Salt okunur veya korumalı belge: yalnızca soru ve özet desteklenir.',
   aiSwitchedToEditNotice: 'Yapay zeka düzenlemeleri için Düzenle moduna geçildi.',
   aiOffNotice: 'Yapay Zeka Asistanı Ayarlar’da kapatılmış.',

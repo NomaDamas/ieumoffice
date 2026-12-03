@@ -133,7 +133,7 @@ export const pt = {
   aiPlaceholder: 'Pergunte sobre o documento ou peça edições…',
   aiSend: 'Enviar',
   aiStop: 'Parar',
-  aiEmptyHint: 'Resuma o documento ou peça à IA para editar o texto.',
+  aiEmptyHint: 'Pergunte o que quiser sobre este documento ou comece com um botão abaixo.',
   aiReadOnlyHint: 'Documento somente leitura ou protegido: apenas perguntas e resumos.',
   aiSwitchedToEditNotice: 'Alternado para o modo Edição para aplicar alterações da IA.',
   aiOffNotice: 'O Assistente de IA está desativado nas Configurações.',

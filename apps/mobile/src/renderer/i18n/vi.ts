@@ -128,7 +128,7 @@ export const vi = {
   aiPlaceholder: 'Hỏi về tài liệu hoặc yêu cầu chỉnh sửa…',
   aiSend: 'Gửi',
   aiStop: 'Dừng',
-  aiEmptyHint: 'Tóm tắt tài liệu hoặc nhờ AI chỉnh sửa trực tiếp văn bản.',
+  aiEmptyHint: 'Hãy hỏi bất cứ điều gì về tài liệu này, hoặc bắt đầu bằng một nút bên dưới.',
   aiReadOnlyHint: 'Tài liệu chỉ đọc hoặc được bảo vệ: chỉ hỗ trợ hỏi và tóm tắt.',
   aiSwitchedToEditNotice: 'Đã tự động chuyển sang chế độ Chỉnh sửa để áp dụng thay đổi AI.',
   aiOffNotice: 'Trợ lý AI đang tắt trong Cài đặt.',

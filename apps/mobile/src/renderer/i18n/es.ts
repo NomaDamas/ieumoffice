@@ -133,7 +133,7 @@ export const es = {
   aiPlaceholder: 'Pregunta sobre el documento o solicita cambios…',
   aiSend: 'Enviar',
   aiStop: 'Detener',
-  aiEmptyHint: 'Resume el documento o pide a la IA que edite el texto.',
+  aiEmptyHint: 'Pregunta lo que quieras sobre este documento o empieza con un botón de abajo.',
   aiReadOnlyHint: 'Documento de solo lectura o protegido: solo preguntas y resúmenes.',
   aiSwitchedToEditNotice: 'Cambio automático a modo Edición para aplicar los cambios de IA.',
   aiOffNotice: 'El asistente de IA está desactivado en Ajustes.',
