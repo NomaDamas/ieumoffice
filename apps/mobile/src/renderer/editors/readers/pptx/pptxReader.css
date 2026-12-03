@@ -240,6 +240,13 @@
   color: var(--text-tertiary);
 }
 
+.mobile-pptx-notes-locked {
+  margin: 0 0 var(--m-space-2);
+  color: var(--text-secondary);
+  font-size: var(--m-text-caption);
+  line-height: var(--m-line-body);
+}
+
 .mobile-pptx-notes-empty-btn {
   display: block;
   width: 100%;

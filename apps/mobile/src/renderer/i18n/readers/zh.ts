@@ -66,6 +66,7 @@ export const zh = {
   readersErrPptxOpen: '无法打开演示文稿文件。',
   readersPptxNotes: '备注',
   readersPptxNotesEmpty: '没有备注',
+  readersPptxNotesLocked: '此备注中有在电脑上对 AI 隐藏的内容，因此无法在手机上编辑。',
   readersPptxNotesPlaceholder: '输入演讲者备注',
   readersPptxNotesEdit: '编辑',
   readersPptxNotesOnlyHint: '仅可编辑演讲者备注',

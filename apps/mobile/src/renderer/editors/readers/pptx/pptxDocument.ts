@@ -101,7 +101,15 @@ export interface PptxController {
   ): { readonly text: string; readonly earlierParts: readonly string[] } | null
   /** See `PptxDeck.marksAtOpen`; nothing marked when the deck is not open. */
   marksAtOpen(index: number): { readonly notesMarked: boolean; readonly markedPartChanged: boolean }
-  /** Updates speaker notes for the current slide (buffered as draft until committed). */
+  /**
+   * Whether the slide's notes are read-only on mobile: they carried a hidden-text mark when
+   * opened, and the engine's notes writer would drop it. False when the deck is not open.
+   */
+  notesLocked(index: number): boolean
+  /**
+   * Updates speaker notes for the current slide (buffered as draft until committed). Ignored
+   * when the current slide's notes are locked (`notesLocked`).
+   */
   editNotes(text: string, options?: PptxNoteEditOptions): void
   /** Commits the pending draft into the engine (and optionally pushes an undo entry). */
   commitDraft(recordUndo?: boolean): void
@@ -422,8 +430,10 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       }
       return { text: draft.text, earlierParts }
     },
+    notesLocked: (index) => (deck ? deck.marksAtOpen(index).notesMarked : false),
     editNotes(text, editOptions) {
       if (!deck || deck.slideCount === 0 || disposed) return
+      if (deck.marksAtOpen(current).notesMarked) return
       const normalized = text.replace(/\r\n?/g, '\n')
       const prev = readSlideNotes(current)
       if (draft === null || draft.slideIndex !== current) {

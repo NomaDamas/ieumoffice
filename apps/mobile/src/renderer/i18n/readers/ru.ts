@@ -60,6 +60,8 @@ export const ru = {
   readersErrPptxOpen: 'Не удаётся открыть файл презентации.',
   readersPptxNotes: 'Заметки',
   readersPptxNotesEmpty: 'Нет заметок',
+  readersPptxNotesLocked:
+    'В этой заметке есть содержимое, скрытое от ИИ на ПК, поэтому её нельзя изменить на телефоне.',
   readersPptxNotesPlaceholder: 'Добавьте заметки докладчика',
   readersPptxNotesEdit: 'Изменить',
   readersPptxNotesOnlyHint: 'Можно редактировать только заметки докладчика',

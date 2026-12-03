@@ -60,6 +60,8 @@ export const cs = {
   readersErrPptxOpen: 'Soubor prezentace nelze otevřít.',
   readersPptxNotes: 'Poznámky',
   readersPptxNotesEmpty: 'Bez poznámek',
+  readersPptxNotesLocked:
+    'Tato poznámka obsahuje obsah skrytý před AI na počítači, proto ji v telefonu nelze upravit.',
   readersPptxNotesPlaceholder: 'Zadejte poznámky přednášejícího',
   readersPptxNotesEdit: 'Upravit',
   readersPptxNotesOnlyHint: 'Upravit lze pouze poznámky přednášejícího',

@@ -60,6 +60,8 @@ export const es = {
   readersErrPptxOpen: 'No se puede abrir el archivo de presentación.',
   readersPptxNotes: 'Notas',
   readersPptxNotesEmpty: 'Sin notas',
+  readersPptxNotesLocked:
+    'Esta nota tiene contenido oculto a la IA en el PC, así que no se puede editar en el teléfono.',
   readersPptxNotesPlaceholder: 'Escribe notas del orador',
   readersPptxNotesEdit: 'Editar',
   readersPptxNotesOnlyHint: 'Solo se pueden editar las notas del orador',
