@@ -42,6 +42,10 @@ import { installProtectionGuard } from '../src/renderer/editors/sheets/grid/prot
 import { installViewModeGuard } from '../src/renderer/editors/sheets/grid/viewModeGuard'
 import { installKeyboardOnlyWhileEditing } from '../src/renderer/editors/sheets/grid/keyboardHold'
 import { installGestureLayer } from '../src/renderer/editors/sheets/grid/gestureLayer'
+import {
+  capturePressSelection,
+  restorePressSelection,
+} from '../src/renderer/editors/sheets/grid/pressSelection'
 import { LONG_PRESS_MS, TAP_SLOP_PX } from '../src/renderer/editors/sheets/grid/gestureJudge'
 import {
   CELL_MENU_COMMANDS,
@@ -235,6 +239,32 @@ function bootHeadless(opts: { protect?: boolean; view?: boolean; preloadComplete
 }
 
 describe('cell menu selection and commands', () => {
+  it('puts back the range a long press started in after Univer selected the pressed cell', () => {
+    const { runtime, workbook, sheet } = bootHeadless()
+    workbook.setActiveRange(sheet.getRange('H1:H6'))
+    const kept = capturePressSelection(runtime)
+    expect(kept).not.toBeNull()
+    // what Univer's mobile selection does under the finger
+    workbook.setActiveRange(sheet.getRange('H4'))
+    expect(selectionA1Label(runtime)).toBe('H4')
+    expect(restorePressSelection(runtime, kept!)).toBe(true)
+    expect(selectionA1Label(runtime)).toBe('H1:H6')
+    // nothing to do when it is already there
+    expect(restorePressSelection(runtime, kept!)).toBe(false)
+    expect(selectionA1Label(runtime)).toBe('H1:H6')
+  })
+
+  it('leaves another sheet alone', () => {
+    const { runtime, workbook, sheet } = bootHeadless()
+    workbook.setActiveRange(sheet.getRange('B2:B5'))
+    const kept = capturePressSelection(runtime)!
+    const other = workbook.insertSheet('Other')
+    workbook.setActiveSheet(other)
+    other.setActiveRange(other.getRange('C3'))
+    expect(restorePressSelection(runtime, kept)).toBe(false)
+    expect(selectionA1Label(runtime)).toBe('C3')
+  })
+
   it('keeps an existing multi-cell selection when pressing inside, and selects a single or merged cell outside', () => {
     const { runtime, workbook, sheet } = bootHeadless()
     sheet.getRange('E2:F3').merge()
