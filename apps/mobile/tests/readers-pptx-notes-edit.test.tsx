@@ -23,7 +23,10 @@ import type {
   EditorFrameProps,
   EditorHost,
 } from '../src/renderer/editors/editorKind'
+import { setRedactExt } from '../../../packages/pptx-engine/src/redaction-xml'
+import type { EditorAiContext } from '../src/renderer/editors/editorKind'
 import { openDeck } from '../src/renderer/editors/readers/pptx/deck'
+import { RedactionMarkError } from '../src/renderer/editors/readers/pptx/pptxRedaction'
 import { createPptxEditorKind } from '../src/renderer/editors/readers/pptx/pptxKind'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
@@ -781,6 +784,92 @@ describe('V8 PPTX speaker-notes editing', () => {
       await waitFor(ready)
       expect(byTestId('pptx-no-slides')).not.toBeNull()
       expect(byTestId('editor-mode-toggle')).toBeNull()
+    },
+    SLOW,
+  )
+})
+
+describe('PPTX notes editing and the read-only AI', () => {
+  const HIDDEN = 'S3CRET-42'
+  const HIDDEN_RUN = '<a:rPr lang="ko-KR" sz="1200" b="1"/><a:t>42%</a:t>'
+
+  /** fixture 01 with one notes run on slide 1 withheld from the AI */
+  async function markedNotesDeck(): Promise<Uint8Array> {
+    const zip = await JSZip.loadAsync(fixtureBytes('01-formatted-notes.pptx'))
+    const path = 'ppt/notesSlides/notesSlide1.xml'
+    const xml = await zip.file(path)!.async('string')
+    expect(xml).toContain(HIDDEN_RUN)
+    zip.file(
+      path,
+      xml.replace(
+        HIDDEN_RUN,
+        `${setRedactExt('<a:rPr lang="ko-KR" sz="1200" b="1"/>', 'figure')}<a:t>${HIDDEN}</a:t>`,
+      ),
+    )
+    return zip.generateAsync({ type: 'uint8array' })
+  }
+
+  const ctx: EditorAiContext = {
+    getMode: () => 'edit',
+    getCapabilities: () => ({
+      writable: true,
+      encrypted: false,
+      distribution: false,
+      isUntitled: false,
+    }),
+    switchToEdit: () => {},
+    setUndo: () => {},
+    getLang: () => 'ko',
+  }
+
+  const input = () => byTestId('pptx-notes-input') as HTMLTextAreaElement
+
+  it(
+    'refuses the AI once notes that hid a word were edited, before and after the edit is committed',
+    async () => {
+      const bridge = makeBridge(toBase64(await markedNotesDeck()))
+      const h = await openEditor(bridge, { initialMode: 'edit' })
+      await waitFor(ready)
+
+      // as opened, the hidden word goes out as its marker
+      const before = await h.doc.createAiRun!(ctx)
+      const context = before.skill.buildContext?.() ?? ''
+      expect(context).toContain('{{figure}}')
+      expect(context).not.toContain(HIDDEN)
+
+      // the notes box shows the hidden word as plain text; typing keeps it there
+      expect(input().value).toContain(HIDDEN)
+      await typeTextarea(input(), `인사말\n핵심 수치: ${HIDDEN} 확인\n질의응답 5분`)
+      await expect(h.doc.createAiRun!(ctx)).rejects.toThrow(RedactionMarkError)
+
+      // turning the slide commits the edit through the engine, which drops the mark
+      await click(byTestId('pptx-next'))
+      await expect(h.doc.createAiRun!(ctx)).rejects.toThrow(RedactionMarkError)
+      // back on that slide and away again, nothing is pending: still refused
+      await click(byTestId('pptx-prev'))
+      await click(byTestId('pptx-next'))
+      await expect(h.doc.createAiRun!(ctx)).rejects.toThrow(RedactionMarkError)
+    },
+    SLOW,
+  )
+
+  it(
+    'reads edited notes of a deck without marks',
+    async () => {
+      const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
+      const h = await openEditor(bridge, { initialMode: 'edit' })
+      await waitFor(ready)
+
+      await typeTextarea(input(), '인사말\n핵심 수치: 45%\n질의응답 5분')
+      // while typing: the on-screen notes
+      const typing = await h.doc.createAiRun!(ctx)
+      expect(typing.skill.buildContext?.() ?? '').toContain('핵심 수치: 45%')
+
+      await click(byTestId('pptx-next'))
+      const committed = await h.doc.createAiRun!(ctx)
+      const context = committed.skill.buildContext?.() ?? ''
+      expect(context).toContain('핵심 수치: 45%')
+      expect(context).not.toContain('42%')
     },
     SLOW,
   )

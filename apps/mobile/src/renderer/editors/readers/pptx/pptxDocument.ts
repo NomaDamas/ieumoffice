@@ -90,6 +90,17 @@ export interface PptxController {
   isHidden(index: number): boolean
   slideText(index: number): string
   slideNotes(index: number): string
+  /** Raw XML of the slide part and of its notes part (null when absent or not open), for the AI */
+  partXml(index: number): { readonly slide: string | null; readonly notes: string | null }
+  /**
+   * Notes typed for this slide that are not yet committed, with the notes parts as they were
+   * before background recovery wrote the draft into the deck; null when none (for the AI).
+   */
+  notesDraft(
+    index: number,
+  ): { readonly text: string; readonly earlierParts: readonly string[] } | null
+  /** See `PptxDeck.marksAtOpen`; nothing marked when the deck is not open. */
+  marksAtOpen(index: number): { readonly notesMarked: boolean; readonly markedPartChanged: boolean }
   /** Updates speaker notes for the current slide (buffered as draft until committed). */
   editNotes(text: string, options?: PptxNoteEditOptions): void
   /** Commits the pending draft into the engine (and optionally pushes an undo entry). */
@@ -399,6 +410,18 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     isHidden: (index) => (deck ? deck.isHidden(index) : false),
     slideText: (index) => (deck ? deck.slideText(index) : ''),
     slideNotes: readSlideNotes,
+    partXml: (index) => (deck ? deck.partXml(index) : { slide: null, notes: null }),
+    marksAtOpen: (index) =>
+      deck ? deck.marksAtOpen(index) : { notesMarked: false, markedPartChanged: false },
+    notesDraft(index) {
+      if (draft === null || draft.slideIndex !== index) return null
+      const decoder = new TextDecoder()
+      const earlierParts: string[] = []
+      for (const bytes of draft.preDraftBefore?.values() ?? []) {
+        if (bytes) earlierParts.push(decoder.decode(bytes))
+      }
+      return { text: draft.text, earlierParts }
+    },
     editNotes(text, editOptions) {
       if (!deck || deck.slideCount === 0 || disposed) return
       const normalized = text.replace(/\r\n?/g, '\n')
