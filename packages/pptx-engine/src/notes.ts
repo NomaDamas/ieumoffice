@@ -738,27 +738,151 @@ export function appendRelationship(
   return rid
 }
 
+const THEME_CT = 'application/vnd.openxmlformats-officedocument.theme+xml'
+
+const NOTES_MASTER_BG = '<p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>'
+
+const NOTES_MASTER_STYLE =
+  '<p:notesStyle><a:lvl1pPr marL="0" algn="l" defTabSz="914400" rtl="0" eaLnBrk="1" latinLnBrk="0" hangingPunct="1">' +
+  '<a:defRPr sz="1200" kern="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill>' +
+  '<a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/><a:cs typeface="+mn-cs"/></a:defRPr>' +
+  '</a:lvl1pPr></p:notesStyle>'
+
+function placeholderSp(
+  id: number,
+  name: string,
+  ph: string,
+  box: readonly [number, number, number, number],
+  options: { locks?: string; algn?: 'l' | 'r'; anchor?: 'b'; image?: boolean } = {},
+): string {
+  const [x, y, cx, cy] = box
+  const geometry =
+    `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+  const spPr = options.image
+    ? `<p:spPr>${geometry}<a:noFill/><a:ln w="12700"><a:solidFill><a:prstClr val="black"/></a:solidFill></a:ln></p:spPr>`
+    : `<p:spPr>${geometry}</p:spPr>`
+  const txBody = options.image
+    ? ''
+    : '<p:txBody>' +
+      `<a:bodyPr vert="horz" lIns="91440" tIns="45720" rIns="91440" bIns="45720" rtlCol="0"${options.anchor ? ` anchor="${options.anchor}"` : ''}/>` +
+      (options.algn
+        ? `<a:lstStyle><a:lvl1pPr algn="${options.algn}"><a:defRPr sz="1200"/></a:lvl1pPr></a:lstStyle>`
+        : '<a:lstStyle/>') +
+      '<a:p><a:endParaRPr lang="en-US"/></a:p></p:txBody>'
+  return (
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/>` +
+    `<p:cNvSpPr><a:spLocks ${options.locks ?? 'noGrp="1"'}/></p:cNvSpPr>` +
+    `<p:nvPr>${ph}</p:nvPr></p:nvSpPr>${spPr}${txBody}</p:sp>`
+  )
+}
+
+/** The six placeholders PowerPoint puts on a new notes master (portrait notes page). */
+function notesMasterPlaceholders(archive: PackageArchive): string {
+  const pres = archive.readText('ppt/presentation.xml') ?? ''
+  const size = /<p:sldSz\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/.exec(pres)
+  const slideCx = size ? Number(size[1]) : 12192000
+  const slideCy = size ? Number(size[2]) : 6858000
+  let imgCy = 3086100
+  let imgCx = Math.round((imgCy * slideCx) / slideCy)
+  if (imgCx > 5486400) {
+    imgCx = 5486400
+    imgCy = Math.round((imgCx * slideCy) / slideCx)
+  }
+  const imgX = Math.round((6858000 - imgCx) / 2)
+  return (
+    placeholderSp(
+      2,
+      'Header Placeholder 1',
+      '<p:ph type="hdr" sz="quarter"/>',
+      [0, 0, 2971800, 458788],
+      { algn: 'l' },
+    ) +
+    placeholderSp(
+      3,
+      'Date Placeholder 2',
+      '<p:ph type="dt" idx="1"/>',
+      [3884613, 0, 2971800, 458788],
+      { algn: 'r' },
+    ) +
+    placeholderSp(
+      4,
+      'Slide Image Placeholder 3',
+      '<p:ph type="sldImg" idx="2"/>',
+      [imgX, 1143000, imgCx, imgCy],
+      {
+        locks: 'noGrp="1" noRot="1" noChangeAspect="1"',
+        image: true,
+      },
+    ) +
+    placeholderSp(
+      5,
+      'Notes Placeholder 4',
+      '<p:ph type="body" sz="quarter" idx="3"/>',
+      [685800, 4400550, 5486400, 3600450],
+    ) +
+    placeholderSp(
+      6,
+      'Footer Placeholder 5',
+      '<p:ph type="ftr" sz="quarter" idx="4"/>',
+      [0, 8685213, 2971800, 458787],
+      { algn: 'l', anchor: 'b' },
+    ) +
+    placeholderSp(
+      7,
+      'Slide Number Placeholder 6',
+      '<p:ph type="sldNum" sz="quarter" idx="5"/>',
+      [3884613, 8685213, 2971800, 458787],
+      { algn: 'r', anchor: 'b' },
+    )
+  )
+}
+
+/** Copy the slide master's theme to a new theme part for the notes master; returns its path. */
+function copyThemeForNotesMaster(archive: PackageArchive): string | null {
+  const keys = [...archive.entries.keys()]
+  const themes = keys.filter((p) => /^ppt\/theme\/theme\d+\.xml$/.test(p))
+  const masterRels = archive.readText('ppt/slideMasters/_rels/slideMaster1.xml.rels') ?? ''
+  const masterTheme = /Target="(?:\.\.\/|\/ppt\/)theme\/(theme\d+\.xml)"/.exec(masterRels)?.[1]
+  const source =
+    masterTheme && themes.includes(`ppt/theme/${masterTheme}`)
+      ? `ppt/theme/${masterTheme}`
+      : themes[0]
+  if (!source) return null
+  const bytes = archive.entries.get(source)
+  if (!bytes) return null
+  let max = 0
+  for (const p of themes) max = Math.max(max, Number(/theme(\d+)\.xml$/.exec(p)![1]))
+  const target = `ppt/theme/theme${max + 1}.xml`
+  archive.entries.set(target, Buffer.from(bytes))
+  addContentTypeOverride(archive, target, THEME_CT)
+  return target
+}
+
 /** Ensure a notesMaster exists and return its part path. Created and registered in the presentation if missing. */
 function ensureNotesMaster(archive: PackageArchive): string | null {
   for (const path of archive.entries.keys()) {
     if (/^ppt\/notesMasters\/notesMaster\d+\.xml$/.test(path)) return path
   }
   const path = 'ppt/notesMasters/notesMaster1.xml'
-  const emptyTree =
-    '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
-    '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/>' +
-    '<a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree>'
   const xml =
     XMLDECL +
     `<p:notesMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">` +
-    `<p:cSld>${emptyTree}</p:cSld>` +
+    `<p:cSld>${NOTES_MASTER_BG}<p:spTree>` +
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
+    '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/>' +
+    '<a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' +
+    notesMasterPlaceholders(archive) +
+    '</p:spTree></p:cSld>' +
     '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2"' +
     ' accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>' +
+    NOTES_MASTER_STYLE +
     '</p:notesMaster>'
   setEntry(archive, path, xml)
   addContentTypeOverride(archive, path, NOTES_MASTER_CT)
-  // rels: reuse an existing theme part (valid: multiple parts may point to the same theme)
-  const theme = [...archive.entries.keys()].find((p) => /^ppt\/theme\/theme\d+\.xml$/.test(p))
+  // PowerPoint refuses a deck whose notes master shares the slide master's theme
+  // part, so the notes master gets its own copy of that theme.
+  const theme = copyThemeForNotesMaster(archive)
   if (theme) appendRelationship(archive, path, THEME_REL, `../${theme.slice(4)}`)
   // Register notesMasterIdLst in presentation.xml
   const presPath = 'ppt/presentation.xml'

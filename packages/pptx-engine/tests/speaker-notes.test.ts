@@ -101,6 +101,33 @@ describe('speaker notes', () => {
     }
   })
 
+  it('a new notes master gets its own theme part and the PowerPoint placeholders', async () => {
+    // PowerPoint (mobile) refused decks whose new notes master shared the slide
+    // master's theme and had an empty shape tree.
+    const opened = await openPptx(fx('01_standard_business.pptx'))
+    const themesBefore = [...opened.archive.entries.keys()].filter((p) =>
+      /^ppt\/theme\/theme\d+\.xml$/.test(p),
+    )
+    setSlideNotes(opened, 0, 'Speaker notes')
+    const reopened = await openPptx(await savePptx(opened))
+    const { archive } = reopened
+    const masterRels = archive.readText('ppt/notesMasters/_rels/notesMaster1.xml.rels') ?? ''
+    const themeTarget = /Target="\.\.\/theme\/(theme\d+\.xml)"/.exec(masterRels)?.[1]
+    expect(themeTarget).toBeDefined()
+    expect(themesBefore).not.toContain(`ppt/theme/${themeTarget}`)
+    expect(archive.has(`ppt/theme/${themeTarget}`)).toBe(true)
+    const slideMasterRels = archive.readText('ppt/slideMasters/_rels/slideMaster1.xml.rels') ?? ''
+    expect(slideMasterRels).not.toContain(themeTarget)
+    expect(archive.readText('[Content_Types].xml')).toContain(
+      `PartName="/ppt/theme/${themeTarget}" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"`,
+    )
+    const master = archive.readText('ppt/notesMasters/notesMaster1.xml') ?? ''
+    for (const type of ['hdr', 'dt', 'sldImg', 'body', 'ftr', 'sldNum']) {
+      expect(master).toContain(`<p:ph type="${type}"`)
+    }
+    expect(master).toContain('<p:notesStyle>')
+  })
+
   it('clearing notes then saving: reopen returns empty string', async () => {
     const opened = await openPptx(await createBlankPptx())
     setSlideNotes(opened, 0, 'temporary note')
