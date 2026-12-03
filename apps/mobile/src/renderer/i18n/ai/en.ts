@@ -112,4 +112,8 @@ export const en = {
     'This deletes the temporary copies of pictures the AI made or fetched and of attached photos.',
   aiResultsClearBusy: 'Can’t clear while the AI is working.',
   aiResultsClearFailed: 'Couldn’t clear it.',
+  aiVaultResetNotice:
+    'Your device’s security key changed, so the saved AI connection details were deleted. Please connect again.',
+  aiKeyStoreUnavailable: 'Can’t check right now. Please try again.',
+  aiKeyStoreSaveBlocked: 'Can’t save right now. Please try again in a moment.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -110,4 +110,8 @@ export const vi = {
     'Các bản sao tạm của hình ảnh do AI tạo hoặc tải về và của ảnh đính kèm sẽ bị xóa.',
   aiResultsClearBusy: 'Không thể xóa khi AI đang làm việc.',
   aiResultsClearFailed: 'Không xóa được.',
+  aiVaultResetNotice:
+    'Khóa bảo mật của thiết bị đã thay đổi nên thông tin kết nối AI đã lưu đã bị xóa. Vui lòng kết nối lại.',
+  aiKeyStoreUnavailable: 'Hiện không kiểm tra được. Vui lòng thử lại.',
+  aiKeyStoreSaveBlocked: 'Hiện không lưu được. Vui lòng thử lại sau giây lát.',
 } as const satisfies Record<keyof typeof zh, string>
