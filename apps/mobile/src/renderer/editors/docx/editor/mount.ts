@@ -173,6 +173,7 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
   root.className = 'm-docx-flow-editor'
   root.dataset.docxFlow = String(id)
   root.dataset.docxTheme = theme
+  root.dataset.docxEditing = String(options.editable)
   const scope = `[data-docx-flow="${id}"]`
   const styles = host.createElement('style')
   styles.textContent = [
@@ -350,9 +351,18 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
     scrollCaret = true
     schedulePublish()
   }
+  // A tap on the blank paper below the text puts the caret at the end of the document.
+  // Taps on the text itself stay with ProseMirror.
+  const onBlankTap = (event: MouseEvent) => {
+    if (event.target !== root || !canEdit()) return
+    if (event.clientY < editor.view.dom.getBoundingClientRect().bottom) return
+    scrollCaret = true
+    editor.commands.focus('end')
+  }
   editor.on('transaction', changed)
   root.addEventListener('compositionstart', onCompositionStart, true)
   root.addEventListener('compositionend', onCompositionEnd, true)
+  root.addEventListener('click', onBlankTap)
   win.visualViewport?.addEventListener('resize', onResize)
   const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize)
   observer?.observe(root)
@@ -385,6 +395,7 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
     setEditable(next) {
       if (editable === next || editor.isDestroyed) return
       editable = next
+      root.dataset.docxEditing = String(next)
       editor.setEditable(next, false)
       editor.view.dom.setAttribute('aria-readonly', String(!next))
       schedulePublish()
@@ -418,6 +429,7 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
       win.visualViewport?.removeEventListener('resize', onResize)
       root.removeEventListener('compositionstart', onCompositionStart, true)
       root.removeEventListener('compositionend', onCompositionEnd, true)
+      root.removeEventListener('click', onBlankTap)
       editor.off('transaction', changed)
       selectionListeners.clear()
       changeListeners.clear()

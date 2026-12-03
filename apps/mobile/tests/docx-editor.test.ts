@@ -48,6 +48,43 @@ describe('mobile Word flow editor', () => {
     expect(element.childNodes).toHaveLength(0)
   })
 
+  it('marks the paper as editing only while editing', async () => {
+    const { editor, element } = await open(undefined, false)
+    const paper = element.querySelector<HTMLElement>('.m-docx-flow-editor')!
+    expect(paper.dataset.docxEditing).toBe('false')
+    editor.setEditable(true)
+    expect(paper.dataset.docxEditing).toBe('true')
+    editor.setEditable(false)
+    expect(paper.dataset.docxEditing).toBe('false')
+  })
+
+  it('puts the caret at the end of the document when the blank paper is tapped', async () => {
+    const { editor, element } = await open()
+    const paper = element.querySelector<HTMLElement>('.m-docx-flow-editor')!
+    const body = element.querySelector<HTMLElement>('.ProseMirror')!
+    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 200))
+    // Tapping the text is left to ProseMirror.
+    body.firstElementChild!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, clientY: 100 }),
+    )
+    expect(document.activeElement).not.toBe(body)
+    paper.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 500 }))
+    await vi.waitFor(() => expect(document.activeElement).toBe(body))
+    editor.commands.insertText('tail')
+    const doc = editor.getSaveInput().doc as { content: unknown[] }
+    expect(JSON.stringify(doc.content.at(-1))).toContain('tail')
+  })
+
+  it('ignores taps on the blank paper outside editing', async () => {
+    const { editor, element } = await open(undefined, false)
+    const paper = element.querySelector<HTMLElement>('.m-docx-flow-editor')!
+    const body = element.querySelector<HTMLElement>('.ProseMirror')!
+    paper.dispatchEvent(new MouseEvent('click', { bubbles: true, clientY: 500 }))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(document.activeElement).not.toBe(body)
+    expect(editor.isDirty()).toBe(false)
+  })
+
   it('cannot delete footnote references through a text selection', async () => {
     const { editor, element } = await open('06-with-footnotes.docx')
     const count = element.querySelectorAll('[data-note-ref]').length
