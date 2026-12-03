@@ -118,7 +118,7 @@ async function renderTwoSheetWorkspace() {
       onSave: vi.fn(),
       onSaveAs: vi.fn(),
       onShare: () => doc.openShareSheet(),
-      onSharePdf: vi.fn(),
+      onExportPdf: vi.fn(),
       onPrint: vi.fn(),
       printScope: 'sheet',
       onOpenBackups: vi.fn(),

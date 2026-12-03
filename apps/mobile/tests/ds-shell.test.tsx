@@ -516,7 +516,7 @@ describe('more sheet', () => {
   const open = () => {
     draw({
       docFormat: 'hwp',
-      onSharePdf: noop,
+      onExportPdf: noop,
       onPrint: noop,
       moreItems: [
         { id: 'docCheck', label: '문서 점검', onPress: noop },
@@ -550,7 +550,7 @@ describe('more sheet', () => {
       'editor-fit-width-btn',
       'editor-save-as-btn',
       'editor-sheet-share-btn',
-      'editor-share-pdf-btn',
+      'editor-export-pdf-btn',
       'editor-print-btn',
       'editor-more-webExportDocx',
       'editor-backups-btn',

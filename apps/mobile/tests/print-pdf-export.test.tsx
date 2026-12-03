@@ -35,7 +35,7 @@ afterEach(() => {
 function mountShell(props: {
   docFormat?: 'hwp' | 'pdf' | 'epub' | 'md' | 'xlsx'
   onPrint?: () => void
-  onSharePdf?: () => void
+  onExportPdf?: () => void
   printScope?: 'document' | 'chapter' | 'sheet'
 }) {
   const container = document.createElement('div')
@@ -62,7 +62,7 @@ function mountShell(props: {
             onSave={() => {}}
             onShare={() => {}}
             onPrint={props.onPrint}
-            onSharePdf={props.onSharePdf}
+            onExportPdf={props.onExportPdf}
             printScope={props.printScope}
             onFitToWidth={() => {}}
             onOpenBackups={() => {}}
@@ -92,24 +92,24 @@ const TINY_PNG = Uint8Array.from(
   (c) => c.charCodeAt(0),
 )
 
-describe('mobile unified print and PDF share', () => {
-  it('renders Print and Share as PDF in the More sheet and invokes handlers', () => {
+describe('mobile unified print and PDF export', () => {
+  it('renders Print and Export as PDF in the More sheet and invokes handlers', () => {
     const onPrint = vi.fn()
-    const onSharePdf = vi.fn()
-    const { container } = mountShell({ docFormat: 'hwp', onPrint, onSharePdf })
+    const onExportPdf = vi.fn()
+    const { container } = mountShell({ docFormat: 'hwp', onPrint, onExportPdf })
 
     openMore(container)
-    const sharePdfBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="editor-share-pdf-btn"]',
+    const exportPdfBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="editor-export-pdf-btn"]',
     )
     const printBtn = container.querySelector<HTMLButtonElement>('[data-testid="editor-print-btn"]')
-    expect(sharePdfBtn?.textContent).toContain('PDF로 공유')
+    expect(exportPdfBtn?.textContent).toContain('PDF로 내보내기')
     expect(printBtn?.textContent).toContain('인쇄')
 
     act(() => {
-      sharePdfBtn?.click()
+      exportPdfBtn?.click()
     })
-    expect(onSharePdf).toHaveBeenCalledTimes(1)
+    expect(onExportPdf).toHaveBeenCalledTimes(1)
 
     openMore(container)
     act(() => {
@@ -118,11 +118,11 @@ describe('mobile unified print and PDF share', () => {
     expect(onPrint).toHaveBeenCalledTimes(1)
   })
 
-  it('uses chapter-scoped labels for EPUB and hides duplicate Share as PDF for PDF documents', () => {
+  it('uses chapter-scoped labels for EPUB and hides Export as PDF for PDF documents', () => {
     const epub = mountShell({
       docFormat: 'epub',
       onPrint: () => {},
-      onSharePdf: () => {},
+      onExportPdf: () => {},
       printScope: 'chapter',
     })
     openMore(epub.container)
@@ -130,8 +130,8 @@ describe('mobile unified print and PDF share', () => {
       '현재 장 인쇄',
     )
     expect(
-      epub.container.querySelector('[data-testid="editor-share-pdf-btn"]')?.textContent,
-    ).toContain('현재 장 PDF로 공유')
+      epub.container.querySelector('[data-testid="editor-export-pdf-btn"]')?.textContent,
+    ).toContain('현재 장 PDF로 내보내기')
 
     act(() => {
       epub.root.render(
@@ -153,7 +153,7 @@ describe('mobile unified print and PDF share', () => {
               onSave={() => {}}
               onShare={() => {}}
               onPrint={() => {}}
-              onSharePdf={undefined}
+              onExportPdf={undefined}
               onFitToWidth={() => {}}
               onOpenBackups={() => {}}
             >
@@ -164,14 +164,14 @@ describe('mobile unified print and PDF share', () => {
       )
     })
     expect(epub.container.querySelector('[data-testid="editor-print-btn"]')).toBeTruthy()
-    expect(epub.container.querySelector('[data-testid="editor-share-pdf-btn"]')).toBeNull()
+    expect(epub.container.querySelector('[data-testid="editor-export-pdf-btn"]')).toBeNull()
   })
 
   it('uses sheet-scoped labels for spreadsheets', () => {
     const sheet = mountShell({
       docFormat: 'xlsx',
       onPrint: () => {},
-      onSharePdf: () => {},
+      onExportPdf: () => {},
       printScope: 'sheet',
     })
     openMore(sheet.container)
@@ -179,8 +179,8 @@ describe('mobile unified print and PDF share', () => {
       sheet.container.querySelector('[data-testid="editor-print-btn"]')?.textContent,
     ).toContain('현재 시트 인쇄')
     expect(
-      sheet.container.querySelector('[data-testid="editor-share-pdf-btn"]')?.textContent,
-    ).toContain('현재 시트 PDF로 공유')
+      sheet.container.querySelector('[data-testid="editor-export-pdf-btn"]')?.textContent,
+    ).toContain('현재 시트 PDF로 내보내기')
   })
 
   it('renders inline formatting and mixed Latin/Hangul code blocks with zero missing glyphs', async () => {
