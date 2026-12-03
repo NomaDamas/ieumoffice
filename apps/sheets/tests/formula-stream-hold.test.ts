@@ -10,6 +10,7 @@ import {
   FORMULA_STREAM_HOLD_MS,
   hasDirtyData,
   installFormulaStreamHold,
+  noteFormulaStreamChunk,
   requestFullRecalcAfterStream,
 } from '../src/renderer/formula-stream-hold'
 import type { UniverRuntime } from '../src/renderer/univer-state'
@@ -34,6 +35,33 @@ describe('hasDirtyData', () => {
     expect(hasDirtyData({ dirtyNameMap: { u: { s: true } } })).toBe(true)
     expect(hasDirtyData({ forceCalculation: true })).toBe(true)
   })
+})
+
+it('starts the full pass after the dirty queue drains, before the scroll hold expires', async () => {
+  vi.useFakeTimers()
+  const executeCommand = vi.fn()
+  const get = vi.fn(() => ({
+    beforeCommandExecuted: () => ({ dispose: vi.fn() }),
+    onCommandExecuted: () => ({ dispose: vi.fn() }),
+    executeCommand,
+  }))
+  const runtime = { univer: { __getInjector: () => ({ get }) } } as unknown as UniverRuntime
+  try {
+    installFormulaStreamHold(runtime)
+    noteFormulaStreamChunk()
+    requestFullRecalcAfterStream()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(executeCommand).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(20)
+    expect(executeCommand).toHaveBeenCalledExactlyOnceWith(
+      'formula.mutation.set-formula-calculation-start',
+      { forceCalculation: true },
+      { onlyLocal: true },
+    )
+  } finally {
+    disposeFormulaStreamHold(runtime)
+    vi.useRealTimers()
+  }
 })
 
 it('clears a scheduled formula flush before the mobile runtime is disposed', async () => {
