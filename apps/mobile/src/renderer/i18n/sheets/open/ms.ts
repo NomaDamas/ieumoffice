@@ -16,4 +16,6 @@ export const ms = {
   sheetsNoticeExternalLinks: 'Sel yang merujuk fail lain menunjukkan nilai terakhir yang disimpan.',
   sheetsNoticeMacrosAndLinks:
     'Makro dikekalkan tetapi tidak dijalankan. Sel yang merujuk fail lain menunjukkan nilai terakhir yang disimpan.',
+  sheetsNoticeHiddenVisuals:
+    'Carta dan bentuk tidak dipaparkan pada telefon. Ia kekal dalam fail apabila anda menyimpan.',
 } as const satisfies Record<keyof typeof zh, string>

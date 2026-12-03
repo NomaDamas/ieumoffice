@@ -18,4 +18,6 @@ export const de = {
     'Zellen, die auf andere Dateien verweisen, zeigen ihren zuletzt gespeicherten Wert.',
   sheetsNoticeMacrosAndLinks:
     'Makros bleiben erhalten, werden aber nicht ausgeführt. Zellen, die auf andere Dateien verweisen, zeigen ihren zuletzt gespeicherten Wert.',
+  sheetsNoticeHiddenVisuals:
+    'Diagramme und Formen werden auf dem Telefon nicht angezeigt. Beim Speichern bleiben sie in der Datei.',
 } as const satisfies Record<keyof typeof zh, string>

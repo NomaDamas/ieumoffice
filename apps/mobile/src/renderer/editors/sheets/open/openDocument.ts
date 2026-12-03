@@ -2,13 +2,16 @@
  * `open()` of the spreadsheet kind (loaded on first use): the working copy,
  * the password prompt, the `.xls`/`.csv` conversion and the engine session,
  * with a progress line while a large file opens, then the notices of spec
- * 2.1 (macros kept but not run, external links show their saved values).
+ * 2.1 (macros kept but not run, external links show their saved values),
+ * and, separately and after those, a toast when the workbook holds what the
+ * phone does not draw (charts, shapes, OLE objects, slicers, sparklines).
  *
  * Nothing is shown to the person until App switches to the document; if the
  * switch does not go through, `discard()` closes the session and deletes its
  * files.
  */
 import { normalizeLang } from '@genoffice/i18n'
+import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { EditorOpenRequest, EditorOpened } from '../../editorKind'
 import { callSheetsEngine } from '../desktop-api/engine'
@@ -51,6 +54,19 @@ export function openNoticeKey(input: {
   return null
 }
 
+/**
+ * The toast for what the phone does not draw (decision 0194: pictures only,
+ * read-only), or null. The save keeps all of it.
+ */
+export function hiddenVisualsNoticeKey(
+  file: Pick<WorkbookFile, 'visuals' | 'sheets'>,
+): MobileStringKey | null {
+  const hidden =
+    file.visuals.some((visual) => visual.kind !== 'image') ||
+    file.sheets.some((sheet) => (sheet.sparklines ?? []).length > 0)
+  return hidden ? 'sheetsNoticeHiddenVisuals' : null
+}
+
 export async function openSheetsDocument(request: EditorOpenRequest): Promise<EditorOpened> {
   const t = uiTranslate()
   const progress = showOpenProgress(t('sheetsOpening'))
@@ -88,7 +104,13 @@ export async function openSheetsDocument(request: EditorOpenRequest): Promise<Ed
     noticeKey: protectedSource
       ? 'sheetsPasswordTitle'
       : openNoticeKey({ ext: request.session.ext.toLowerCase(), externalLinks }),
-    start: (host) => startSheetsDocument(host, opened),
+    start: (host) => {
+      const started = startSheetsDocument(host, opened)
+      const hiddenNotice = hiddenVisualsNoticeKey(opened.file)
+      // once per open (a save's reopen does not come here), after the open's own notice
+      if (hiddenNotice) setTimeout(() => host.showToast(host.translate(hiddenNotice)), 0)
+      return started
+    },
     discard: () => void opened.close(),
   }
 }

@@ -6,8 +6,10 @@
  *
  * The desktop builds its `LazyWorkbookState` inline in the App component (not
  * exported), so `createLazyWorkbookState` repeats that literal here. Desktop
- * steps the phone skips for now: template fonts, charts and pictures, file
- * tables, threaded comments, pivot definitions.
+ * steps the phone skips for now: template fonts, charts, shapes and
+ * sparklines, file tables, threaded comments, pivot definitions. Pictures
+ * (floating and in-cell) are installed after the first window by
+ * grid/sheetPictures.ts, which mobileGrid.ts wires.
  */
 import type { WorkbookFile } from '../../../../../../sheets/src/shared/desktop-api'
 import { createEditJournal } from '../../../../../../sheets/src/renderer/edit-journal'

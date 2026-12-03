@@ -16,4 +16,6 @@ export const en = {
   sheetsNoticeExternalLinks: 'Cells that point to other files show their last saved values.',
   sheetsNoticeMacrosAndLinks:
     'Macros are kept but not run. Cells that point to other files show their last saved values.',
+  sheetsNoticeHiddenVisuals:
+    'Charts and shapes are not shown on the phone. They stay in the file when you save.',
 } as const satisfies Record<keyof typeof zh, string>

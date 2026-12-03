@@ -18,4 +18,6 @@ export const it = {
     "Le celle che rimandano ad altri file mostrano l'ultimo valore salvato.",
   sheetsNoticeMacrosAndLinks:
     "Le macro vengono mantenute ma non eseguite. Le celle che rimandano ad altri file mostrano l'ultimo valore salvato.",
+  sheetsNoticeHiddenVisuals:
+    'Grafici e forme non sono visibili sul telefono. Restano nel file quando salvi.',
 } as const satisfies Record<keyof typeof zh, string>

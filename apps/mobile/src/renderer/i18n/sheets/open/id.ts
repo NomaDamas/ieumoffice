@@ -17,4 +17,6 @@ export const id = {
     'Sel yang merujuk ke file lain menampilkan nilai terakhir yang disimpan.',
   sheetsNoticeMacrosAndLinks:
     'Makro dipertahankan tetapi tidak dijalankan. Sel yang merujuk ke file lain menampilkan nilai terakhir yang disimpan.',
+  sheetsNoticeHiddenVisuals:
+    'Bagan dan bentuk tidak ditampilkan di ponsel. Keduanya tetap ada di file saat disimpan.',
 } as const satisfies Record<keyof typeof zh, string>

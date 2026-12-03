@@ -16,4 +16,6 @@ export const tr = {
   sheetsNoticeExternalLinks: 'Başka dosyalara bağlanan hücreler son kaydedilen değerleri gösterir.',
   sheetsNoticeMacrosAndLinks:
     'Makrolar korunur ancak çalıştırılmaz. Başka dosyalara bağlanan hücreler son kaydedilen değerleri gösterir.',
+  sheetsNoticeHiddenVisuals:
+    'Grafikler ve şekiller telefonda gösterilmez. Kaydettiğinizde dosyada kalır.',
 } as const satisfies Record<keyof typeof zh, string>

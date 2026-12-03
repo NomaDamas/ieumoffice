@@ -17,4 +17,6 @@ export const nl = {
     'Cellen die naar andere bestanden verwijzen, tonen hun laatst opgeslagen waarde.',
   sheetsNoticeMacrosAndLinks:
     "Macro's blijven behouden maar worden niet uitgevoerd. Cellen die naar andere bestanden verwijzen, tonen hun laatst opgeslagen waarde.",
+  sheetsNoticeHiddenVisuals:
+    'Grafieken en vormen worden niet getoond op de telefoon. Ze blijven in het bestand als je opslaat.',
 } as const satisfies Record<keyof typeof zh, string>

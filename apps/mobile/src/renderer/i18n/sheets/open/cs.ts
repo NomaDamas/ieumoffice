@@ -17,4 +17,6 @@ export const cs = {
     'Buňky odkazující na jiné soubory zobrazují naposledy uložené hodnoty.',
   sheetsNoticeMacrosAndLinks:
     'Makra zůstávají zachována, ale nespouštějí se. Buňky odkazující na jiné soubory zobrazují naposledy uložené hodnoty.',
+  sheetsNoticeHiddenVisuals:
+    'Grafy a tvary se v telefonu nezobrazují. Při uložení v souboru zůstanou.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -17,4 +17,6 @@ export const fr = {
     "Les cellules qui renvoient à d'autres fichiers affichent leur dernière valeur enregistrée.",
   sheetsNoticeMacrosAndLinks:
     "Les macros sont conservées mais pas exécutées. Les cellules qui renvoient à d'autres fichiers affichent leur dernière valeur enregistrée.",
+  sheetsNoticeHiddenVisuals:
+    'Les graphiques et les formes ne s’affichent pas sur le téléphone. Ils restent dans le fichier à l’enregistrement.',
 } as const satisfies Record<keyof typeof zh, string>
