@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MARGIN_POINTS, PAPER_POINTS, imagesToPdfBytes, readImageInfo } from '@genoffice/pdf-ops'
 import { openPdfModel } from '../src/renderer/editors/pdf/view/openPdf'
 import { pcUnlockProbe } from '../src/renderer/editors/pdf/view/pcEngineHooks'
@@ -273,8 +273,15 @@ describe('V2 document scan PC parity', () => {
   }
 
   beforeAll(() => {
+    // The PDF dates are written to the second; freeze the clock so the mobile and PC builds
+    // cannot straddle a second boundary on a slow runner.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T05:00:00Z') })
     setEngineAssetLoader(async (asset) => new Uint8Array(readFileSync(assetPath(asset))))
     setSharedPdfEngine(createInThreadPdfEngine())
+  })
+
+  afterAll(() => {
+    vi.useRealTimers()
   })
 
   it('produces identical SHA-256 bytes to PC imagesToPdfBytes when OCR is off', async () => {
