@@ -225,6 +225,18 @@ export interface MobileAiSettingsSnapshot {
   readonly configuredProviders: Readonly<Record<string, ConfiguredProviderSummary>>
   readonly chatgptVisible: boolean
   readonly subscriptionNoticeVersion: number
+  /**
+   * The device key store could not be reached; key presence is unknown (`hasKey` false).
+   * Rust always sends it; absent reads as false.
+   */
+  readonly keyStoreUnavailable?: boolean
+}
+
+/** `mobile_ai_vault_check`: never carries secrets. */
+export interface MobileAiVaultCheck {
+  /** Unreadable AI connection slots were wiped and the user has not been told yet. */
+  readonly resetNoticePending: boolean
+  readonly keyStoreUnavailable: boolean
 }
 
 export interface MobileAiSettingsPatch {
@@ -343,6 +355,8 @@ export interface MobileClient {
   setAppPrefs(patch: MobileAppPrefsPatch): Promise<MobileAppPrefs>
   getAiSettings(): Promise<MobileAiSettingsSnapshot>
   setAiSettings(patch: MobileAiSettingsPatch): Promise<MobileAiSettingsSnapshot>
+  aiVaultCheck(): Promise<MobileAiVaultCheck>
+  ackAiVaultResetNotice(): Promise<{ ok: boolean }>
   validateAiKey(params: {
     provider: string
     apiKey: string
@@ -448,6 +462,8 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
     getAiSettings: () => invokeMobileCommand(transport, 'mobile_get_ai_settings'),
     setAiSettings: (patch) =>
       invokeMobileCommand(transport, 'mobile_set_ai_settings', { ...patch }),
+    aiVaultCheck: () => invokeMobileCommand(transport, 'mobile_ai_vault_check'),
+    ackAiVaultResetNotice: () => invokeMobileCommand(transport, 'mobile_ai_ack_vault_reset_notice'),
     validateAiKey: (params) =>
       invokeMobileCommand(transport, 'mobile_ai_validate_key', {
         provider: params.provider,

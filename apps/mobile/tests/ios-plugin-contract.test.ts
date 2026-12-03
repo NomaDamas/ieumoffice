@@ -44,4 +44,13 @@ describe('iOS IeumFilePlugin contracts', () => {
     expect(source).toContain('UIResponder.keyboardDidShowNotification')
     expect(source).toContain('UIResponder.keyboardWillChangeFrameNotification')
   })
+
+  it('presents UIActivityViewController as a native sheet on iPhone and centered popover on iPad', () => {
+    const start = source.indexOf('private func presentShareSheet(')
+    expect(start).toBeGreaterThan(-1)
+    const end = source.indexOf('\n    private func ', start + 1)
+    const body = end > start ? source.slice(start, end) : source.slice(start)
+    expect(body).toContain('UIDevice.current.userInterfaceIdiom != .phone')
+    expect(body).toContain('popover.permittedArrowDirections = []')
+  })
 })

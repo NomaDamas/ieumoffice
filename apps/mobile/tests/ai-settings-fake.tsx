@@ -61,6 +61,7 @@ export const EMPTY_SNAPSHOT: MobileAiSettingsSnapshot = {
   configuredProviders: {},
   chatgptVisible: false,
   subscriptionNoticeVersion: 0,
+  keyStoreUnavailable: false,
 }
 
 const refusal = (messageKey: string, code = 'INVALID_ARGUMENT') => ({ code, messageKey })
@@ -83,6 +84,7 @@ export function makeSettingsFake(init: Partial<Omit<SettingsFake, 'client'>> = {
     hasKey: Boolean(fake.endpoint.key),
     model: fake.endpoint.model,
     models: [...fake.endpoint.models],
+    keyStoreUnavailable: false,
   })
   const syncSnapshot = () => {
     const configured = { ...fake.snapshot.configuredProviders }

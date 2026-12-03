@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -51,11 +59,16 @@ describe('side-by-side test app (Android)', () => {
   function snapshot() {
     const app = join(tmp, 'android', 'app')
     const label = join(app, 'src', 'ieum-v2test', 'res', 'values', 'strings.xml')
+    const labelKo = join(app, 'src', 'ieum-v2test', 'res', 'values-ko', 'strings.xml')
+    const overlayRes = join(app, 'src', 'ieum-v2test', 'res')
     return {
       manifest: readFileSync(join(app, 'src', 'main', 'AndroidManifest.xml'), 'utf8'),
       strings: readFileSync(join(app, 'src', 'main', 'res', 'values', 'strings.xml'), 'utf8'),
       gradle: readFileSync(join(app, 'build.gradle.kts'), 'utf8'),
+      stringsKo: readFileSync(join(app, 'src', 'main', 'res', 'values-ko', 'strings.xml'), 'utf8'),
       label: existsSync(label) ? readFileSync(label, 'utf8') : null,
+      labelKo: existsSync(labelKo) ? readFileSync(labelKo, 'utf8') : null,
+      overlayEntries: existsSync(overlayRes) ? readdirSync(overlayRes).sort() : null,
       overlayDir: existsSync(join(app, 'src', 'ieum-v2test')),
     }
   }
@@ -79,6 +92,9 @@ describe('side-by-side test app (Android)', () => {
     expect(off.gradle).not.toMatch(/applicationIdSuffix|v2test/i)
     expect(off.strings).toBe(TEMPLATE_STRINGS)
     expect(off.overlayDir).toBe(false)
+    expect(off.labelKo).toBeNull()
+    // The main project's Korean name comes from the shared native config, not the overlay.
+    expect(off.stringsKo).toContain('<string name="app_name">"이음오피스"</string>')
     expect(off.manifest).not.toMatch(/v2test/i)
     expect(off.manifest.match(/<uses-permission/g)?.length).toBe(1)
     // Merged with the unchanged applicationId this is com.ieumoffice.mobile.fileprovider.
@@ -98,6 +114,10 @@ describe('side-by-side test app (Android)', () => {
     }
     expect(on.label).toContain(`<string name="app_name">"${TEST_APP_LABEL}"</string>`)
     expect(on.label).toContain(`<string name="main_activity_title">"${TEST_APP_LABEL}"</string>`)
+    // values-ko as well, so Korean devices do not fall back to the main project's values-ko.
+    expect(on.overlayEntries).toEqual(['values', 'values-ko'])
+    expect(on.labelKo).toBe(on.label)
+    expect(on.labelKo).not.toContain('"이음오피스"')
     expect(on.manifest).toContain('android:authorities="${applicationId}.fileprovider"')
   })
 
@@ -113,6 +133,7 @@ describe('side-by-side test app (Android)', () => {
     // Only Gradle and the overlay differ between the two states.
     expect(on.manifest).toBe(off.manifest)
     expect(on.strings).toBe(off.strings)
+    expect(on.stringsKo).toBe(off.stringsKo)
     apply()
     expect(snapshot()).toEqual(off)
     apply('1')

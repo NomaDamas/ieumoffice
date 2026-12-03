@@ -8,6 +8,7 @@ use crate::ai::{
     MobileChatGptStatus, ModelPatch, ProviderKeyPatch, ValidateKeyResult,
 };
 use crate::error::MobileResult;
+use crate::secrets::VaultCheckResult;
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
@@ -123,5 +124,22 @@ pub async fn mobile_chatgpt_sign_out(
     state: State<'_, Arc<MobileAiService>>,
 ) -> MobileResult<AiOkResult> {
     state.chatgpt.sign_out().await?;
+    Ok(AiOkResult { ok: true })
+}
+
+/// Startup vault check: `{ resetNoticePending, keyStoreUnavailable }`. Never carries secrets.
+#[tauri::command]
+pub fn mobile_ai_vault_check(
+    state: State<'_, Arc<MobileAiService>>,
+) -> MobileResult<VaultCheckResult> {
+    Ok(state.vault_check())
+}
+
+/// Clears the vault reset notice after the app has shown it.
+#[tauri::command]
+pub fn mobile_ai_ack_vault_reset_notice(
+    state: State<'_, Arc<MobileAiService>>,
+) -> MobileResult<AiOkResult> {
+    state.ack_vault_reset_notice()?;
     Ok(AiOkResult { ok: true })
 }

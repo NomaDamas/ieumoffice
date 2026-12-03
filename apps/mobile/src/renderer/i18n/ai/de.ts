@@ -116,4 +116,9 @@ export const de = {
     'Die temporären Kopien von Bildern, die die KI erstellt oder abgerufen hat, und von angehängten Fotos werden gelöscht.',
   aiResultsClearBusy: 'Solange die KI arbeitet, kann nicht gelöscht werden.',
   aiResultsClearFailed: 'Konnte nicht gelöscht werden.',
+  aiVaultResetNotice:
+    'Der Sicherheitsschlüssel des Geräts hat sich geändert, daher wurden die gespeicherten KI-Verbindungsdaten gelöscht. Bitte verbinde dich erneut.',
+  aiKeyStoreUnavailable: 'Kann gerade nicht geprüft werden. Bitte versuche es erneut.',
+  aiKeyStoreSaveBlocked:
+    'Kann gerade nicht gespeichert werden. Bitte versuche es gleich noch einmal.',
 } as const satisfies Record<keyof typeof zh, string>

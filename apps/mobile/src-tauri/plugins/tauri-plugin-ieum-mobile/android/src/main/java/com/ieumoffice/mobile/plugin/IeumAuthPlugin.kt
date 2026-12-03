@@ -2,6 +2,7 @@ package com.ieumoffice.mobile.plugin
 
 import android.app.Activity
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -14,7 +15,11 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.security.KeyStore
+import java.security.KeyStoreException
+import java.security.ProviderException
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -49,26 +54,84 @@ class IeumAuthPlugin(private val activity: Activity) : Plugin(activity) {
         private const val IV_BYTES = 12
         private const val PREFS_NAME = "com.ieumoffice.mobile.vault"
         private const val PREF_WRAPPED_MASTER = "wrapped_master_v1"
+
+        /** Serializes master key fetch, creation and regeneration across all calls. */
+        private val MASTER_LOCK = Any()
+
+        /** True when the failure comes from the platform Keystore rather than the input. */
+        private fun isKeystoreError(err: Throwable): Boolean {
+            var cur: Throwable? = err
+            while (cur != null) {
+                if (cur is KeyStoreException || cur is ProviderException || cur is UnrecoverableKeyException) {
+                    return true
+                }
+                cur = cur.cause
+            }
+            return false
+        }
     }
 
     @Command
     fun getOrCreateMasterKey(invoke: Invoke) {
-        try {
-            val prefs = activity.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val existing = prefs.getString(PREF_WRAPPED_MASTER, null)
-            val masterBytes: ByteArray = if (existing != null) {
-                unsealRaw(Base64.decode(existing, Base64.DEFAULT))
-            } else {
-                val fresh = ByteArray(32).also { SecureRandom().nextBytes(it) }
-                val wrapped = sealRaw(fresh)
-                prefs.edit().putString(PREF_WRAPPED_MASTER, Base64.encodeToString(wrapped, Base64.NO_WRAP)).apply()
-                fresh
-            }
-            invoke.resolve(JSObject().apply {
-                put("keyBase64", Base64.encodeToString(masterBytes, Base64.NO_WRAP))
-            })
+        val masterBytes: ByteArray = try {
+            synchronized(MASTER_LOCK) { loadOrCreateMasterLocked() }
         } catch (err: Exception) {
-            invoke.reject("INTERNAL_ERROR: ${err.message}")
+            // Transient: nothing has been deleted on this path.
+            invoke.reject("KEYSTORE_UNAVAILABLE: ${err.message}")
+            return
+        }
+        invoke.resolve(JSObject().apply {
+            put("keyBase64", Base64.encodeToString(masterBytes, Base64.NO_WRAP))
+        })
+    }
+
+    /**
+     * Must be called while holding [MASTER_LOCK].
+     *
+     * Permanent mismatches (wrapped value present but the Keystore alias is gone, or the
+     * alias exists but unwrapping fails with an authentication tag error) discard the
+     * wrapped value and alias and regenerate. Any other exception propagates unchanged
+     * so the caller reports it as transient without deleting anything.
+     */
+    private fun loadOrCreateMasterLocked(): ByteArray {
+        val prefs = activity.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existing = prefs.getString(PREF_WRAPPED_MASTER, null)
+            ?: return createAndStoreMaster(prefs)
+
+        val ks = loadKeyStore()
+        // Check the alias before any unwrap so a missing key is never silently recreated
+        // and then used to unwrap a value it cannot open.
+        if (!ks.containsAlias(KEY_ALIAS)) {
+            removeWrappedMaster(prefs)
+            return createAndStoreMaster(prefs)
+        }
+        val entry = ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
+            ?: throw KeyStoreException("Keystore alias is not a secret key entry")
+
+        return try {
+            unsealWithKey(Base64.decode(existing, Base64.DEFAULT), entry.secretKey)
+        } catch (err: AEADBadTagException) {
+            removeWrappedMaster(prefs)
+            ks.deleteEntry(KEY_ALIAS)
+            createAndStoreMaster(prefs)
+        }
+    }
+
+    private fun createAndStoreMaster(prefs: SharedPreferences): ByteArray {
+        val fresh = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val wrapped = sealRaw(fresh)
+        val stored = prefs.edit()
+            .putString(PREF_WRAPPED_MASTER, Base64.encodeToString(wrapped, Base64.NO_WRAP))
+            .commit()
+        if (!stored) {
+            throw IllegalStateException("failed to persist wrapped master key")
+        }
+        return fresh
+    }
+
+    private fun removeWrappedMaster(prefs: SharedPreferences) {
+        if (!prefs.edit().remove(PREF_WRAPPED_MASTER).commit()) {
+            throw IllegalStateException("failed to remove wrapped master key")
         }
     }
 
@@ -99,7 +162,7 @@ class IeumAuthPlugin(private val activity: Activity) : Plugin(activity) {
                 put("ciphertextBase64", Base64.encodeToString(combined, Base64.NO_WRAP))
             })
         } catch (err: Exception) {
-            invoke.reject("INTERNAL_ERROR: ${err.message}")
+            invoke.reject(keystoreAwareError(err))
         }
     }
 
@@ -113,7 +176,7 @@ class IeumAuthPlugin(private val activity: Activity) : Plugin(activity) {
                 put("plaintextBase64", Base64.encodeToString(plaintext, Base64.NO_WRAP))
             })
         } catch (err: Exception) {
-            invoke.reject("INTERNAL_ERROR: ${err.message}")
+            invoke.reject(keystoreAwareError(err))
         }
     }
 
@@ -128,21 +191,30 @@ class IeumAuthPlugin(private val activity: Activity) : Plugin(activity) {
         return combined
     }
 
-    private fun unsealRaw(combined: ByteArray): ByteArray {
+    private fun unsealRaw(combined: ByteArray): ByteArray = unsealWithKey(combined, getOrCreateSecretKey())
+
+    private fun unsealWithKey(combined: ByteArray, key: SecretKey): ByteArray {
         if (combined.size <= IV_BYTES) {
             throw IllegalArgumentException("malformed ciphertext")
         }
         val iv = combined.copyOfRange(0, IV_BYTES)
         val payload = combined.copyOfRange(IV_BYTES, combined.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
         return cipher.doFinal(payload)
     }
 
-    private fun getOrCreateSecretKey(): SecretKey {
-        val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+    private fun keystoreAwareError(err: Exception): String =
+        if (isKeystoreError(err)) "KEYSTORE_UNAVAILABLE: ${err.message}" else "INTERNAL_ERROR: ${err.message}"
+
+    private fun loadKeyStore(): KeyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+
+    // Shares MASTER_LOCK (reentrant) so seal/unseal cannot create the alias while the
+    // master key path is regenerating it.
+    private fun getOrCreateSecretKey(): SecretKey = synchronized(MASTER_LOCK) {
+        val ks = loadKeyStore()
         val existing = ks.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry
-        if (existing != null) return existing.secretKey
+        if (existing != null) return@synchronized existing.secretKey
 
         val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
         val spec = KeyGenParameterSpec.Builder(
@@ -154,6 +226,6 @@ class IeumAuthPlugin(private val activity: Activity) : Plugin(activity) {
             .setKeySize(256)
             .build()
         keyGen.init(spec)
-        return keyGen.generateKey()
+        keyGen.generateKey()
     }
 }

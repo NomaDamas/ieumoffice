@@ -1260,14 +1260,20 @@ public final class IeumFilePlugin: Plugin {
                 return
             }
             let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
-            if let popover = controller.popoverPresentationController {
+            // On iPhone (especially iOS 26+ Liquid Glass), configuring popoverPresentationController
+            // with a sourceRect anchors the share sheet as a clipped side popover instead of the
+            // full-width bottom sheet. Only configure the popover anchor on non-phone idioms (iPad),
+            // centered with no arrow so it cannot clip against a screen edge.
+            if UIDevice.current.userInterfaceIdiom != .phone,
+               let popover = controller.popoverPresentationController {
                 popover.sourceView = presenter.view
                 popover.sourceRect = CGRect(
                     x: presenter.view.bounds.midX,
                     y: presenter.view.bounds.midY,
-                    width: 1,
-                    height: 1
+                    width: 0,
+                    height: 0
                 )
+                popover.permittedArrowDirections = []
             }
             presenter.present(controller, animated: true) {
                 invoke.resolve(["ok": true])
