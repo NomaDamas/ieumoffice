@@ -61,11 +61,7 @@ docx 한 파일의 읽기와 쓰기 전부를 맡는다.
   - `watermark.ts`: `readWatermarkShape`가 작은따옴표 속성, `v:fill color`, `v:shape opacity` 폴백과 `z-index`가 생략된 워터마크의 `behind: true`를 처리한다.
   - `parse.ts`: `blipEffectsOf`가 `a:alphaModFix`를 읽고, `hfImages`·`hfGroupPictures`가 머리글 DrawingML 그림의 `effects`·`a:xfrm rot` 및 VML `position:\s*absolute` 공백·불투명도를 읽으며, `vmlImageMeta`가 공백 허용·`imageRelH`/`imageRelV`·VML washout/opacity를 읽는다.
   - 시험: `tests/watermark-opacity-layout.test.ts`.
-- **속도 개선(외부 PR #715~#718, 2026-12-01 병합. 결과와 저장 바이트는 원본과 같다)**:
-  - `compare.ts`: `paragraphChunks`가 토큰을 정수 id로 바꿔 `lcsIdPairs`로 맞추고 런 서식 키를 한 번만 만든다. 원본이 이 파일을 크게 다시 써서(원본 #2872·#2969) 받아올 때 이 부분에서 충돌한다. 결과가 같은 개선이므로 원본 것을 받고 다시 얹거나 빼도 된다. 시험: `tests/compare.test.ts`.
-  - `xml-namespaces.ts`: `rootOf`가 글 전체를 복사하지 않고, `bindUnboundPrefixes`가 유효한 선언의 수를 센다. 시험: `tests/xml-namespaces.test.ts`.
-  - `resource-cleanup.ts`: `&`가 없는 값은 풀지 않고, 관계 id일 수 없는 속성값은 건너뛴다. 시험: `tests/resource-cleanup.test.ts`.
-  - `xml-utils.ts`: `nameOf`·`findChild`가 배열과 클로저를 만들지 않는다. 시험: `tests/text-of-deep.test.ts`.
+- `compare.ts`: 외부 PR #715의 속도 개선은 원본 #3040에, #714의 개선은 원본 #3039에 들어갔다. 스냅샷을 받아올 때 원본 `compare.ts`를 그대로 받으면 된다. 시험은 `tests/compare.test.ts`에 있다.
 
 ## 테스트
 

@@ -1496,11 +1496,8 @@ async function saveOnce(
         .setContent(rebasedPm as never)
         .run()
       resetEditorHistory(editor)
-      const chain = editor
-        .chain()
-        .setTextSelection(Math.min(selectionPos, editor.state.doc.content.size))
-      if (!auto) chain.scrollIntoView()
-      chain.run()
+      // Restore the caret without scrolling away from the reading position.
+      editor.chain().setTextSelection(Math.min(selectionPos, editor.state.doc.content.size)).run()
       restoreMarksAfterDocRewrite(editor, caretMarks)
     }
     ctx.setDocCss(docStyleCss(reparsed))
