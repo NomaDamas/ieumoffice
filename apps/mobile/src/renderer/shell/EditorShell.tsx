@@ -205,8 +205,8 @@ export interface EditorShellProps {
   /** Absent for read-only kinds without a save function: hides Save As in [⋯]. */
   readonly onSaveAs?: () => void
   readonly onShare: () => void
-  /** Absent for formats without PDF sharing (or PDF documents, where Share already sends PDF). */
-  readonly onSharePdf?: () => void
+  /** Absent for formats without PDF export (or PDF documents, where Share already sends PDF). */
+  readonly onExportPdf?: () => void
   /** Absent when the editor does not expose PDF printing. */
   readonly onPrint?: () => void
   /** Scoped print/PDF labels (EPUB prints the current chapter; Sheets prints the active sheet). */
@@ -336,7 +336,7 @@ export function EditorShell({
   onSave,
   onSaveAs,
   onShare,
-  onSharePdf,
+  onExportPdf,
   onPrint,
   printScope = 'document',
   onFitToWidth,
@@ -553,19 +553,19 @@ export function EditorShell({
     testId: 'editor-sheet-share-btn',
     onSelect: fromMore(onShare),
   })
-  if (onSharePdf) {
+  if (onExportPdf) {
     sendRows.push({
-      id: 'sharePdf',
+      id: 'exportPdf',
       icon: <HomeSharePdfIcon size={iconPx('m')} />,
       label: t(
         printScope === 'chapter'
-          ? 'homeShareChapterPdf'
+          ? 'homeExportChapterPdf'
           : printScope === 'sheet'
-            ? 'homeShareSheetPdf'
-            : 'homeShareAsPdf',
+            ? 'homeExportSheetPdf'
+            : 'homeExportPdf',
       ),
-      testId: 'editor-share-pdf-btn',
-      onSelect: fromMore(onSharePdf),
+      testId: 'editor-export-pdf-btn',
+      onSelect: fromMore(onExportPdf),
     })
   }
   if (onPrint) {

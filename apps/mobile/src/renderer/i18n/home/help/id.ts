@@ -39,7 +39,7 @@ export const id = {
 
   homeHelpShareTitle: 'Berbagi dan menerima',
   homeHelpShareBody1:
-    'Saat melihat dokumen, ketuk [Bagikan] untuk mengirim aslinya apa adanya, atau dalam format lain seperti PDF.',
+    'Saat melihat dokumen, ketuk [Bagikan] untuk mengirim aslinya apa adanya. Untuk membagikan atau menyimpannya sebagai PDF, ketuk [Lainnya] > [Ekspor sebagai PDF].',
   homeHelpShareBody2:
     'Di daftar pada layar beranda, pilih [⋯] > Bagikan untuk mengirim file asli. Tekan lama untuk memilih beberapa file dan mengirimnya sekaligus.',
   homeHelpShareBody3:
@@ -58,7 +58,7 @@ export const id = {
   homeHelpAiBody2:
     'Untuk memakainya, nyalakan AI di Pengaturan, lalu tambahkan kunci API atau pilih koneksi gratis di Koneksi AI. Anda tidak perlu akun untuk aplikasi ini.',
   homeHelpAiBody3:
-    'Konten dikirim ke layanan AI pilihan Anda hanya saat Anda meminta sesuatu kepada AI. Matikan AI lagi dan semua tombol AI menghilang.',
+    'Konten dikirim ke layanan AI pilihan Anda hanya saat Anda meminta sesuatu kepada AI. Matikan AI lagi dan semua tombol AI menghilang. Di dokumen Word, PPT, buku EPUB, dan peta pikiran, AI membaca dan menjawab, tetapi belum bisa mengubah dokumennya.',
 
   homeHelpFeedbackTitle: 'Kirim masukan',
   homeHelpFeedbackBody:

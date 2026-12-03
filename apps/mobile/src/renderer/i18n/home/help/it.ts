@@ -40,7 +40,7 @@ export const it = {
 
   homeHelpShareTitle: 'Condividere e ricevere',
   homeHelpShareBody1:
-    'Mentre guardi un documento, tocca [Condividi] per inviare l’originale così com’è oppure in un altro formato, come PDF.',
+    'Mentre guardi un documento, tocca [Condividi] per inviare l’originale così com’è. Per condividerlo o salvarlo come PDF, tocca [Altro] > [Esporta come PDF].',
   homeHelpShareBody2:
     'In un elenco della schermata Home, scegli [⋯] > Condividi per inviare il file originale. Tieni premuto per selezionare più file e inviarli insieme.',
   homeHelpShareBody3:
@@ -60,7 +60,7 @@ export const it = {
   homeHelpAiBody2:
     'Per usarla, attiva l’IA nelle Impostazioni, poi aggiungi una chiave API o scegli una connessione gratuita in «Connessioni IA». Non serve un account per questa app.',
   homeHelpAiBody3:
-    'I contenuti vanno al servizio di IA che hai scelto solo quando chiedi qualcosa all’IA. Disattivala di nuovo e tutti i pulsanti dell’IA spariscono.',
+    'I contenuti vanno al servizio di IA che hai scelto solo quando chiedi qualcosa all’IA. Disattivala di nuovo e tutti i pulsanti dell’IA spariscono. Nei documenti Word e PPT, nei libri EPUB e nelle mappe mentali, l’IA legge e risponde, ma non può ancora modificare il documento.',
 
   homeHelpFeedbackTitle: 'Invia feedback',
   homeHelpFeedbackBody:

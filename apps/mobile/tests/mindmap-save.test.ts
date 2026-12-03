@@ -126,13 +126,14 @@ function makeHost(client: ReturnType<typeof createMobileClient>): EditorHost & {
 }
 
 describe('V1 mindmap open, byte-identical save, recovery, and open-refusal contracts', () => {
-  it('registers mindmap editor kind with AI disabled and .xmind format', () => {
+  it('registers mindmap editor kind with read-only AI and .xmind format', () => {
     expect(mindmapEditorKind.id).toBe('mindmap')
     expect(mindmapEditorKind.formats).toEqual(['xmind'])
     expect(mindmapEditorKind.openExtensions).toEqual(['xmind'])
     expect(mindmapEditorKind.createFormats).toEqual(['xmind'])
     expect(mindmapEditorKind.editable).toBe(true)
-    expect(mindmapEditorKind.hasAi).toBe(false)
+    expect(mindmapEditorKind.hasAi).toBe(true)
+    expect(mindmapEditorKind.aiEditing).toBe('readOnly')
     expect(mindmapEditorKind.recoveryFormat('xmind')).toBe('xmind')
   })
 

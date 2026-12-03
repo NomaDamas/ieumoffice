@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   preloadMobileKeyProviderProtocols,
@@ -152,6 +152,7 @@ function makeTransport(options: { aiEnabled: boolean; stream: StreamScript }) {
 }
 
 const containers: HTMLElement[] = []
+const roots: Root[] = []
 const originalWidth = window.innerWidth
 
 beforeAll(async () => {
@@ -167,6 +168,11 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // unmount first: a root left mounted keeps React work scheduled after the test environment is gone
+  while (roots.length > 0) {
+    const root = roots.pop()
+    act(() => root?.unmount())
+  }
   while (containers.length > 0) containers.pop()?.remove()
   Object.defineProperty(window, 'innerWidth', { value: originalWidth, configurable: true })
   Reflect.deleteProperty(document, 'visibilityState')
@@ -179,6 +185,7 @@ async function renderApp(client: ReturnType<typeof createMobileClient>): Promise
   document.body.appendChild(div)
   containers.push(div)
   const root = createRoot(div)
+  roots.push(root)
   await act(async () => {
     root.render(<MobileApp client={client} />)
     await settle()

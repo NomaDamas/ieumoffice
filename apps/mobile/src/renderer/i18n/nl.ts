@@ -135,7 +135,7 @@ export const nl = {
   aiPlaceholder: 'Stel een vraag of vraag om bewerkingen…',
   aiSend: 'Verzenden',
   aiStop: 'Stoppen',
-  aiEmptyHint: 'Vat het document samen of laat AI de tekst direct bewerken.',
+  aiEmptyHint: 'Vraag alles over dit document, of begin met een knop hieronder.',
   aiReadOnlyHint: 'Alleen-lezen of beveiligd document: alleen vragen en samenvattingen.',
   aiSwitchedToEditNotice: 'Automatisch overgeschakeld naar Bewerken voor AI-wijzigingen.',
   aiOffNotice: 'AI-assistent is uitgeschakeld in Instellingen.',

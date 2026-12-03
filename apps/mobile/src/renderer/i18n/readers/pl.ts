@@ -61,6 +61,8 @@ export const pl = {
   readersErrPptxOpen: 'Nie można otworzyć pliku prezentacji.',
   readersPptxNotes: 'Notatki',
   readersPptxNotesEmpty: 'Brak notatek',
+  readersPptxNotesLocked:
+    'Ta notatka zawiera treść ukrytą przed AI na komputerze, więc nie można jej edytować na telefonie.',
   readersPptxNotesPlaceholder: 'Dodaj notatki prelegenta',
   readersPptxNotesEdit: 'Edytuj',
   readersPptxNotesOnlyHint: 'Można edytować tylko notatki prelegenta',

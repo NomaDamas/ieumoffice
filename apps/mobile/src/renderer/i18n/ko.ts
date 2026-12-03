@@ -128,7 +128,7 @@ export const ko = {
   aiPlaceholder: '문서에 대해 질문하거나 수정을 요청하세요…',
   aiSend: '보내기',
   aiStop: '중단',
-  aiEmptyHint: '문서를 요약하거나 본문 수정을 바로 요청할 수 있습니다.',
+  aiEmptyHint: '이 문서에 대해 무엇이든 물어보거나, 아래 단추로 시작해 보세요.',
   aiReadOnlyHint: '읽기 전용이거나 보호된 문서에서는 질문과 요약만 사용할 수 있습니다.',
   aiSwitchedToEditNotice: 'AI가 문서를 수정하기 위해 편집 모드로 전환했습니다.',
   aiOffNotice: '설정에서 AI 도우미가 꺼져 있습니다.',

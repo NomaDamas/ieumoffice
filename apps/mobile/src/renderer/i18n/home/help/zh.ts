@@ -28,7 +28,8 @@ export const zh = {
   homeHelpRecoveryBody4: '恢复副本占用多少空间，可以在“设置 > 存储空间”中查看和清除。',
 
   homeHelpShareTitle: '分享与接收',
-  homeHelpShareBody1: '查看文档时点 [分享]，可以按原样发送，也可以转换成 PDF 等其他格式再发送。',
+  homeHelpShareBody1:
+    '查看文档时点 [分享]，可以按原样发送。要以 PDF 分享或保存，请点 [更多] > [导出为 PDF]。',
   homeHelpShareBody2:
     '在主页列表中选择 [⋯] > 分享，会按原样发送原文件。长按可以选中多个文件一起发送。',
   homeHelpShareBody3:
@@ -45,7 +46,7 @@ export const zh = {
   homeHelpAiBody2:
     '要使用 AI，请在设置中开启，然后在“AI 连接”里填入 API 密钥或选择免费连接。不需要注册本应用的账号。',
   homeHelpAiBody3:
-    '只有在你请 AI 做事时，相关内容才会发送到你选择的 AI 服务。再次关闭后，所有 AI 按钮都会消失。',
+    '只有在你请 AI 做事时，相关内容才会发送到你选择的 AI 服务。再次关闭后，所有 AI 按钮都会消失。在 Word、PPT 文档、EPUB 图书和思维导图中，AI 可以阅读并回答，但暂时还不能直接修改文档。',
 
   homeHelpFeedbackTitle: '发送反馈',
   homeHelpFeedbackBody:

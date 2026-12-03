@@ -44,6 +44,13 @@ export const en = {
     'Explain the selected text (or the whole document if nothing is selected) in English so that someone who needs easy-to-read text can understand it. Use everyday words and short sentences, and leave out no fact, number or condition. Do not change the document.',
   aiQuickTranslatePrompt:
     'Translate the selected text (or the whole document if nothing is selected) into English. If it is already in English, say so and ask which language to translate it into. Show the translation in your reply and do not change the document.',
+  aiQuickSummary: 'Summarize',
+  aiQuickPolish: 'Polish',
+  aiQuickSummaryPrompt:
+    'Briefly summarize the selected text (or the whole document if nothing is selected) in English. Keep the key points, facts and numbers. Show the summary in your reply and do not change the document.',
+  aiQuickPolishPrompt:
+    'Polish the spelling and sentences of the selected text (or the whole document if nothing is selected) by editing the document directly. Do not change the meaning, and keep facts, numbers and names as they are.',
+  aiReadOnlyKindNotice: 'The AI can’t edit this kind of document directly yet',
   aiPhotoAttach: 'Photo',
   aiPhotoRemove: 'Remove photo',
   aiPhotoNoVision: 'The chosen model cannot see photos.',

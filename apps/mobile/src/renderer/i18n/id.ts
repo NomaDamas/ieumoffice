@@ -129,7 +129,7 @@ export const id = {
   aiPlaceholder: 'Tanyakan tentang dokumen atau minta pengeditan…',
   aiSend: 'Kirim',
   aiStop: 'Hentikan',
-  aiEmptyHint: 'Ringkas dokumen atau minta AI mengedit teks secara langsung.',
+  aiEmptyHint: 'Tanyakan apa saja tentang dokumen ini, atau mulai dengan tombol di bawah.',
   aiReadOnlyHint: 'Dokumen hanya-baca atau terlindungi: hanya pertanyaan dan ringkasan.',
   aiSwitchedToEditNotice: 'Otomatis beralih ke mode Edit agar AI dapat mengubah dokumen.',
   aiOffNotice: 'Asisten AI dimatikan di Pengaturan.',

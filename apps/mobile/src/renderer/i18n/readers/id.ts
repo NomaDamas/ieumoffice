@@ -60,6 +60,8 @@ export const id = {
   readersErrPptxOpen: 'File presentasi tidak dapat dibuka.',
   readersPptxNotes: 'Catatan',
   readersPptxNotesEmpty: 'Tidak ada catatan',
+  readersPptxNotesLocked:
+    'Catatan ini berisi konten yang disembunyikan dari AI di PC, jadi tidak bisa diedit di ponsel.',
   readersPptxNotesPlaceholder: 'Tulis catatan pembicara',
   readersPptxNotesEdit: 'Edit',
   readersPptxNotesOnlyHint: 'Hanya catatan pembicara yang dapat diedit',

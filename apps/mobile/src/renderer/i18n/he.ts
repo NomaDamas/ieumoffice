@@ -127,7 +127,7 @@ export const he = {
   aiPlaceholder: 'שאל על המסמך או בקש עריכות…',
   aiSend: 'שלח',
   aiStop: 'עצור',
-  aiEmptyHint: 'סכם את המסמך או בקש מה-AI לערוך את הטקסט ישירות.',
+  aiEmptyHint: 'שאלו כל דבר על המסמך הזה, או התחילו עם אחד הכפתורים למטה.',
   aiReadOnlyHint: 'מסמך לקריאה בלבד או מוגן: שאלות וסיכומים בלבד.',
   aiSwitchedToEditNotice: 'המעבר למצב עריכה בוצע אוטומטית עבור שינויי AI.',
   aiOffNotice: 'עוזר ה-AI כבוי בהגדרות.',

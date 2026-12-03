@@ -60,6 +60,8 @@ export const de = {
   readersErrPptxOpen: 'Die Präsentationsdatei kann nicht geöffnet werden.',
   readersPptxNotes: 'Notizen',
   readersPptxNotesEmpty: 'Keine Notizen',
+  readersPptxNotesLocked:
+    'Diese Notiz enthält am PC vor der KI verborgene Inhalte und kann daher auf dem Smartphone nicht bearbeitet werden.',
   readersPptxNotesPlaceholder: 'Vortragsnotizen eingeben',
   readersPptxNotesEdit: 'Bearbeiten',
   readersPptxNotesOnlyHint: 'Nur Vortragsnotizen können bearbeitet werden',

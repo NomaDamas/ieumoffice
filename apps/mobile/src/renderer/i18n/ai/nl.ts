@@ -44,6 +44,13 @@ export const nl = {
     'Leg de geselecteerde tekst (of het hele document als er niets is geselecteerd) in het Nederlands uit, zodat ook iemand die makkelijk leesbare tekst nodig heeft hem begrijpt. Gebruik gewone woorden en korte zinnen en laat geen feit, getal of voorwaarde weg. Wijzig het document niet.',
   aiQuickTranslatePrompt:
     'Vertaal de geselecteerde tekst (of het hele document als er niets is geselecteerd) naar het Nederlands. Is hij al in het Nederlands, vertaal hem dan naar het Engels. Geef de vertaling in je antwoord en wijzig het document niet.',
+  aiQuickSummary: 'Samenvatten',
+  aiQuickPolish: 'Bijschaven',
+  aiQuickSummaryPrompt:
+    'Vat de geselecteerde tekst (of het hele document als er niets is geselecteerd) kort samen in het Nederlands. Behoud de kern, feiten en getallen. Geef de samenvatting in je antwoord en wijzig het document niet.',
+  aiQuickPolishPrompt:
+    'Schaaf de spelling en zinnen van de geselecteerde tekst (of het hele document als er niets is geselecteerd) bij door het document direct te bewerken. Verander de betekenis niet en laat feiten, getallen en namen zoals ze zijn.',
+  aiReadOnlyKindNotice: 'Dit soort document kan de AI nog niet direct bewerken',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Foto verwijderen',
   aiPhotoNoVision: 'Het gekozen model kan geen foto’s zien.',

@@ -43,6 +43,13 @@ export const cs = {
     'Vysvětli česky vybraný text (nebo celý dokument, pokud není nic vybráno) tak, aby mu porozuměl i člověk, který potřebuje snadno čitelný text. Používej běžná slova a krátké věty a nevynechej žádný fakt, číslo ani podmínku. Dokument neměň.',
   aiQuickTranslatePrompt:
     'Přelož do češtiny vybraný text (nebo celý dokument, pokud není nic vybráno). Pokud už je česky, přelož ho do angličtiny. Překlad uveď v odpovědi a dokument neměň.',
+  aiQuickSummary: 'Shrnout',
+  aiQuickPolish: 'Učesat',
+  aiQuickSummaryPrompt:
+    'Stručně shrň česky vybraný text (nebo celý dokument, pokud není nic vybráno). Zachovej hlavní body, fakta a čísla. Shrnutí uveď v odpovědi a dokument neměň.',
+  aiQuickPolishPrompt:
+    'Oprav pravopis a uhlaď věty vybraného textu (nebo celého dokumentu, pokud není nic vybráno) přímou úpravou dokumentu. Neměň význam a fakta, čísla i jména ponech beze změny.',
+  aiReadOnlyKindNotice: 'Tento druh dokumentu zatím AI neumí upravovat přímo',
   aiPhotoAttach: 'Fotka',
   aiPhotoRemove: 'Odebrat fotku',
   aiPhotoNoVision: 'Vybraný model nevidí fotky.',

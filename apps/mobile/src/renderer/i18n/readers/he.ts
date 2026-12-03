@@ -60,6 +60,7 @@ export const he = {
   readersErrPptxOpen: 'לא ניתן לפתוח את קובץ המצגת.',
   readersPptxNotes: 'הערות',
   readersPptxNotesEmpty: 'אין הערות',
+  readersPptxNotesLocked: 'בהערה זו יש תוכן שהוסתר מה-AI במחשב, ולכן אי אפשר לערוך אותה בטלפון.',
   readersPptxNotesPlaceholder: 'הוספת הערות דובר',
   readersPptxNotesEdit: 'עריכה',
   readersPptxNotesOnlyHint: 'ניתן לערוך רק את הערות הדובר',

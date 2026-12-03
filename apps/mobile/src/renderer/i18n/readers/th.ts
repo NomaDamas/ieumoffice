@@ -60,6 +60,7 @@ export const th = {
   readersErrPptxOpen: 'เปิดไฟล์งานนำเสนอไม่ได้',
   readersPptxNotes: 'บันทึก',
   readersPptxNotesEmpty: 'ไม่มีบันทึก',
+  readersPptxNotesLocked: 'บันทึกนี้มีเนื้อหาที่ซ่อนจาก AI บน PC จึงแก้ไขบนโทรศัพท์ไม่ได้',
   readersPptxNotesPlaceholder: 'เพิ่มบันทึกผู้บรรยาย',
   readersPptxNotesEdit: 'แก้ไข',
   readersPptxNotesOnlyHint: 'แก้ไขได้เฉพาะบันทึกผู้บรรยายเท่านั้น',

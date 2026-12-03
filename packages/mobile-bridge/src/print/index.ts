@@ -1,5 +1,5 @@
 /**
- * Chunked PDF print & share bridge (`@genoffice/mobile-bridge/print`).
+ * Chunked PDF print, share & save bridge (`@genoffice/mobile-bridge/print`).
  *
  * Streams generated PDF bytes to Rust in 3 MiB chunks (4 MiB base64) so large PDFs never hit
  * WebView OOM or Android's 20M-char plugin string limit. Always ties staging to the active
@@ -13,7 +13,7 @@ export const PRINT_STAGE_CHUNK_BYTES = 3 * 1024 * 1024
 /** Hard upper bound mirrored from Rust `MAX_PRINT_PDF_BYTES`. */
 export const MAX_PRINT_PDF_BYTES = 32 * 1024 * 1024
 
-export type PdfStageTarget = 'print' | 'share'
+export type PdfStageTarget = 'print' | 'share' | 'save'
 
 const BASE64_SLICE = 0x6000 * 3
 
@@ -47,7 +47,7 @@ async function stageAndExecute(
   suggestedName: string,
   bytes: Uint8Array,
   target: PdfStageTarget,
-): Promise<void> {
+): Promise<string | undefined> {
   const { stageId } = await invokeMobileCommand<{ stageId: string }>(
     client.transport,
     'mobile_print_stage_begin',
@@ -71,10 +71,12 @@ async function stageAndExecute(
         },
       )
     }
-    await invokeMobileCommand<{ ok: boolean }>(client.transport, 'mobile_print_stage_finish', {
-      stageId,
-      sessionId,
-    })
+    const result = await invokeMobileCommand<{ ok: boolean; savedName?: string }>(
+      client.transport,
+      'mobile_print_stage_finish',
+      { stageId, sessionId },
+    )
+    return result?.savedName ?? undefined
   } catch (err) {
     await invokeMobileCommand<{ ok: boolean }>(client.transport, 'mobile_print_stage_abort', {
       stageId,
@@ -92,7 +94,13 @@ export function printPdfBytes(
     readonly bytes: Uint8Array
   },
 ): Promise<void> {
-  return stageAndExecute(client, params.sessionId, params.suggestedName, params.bytes, 'print')
+  return stageAndExecute(
+    client,
+    params.sessionId,
+    params.suggestedName,
+    params.bytes,
+    'print',
+  ).then(() => undefined)
 }
 
 /** Stages generated PDF bytes and opens the OS share sheet with MIME `application/pdf`. */
@@ -104,7 +112,37 @@ export function sharePdfBytes(
     readonly bytes: Uint8Array
   },
 ): Promise<void> {
-  return stageAndExecute(client, params.sessionId, params.suggestedName, params.bytes, 'share')
+  return stageAndExecute(
+    client,
+    params.sessionId,
+    params.suggestedName,
+    params.bytes,
+    'share',
+  ).then(() => undefined)
+}
+
+/**
+ * Stages generated PDF bytes and saves them as a new file through the system "create file"
+ * dialog (initial name from `pdfSuggestedName`). Resolves with the file name the person
+ * picked. Cancelling the dialog rejects with error code `USER_CANCELLED`. The open document,
+ * its recent entry, and recovery copies are never touched.
+ */
+export async function savePdfBytes(
+  client: MobileClient,
+  params: {
+    readonly sessionId: string
+    readonly suggestedName: string
+    readonly bytes: Uint8Array
+  },
+): Promise<string> {
+  const savedName = await stageAndExecute(
+    client,
+    params.sessionId,
+    params.suggestedName,
+    params.bytes,
+    'save',
+  )
+  return savedName || pdfSuggestedName(params.suggestedName)
 }
 
 /** Prints an unmodified PDF session directly from disk without routing bytes through the WebView. */

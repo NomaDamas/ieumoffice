@@ -129,7 +129,7 @@ export const ja = {
   aiPlaceholder: '文書について質問または編集を依頼…',
   aiSend: '送信',
   aiStop: '停止',
-  aiEmptyHint: '文書の要約や本文の編集を AI に依頼できます。',
+  aiEmptyHint: 'この文書について何でも質問するか、下のボタンから始めてください。',
   aiReadOnlyHint: '読み取り専用または保護された文書では質問と要約のみ可能です。',
   aiSwitchedToEditNotice: 'AI が文書を編集するため編集モードに切り替えました。',
   aiOffNotice: '設定で AI アシスタントがオフになっています。',

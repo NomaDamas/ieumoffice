@@ -192,3 +192,4 @@
 | [0194](0194-mobile-v2-track-owner-decisions.md)               | 모바일 2판 갈래: 스캔 ML Kit, PPT 노트의 좁은 엔진 수정, 엑셀 차트 보기 2단계, ChatGPT 바로 연결 제외             | 2026-12-01 |
 | [0195](0195-edited-hwp-layout-matches-reopened.md)            | 편집한 한글 문서는 저장해 다시 연 문서와 같은 규칙으로 조판한다                                                   | 2026-12-03 |
 | [0197](0197-mobile-backup-exclusion-vault-recovery.md)        | 모바일: Android 앱 데이터를 백업에서 빼고, 풀 수 없게 된 AI 금고 칸은 스스로 지운 뒤 한 번 알린다                 | 2026-12-03 |
+| [0198](0198-mobile-read-only-ai-and-pdf-export.md)            | 모바일: 받은 파일 AI 편집, 워드·PPT·EPUB·마인드맵 읽기 AI, PDF 내보내기 한 흐름(0180을 고침)                      | 2026-12-03 |

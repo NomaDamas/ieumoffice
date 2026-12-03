@@ -125,7 +125,7 @@ export const zh = {
   aiPlaceholder: '向 AI 提问或请求编辑文档…',
   aiSend: '发送',
   aiStop: '停止',
-  aiEmptyHint: '可以总结文档内容，或直接请求修改正文。',
+  aiEmptyHint: '可以就这份文档随便提问，或点下面的按钮开始。',
   aiReadOnlyHint: '此文档为只读或加密文档，仅支持提问和总结。',
   aiSwitchedToEditNotice: 'AI 修改文档时已自动切换为编辑模式。',
   aiOffNotice: 'AI 功能已在设置中关闭。',

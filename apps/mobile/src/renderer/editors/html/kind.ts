@@ -19,6 +19,7 @@ export const htmlEditorKind: EditorKind = {
   labelKey: 'webHtmlEditorLabel',
   editable: true,
   hasAi: true,
+  aiEditing: 'text',
   recoveryFormat: () => 'html',
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const [{ base64ToBytes, createMobileHtmlApi }, { prepareHtmlSource, startHtmlDocument }] =

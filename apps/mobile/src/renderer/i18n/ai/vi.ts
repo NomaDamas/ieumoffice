@@ -43,6 +43,13 @@ export const vi = {
     'Hãy giải thích đoạn văn được chọn (hoặc cả tài liệu nếu chưa chọn gì) bằng tiếng Việt để cả người cần văn bản dễ đọc cũng hiểu được. Dùng từ ngữ hằng ngày và câu ngắn, không bỏ sót bất kỳ sự kiện, con số hay điều kiện nào. Không sửa tài liệu.',
   aiQuickTranslatePrompt:
     'Hãy dịch đoạn văn được chọn (hoặc cả tài liệu nếu chưa chọn gì) sang tiếng Việt. Nếu đã là tiếng Việt, hãy dịch sang tiếng Anh. Đưa bản dịch trong câu trả lời và không sửa tài liệu.',
+  aiQuickSummary: 'Tóm tắt',
+  aiQuickPolish: 'Trau chuốt',
+  aiQuickSummaryPrompt:
+    'Hãy tóm tắt ngắn gọn bằng tiếng Việt đoạn văn được chọn (hoặc cả tài liệu nếu chưa chọn gì). Giữ ý chính, dữ kiện và con số. Đưa bản tóm tắt trong câu trả lời và không sửa tài liệu.',
+  aiQuickPolishPrompt:
+    'Hãy trau chuốt chính tả và câu văn của đoạn được chọn (hoặc cả tài liệu nếu chưa chọn gì) bằng cách sửa trực tiếp tài liệu. Không đổi ý nghĩa, giữ nguyên dữ kiện, con số và tên riêng.',
+  aiReadOnlyKindNotice: 'AI chưa thể sửa trực tiếp loại tài liệu này',
   aiPhotoAttach: 'Ảnh',
   aiPhotoRemove: 'Bỏ ảnh',
   aiPhotoNoVision: 'Mô hình đã chọn không xem được ảnh.',

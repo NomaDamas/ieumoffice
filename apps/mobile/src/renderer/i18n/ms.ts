@@ -128,7 +128,7 @@ export const ms = {
   aiPlaceholder: 'Tanya tentang dokumen atau minta suntingan…',
   aiSend: 'Hantar',
   aiStop: 'Henti',
-  aiEmptyHint: 'Ringkaskan dokumen atau minta AI menyunting teks secara terus.',
+  aiEmptyHint: 'Tanya apa sahaja tentang dokumen ini, atau mulakan dengan butang di bawah.',
   aiReadOnlyHint: 'Dokumen baca sahaja atau dilindungi: soalan dan ringkasan sahaja.',
   aiSwitchedToEditNotice: 'Bertukar ke mod Sunting secara automatik untuk perubahan AI.',
   aiOffNotice: 'Pembantu AI dimatikan dalam Tetapan.',

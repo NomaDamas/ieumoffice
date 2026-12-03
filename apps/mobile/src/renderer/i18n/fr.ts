@@ -134,7 +134,8 @@ export const fr = {
   aiPlaceholder: 'Posez une question ou demandez une modification…',
   aiSend: 'Envoyer',
   aiStop: 'Arrêter',
-  aiEmptyHint: 'Résumez le document ou demandez à l’IA de le modifier.',
+  aiEmptyHint:
+    'Posez n’importe quelle question sur ce document, ou commencez avec un bouton ci-dessous.',
   aiReadOnlyHint: 'Document en lecture seule ou protégé : questions et résumés uniquement.',
   aiSwitchedToEditNotice:
     'Passage automatique en mode Édition pour appliquer les modifications IA.',

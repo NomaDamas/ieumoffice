@@ -60,6 +60,8 @@ export const pt = {
   readersErrPptxOpen: 'Não é possível abrir o arquivo de apresentação.',
   readersPptxNotes: 'Anotações',
   readersPptxNotesEmpty: 'Sem anotações',
+  readersPptxNotesLocked:
+    'Esta anotação tem conteúdo oculto da IA no PC, por isso não pode ser editada no celular.',
   readersPptxNotesPlaceholder: 'Adicionar anotações do apresentador',
   readersPptxNotesEdit: 'Editar',
   readersPptxNotesOnlyHint: 'Somente as anotações do apresentador podem ser editadas',

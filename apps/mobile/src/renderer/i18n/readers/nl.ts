@@ -60,6 +60,8 @@ export const nl = {
   readersErrPptxOpen: 'Het presentatiebestand kan niet worden geopend.',
   readersPptxNotes: 'Notities',
   readersPptxNotesEmpty: 'Geen notities',
+  readersPptxNotesLocked:
+    'Deze notitie bevat inhoud die op de pc voor AI is verborgen, dus je kunt hem niet op je telefoon bewerken.',
   readersPptxNotesPlaceholder: 'Sprekersnotities toevoegen',
   readersPptxNotesEdit: 'Bewerken',
   readersPptxNotesOnlyHint: 'Alleen sprekersnotities kunnen worden bewerkt',

@@ -40,7 +40,7 @@ export const pl = {
 
   homeHelpShareTitle: 'Udostępnianie i odbieranie',
   homeHelpShareBody1:
-    'Podczas przeglądania dokumentu stuknij [Udostępnij], aby wysłać oryginał bez zmian albo w innym formacie, np. PDF.',
+    'Podczas przeglądania dokumentu stuknij [Udostępnij], aby wysłać oryginał bez zmian. Aby udostępnić go lub zapisać jako PDF, stuknij [Więcej] > [Eksportuj jako PDF].',
   homeHelpShareBody2:
     'Na liście na ekranie głównym wybierz [⋯] > Udostępnij, aby wysłać oryginalny plik. Przytrzymaj, aby zaznaczyć kilka plików i wysłać je razem.',
   homeHelpShareBody3:
@@ -60,7 +60,7 @@ export const pl = {
   homeHelpAiBody2:
     'Aby z niej korzystać, włącz AI w Ustawieniach, a potem w sekcji Połączenia AI dodaj klucz API lub wybierz bezpłatne połączenie. Konto w tej aplikacji nie jest potrzebne.',
   homeHelpAiBody3:
-    'Treść trafia do wybranej usługi AI tylko wtedy, gdy o coś poprosisz AI. Gdy znów wyłączysz AI, wszystkie przyciski AI znikną.',
+    'Treść trafia do wybranej usługi AI tylko wtedy, gdy o coś poprosisz AI. Gdy znów wyłączysz AI, wszystkie przyciski AI znikną. W dokumentach Word i PPT, książkach EPUB i mapach myśli AI czyta i odpowiada, ale nie może jeszcze zmieniać dokumentu.',
 
   homeHelpFeedbackTitle: 'Wyślij opinię',
   homeHelpFeedbackBody:

@@ -43,6 +43,13 @@ export const it = {
     'Spiega in italiano il testo selezionato (o tutto il documento se non è selezionato nulla) in modo che lo capisca anche chi ha bisogno di testi facili da leggere. Usa parole di tutti i giorni e frasi brevi, e non tralasciare nessun fatto, numero o condizione. Non modificare il documento.',
   aiQuickTranslatePrompt:
     'Traduci in italiano il testo selezionato (o tutto il documento se non è selezionato nulla). Se è già in italiano, traducilo in inglese. Mostra la traduzione nella risposta e non modificare il documento.',
+  aiQuickSummary: 'Riassumi',
+  aiQuickPolish: 'Rifinisci',
+  aiQuickSummaryPrompt:
+    'Riassumi brevemente in italiano il testo selezionato (o tutto il documento se non è selezionato nulla). Mantieni i punti chiave, i fatti e i numeri. Mostra il riassunto nella risposta e non modificare il documento.',
+  aiQuickPolishPrompt:
+    'Rifinisci l’ortografia e le frasi del testo selezionato (o di tutto il documento se non è selezionato nulla) modificando direttamente il documento. Non cambiare il significato e lascia invariati fatti, numeri e nomi.',
+  aiReadOnlyKindNotice: 'L’IA non può ancora modificare direttamente questo tipo di documento',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Rimuovi la foto',
   aiPhotoNoVision: 'Il modello scelto non può vedere le foto.',

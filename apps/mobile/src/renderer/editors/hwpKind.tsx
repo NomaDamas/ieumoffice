@@ -129,6 +129,7 @@ export const hwpEditorKind: EditorKind = {
   createFormats: ['hwp', 'hwpx'],
   editable: true,
   hasAi: true,
+  aiEditing: 'text',
   recoveryFormat: (format: MobileDocFormat) => format,
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const hwpApi = createMobileHwpApi(client)
@@ -1702,7 +1703,7 @@ function startHwpDocument(
       }
     },
 
-    async exportPdf(doc) {
+    async exportPdf(doc, _target, options) {
       stillHere()
       if (doc.encrypted || doc.distribution) {
         showToast({ message: tNow('homePrintProtected'), tone: 'error' })
@@ -1754,6 +1755,7 @@ function startHwpDocument(
               fontCssCache,
             }),
           )
+          options?.onProgress?.(rendered.length, total)
         }
         if (rendered.length >= total) break
       }

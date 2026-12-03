@@ -5,6 +5,7 @@ import {
   pdfSuggestedName,
   printPdfBytes,
   printSessionPdf,
+  savePdfBytes,
   sharePdfBytes,
 } from '../src/print'
 import { getHomeThumbnail } from '../src/home'
@@ -70,6 +71,63 @@ describe('mobile-bridge print and thumbnail helpers', () => {
       suggestedName: 'notes.pdf',
       target: 'share',
     })
+  })
+
+  it('saves PDF bytes through a save stage and returns the picked name', async () => {
+    const { client, calls } = mockClient((cmd) => {
+      if (cmd === 'mobile_print_stage_begin') return { stageId: 'st-save' }
+      if (cmd === 'mobile_print_stage_append') return { written: 10 }
+      return { ok: true, savedName: 'Picked (1).pdf' }
+    })
+
+    const big = new Uint8Array(PRINT_STAGE_CHUNK_BYTES + 5)
+    big.set(new TextEncoder().encode('%PDF-1.7'))
+    await expect(
+      savePdfBytes(client, { sessionId: 'sess-3', suggestedName: 'plan v1.2.hwpx', bytes: big }),
+    ).resolves.toBe('Picked (1).pdf')
+
+    expect(calls.map((c) => c.command)).toEqual([
+      'mobile_print_stage_begin',
+      'mobile_print_stage_append',
+      'mobile_print_stage_append',
+      'mobile_print_stage_finish',
+    ])
+    expect(calls[0].args).toEqual({
+      sessionId: 'sess-3',
+      suggestedName: 'plan v1.2.pdf',
+      target: 'save',
+      expectedBytes: big.byteLength,
+    })
+    expect(calls[3].args).toEqual({ stageId: 'st-save', sessionId: 'sess-3' })
+  })
+
+  it('falls back to the suggested PDF name and aborts when saving is cancelled', async () => {
+    const { client: plain } = mockClient((cmd) =>
+      cmd === 'mobile_print_stage_begin' ? { stageId: 'st-a' } : { ok: true },
+    )
+    await expect(
+      savePdfBytes(plain, {
+        sessionId: 's',
+        suggestedName: 'memo.md',
+        bytes: new TextEncoder().encode('%PDF-1.4'),
+      }),
+    ).resolves.toBe('memo.pdf')
+
+    const { client, calls } = mockClient((cmd) => {
+      if (cmd === 'mobile_print_stage_begin') return { stageId: 'st-c' }
+      if (cmd === 'mobile_print_stage_finish') {
+        throw Object.assign(new Error('cancelled'), { code: 'USER_CANCELLED' })
+      }
+      return { ok: true }
+    })
+    await expect(
+      savePdfBytes(client, {
+        sessionId: 's',
+        suggestedName: 'memo.md',
+        bytes: new TextEncoder().encode('%PDF-1.4'),
+      }),
+    ).rejects.toThrow()
+    expect(calls.at(-1)).toEqual({ command: 'mobile_print_stage_abort', args: { stageId: 'st-c' } })
   })
 
   it('aborts the stage when append fails', async () => {
