@@ -26,14 +26,21 @@ import { useMobileAi } from './ai/useMobileAi'
 import { HomeScreen } from './components/HomeScreen'
 import { ToastHost, useToast } from './components/Toast'
 import { UnsavedModal } from './components/UnsavedModal'
-import type { EditorDocument, EditorHost, EditorKind } from './editors/editorKind'
+import { PdfExportProgress } from './components/PdfExportProgress'
+import { PdfExportResultSheet } from './components/PdfExportResultSheet'
+import type {
+  EditorDocument,
+  EditorHost,
+  EditorKind,
+  EditorPdfExportResult,
+} from './editors/editorKind'
 import { findEditorKind, openableExtensions } from './editors/registry'
 import { homeActErrorKeyOf } from './home/actions'
 import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
 import { receiveIncomingDocument } from './home/incoming'
-import { MobileLocaleProvider, translateMobile } from './i18n'
+import { MobileLocaleProvider, translateMobile, type MobileStringKey } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsContent, SettingsScreen } from './settings/SettingsScreen'
 import { documentClient, type DocumentLease } from './documentClient'
@@ -72,6 +79,36 @@ const RECOVERY_IDLE_MS = 2000
 const RECOVERY_PERIODIC_MS = 30000
 
 type ScreenView = 'home' | 'editor' | 'settings'
+
+/** A PDF being made (progress overlay) or made and kept in memory (result sheet). */
+type PdfFlow =
+  | {
+      readonly phase: 'making'
+      readonly id: number
+      /** The opening it is made of. */
+      readonly seq: number
+      readonly done?: number
+      readonly total?: number
+    }
+  | {
+      readonly phase: 'result'
+      readonly id: number
+      readonly seq: number
+      readonly sessionId: string
+      readonly fileName: string
+      readonly bytes: Uint8Array
+      readonly noticeKey?: MobileStringKey
+      /** A share or save is on its way. */
+      readonly busy: boolean
+    }
+
+/** A PDF made of the document that is still open. */
+interface MadePdf {
+  readonly id: number
+  readonly doc: ActiveDocState
+  readonly opened: OpenedDocument
+  readonly exported: EditorPdfExportResult
+}
 
 /** The active document, the kind that opened it and which open it was (the Workspace key). */
 interface OpenedDocument {
@@ -802,81 +839,178 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     await openedDocRef.current?.doc.share(doc)
   }, [])
 
-  const exportingPdfRef = useRef(false)
-  const runPdfAction = useCallback(
-    async (target: 'print' | 'share') => {
+  /** The flow under way, so a late end of an earlier one changes nothing. */
+  const pdfFlowIdRef = useRef(0)
+  const pdfFlowRef = useRef<PdfFlow | null>(null)
+  const [pdfFlow, setPdfFlowState] = useState<PdfFlow | null>(null)
+  const setPdfFlow = useCallback((next: PdfFlow | null) => {
+    pdfFlowRef.current = next
+    setPdfFlowState(next)
+  }, [])
+  /** Changes the flow only while it is still the one with this id. */
+  const updatePdfFlow = useCallback(
+    (id: number, change: (flow: PdfFlow) => PdfFlow | null) => {
+      const flow = pdfFlowRef.current
+      if (!flow || flow.id !== id) return
+      setPdfFlow(change(flow))
+    },
+    [setPdfFlow],
+  )
+
+  // Closing or switching the document drops its PDF (and closes the sheet).
+  const openedSeq = openedDoc?.seq ?? null
+  useEffect(() => {
+    const flow = pdfFlowRef.current
+    if (flow && flow.seq !== openedSeq) setPdfFlow(null)
+  }, [openedSeq, setPdfFlow])
+
+  const pdfErrorToast = useCallback(
+    (err: unknown, fallback: MobileStringKey): void => {
+      let key: MobileStringKey = fallback
+      if (isMobileCommandError(err)) {
+        if (err.code === 'USER_CANCELLED') return
+        if (err.code === 'PASSWORD_PROTECTED') key = 'homePrintProtected'
+        else if (err.messageKey === 'mobile.print.tooLarge') key = 'homePrintTooLarge'
+      }
+      showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+    },
+    [showToast],
+  )
+
+  /**
+   * Makes the open document's PDF under the progress overlay. Resolves with what was made, or
+   * null when nothing is left to do (refused, failed, nothing made, or the document changed).
+   */
+  const makePdf = useCallback(
+    async (target: 'print' | 'share'): Promise<MadePdf | null> => {
       const doc = activeDocRef.current
       const opened = openedDocRef.current
-      if (!doc || !opened?.doc.exportPdf || exportingPdfRef.current) return
+      if (!doc || !opened?.doc.exportPdf || pdfFlowRef.current) return null
       if (doc.encrypted || doc.distribution) {
         showToast({
           message: translateMobile(langRef.current, 'homePrintProtected'),
           tone: 'error',
         })
-        return
+        return null
       }
-      exportingPdfRef.current = true
+      pdfFlowIdRef.current += 1
+      const id = pdfFlowIdRef.current
+      setPdfFlow({ phase: 'making', id, seq: opened.seq })
+      let exported: EditorPdfExportResult | null
       try {
-        showToast(translateMobile(langRef.current, 'homePdfExportWorking'))
-        const exported = await opened.doc.exportPdf(doc, target)
-        if (!exported) return
+        exported = await opened.doc.exportPdf(doc, target, {
+          onProgress: (done, total) =>
+            updatePdfFlow(id, (flow) =>
+              flow.phase === 'making' ? { ...flow, done, total } : flow,
+            ),
+        })
+      } catch (err) {
+        updatePdfFlow(id, () => null)
+        if (openedDocRef.current === opened) pdfErrorToast(err, 'homePdfExportFailed')
+        return null
+      }
+      // read again: the await above may have ended or replaced the flow
+      const now = pdfFlowRef.current as PdfFlow | null
+      const current = now?.id === id && openedDocRef.current === opened
+      if (!current || !exported) {
+        updatePdfFlow(id, () => null)
+        return null
+      }
+      return { id, doc, opened, exported }
+    },
+    [pdfErrorToast, setPdfFlow, showToast, updatePdfFlow],
+  )
+
+  /** [PDF로 내보내기]: make the PDF, then offer [Share] and [Save] in the result sheet. */
+  const runPdfExport = useCallback(async () => {
+    const made = await makePdf('share')
+    if (!made) return
+    const { id, doc, opened, exported } = made
+    if (exported.kind === 'session-original') {
+      updatePdfFlow(id, () => null)
+      try {
+        await opened.doc.share(doc)
+      } catch (err) {
+        pdfErrorToast(err, 'homePdfShareFailed')
+      }
+      return
+    }
+    try {
+      const { pdfSuggestedName } = await import('@genoffice/mobile-bridge/print')
+      updatePdfFlow(id, () => ({
+        phase: 'result',
+        id,
+        seq: opened.seq,
+        sessionId: doc.session.sessionId,
+        fileName: pdfSuggestedName(exported.fileName),
+        bytes: exported.bytes,
+        noticeKey: exported.noticeKey,
+        busy: false,
+      }))
+    } catch (err) {
+      updatePdfFlow(id, () => null)
+      pdfErrorToast(err, 'homePdfExportFailed')
+    }
+  }, [makePdf, pdfErrorToast, updatePdfFlow])
+
+  /** [Share] or [Save] of the result sheet; the sheet stays open either way. */
+  const sendPdf = useCallback(
+    async (how: 'share' | 'save') => {
+      const flow = pdfFlowRef.current
+      if (!flow || flow.phase !== 'result' || flow.busy) return
+      const { id } = flow
+      updatePdfFlow(id, (now) => (now.phase === 'result' ? { ...now, busy: true } : now))
+      // every send stages the bytes again
+      const params = {
+        sessionId: flow.sessionId,
+        suggestedName: flow.fileName,
+        bytes: flow.bytes,
+      }
+      try {
         const printBridge = await import('@genoffice/mobile-bridge/print')
-        if (exported.kind === 'session-original') {
-          if (target === 'print') {
-            await printBridge.printSessionPdf(client, doc.session.sessionId)
-          } else {
-            await opened.doc.share(doc)
-          }
-        } else if (target === 'print') {
-          await printBridge.printPdfBytes(client, {
-            sessionId: doc.session.sessionId,
-            suggestedName: exported.fileName,
-            bytes: exported.bytes,
-          })
-          if (exported.noticeKey) {
-            showToast(translateMobile(langRef.current, exported.noticeKey))
-          }
+        if (how === 'share') {
+          await printBridge.sharePdfBytes(client, params)
         } else {
-          await printBridge.sharePdfBytes(client, {
-            sessionId: doc.session.sessionId,
-            suggestedName: exported.fileName,
-            bytes: exported.bytes,
-          })
-          if (exported.noticeKey) {
-            showToast(translateMobile(langRef.current, exported.noticeKey))
+          const name = await printBridge.savePdfBytes(client, params)
+          if (pdfFlowRef.current?.id === id) {
+            showToast(translateMobile(langRef.current, 'homePdfSaved', { name }))
           }
         }
       } catch (err) {
-        if (isMobileCommandError(err)) {
-          if (err.code === 'USER_CANCELLED') return
-          if (err.code === 'PASSWORD_PROTECTED') {
-            showToast({
-              message: translateMobile(langRef.current, 'homePrintProtected'),
-              tone: 'error',
-            })
-            return
-          }
-          if (err.messageKey === 'mobile.print.tooLarge') {
-            showToast({
-              message: translateMobile(langRef.current, 'homePrintTooLarge'),
-              tone: 'error',
-            })
-            return
-          }
+        if (pdfFlowRef.current?.id === id) {
+          pdfErrorToast(err, how === 'share' ? 'homePdfShareFailed' : 'homePdfSaveFailed')
         }
-        showToast({
-          message: translateMobile(
-            langRef.current,
-            target === 'print' ? 'homePrintFailed' : 'homePdfExportFailed',
-          ),
-          tone: 'error',
-        })
       } finally {
-        exportingPdfRef.current = false
+        updatePdfFlow(id, (now) => (now.phase === 'result' ? { ...now, busy: false } : now))
       }
     },
-    [client, showToast],
+    [client, pdfErrorToast, showToast, updatePdfFlow],
   )
+
+  /** [인쇄]: make the PDF under the same overlay, then open the system print dialog. */
+  const runPdfPrint = useCallback(async () => {
+    const made = await makePdf('print')
+    if (!made) return
+    const { id, doc, exported } = made
+    updatePdfFlow(id, () => null)
+    try {
+      const printBridge = await import('@genoffice/mobile-bridge/print')
+      if (exported.kind === 'session-original') {
+        await printBridge.printSessionPdf(client, doc.session.sessionId)
+        return
+      }
+      await printBridge.printPdfBytes(client, {
+        sessionId: doc.session.sessionId,
+        suggestedName: exported.fileName,
+        bytes: exported.bytes,
+      })
+      if (exported.noticeKey) {
+        showToast(translateMobile(langRef.current, exported.noticeKey))
+      }
+    } catch (err) {
+      pdfErrorToast(err, 'homePrintFailed')
+    }
+  }, [client, makePdf, pdfErrorToast, showToast, updatePdfFlow])
 
   const handleUpdatePrefs = useCallback(
     async (patch: MobileAppPrefsPatch) => {
@@ -927,6 +1061,9 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   }
 
   const ActiveWorkspace = openedDoc?.doc.Workspace ?? null
+  // only over the document it was made of
+  const shownPdfFlow =
+    pdfFlow && openedDoc && pdfFlow.seq === openedDoc.seq && screen !== 'home' ? pdfFlow : null
 
   return (
     <MobileLocaleProvider lang={lang}>
@@ -995,9 +1132,9 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
                 onShare: () => void handleShare(),
                 ...(typeof openedDoc.doc.exportPdf === 'function'
                   ? {
-                      onPrint: () => void runPdfAction('print'),
+                      onPrint: () => void runPdfPrint(),
                       ...(activeDoc.session.format !== 'pdf'
-                        ? { onSharePdf: () => void runPdfAction('share') }
+                        ? { onExportPdf: () => void runPdfExport() }
                         : {}),
                       ...(openedDoc.doc.exportPdfScope
                         ? { printScope: openedDoc.doc.exportPdfScope }
@@ -1016,6 +1153,22 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
               theme={prefs.theme}
             />
           </EditorLayer>
+        )}
+
+        {shownPdfFlow?.phase === 'making' && (
+          <PdfExportProgress done={shownPdfFlow.done} total={shownPdfFlow.total} />
+        )}
+        {shownPdfFlow?.phase === 'result' && (
+          <PdfExportResultSheet
+            key={`pdf-export-${shownPdfFlow.id}`}
+            fileName={shownPdfFlow.fileName}
+            sizeBytes={shownPdfFlow.bytes.byteLength}
+            noticeKey={shownPdfFlow.noticeKey}
+            busy={shownPdfFlow.busy}
+            onShare={() => void sendPdf('share')}
+            onSave={() => void sendPdf('save')}
+            onClose={() => setPdfFlow(null)}
+          />
         )}
 
         <UnsavedModal
