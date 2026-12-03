@@ -298,19 +298,23 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     const slide0 = opened.deck.slides[0]!.path
     const origNotes1 = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
 
-    // <a:p/> reads as blank line; <a:br> reading is unchanged per Q3
+    // <a:p/> reads as a blank line; a line break (<a:br>) reads as \n
     expect(getSlideNotes(opened.archive, slide0)).toBe(
-      '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단',
+      '  들여쓰기 첫 줄\n\n줄바꿈 앞\n줄바꿈 뒤\n마지막 문단',
     )
 
     // Append a new paragraph; existing 4 paragraphs stay untouched
     expect(
-      setSlideNotes(opened, 0, '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄'),
+      setSlideNotes(
+        opened,
+        0,
+        '  들여쓰기 첫 줄\n\n줄바꿈 앞\n줄바꿈 뒤\n마지막 문단\n새로 붙인 줄',
+      ),
     ).toBe(true)
 
     const reopened = await openPptx(await savePptx(opened))
     expect(getSlideNotes(reopened.archive, slide0)).toBe(
-      '  들여쓰기 첫 줄\n\n줄바꿈 앞줄바꿈 뒤\n마지막 문단\n새로 붙인 줄',
+      '  들여쓰기 첫 줄\n\n줄바꿈 앞\n줄바꿈 뒤\n마지막 문단\n새로 붙인 줄',
     )
 
     const afterNotes1 = reopened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
@@ -325,6 +329,28 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
     // Appended paragraph inherits ko-KR and East Asian font from preceding paragraph
     expect(afterNotes1).toContain('<a:ea typeface="함초롬바탕"/></a:rPr><a:t>새로 붙인 줄</a:t>')
     expect(afterNotes1).not.toContain('zh-CN')
+  })
+
+  it('keeps a paragraph with line breaks byte-identical when a line is inserted before it', async () => {
+    const opened = await openPptx(noteFx('02-empty-br-notes.pptx'))
+    const slide0 = opened.deck.slides[0]!.path
+    const origNotes1 = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    // just the one paragraph that holds the line break
+    const brParaOrig = /<a:p>(?:(?!<\/a:p>)[\s\S])*?<a:br[\s\S]*?<\/a:p>/.exec(origNotes1)![0]
+
+    expect(
+      setSlideNotes(
+        opened,
+        0,
+        '  들여쓰기 첫 줄\n\n앞에 넣은 줄\n줄바꿈 앞\n줄바꿈 뒤\n마지막 문단',
+      ),
+    ).toBe(true)
+    const after = opened.archive.readText('ppt/notesSlides/notesSlide1.xml')!
+    expect(after).toContain(brParaOrig)
+    expect(after.match(/<a:br\b/g)).toHaveLength(1)
+    expect(getSlideNotes(opened.archive, slide0)).toBe(
+      '  들여쓰기 첫 줄\n\n앞에 넣은 줄\n줄바꿈 앞\n줄바꿈 뒤\n마지막 문단',
+    )
   })
 
   it('leaves notesSlide byte-identical on no-op write and avoids creating parts when setting empty notes on a slide without notes', async () => {
@@ -441,20 +467,31 @@ describe('speaker notes format preservation and attributed paragraphs (Decision 
       ),
     )
 
+    // The line break reads as \n
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('A\nB')
+
     // Append "x" to "[bold A]<a:br>[B]" -> A stays bold, <a:br> survives, B and x stay non-bold
-    expect(setSlideNotes(opened, 0, 'ABx')).toBe(true)
+    expect(setSlideNotes(opened, 0, 'A\nBx')).toBe(true)
     const afterAppend = opened.archive.readText(notesPath)!
     expect(afterAppend).toContain('<a:r><a:rPr lang="ko-KR" b="1"/><a:t>A</a:t></a:r>')
     expect(afterAppend).toContain('<a:br><a:rPr lang="ko-KR"/></a:br>')
     expect(afterAppend).toContain('<a:r><a:rPr lang="ko-KR"/><a:t>B</a:t></a:r>')
     expect(afterAppend).toContain('<a:r><a:rPr lang="ko-KR"/><a:t>x</a:t></a:r>')
     expect(afterAppend.match(/b="1"/g)).toHaveLength(1)
-    expect(getSlideNotes(opened.archive, slidePath)).toBe('ABx')
+    expect(afterAppend.match(/<a:p\b/g)).toHaveLength(1)
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('A\nBx')
 
-    // Complete rewrite when neither side matches still keeps <a:br/>
+    // Editing both lines keeps them in the one paragraph, joined by the line break
+    expect(setSlideNotes(opened, 0, 'A2\nBx')).toBe(true)
+    const afterBoth = opened.archive.readText(notesPath)!
+    expect(afterBoth.match(/<a:p\b/g)).toHaveLength(1)
+    expect(afterBoth).toContain('<a:br><a:rPr lang="ko-KR"/></a:br>')
+    expect(getSlideNotes(opened.archive, slidePath)).toBe('A2\nBx')
+
+    // Removing the line break removes the <a:br>
     expect(setSlideNotes(opened, 0, 'ZZ')).toBe(true)
     const afterRewrite = opened.archive.readText(notesPath)!
-    expect(afterRewrite).toMatch(/<a:br(?:\s[^>]*)?(?:\/>|>[\s\S]*?<\/a:br>)/)
+    expect(afterRewrite).not.toMatch(/<a:br\b/)
     expect(getSlideNotes(opened.archive, slidePath)).toBe('ZZ')
   })
 

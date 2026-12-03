@@ -74,10 +74,8 @@ interface ParsedParagraph {
 }
 
 const PARA_RE = /<a:p(?:\s[^>]*)?\/>|<a:p(?:\s[^>]*)?>([\s\S]*?)<\/a:p>/g
-const TEXT_RE = /<a:t(?:\s[^>]*)?\/>|<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g
 const RUN_RE = /<a:r(?:\s[^>]*)?>([\s\S]*?)<\/a:r>/g
 const RPR_RE = /<a:rPr(?:\s[^>]*)?\/>|<a:rPr(?:\s[^>]*)?>[\s\S]*?<\/a:rPr>/
-const BR_RE = /<a:br(?:\s[^>]*)?\/>|<a:br(?:\s[^>]*)?>[\s\S]*?<\/a:br>/g
 const PARA_CHILD_RE =
   /<a:r(?:\s[^>]*)?>([\s\S]*?)<\/a:r>|<a:br(?:\s[^>]*)?\/>|<a:br(?:\s[^>]*)?>([\s\S]*?)<\/a:br>|<a:fld(?:\s[^>]*)?\/>|<a:fld(?:\s[^>]*)?>([\s\S]*?)<\/a:fld>/g
 const TXBODY_RE = /(<p:txBody(?:\s[^>]*)?>)([\s\S]*?)(<\/p:txBody>)/
@@ -87,11 +85,16 @@ const STYLE_AFTER_RE = /^(\s*(?:<p:style(?:\s[^>]*)?\/>|<p:style(?:\s[^>]*)?>[\s
 const BODYPR_RE = /<a:bodyPr(?:\s[^>]*)?\/>|<a:bodyPr(?:\s[^>]*)?>[\s\S]*?<\/a:bodyPr>/
 const LANG_RE = /\blang=["']([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)["']/
 
+const TEXT_OR_BR_RE =
+  /<a:br(?:\s[^>]*)?\/>|<a:br(?:\s[^>]*)?>[\s\S]*?<\/a:br>|<a:t(?:\s[^>]*)?\/>|<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g
+
+/** Paragraph text in document order; a line break (<a:br>) reads as \n. */
 function extractParagraphText(paraInner: string | undefined): string {
   if (!paraInner) return ''
   let out = ''
-  for (const t of paraInner.matchAll(TEXT_RE)) {
-    if (t[1] !== undefined) out += unescapeXml(t[1])
+  for (const t of paraInner.matchAll(TEXT_OR_BR_RE)) {
+    if (t[0].startsWith('<a:br')) out += '\n'
+    else if (t[1] !== undefined) out += unescapeXml(t[1])
   }
   return out
 }
@@ -134,6 +137,14 @@ export function getSlideNotes(archive: PackageArchive, slidePath: string): strin
 function formatTextTag(text: string): string {
   // DrawingML a:t is xsd:string with no attributes; whitespace is preserved as written.
   return `<a:t>${escapeXmlText(text)}</a:t>`
+}
+
+/** Runs for text that may hold \n: each \n becomes an <a:br> with the same run properties. */
+function textRuns(text: string, rPr: string): string {
+  return text
+    .split('\n')
+    .map((segment) => (segment === '' ? '' : `<a:r>${rPr}${formatTextTag(segment)}</a:r>`))
+    .join(rPr ? `<a:br>${rPr}</a:br>` : '<a:br/>')
 }
 
 function stripHyperlink(rPrXml: string): string {
@@ -285,7 +296,7 @@ function buildNewParagraph(line: string, template: ParaTemplate): string {
   if (line === '') {
     return `<a:p>${template.pPr}${template.endParaRPr}</a:p>`
   }
-  return `<a:p>${template.pPr}<a:r>${template.rPr}${formatTextTag(line)}</a:r>${template.endParaRPr}</a:p>`
+  return `<a:p>${template.pPr}${textRuns(line, template.rPr)}${template.endParaRPr}</a:p>`
 }
 
 interface ParaToken {
@@ -326,7 +337,8 @@ function parseParaTokens(middle: string): ParaToken[] | null {
     } else if (raw.startsWith('<a:br')) {
       const inner = m[2] ?? ''
       const rPr = inner ? (RPR_RE.exec(inner)?.[0] ?? '') : ''
-      tokens.push({ kind: 'br', raw, rPr, text: '', start: offset, end: offset })
+      tokens.push({ kind: 'br', raw, rPr, text: '\n', start: offset, end: offset + 1 })
+      offset += 1
     } else {
       const inner = m[3] ?? ''
       const rPr = inner ? (RPR_RE.exec(inner)?.[0] ?? '') : ''
@@ -369,7 +381,7 @@ function patchTokenSlice(
   if (tokens.length === 0) {
     if (newText.length === 0) return ''
     const cleanRPr = fallbackRPr ? stripHyperlink(fallbackRPr) : ''
-    return `<a:r>${cleanRPr}${formatTextTag(newText)}</a:r>`
+    return textRuns(newText, cleanRPr)
   }
 
   const oldText = tokens.map((t) => t.text).join('')
@@ -403,12 +415,12 @@ function patchTokenSlice(
   if (!hasAnchor) {
     if (midText.length > 0) {
       const cleanRPr = pickStyleRPr(tokens, prefixTok, fallbackRPr)
-      out.push(`<a:r>${cleanRPr}${formatTextTag(midText)}</a:r>`)
+      out.push(textRuns(midText, cleanRPr))
     }
   } else {
     const fldIndices: number[] = []
     for (let i = 0; i < midTokens.length; i += 1) {
-      if (midTokens[i]!.kind === 'fld') fldIndices.push(i)
+      if (midTokens[i]!.kind === 'fld' || midTokens[i]!.kind === 'br') fldIndices.push(i)
     }
 
     let matchedFlds: Array<{ readonly tokIdx: number; readonly pos: number }> | null = null
@@ -450,14 +462,9 @@ function patchTokenSlice(
       }
       out.push(patchTokenSlice(midTokens.slice(prevTok), midText.slice(prevPos), fallbackRPr))
     } else {
-      // Unmatchable span across anchors: rewrite text with a run while keeping every <a:br> intact
+      // Unmatchable span across anchors: rewrite it as runs; its \n become line breaks
       const cleanRPr = pickStyleRPr(tokens, prefixTok, fallbackRPr)
-      if (midText.length > 0) {
-        out.push(`<a:r>${cleanRPr}${formatTextTag(midText)}</a:r>`)
-      }
-      for (const tok of midTokens) {
-        if (tok.kind === 'br') out.push(tok.raw)
-      }
+      if (midText.length > 0) out.push(textRuns(midText, cleanRPr))
     }
   }
 
@@ -469,7 +476,7 @@ function patchParagraph(paraRaw: string, newText: string, template: ParaTemplate
   const parts = splitParagraphParts(paraRaw)
   if (parts.selfClosing) {
     if (newText === '') return paraRaw
-    return `${parts.openTag}<a:r>${template.rPr}${formatTextTag(newText)}</a:r>${template.endParaRPr}</a:p>`
+    return `${parts.openTag}${textRuns(newText, template.rPr)}${template.endParaRPr}</a:p>`
   }
   if (newText === '') {
     return `${parts.openTag}${parts.pPr}${parts.endParaRPr || template.endParaRPr}</a:p>`
@@ -482,8 +489,7 @@ function patchParagraph(paraRaw: string, newText: string, template: ParaTemplate
     return `${parts.openTag}${parts.pPr}${patchedMiddle}${parts.endParaRPr}</a:p>`
   }
 
-  const keptBrs = parts.middle.match(BR_RE)?.join('') ?? ''
-  return `${parts.openTag}${parts.pPr}<a:r>${fallbackRPr}${formatTextTag(newText)}</a:r>${keptBrs}${parts.endParaRPr}</a:p>`
+  return `${parts.openTag}${parts.pPr}${textRuns(newText, fallbackRPr)}${parts.endParaRPr}</a:p>`
 }
 
 /** Longest common subsequence anchors between oldTexts and newLines (within bounded DP budget). */
@@ -557,9 +563,22 @@ function patchNotesTxBody(
     return `${txOpen}${bodyPrPrefix}${txPrefix}<a:p>${firstTemplate.pPr}${firstTemplate.endParaRPr}</a:p>${txSuffix}${txClose}`
   }
 
+  // Lines that spell out a paragraph with line breaks stay one paragraph (one unit)
+  const multiLine = [...new Set(allOldParas.map((p) => p.text).filter((t) => t.includes('\n')))]
+    .map((t) => ({ text: t, lines: t.split('\n').length }))
+    .sort((a, b) => b.lines - a.lines)
+  const units: string[] = []
+  for (let j = 0; j < newLines.length;) {
+    const hit = multiLine.find(
+      (m) => j + m.lines <= newLines.length && newLines.slice(j, j + m.lines).join('\n') === m.text,
+    )
+    units.push(hit ? hit.text : newLines[j]!)
+    j += hit ? hit.lines : 1
+  }
+
   // Drop trailing empty placeholder paragraphs only when they exceed the target line count
   const oldParas = [...allOldParas]
-  while (oldParas.length > newLines.length && oldParas[oldParas.length - 1]!.text === '') {
+  while (oldParas.length > units.length && oldParas[oldParas.length - 1]!.text === '') {
     oldParas.pop()
   }
 
@@ -575,16 +594,16 @@ function patchNotesTxBody(
   let prefix = 0
   while (
     prefix < oldParas.length &&
-    prefix < newLines.length &&
-    oldParas[prefix]!.text === newLines[prefix]
+    prefix < units.length &&
+    oldParas[prefix]!.text === units[prefix]
   ) {
     prefix += 1
   }
   let suffix = 0
   while (
     suffix < oldParas.length - prefix &&
-    suffix < newLines.length - prefix &&
-    oldParas[oldParas.length - 1 - suffix]!.text === newLines[newLines.length - 1 - suffix]
+    suffix < units.length - prefix &&
+    oldParas[oldParas.length - 1 - suffix]!.text === units[units.length - 1 - suffix]
   ) {
     suffix += 1
   }
@@ -593,7 +612,7 @@ function patchNotesTxBody(
   for (let i = 0; i < prefix; i += 1) outParas.push(oldParas[i]!.raw)
 
   const oldMid = oldParas.slice(prefix, oldParas.length - suffix)
-  const newMid = newLines.slice(prefix, newLines.length - suffix)
+  const newMid = units.slice(prefix, units.length - suffix)
   const anchors = computeLcsAnchors(
     oldMid.map((p) => p.text),
     newMid,
@@ -608,6 +627,28 @@ function patchNotesTxBody(
   ) => {
     const oLen = oEnd - oStart
     const nLen = nEnd - nStart
+    // Edited text inside paragraphs with line breaks: when the gap keeps the same number of
+    // lines, give each old paragraph as many lines as it had, so its <a:br> stay in place.
+    const oldLineCounts = oldMid.slice(oStart, oEnd).map((p) => p.text.split('\n').length)
+    const gapLines = newMid.slice(nStart, nEnd).flatMap((u) => u.split('\n'))
+    if (
+      oldLineCounts.some((c) => c > 1) &&
+      oldLineCounts.reduce((a, b) => a + b, 0) === gapLines.length
+    ) {
+      let cursor = 0
+      for (let k = 0; k < oLen; k += 1) {
+        const take = oldLineCounts[k]!
+        outParas.push(
+          patchParagraph(
+            oldMid[oStart + k]!.raw,
+            gapLines.slice(cursor, cursor + take).join('\n'),
+            templateAt(prefix + oStart + k),
+          ),
+        )
+        cursor += take
+      }
+      return
+    }
     for (let k = 0; k < nLen; k += 1) {
       const line = newMid[nStart + k]!
       if (k < oLen) {
