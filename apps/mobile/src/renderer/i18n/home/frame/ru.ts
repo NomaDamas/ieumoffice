@@ -48,7 +48,7 @@ export const ru = {
   homePdfSaveFailed: 'Не удалось сохранить PDF.',
   homePdfExportFailed: 'Не удалось создать PDF.',
   homePrintFailed: 'Не удалось напечатать этот документ.',
-  homePrintProtected: 'Защищённые документы нельзя печатать или отправлять как PDF.',
+  homePrintProtected: 'Защищённые документы нельзя печатать или экспортировать в PDF.',
   homePrintTooLarge: 'PDF слишком велик для печати или отправки на этом устройстве.',
   homePdfMissingGlyphs: 'Некоторые символы отсутствуют во встроенных шрифтах и были заменены.',
   homePageThumbnails: 'Миниатюры страниц',

@@ -48,7 +48,7 @@ export const cs = {
   homePdfSaveFailed: 'PDF se nepodařilo uložit.',
   homePdfExportFailed: 'Nepodařilo se vytvořit PDF.',
   homePrintFailed: 'Tento dokument se nepodařilo vytisknout.',
-  homePrintProtected: 'Chráněné dokumenty nelze tisknout ani sdílet jako PDF.',
+  homePrintProtected: 'Chráněné dokumenty nelze tisknout ani exportovat do PDF.',
   homePrintTooLarge: 'PDF je příliš velké pro tisk nebo sdílení na tomto zařízení.',
   homePdfMissingGlyphs: 'Některé znaky chybí ve vestavěných písmech a byly nahrazeny.',
   homePageThumbnails: 'Náhledy stránek',

@@ -48,7 +48,7 @@ export const ar = {
   homePdfSaveFailed: 'تعذر حفظ ملف PDF.',
   homePdfExportFailed: 'تعذر إنشاء ملف PDF.',
   homePrintFailed: 'تعذرت طباعة هذا المستند.',
-  homePrintProtected: 'لا يمكن طباعة المستندات المحمية أو مشاركتها بصيغة PDF.',
+  homePrintProtected: 'لا يمكن طباعة المستندات المحمية أو تصديرها بصيغة PDF.',
   homePrintTooLarge: 'ملف PDF كبير جداً للطباعة أو المشاركة على هذا الجهاز.',
   homePdfMissingGlyphs: 'بعض الأحرف غير متوفرة في الخطوط المضمنة وتم استبدالها.',
   homePageThumbnails: 'مصغّرات الصفحات',

@@ -48,7 +48,7 @@ export const th = {
   homePdfSaveFailed: 'ไม่สามารถบันทึก PDF ได้',
   homePdfExportFailed: 'ไม่สามารถสร้างไฟล์ PDF ได้',
   homePrintFailed: 'ไม่สามารถพิมพ์เอกสารนี้ได้',
-  homePrintProtected: 'เอกสารที่มีการป้องกันไม่สามารถพิมพ์หรือแชร์เป็น PDF ได้',
+  homePrintProtected: 'เอกสารที่มีการป้องกันไม่สามารถพิมพ์หรือส่งออกเป็น PDF ได้',
   homePrintTooLarge: 'ไฟล์ PDF มีขนาดใหญ่เกินกว่าจะพิมพ์หรือแชร์บนอุปกรณ์นี้',
   homePdfMissingGlyphs: 'อักขระบางตัวไม่มีในฟอนต์ที่ติดตั้งมาจึงถูกแทนที่',
   homePageThumbnails: 'ภาพย่อหน้า',

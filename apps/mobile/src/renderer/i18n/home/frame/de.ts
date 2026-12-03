@@ -49,7 +49,7 @@ export const de = {
   homePdfSaveFailed: 'PDF konnte nicht gespeichert werden.',
   homePdfExportFailed: 'PDF konnte nicht erstellt werden.',
   homePrintFailed: 'Dieses Dokument konnte nicht gedruckt werden.',
-  homePrintProtected: 'Geschützte Dokumente können nicht gedruckt oder als PDF geteilt werden.',
+  homePrintProtected: 'Geschützte Dokumente können nicht gedruckt oder als PDF exportiert werden.',
   homePrintTooLarge: 'Die PDF-Datei ist für Drucken oder Teilen auf diesem Gerät zu groß.',
   homePdfMissingGlyphs: 'Einige Zeichen fehlen in den integrierten Schriften und wurden ersetzt.',
   homePageThumbnails: 'Seitenvorschau',

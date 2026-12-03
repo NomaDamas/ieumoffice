@@ -49,7 +49,7 @@ export const nl = {
   homePdfSaveFailed: 'Kan de PDF niet opslaan.',
   homePdfExportFailed: 'Kan geen PDF maken.',
   homePrintFailed: 'Kan dit document niet afdrukken.',
-  homePrintProtected: 'Beveiligde documenten kunnen niet worden afgedrukt of als PDF gedeeld.',
+  homePrintProtected: 'Beveiligde documenten kunnen niet worden afgedrukt of als PDF geëxporteerd.',
   homePrintTooLarge: 'De PDF is te groot om op dit apparaat af te drukken of te delen.',
   homePdfMissingGlyphs: 'Sommige tekens ontbreken in de ingebouwde lettertypen en zijn vervangen.',
   homePageThumbnails: 'Paginaminiaturen',

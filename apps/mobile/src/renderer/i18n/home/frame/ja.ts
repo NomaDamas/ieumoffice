@@ -48,7 +48,7 @@ export const ja = {
   homePdfSaveFailed: 'PDFを保存できませんでした。',
   homePdfExportFailed: 'PDFを作成できませんでした。',
   homePrintFailed: 'この文書を印刷できませんでした。',
-  homePrintProtected: '保護された文書は印刷やPDF共有ができません。',
+  homePrintProtected: '保護された文書は印刷やPDFへの書き出しができません。',
   homePrintTooLarge: 'PDFが大きすぎるため、この端末では印刷または共有できません。',
   homePdfMissingGlyphs: '一部の文字は内蔵フォントで表示できず、代替記号になりました。',
   homePageThumbnails: 'ページサムネイル',

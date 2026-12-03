@@ -48,7 +48,7 @@ export const ms = {
   homePdfSaveFailed: 'Tidak dapat menyimpan PDF.',
   homePdfExportFailed: 'Tidak dapat mencipta PDF.',
   homePrintFailed: 'Tidak dapat mencetak dokumen ini.',
-  homePrintProtected: 'Dokumen dilindungi tidak boleh dicetak atau dikongsi sebagai PDF.',
+  homePrintProtected: 'Dokumen dilindungi tidak boleh dicetak atau dieksport sebagai PDF.',
   homePrintTooLarge: 'PDF terlalu besar untuk dicetak atau dikongsi pada peranti ini.',
   homePdfMissingGlyphs: 'Sesetengah aksara tiada dalam fon terbina dan telah digantikan.',
   homePageThumbnails: 'Lakaran kenit halaman',

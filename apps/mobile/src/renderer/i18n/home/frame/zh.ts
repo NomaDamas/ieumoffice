@@ -47,7 +47,7 @@ export const zh = {
   homePdfSaveFailed: '无法保存 PDF。',
   homePdfExportFailed: '无法生成 PDF。',
   homePrintFailed: '无法打印此文档。',
-  homePrintProtected: '受保护的文档无法打印或以 PDF 分享。',
+  homePrintProtected: '受保护的文档无法打印或导出为 PDF。',
   homePrintTooLarge: '生成的 PDF 过大，无法在此设备上打印或分享。',
   homePdfMissingGlyphs: '部分字符无法用内置字体显示，已用替代符号表示。',
   homePageThumbnails: '页面缩略图',

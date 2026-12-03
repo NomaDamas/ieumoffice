@@ -48,7 +48,7 @@ export const zhTW = {
   homePdfSaveFailed: '無法儲存 PDF。',
   homePdfExportFailed: '無法建立 PDF。',
   homePrintFailed: '無法列印此文件。',
-  homePrintProtected: '受保護的文件無法列印或以 PDF 分享。',
+  homePrintProtected: '受保護的文件無法列印或匯出為 PDF。',
   homePrintTooLarge: '產生的 PDF 過大，無法在此裝置上列印或分享。',
   homePdfMissingGlyphs: '部分字元無法以內建字型顯示，已改以替代符號表示。',
   homePageThumbnails: '頁面縮圖',

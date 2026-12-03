@@ -49,7 +49,7 @@ export const it = {
   homePdfSaveFailed: 'Impossibile salvare il PDF.',
   homePdfExportFailed: 'Impossibile creare il PDF.',
   homePrintFailed: 'Impossibile stampare questo documento.',
-  homePrintProtected: 'I documenti protetti non possono essere stampati o condivisi come PDF.',
+  homePrintProtected: 'I documenti protetti non possono essere stampati o esportati in PDF.',
   homePrintTooLarge:
     'Il PDF è troppo grande per essere stampato o condiviso su questo dispositivo.',
   homePdfMissingGlyphs: 'Alcuni caratteri non sono nei font inclusi e sono stati sostituiti.',

@@ -48,7 +48,7 @@ export const he = {
   homePdfSaveFailed: 'לא ניתן לשמור את קובץ ה-PDF.',
   homePdfExportFailed: 'לא ניתן ליצור קובץ PDF.',
   homePrintFailed: 'לא ניתן להדפיס מסמך זה.',
-  homePrintProtected: 'לא ניתן להדפיס או לשתף כ-PDF מסמכים מוגנים.',
+  homePrintProtected: 'לא ניתן להדפיס או לייצא ל-PDF מסמכים מוגנים.',
   homePrintTooLarge: 'קובץ ה-PDF גדול מדי להדפסה או שיתוף במכשיר זה.',
   homePdfMissingGlyphs: 'חלק מהתווים אינם בגופנים המובנים והוחלפו.',
   homePageThumbnails: 'תמונות ממוזערות של עמודים',

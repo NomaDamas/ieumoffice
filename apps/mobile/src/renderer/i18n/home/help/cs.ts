@@ -39,7 +39,7 @@ export const cs = {
 
   homeHelpShareTitle: 'Sdílení a přijímání',
   homeHelpShareBody1:
-    'Při prohlížení dokumentu klepněte na [Sdílet] a pošlete originál tak, jak je. Chcete-li ho sdílet nebo uložit jako PDF, klepněte na [Více] > [Exportovat do PDF].',
+    'Při prohlížení dokumentu klepněte na [Sdílet] a pošlete originál tak, jak je. Chcete-li ho sdílet nebo uložit jako PDF, klepněte na [Více] > [Exportovat jako PDF].',
   homeHelpShareBody2:
     'V seznamu na domovské obrazovce zvolte [⋯] > Sdílet a pošlete původní soubor. Dlouhým stisknutím vyberete více souborů a pošlete je najednou.',
   homeHelpShareBody3:

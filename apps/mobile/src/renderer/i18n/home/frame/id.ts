@@ -48,7 +48,7 @@ export const id = {
   homePdfSaveFailed: 'Tidak dapat menyimpan PDF.',
   homePdfExportFailed: 'Tidak dapat membuat PDF.',
   homePrintFailed: 'Tidak dapat mencetak dokumen ini.',
-  homePrintProtected: 'Dokumen terlindungi tidak dapat dicetak atau dibagikan sebagai PDF.',
+  homePrintProtected: 'Dokumen terlindungi tidak dapat dicetak atau diekspor sebagai PDF.',
   homePrintTooLarge: 'PDF terlalu besar untuk dicetak atau dibagikan di perangkat ini.',
   homePdfMissingGlyphs: 'Beberapa karakter tidak ada di font bawaan dan diganti.',
   homePageThumbnails: 'Pratinjau halaman',

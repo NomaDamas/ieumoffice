@@ -40,7 +40,7 @@ export const pl = {
 
   homeHelpShareTitle: 'Udostępnianie i odbieranie',
   homeHelpShareBody1:
-    'Podczas przeglądania dokumentu stuknij [Udostępnij], aby wysłać oryginał bez zmian. Aby udostępnić go lub zapisać jako PDF, stuknij [Więcej] > [Eksportuj do PDF].',
+    'Podczas przeglądania dokumentu stuknij [Udostępnij], aby wysłać oryginał bez zmian. Aby udostępnić go lub zapisać jako PDF, stuknij [Więcej] > [Eksportuj jako PDF].',
   homeHelpShareBody2:
     'Na liście na ekranie głównym wybierz [⋯] > Udostępnij, aby wysłać oryginalny plik. Przytrzymaj, aby zaznaczyć kilka plików i wysłać je razem.',
   homeHelpShareBody3:

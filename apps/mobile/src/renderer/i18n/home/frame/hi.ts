@@ -49,7 +49,7 @@ export const hi = {
   homePdfSaveFailed: 'PDF सहेजा नहीं जा सका।',
   homePdfExportFailed: 'PDF नहीं बनाया जा सका।',
   homePrintFailed: 'यह दस्तावेज़ प्रिंट नहीं किया जा सका।',
-  homePrintProtected: 'सुरक्षित दस्तावेज़ प्रिंट या PDF के रूप में साझा नहीं किए जा सकते।',
+  homePrintProtected: 'सुरक्षित दस्तावेज़ प्रिंट या PDF के रूप में एक्सपोर्ट नहीं किए जा सकते।',
   homePrintTooLarge: 'यह PDF इस डिवाइस पर प्रिंट या साझा करने के लिए बहुत बड़ी है।',
   homePdfMissingGlyphs: 'कुछ अक्षर अंतर्निहित फ़ॉन्ट में नहीं हैं और उन्हें बदल दिया गया है।',
   homePageThumbnails: 'पृष्ठ थंबनेल',

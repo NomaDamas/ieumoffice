@@ -48,7 +48,7 @@ export const ko = {
   homePdfSaveFailed: 'PDF를 저장하지 못했어요.',
   homePdfExportFailed: 'PDF를 만들지 못했어요.',
   homePrintFailed: '문서를 인쇄하지 못했어요.',
-  homePrintProtected: '보호된 문서는 인쇄하거나 PDF로 공유할 수 없어요.',
+  homePrintProtected: '보호된 문서는 인쇄하거나 PDF로 내보낼 수 없어요.',
   homePrintTooLarge: 'PDF가 너무 커서 이 기기에서 인쇄하거나 공유할 수 없어요.',
   homePdfMissingGlyphs: '일부 글자는 내장 글꼴로 그릴 수 없어 대체 기호로 표시됐어요.',
   homePageThumbnails: '쪽 미리보기',

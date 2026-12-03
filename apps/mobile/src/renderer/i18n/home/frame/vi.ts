@@ -48,7 +48,7 @@ export const vi = {
   homePdfSaveFailed: 'Không thể lưu tệp PDF.',
   homePdfExportFailed: 'Không thể tạo tệp PDF.',
   homePrintFailed: 'Không thể in tài liệu này.',
-  homePrintProtected: 'Không thể in hoặc chia sẻ dạng PDF đối với tài liệu được bảo vệ.',
+  homePrintProtected: 'Không thể in hoặc xuất ra PDF đối với tài liệu được bảo vệ.',
   homePrintTooLarge: 'Tệp PDF quá lớn để in hoặc chia sẻ trên thiết bị này.',
   homePdfMissingGlyphs: 'Một số ký tự không có trong phông chữ tích hợp và đã được thay thế.',
   homePageThumbnails: 'Hình thu nhỏ trang',

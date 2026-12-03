@@ -48,7 +48,7 @@ export const es = {
   homePdfSaveFailed: 'No se pudo guardar el PDF.',
   homePdfExportFailed: 'No se pudo crear el PDF.',
   homePrintFailed: 'No se pudo imprimir este documento.',
-  homePrintProtected: 'Los documentos protegidos no se pueden imprimir ni compartir como PDF.',
+  homePrintProtected: 'Los documentos protegidos no se pueden imprimir ni exportar como PDF.',
   homePrintTooLarge: 'El PDF es demasiado grande para imprimir o compartir en este dispositivo.',
   homePdfMissingGlyphs: 'Algunos caracteres no están en las fuentes integradas y se sustituyeron.',
   homePageThumbnails: 'Miniaturas de página',

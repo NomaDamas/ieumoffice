@@ -48,7 +48,7 @@ export const tr = {
   homePdfSaveFailed: 'PDF kaydedilemedi.',
   homePdfExportFailed: 'PDF oluşturulamadı.',
   homePrintFailed: 'Bu belge yazdırılamadı.',
-  homePrintProtected: 'Korumalı belgeler yazdırılamaz veya PDF olarak paylaşılamaz.',
+  homePrintProtected: 'Korumalı belgeler yazdırılamaz veya PDF olarak dışa aktarılamaz.',
   homePrintTooLarge: 'PDF bu cihazda yazdırmak veya paylaşmak için çok büyük.',
   homePdfMissingGlyphs: 'Bazı karakterler yerleşik yazı tiplerinde yok ve değiştirildi.',
   homePageThumbnails: 'Sayfa küçük resimleri',

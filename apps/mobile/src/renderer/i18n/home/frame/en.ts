@@ -48,7 +48,7 @@ export const en = {
   homePdfSaveFailed: 'Could not save the PDF.',
   homePdfExportFailed: 'Could not create the PDF.',
   homePrintFailed: 'Could not print this document.',
-  homePrintProtected: 'Protected documents cannot be printed or shared as PDF.',
+  homePrintProtected: 'Protected documents cannot be printed or exported as PDF.',
   homePrintTooLarge: 'The PDF is too large to print or share on this device.',
   homePdfMissingGlyphs: 'Some characters are not in the bundled fonts and were replaced.',
   homePageThumbnails: 'Page thumbnails',

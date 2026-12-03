@@ -48,7 +48,7 @@ export const pl = {
   homePdfSaveFailed: 'Nie udało się zapisać pliku PDF.',
   homePdfExportFailed: 'Nie udało się utworzyć pliku PDF.',
   homePrintFailed: 'Nie udało się wydrukować tego dokumentu.',
-  homePrintProtected: 'Chronionych dokumentów nie można drukować ani udostępniać jako PDF.',
+  homePrintProtected: 'Chronionych dokumentów nie można drukować ani eksportować do PDF.',
   homePrintTooLarge: 'Plik PDF jest zbyt duży do drukowania lub udostępniania na tym urządzeniu.',
   homePdfMissingGlyphs:
     'Niektóre znaki nie występują we wbudowanych czcionkach i zostały zastąpione.',

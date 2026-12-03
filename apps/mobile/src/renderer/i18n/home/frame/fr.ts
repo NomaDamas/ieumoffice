@@ -48,7 +48,7 @@ export const fr = {
   homePdfSaveFailed: "Impossible d'enregistrer le PDF.",
   homePdfExportFailed: 'Impossible de créer le PDF.',
   homePrintFailed: "Impossible d'imprimer ce document.",
-  homePrintProtected: 'Les documents protégés ne peuvent pas être imprimés ni partagés en PDF.',
+  homePrintProtected: 'Les documents protégés ne peuvent pas être imprimés ni exportés en PDF.',
   homePrintTooLarge: 'Le PDF est trop volumineux pour être imprimé ou partagé sur cet appareil.',
   homePdfMissingGlyphs:
     'Certains caractères ne figurent pas dans les polices intégrées et ont été remplacés.',
