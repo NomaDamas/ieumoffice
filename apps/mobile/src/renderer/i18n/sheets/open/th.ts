@@ -16,4 +16,5 @@ export const th = {
   sheetsNoticeExternalLinks: 'เซลล์ที่อ้างอิงไฟล์อื่นจะแสดงค่าที่บันทึกไว้ล่าสุด',
   sheetsNoticeMacrosAndLinks:
     'แมโครจะคงไว้แต่จะไม่ทำงาน เซลล์ที่อ้างอิงไฟล์อื่นจะแสดงค่าที่บันทึกไว้ล่าสุด',
+  sheetsNoticeHiddenVisuals: 'แผนภูมิและรูปร่างจะไม่แสดงบนโทรศัพท์ แต่ยังคงอยู่ในไฟล์เมื่อบันทึก',
 } as const satisfies Record<keyof typeof zh, string>

@@ -4,6 +4,7 @@ import { IEditorBridgeService } from '@univerjs/sheets-ui'
 import { EditBarButton } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import { createCompositionTracker, type CompositionTracker } from './composition'
+import { emphasizeFormulaBar } from './formulaBarEmphasis'
 import {
   FORMULA_KEYS,
   cellEditorInput,
@@ -59,6 +60,12 @@ export function FormulaKeyboardBar({
     () => (givenComposition ? undefined : () => composition.dispose()),
     [composition, givenComposition],
   )
+
+  // Mounted only while a cell is edited: the formula bar up top grows meanwhile (spec B4).
+  useEffect(() => {
+    const emphasis = emphasizeFormulaBar(grid)
+    return () => emphasis.dispose()
+  }, [grid])
 
   useEffect(() => {
     const startNumeric = editedCellIsNumber(grid)

@@ -47,4 +47,9 @@ export const id = {
   sheetsCellMenuInsertDelete: 'Sisipkan & Hapus',
   sheetsCellMenuFormat: 'Format sel',
   sheetsCellMenuFilterNoMatch: 'Tidak dapat memfilter berdasarkan sel yang dipilih.',
+  sheetsFillDown: 'Isi seri ke bawah',
+  sheetsFillRight: 'Isi seri ke kanan',
+  sheetsFillMultipleRanges: 'Pilih satu rentang saja untuk mengisi',
+  sheetsFillNoValues: 'Tidak ada nilai untuk diisi',
+  sheetsFillNoEmptyCells: 'Tidak ada sel kosong untuk diisi',
 } as const satisfies Record<keyof typeof zh, string>

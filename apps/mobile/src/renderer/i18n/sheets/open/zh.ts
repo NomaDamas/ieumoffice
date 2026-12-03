@@ -14,4 +14,5 @@ export const zh = {
   sheetsNoticeMacros: '宏会保留，但不会运行。',
   sheetsNoticeExternalLinks: '引用其他文件的单元格显示上次保存的值。',
   sheetsNoticeMacrosAndLinks: '宏会保留，但不会运行。引用其他文件的单元格显示上次保存的值。',
+  sheetsNoticeHiddenVisuals: '手机上不显示图表和形状。保存后它们仍会保留。',
 } as const

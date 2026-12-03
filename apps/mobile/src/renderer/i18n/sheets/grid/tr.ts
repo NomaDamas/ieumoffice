@@ -47,4 +47,9 @@ export const tr = {
   sheetsCellMenuInsertDelete: 'Ekle ve Sil',
   sheetsCellMenuFormat: 'Hücre biçimi',
   sheetsCellMenuFilterNoMatch: 'Seçili hücreye göre filtreleme yapılamıyor.',
+  sheetsFillDown: 'Seriyi aşağı doldur',
+  sheetsFillRight: 'Seriyi sağa doldur',
+  sheetsFillMultipleRanges: 'Doldurmak için tek bir aralık seçin',
+  sheetsFillNoValues: 'Doldurulacak değer yok',
+  sheetsFillNoEmptyCells: 'Doldurulacak boş hücre yok',
 } as const satisfies Record<keyof typeof zh, string>

@@ -16,4 +16,6 @@ export const ja = {
   sheetsNoticeExternalLinks: '他のファイルを参照するセルは、最後に保存された値で表示されます。',
   sheetsNoticeMacrosAndLinks:
     'マクロはそのまま残しますが、実行しません。他のファイルを参照するセルは、最後に保存された値で表示されます。',
+  sheetsNoticeHiddenVisuals:
+    'スマートフォンではグラフと図形は表示されません。保存してもそのまま残ります。',
 } as const satisfies Record<keyof typeof zh, string>

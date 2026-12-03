@@ -17,4 +17,6 @@ export const es = {
     'Las celdas que apuntan a otros archivos muestran su último valor guardado.',
   sheetsNoticeMacrosAndLinks:
     'Las macros se conservan, pero no se ejecutan. Las celdas que apuntan a otros archivos muestran su último valor guardado.',
+  sheetsNoticeHiddenVisuals:
+    'Los gráficos y las formas no se muestran en el teléfono. Se conservan en el archivo al guardar.',
 } as const satisfies Record<keyof typeof zh, string>

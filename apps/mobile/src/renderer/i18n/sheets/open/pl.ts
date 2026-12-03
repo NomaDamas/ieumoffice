@@ -17,4 +17,6 @@ export const pl = {
     'Komórki odwołujące się do innych plików pokazują ostatnio zapisane wartości.',
   sheetsNoticeMacrosAndLinks:
     'Makra zostają zachowane, ale nie są uruchamiane. Komórki odwołujące się do innych plików pokazują ostatnio zapisane wartości.',
+  sheetsNoticeHiddenVisuals:
+    'Wykresy i kształty nie są wyświetlane na telefonie. Pozostają w pliku po zapisaniu.',
 } as const satisfies Record<keyof typeof zh, string>

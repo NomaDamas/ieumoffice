@@ -47,4 +47,9 @@ export const pt = {
   sheetsCellMenuInsertDelete: 'Inserir e excluir',
   sheetsCellMenuFormat: 'Formatar células',
   sheetsCellMenuFilterNoMatch: 'Não é possível filtrar pela célula selecionada.',
+  sheetsFillDown: 'Preencher série para baixo',
+  sheetsFillRight: 'Preencher série para a direita',
+  sheetsFillMultipleRanges: 'Selecione um único intervalo para preencher',
+  sheetsFillNoValues: 'Não há valores para preencher',
+  sheetsFillNoEmptyCells: 'Não há células vazias para preencher',
 } as const satisfies Record<keyof typeof zh, string>

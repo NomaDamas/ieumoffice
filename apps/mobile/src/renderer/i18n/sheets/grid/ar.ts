@@ -47,4 +47,9 @@ export const ar = {
   sheetsCellMenuInsertDelete: 'إدراج وحذف',
   sheetsCellMenuFormat: 'تنسيق الخلايا',
   sheetsCellMenuFilterNoMatch: 'تعذرت التصفية حسب الخلية المحددة.',
+  sheetsFillDown: 'تعبئة السلسلة لأسفل',
+  sheetsFillRight: 'تعبئة السلسلة لليمين',
+  sheetsFillMultipleRanges: 'حدد نطاقًا واحدًا فقط للتعبئة',
+  sheetsFillNoValues: 'لا توجد قيم للتعبئة',
+  sheetsFillNoEmptyCells: 'لا توجد خلايا فارغة للتعبئة',
 } as const satisfies Record<keyof typeof zh, string>

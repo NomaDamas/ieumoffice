@@ -4,9 +4,10 @@
  * - Edit mode: 3 quick tiles (Cut, Copy, Paste) + action rows + sub-screens
  *   for Paste Special, Clear, Insert & Delete (rows, columns & 4-direction
  *   cell shifts, Q4), and Filter, plus shortcuts to Cell format and
- *   Conditional formatting.
+ *   Conditional formatting, and continuous fill down / right (spec B5): an
+ *   entry that cannot run looks dimmed but stays pressable and says why.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { Sheet } from '../../../components/Sheet'
@@ -24,16 +25,40 @@ import {
   IconShiftCells,
   IconSortFilter,
 } from '../../../components/icons/sheets'
-import { ActionList, ActionTiles, Button, ListRow, iconPx } from '../../../ds'
+import { ActionList, ActionTiles, Button, Icon, ListRow, iconPx } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import { tFor, type StringKey } from '../../../../../../sheets/src/renderer/i18n/locale'
 import { HeaderActionIcon } from './HeaderMenuIcons'
 import type { MobileGrid } from './mobileGrid'
 import type { FullLoadPrompt } from '../toolbar/runRibbon'
 import type { ToolbarPanel } from '../toolbar/panels'
-import { runCellMenuAction, selectionA1Label, type CellMenuAction } from './cellMenu'
+import {
+  continuousFillVerdict,
+  runCellMenuAction,
+  selectionA1Label,
+  type CellMenuAction,
+  type ContinuousFillDirection,
+} from './cellMenu'
 
 type SubPage = 'main' | 'pasteSpecial' | 'clear' | 'insertDelete' | 'filter'
+
+/** Same look as a disabled button, while the row stays pressable to explain why. */
+const DIMMED_STYLE = { opacity: 0.45 } as const
+
+/** A filled cell with an arrow continuing past it; right is the same picture mirrored on the diagonal. */
+function FillSeriesIcon({ direction }: { readonly direction: ContinuousFillDirection }) {
+  const shape = (
+    <>
+      <rect x="6" y="3" width="12" height="7" rx="1.5" />
+      <path d="M12 13v8M8.5 17.5 12 21l3.5-3.5" />
+    </>
+  )
+  return (
+    <Icon size="m">
+      {direction === 'down' ? shape : <g transform="matrix(0 1 1 0 0 0)">{shape}</g>}
+    </Icon>
+  )
+}
 
 export interface CellMenuSheetProps {
   readonly open: boolean
@@ -58,12 +83,34 @@ export function CellMenuSheet({
 }: CellMenuSheetProps) {
   const [page, setPage] = useState<SubPage>('main')
   const [label, setLabel] = useState('')
+  const [fillRefused, setFillRefused] = useState({ down: false, right: false })
 
   useEffect(() => {
     if (!open) return
     setPage('main')
-    setLabel(selectionA1Label(grid.runtime))
-  }, [open, grid])
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const read = () => {
+      setLabel(selectionA1Label(grid.runtime))
+      if (mode === 'view') return
+      // An unloaded selection is not dimmed: pressing it offers the full load first.
+      const refused = (direction: ContinuousFillDirection) => {
+        const verdict = continuousFillVerdict(grid, direction)
+        return verdict !== 'needsLoad' && verdict.kind === 'refused'
+      }
+      setFillRefused({ down: refused('down'), right: refused('right') })
+    }
+    read()
+    // The long press that opened the menu may still move the selection (Univer selects the
+    // pressed cell, the gesture layer puts the range back): follow it while the menu is open.
+    // (The event comes with the sheets UI facade; a grid without it has no long press either.)
+    const api = grid.runtime.univerAPI
+    const event = api.Event.SelectionChanged
+    const changed = event ? api.addEvent(event, read) : null
+    return () => changed?.dispose()
+  }, [open, grid, mode])
 
   if (!open) return null
 
@@ -117,6 +164,31 @@ export function CellMenuSheet({
           ]}
         />
       </Sheet>
+    )
+  }
+
+  const fillRow = (direction: ContinuousFillDirection): ReactNode => {
+    const action = direction === 'down' ? 'fillDown' : 'fillRight'
+    const dimmed = fillRefused[direction]
+    return (
+      // ListRow's markup: ListRow cannot look disabled while staying pressable.
+      <button
+        type="button"
+        className="mobile-list-row ds-list-row ds-list-row-one"
+        style={dimmed ? DIMMED_STYLE : undefined}
+        aria-disabled={dimmed || undefined}
+        onClick={() => execute(action)}
+        data-testid={`sheets-cell-${action}`}
+      >
+        <span className="ds-list-row-leading">
+          <FillSeriesIcon direction={direction} />
+        </span>
+        <span className="ds-row-text">
+          <span className="ds-list-row-title">
+            {t(direction === 'down' ? 'sheetsFillDown' : 'sheetsFillRight')}
+          </span>
+        </span>
+      </button>
     )
   }
 
@@ -194,6 +266,8 @@ export function CellMenuSheet({
               onPress={() => setPage('insertDelete')}
               testId="sheets-cell-sub-insertDelete"
             />
+            {fillRow('down')}
+            {fillRow('right')}
             <hr className="m-sheets-cell-divider" />
             <ListRow
               title={t('sheetsCellMenuFormat')}

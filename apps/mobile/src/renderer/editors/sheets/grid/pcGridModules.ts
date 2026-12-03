@@ -9,7 +9,8 @@
  * settings TypeScript reports TS2783 there, and a plain import would bring the
  * file into the phone's type check. `import.meta.glob` bundles the same module
  * (Vite resolves it at build time) without the type checker following it, so
- * the desktop code stays untouched. The signatures below repeat the desktop
+ * the desktop code stays untouched (`WorkbookVisuals.tsx` itself, the picture
+ * layer grid/sheetPictures.ts calls, comes the same way). The signatures below repeat the desktop
  * exports the phone calls; `tests/sheets-pc-grid-modules.test.ts` checks that
  * each one exists.
  */
@@ -53,6 +54,7 @@ export interface PcUniverSync {
   installInjectorResolutionGuard(runtime: UniverRuntime): void
   installFindRevealFix(runtime: UniverRuntime): () => void
   installWrapMeasureLifecycle(runtime: UniverRuntime): Disposable
+  resolveRenderedSheetId(runtime: UniverRuntime): string | undefined
 }
 
 export interface PcLoadBudget {
@@ -90,6 +92,21 @@ export interface PcFunctionRegistryProbe {
 
 export interface PcFormulaNewlineDisplay {
   installFormulaNewlineDisplay(runtime: UniverRuntime): Disposable
+}
+
+/** The read-only half of the desktop's picture layer (no editing callbacks are passed). */
+export interface PcWorkbookVisuals {
+  installWorkbookVisuals(
+    runtime: UniverRuntime,
+    file: Pick<WorkbookFile, 'sessionId' | 'visuals'>,
+    sheetId: string,
+  ): Disposable[]
+  installCellImages(
+    runtime: UniverRuntime,
+    sessionId: string,
+    images: WorkbookFile['sheets'][number]['cellImages'],
+    sheetId: string,
+  ): Disposable[]
 }
 
 function single<T>(modules: Record<string, T>, name: string): T {
@@ -147,4 +164,11 @@ export const pcFormulaNewlineDisplay = single(
     { eager: true },
   ),
   'formula-newline-display.ts',
+)
+
+export const pcWorkbookVisuals = single(
+  import.meta.glob<PcWorkbookVisuals>('../../../../../../sheets/src/renderer/WorkbookVisuals.tsx', {
+    eager: true,
+  }),
+  'WorkbookVisuals.tsx',
 )

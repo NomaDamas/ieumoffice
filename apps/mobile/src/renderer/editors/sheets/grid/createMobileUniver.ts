@@ -7,10 +7,18 @@
  *
  * Features without a mobile UI plugin (sort, notes) register only their core
  * plugin, so their commands run while their screens are ours.
+ *
+ * The drawing plugins have no mobile UI either; they are registered for
+ * `addFloatDomToRange` alone (the cell-anchored floating boxes the desktop's
+ * picture layer draws into, grid/sheetPictures.ts). Nothing here inserts or
+ * edits a drawing: the phone shows the file's pictures read-only.
  */
 import { LocaleType, mergeLocales } from '@univerjs/core'
 import { UniverDocsPlugin } from '@univerjs/docs'
+import { UniverDocsDrawingPlugin } from '@univerjs/docs-drawing'
 import { UniverDocsUIPlugin } from '@univerjs/docs-ui'
+import { UniverDrawingPlugin } from '@univerjs/drawing'
+import { UniverDrawingUIPlugin } from '@univerjs/drawing-ui'
 import { UniverFormulaEnginePlugin } from '@univerjs/engine-formula'
 import { UniverRenderEnginePlugin } from '@univerjs/engine-render'
 import { UniverNetworkPlugin } from '@univerjs/network'
@@ -20,6 +28,8 @@ import { UniverSheetsConditionalFormattingMobileUIPlugin } from '@univerjs/sheet
 import { UniverDataValidationPlugin } from '@univerjs/data-validation'
 import { UniverSheetsDataValidationPlugin } from '@univerjs/sheets-data-validation'
 import { UniverSheetsDataValidationMobileUIPlugin } from '@univerjs/sheets-data-validation-ui'
+import { UniverSheetsDrawingPlugin } from '@univerjs/sheets-drawing'
+import { UniverSheetsDrawingUIPlugin } from '@univerjs/sheets-drawing-ui'
 import { UniverSheetsFilterPlugin } from '@univerjs/sheets-filter'
 import { UniverSheetsFilterUIPlugin } from '@univerjs/sheets-filter-ui'
 import { UniverSheetsFormulaPlugin } from '@univerjs/sheets-formula'
@@ -37,6 +47,8 @@ import UniverPresetSheetsDataValidationEnUS from '@univerjs/preset-sheets-data-v
 import UniverPresetSheetsFilterEnUS from '@univerjs/preset-sheets-filter/locales/en-US'
 import UniverPresetSheetsNoteEnUS from '@univerjs/preset-sheets-note/locales/en-US'
 import UniverPresetSheetsSortEnUS from '@univerjs/preset-sheets-sort/locales/en-US'
+import UniverDrawingUIEnUS from '@univerjs/drawing-ui/locale/en-US'
+import UniverSheetsDrawingUIEnUS from '@univerjs/sheets-drawing-ui/locale/en-US'
 import '@univerjs/network/facade'
 import '@univerjs/sheets/facade'
 import '@univerjs/ui/facade'
@@ -51,10 +63,15 @@ import '@univerjs/sheets-conditional-formatting/facade'
 import '@univerjs/sheets-data-validation/facade'
 import '@univerjs/sheets-note/facade'
 import '@univerjs/sheets-sort/facade'
+// FWorksheet.addFloatDomToRange
+import '@univerjs/sheets-drawing-ui/facade'
 import '@univerjs/preset-sheets-core/lib/index.css'
 import '@univerjs/preset-sheets-conditional-formatting/lib/index.css'
 import '@univerjs/preset-sheets-data-validation/lib/index.css'
 import '@univerjs/preset-sheets-filter/lib/index.css'
+// What @univerjs/preset-sheets-drawing loads (its index.css is these two).
+import '@univerjs/drawing-ui/lib/index.css'
+import '@univerjs/sheets-drawing-ui/lib/index.css'
 import { createUniver } from '../../../../../../sheets/src/renderer/create-univer'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
 
@@ -81,6 +98,11 @@ export const MOBILE_UNIVER_PLUGINS = [
   'UniverSheetsDataValidationMobileUIPlugin',
   'UniverSheetsNotePlugin',
   'UniverSheetsSortPlugin',
+  'UniverDrawingPlugin',
+  'UniverDocsDrawingPlugin',
+  'UniverDrawingUIPlugin (desktop: needed by the sheets drawing UI)',
+  'UniverSheetsDrawingPlugin',
+  'UniverSheetsDrawingUIPlugin (desktop: the floating boxes the pictures show in)',
 ] as const
 
 export interface MobileUniverOptions {
@@ -102,6 +124,8 @@ export function createMobileUniver(options: MobileUniverOptions): UniverRuntime 
         UniverPresetSheetsDataValidationEnUS,
         UniverPresetSheetsNoteEnUS,
         UniverPresetSheetsSortEnUS,
+        UniverDrawingUIEnUS,
+        UniverSheetsDrawingUIEnUS,
       ),
     },
     presets: [],
@@ -151,6 +175,12 @@ export function createMobileUniver(options: MobileUniverOptions): UniverRuntime 
       UniverSheetsDataValidationMobileUIPlugin,
       UniverSheetsNotePlugin,
       UniverSheetsSortPlugin,
+      // In the order of the desktop's @univerjs/preset-sheets-drawing.
+      UniverDrawingPlugin,
+      UniverDocsDrawingPlugin,
+      UniverDrawingUIPlugin,
+      UniverSheetsDrawingPlugin,
+      UniverSheetsDrawingUIPlugin,
     ] as never,
   })
   return runtime

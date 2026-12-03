@@ -19,6 +19,7 @@ interface FakeCell {
 function fakeGrid(cell: FakeCell, editorText = '') {
   const endEditingAsync = vi.fn(async () => true)
   const grid = {
+    element: document.createElement('div'),
     runtime: {
       univer: {
         __getInjector: () => ({

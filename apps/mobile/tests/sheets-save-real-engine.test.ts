@@ -42,6 +42,7 @@ import { valueEdit, emptySaveRequest } from './helpers/sheetsSaveRequest'
 import { bootGrid, type GridKind } from './helpers/sheetsGridBoot'
 import { boot, saveRequest } from './helpers/sheetsToolbarBoot'
 import { TYPED } from './helpers/sheetsTypedValues'
+import { PICTURE_PARTS, buildPictureFixture } from './helpers/sheetsPictureFixture'
 
 const exe = process.env.IEUM_XLSX_SIDECAR_EXE
 const available = exe !== undefined && existsSync(exe)
@@ -578,6 +579,80 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
       Reflect.deleteProperty(window, 'desktopApi')
       grid.dispose()
     }
+  }, 180_000)
+
+  it('keeps the pictures: showing them adds nothing to a save, and an edit leaves their parts as they were', async () => {
+    const { installSheetPictures } =
+      await import('../src/renderer/editors/sheets/grid/sheetPictures')
+    const { CanvasFloatDomService } = await import('@univerjs/ui')
+    const original = await buildPictureFixture()
+    originals.set('doc-1', original)
+    const sessions = new MobileWorkbookSessions()
+    installMobileDesktopApi(createMobileDesktopApi(client, sessions))
+    const file = await openMobileWorkbook(client, sessions, {
+      session: document('xlsx'),
+      locale: 'en',
+    })
+    const pictureIds = (opened: typeof file) => ({
+      floating: opened.visuals.map(({ kind, sheetId, anchor }) => ({ kind, sheetId, anchor })),
+      inCell: opened.sheets.map((sheet) =>
+        sheet.cellImages.map(({ row, column }) => [row, column]),
+      ),
+    })
+    expect(pictureIds(file).floating.map((visual) => visual.kind)).toEqual(['image'])
+    expect(pictureIds(file).inCell).toEqual([[[7, 1]]])
+    const grid = await bootGrid('phone', file, { stream: true })
+    const pictures = installSheetPictures(grid.runtime, grid.lazyWorkbookRef)
+    try {
+      pictures.queue()
+      await vi.waitFor(
+        () => expect(grid.injector.get(CanvasFloatDomService).domLayers).toHaveLength(2),
+        { timeout: 10_000 },
+      )
+      // the bytes come from the engine the phone links
+      const media = await window.desktopApi.readWorkbookMedia({
+        sessionId: file.sessionId,
+        visualId: file.visuals[0]!.id,
+      })
+      expect(media.mediaType).toBe('image/png')
+      // nothing to save: the unchanged save is the original, byte for byte
+      const outcome = await saveMobileWorkbook(
+        { client, sessions, locale: 'en' },
+        await saveRequest(grid.runtime, grid.lazyWorkbookRef),
+      )
+      expect(outcome.unchanged).toBe(true)
+      expect(sha(originals.get('doc-1')!)).toBe(sha(original))
+      await callSheetsEngine(client, 'close', { sessionId: outcome.file.sessionId })
+    } finally {
+      pictures.dispose()
+      Reflect.deleteProperty(window, 'desktopApi')
+      grid.dispose()
+    }
+
+    // an edit: the cells' part changes, the pictures' parts do not, and they open again the same
+    const edited = await openMobileWorkbook(client, sessions, {
+      session: document('xlsx'),
+      locale: 'en',
+    })
+    const saved = await saveMobileWorkbook(
+      { client, sessions, locale: 'en' },
+      valueEdit(edited.sessionId, edited.sheets[0]!.id, 0, 0, 'Edited'),
+    )
+    for (const part of PICTURE_PARTS) expect(saved.touchedEntries).not.toContain(part)
+    const before = `${root}/pictures-before.xlsx`
+    const after = `${root}/pictures-after.xlsx`
+    writeFileSync(before, original)
+    writeFileSync(after, originals.get('doc-1')!)
+    const was = new Map((await manifest(before)).entries.map((entry) => [entry.name, entry]))
+    const now = new Map((await manifest(after)).entries.map((entry) => [entry.name, entry]))
+    for (const part of PICTURE_PARTS) expect(now.get(part), part).toEqual(was.get(part))
+    await callSheetsEngine(client, 'close', { sessionId: saved.file.sessionId })
+    const reopened = await openMobileWorkbook(client, new MobileWorkbookSessions(), {
+      session: document('xlsx'),
+      locale: 'en',
+    })
+    expect(pictureIds(reopened)).toEqual(pictureIds(file))
+    await callSheetsEngine(client, 'close', { sessionId: reopened.sessionId })
   }, 180_000)
 
   it('why the unchanged save skips the engine: an empty plan through save_archive rewrites the zip directory', async () => {

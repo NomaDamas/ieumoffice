@@ -47,4 +47,9 @@ export const ru = {
   sheetsCellMenuInsertDelete: 'Вставить и удалить',
   sheetsCellMenuFormat: 'Формат ячеек',
   sheetsCellMenuFilterNoMatch: 'Невозможно применить фильтр по выбранной ячейке.',
+  sheetsFillDown: 'Заполнить рядом вниз',
+  sheetsFillRight: 'Заполнить рядом вправо',
+  sheetsFillMultipleRanges: 'Выберите один диапазон для заполнения',
+  sheetsFillNoValues: 'Нет значений для заполнения',
+  sheetsFillNoEmptyCells: 'Нет пустых ячеек для заполнения',
 } as const satisfies Record<keyof typeof zh, string>

@@ -47,4 +47,9 @@ export const he = {
   sheetsCellMenuInsertDelete: 'הוספה ומחיקה',
   sheetsCellMenuFormat: 'עיצוב תאים',
   sheetsCellMenuFilterNoMatch: 'לא ניתן לסנן לפי התא שנבחר.',
+  sheetsFillDown: 'מילוי סדרה למטה',
+  sheetsFillRight: 'מילוי סדרה ימינה',
+  sheetsFillMultipleRanges: 'בחרו טווח אחד בלבד כדי למלא',
+  sheetsFillNoValues: 'אין ערכים למילוי',
+  sheetsFillNoEmptyCells: 'אין תאים ריקים למילוי',
 } as const satisfies Record<keyof typeof zh, string>

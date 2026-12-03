@@ -13,9 +13,10 @@
  * The result is a byte copy; nothing here touches the session, the unsaved
  * edits or the recovery copy.
  *
- * The phone's grid draws no floating pictures, charts or shapes, so the
- * print layout gets none: the result counts the sheet's ones it left out
- * (`skippedVisuals`), and characters no bundled font has (`stats.missingGlyphs`),
+ * The phone's grid shows the file's pictures (grid/sheetPictures.ts) but no
+ * charts or shapes; the PDF holds none of them yet (spec B3 leaves the PDF as
+ * it was), so the print layout gets none: the result counts the sheet's ones
+ * it left out (`skippedVisuals`), and characters no bundled font has (`stats.missingGlyphs`),
  * for the one notice after the PDF is made.
  */
 import { PDFDocument, type PDFFont, type PDFImage } from 'pdf-lib'

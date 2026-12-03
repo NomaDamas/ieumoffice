@@ -28,6 +28,7 @@ import { LONG_PRESS_MS, PressTracker, TAP_SLOP_PX, isLongPress } from './gesture
 import { decideHandleGuard, reachPoints, type HandleGuard } from './handleGuard'
 import { isHeaderLineSelected, type HeaderAxis } from './headerMenu'
 import { isCellInSelection } from './cellMenu'
+import { capturePressSelection, restorePressSelection, type PressSelection } from './pressSelection'
 
 /** Univer's freeze divider shapes (HeaderFreezeRenderController). */
 const FREEZE_OBJECT_KEYS = [
@@ -38,6 +39,9 @@ const FREEZE_OBJECT_KEYS = [
 ] as const
 /** Univer's mobile selection corner handles (MobileSelectionControl). */
 const FILL_HANDLE_PREFIX = '__SpreadsheetSelectionFillControl'
+
+/** Univer's own long press may land just after ours; the range is put back again then. */
+const KEEP_AFTER_LONG_PRESS_MS = 120
 
 const ROW_HEADER_VIEWPORTS = new Set(['viewRowTop', 'viewRowBottom'])
 const COLUMN_HEADER_VIEWPORTS = new Set(['viewColumnLeft', 'viewColumnRight'])
@@ -217,6 +221,26 @@ export function installGestureLayer(
   // the finger can synthesize a stray click on the new sheet's backdrop.
   // Swallow that single stray click until the next real pointerdown or timeout.
   let suppressNextClickUntil = 0
+  // The range selection a press started inside: Univer selects the pressed cell while the
+  // finger is down, so the cell menu puts the range back (pressSelection.ts).
+  let keptSelection: PressSelection | null = null
+  let keepTimer: ReturnType<typeof setTimeout> | null = null
+  const putBack = () => {
+    if (!keptSelection) return
+    try {
+      restorePressSelection(runtime, keptSelection)
+    } catch {
+      // the sheet went away under the finger
+    }
+  }
+  /** After Univer has handled the same press (its long press and its lift come after ours). */
+  const putBackSoon = (delayMs = 0) => {
+    if (keepTimer) clearTimeout(keepTimer)
+    keepTimer = setTimeout(() => {
+      keepTimer = null
+      putBack()
+    }, delayMs)
+  }
 
   const clearLongPress = () => {
     if (longPressTimer) clearTimeout(longPressTimer)
@@ -261,6 +285,7 @@ export function installGestureLayer(
       return
     }
     pointerId = event.pointerId
+    keptSelection = null
     longPressFired = false
     menuOpenedInPress = false
     handleGrabbedInPress = false
@@ -319,11 +344,18 @@ export function installGestureLayer(
     } catch {
       wasSelected = false
     }
+    try {
+      keptSelection = wasSelected ? capturePressSelection(runtime) : null
+    } catch {
+      keptSelection = null
+    }
     scheduleLongPress(() => {
       if (options.isCellEditing?.()) return
       longPressFired = true
       menuOpenedInPress = true
+      if (wasSelected) putBack()
       options.onCellLongPress?.(cell.row, cell.column, wasSelected)
+      if (wasSelected) putBackSoon(KEEP_AFTER_LONG_PRESS_MS)
     })
   }
 
@@ -382,10 +414,15 @@ export function installGestureLayer(
     }
     let wasSelected: boolean
     try {
-      wasSelected = isCellInSelection(runtime, foundCell.row, foundCell.column)
+      // A touch press may already have collapsed the range under the finger: judge by what
+      // was selected when it started.
+      wasSelected =
+        (keptSelection !== null && pointerId !== null) ||
+        isCellInSelection(runtime, foundCell.row, foundCell.column)
     } catch {
       wasSelected = false
     }
+    if (wasSelected && pointerId !== null) putBack()
     options.onCellLongPress(foundCell.row, foundCell.column, wasSelected)
   }
 
@@ -402,6 +439,7 @@ export function installGestureLayer(
     if (event.pointerId !== pointerId) return
     if (longPressFired) {
       suppressNextClickUntil = now() + 450
+      if (menuOpenedInPress) putBackSoon()
     }
     tracker.up(now())
     clearLongPress()
@@ -417,6 +455,7 @@ export function installGestureLayer(
       menuOpenedInPress || handleGrabbedInPress || longPressBlockedInPress
     if (longPressFired) {
       suppressNextClickUntil = now() + 450
+      if (menuOpenedInPress) putBackSoon()
     }
     tracker.cancel()
     clearLongPress()
@@ -460,6 +499,9 @@ export function installGestureLayer(
     acceptsDoubleTap: () => tracker.lastDoubleTap,
     dispose() {
       clearLongPress()
+      if (keepTimer) clearTimeout(keepTimer)
+      keepTimer = null
+      keptSelection = null
       restore()
       suppressNextClickUntil = 0
       element.removeEventListener('pointerdown', onDown, true)

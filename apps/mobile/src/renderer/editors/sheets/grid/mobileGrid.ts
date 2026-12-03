@@ -20,6 +20,7 @@ import { installFormulaBarSync } from './formulaBarSync'
 import { installPinchZoom } from './pinchZoom'
 import { installViewportStreaming, openLazyWorkbookOnPhone } from './lazyWorkbook'
 import { pcUniverSync } from './pcGridModules'
+import { installSheetPictures } from './sheetPictures'
 import { installEditJournal } from '../journal/editJournal'
 import { installEditReveal } from './editReveal'
 import { installGestureLayer } from './gestureLayer'
@@ -141,6 +142,8 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   void applyUniverLocale(runtime, options.lang)
   const disposeStreaming = installViewportStreaming(runtime, lazyWorkbookRef, options.onMessage)
   const disposePinch = installPinchZoom(element, runtime)
+  // The rendered sheet's pictures, read-only (decision 0194 narrowed: no charts or shapes).
+  const pictures = installSheetPictures(runtime, lazyWorkbookRef)
   let lastNotice: string | null = null
   const notice = (message: string) => {
     lastNotice = message
@@ -273,7 +276,11 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       quietFocus?.end()
       const quiet = holdKeyboardDuringLoad(element, () => cellEditing)
       quietFocus = quiet
+      // the previous file's pictures go with its workbook (a save reopens the saved file here)
+      pictures.clear()
       await openLazyWorkbookOnPhone(runtime, lazyWorkbookRef, file, options.onMessage)
+      // as the desktop's open: after the first window is in
+      if (!disposed) pictures.queue()
       if (disposed) quiet.end()
       else quiet.settle()
     },
@@ -308,6 +315,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       editStarted.dispose()
       editEnded.dispose()
       disposePinch()
+      pictures.dispose()
       disposeJournal()
       disposeNameBoxA11y()
       formulaBar.dispose()

@@ -4,7 +4,8 @@
  * cell when pressing outside), A1 header formatting, PC Univer command
  * dispatch (clipboard, paste special, clear, row/column insert & delete,
  * 4-direction cell shifts, and filter by selected cell), and integration with
- * PR #734's busy/edit-hold guard and streamed-workbook full-load gate.
+ * PR #734's busy/edit-hold guard and streamed-workbook full-load gate, plus
+ * continuous fill down / right (spec B5) through Univer's drag auto-fill.
  */
 import {
   ColorKit,
@@ -12,7 +13,9 @@ import {
   IUniverInstanceService,
   RANGE_TYPE,
   extractPureTextFromCell,
+  type ICellData,
   type IRange,
+  type Nullable,
 } from '@univerjs/core'
 import {
   ClearSelectionAllCommand,
@@ -46,6 +49,7 @@ import {
 } from '../../../../../../sheets/src/renderer/insert-delete-cells'
 import { filterCriteriaForText } from '../../../../../../sheets/src/renderer/pick-from-list'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
+import { netAxisDelta } from '../../../../../../sheets/src/renderer/view-transform'
 import { pcLoadBudget } from './pcGridModules'
 import { pcReorderGate } from '../journal/pcJournalModules'
 import type { MobileGrid } from './mobileGrid'
@@ -74,7 +78,9 @@ export type CellMenuCommandAction =
 
 export type CellMenuFilterAction = 'filterByValue' | 'filterByFill' | 'filterByFont' | 'clearFilter'
 
-export type CellMenuAction = CellMenuCommandAction | CellMenuFilterAction
+export type CellMenuFillAction = 'fillDown' | 'fillRight'
+
+export type CellMenuAction = CellMenuCommandAction | CellMenuFilterAction | CellMenuFillAction
 
 /** Exact PC Univer command id for each direct cell-menu action. */
 export const CELL_MENU_COMMANDS: Readonly<Record<CellMenuCommandAction, string>> = {
@@ -276,6 +282,156 @@ async function runFilterByCell(
   )
 }
 
+/** Univer's drag auto-fill command; continuous fill runs through it. */
+export const CONTINUOUS_FILL_COMMAND = 'sheet.command.auto-fill'
+
+export type ContinuousFillDirection = 'down' | 'right'
+
+export type ContinuousFillRefusal = 'multipleRanges' | 'noValues' | 'noEmptyCells'
+
+export type ContinuousFillPlan =
+  | { readonly kind: 'fill'; readonly source: IRange; readonly target: IRange }
+  | { readonly kind: 'refused'; readonly reason: ContinuousFillRefusal }
+
+/** Mobile string shown when continuous fill is refused for each reason. */
+export const CONTINUOUS_FILL_REFUSAL_KEYS = {
+  multipleRanges: 'sheetsFillMultipleRanges',
+  noValues: 'sheetsFillNoValues',
+  noEmptyCells: 'sheetsFillNoEmptyCells',
+} as const satisfies Record<ContinuousFillRefusal, string>
+
+/**
+ * A cell counts as empty for continuous fill when it has neither a value nor a
+ * formula; a cell carrying only formatting is empty.
+ */
+export function isEmptyFillCell(cell: Nullable<ICellData>): boolean {
+  if (!cell) return true
+  if (cell.f || cell.si) return false
+  if (cell.v !== undefined && cell.v !== null && cell.v !== '') return false
+  const text = cell.p?.body?.dataStream
+  return !text || text.replace(/[\r\n]/g, '').length === 0
+}
+
+/**
+ * Source and target of a continuous fill (pure). Downwards the source runs from
+ * the selection's first row to the last row with any non-empty cell in the
+ * selected columns (blank rows inside it stay in it); the rows after it, all
+ * empty by construction, are the fill area. `target` is source plus fill area,
+ * the shape Univer's auto-fill expects. Rightwards swaps rows and columns.
+ */
+export function planContinuousFill(
+  ranges: readonly IRange[],
+  direction: ContinuousFillDirection,
+  cellAt: (row: number, column: number) => Nullable<ICellData>,
+): ContinuousFillPlan {
+  if (ranges.length > 1) return { kind: 'refused', reason: 'multipleRanges' }
+  const selected = ranges[0]
+  if (!selected) return { kind: 'refused', reason: 'noValues' }
+  const { startRow, endRow, startColumn, endColumn } = selected
+  const down = direction === 'down'
+  const lineStart = down ? startRow : startColumn
+  const lineEnd = down ? endRow : endColumn
+  const crossStart = down ? startColumn : startRow
+  const crossEnd = down ? endColumn : endRow
+  let last = -1
+  for (let line = lineEnd; line >= lineStart && last < 0; line -= 1) {
+    for (let cross = crossStart; cross <= crossEnd; cross += 1) {
+      if (!isEmptyFillCell(down ? cellAt(line, cross) : cellAt(cross, line))) {
+        last = line
+        break
+      }
+    }
+  }
+  if (last < 0) return { kind: 'refused', reason: 'noValues' }
+  if (last === lineEnd) return { kind: 'refused', reason: 'noEmptyCells' }
+  const target = { startRow, endRow, startColumn, endColumn }
+  const source = down ? { ...target, endRow: last } : { ...target, endColumn: last }
+  return { kind: 'fill', source, target }
+}
+
+/**
+ * Whether the selection may hold cells not streamed in yet (they would look
+ * empty). Mirrors the edit journal's auto-fill gate: rows and columns past the
+ * file's extent never held data, so only the part inside it must be loaded.
+ */
+function selectionNeedsLoad(grid: MobileGrid, selected: IRange): boolean {
+  const state = grid.lazyWorkbookRef.current
+  if (!state || state.flags.preloadComplete) return false
+  const sheetId = grid.runtime.univerAPI.getActiveWorkbook()?.getActiveSheet()?.getSheetId()
+  if (sheetId === undefined) return false
+  if (state.editJournal.sheets.added.has(sheetId)) return false
+  const sheet = state.file.sheets.find((candidate) => candidate.id === sheetId)
+  if (!sheet) return false
+  const ops = state.editJournal.structuralOps.get(sheetId) ?? []
+  const endRow = Math.min(selected.endRow, sheet.rowCount + netAxisDelta(ops, 'row') - 1)
+  const endColumn = Math.min(
+    selected.endColumn,
+    sheet.columnCount + netAxisDelta(ops, 'column') - 1,
+  )
+  if (endRow < selected.startRow || endColumn < selected.startColumn) return false
+  const loaded = state.loadedRanges.get(sheetId)
+  return !(
+    loaded &&
+    selected.startRow >= loaded.startRow &&
+    endRow <= loaded.endRow &&
+    selected.startColumn >= loaded.startColumn &&
+    endColumn <= loaded.endColumn
+  )
+}
+
+/**
+ * The plan for continuous fill on the current selection, or `'needsLoad'` when
+ * the selection reaches cells not loaded yet (checked before reading any cell).
+ */
+export function continuousFillVerdict(
+  grid: MobileGrid,
+  direction: ContinuousFillDirection,
+): ContinuousFillPlan | 'needsLoad' {
+  const injector = grid.runtime.univer.__getInjector()
+  const ranges = (injector.get(SheetsSelectionsService).getCurrentSelections() ?? []).map(
+    ({ range }) => range,
+  )
+  if (ranges.length > 1) return { kind: 'refused', reason: 'multipleRanges' }
+  const selected = ranges[0]
+  if (selected && selectionNeedsLoad(grid, selected)) return 'needsLoad'
+  const target = getSheetCommandTarget(injector.get(IUniverInstanceService))
+  if (!target) return { kind: 'refused', reason: 'noValues' }
+  const { worksheet } = target
+  return planContinuousFill(ranges, direction, (row, column) => worksheet.getCellRaw(row, column))
+}
+
+async function runContinuousFill(
+  grid: MobileGrid,
+  direction: ContinuousFillDirection,
+  options: RunCellMenuOptions,
+): Promise<boolean> {
+  const verdict = continuousFillVerdict(grid, direction)
+  if (verdict === 'needsLoad') {
+    const prompt = fullLoadFilterVerdict(grid) ?? 'ask'
+    if (prompt === 'loading') options.onMessage?.(t('appFullLoadRunning'))
+    else options.onFullLoadPrompt?.(prompt)
+    return false
+  }
+  if (verdict.kind === 'refused') {
+    const lang = options.lang ?? getLang()
+    options.onMessage?.(translateMobile(lang, CONTINUOUS_FILL_REFUSAL_KEYS[verdict.reason]))
+    return false
+  }
+  const target = getSheetCommandTarget(
+    grid.runtime.univer.__getInjector().get(IUniverInstanceService),
+  )
+  if (!target) return false
+  // No applyType: the drag default (series for numbers), unlike the PC ribbon's COPY fill-up.
+  return (
+    (await grid.runtime.univerAPI.executeCommand(CONTINUOUS_FILL_COMMAND, {
+      unitId: target.unitId,
+      subUnitId: target.subUnitId,
+      sourceRange: verdict.source,
+      targetRange: verdict.target,
+    })) === true
+  )
+}
+
 function isFilterAction(action: CellMenuAction): action is CellMenuFilterAction {
   return (
     action === 'filterByValue' ||
@@ -324,6 +480,15 @@ export async function runCellMenuAction(
         options.onMessage?.(translateMobile(lang, 'sheetsCellMenuFilterNoMatch')),
       )
     } catch {
+      return false
+    }
+  }
+
+  if (action === 'fillDown' || action === 'fillRight') {
+    try {
+      return await runContinuousFill(grid, action === 'fillDown' ? 'down' : 'right', options)
+    } catch {
+      // A cancelled command (protection / view / journal gate) already reported its notice.
       return false
     }
   }

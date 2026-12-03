@@ -19,6 +19,16 @@ import type { FloatingReporter } from '../../../ds'
 /** Univer's `SetScrollRelativeCommand`. */
 export const READER_SCROLL_COMMAND = 'sheet.command.set-scroll-relative'
 
+/**
+ * A param our own code adds to that command when the app moves the grid (the AI sheet keeping
+ * the current cell in sight). Univer ignores it; here it marks the move as not the reader's.
+ */
+export const PROGRAM_SCROLL_PARAM = 'ieumProgramScroll'
+
+const readerScroll = (id: string, params: unknown): boolean =>
+  id === READER_SCROLL_COMMAND &&
+  !(params as Record<string, unknown> | undefined)?.[PROGRAM_SCROLL_PARAM]
+
 /** The layers that freeze the floating row. */
 const OPEN_LAYER = '[role="dialog"], [role="alertdialog"], [role="menu"]'
 
@@ -98,11 +108,11 @@ export function installFloatingReports(
 
   let before: GridPlace | null = null
   const disposables = [
-    api.addEvent(api.Event.BeforeCommandExecute, ({ id }) => {
-      if (id === READER_SCROLL_COMMAND) before ??= place()
+    api.addEvent(api.Event.BeforeCommandExecute, ({ id, params }) => {
+      if (readerScroll(id, params)) before ??= place()
     }),
-    api.addEvent(api.Event.CommandExecuted, ({ id }) => {
-      if (id !== READER_SCROLL_COMMAND) return
+    api.addEvent(api.Event.CommandExecuted, ({ id, params }) => {
+      if (!readerScroll(id, params)) return
       const from = before
       before = null
       const now = place()
