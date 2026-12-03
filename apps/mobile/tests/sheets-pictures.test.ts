@@ -229,6 +229,56 @@ describe('pictures on the phone grid', () => {
     expect(refused).not.toHaveBeenCalled()
   }, 120_000)
 
+  it('keeps the pictures in place while the grid scrolls, and re-fits them when it grows', async () => {
+    const grid = await bootGrid('phone', picturesFile())
+    vi.stubGlobal('desktopApi', {
+      readWorkbookMedia: () => Promise.resolve({ mediaType: 'image/png', base64: 'iVBORw0KGgo=' }),
+    })
+    const { installSheetPictures } =
+      await import('../src/renderer/editors/sheets/grid/sheetPictures')
+    const pictures = installSheetPictures(grid.runtime, grid.lazyWorkbookRef)
+    close = () => {
+      pictures.dispose()
+      grid.dispose()
+    }
+    const floats = grid.injector.get(CanvasFloatDomService)
+    const layers = () => floats.domLayers.map(([, layer]) => layer)
+    pictures.queue()
+    await vi.waitFor(() => expect(floats.domLayers).toHaveLength(2), { timeout: 10_000 })
+    const first = layers()
+    const api = grid.runtime.univerAPI as unknown as {
+      Event: { Scroll: string }
+      fireEvent(name: string, params: unknown): void
+    }
+    const size = { rows: grid.sheet.getMaxRows(), columns: grid.sheet.getMaxColumns() }
+    const scrolled = (startRow: number) =>
+      api.fireEvent(api.Event.Scroll, {
+        workbook: grid.runtime.univerAPI.getActiveWorkbook(),
+        worksheet: {
+          getSheetId: () => 'sheet-1',
+          getVisibleRange: () => ({
+            startRow,
+            endRow: startRow + 30,
+            startColumn: 0,
+            endColumn: 6,
+          }),
+          getMaxRows: () => size.rows,
+          getMaxColumns: () => size.columns,
+        },
+      })
+    // the reader pushes the grid down and back: the visible rows change, the anchors do not
+    for (const startRow of [20, 45, 5]) {
+      scrolled(startRow)
+      await new Promise((resolve) => setTimeout(resolve, 300))
+    }
+    expect(layers()).toEqual(first)
+    // more rows were streamed in: the desktop re-fits the pictures, so does the phone
+    size.rows += 500
+    scrolled(60)
+    await vi.waitFor(() => expect(layers()).not.toEqual(first), { timeout: 10_000 })
+    expect(floats.domLayers).toHaveLength(2)
+  }, 120_000)
+
   it('installs nothing for a workbook with charts only', async () => {
     const file = picturesFile()
     const charts = {

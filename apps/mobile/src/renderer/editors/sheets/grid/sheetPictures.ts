@@ -116,7 +116,7 @@ export function installSheetPictures(
 ): SheetPictures {
   const installed: Disposable[] = []
   let timer: ReturnType<typeof setTimeout> | null = null
-  let viewportKey = ''
+  let fittedSize = ''
   let disposed = false
 
   const clear = () => {
@@ -156,6 +156,13 @@ export function installSheetPictures(
     } finally {
       journalSuppression.active = was
     }
+    // The size the pictures were fitted to (an anchor past the grid may just have grown it).
+    try {
+      const sheet = runtime.univerAPI.getActiveWorkbook()?.getSheetBySheetId(sheetId)
+      if (sheet) fittedSize = `${sheetId}:${sheet.getMaxRows()}:${sheet.getMaxColumns()}`
+    } catch {
+      // the next scroll report records it
+    }
     // The float ids the desktop layer gives (WorkbookVisuals.tsx).
     passTapsThrough(runtime, sheetId, [
       ...phoneVisuals(file)
@@ -176,21 +183,26 @@ export function installSheetPictures(
   const sheetChanged = api.addEvent(api.Event.ActiveSheetChanged, () => {
     // The previous sheet's pictures go at once (memory); the new sheet's follow.
     clear()
-    viewportKey = ''
+    fittedSize = ''
     queue()
   })
+  // The desktop re-fits on every change of the visible range; scrolling alone moves no anchor
+  // (the floating boxes follow the scroll by themselves), and a reinstall reloads every picture,
+  // which flickers on a phone. Re-fit only when the grid's size changed (rows streamed in).
   const scrolled = api.addEvent(api.Event.Scroll, ({ worksheet }) => {
-    let visible: ReturnType<typeof worksheet.getVisibleRange>
+    let key: string
     try {
-      visible = worksheet.getVisibleRange()
+      key = `${worksheet.getSheetId()}:${worksheet.getMaxRows()}:${worksheet.getMaxColumns()}`
     } catch {
       return
     }
-    const key = visible
-      ? `${worksheet.getSheetId()}:${visible.startRow}:${visible.endRow}:${visible.startColumn}:${visible.endColumn}`
-      : worksheet.getSheetId()
-    if (key === viewportKey) return
-    viewportKey = key
+    if (fittedSize === '') {
+      // the first report after an install or a sheet switch only records the size
+      fittedSize = key
+      return
+    }
+    if (key === fittedSize) return
+    fittedSize = key
     queue()
   })
   const C = pcAppConstants
@@ -207,7 +219,7 @@ export function installSheetPictures(
     clear() {
       if (timer) clearTimeout(timer)
       timer = null
-      viewportKey = ''
+      fittedSize = ''
       clear()
     },
     dispose() {
