@@ -114,6 +114,16 @@
   min-height: var(--m-hit);
 }
 
+/* While a cell is edited (formulaBarEmphasis.ts marks the host): a taller bar
+   with an accent outline. The text grows through the editor document's own
+   size, since Univer draws it on a canvas (spec B4). The outline is inset so
+   the layout under the bar does not move. */
+.m-sheets-grid-host[data-formula-bar-emphasis] [data-u-comp='formula-bar'] {
+  min-height: calc(var(--m-hit) + var(--m-space-3));
+  outline: 2px solid var(--m-accent);
+  outline-offset: -2px;
+}
+
 .m-sheets-grid-host [data-u-comp='sheets-filter-panel'] {
   max-width: calc(100vw - 2 * var(--m-space-2));
 }
