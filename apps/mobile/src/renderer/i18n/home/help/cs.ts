@@ -39,7 +39,7 @@ export const cs = {
 
   homeHelpShareTitle: 'Sdílení a přijímání',
   homeHelpShareBody1:
-    'Při prohlížení dokumentu klepněte na [Sdílet] a pošlete originál tak, jak je, nebo v jiném formátu, například PDF.',
+    'Při prohlížení dokumentu klepněte na [Sdílet] a pošlete originál tak, jak je. Chcete-li ho sdílet nebo uložit jako PDF, klepněte na [Více] > [Exportovat do PDF].',
   homeHelpShareBody2:
     'V seznamu na domovské obrazovce zvolte [⋯] > Sdílet a pošlete původní soubor. Dlouhým stisknutím vyberete více souborů a pošlete je najednou.',
   homeHelpShareBody3:
@@ -58,7 +58,7 @@ export const cs = {
   homeHelpAiBody2:
     'Chcete-li ji používat, zapněte AI v Nastavení a pak v části AI připojení zadejte klíč API nebo zvolte bezplatné připojení. Účet v této aplikaci nepotřebujete.',
   homeHelpAiBody3:
-    'Obsah se odešle do zvolené služby AI jen tehdy, když AI o něco požádáte. Když AI znovu vypnete, všechna tlačítka AI zmizí.',
+    'Obsah se odešle do zvolené služby AI jen tehdy, když AI o něco požádáte. Když AI znovu vypnete, všechna tlačítka AI zmizí. V dokumentech Word, PPT, knihách EPUB a myšlenkových mapách AI obsah čte a odpovídá, ale dokument zatím upravit nemůže.',
 
   homeHelpFeedbackTitle: 'Odeslat zpětnou vazbu',
   homeHelpFeedbackBody:

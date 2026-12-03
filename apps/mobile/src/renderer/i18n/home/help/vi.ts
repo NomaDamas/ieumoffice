@@ -35,7 +35,7 @@ export const vi = {
 
   homeHelpShareTitle: 'Chia sẻ và nhận tệp',
   homeHelpShareBody1:
-    'Khi đang xem tài liệu, chạm vào [Chia sẻ] để gửi bản gốc nguyên vẹn, hoặc ở định dạng khác như PDF.',
+    'Khi đang xem tài liệu, chạm vào [Chia sẻ] để gửi bản gốc nguyên vẹn. Để chia sẻ hoặc lưu dưới dạng PDF, chạm vào [Thêm] > [Xuất dạng PDF].',
   homeHelpShareBody2:
     'Trong danh sách ở màn hình chính, chọn [⋯] > Chia sẻ để gửi tệp gốc. Nhấn giữ để chọn nhiều tệp và gửi cùng lúc.',
   homeHelpShareBody3:
@@ -54,7 +54,7 @@ export const vi = {
   homeHelpAiBody2:
     'Để dùng, hãy bật AI trong Cài đặt, rồi thêm khóa API hoặc chọn một kết nối miễn phí trong Kết nối AI. Bạn không cần tài khoản cho ứng dụng này.',
   homeHelpAiBody3:
-    'Nội dung chỉ được gửi đến dịch vụ AI bạn đã chọn khi bạn nhờ AI làm gì đó. Tắt AI lại thì mọi nút AI đều biến mất.',
+    'Nội dung chỉ được gửi đến dịch vụ AI bạn đã chọn khi bạn nhờ AI làm gì đó. Tắt AI lại thì mọi nút AI đều biến mất. Với tài liệu Word, PPT, sách EPUB và sơ đồ tư duy, AI đọc và trả lời, nhưng chưa thể tự sửa tài liệu.',
 
   homeHelpFeedbackTitle: 'Gửi phản hồi',
   homeHelpFeedbackBody:

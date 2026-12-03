@@ -29,7 +29,8 @@ export const zhTW = {
   homeHelpRecoveryBody4: '復原副本佔用多少空間，可以在「設定 > 儲存空間」中查看並清除。',
 
   homeHelpShareTitle: '分享與接收',
-  homeHelpShareBody1: '檢視文件時點 [分享]，可以照原樣傳送，也可以轉成 PDF 等其他格式再傳送。',
+  homeHelpShareBody1:
+    '檢視文件時點 [分享]，可以照原樣傳送。要以 PDF 分享或儲存，請點 [更多] > [匯出為 PDF]。',
   homeHelpShareBody2:
     '在主畫面清單中選擇 [⋯] > 分享，會照原樣傳送原始檔案。長按可選取多個檔案一起傳送。',
   homeHelpShareBody3:
@@ -46,7 +47,7 @@ export const zhTW = {
   homeHelpAiBody2:
     '要使用 AI，請先在設定中開啟，然後在「AI 連線」裡輸入 API 金鑰或選擇免費連線。不需要註冊這個應用程式的帳號。',
   homeHelpAiBody3:
-    '只有在你請 AI 做事時，相關內容才會傳送到你選擇的 AI 服務。再次關閉後，所有 AI 按鈕都會消失。',
+    '只有在你請 AI 做事時，相關內容才會傳送到你選擇的 AI 服務。再次關閉後，所有 AI 按鈕都會消失。在 Word、PPT 文件、EPUB 書籍和心智圖中，AI 可以閱讀並回答，但暫時還不能直接修改文件。',
 
   homeHelpFeedbackTitle: '傳送意見回饋',
   homeHelpFeedbackBody:
