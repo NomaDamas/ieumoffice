@@ -77,6 +77,8 @@ jobs:
         with:
           toolchain: stable
           targets: aarch64-apple-ios
+          # swift-rs needs llvm-objcopy, or Xcode 27 hides the plugins' @_cdecl symbols at link time.
+          components: llvm-tools
 
       - name: Install dependencies
         run: npm ci

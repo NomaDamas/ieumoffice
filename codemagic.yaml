@@ -1,0 +1,146 @@
+# Codemagic builds of IeumOffice Mobile for iOS (Mac mini M2, no Mac of our own needed).
+# Same steps as .github/workflows/mobile-ios-testflight.yml; used because GitHub's
+# hosted macOS runners often go unassigned for hours. Setup: docs/mobile-ios-signing.md.
+#
+# Started by hand or through the Codemagic API only (no push or pull request trigger).
+# The `ios_signing` group (secure variables in Codemagic) holds the same values as the
+# GitHub secrets: IOS_CERTIFICATE, IOS_CERTIFICATE_PASSWORD, IOS_MOBILE_PROVISION,
+# APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_P8.
+# Set UPLOAD_TESTFLIGHT=true when starting a build from main to upload the IPA.
+
+workflows:
+  ios-testflight:
+    name: Mobile iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      node: 22
+      groups:
+        - ios_signing
+      vars:
+        APPLE_DEVELOPMENT_TEAM: 7WD2WB9YBH
+        # The mobile web bundle runs out of Node's default heap (same as on GitHub).
+        NODE_OPTIONS: --max-old-space-size=6144
+        # Above the builds GitHub Actions already uploaded (run numbers).
+        BUILD_NUMBER_OFFSET: '100'
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/.cargo/registry
+    scripts:
+      - name: Check that every secret this run needs is set
+        script: |
+          set -euo pipefail
+          missing=""
+          names="IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION"
+          if [ "${UPLOAD_TESTFLIGHT:-false}" = "true" ]; then
+            names="$names APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8"
+            if [ "${CM_BRANCH:-}" != "main" ]; then
+              echo "TestFlight uploads run from main only (this build: ${CM_BRANCH:-unknown})" >&2
+              exit 1
+            fi
+          fi
+          for name in $names; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "Missing Codemagic variables in the ios_signing group:$missing" >&2
+            exit 1
+          fi
+
+      - name: Install Rust (iOS aarch64)
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          . "$HOME/.cargo/env"
+          rustup target add aarch64-apple-ios
+          # swift-rs needs llvm-objcopy, or Xcode 27 hides the plugins' @_cdecl symbols at link time.
+          rustup component add llvm-tools
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$CM_ENV"
+          rustc --version
+
+      - name: Install dependencies
+        # Dependency install scripts never see the signing secrets.
+        script: env -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID npm ci
+
+      - name: Build frontend and rhwp studio bundle
+        script: |
+          set -euo pipefail
+          env -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID npm run studio -w @genoffice/hwp
+          env -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID npm run build -w @genoffice/mobile
+          test -f apps/mobile/dist/studio/index.html
+
+      - name: Initialize iOS project and inject native config
+        working_directory: apps/mobile
+        script: |
+          set -euo pipefail
+          env -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID npx --yes @tauri-apps/cli@2 ios init --ci
+          env -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID node scripts/apply-native-config.mjs ios
+
+      # Manual signing on purpose, as on GitHub: the build gets the distribution
+      # certificate and one App Store profile, and no App Store Connect key.
+      - name: Build the signed App Store IPA
+        working_directory: apps/mobile
+        script: |
+          set -euo pipefail
+          build_number=$((BUILD_NUMBER + BUILD_NUMBER_OFFSET))
+          echo "BUILD_VERSION=$build_number" >> "$CM_ENV"
+          config="{\"build\":{\"beforeBuildCommand\":\"\"},\"bundle\":{\"iOS\":{\"bundleVersion\":\"$build_number\"}}}"
+          env -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID \
+            npx --yes @tauri-apps/cli@2 ios build \
+              --target aarch64 \
+              --export-method app-store-connect \
+              --ci \
+              -c "$config"
+          ipa="$(find src-tauri/gen/apple/build -name '*.ipa' -type f | head -n 1)"
+          if [ -z "$ipa" ]; then
+            echo "No IPA was produced" >&2
+            exit 1
+          fi
+          mkdir -p dist-ipa
+          cp "$ipa" dist-ipa/IeumOffice.ipa
+
+      - name: Audit the IPA
+        working_directory: apps/mobile
+        script: |
+          set -euo pipefail
+          work="$CM_BUILD_DIR/ipa-audit"
+          mkdir -p "$work"
+          unzip -q dist-ipa/IeumOffice.ipa -d "$work"
+          app="$(find "$work/Payload" -maxdepth 1 -name '*.app' -type d | head -n 1)"
+          test -n "$app"
+          codesign --verify --deep --strict "$app"
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")"
+          echo "bundle id: $bundle_id, build: $build"
+          test "$bundle_id" = "com.ieumoffice.mobile"
+          test "$build" = "$BUILD_VERSION"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          codesign -d --entitlements :- "$app" > "$work/entitlements.plist"
+          debuggable="$(/usr/libexec/PlistBuddy -c 'Print :get-task-allow' "$work/entitlements.plist" 2>/dev/null || true)"
+          if [ "$debuggable" = "true" ]; then
+            echo "get-task-allow must not be true in a store build" >&2
+            exit 1
+          fi
+          rm -rf "$work"
+
+      - name: Upload to TestFlight
+        working_directory: apps/mobile
+        script: |
+          set -euo pipefail
+          if [ "${UPLOAD_TESTFLIGHT:-false}" != "true" ]; then
+            echo "Upload off: the IPA is kept as a build artifact only."
+            exit 0
+          fi
+          # altool looks for the key under this folder of the home directory.
+          keys="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$keys"
+          trap 'rm -rf "$keys"' EXIT
+          (umask 077 && printf '%s' "$APP_STORE_CONNECT_KEY_P8" > "$keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8")
+          xcrun altool --upload-app --type ios --file dist-ipa/IeumOffice.ipa \
+            --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+    artifacts:
+      - apps/mobile/dist-ipa/IeumOffice.ipa
