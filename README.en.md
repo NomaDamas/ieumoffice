@@ -277,22 +277,17 @@ The same Releases page carries two disk images, both for macOS 12 or newer:
 **About This Mac** in the Apple menu shows which one yours is: a "Chip" line
 (Apple M…) or a "Processor" line (Intel …).
 
-The Mac build has no Apple Developer signature, so macOS warns that it cannot
-verify the app the first time you open it. Allow it once:
+From 0.13.5 the Mac build is signed with an Apple Developer ID and notarized
+by Apple, so it opens without the "cannot verify" warning.
 
 1. Open the dmg and drag **IeumOffice** to **Applications**.
-2. Open IeumOffice from Applications. When the warning appears, choose **Done**.
-3. Open **System Settings → Privacy & Security**, find "IeumOffice was blocked"
-   near the bottom, choose **Open Anyway** and enter your Mac password.
-4. Choose **Open** in the window that follows. From then on it opens normally.
+2. Open IeumOffice from Applications. If macOS asks once whether to open an app
+   downloaded from the internet, choose **Open**.
 
-If macOS says the app "is damaged and can't be opened", do not move it to the
-Trash; run this in Terminal and open it again (it removes the mark macOS puts
-on downloaded files):
-
-```sh
-xattr -dr com.apple.quarantine /Applications/IeumOffice.app
-```
+Mac builds up to 0.13.4 are not signed. If you install one of those by hand,
+macOS warns the first time you open it, and you allow it with **Open Anyway**
+under **System Settings → Privacy & Security**. An app that is already
+installed gets the new version through its update as usual.
 
 What differs on a Mac:
 

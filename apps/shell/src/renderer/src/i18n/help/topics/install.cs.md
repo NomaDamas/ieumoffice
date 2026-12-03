@@ -52,20 +52,12 @@ Když je ve Windows 11 zapnuté inteligentní ovládání aplikací (Smart App C
 
 ## Na Macu
 
-Potřebujete macOS 12 (Monterey) nebo novější. Verze pro Mac nemá vývojářský podpis Apple, takže při prvním otevření macOS oznámí, že nemůže ověřit, zda aplikace neobsahuje malware, a neotevře ji. Povolíte ji jednou, jak je uvedeno níže.
+Potřebujete macOS 12 (Monterey) nebo novější. Od verze 0.13.5 je verze pro Mac podepsaná certifikátem Apple Developer ID a notarizovaná společností Apple, takže se otevře bez varování „nelze ověřit“.
 
 1. Otevřete soubor dmg a přetáhněte `GenOffice.app` do složky **Aplikace**.
-2. Otevřete GenOffice ze složky Aplikace. Když se objeví varování, stiskněte **Hotovo**.
-3. Otevřete **Nastavení systému ▸ Soukromí a zabezpečení**. Dole vedle řádku, který říká, že GenOffice byl zablokován, stiskněte **Přesto otevřít** a zadejte heslo k Macu. Tlačítko se zobrazuje asi hodinu od chvíle, kdy jste se aplikaci pokusili otevřít.
-4. V okně, které se znovu objeví, stiskněte **Otevřít**. Od té doby se otevírá bez varování.
+2. Otevřete GenOffice ze složky Aplikace. Pokud se macOS jednou zeptá, zda otevřít aplikaci staženou z internetu, stiskněte **Otevřít**.
 
-V macOS 12 je to místo **Předvolby systému ▸ Zabezpečení a soukromí ▸ Obecné** a tlačítko je tam také **Přesto otevřít**.
-
-Pokud macOS hlásí, že aplikace „je poškozená a nelze ji otevřít“, nepřesouvejte ji do Koše. Spusťte v Terminálu řádek níže, potom aplikaci znovu otevřete a povolte ji jako výše. Odstraní značku, kterou macOS připojuje k souborům staženým z internetu.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Verze pro Mac do 0.13.4 nejsou podepsané. Pokud některou z nich nainstalujete ručně, macOS vás při prvním otevření varuje a aplikaci povolíte tlačítkem **Přesto otevřít** v **Nastavení systému ▸ Soukromí a zabezpečení**. Už nainstalovaná aplikace dostane novou verzi jako obvykle aktualizací.
 
 Pokud macOS hlásí, že aplikace na tomto Macu není podporována, zkontrolujte dvě věci:
 

@@ -52,20 +52,12 @@ Windows 11’in Akıllı Uygulama Denetimi açıkken imzasız yükleyicileri dur
 
 ## Mac’te
 
-macOS 12 (Monterey) veya üzeri gerekir. Mac yapısının Apple geliştirici imzası yoktur; bu yüzden onu ilk açtığınızda macOS, uygulamanın kötü amaçlı yazılım içermediğini doğrulayamadığını söyler ve açmaz. Aşağıdaki gibi bir kez izin verin.
+macOS 12 (Monterey) veya üzeri gerekir. 0.13.5’ten itibaren Mac yapısı bir Apple Developer ID ile imzalanır ve Apple tarafından onaylanır (notarize); bu yüzden "doğrulanamıyor" uyarısı olmadan açılır.
 
 1. dmg’yi açın ve `GenOffice.app` uygulamasını **Uygulamalar** klasörüne sürükleyin.
-2. GenOffice’i Uygulamalar klasöründen açın. Uyarı belirdiğinde **Bitti**’ye basın.
-3. **Sistem Ayarları ▸ Gizlilik ve Güvenlik**’i açın. Alta yakın bir yerde, GenOffice’in engellendiğini söyleyen satırın yanında **Yine de Aç**’a basın ve Mac parolanızı girin. Düğme, uygulamayı açmayı denedikten sonra yaklaşık bir saat görünür.
-4. Yeniden beliren pencerede **Aç**’a basın. Bundan sonra uyarısız açılır.
+2. GenOffice’i Uygulamalar klasöründen açın. macOS internetten indirilen bir uygulamayı açmak isteyip istemediğinizi bir kez sorarsa **Aç**’a basın.
 
-macOS 12’de yer **Sistem Tercihleri ▸ Güvenlik ve Gizlilik ▸ Genel**’dir ve düğme orada da **Yine de Aç**’tır.
-
-macOS uygulamanın "hasarlı olduğunu ve açılamadığını" söylerse onu Çöp Sepeti’ne taşımayın. Aşağıdaki satırı Terminal’de çalıştırın, sonra uygulamayı yeniden açın ve yukarıdaki gibi izin verin. Bu, macOS’un internetten indirilen dosyalara eklediği işareti kaldırır.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+0.13.4’e kadarki Mac yapıları imzalı değildir. Bunlardan birini elle kurarsanız macOS ilk açışta uyarır; **Sistem Ayarları ▸ Gizlilik ve Güvenlik** altında **Yine de Aç** ile izin verirsiniz. Zaten kurulu olan bir uygulama yeni sürümü her zamanki gibi güncellemesiyle alır.
 
 macOS uygulamanın bu Mac’te desteklenmediğini söylerse iki şeyi denetleyin:
 

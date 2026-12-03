@@ -52,20 +52,12 @@ Als Slim app-beheer van Windows 11 aan staat, houdt het installatieprogramma's z
 
 ## Op een Mac
 
-Je hebt macOS 12 (Monterey) of nieuwer nodig. De Mac-versie heeft geen ontwikkelaarshandtekening van Apple, dus de eerste keer dat je hem opent, zegt macOS dat niet kan worden gecontroleerd of de app vrij is van malware en opent het hem niet. Sta hem eenmalig toe, zoals hieronder.
+Je hebt macOS 12 (Monterey) of nieuwer nodig. Vanaf 0.13.5 is de Mac-versie ondertekend met een Apple Developer ID en door Apple genotariseerd, dus hij opent zonder de waarschuwing "kan niet worden gecontroleerd".
 
 1. Open het dmg-bestand en sleep `GenOffice.app` naar de map **Programma's**.
-2. Open GenOffice vanuit de map Programma's. Druk op **Gereed** wanneer de waarschuwing verschijnt.
-3. Open **Systeeminstellingen ▸ Privacy en beveiliging**. Druk onderaan, naast de regel die zegt dat GenOffice is geblokkeerd, op **Open toch** en voer je Mac-wachtwoord in. De knop is ongeveer een uur zichtbaar nadat je de app probeerde te openen.
-4. Druk in het venster dat opnieuw verschijnt op **Open**. Vanaf dan opent hij zonder waarschuwing.
+2. Open GenOffice vanuit de map Programma's. Vraagt macOS eenmalig of je een van internet gedownloade app wilt openen, druk dan op **Open**.
 
-Op macOS 12 is de plek **Systeemvoorkeuren ▸ Beveiliging en privacy ▸ Algemeen**, en daar heet de knop **Open toch**.
-
-Zegt macOS dat de app "beschadigd is en niet kan worden geopend", verplaats hem dan niet naar de prullenmand. Voer de onderstaande regel uit in Terminal, open de app opnieuw en sta hem toe zoals hierboven. Die regel verwijdert de markering die macOS aan van internet gedownloade bestanden hangt.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Mac-versies tot en met 0.13.4 zijn niet ondertekend. Installeer je er een met de hand, dan waarschuwt macOS de eerste keer dat je hem opent, en sta je hem toe met **Open toch** onder **Systeeminstellingen ▸ Privacy en beveiliging**. Een app die al geïnstalleerd is, krijgt de nieuwe versie zoals gewoonlijk via zijn update.
 
 Zegt macOS dat de app niet wordt ondersteund op deze Mac, controleer dan twee dingen:
 

@@ -52,20 +52,12 @@ Cuando el Control inteligente de aplicaciones de Windows 11 está activado, deti
 
 ## En un Mac
 
-Necesita macOS 12 (Monterey) o posterior. La versión para Mac no tiene firma de desarrollador de Apple, así que la primera vez que la abre macOS dice que no puede verificar que la aplicación no contenga malware y no la abre. Permítala una sola vez, como se indica a continuación.
+Necesita macOS 12 (Monterey) o posterior. Desde la 0.13.5, la versión para Mac está firmada con un Apple Developer ID y notarizada por Apple, así que se abre sin la advertencia de «no se puede verificar».
 
 1. Abra el dmg y arrastre `GenOffice.app` a la carpeta **Aplicaciones**.
-2. Abra GenOffice desde la carpeta Aplicaciones. Cuando aparezca la advertencia, pulse **Listo**.
-3. Abra **Ajustes del Sistema ▸ Privacidad y seguridad**. Hacia el final, junto a la línea que dice que GenOffice se bloqueó, pulse **Abrir igualmente** e introduzca la contraseña de su Mac. El botón aparece durante aproximadamente una hora después de intentar abrir la aplicación.
-4. En la ventana que vuelve a aparecer, pulse **Abrir**. A partir de entonces se abre sin advertencia.
+2. Abra GenOffice desde la carpeta Aplicaciones. Si macOS pregunta una vez si quiere abrir una aplicación descargada de internet, pulse **Abrir**.
 
-En macOS 12 el lugar es **Preferencias del Sistema ▸ Seguridad y privacidad ▸ General**, y allí el botón es **Abrir igualmente**.
-
-Si macOS dice que la aplicación «está dañada y no se puede abrir», no la mueva a la papelera. Ejecute la línea siguiente en Terminal, vuelva a abrir la aplicación y permítala como se indica arriba. Quita la marca que macOS añade a los archivos descargados de internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Las versiones para Mac hasta la 0.13.4 no están firmadas. Si instala una de ellas a mano, macOS muestra una advertencia la primera vez que la abre, y usted la permite con **Abrir igualmente** en **Ajustes del Sistema ▸ Privacidad y seguridad**. Una aplicación ya instalada recibe la nueva versión con su actualización, como siempre.
 
 Si macOS dice que la aplicación no es compatible con este Mac, compruebe dos cosas:
 

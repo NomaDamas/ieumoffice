@@ -52,20 +52,12 @@ Ist die Intelligente App-Steuerung von Windows 11 eingeschaltet, hält sie nicht
 
 ## Auf einem Mac
 
-Sie benötigen macOS 12 (Monterey) oder neuer. Die Mac-Version hat keine Entwicklersignatur von Apple. Deshalb meldet macOS beim ersten Öffnen, es könne nicht überprüfen, ob die App frei von Schadsoftware ist, und öffnet sie nicht. Erlauben Sie sie einmalig, wie unten beschrieben.
+Sie benötigen macOS 12 (Monterey) oder neuer. Ab 0.13.5 ist die Mac-Version mit einer Apple Developer ID signiert und von Apple beglaubigt (notarisiert). Deshalb öffnet sie sich ohne die Warnung „kann nicht überprüft werden“.
 
 1. Öffnen Sie die dmg-Datei und ziehen Sie `GenOffice.app` in den Ordner **Programme**.
-2. Öffnen Sie GenOffice aus dem Ordner „Programme“. Wenn die Warnung erscheint, klicken Sie auf **Fertig**.
-3. Öffnen Sie **Systemeinstellungen ▸ Datenschutz & Sicherheit**. Klicken Sie weiter unten neben der Zeile, die besagt, dass GenOffice blockiert wurde, auf **Dennoch öffnen** und geben Sie Ihr Mac-Passwort ein. Die Schaltfläche erscheint etwa eine Stunde lang, nachdem Sie versucht haben, die App zu öffnen.
-4. Klicken Sie im erneut erscheinenden Fenster auf **Öffnen**. Danach öffnet sie sich ohne Warnung.
+2. Öffnen Sie GenOffice aus dem Ordner „Programme“. Fragt macOS einmalig, ob Sie eine aus dem Internet geladene App öffnen möchten, klicken Sie auf **Öffnen**.
 
-Unter macOS 12 finden Sie die Stelle unter **Systemeinstellungen ▸ Sicherheit ▸ Allgemein**, und die Schaltfläche heißt dort ebenfalls **Dennoch öffnen**.
-
-Meldet macOS, die App „ist beschädigt und kann nicht geöffnet werden“, legen Sie sie nicht in den Papierkorb. Führen Sie die Zeile unten im Terminal aus, öffnen Sie die App erneut und erlauben Sie sie wie oben. Sie entfernt die Markierung, die macOS an aus dem Internet geladene Dateien anhängt.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Mac-Versionen bis 0.13.4 sind nicht signiert. Wenn Sie eine davon von Hand installieren, warnt macOS beim ersten Öffnen, und Sie erlauben sie mit **Dennoch öffnen** unter **Systemeinstellungen ▸ Datenschutz & Sicherheit**. Eine bereits installierte App erhält die neue Version wie gewohnt über ihr Update.
 
 Meldet macOS, die App werde auf diesem Mac nicht unterstützt, prüfen Sie zwei Dinge:
 

@@ -52,20 +52,12 @@ Saat Smart App Control di Windows 11 aktif, fitur itu menghentikan installer yan
 
 ## Di Mac
 
-Anda memerlukan macOS 12 (Monterey) atau lebih baru. Build Mac tidak memiliki tanda tangan pengembang Apple, jadi saat pertama kali dibuka macOS menyatakan tidak dapat memastikan aplikasi bebas dari malware dan tidak membukanya. Anda mengizinkannya sekali, seperti di bawah ini.
+Anda memerlukan macOS 12 (Monterey) atau lebih baru. Mulai 0.13.5, build Mac ditandatangani dengan Apple Developer ID dan dinotarisasi oleh Apple, jadi aplikasi terbuka tanpa peringatan "tidak dapat memverifikasi".
 
 1. Buka berkas dmg dan seret `GenOffice.app` ke folder **Aplikasi**.
-2. Buka GenOffice dari folder Aplikasi. Saat peringatan muncul, tekan **Selesai**.
-3. Buka **Pengaturan Sistem ▸ Privasi & Keamanan**. Di dekat bagian bawah, di samping baris yang menyatakan GenOffice diblokir, tekan **Tetap Buka** dan masukkan kata sandi Mac Anda. Tombol itu tampil sekitar satu jam setelah Anda mencoba membuka aplikasi.
-4. Di jendela yang muncul lagi, tekan **Buka**. Setelah itu aplikasi terbuka tanpa peringatan.
+2. Buka GenOffice dari folder Aplikasi. Jika macOS sekali menanyakan apakah akan membuka aplikasi yang diunduh dari internet, tekan **Buka**.
 
-Di macOS 12 tempatnya adalah **Preferensi Sistem ▸ Keamanan & Privasi ▸ Umum**, dan tombolnya di sana adalah **Tetap Buka**.
-
-Jika macOS menyatakan aplikasi "is damaged and can't be opened", jangan pindahkan ke Tempat Sampah. Jalankan baris di bawah ini di Terminal, lalu buka aplikasi lagi dan izinkan seperti di atas. Baris ini menghapus tanda yang dilekatkan macOS pada berkas yang diunduh dari internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Build Mac hingga 0.13.4 tidak ditandatangani. Jika Anda memasang salah satunya secara manual, macOS memberi peringatan saat pertama kali dibuka, dan Anda mengizinkannya dengan **Tetap Buka** di **Pengaturan Sistem ▸ Privasi & Keamanan**. Aplikasi yang sudah terpasang mendapatkan versi baru melalui pembaruannya seperti biasa.
 
 Jika macOS menyatakan aplikasi tidak didukung di Mac ini, periksa dua hal:
 

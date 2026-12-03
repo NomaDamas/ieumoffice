@@ -52,20 +52,12 @@ Apabila Smart App Control pada Windows 11 dihidupkan, ia menghentikan pemasang y
 
 ## Pada Mac
 
-Anda memerlukan macOS 12 (Monterey) atau lebih baharu. Binaan Mac tidak mempunyai tandatangan pembangun Apple, jadi apabila anda membukanya buat kali pertama, macOS menyatakan ia tidak dapat mengesahkan aplikasi itu bebas daripada perisian hasad dan tidak membukanya. Anda membenarkannya sekali sahaja, seperti di bawah.
+Anda memerlukan macOS 12 (Monterey) atau lebih baharu. Mulai 0.13.5, binaan Mac ditandatangani dengan Apple Developer ID dan dinotarikan oleh Apple, jadi ia dibuka tanpa amaran "tidak dapat mengesahkan".
 
 1. Buka dmg dan seret `GenOffice.app` ke dalam folder **Aplikasi**.
-2. Buka GenOffice dari folder Aplikasi. Apabila amaran muncul, tekan **Selesai**.
-3. Buka **Tetapan Sistem ▸ Privasi & Keselamatan**. Berhampiran bahagian bawah, di sebelah baris yang menyatakan GenOffice disekat, tekan **Open Anyway** dan masukkan kata laluan Mac anda. Butang itu dipaparkan selama kira-kira sejam selepas anda cuba membuka aplikasi itu.
-4. Dalam tetingkap yang muncul semula, tekan **Buka**. Selepas itu ia dibuka tanpa amaran.
+2. Buka GenOffice dari folder Aplikasi. Jika macOS bertanya sekali sama ada hendak membuka aplikasi yang dimuat turun daripada internet, tekan **Buka**.
 
-Pada macOS 12 tempatnya ialah **Keutamaan Sistem ▸ Keselamatan & Privasi ▸ Umum**, dan butangnya di sana ialah **Open Anyway**.
-
-Jika macOS menyatakan aplikasi itu "is damaged and can't be opened", jangan alihkannya ke Tong Sampah. Jalankan baris di bawah dalam Terminal, kemudian buka aplikasi itu semula dan benarkannya seperti di atas. Ia membuang tanda yang dilekatkan oleh macOS pada fail yang dimuat turun daripada internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Binaan Mac sehingga 0.13.4 tidak ditandatangani. Jika anda memasang salah satu daripadanya secara manual, macOS memberi amaran kali pertama anda membukanya, dan anda membenarkannya dengan **Open Anyway** di bawah **Tetapan Sistem ▸ Privasi & Keselamatan**. Aplikasi yang sudah dipasang menerima versi baharu melalui kemas kininya seperti biasa.
 
 Jika macOS menyatakan aplikasi itu tidak disokong pada Mac ini, semak dua perkara:
 

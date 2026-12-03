@@ -52,20 +52,12 @@ Quando o Controle Inteligente de Aplicativos do Windows 11 está ativado, impede
 
 ## Num Mac
 
-Precisa do macOS 12 (Monterey) ou posterior. A versão para Mac não tem assinatura de programador da Apple, por isso, na primeira vez que a abre, o macOS diz que não consegue verificar se a aplicação está livre de software malicioso e não a abre. Permita-a uma só vez, como abaixo.
+Precisa do macOS 12 (Monterey) ou posterior. A partir da 0.13.5, a versão para Mac está assinada com um Apple Developer ID e notarizada pela Apple, por isso abre sem o aviso «não é possível verificar».
 
 1. Abra o dmg e arraste `GenOffice.app` para a pasta **Aplicações**.
-2. Abra o GenOffice a partir da pasta Aplicações. Quando aparecer o aviso, clique em **Concluído**.
-3. Abra **Definições do Sistema ▸ Privacidade e segurança**. Perto do fim, junto à linha que diz que o GenOffice foi bloqueado, clique em **Abrir mesmo assim** e introduza a palavra-passe do Mac. O botão aparece durante cerca de uma hora depois de ter tentado abrir a aplicação.
-4. Na janela que aparece de novo, clique em **Abrir**. A partir daí abre sem aviso.
+2. Abra o GenOffice a partir da pasta Aplicações. Se o macOS perguntar uma vez se quer abrir uma aplicação transferida da internet, clique em **Abrir**.
 
-No macOS 12 o local é **Preferências do Sistema ▸ Segurança e privacidade ▸ Geral**, e o botão aí é **Abrir mesmo assim**.
-
-Se o macOS disser que a aplicação «está danificada e não pode ser aberta», não a mova para o Lixo. Execute a linha abaixo no Terminal, abra a aplicação de novo e permita-a como acima. Ela remove a marca que o macOS associa aos ficheiros transferidos da internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+As versões para Mac até à 0.13.4 não estão assinadas. Se instalar uma delas à mão, o macOS mostra um aviso na primeira vez que a abre, e permite-a com **Abrir mesmo assim** em **Definições do Sistema ▸ Privacidade e segurança**. Uma aplicação já instalada recebe a nova versão pela sua atualização, como de costume.
 
 Se o macOS disser que a aplicação não é suportada neste Mac, verifique duas coisas:
 

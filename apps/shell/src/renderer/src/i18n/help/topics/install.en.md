@@ -52,20 +52,12 @@ When Windows 11's Smart App Control is on, it stops unsigned installers and offe
 
 ## On a Mac
 
-You need macOS 12 (Monterey) or later. The Mac build has no Apple developer signature, so the first time you open it macOS says it cannot verify the app is free of malware and does not open it. Allow it once, as below.
+You need macOS 12 (Monterey) or later. From 0.13.5 the Mac build is signed with an Apple Developer ID and notarized by Apple, so it opens without the "cannot verify" warning.
 
 1. Open the dmg and drag `GenOffice.app` into the **Applications** folder.
-2. Open GenOffice from the Applications folder. When the warning appears, press **Done**.
-3. Open **System Settings ▸ Privacy & Security**. Near the bottom, next to the line saying GenOffice was blocked, press **Open Anyway** and enter your Mac password. The button shows for about an hour after you tried to open the app.
-4. In the window that appears again, press **Open**. From then on it opens without a warning.
+2. Open GenOffice from the Applications folder. If macOS asks once whether to open an app downloaded from the internet, press **Open**.
 
-On macOS 12 the place is **System Preferences ▸ Security & Privacy ▸ General**, and the button is **Open Anyway** there.
-
-If macOS says the app "is damaged and can't be opened", do not move it to the Trash. Run the line below in Terminal, then open the app again and allow it as above. It removes the mark macOS attaches to files downloaded from the internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Mac builds up to 0.13.4 are not signed. If you install one of those by hand, macOS warns the first time you open it, and you allow it with **Open Anyway** under **System Settings ▸ Privacy & Security**. An app that is already installed gets the new version through its update as usual.
 
 If macOS says the app is not supported on this Mac, check two things:
 

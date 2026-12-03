@@ -52,20 +52,12 @@ Lorsque le Contrôle intelligent des applications de Windows 11 est activé, il 
 
 ## Sur un Mac
 
-Il vous faut macOS 12 (Monterey) ou version ultérieure. La version Mac n’a pas de signature de développeur Apple : la première fois que vous l’ouvrez, macOS indique qu’il ne peut pas vérifier que l’application est exempte de logiciels malveillants et ne l’ouvre pas. Autorisez-la une seule fois, comme ci-dessous.
+Il vous faut macOS 12 (Monterey) ou version ultérieure. Depuis la 0.13.5, la version Mac est signée avec un Apple Developer ID et notariée par Apple : elle s’ouvre donc sans l’avertissement « impossible de vérifier ».
 
 1. Ouvrez le dmg et faites glisser `GenOffice.app` dans le dossier **Applications**.
-2. Ouvrez GenOffice depuis le dossier Applications. Quand l’avertissement apparaît, appuyez sur **Terminé**.
-3. Ouvrez **Réglages Système ▸ Confidentialité et sécurité**. Vers le bas, à côté de la ligne indiquant que GenOffice a été bloquée, appuyez sur **Ouvrir quand même** et saisissez le mot de passe de votre Mac. Le bouton reste affiché environ une heure après votre tentative d’ouverture.
-4. Dans la fenêtre qui s’affiche de nouveau, appuyez sur **Ouvrir**. Ensuite, elle s’ouvre sans avertissement.
+2. Ouvrez GenOffice depuis le dossier Applications. Si macOS demande une fois s’il faut ouvrir une application téléchargée depuis Internet, appuyez sur **Ouvrir**.
 
-Sous macOS 12, l’emplacement est **Préférences Système ▸ Sécurité et confidentialité ▸ Général**, et le bouton s’y appelle aussi **Ouvrir quand même**.
-
-Si macOS indique que l’application « est endommagée et ne peut pas être ouverte », ne la mettez pas à la corbeille. Exécutez la ligne ci-dessous dans le Terminal, puis rouvrez l’application et autorisez-la comme ci-dessus. Elle supprime la marque que macOS attache aux fichiers téléchargés depuis Internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Les versions Mac jusqu’à la 0.13.4 ne sont pas signées. Si vous en installez une à la main, macOS affiche un avertissement la première fois que vous l’ouvrez, et vous l’autorisez avec **Ouvrir quand même** dans **Réglages Système ▸ Confidentialité et sécurité**. Une application déjà installée reçoit la nouvelle version par sa mise à jour, comme d’habitude.
 
 Si macOS indique que l’application n’est pas prise en charge sur ce Mac, vérifiez deux choses :
 

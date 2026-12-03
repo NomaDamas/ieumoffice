@@ -52,20 +52,12 @@ Quando il Controllo intelligente delle app di Windows 11 è attivo, blocca i pro
 
 ## Su un Mac
 
-Serve macOS 12 (Monterey) o successivo. La versione per Mac non ha una firma da sviluppatore Apple, quindi la prima volta che la apri macOS dice che non può verificare che l'app sia priva di malware e non la apre. Consentila una sola volta, come indicato sotto.
+Serve macOS 12 (Monterey) o successivo. Dalla 0.13.5 la versione per Mac è firmata con un Apple Developer ID e autenticata (notarizzata) da Apple, quindi si apre senza l'avviso «impossibile verificare».
 
 1. Apri il dmg e trascina `GenOffice.app` nella cartella **Applicazioni**.
-2. Apri GenOffice dalla cartella Applicazioni. Quando compare l'avviso, premi **Fine**.
-3. Apri **Impostazioni di Sistema ▸ Privacy e sicurezza**. Verso il fondo, accanto alla riga che dice che GenOffice è stato bloccato, premi **Apri comunque** e inserisci la password del Mac. Il pulsante compare per circa un'ora dopo che hai provato ad aprire l'app.
-4. Nella finestra che compare di nuovo, premi **Apri**. Da quel momento si apre senza avvisi.
+2. Apri GenOffice dalla cartella Applicazioni. Se macOS chiede una volta se aprire un'app scaricata da internet, premi **Apri**.
 
-Su macOS 12 il percorso è **Preferenze di Sistema ▸ Sicurezza e Privacy ▸ Generali**, e lì il pulsante è **Apri comunque**.
-
-Se macOS dice che l'app «è danneggiata e non può essere aperta», non spostarla nel Cestino. Esegui la riga qui sotto nel Terminale, poi apri di nuovo l'app e consentila come sopra. Rimuove il contrassegno che macOS applica ai file scaricati da internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Le versioni per Mac fino alla 0.13.4 non sono firmate. Se ne installi una a mano, macOS mostra un avviso la prima volta che la apri, e la consenti con **Apri comunque** in **Impostazioni di Sistema ▸ Privacy e sicurezza**. Un'app già installata riceve la nuova versione con il suo aggiornamento, come sempre.
 
 Se macOS dice che l'app non è supportata su questo Mac, controlla due cose:
 

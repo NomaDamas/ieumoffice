@@ -52,20 +52,12 @@ Khi Smart App Control của Windows 11 đang bật, nó chặn các trình cài 
 
 ## Trên Mac
 
-Bạn cần macOS 12 (Monterey) trở lên. Bản Mac không có chữ ký nhà phát triển của Apple, nên lần đầu mở, macOS báo rằng không thể xác minh ứng dụng không chứa phần mềm độc hại và không mở nó. Bạn cho phép một lần, như dưới đây.
+Bạn cần macOS 12 (Monterey) trở lên. Từ 0.13.5, bản Mac được ký bằng Apple Developer ID và được Apple công chứng (notarize), nên ứng dụng mở mà không có cảnh báo "không thể xác minh".
 
 1. Mở tệp dmg và kéo `GenOffice.app` vào thư mục **Ứng dụng**.
-2. Mở GenOffice từ thư mục Ứng dụng. Khi cảnh báo xuất hiện, nhấn **Xong**.
-3. Mở **Cài đặt hệ thống ▸ Quyền riêng tư & Bảo mật**. Gần cuối trang, cạnh dòng cho biết GenOffice đã bị chặn, nhấn **Vẫn mở** rồi nhập mật khẩu Mac của bạn. Nút này hiện trong khoảng một giờ sau khi bạn thử mở ứng dụng.
-4. Trong cửa sổ hiện ra lần nữa, nhấn **Mở**. Từ đó trở đi ứng dụng mở mà không có cảnh báo.
+2. Mở GenOffice từ thư mục Ứng dụng. Nếu macOS hỏi một lần có mở ứng dụng tải từ internet hay không, nhấn **Mở**.
 
-Trên macOS 12, vị trí đó là **Tùy chọn hệ thống ▸ Bảo mật & Quyền riêng tư ▸ Cài đặt chung**, và nút ở đó là **Vẫn mở**.
-
-Nếu macOS báo ứng dụng "is damaged and can't be opened", đừng chuyển nó vào Thùng rác. Hãy chạy dòng dưới đây trong Terminal, rồi mở lại ứng dụng và cho phép như trên. Lệnh này gỡ dấu mà macOS gắn vào các tệp tải từ internet.
-
-```sh
-xattr -dr com.apple.quarantine /Applications/GenOffice.app
-```
+Các bản Mac đến 0.13.4 chưa được ký. Nếu bạn tự cài một trong các bản đó, macOS sẽ cảnh báo lần đầu mở, và bạn cho phép bằng **Vẫn mở** trong **Cài đặt hệ thống ▸ Quyền riêng tư & Bảo mật**. Ứng dụng đã cài sẵn sẽ nhận phiên bản mới qua bản cập nhật như thường lệ.
 
 Nếu macOS báo ứng dụng không được hỗ trợ trên máy Mac này, hãy kiểm tra hai điều:
 
