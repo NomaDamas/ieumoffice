@@ -27,7 +27,7 @@ import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
-import { PAGE_MENU_EVENT } from './hwpPageSelectionModel'
+import { PAGE_DOCUMENT_EDITED_EVENT, PAGE_MENU_EVENT } from './hwpPageSelectionModel'
 import { HwpCellSelection } from './HwpCellSelection'
 import type { PageSelectionLayout, PageSelectionRequest } from './hwpPageSelectionModel'
 import type {
@@ -169,7 +169,7 @@ const STUDIO_DIRTY_EVENT = 'ieum:dirty'
 /** What the app's studio plugin sends (DIRTY_EVENT in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const PLUGIN_DIRTY_EVENT = 'ieum:dirty-changed'
 const PLUGIN_TABLE_STATE_EVENT = 'ieum:mobile-table-state'
-const PLUGIN_EDITED_EVENT = 'ieum:mobile-document-edited'
+const PLUGIN_EDITED_EVENT = PAGE_DOCUMENT_EDITED_EVENT
 const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
