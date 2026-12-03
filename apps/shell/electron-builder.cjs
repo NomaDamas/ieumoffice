@@ -1172,18 +1172,27 @@ if (winSignMode) {
   }
 }
 
-// This product's macOS builds carry no Apple Developer ID (docs/tracking/
-// decisions/0031-unsigned-mac-beta.md): the app is signed ad hoc, which
-// Apple Silicon needs before it runs a binary at all, and nothing is
-// notarized. Hardened runtime is off because, signed ad hoc, its library
-// validation rejects the Electron frameworks. First launch therefore needs
-// the user's explicit "Open Anyway", and Squirrel.Mac cannot install updates
-// into such an app (src/main/updater.ts points a Mac install at the release
-// page instead).
-config.mac.identity = '-'
-config.mac.hardenedRuntime = false
-config.mac.notarize = false
-config.dmg.sign = false
+// macOS signing (docs/tracking/decisions/0196-mac-developer-id.md).
+// The release build sets GENOFFICE_MAC_SIGN=1 with the Developer ID
+// certificate in CSC_LINK / CSC_KEY_PASSWORD and the App Store Connect key in
+// APPLE_API_KEY / APPLE_API_KEY_ID / APPLE_API_ISSUER: the app is signed with
+// hardened runtime and notarized, and build/notarize-dmg.js notarizes and
+// staples each dmg. Any other build (a fork's pull request, a local build
+// without the certificate) stays signed ad hoc as before (decision 0031):
+// Apple Silicon needs some signature before it runs a binary at all, and
+// hardened runtime stays off because, signed ad hoc, its library validation
+// rejects the Electron frameworks.
+if (process.env.GENOFFICE_MAC_SIGN === '1') {
+  delete config.mac.identity
+  config.mac.hardenedRuntime = true
+  config.mac.notarize = true
+  config.dmg.sign = true
+} else {
+  config.mac.identity = '-'
+  config.mac.hardenedRuntime = false
+  config.mac.notarize = false
+  config.dmg.sign = false
+}
 // Every dmg names its CPU (decision 0065). electron-builder leaves the arch
 // out of an x64 name, which would make the Intel dmg the one without a label;
 // the arm64 name stays the one the site and the README point at.
