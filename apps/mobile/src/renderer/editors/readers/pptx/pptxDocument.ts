@@ -37,7 +37,27 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
 /** Default wait before a changed slide is written as the reading position. */
 export const PPTX_POSITION_DELAY_MS = 1000
 
+/** Pause after typing before a note draft is snapshotted into undo history. */
+export const PPTX_UNDO_DELAY_MS = 600
+
+/** Maximum number of speaker-note undo steps kept in memory. */
+export const PPTX_UNDO_LIMIT = 50
+
 export type PptxStatus = 'opening' | 'ready' | 'failed'
+
+export interface PptxNoteEditOptions {
+  /** True while an OS IME (e.g. Hangul) is composing; skips undo checkpointing until ended. */
+  readonly composing?: boolean
+  /** Force an immediate undo snapshot (e.g. on compositionend, blur, or newline). */
+  readonly commitUndo?: boolean
+}
+
+export interface PptxDraftFlusher {
+  /** Awaits any active IME composition (with timeout) and commits the textarea value. */
+  readonly flushAsync: () => Promise<void>
+  /** Synchronously reads the textarea value and blurs if composing. */
+  readonly flushSync: () => void
+}
 
 /** What a view draws for one slide. */
 export interface PptxSlideEntry {
@@ -70,6 +90,22 @@ export interface PptxController {
   isHidden(index: number): boolean
   slideText(index: number): string
   slideNotes(index: number): string
+  /** Updates speaker notes for the current slide (buffered as draft until committed). */
+  editNotes(text: string, options?: PptxNoteEditOptions): void
+  /** Commits the pending draft into the engine (and optionally pushes an undo entry). */
+  commitDraft(recordUndo?: boolean): void
+  /** Registers the mounted textarea's IME flusher; returns an unregister callback. */
+  registerDraftFlusher(flusher: PptxDraftFlusher | null): () => void
+  /** Flushes any active IME composition and commits the pending draft to the engine. */
+  flushActiveDraft(): Promise<void>
+  /** Monotonic revision counter bumped on every note change (for save-while-typing checks). */
+  editRevision(): number
+  canUndo(): boolean
+  canRedo(): boolean
+  undo(): void
+  redo(): void
+  /** Serializes the current deck to .pptx bytes (queued so saves and recoveries never overlap). */
+  saveBytes(options?: { readonly flushDraft?: boolean }): Promise<Uint8Array>
   notesOpen(): boolean
   setNotesOpen(open: boolean): void
   /** True once after opening failed: the view that sees it shows the toast and goes back */
@@ -95,6 +131,22 @@ export interface PptxControllerOptions {
   readonly docKey: string
   readonly base64: string | null
   readonly positionDelayMs?: number
+  readonly undoDelayMs?: number
+  readonly onNotesChanged?: () => void
+}
+
+interface NoteHistoryEntry {
+  readonly slideIndex: number
+  readonly before: ReadonlyMap<string, Uint8Array | null>
+  readonly after: ReadonlyMap<string, Uint8Array | null>
+}
+
+interface NoteDraft {
+  readonly slideIndex: number
+  readonly baseText: string
+  text: string
+  /** Pre-draft archive entry values if background recovery synced an intermediate draft. */
+  preDraftBefore?: Map<string, Uint8Array | null>
 }
 
 interface LiveEntry {
@@ -124,12 +176,15 @@ export function restoredSlideIndex(
 }
 
 export function createPptxController(options: PptxControllerOptions): PptxController {
-  const { client, docKey } = options
+  const { client, docKey, onNotesChanged } = options
   const positionDelayMs = options.positionDelayMs ?? PPTX_POSITION_DELAY_MS
+  const undoDelayMs = options.undoDelayMs ?? PPTX_UNDO_DELAY_MS
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const listeners = new Set<() => void>()
   const entries = new Map<number, LiveEntry>()
   const holders = new Map<string, readonly number[]>()
+  const undoStack: NoteHistoryEntry[] = []
+  const redoStack: NoteHistoryEntry[] = []
 
   let base64: string | null = options.base64
   let deck: PptxDeck | null = null
@@ -142,6 +197,11 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
   let positionTimer: ReturnType<typeof setTimeout> | null = null
   let positionDirty = false
   let writes: Promise<void> = Promise.resolve()
+  let serializeQueue: Promise<unknown> = Promise.resolve()
+  let draft: NoteDraft | null = null
+  let undoTimer: ReturnType<typeof setTimeout> | null = null
+  let editRevision = 0
+  let activeFlusher: PptxDraftFlusher | null = null
 
   const notify = () => {
     version += 1
@@ -255,6 +315,57 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
 
   const openPromise = open()
 
+  const clearUndoTimer = () => {
+    if (undoTimer) {
+      clearTimeout(undoTimer)
+      undoTimer = null
+    }
+  }
+
+  const readSlideNotes = (index: number): string => {
+    if (draft !== null && draft.slideIndex === index) return draft.text
+    return deck ? deck.slideNotes(index) : ''
+  }
+
+  const pushUndo = (entry: NoteHistoryEntry) => {
+    undoStack.push(entry)
+    if (undoStack.length > PPTX_UNDO_LIMIT) undoStack.shift()
+    redoStack.length = 0
+  }
+
+  const commitDraft = (recordUndo = true) => {
+    clearUndoTimer()
+    if (!draft || !deck) return
+    const { slideIndex, text, preDraftBefore } = draft
+    draft = null
+    if (preDraftBefore) {
+      deck.applyArchiveSnapshot(preDraftBefore)
+    }
+    const patch = deck.editSlideNotes(slideIndex, text)
+    if (recordUndo && patch !== null) {
+      pushUndo({ slideIndex, before: patch.before, after: patch.after })
+    }
+    notify()
+  }
+
+  const flushActiveDraft = async (): Promise<void> => {
+    if (activeFlusher) {
+      await activeFlusher.flushAsync()
+    }
+    commitDraft(true)
+  }
+
+  const moveToSlide = (index: number) => {
+    if (!deck || deck.slideCount === 0) return
+    const next = Math.min(Math.max(0, Math.trunc(index)), deck.slideCount - 1)
+    if (next === current) return
+    current = next
+    positionDirty = true
+    if (positionTimer) clearTimeout(positionTimer)
+    positionTimer = setTimeout(() => void writePosition(), positionDelayMs)
+    notify()
+  }
+
   return {
     startedAt,
     status: () => status,
@@ -272,11 +383,9 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       if (!deck || deck.slideCount === 0) return
       const next = Math.min(Math.max(0, Math.trunc(index)), deck.slideCount - 1)
       if (next === current) return
-      current = next
-      positionDirty = true
-      if (positionTimer) clearTimeout(positionTimer)
-      positionTimer = setTimeout(() => void writePosition(), positionDelayMs)
-      notify()
+      activeFlusher?.flushSync()
+      commitDraft(true)
+      moveToSlide(next)
     },
     entry(index) {
       const entry = entries.get(index)
@@ -289,7 +398,101 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     },
     isHidden: (index) => (deck ? deck.isHidden(index) : false),
     slideText: (index) => (deck ? deck.slideText(index) : ''),
-    slideNotes: (index) => (deck ? deck.slideNotes(index) : ''),
+    slideNotes: readSlideNotes,
+    editNotes(text, editOptions) {
+      if (!deck || deck.slideCount === 0 || disposed) return
+      const normalized = text.replace(/\r\n?/g, '\n')
+      const prev = readSlideNotes(current)
+      if (draft === null || draft.slideIndex !== current) {
+        if (draft !== null) commitDraft(true)
+        draft = { slideIndex: current, baseText: deck.slideNotes(current), text: normalized }
+      } else {
+        draft.text = normalized
+      }
+      const changed = normalized !== prev
+      if (changed) {
+        editRevision += 1
+        onNotesChanged?.()
+      }
+      if (editOptions?.composing) {
+        clearUndoTimer()
+        if (changed) notify()
+        return
+      }
+      const prevLines = (prev.match(/\n/g) ?? []).length
+      const nextLines = (normalized.match(/\n/g) ?? []).length
+      if (editOptions?.commitUndo || (changed && nextLines !== prevLines)) {
+        commitDraft(true)
+        return
+      }
+      clearUndoTimer()
+      if (draft.text !== draft.baseText) {
+        undoTimer = setTimeout(() => commitDraft(true), undoDelayMs)
+      }
+      if (changed) notify()
+    },
+    commitDraft,
+    registerDraftFlusher(flusher) {
+      activeFlusher = flusher
+      return () => {
+        if (activeFlusher === flusher) activeFlusher = null
+      }
+    },
+    flushActiveDraft,
+    editRevision: () => editRevision,
+    canUndo: () => undoStack.length > 0 || (draft !== null && draft.text !== draft.baseText),
+    canRedo: () => redoStack.length > 0,
+    undo() {
+      if (!deck || disposed) return
+      activeFlusher?.flushSync()
+      commitDraft(true)
+      const entry = undoStack.pop()
+      if (!entry) return
+      deck.applyArchiveSnapshot(entry.before)
+      redoStack.push(entry)
+      editRevision += 1
+      onNotesChanged?.()
+      if (current !== entry.slideIndex) moveToSlide(entry.slideIndex)
+      else notify()
+    },
+    redo() {
+      if (!deck || disposed) return
+      activeFlusher?.flushSync()
+      commitDraft(true)
+      const entry = redoStack.pop()
+      if (!entry) return
+      deck.applyArchiveSnapshot(entry.after)
+      undoStack.push(entry)
+      editRevision += 1
+      onNotesChanged?.()
+      if (current !== entry.slideIndex) moveToSlide(entry.slideIndex)
+      else notify()
+    },
+    saveBytes(saveOptions) {
+      const task = serializeQueue
+        .catch(() => {})
+        .then(async () => {
+          await openPromise
+          if (!deck || disposed) throw new Error('pptx deck is not ready')
+          if (saveOptions?.flushDraft !== false) {
+            await flushActiveDraft()
+          } else if (draft !== null) {
+            // Sync draft bytes into the archive for background recovery without stealing focus or breaking undo grouping
+            if (deck.slideNotes(draft.slideIndex) !== draft.text) {
+              const patch = deck.editSlideNotes(draft.slideIndex, draft.text)
+              if (patch) {
+                draft.preDraftBefore ??= new Map()
+                for (const [path, bytes] of patch.before) {
+                  if (!draft.preDraftBefore.has(path)) draft.preDraftBefore.set(path, bytes)
+                }
+              }
+            }
+          }
+          return deck.saveBytes()
+        })
+      serializeQueue = task
+      return task
+    },
     notesOpen: () => notesOpen,
     setNotesOpen(open) {
       if (open === notesOpen) return
@@ -359,6 +562,11 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     },
     dispose() {
       if (disposed) return
+      clearUndoTimer()
+      activeFlusher = null
+      draft = null
+      undoStack.length = 0
+      redoStack.length = 0
       void writePosition()
       disposed = true
       base64 = null
