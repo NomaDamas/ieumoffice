@@ -112,4 +112,8 @@ export const cs = {
     'Smažou se dočasné kopie obrázků, které AI vytvořila nebo stáhla, a přiložených fotek.',
   aiResultsClearBusy: 'Během práce AI nelze mazat.',
   aiResultsClearFailed: 'Vymazání se nepodařilo.',
+  aiVaultResetNotice:
+    'Bezpečnostní klíč zařízení se změnil, proto byly uložené údaje o připojení k AI smazány. Připojte se znovu.',
+  aiKeyStoreUnavailable: 'Teď to nelze ověřit. Zkuste to znovu.',
+  aiKeyStoreSaveBlocked: 'Teď to nelze uložit. Zkuste to za chvíli znovu.',
 } as const satisfies Record<keyof typeof zh, string>

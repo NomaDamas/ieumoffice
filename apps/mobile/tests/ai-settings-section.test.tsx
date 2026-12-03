@@ -18,7 +18,7 @@ import {
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { ko } from '../src/renderer/i18n/ko'
 import { ko as aiKo } from '../src/renderer/i18n/ai/ko'
-import { SettingsScreen } from '../src/renderer/settings/SettingsScreen'
+import { SettingsScreen, type SettingsScreenProps } from '../src/renderer/settings/SettingsScreen'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
 import {
   EMPTY_SNAPSHOT,
@@ -49,7 +49,12 @@ afterEach(() => {
 const toggle = () => byTestId<HTMLInputElement>('settings-ai-enabled-toggle')!
 
 /** The settings screen alone (no useMobileAi): the run state comes from the module store. */
-async function mountBare(aiEnabled = true): Promise<{
+async function mountBare(
+  aiEnabled = true,
+  overrides: Partial<
+    Pick<SettingsScreenProps, 'aiSettings' | 'chatgptStatus' | 'onValidateAndSaveKey'>
+  > = {},
+): Promise<{
   prefs: () => MobileAppPrefs
   updates: MobileAppPrefsPatch[]
 }> {
@@ -66,8 +71,8 @@ async function mountBare(aiEnabled = true): Promise<{
     return (
       <SettingsScreen
         prefs={prefs}
-        aiSettings={EMPTY_SNAPSHOT}
-        chatgptStatus={{ state: 'hidden' }}
+        aiSettings={overrides.aiSettings ?? EMPTY_SNAPSHOT}
+        chatgptStatus={overrides.chatgptStatus ?? { state: 'hidden' }}
         backups={[]}
         onBack={() => {}}
         onUpdatePrefs={(patch) => {
@@ -75,7 +80,7 @@ async function mountBare(aiEnabled = true): Promise<{
           setPrefs((prev) => ({ ...prev, ...patch }))
         }}
         onSelectProvider={() => {}}
-        onValidateAndSaveKey={async () => {}}
+        onValidateAndSaveKey={overrides.onValidateAndSaveKey ?? (async () => {})}
         onRemoveKey={async () => {}}
         onChatgptSignIn={async () => {}}
         onChatgptSignOut={async () => {}}
@@ -214,6 +219,77 @@ const BASE = 'https://ai.home.example/v1'
 async function openCustom() {
   await click(byTestId('ai-custom-trigger'))
 }
+
+describe('the device key store out of reach', () => {
+  const KEYSTORE_REFUSAL = {
+    code: 'INTERNAL_ERROR',
+    messageKey: 'mobile.vault.keystoreUnavailable',
+  }
+
+  it('says so in the key status place instead of showing keys as missing', async () => {
+    await mountBare(true, { aiSettings: { ...EMPTY_SNAPSHOT, keyStoreUnavailable: true } })
+    expect(byTestId('ai-keystore-unavailable')?.textContent).toBe(aiKo.aiKeyStoreUnavailable)
+  })
+
+  it('shows nothing of it when the key store answers', async () => {
+    await mountBare(true)
+    expect(byTestId('ai-keystore-unavailable')).toBeNull()
+  })
+
+  it('shows nothing of it while AI is off', async () => {
+    await mountBare(false, { aiSettings: { ...EMPTY_SNAPSHOT, keyStoreUnavailable: true } })
+    expect(byTestId('ai-keystore-unavailable')).toBeNull()
+    expect(document.body.textContent).not.toContain(aiKo.aiKeyStoreUnavailable)
+  })
+
+  it('does not present the ChatGPT error as a sign-in failure', async () => {
+    await mountBare(true, {
+      aiSettings: { ...EMPTY_SNAPSHOT, chatgptVisible: true, keyStoreUnavailable: true },
+      chatgptStatus: { state: 'error' },
+    })
+    const card = byTestId('settings-chatgpt-card')
+    expect(card?.textContent).toContain(aiKo.aiKeyStoreUnavailable)
+    expect(card?.textContent).not.toContain('error')
+    expect(card?.textContent).not.toContain(ko.settingsChatgptContinue)
+  })
+
+  it('shows a short reason when a key save is refused', async () => {
+    await mountBare(true, {
+      onValidateAndSaveKey: async () => {
+        throw KEYSTORE_REFUSAL
+      },
+    })
+    await click(
+      Array.from(document.querySelectorAll('.mobile-accordion-trigger')).find((b) =>
+        b.textContent?.includes('OpenAI'),
+      ) ?? null,
+    )
+    await typeInto(document.querySelector('.mobile-key-form input'), 'sk-test')
+    await click(
+      Array.from(document.querySelectorAll('.mobile-key-form button')).find(
+        (b) => !(b as HTMLButtonElement).disabled,
+      ) ?? null,
+    )
+    const alert = document.querySelector('.mobile-inline-alert[role="alert"]')
+    expect(alert?.textContent).toBe(aiKo.aiKeyStoreSaveBlocked)
+    expect(document.body.textContent).not.toContain('sk-test')
+  })
+
+  it('shows the same reason when the self-hosted server save is refused', async () => {
+    const fake = makeSettingsFake()
+    await mountSettings(fake)
+    const transport = fake.client.transport
+    const invoke = transport.invoke.bind(transport)
+    transport.invoke = (async (command: string, args?: Record<string, unknown>) => {
+      if (command === 'mobile_ai_set_custom_endpoint') throw KEYSTORE_REFUSAL
+      return invoke(command, args)
+    }) as typeof transport.invoke
+    await openCustom()
+    await typeInto(byTestId('ai-custom-url'), 'https://ai.home.example/v1')
+    await click(byTestId('ai-custom-save'))
+    expect(byTestId('ai-custom-reason')?.textContent).toBe(aiKo.aiKeyStoreSaveBlocked)
+  })
+})
 
 describe('the self-hosted server row', () => {
   it('refuses an http address with the reason and saves nothing', async () => {

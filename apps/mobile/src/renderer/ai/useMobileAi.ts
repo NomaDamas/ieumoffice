@@ -33,6 +33,7 @@ import type {
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { AiSheetPanel, type AiPanelChangeCard } from '../components/AiSheetPanel'
 import type { EditorAiRun, EditorDocument } from '../editors/editorKind'
+import { translateMobile } from '../i18n'
 import type { SettingsScreenProps } from '../settings/SettingsScreen'
 import type { MobileAiSettingsSlot } from './settingsSlot'
 import { AiReportHost, type AiReportTarget } from './AiReportHost'
@@ -69,6 +70,7 @@ const DEFAULT_AI_SETTINGS: MobileAiSettingsSnapshot = {
   configuredProviders: {},
   chatgptVisible: false,
   subscriptionNoticeVersion: 0,
+  keyStoreUnavailable: false,
 }
 
 const DEFAULT_CHATGPT_STATUS: MobileChatGptStatus = { state: 'hidden' }
@@ -93,6 +95,8 @@ export interface UseMobileAiOptions {
   getLang(): Lang
   /** Shows the settings screen (the AI state is refreshed first). */
   openSettings(): void
+  /** Shows a message in the app's one toast (the vault reset notice). */
+  showNotice?(message: string): void
 }
 
 /** The AI props App passes to SettingsScreen. */
@@ -253,14 +257,51 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     [outbound],
   )
 
+  // spec 2.3: Rust wiped unreadable AI connection slots and keeps a pending notice. It shows
+  // once, and only while AI is on (off: it waits for AI to be turned on). Checks and the
+  // acknowledgement run one after another, so a check never sees a notice already shown.
+  const vaultRef = useRef({ pending: false, shownUnacked: false, chain: Promise.resolve() })
+  const queueVault = useCallback((step: () => Promise<void>) => {
+    const vault = vaultRef.current
+    vault.chain = vault.chain.then(step).catch(() => {})
+  }, [])
+  const settleVaultNotice = useCallback(() => {
+    const vault = vaultRef.current
+    queueVault(async () => {
+      if (!vault.pending || !aiEnabledRef.current) return
+      vault.pending = false
+      // a notice shown whose acknowledgement failed is acknowledged again, not shown again
+      if (!vault.shownUnacked) {
+        optionsRef.current.showNotice?.(
+          translateMobile(optionsRef.current.getLang(), 'aiVaultResetNotice'),
+        )
+      }
+      vault.shownUnacked = true
+      await client.ackAiVaultResetNotice()
+      vault.shownUnacked = false
+    })
+  }, [client, queueVault])
+  const checkVault = useCallback(() => {
+    const vault = vaultRef.current
+    queueVault(async () => {
+      const check = await client.aiVaultCheck()
+      if (check.resetNoticePending) vault.pending = true
+    })
+    settleVaultNotice()
+  }, [client, queueVault, settleVaultNotice])
+  useEffect(() => {
+    if (aiEnabled) settleVaultNotice()
+  }, [aiEnabled, settleVaultNotice])
+
   const refreshAiState = useCallback(async () => {
+    checkVault()
     const [settings, cgStatus] = await Promise.all([
       client.getAiSettings().catch(() => DEFAULT_AI_SETTINGS),
       client.chatgptStatus().catch(() => DEFAULT_CHATGPT_STATUS),
     ])
     setAiSettings(settings)
     setChatgptStatus(cgStatus)
-  }, [client])
+  }, [client, checkVault])
 
   // ── the conversation ──────────────────────────────────────────────────────
 
