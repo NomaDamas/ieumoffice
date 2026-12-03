@@ -139,4 +139,10 @@ export const tr = {
   webHtmlStyleClear: 'Temizle',
   webHtmlStyleClearProp: '{prop} temizle',
   webHtmlStyleAppliedList: 'Uygulanan stiller',
+  webEditorCrashed: 'Bu belge gösterilemedi.',
+  webEditorCrashSavingRecovery: 'Değişiklikleriniz kurtarma kopyası olarak saklanıyor…',
+  webEditorCrashRecoverySaved: 'Değişiklikleriniz kurtarma kopyası olarak saklandı.',
+  webEditorCrashRecoveryFailed:
+    'Değişiklikleriniz kurtarma kopyası olarak saklanamadı. Geri döndüğünüzde kaydetmek isteyip istemediğiniz sorulacak.',
+  webEditorCrashBack: 'Geri dön',
 } as const satisfies Record<keyof typeof zh, string>

@@ -143,4 +143,11 @@ export const fr = {
   webHtmlStyleClear: 'Effacer',
   webHtmlStyleClearProp: 'Effacer {prop}',
   webHtmlStyleAppliedList: 'Styles appliqués',
+  webEditorCrashed: "Impossible d'afficher ce document.",
+  webEditorCrashSavingRecovery: 'Conservation de vos modifications dans une copie de récupération…',
+  webEditorCrashRecoverySaved:
+    'Vos modifications ont été conservées dans une copie de récupération.',
+  webEditorCrashRecoveryFailed:
+    'Impossible de conserver vos modifications dans une copie de récupération. En revenant, il vous sera demandé si vous voulez les enregistrer.',
+  webEditorCrashBack: 'Retour',
 } as const satisfies Record<keyof typeof zh, string>

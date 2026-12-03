@@ -138,4 +138,9 @@ export const zhTW = {
   webHtmlStyleClear: '清除',
   webHtmlStyleClearProp: '清除{prop}',
   webHtmlStyleAppliedList: '已套用的樣式',
+  webEditorCrashed: '無法顯示此文件。',
+  webEditorCrashSavingRecovery: '正在將修改保存為復原副本…',
+  webEditorCrashRecoverySaved: '修改已保存為復原副本。',
+  webEditorCrashRecoveryFailed: '無法將修改保存為復原副本。返回時會詢問是否儲存。',
+  webEditorCrashBack: '返回',
 } as const satisfies Record<keyof typeof zh, string>

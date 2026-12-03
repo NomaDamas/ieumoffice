@@ -144,4 +144,10 @@ export const de = {
   webHtmlStyleClear: 'Zurücksetzen',
   webHtmlStyleClearProp: '{prop} zurücksetzen',
   webHtmlStyleAppliedList: 'Angewendete Stile',
+  webEditorCrashed: 'Dieses Dokument konnte nicht angezeigt werden.',
+  webEditorCrashSavingRecovery: 'Ihre Änderungen werden als Wiederherstellungskopie gesichert…',
+  webEditorCrashRecoverySaved: 'Ihre Änderungen wurden als Wiederherstellungskopie gesichert.',
+  webEditorCrashRecoveryFailed:
+    'Ihre Änderungen konnten nicht als Wiederherstellungskopie gesichert werden. Beim Zurückgehen werden Sie gefragt, ob Sie speichern möchten.',
+  webEditorCrashBack: 'Zurück',
 } as const satisfies Record<keyof typeof zh, string>

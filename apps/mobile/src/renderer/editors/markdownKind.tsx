@@ -1,6 +1,15 @@
-import { iconPx } from '../ds'
+import { Button, iconPx } from '../ds'
 import { IconFileText } from '../components/MobileIcons'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import type { ConversionReport } from '@genoffice/odt-engine'
 import { WEB_EXPORT_MIME, saveNewFile } from '@genoffice/mobile-bridge/html'
 import {
@@ -85,6 +94,38 @@ async function convertMarkdown(
   return { bytes, lossy: lossCount > 0 }
 }
 
+/** What became of the unsaved edits when the editor area failed. */
+type CrashRecoveryOutcome = 'clean' | 'saved' | 'failed'
+
+/** Name, message and stack of a render error: never the document text. */
+function describeRenderError(error: unknown): string {
+  if (error instanceof Error) return error.stack ?? `${error.name}: ${error.message}`
+  return `non-Error value thrown (${typeof error})`
+}
+
+/**
+ * Catches what the editor area throws while rendering (on open and later, while editing) and
+ * shows `fallback` instead of leaving the dark background with nothing on it.
+ */
+class MarkdownErrorBoundary extends Component<
+  { readonly children: ReactNode; readonly fallback: () => ReactNode },
+  { readonly failed: boolean }
+> {
+  override state = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  override componentDidCatch(error: unknown): void {
+    console.error('[mobile markdown] the editor area failed to render', describeRenderError(error))
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? this.props.fallback() : this.props.children
+  }
+}
+
 function createKeptState<T extends object>(initial: T) {
   let value = initial
   const listeners = new Set<() => void>()
@@ -140,6 +181,29 @@ function startMarkdownDocument(
   const setNoticeBanner = host.setNotice
   const refreshHomeData = host.refreshHome
 
+  /** Whether this document last told App it has unsaved edits (App may also mark it on its own). */
+  let dirtyKnown = false
+  const markDirty = (dirty: boolean) => {
+    dirtyKnown = dirty
+    host.markDirty(dirty)
+  }
+  /** The recovery copy made after the editor area failed; once per failure. */
+  let crashRecovery: Promise<CrashRecoveryOutcome> | null = null
+  /**
+   * Keeps unsaved edits as a recovery copy. The text comes from the app's last text state, not
+   * from the editor, which may be broken after the error. Its result is checked, unlike the
+   * timer's copy, so a failure is told rather than dropped.
+   */
+  const keepCrashRecovery = (dirty: boolean): Promise<CrashRecoveryOutcome> => {
+    crashRecovery ??= dirty
+      ? markdownApi.writeRecovery(currentSession, kept.get().markdownText).then(
+          (result): CrashRecoveryOutcome => (result.ok ? 'saved' : 'failed'),
+          (): CrashRecoveryOutcome => 'failed',
+        )
+      : Promise.resolve<CrashRecoveryOutcome>('clean')
+    return crashRecovery
+  }
+
   // The session of this document as App's active document has it; this object
   // lives only while the document is the active one.
   let currentSession = openedSession
@@ -149,6 +213,7 @@ function startMarkdownDocument(
     isUntitled: boolean
   }) => {
     currentSession = meta.session
+    dirtyKnown = meta.dirty
     host.updateSession(meta)
   }
 
@@ -164,7 +229,8 @@ function startMarkdownDocument(
 
   /** Every change of the text: unsaved, and the recovery copy waits for the next pause. */
   const textChanged = () => {
-    host.markDirty(true)
+    crashRecovery = null
+    markDirty(true)
     host.contentChanged()
   }
 
@@ -200,7 +266,7 @@ function startMarkdownDocument(
     }
     try {
       await markdownApi.saveDocument(session, currentText)
-      host.markDirty(changedSince(currentText))
+      markDirty(changedSince(currentText))
       showToast(tNow('savedNotice'))
       await refreshHomeData()
       return true
@@ -264,7 +330,67 @@ function startMarkdownDocument(
     }
   }
 
-  function MarkdownWorkspace({ frame, mode, canEdit, lang }: EditorWorkspaceProps) {
+  /** Shown in place of the editor area after it failed to render. */
+  function MarkdownErrorScreen({ frame, lang }: Pick<EditorWorkspaceProps, 'frame' | 'lang'>) {
+    const t = (key: MobileStringKey) => translateMobile(lang, key)
+    // decided once, when the error is shown: nothing can be edited any more
+    const [dirty] = useState(() => dirtyKnown || frame.saveState !== 'saved')
+    const [outcome, setOutcome] = useState<CrashRecoveryOutcome | 'saving'>(
+      dirty ? 'saving' : 'clean',
+    )
+    useEffect(() => {
+      let live = true
+      void keepCrashRecovery(dirty).then((next) => {
+        if (live) setOutcome(next)
+      })
+      return () => {
+        live = false
+      }
+    }, [dirty])
+    const goBack = async () => {
+      // A kept copy holds the edits: leave without the unsaved prompt (the copy is not
+      // discarded on this path). Otherwise the usual prompt asks, so nothing is dropped silently.
+      if ((await keepCrashRecovery(dirty)) === 'saved') markDirty(false)
+      frame.onBack()
+    }
+    return (
+      <div className="mobile-md-error" role="alert" data-testid="md-error-screen">
+        <p className="mobile-md-error-title">{t('webEditorCrashed')}</p>
+        {outcome === 'saving' && (
+          <p className="mobile-md-error-detail">{t('webEditorCrashSavingRecovery')}</p>
+        )}
+        {outcome === 'saved' && (
+          <p className="mobile-md-error-detail">{t('webEditorCrashRecoverySaved')}</p>
+        )}
+        {outcome === 'failed' && (
+          <p className="mobile-md-error-detail" data-tone="error">
+            {t('webEditorCrashRecoveryFailed')}
+          </p>
+        )}
+        <Button
+          variant="primary"
+          data-testid="md-error-back"
+          busy={outcome === 'saving'}
+          busyLabel={t('webEditorCrashSavingRecovery')}
+          onClick={() => void goBack()}
+        >
+          {t('webEditorCrashBack')}
+        </Button>
+      </div>
+    )
+  }
+
+  function MarkdownWorkspace(props: EditorWorkspaceProps) {
+    return (
+      <MarkdownErrorBoundary
+        fallback={() => <MarkdownErrorScreen frame={props.frame} lang={props.lang} />}
+      >
+        <MarkdownWorkspaceContent {...props} />
+      </MarkdownErrorBoundary>
+    )
+  }
+
+  function MarkdownWorkspaceContent({ frame, mode, canEdit, lang }: EditorWorkspaceProps) {
     const { markdownText, zoomScale, odtReport } = useSyncExternalStore(kept.subscribe, kept.get)
     const [findOpen, setFindOpen] = useState(false)
     const closeFind = useCallback(() => setFindOpen(false), [])

@@ -143,4 +143,10 @@ export const nl = {
   webHtmlStyleClear: 'Wissen',
   webHtmlStyleClearProp: '{prop} wissen',
   webHtmlStyleAppliedList: 'Toegepaste stijlen',
+  webEditorCrashed: 'Dit document kan niet worden weergegeven.',
+  webEditorCrashSavingRecovery: 'Je wijzigingen worden bewaard als herstelkopie…',
+  webEditorCrashRecoverySaved: 'Je wijzigingen zijn bewaard als herstelkopie.',
+  webEditorCrashRecoveryFailed:
+    'Je wijzigingen konden niet als herstelkopie worden bewaard. Bij teruggaan wordt gevraagd of je ze wilt opslaan.',
+  webEditorCrashBack: 'Terug',
 } as const satisfies Record<keyof typeof zh, string>
