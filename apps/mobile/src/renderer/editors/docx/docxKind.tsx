@@ -189,6 +189,13 @@ export function createDocxEditorKind(
               const text = () => {
                 if (handle) {
                   if (cached?.handle === handle && cached.revision === revision) return cached.text
+                  // getSaveInput() records the document a running save will mark as saved:
+                  // never call it while a save is under way, or text typed meanwhile (an
+                  // unfinished Korean composition does not bump `revision`) would be marked saved.
+                  if (saving)
+                    return cached?.handle === handle
+                      ? cached.text
+                      : (fromFile ??= docxParsedText(parsed))
                   const doc = (handle.getSaveInput() as { doc?: unknown }).doc
                   if (doc && typeof doc === 'object' && 'type' in doc) {
                     const current = docxEditorText(doc as Parameters<typeof docxEditorText>[0])

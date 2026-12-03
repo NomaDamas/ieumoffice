@@ -231,7 +231,11 @@ const aiContext: EditorAiContext = {
 
 const READ_ONLY_TOOLS = ['list_units', 'read_unit', 'web_search', 'read_url']
 
-async function openWith(bytes: Uint8Array, parts: Partial<DocxParts> = {}) {
+async function openWith(
+  bytes: Uint8Array,
+  parts: Partial<DocxParts> = {},
+  clientExtra: Record<string, unknown> = {},
+) {
   const kind = createDocxEditorKind({
     loadParts: async () => ({
       mount: null,
@@ -250,7 +254,10 @@ async function openWith(bytes: Uint8Array, parts: Partial<DocxParts> = {}) {
   })
   const opened = await kind.open({
     session,
-    client: { readFileBytes: async () => ({ bytesBase64: toBase64(bytes) }) } as never,
+    client: {
+      readFileBytes: async () => ({ bytesBase64: toBase64(bytes) }),
+      ...clientExtra,
+    } as never,
     isUntitled: false,
   })
   return opened.start(host)
@@ -422,6 +429,122 @@ describe('Word read-only AI', () => {
       changed()
       expect(run.skill.buildContext!()).toContain('Typed on the phone')
       expect(run.skill.buildContext!()).not.toContain('Text on disk')
+    } finally {
+      await act(async () => root.unmount())
+      doc.dispose?.()
+      container.remove()
+      localStorage.removeItem('ieum.mobile.hwpLayout')
+      vi.unstubAllGlobals()
+    }
+  }, 60_000)
+
+  it('does not ask the editor for its save input while a save is under way', async () => {
+    let editedDoc: unknown = null
+    let changed = () => {}
+    const getSaveInput = vi.fn(() => ({ doc: editedDoc }))
+    const handle = {
+      onChange: (listener: () => void) => {
+        changed = listener
+        return () => {}
+      },
+      onSelectionChange: () => () => {},
+      isDirty: () => editedDoc !== null,
+      getSaveInput,
+      destroy: vi.fn(),
+      setEditable: vi.fn(),
+      markSaved: vi.fn(),
+    } as unknown as DocxEditorHandle
+    const mount = vi.fn(async (options: { container: HTMLElement }) => {
+      options.container.textContent = 'Editing surface'
+      return handle
+    })
+    let finishBuild: (bytes: Uint8Array) => void = () => {}
+    const save = {
+      checkEditable: async () => ({ editable: true as const }),
+      buildBytes: () =>
+        new Promise<Uint8Array>((resolve) => {
+          finishBuild = resolve
+        }),
+      verify: async () => {},
+    }
+    const saveFileBytes = vi.fn(async () => ({}))
+    const doc = await openWith(
+      await buildDocx({ bodyXml: p('Text on disk') }),
+      {
+        mount,
+        save: save as never,
+        Toolbar: () => <div data-testid="word-fake-toolbar" />,
+      },
+      { saveFileBytes },
+    )
+    const container = document.body.appendChild(document.createElement('div'))
+    const root = createRoot(container)
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const render = async (mode: 'view' | 'edit') => {
+      const frame: EditorFrameProps = {
+        docTitle: session.name,
+        docFormat: 'docx',
+        saveState: 'saved',
+        mode,
+        canEdit: doc.editable === true,
+        aiEnabled: false,
+        aiPanelContent: null,
+        onBack: vi.fn(),
+        onEnterEdit: vi.fn(),
+        onDone: vi.fn(),
+        onExitEdit: vi.fn(),
+        onSave: vi.fn(),
+        onShare: vi.fn(),
+        onOpenBackups: vi.fn(),
+      }
+      const Workspace = doc.Workspace
+      await act(async () => {
+        root.render(
+          <MobileLocaleProvider lang="en">
+            <BackStackProvider>
+              <Workspace
+                frame={frame}
+                mode={mode}
+                canEdit={frame.canEdit}
+                lang="en"
+                theme="light"
+              />
+            </BackStackProvider>
+          </MobileLocaleProvider>,
+        )
+      })
+    }
+    try {
+      await settle(doc)
+      await render('view')
+      await render('edit')
+      await vi.waitFor(async () => {
+        await act(async () => {})
+        expect(mount).toHaveBeenCalled()
+      })
+      editedDoc = {
+        type: 'doc',
+        content: [
+          { type: 'docParagraph', content: [{ type: 'text', text: 'Typed before saving' }] },
+        ],
+      }
+      changed()
+      const run = await doc.createAiRun!(aiContext)
+      const saving = doc.save!({ session, dirty: true, isUntitled: false } as never, false)
+      await vi.waitFor(() => expect(getSaveInput).toHaveBeenCalled())
+      const callsBySave = getSaveInput.mock.calls.length
+      // typing goes on while the save is written (a composition does not bump the revision)
+      editedDoc = {
+        type: 'doc',
+        content: [
+          { type: 'docParagraph', content: [{ type: 'text', text: 'Typed during the save' }] },
+        ],
+      }
+      const context = run.skill.buildContext!()
+      expect(getSaveInput.mock.calls.length).toBe(callsBySave)
+      expect(context).not.toContain('Typed during the save')
+      finishBuild(Uint8Array.of(1, 2, 3))
+      await saving
     } finally {
       await act(async () => root.unmount())
       doc.dispose?.()
