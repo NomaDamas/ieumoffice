@@ -11,6 +11,7 @@
 import {
   getSlideHidden,
   getSlideNotes,
+  notesPathForSlide,
   openPptx,
   savePptx,
   setSlideNotes,
@@ -70,6 +71,8 @@ export interface PptxDeck {
   isHidden(index: number): boolean
   /** Text of the slide's boxes, tables and groups, one paragraph per line */
   slideText(index: number): string
+  /** Raw XML of the slide part and of its notes part (null when absent), for the AI's redaction check */
+  partXml(index: number): { readonly slide: string | null; readonly notes: string | null }
   /** Revokes every URL and drops the deck; later calls throw */
   dispose(): void
 }
@@ -186,6 +189,15 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
       let text = texts.get(index)
       if (text === undefined) texts.set(index, (text = slideText(slide)))
       return text
+    },
+    partXml(index) {
+      const slide = slideAt(index)
+      const { archive } = live().opened
+      const notesPath = notesPathForSlide(archive, slide.path)
+      return {
+        slide: archive.readText(slide.path),
+        notes: notesPath ? archive.readText(notesPath) : null,
+      }
     },
     dispose() {
       media?.dispose()
