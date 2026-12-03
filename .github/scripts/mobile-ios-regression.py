@@ -875,8 +875,15 @@ def v7_pdf_redact(p):
     p.see('[data-testid="pdf-scroll"]', 35)
     p.click('[data-testid="editor-mode-toggle"]')
     p.see('[data-mode="edit"] [data-testid="pdf-scroll"]', 15)
-    has_redact = p.evaluate("!!document.querySelector('[data-testid=\"pdf-tool-redact\"]')")
-    assert has_redact, "V7 PDF redaction is in the build but its edit tool is missing"
+    # Redaction lives in the edit mode's "more" sheet, not among the quick tools.
+    p.click('[data-testid="editor-more-btn"]')
+    p.see('[data-testid="editor-more-sheet"]', 15)
+    has_redact = p.evaluate("!!document.querySelector('[data-testid=\"editor-more-pdfEdit-redact\"]')")
+    assert has_redact, "V7 PDF redaction is in the build but its more-menu entry is missing"
+    p.shot("01-more-sheet")
+    p.click('[data-testid="editor-more-pdfEdit-redact"]')
+    p.see('[data-testid^="pdf-redact-layer-"]', 15)
+    p.shot("02-redact-mode")
 
 
 def v8_pptx_notes(p):
