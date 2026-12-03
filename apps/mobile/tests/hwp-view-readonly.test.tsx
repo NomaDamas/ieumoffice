@@ -169,14 +169,8 @@ describe('HWP view mode', () => {
     expect(fire(canvas(), 'drop').defaultPrevented).toBe(true)
     render('edit')
     all()
-    expect(seen()).toEqual([
-      'mousedown',
-      'dblclick',
-      'drop',
-      'contextmenu',
-      'mousedown',
-      'pointerdown',
-    ])
+    // all but the PC menu, which never opens on mobile (hwp-context-menu.test.tsx)
+    expect(seen()).toEqual(['mousedown', 'dblclick', 'drop', 'mousedown', 'pointerdown'])
     expect(fire(canvas(), 'dragover').defaultPrevented).toBe(false)
     render('view')
     all()

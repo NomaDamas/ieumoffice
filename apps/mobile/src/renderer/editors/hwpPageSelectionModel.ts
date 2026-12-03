@@ -60,9 +60,25 @@ export function selectionMenuAnchor(
   }
 }
 
+/**
+ * Fired on the page surface for a menu request that the app already kept from the page editor
+ * at the frame's window (HwpMobileEditor), so the text selection still learns of it.
+ */
+export const PAGE_MENU_EVENT = 'ieum-page-menu'
+
 const LONG_PRESS_MS = 460
 const MOVE_LIMIT_PX = 10
 const COMPATIBILITY_CLICK_MS = 550
+/**
+ * How long after the system cancelled a still press its menu request still means that press.
+ * Android WebView cancels the pointer right before it asks for a menu on its own long press,
+ * which may come before LONG_PRESS_MS (the system's hold delay is a user setting, 0.3 s or more).
+ */
+const MENU_AFTER_CANCEL_MS = 300
+
+/** Presses that select text when held: a finger and a pen, not a mouse. */
+const holdsToSelect = (event: PointerEvent) =>
+  event.pointerType === 'touch' || event.pointerType === 'pen'
 
 export function attachPageSelectionGestures(
   surface: HTMLElement,
@@ -71,6 +87,8 @@ export function attachPageSelectionGestures(
   let press: { id: number; x: number; y: number; moved: boolean; fired: boolean } | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let recentlyHeldUntil = 0
+  /** A still press the system cancelled, for the menu request that follows the cancel. */
+  let cancelled: { x: number; y: number; until: number } | null = null
   const cancelTimer = () => clearTimeout(timer)
   const suppressCompatibilityClick = (event: PointerEvent) => {
     recentlyHeldUntil = Date.now() + COMPATIBILITY_CLICK_MS
@@ -79,8 +97,11 @@ export function attachPageSelectionGestures(
 
   const down = (event: PointerEvent) => {
     recentlyHeldUntil = 0
-    if (event.pointerType !== 'touch') return
+    cancelled = null
+    if (!holdsToSelect(event)) return
     cancelTimer()
+    // A new first pointer: the lift of the press held so far went where it was not seen.
+    if (press && event.isPrimary === true) press = null
     if (press) {
       press.moved = true
       handlers.motion()
@@ -108,12 +129,14 @@ export function attachPageSelectionGestures(
   }
   const finish = (event: PointerEvent) => {
     if (!press || press.id !== event.pointerId) return
+    const press0 = press
     const { moved, fired } = press
     press = null
     cancelTimer()
     if (fired) {
       suppressCompatibilityClick(event)
     } else if (event.type === 'pointercancel') {
+      if (!moved) cancelled = { x: press0.x, y: press0.y, until: Date.now() + MENU_AFTER_CANCEL_MS }
       handlers.motion()
     } else if (!moved && handlers.clear()) {
       const { clientX, clientY } = event
@@ -130,9 +153,21 @@ export function attachPageSelectionGestures(
     event.preventDefault()
     event.stopImmediatePropagation()
   }
+  // The system's own long press: its menu never opens, and a still press selects from it.
   const blockContextMenu = (event: Event) => {
     event.preventDefault()
     event.stopImmediatePropagation()
+    if (press && !press.moved && !press.fired) {
+      cancelTimer()
+      press.fired = true
+      handlers.begin(press.x, press.y)
+      return
+    }
+    const held = cancelled
+    cancelled = null
+    if (!held || Date.now() > held.until) return
+    recentlyHeldUntil = Date.now() + COMPATIBILITY_CLICK_MS
+    handlers.begin(held.x, held.y)
   }
   const startPinch = (event: TouchEvent) => {
     if (event.touches.length < 2) return
@@ -147,6 +182,7 @@ export function attachPageSelectionGestures(
   surface.addEventListener('mousedown', blockHeldClick, true)
   surface.addEventListener('click', blockHeldClick, true)
   surface.addEventListener('contextmenu', blockContextMenu, true)
+  surface.addEventListener(PAGE_MENU_EVENT, blockContextMenu)
   surface.addEventListener('touchstart', startPinch, { capture: true, passive: true })
   return () => {
     cancelTimer()
@@ -157,6 +193,7 @@ export function attachPageSelectionGestures(
     surface.removeEventListener('mousedown', blockHeldClick, true)
     surface.removeEventListener('click', blockHeldClick, true)
     surface.removeEventListener('contextmenu', blockContextMenu, true)
+    surface.removeEventListener(PAGE_MENU_EVENT, blockContextMenu)
     surface.removeEventListener('touchstart', startPinch, true)
   }
 }
