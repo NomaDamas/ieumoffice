@@ -842,6 +842,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   /** The flow under way, so a late end of an earlier one changes nothing. */
   const pdfFlowIdRef = useRef(0)
   const pdfFlowRef = useRef<PdfFlow | null>(null)
+  /**
+   * Set from the start of [인쇄] or [PDF로 내보내기] until its last await settles. The progress
+   * overlay ends before the print bytes (up to 32 MB) are sent, so the flow alone cannot stop a
+   * second tap from building and sending again.
+   */
+  const pdfBusyRef = useRef(false)
   const [pdfFlow, setPdfFlowState] = useState<PdfFlow | null>(null)
   const setPdfFlow = useCallback((next: PdfFlow | null) => {
     pdfFlowRef.current = next
@@ -923,33 +929,39 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   /** [PDF로 내보내기]: make the PDF, then offer [Share] and [Save] in the result sheet. */
   const runPdfExport = useCallback(async () => {
-    const made = await makePdf('share')
-    if (!made) return
-    const { id, doc, opened, exported } = made
-    if (exported.kind === 'session-original') {
-      updatePdfFlow(id, () => null)
-      try {
-        await opened.doc.share(doc)
-      } catch (err) {
-        pdfErrorToast(err, 'homePdfShareFailed')
-      }
-      return
-    }
+    if (pdfBusyRef.current) return
+    pdfBusyRef.current = true
     try {
-      const { pdfSuggestedName } = await import('@genoffice/mobile-bridge/print')
-      updatePdfFlow(id, () => ({
-        phase: 'result',
-        id,
-        seq: opened.seq,
-        sessionId: doc.session.sessionId,
-        fileName: pdfSuggestedName(exported.fileName),
-        bytes: exported.bytes,
-        noticeKey: exported.noticeKey,
-        busy: false,
-      }))
-    } catch (err) {
-      updatePdfFlow(id, () => null)
-      pdfErrorToast(err, 'homePdfExportFailed')
+      const made = await makePdf('share')
+      if (!made) return
+      const { id, doc, opened, exported } = made
+      if (exported.kind === 'session-original') {
+        updatePdfFlow(id, () => null)
+        try {
+          await opened.doc.share(doc)
+        } catch (err) {
+          pdfErrorToast(err, 'homePdfShareFailed')
+        }
+        return
+      }
+      try {
+        const { pdfSuggestedName } = await import('@genoffice/mobile-bridge/print')
+        updatePdfFlow(id, () => ({
+          phase: 'result',
+          id,
+          seq: opened.seq,
+          sessionId: doc.session.sessionId,
+          fileName: pdfSuggestedName(exported.fileName),
+          bytes: exported.bytes,
+          noticeKey: exported.noticeKey,
+          busy: false,
+        }))
+      } catch (err) {
+        updatePdfFlow(id, () => null)
+        pdfErrorToast(err, 'homePdfExportFailed')
+      }
+    } finally {
+      pdfBusyRef.current = false
     }
   }, [makePdf, pdfErrorToast, updatePdfFlow])
 
@@ -989,26 +1001,33 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   /** [인쇄]: make the PDF under the same overlay, then open the system print dialog. */
   const runPdfPrint = useCallback(async () => {
-    const made = await makePdf('print')
-    if (!made) return
-    const { id, doc, exported } = made
-    updatePdfFlow(id, () => null)
+    if (pdfBusyRef.current) return
+    pdfBusyRef.current = true
     try {
-      const printBridge = await import('@genoffice/mobile-bridge/print')
-      if (exported.kind === 'session-original') {
-        await printBridge.printSessionPdf(client, doc.session.sessionId)
-        return
+      const made = await makePdf('print')
+      if (!made) return
+      const { id, doc, exported } = made
+      updatePdfFlow(id, () => null)
+      try {
+        const printBridge = await import('@genoffice/mobile-bridge/print')
+        if (exported.kind === 'session-original') {
+          await printBridge.printSessionPdf(client, doc.session.sessionId)
+          return
+        }
+        await printBridge.printPdfBytes(client, {
+          sessionId: doc.session.sessionId,
+          suggestedName: exported.fileName,
+          bytes: exported.bytes,
+        })
+        if (exported.noticeKey) {
+          showToast(translateMobile(langRef.current, exported.noticeKey))
+        }
+      } catch (err) {
+        pdfErrorToast(err, 'homePrintFailed')
       }
-      await printBridge.printPdfBytes(client, {
-        sessionId: doc.session.sessionId,
-        suggestedName: exported.fileName,
-        bytes: exported.bytes,
-      })
-      if (exported.noticeKey) {
-        showToast(translateMobile(langRef.current, exported.noticeKey))
-      }
-    } catch (err) {
-      pdfErrorToast(err, 'homePrintFailed')
+    } finally {
+      // held until the print call settles: the overlay is gone while the bytes are sent
+      pdfBusyRef.current = false
     }
   }, [client, makePdf, pdfErrorToast, showToast, updatePdfFlow])
 

@@ -35,11 +35,20 @@ export interface EpubAiBook {
 
 const clean = (text: string | null): string => (text ?? '').trim()
 
-/** Reads the chapter on screen and finds out whether the book has any text at all. */
-export async function readEpubForAi(source: EpubAiSource): Promise<EpubAiBook> {
+/**
+ * Reads the chapter on screen and finds out whether the book has any text at all.
+ * `knownHasText` is that answer from an earlier run on the same book: when given, the other
+ * chapters are not walked again.
+ */
+export async function readEpubForAi(
+  source: EpubAiSource,
+  knownHasText?: boolean,
+): Promise<EpubAiBook> {
   const current = Math.min(Math.max(0, source.current), Math.max(0, source.chapterCount - 1))
   const currentText = source.chapterCount > 0 ? clean(await source.chapterText(current)) : ''
   let hasText = currentText !== ''
+  if (knownHasText !== undefined)
+    return { source, current, currentText, hasText: hasText || knownHasText }
   for (let i = 0; !hasText && i < source.chapterCount; i++) {
     if (i === current) continue
     hasText = clean(await source.chapterText(i).catch(() => null)) !== ''

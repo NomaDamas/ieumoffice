@@ -1,7 +1,8 @@
 // AI panel layout guard. jsdom cannot measure layout, so this reads the CSS sources and checks
 // the rules that keep the composer visible: the panel is a flexible fill (not height: 100%) under
 // the tablet dock's title row, the dock lifts above the keyboard with --m-kb, only the message
-// list shrinks, and the phone sheet body hands its height to the panel.
+// list shrinks (down to a least height, then the panel scrolls), and the phone sheet body
+// hands its height to the panel.
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,16 +58,21 @@ describe('AI panel layout CSS', () => {
     expect(decl(dock, 'min-height')).toBe('0')
   })
 
-  it('only the message list shrinks and scrolls; the composer keeps its height', () => {
+  it('only the message list shrinks and scrolls, down to its least height; the composer keeps its height', () => {
     expect(decl(block(aiCss, '.mobile-ai-panel > *'), 'flex-shrink')).toBe('0')
+    const panel = block(aiCss, '.mobile-ai-panel')
+    expect(decl(panel, '--m-ai-messages-min-height')).toMatch(/^\d+px$/)
+    expect(decl(panel, 'overflow-y')).toBe('auto')
     const messages = block(aiCss, '.mobile-ai-messages')
-    expect(decl(messages, 'min-height')).toBe('0')
+    expect(decl(messages, 'min-height')).toBe('var(--m-ai-messages-min-height)')
     expect(decl(messages, 'overflow-y')).toBe('auto')
     expect(decl(messages, 'flex')).toMatch(/^1 1/)
     const composer = block(aiCss, '.mobile-ai-composer')
     expect(decl(composer, 'flex-shrink')).toBe('0')
     expect(decl(composer, 'position')).toBe('sticky')
     expect(decl(composer, 'bottom')).toBe('0')
+    // opaque, so the list scrolling under the pinned composer does not show through
+    expect(decl(composer, 'background')).toBe('var(--ai-composer-bg)')
   })
 
   it('the phone sheet body hands its height to the panel', () => {

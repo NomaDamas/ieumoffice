@@ -5,6 +5,9 @@
 /* ── AI Panel (IeumOffice AiPanel aesthetic) ───────────────────────────── */
 
 .mobile-ai-panel {
+  /* The least height the message list keeps when notices crowd the panel; past that the
+   * panel scrolls (tests/ai-panel-layout-chromium.test.ts measures it). */
+  --m-ai-messages-min-height: 96px;
   display: flex;
   flex-direction: column;
   gap: var(--m-space-3);
@@ -58,7 +61,9 @@
 
 .mobile-ai-messages {
   flex: 1 1 0;
-  min-height: 0;
+  /* Never collapse to nothing: when the notices, quick requests and composer leave less
+   * room than this, the panel scrolls and the sticky composer stays on top of the list. */
+  min-height: var(--m-ai-messages-min-height);
   overflow-y: auto;
   display: flex;
   flex-direction: column;

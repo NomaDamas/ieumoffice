@@ -442,6 +442,37 @@ describe('printing from the More sheet', () => {
     expect(q(div, 'pdf-export-result-sheet')).toBeNull()
   })
 
+  it('ignores a second Print tap while the PDF is still being sent to print', async () => {
+    const sent = deferred<void>()
+    bridge.printPdfBytes.mockImplementation(() => sent.promise)
+    const div = await openDocument()
+    await choosePrint(div)
+    expect(bridge.printPdfBytes).toHaveBeenCalledTimes(1)
+    expect(q(div, 'pdf-export-progress')).toBeNull()
+    await choosePrint(div)
+    expect(fake.exportCalls).toHaveLength(1)
+    expect(bridge.printPdfBytes).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      sent.resolve()
+      await settle()
+    })
+    // once the send settles, Print works again
+    await choosePrint(div)
+    expect(fake.exportCalls).toHaveLength(2)
+    expect(bridge.printPdfBytes).toHaveBeenCalledTimes(2)
+  })
+
+  it('allows printing again after the send fails', async () => {
+    bridge.printPdfBytes.mockImplementationOnce(async () => {
+      throw new Error('send failed')
+    })
+    const div = await openDocument()
+    await choosePrint(div)
+    await choosePrint(div)
+    expect(fake.exportCalls).toHaveLength(2)
+    expect(bridge.printPdfBytes).toHaveBeenCalledTimes(2)
+  })
+
   it('prints an unchanged PDF session from its original', async () => {
     fake.exportImpl = async () => ({ kind: 'session-original', fileName: 'Untitled.md' })
     const div = await openDocument()
