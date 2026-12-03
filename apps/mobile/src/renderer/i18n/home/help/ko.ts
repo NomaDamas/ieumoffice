@@ -51,7 +51,7 @@ export const ko = {
   homeHelpAiBody2:
     '쓰려면 설정에서 AI를 켜고, AI 연결에서 API 키를 넣거나 무료 연결을 고르세요. 이 앱의 계정은 필요 없어요.',
   homeHelpAiBody3:
-    'AI에게 무언가를 부탁할 때만 그 내용이 고른 AI 서비스로 가요. 다시 끄면 AI 단추가 모두 사라져요. 워드, PPT, EPUB 책, 마인드맵에서는 AI가 내용을 읽고 답해 주지만, 아직 문서를 직접 고치지는 못해요.',
+    'AI에게 무언가를 부탁할 때만 그 내용이 고른 AI 서비스로 가요. 다시 끄면 AI 단추가 모두 사라져요. 워드·파워포인트·전자책(EPUB)·마인드맵에서는 AI가 내용을 읽고 답해 주지만, 아직 문서를 직접 고치지는 못해요.',
 
   homeHelpFeedbackTitle: '의견 보내기',
   homeHelpFeedbackBody:
