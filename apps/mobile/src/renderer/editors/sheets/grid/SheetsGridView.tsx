@@ -23,6 +23,7 @@ import { FormulaKeyboardBar } from './FormulaKeyboardBar'
 import { HeaderMenuSheet } from './HeaderMenuSheet'
 import { SheetSwitcher } from './SheetSwitcher'
 import { applyFreeze } from './ViewMenuSheet'
+import { installAiSheetReveal } from './aiSheetReveal'
 import { selectCellForMenu } from './cellMenu'
 import { installFloatingReports } from './floatingReports'
 import { selectHeaderLine, type HeaderAxis } from './headerMenu'
@@ -135,6 +136,7 @@ export default function SheetsGridView({
 
   const reporter = useFloatingReporter()
   useEffect(() => (grid ? installFloatingReports(grid, reporter) : undefined), [grid, reporter])
+  useEffect(() => (grid ? installAiSheetReveal(grid) : undefined), [grid])
 
   // Keep the persistent Univer grid's darkMode synced when switching theme in Settings or OS night mode.
   useEffect(() => {
