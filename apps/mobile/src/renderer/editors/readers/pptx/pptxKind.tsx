@@ -326,6 +326,7 @@ function startPptxDocument(
         isHidden: (index) => ready.isHidden(index),
         partXml: (index) => ready.partXml(index),
         notesDraft: (index) => ready.notesDraft(index),
+        marksAtOpen: (index) => ready.marksAtOpen(index),
       })
       const skill = createReadOnlyDocSkill(createPptxAiReader(deck), {
         id: 'pptx-read-only',

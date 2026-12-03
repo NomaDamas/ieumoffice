@@ -19,6 +19,7 @@ import {
 } from '@genoffice/pptx-engine'
 import { buildRenderSlide, type RenderSlide } from '@genoffice/pptx-render'
 import { createSlideMediaStore, type SlideMediaStore } from './media'
+import { hasPptxRedactionTrace } from './pptxRedaction'
 import { slideText } from './text'
 
 /** Why a deck did not open: over the engine's zip limits, or not a readable deck */
@@ -73,6 +74,13 @@ export interface PptxDeck {
   slideText(index: number): string
   /** Raw XML of the slide part and of its notes part (null when absent), for the AI's redaction check */
   partXml(index: number): { readonly slide: string | null; readonly notes: string | null }
+  /**
+   * Hidden-text marks as the deck was opened, for the AI: whether the slide's notes part carried
+   * any trace of a mark, and whether a part (slide or notes) that carried one has changed since.
+   * The engine's notes writer drops the marks, so a changed part's words are no longer known
+   * to be safe to send.
+   */
+  marksAtOpen(index: number): { readonly notesMarked: boolean; readonly markedPartChanged: boolean }
   /** Revokes every URL and drops the deck; later calls throw */
   dispose(): void
 }
@@ -99,6 +107,25 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
   let media: SlideMediaStore | null = createSlideMediaStore(source.archive)
   const renders = new Map<number, { widthPx: number; slide: RenderSlide }>()
   const texts = new Map<number, string>()
+  // the parts as opened (references only: the engine replaces an entry's bytes when it writes it)
+  const openedEntries = new Map(source.archive.entries)
+  const openedTrace = new Map<string, boolean>()
+  const markedAtOpen = (path: string | null): boolean => {
+    if (path === null) return false
+    let traced = openedTrace.get(path)
+    if (traced === undefined) {
+      const bytes = openedEntries.get(path)
+      traced = bytes ? hasPptxRedactionTrace(new TextDecoder().decode(bytes)) : false
+      openedTrace.set(path, traced)
+    }
+    return traced
+  }
+  const sameBytes = (a: Uint8Array | undefined, b: Uint8Array | undefined): boolean => {
+    if (a === b) return true
+    if (!a || !b || a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+    return true
+  }
   const slideCount = source.deck.slides.length
   const size = { cx: source.deck.size.cx, cy: source.deck.size.cy }
 
@@ -199,10 +226,29 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
         notes: notesPath ? archive.readText(notesPath) : null,
       }
     },
+    marksAtOpen(index) {
+      const slide = slideAt(index)
+      const { archive } = live().opened
+      const notesPath = notesPathForSlide(archive, slide.path)
+      const changed = (path: string | null): boolean =>
+        path !== null &&
+        markedAtOpen(path) &&
+        !sameBytes(openedEntries.get(path), archive.entries.get(path))
+      // every notes part that was marked when opened counts, whichever slide points at it now
+      let notesChanged = false
+      for (const path of openedEntries.keys()) {
+        if (/^ppt\/notesSlides\/[^/]+\.xml$/.test(path) && changed(path)) notesChanged = true
+      }
+      return {
+        notesMarked: markedAtOpen(notesPath),
+        markedPartChanged: changed(slide.path) || changed(notesPath) || notesChanged,
+      }
+    },
     dispose() {
       media?.dispose()
       media = null
       opened = null
+      openedEntries.clear()
       renders.clear()
       texts.clear()
     },

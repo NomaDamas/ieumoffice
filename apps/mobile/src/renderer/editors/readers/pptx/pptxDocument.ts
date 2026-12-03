@@ -99,6 +99,8 @@ export interface PptxController {
   notesDraft(
     index: number,
   ): { readonly text: string; readonly earlierParts: readonly string[] } | null
+  /** See `PptxDeck.marksAtOpen`; nothing marked when the deck is not open. */
+  marksAtOpen(index: number): { readonly notesMarked: boolean; readonly markedPartChanged: boolean }
   /** Updates speaker notes for the current slide (buffered as draft until committed). */
   editNotes(text: string, options?: PptxNoteEditOptions): void
   /** Commits the pending draft into the engine (and optionally pushes an undo entry). */
@@ -409,6 +411,8 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     slideText: (index) => (deck ? deck.slideText(index) : ''),
     slideNotes: readSlideNotes,
     partXml: (index) => (deck ? deck.partXml(index) : { slide: null, notes: null }),
+    marksAtOpen: (index) =>
+      deck ? deck.marksAtOpen(index) : { notesMarked: false, markedPartChanged: false },
     notesDraft(index) {
       if (draft === null || draft.slideIndex !== index) return null
       const decoder = new TextDecoder()

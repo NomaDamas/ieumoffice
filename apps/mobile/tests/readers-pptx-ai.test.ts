@@ -203,6 +203,7 @@ interface FakeSlide {
   readonly notes?: string
   readonly hidden?: boolean
   readonly draft?: { text: string; earlierParts?: string[] }
+  readonly marksAtOpen?: { notesMarked: boolean; markedPartChanged: boolean }
 }
 
 function source(slides: FakeSlide[], current = 0): PptxAiSource {
@@ -215,6 +216,7 @@ function source(slides: FakeSlide[], current = 0): PptxAiSource {
       const draft = slides[i]!.draft
       return draft ? { text: draft.text, earlierParts: draft.earlierParts ?? [] } : null
     },
+    marksAtOpen: (i) => slides[i]!.marksAtOpen ?? { notesMarked: false, markedPartChanged: false },
   }
 }
 
@@ -296,6 +298,36 @@ describe('pptx AI text', () => {
             slide: slideXml([run('A')]),
             notes: notesXml([run(`remember ${SECRET}`)]),
             draft: { text: `remember ${SECRET}`, earlierParts: [marked] },
+          },
+        ]),
+      ),
+    ).toThrow(RedactionMarkError)
+  })
+
+  it('fails when a part that carried a mark when opened was changed since', () => {
+    // the engine's notes writer drops marks: the part may look clean now
+    expect(() =>
+      readPptxForAi(
+        source([
+          {
+            slide: slideXml([run('A')]),
+            notes: notesXml([run(`remember ${SECRET}`)]),
+            marksAtOpen: { notesMarked: true, markedPartChanged: true },
+          },
+        ]),
+      ),
+    ).toThrow(RedactionMarkError)
+  })
+
+  it('fails when notes that carried a mark when opened are being edited', () => {
+    expect(() =>
+      readPptxForAi(
+        source([
+          {
+            slide: slideXml([run('A')]),
+            notes: notesXml([run('clean now')]),
+            draft: { text: `remember ${SECRET}` },
+            marksAtOpen: { notesMarked: true, markedPartChanged: false },
           },
         ]),
       ),

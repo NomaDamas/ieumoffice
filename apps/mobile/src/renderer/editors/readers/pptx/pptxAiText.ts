@@ -35,6 +35,11 @@ export interface PptxAiSource {
   notesDraft(
     index: number,
   ): { readonly text: string; readonly earlierParts: readonly string[] } | null
+  /**
+   * Marks as the deck was opened: whether the slide's notes carried any trace of one, and
+   * whether a part that carried one has changed since (the engine's notes writer drops marks)
+   */
+  marksAtOpen(index: number): { readonly notesMarked: boolean; readonly markedPartChanged: boolean }
 }
 
 export interface PptxAiSlide {
@@ -156,7 +161,12 @@ function notesWords(xml: string): string {
   return lines.join('\n').replace(/\r\n?/g, '\n')
 }
 
-function slideNotes(source: PptxAiSource, index: number, notesXml: string | null): string {
+function slideNotes(
+  source: PptxAiSource,
+  index: number,
+  notesXml: string | null,
+  notesMarkedAtOpen: boolean,
+): string {
   const draft = source.notesDraft(index)
   // the redaction check runs on the stored part either way: a mark that cannot be
   // read fails the deck even while the notes box is open
@@ -164,7 +174,7 @@ function slideNotes(source: PptxAiSource, index: number, notesXml: string | null
   if (!draft) return stored
   // the notes box shows the stored notes as plain text, hidden words included: typing
   // that started from marked notes cannot be sent
-  if ([notesXml ?? '', ...draft.earlierParts].some(hasPptxRedactionTrace)) {
+  if (notesMarkedAtOpen || [notesXml ?? '', ...draft.earlierParts].some(hasPptxRedactionTrace)) {
     throw new RedactionMarkError('speaker notes with hidden text are being edited')
   }
   return draft.text.replace(/\r\n?/g, '\n')
@@ -177,13 +187,19 @@ function slideNotes(source: PptxAiSource, index: number, notesXml: string | null
 export function readPptxForAi(source: PptxAiSource): PptxAiDeck {
   const slides: PptxAiSlide[] = []
   for (let index = 0; index < source.slideCount; index++) {
+    const marks = source.marksAtOpen(index)
+    // a marked part rewritten in this session (a committed notes edit) has lost its marks:
+    // its words are no longer known to be safe, whatever the part shows now
+    if (marks.markedPartChanged) {
+      throw new RedactionMarkError('text with hidden words was edited in this session')
+    }
     const parts = source.partXml(index)
     const text = parts.slide === null ? '' : slideWords(redactPptxPartXml(parts.slide))
     slides.push({
       number: index + 1,
       hidden: source.isHidden(index),
       text,
-      notes: slideNotes(source, index, parts.notes),
+      notes: slideNotes(source, index, parts.notes, marks.notesMarked),
     })
   }
   return { current: source.current, slides }
