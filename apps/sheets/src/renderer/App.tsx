@@ -5526,7 +5526,14 @@ export function App({
         // getVisibleRange lags the jump by a frame (same as name-box goto) —
         // anchor the first stream at the restored cell, not the stale origin.
         const openingSheet = restoredSheet ?? worksheet
-        const initialRange = loadVisibleRange(
+        let markViewportReady: (() => void) | undefined
+        const viewportReady =
+          opts?.onInitialRangeLoaded && state.formulaMode && !isManualCalculation(runtime)
+            ? new Promise<void>((resolve) => {
+                markViewportReady = resolve
+              })
+            : undefined
+        void loadVisibleRange(
           runtime,
           lazyWorkbookRef,
           openingSheet,
@@ -5534,26 +5541,20 @@ export function App({
           restore && restoredSheet
             ? { row: restore.viewRow, column: restore.viewColumn }
             : undefined,
+          false,
+          markViewportReady,
         )
-        const fullLoad = state.formulaMode
-          ? startFullLoad(runtime, lazyWorkbookRef, setMessage)
-          : null
-        void initialRange
           .then(
             async () => {
               if (
-                opts?.onInitialRangeLoaded &&
+                viewportReady &&
                 lazyWorkbookRef.current === state &&
-                fullLoad &&
                 !isManualCalculation(runtime)
               ) {
-                const sheetId = openingSheet.getSheetId()
-                const rangePending =
-                  !state.loadedRanges.has(sheetId) || state.decorationsPendingSheets.has(sheetId)
                 await waitForOpeningToday(
                   runtime.univerAPI.getFormula(),
                   openingSheet,
-                  rangePending ? fullLoad : undefined,
+                  viewportReady,
                 )
               }
               opts?.onInitialRangeLoaded?.()
@@ -5577,7 +5578,9 @@ export function App({
             setMessage(notice)
             showToast(notice, 'info')
           })
-        if (!fullLoad) {
+        if (state.formulaMode) {
+          void startFullLoad(runtime, lazyWorkbookRef, setMessage)
+        } else {
           // Deferred so first paint and initial streaming win the sidecar.
           setTimeout(() => {
             void activateFormulaClosure(runtime, lazyWorkbookRef, setMessage)
