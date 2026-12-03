@@ -130,7 +130,7 @@ export const pl = {
   aiPlaceholder: 'Zapytaj o dokument lub poproś o edycję…',
   aiSend: 'Wyślij',
   aiStop: 'Zatrzymaj',
-  aiEmptyHint: 'Podsumuj dokument lub poproś AI o bezpośrednią edycję.',
+  aiEmptyHint: 'Zapytaj o cokolwiek w tym dokumencie albo zacznij od przycisku poniżej.',
   aiReadOnlyHint: 'Dokument tylko do odczytu lub chroniony: tylko pytania i podsumowania.',
   aiSwitchedToEditNotice: 'Automatycznie przełączono w tryb Edycji dla zmian AI.',
   aiOffNotice: 'Asystent AI jest wyłączony w Ustawieniach.',

@@ -127,7 +127,7 @@ export const zhTW = {
   aiPlaceholder: '詢問文件內容或請求編輯…',
   aiSend: '傳送',
   aiStop: '停止',
-  aiEmptyHint: '可摘要文件內容或請 AI 直接編輯正文。',
+  aiEmptyHint: '可以針對這份文件隨意提問，或點下方的按鈕開始。',
   aiReadOnlyHint: '此文件為唯讀或受保護文件，僅支援提問與摘要。',
   aiSwitchedToEditNotice: 'AI 編輯文件時已自動切換為編輯模式。',
   aiOffNotice: 'AI 助理已在設定中關閉。',

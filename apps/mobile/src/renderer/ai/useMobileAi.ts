@@ -32,7 +32,7 @@ import type {
 } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import { AiSheetPanel, type AiPanelChangeCard } from '../components/AiSheetPanel'
-import type { EditorAiRun, EditorDocument } from '../editors/editorKind'
+import type { EditorAiEditing, EditorAiRun, EditorDocument } from '../editors/editorKind'
 import type { SettingsScreenProps } from '../settings/SettingsScreen'
 import type { MobileAiSettingsSlot } from './settingsSlot'
 import { AiReportHost, type AiReportTarget } from './AiReportHost'
@@ -87,6 +87,8 @@ export interface UseMobileAiOptions {
   getActiveDoc(): ActiveDocState | null
   /** The active opened document; a document without createAiRun sends nothing. */
   getOpenedDocument(): EditorDocument | null
+  /** The active kind's `aiEditing`: what the AI may do with its text (the panel's chips and notice). */
+  getAiEditing?(): EditorAiEditing | undefined
   getMode(): DocumentMode
   /** Puts the document in edit mode (state and App's mode ref) when the AI edits a viewed document. */
   setModeEdit(): void
@@ -708,6 +710,7 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
   })
 
   const effectiveAiEnabled = aiEnabled && options.getOpenedDocument()?.aiAvailable !== false
+  const aiEditing = options.getAiEditing?.()
 
   const sheetPanel = createElement(AiSheetPanel, {
     aiEnabled: effectiveAiEnabled,
@@ -716,6 +719,8 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     messages: aiMessages,
     streaming: aiStreaming,
     canMutate,
+    readOnlyKind: aiEditing === 'readOnly',
+    canPolish: aiEditing === 'text' && canMutate,
     autoSwitchedNotice: aiAutoSwitched,
     recoveryNotice: notice?.kind ?? null,
     noticeResetsAt: notice?.resetsAt ?? null,

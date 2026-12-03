@@ -44,6 +44,13 @@ export const tr = {
     'Seçili metni (hiçbir şey seçili değilse belgenin tamamını), kolay okunur metne ihtiyaç duyan birinin anlayabileceği şekilde Türkçe açıkla. Gündelik sözcükler ve kısa cümleler kullan; hiçbir olguyu, sayıyı veya koşulu atlama. Belgeyi değiştirme.',
   aiQuickTranslatePrompt:
     'Seçili metni (hiçbir şey seçili değilse belgenin tamamını) Türkçeye çevir. Zaten Türkçeyse İngilizceye çevir. Çeviriyi yanıtında göster ve belgeyi değiştirme.',
+  aiQuickSummary: 'Özetle',
+  aiQuickPolish: 'Düzelt',
+  aiQuickSummaryPrompt:
+    'Seçili metni (hiçbir şey seçili değilse belgenin tamamını) Türkçe olarak kısaca özetle. Ana noktaları, olguları ve sayıları koru. Özeti yanıtında göster ve belgeyi değiştirme.',
+  aiQuickPolishPrompt:
+    'Seçili metnin (hiçbir şey seçili değilse belgenin tamamının) yazımını ve cümlelerini belgeyi doğrudan düzenleyerek düzelt. Anlamı değiştirme; olguları, sayıları ve adları olduğu gibi bırak.',
+  aiReadOnlyKindNotice: 'Yapay zekâ bu tür belgeleri henüz doğrudan düzenleyemiyor',
   aiPhotoAttach: 'Fotoğraf',
   aiPhotoRemove: 'Fotoğrafı çıkar',
   aiPhotoNoVision: 'Seçilen model fotoğrafları göremiyor.',

@@ -43,6 +43,13 @@ export const id = {
     'Jelaskan teks yang dipilih (atau seluruh dokumen jika tidak ada yang dipilih) dalam bahasa Indonesia agar orang yang membutuhkan teks mudah dibaca juga bisa memahaminya. Gunakan kata sehari-hari dan kalimat pendek, dan jangan lewatkan satu pun fakta, angka, atau syarat. Jangan ubah dokumen.',
   aiQuickTranslatePrompt:
     'Terjemahkan teks yang dipilih (atau seluruh dokumen jika tidak ada yang dipilih) ke bahasa Indonesia. Jika sudah dalam bahasa Indonesia, terjemahkan ke bahasa Inggris. Tampilkan terjemahannya dalam jawaban dan jangan ubah dokumen.',
+  aiQuickSummary: 'Ringkas',
+  aiQuickPolish: 'Rapikan',
+  aiQuickSummaryPrompt:
+    'Ringkas secara singkat teks yang dipilih (atau seluruh dokumen jika tidak ada yang dipilih) dalam bahasa Indonesia. Pertahankan poin utama, fakta, dan angka. Tampilkan ringkasannya dalam jawaban dan jangan ubah dokumen.',
+  aiQuickPolishPrompt:
+    'Rapikan ejaan dan kalimat pada teks yang dipilih (atau seluruh dokumen jika tidak ada yang dipilih) dengan mengedit dokumen secara langsung. Jangan ubah maknanya, dan biarkan fakta, angka, serta nama apa adanya.',
+  aiReadOnlyKindNotice: 'Jenis dokumen ini belum bisa diedit langsung oleh AI',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Hapus foto',
   aiPhotoNoVision: 'Model yang dipilih tidak bisa melihat foto.',

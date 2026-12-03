@@ -127,7 +127,7 @@ export const cs = {
   aiPlaceholder: 'Zeptejte se na dokument nebo požádejte o úpravy…',
   aiSend: 'Odeslat',
   aiStop: 'Zastavit',
-  aiEmptyHint: 'Shrňte dokument nebo požádejte AI o přímou úpravu textu.',
+  aiEmptyHint: 'Zeptejte se na cokoli k tomuto dokumentu, nebo začněte tlačítkem níže.',
   aiReadOnlyHint: 'Dokument jen pro čtení nebo chráněný: povoleny jen dotazy a shrnutí.',
   aiSwitchedToEditNotice: 'Automaticky přepnuto do režimu úprav pro změny AI.',
   aiOffNotice: 'AI asistent je vypnut v Nastavení.',

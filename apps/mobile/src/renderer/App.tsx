@@ -175,6 +175,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     canMutate: canEditActive,
     getActiveDoc: () => activeDocRef.current,
     getOpenedDocument: () => openedDocRef.current?.doc ?? null,
+    getAiEditing: () => openedDocRef.current?.kind.aiEditing,
     getMode: () => modeRef.current,
     setModeEdit: () => {
       noticeSaveAsReceived(activeDocRef.current, openedDocRef.current)

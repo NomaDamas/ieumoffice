@@ -44,6 +44,13 @@ export const es = {
     'Explica en español el texto seleccionado (o todo el documento si no hay nada seleccionado) para que lo entienda también alguien que necesita textos fáciles de leer. Usa palabras de todos los días y frases cortas, y no dejes fuera ningún hecho, número ni condición. No modifiques el documento.',
   aiQuickTranslatePrompt:
     'Traduce al español el texto seleccionado (o todo el documento si no hay nada seleccionado). Si ya está en español, tradúcelo al inglés. Muestra la traducción en tu respuesta y no modifiques el documento.',
+  aiQuickSummary: 'Resumir',
+  aiQuickPolish: 'Pulir',
+  aiQuickSummaryPrompt:
+    'Resume brevemente en español el texto seleccionado (o todo el documento si no hay nada seleccionado). Conserva las ideas clave, los datos y las cifras. Muestra el resumen en tu respuesta y no modifiques el documento.',
+  aiQuickPolishPrompt:
+    'Pule la ortografía y las frases del texto seleccionado (o de todo el documento si no hay nada seleccionado) editando directamente el documento. No cambies el sentido y deja igual los datos, las cifras y los nombres.',
+  aiReadOnlyKindNotice: 'La IA todavía no puede editar directamente este tipo de documento',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Quitar la foto',
   aiPhotoNoVision: 'El modelo elegido no puede ver fotos.',

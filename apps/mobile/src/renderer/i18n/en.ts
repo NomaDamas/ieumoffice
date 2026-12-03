@@ -131,7 +131,7 @@ export const en = {
   aiPlaceholder: 'Ask about this document or request edits…',
   aiSend: 'Send',
   aiStop: 'Stop',
-  aiEmptyHint: 'Summarize the document or ask AI to edit the text directly.',
+  aiEmptyHint: 'Ask anything about this document, or start with a button below.',
   aiReadOnlyHint:
     'This document is read-only or protected. Only questions and summaries are allowed.',
   aiSwitchedToEditNotice: 'Switched to Edit mode so AI can apply document changes.',

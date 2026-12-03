@@ -43,6 +43,13 @@ export const pl = {
     'Wyjaśnij po polsku zaznaczony tekst (albo cały dokument, jeśli nic nie zaznaczono) tak, aby zrozumiała go także osoba, która potrzebuje tekstu łatwego do czytania. Używaj codziennych słów i krótkich zdań i nie pomijaj żadnego faktu, liczby ani warunku. Nie zmieniaj dokumentu.',
   aiQuickTranslatePrompt:
     'Przetłumacz na polski zaznaczony tekst (albo cały dokument, jeśli nic nie zaznaczono). Jeśli jest już po polsku, przetłumacz go na angielski. Podaj tłumaczenie w odpowiedzi i nie zmieniaj dokumentu.',
+  aiQuickSummary: 'Streść',
+  aiQuickPolish: 'Popraw',
+  aiQuickSummaryPrompt:
+    'Krótko streść po polsku zaznaczony tekst (albo cały dokument, jeśli nic nie zaznaczono). Zachowaj najważniejsze myśli, fakty i liczby. Podaj streszczenie w odpowiedzi i nie zmieniaj dokumentu.',
+  aiQuickPolishPrompt:
+    'Popraw pisownię i zdania zaznaczonego tekstu (albo całego dokumentu, jeśli nic nie zaznaczono), edytując bezpośrednio dokument. Nie zmieniaj sensu, a fakty, liczby i nazwy zostaw bez zmian.',
+  aiReadOnlyKindNotice: 'Tego rodzaju dokumentu AI nie może jeszcze edytować bezpośrednio',
   aiPhotoAttach: 'Zdjęcie',
   aiPhotoRemove: 'Usuń zdjęcie',
   aiPhotoNoVision: 'Wybrany model nie widzi zdjęć.',

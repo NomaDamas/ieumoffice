@@ -40,6 +40,13 @@ export const zh = {
     '请用中文解释选中的文字（没有选中时解释整个文档），让需要浅显文字的人也能看懂。用日常词语和短句，不要漏掉任何事实、数字或条件。不要修改文档。',
   aiQuickTranslatePrompt:
     '请把选中的文字（没有选中时为整个文档）翻译成中文。如果已经是中文，请翻译成英文。请在回答中给出译文，不要修改文档。',
+  aiQuickSummary: '摘要',
+  aiQuickPolish: '润色',
+  aiQuickSummaryPrompt:
+    '请用中文简要总结选中的文字（没有选中时为整个文档）。保留要点、事实和数字。请在回答中给出摘要，不要修改文档。',
+  aiQuickPolishPrompt:
+    '请直接修改文档，润色选中文字（没有选中时为整个文档）的拼写和句子。不要改变原意，事实、数字和名称保持不变。',
+  aiReadOnlyKindNotice: '这类文档暂时还不能由 AI 直接修改',
   aiPhotoAttach: '照片',
   aiPhotoRemove: '移除照片',
   aiPhotoNoVision: '所选模型无法查看照片。',
