@@ -1181,7 +1181,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           listenDirty(editor)
           dirtyPoll = setInterval(() => {
-            if (!interactiveEditRef.current) return
+            // A change that was reported stays so until a save starts afresh: the answer could
+            // only repeat it, so the page editor is not asked again before then.
+            if (!interactiveEditRef.current || reportedRef.current) return
             void askDirty().catch(() => {})
           }, DIRTY_POLL_MS)
 
