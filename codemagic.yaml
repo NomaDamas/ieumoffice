@@ -20,6 +20,8 @@ workflows:
         - ios_signing
       vars:
         APPLE_DEVELOPMENT_TEAM: 7WD2WB9YBH
+        # The mobile web bundle runs out of Node's default heap (same as on GitHub).
+        NODE_OPTIONS: --max-old-space-size=6144
         # Above the builds GitHub Actions already uploaded (run numbers).
         BUILD_NUMBER_OFFSET: '100'
     cache:
