@@ -10,6 +10,21 @@ vi.hoisted(() => {
   globalThis.ArrayBuffer = sample.buffer.constructor as ArrayBufferConstructor
 })
 
+const searchSpy = vi.hoisted(() => ({ calls: 0 }))
+
+// Counts the chapter reads behind the AI reader; the text itself comes from the real function.
+vi.mock('../src/renderer/editors/readers/epub/search', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../src/renderer/editors/readers/epub/search')>()
+  return {
+    ...actual,
+    chapterSearchText: (...args: Parameters<typeof actual.chapterSearchText>) => {
+      searchSpy.calls += 1
+      return actual.chapterSearchText(...args)
+    },
+  }
+})
+
 import JSZip from 'jszip'
 import type { AgentSkill, AgentToolCall } from '@genoffice/agent-core'
 import type { ReaderPosition } from '@genoffice/mobile-bridge/readers'
@@ -226,6 +241,21 @@ describe('EPUB read-only AI on the open book', { timeout: 30_000 }, () => {
     const doc = await openDoc(await buildBook(true))
     expect(doc.aiAvailable).toBe(true)
     const { skill } = await doc.createAiRun!(aiCtx)
+    const listed = await run(skill, 'list_units')
+    expect(listed.output).toContain('has no readable text')
+    doc.dispose?.()
+  })
+
+  it('walks the chapters of a picture-only book once per opened book', async () => {
+    const doc = await openDoc(await buildBook(true))
+    searchSpy.calls = 0
+    await doc.createAiRun!(aiCtx)
+    // the chapter on screen, then the other two looking for any text
+    expect(searchSpy.calls).toBe(3)
+    searchSpy.calls = 0
+    const { skill } = await doc.createAiRun!(aiCtx)
+    // only the chapter on screen, for the context
+    expect(searchSpy.calls).toBe(1)
     const listed = await run(skill, 'list_units')
     expect(listed.output).toContain('has no readable text')
     doc.dispose?.()

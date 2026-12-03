@@ -73,6 +73,8 @@ function startEpubDocument(
   let disposed = false
   /** the reading screen's code could not be loaded: the book cannot be read */
   let unreadable = false
+  /** Whether the open book has any text, found by the first AI run; later runs reuse it. */
+  let bookHasText: { readonly book: object; readonly hasText: boolean } | null = null
 
   const loaded = loadReadingScreen().then(
     (screen) => {
@@ -188,13 +190,17 @@ function startEpubDocument(
       ])
       if (disposed) throw new Error('the book is not open')
       const toc = activeReader.tocEntries
-      const aiBook = await readEpubForAi({
-        chapterCount: book.facts.chapterCount,
-        current: activeReader.place.spineIndex,
-        tocTitle: (spineIndex) =>
-          toc.find((entry) => entry.spineIndex === spineIndex)?.title ?? null,
-        chapterText: (spineIndex) => chapterSearchText(book, spineIndex),
-      })
+      const aiBook = await readEpubForAi(
+        {
+          chapterCount: book.facts.chapterCount,
+          current: activeReader.place.spineIndex,
+          tocTitle: (spineIndex) =>
+            toc.find((entry) => entry.spineIndex === spineIndex)?.title ?? null,
+          chapterText: (spineIndex) => chapterSearchText(book, spineIndex),
+        },
+        bookHasText?.book === book ? bookHasText.hasText : undefined,
+      )
+      bookHasText = { book, hasText: aiBook.hasText }
       const skill = createReadOnlyDocSkill(createEpubAiReader(aiBook), {
         id: 'epub-read-only',
         lang: () => ctx.getLang(),

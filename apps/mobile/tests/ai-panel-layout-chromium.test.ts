@@ -148,19 +148,17 @@ describe.skipIf(!existsSync(chromium.executablePath()))('AI panel composer layou
     }
   }
 
-  // The message list should keep some visible height when notices crowd the panel.
-  // Known defect: the notices, quick requests and composer do not shrink, so in the phone
-  // sheet and in the dock with the keyboard open the list collapses to 0px and no message
-  // can be read. Those cases are pinned with it.fails; when the layout is fixed they turn
-  // red and the pin should become a plain it.
+  // The message list keeps a usable height when notices crowd the panel: the panel itself
+  // scrolls instead, and the composer stays pinned and fully visible. Keep in step with
+  // --m-ai-messages-min-height in styles/m-ai.css.
+  const MESSAGES_MIN_HEIGHT = 96
   for (const { mode, width, height } of cases) {
     for (const keyboard of [0, 300]) {
-      const collapses = !(mode === 'dock' && keyboard === 0)
-      const test = collapses ? it.fails : it
-      test(`${mode} ${width}x${height}, keyboard ${keyboard}px: crowded message list keeps room`, async () => {
+      it(`${mode} ${width}x${height}, keyboard ${keyboard}px: crowded message list keeps room`, async () => {
         const p = await open(width, height, mode, true, keyboard)
         const m = await measure(p, mode)
-        expect(m.list.clientHeight, JSON.stringify(m)).toBeGreaterThan(0)
+        expectVisible(m)
+        expect(m.list.clientHeight, JSON.stringify(m)).toBeGreaterThanOrEqual(MESSAGES_MIN_HEIGHT)
       })
     }
   }
