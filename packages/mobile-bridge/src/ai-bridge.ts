@@ -270,6 +270,8 @@ export interface MobileAiCustomEndpoint {
   readonly hasKey: boolean
   readonly model: string | null
   readonly models: readonly string[]
+  /** The device key store could not be reached; key presence is unknown (`hasKey` false). */
+  readonly keyStoreUnavailable?: boolean
 }
 
 export interface MobileAiCustomEndpointPatch {

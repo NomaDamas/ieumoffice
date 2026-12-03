@@ -25,6 +25,7 @@ import {
   subscribeMobileAiRunState,
 } from '../../ai/runState'
 import type { MobileAiSettingsSlot } from '../../ai/settingsSlot'
+import { messageKeyOf } from '../../ai/settingsText'
 import { useMobileLocale } from '../../i18n'
 import { IconChevronDown, IconChevronRight } from '../../components/MobileIcons'
 import './AiSection.css'
@@ -37,6 +38,9 @@ const BYOK_PROVIDERS = [
   { id: 'xai', label: 'xAI' },
   { id: 'mistral', label: 'Mistral' },
 ] as const
+
+/** Rust's refusal while the device key store cannot be reached (nothing was changed). */
+const KEYSTORE_UNAVAILABLE = 'mobile.vault.keystoreUnavailable'
 
 export interface AiEnabledRowProps {
   readonly prefs: MobileAppPrefs
@@ -174,7 +178,13 @@ export function AiSection({
       setDraft(slot, '')
       setExpandedSlot(null)
     } catch (err) {
-      setKeyError(err instanceof Error ? err.message : String(err))
+      setKeyError(
+        messageKeyOf(err) === KEYSTORE_UNAVAILABLE
+          ? t('aiKeyStoreSaveBlocked')
+          : err instanceof Error
+            ? err.message
+            : String(err),
+      )
     } finally {
       setBusyProvider(null)
     }
@@ -269,9 +279,18 @@ export function AiSection({
 
   if (!prefs.aiEnabled) return null
 
+  // the key store did not answer: key presence and the ChatGPT sign-in are unknown, not missing
+  const keyStoreUnavailable = aiSettings.keyStoreUnavailable === true
+  const chatgptUnknown = keyStoreUnavailable && chatgptStatus.state === 'error'
+
   return (
     <section className="mobile-section" aria-label={t('settingsAiSection')}>
       <h2 className="mobile-section-heading">{t('settingsAiSection')}</h2>
+      {keyStoreUnavailable && (
+        <p className="mobile-muted" role="status" data-testid="ai-keystore-unavailable">
+          {t('aiKeyStoreUnavailable')}
+        </p>
+      )}
       {keyError && (
         <div className="mobile-inline-alert" role="alert">
           {keyError}
@@ -282,15 +301,19 @@ export function AiSection({
         <div className="mobile-card" data-testid="settings-chatgpt-card">
           <div className="mobile-list-row">
             <strong>{t('settingsChatgptCard')}</strong>
-            <span
-              className={
-                chatgptStatus.state === 'ready' ? 'mobile-badge mobile-badge-ok' : 'mobile-badge'
-              }
-            >
-              {chatgptStatus.state}
-            </span>
+            {!chatgptUnknown && (
+              <span
+                className={
+                  chatgptStatus.state === 'ready' ? 'mobile-badge mobile-badge-ok' : 'mobile-badge'
+                }
+              >
+                {chatgptStatus.state}
+              </span>
+            )}
           </div>
-          {chatgptStatus.state === 'ready' ? (
+          {chatgptUnknown ? (
+            <p className="mobile-muted">{t('aiKeyStoreUnavailable')}</p>
+          ) : chatgptStatus.state === 'ready' ? (
             <>
               <p className="mobile-muted">
                 {chatgptStatus.account ? `${chatgptStatus.account} · ` : ''}

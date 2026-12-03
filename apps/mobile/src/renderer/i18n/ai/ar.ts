@@ -109,4 +109,8 @@ export const ar = {
     'ستُحذف النسخ المؤقتة من الصور التي أنشأها الذكاء الاصطناعي أو جلبها ومن الصور المرفقة.',
   aiResultsClearBusy: 'لا يمكن المسح أثناء عمل الذكاء الاصطناعي.',
   aiResultsClearFailed: 'تعذّر المسح.',
+  aiVaultResetNotice:
+    'تغيّر مفتاح أمان الجهاز، لذا حُذفت معلومات اتصال الذكاء الاصطناعي المحفوظة. يُرجى الاتصال مرة أخرى.',
+  aiKeyStoreUnavailable: 'يتعذّر التحقق الآن. حاول مرة أخرى.',
+  aiKeyStoreSaveBlocked: 'يتعذّر الحفظ الآن. حاول مرة أخرى بعد قليل.',
 } as const satisfies Record<keyof typeof zh, string>

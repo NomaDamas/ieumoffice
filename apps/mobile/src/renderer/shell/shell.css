@@ -24,6 +24,7 @@
   width: 100%;
   background: var(--surface);
   overflow: hidden;
+  overflow: clip;
 }
 
 .mobile-editor-header {
@@ -89,6 +90,7 @@ html[dir='rtl'] .mobile-header-title {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  overflow: clip;
 }
 
 .mobile-editor-stage {

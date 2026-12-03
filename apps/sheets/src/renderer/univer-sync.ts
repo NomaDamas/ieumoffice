@@ -1307,6 +1307,18 @@ export function getScrollAnchor(
   }
 }
 
+const openingViewports = new WeakMap<
+  LazyWorkbookState,
+  { sheetId: string; viewport: IRange; ready: () => void }
+>()
+
+function markOpeningViewportReady(state: LazyWorkbookState, sheetId: string, range: IRange): void {
+  const opening = openingViewports.get(state)
+  if (opening?.sheetId !== sheetId || !containsRange(range, opening.viewport)) return
+  openingViewports.delete(state)
+  opening.ready()
+}
+
 export async function loadVisibleRange(
   runtime: UniverRuntime,
   lazyWorkbookRef: { current: LazyWorkbookState | null },
@@ -1314,17 +1326,24 @@ export async function loadVisibleRange(
   setMessage: (message: string) => void,
   viewportStart?: { row: number; column: number },
   fromScroll = false,
+  onViewportReady?: () => void,
 ): Promise<void> {
   const state = lazyWorkbookRef.current
   if (!state) return
   const sheetId = worksheet.getSheetId()
   const sheet = lazySheetMeta(state, sheetId)
-  if (!sheet) return
+  if (!sheet) {
+    onViewportReady?.()
+    return
+  }
   // Data bounds are screen-space: structural operations shift the extent.
   const ops = state.editJournal.structuralOps.get(sheetId) ?? []
   const screenRowCount = sheet.rowCount + netAxisDelta(ops, 'row')
   const screenColumnCount = sheet.columnCount + netAxisDelta(ops, 'column')
-  if (screenRowCount <= 0 || screenColumnCount <= 0) return
+  if (screenRowCount <= 0 || screenColumnCount <= 0) {
+    onViewportReady?.()
+    return
+  }
   let visible: IRange | null = null
   try {
     visible = worksheet.getVisibleRange()
@@ -1393,9 +1412,15 @@ export async function loadVisibleRange(
         setMessage(String(error))
       }
     }
+    onViewportReady?.()
     return
   }
   evictFilteredViewport(worksheet, state, sheet)
+  if (onViewportReady) {
+    const loaded = state.loadedRanges.get(sheetId)
+    if (loaded && containsRange(loaded, viewport)) onViewportReady()
+    else openingViewports.set(state, { sheetId, viewport, ready: onViewportReady })
+  }
   const arriving = arrivingWindowsOf(state)
   arriving.set(sheetId, range)
   try {
@@ -3591,6 +3616,7 @@ async function loadRange(
           queueFormulaRecalc(runtime, lazyWorkbookRef, setMessage)
         }
       }
+      markOpeningViewportReady(state, sheetId, availableRange)
     }
     const result = mapped.raw
     // Every mode needs formulaText for the formula bar: formulaMode for
@@ -6431,6 +6457,9 @@ async function preloadEntireWorkbookInner(
           inheritedWrapLookup(state.file.styles, screen.rows, sheet.columnWidths),
           hiddenRowsInfo(state, sheetId),
         )
+      }
+      if (result.indexingComplete || (result.indexedThroughRow ?? -1) >= range.endRow) {
+        markOpeningViewportReady(state, sheetId, screenRange)
       }
       // Every mode needs formulaText for the formula bar (see loadRange):
       // value-mode cells install cached results with no `f` in the grid, and

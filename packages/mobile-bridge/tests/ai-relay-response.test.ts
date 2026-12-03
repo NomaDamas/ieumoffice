@@ -518,6 +518,7 @@ describe('projection of a saved self-hosted server', () => {
       configuredProviders: { custom: { hasKey: false, models: [] } },
       chatgptVisible: false,
       subscriptionNoticeVersion: 0,
+      keyStoreUnavailable: false,
     }
     expect(projectMobileAiSettings(snapshot).providers.custom.baseUrl).toBe(SEALED_CUSTOM_BASE_URL)
     expect(selectMobileAiProvider(snapshot, { state: 'hidden' })).toEqual({

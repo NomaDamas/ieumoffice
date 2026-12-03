@@ -67,7 +67,7 @@ function TextEditForm({
 
   // The sheet takes the focus when it opens; the first field gets it right after.
   useEffect(() => {
-    const id = requestAnimationFrame(() => firstRef.current?.focus())
+    const id = requestAnimationFrame(() => firstRef.current?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(id)
   }, [])
 

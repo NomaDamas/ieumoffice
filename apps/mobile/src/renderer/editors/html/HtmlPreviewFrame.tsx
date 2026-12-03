@@ -55,38 +55,175 @@ function hasNavigationTarget(element: Element): boolean {
  * `onElementPress` gets the element id under a press; tapping `html`/`head`/`body` background
  * clears the selection (null). Returns the function that removes the guards.
  */
+const TOUCH_TAP_SLOP_PX = 10
+const TOUCH_TAP_MAX_MS = 500
+const TOUCH_CLICK_DEDUPE_MS = 500
+
 export function attachFrameGuards(
   frameDocument: Document,
   onElementPress?: (sid: number | null) => void,
 ): () => void {
+  let activeTap: {
+    readonly id: number
+    readonly x: number
+    readonly y: number
+    readonly startAt: number
+    readonly target: EventTarget | null
+  } | null = null
+  let lastTouchSelectAt = 0
+
+  const elementFromTarget = (target: EventTarget | null): Element | null =>
+    target && (target as Node).nodeType === 1
+      ? (target as Element)
+      : ((target as Node | null)?.parentElement ?? null)
+
+  const reportPress = (element: Element | null) => {
+    if (!onElementPress) return
+    const targetEl = resolveSelectableTarget(element, frameDocument)
+    const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
+    const tag = owner?.localName.toLowerCase() ?? ''
+    if (!owner || STRUCTURAL_TAGS.has(tag)) {
+      onElementPress(null)
+      return
+    }
+    const sid = Number(owner.getAttribute(SID_ATTR))
+    onElementPress(Number.isFinite(sid) ? sid : null)
+  }
+
   const onClick = (event: MouseEvent) => {
-    const target = event.target
-    const element =
-      target && (target as Node).nodeType === 1
-        ? (target as Element)
-        : ((target as Node | null)?.parentElement ?? null)
+    const element = elementFromTarget(event.target)
     if (element && hasNavigationTarget(element)) event.preventDefault()
     if (event.type === 'click' && onElementPress) {
-      const targetEl = resolveSelectableTarget(element, frameDocument)
-      const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
-      const tag = owner?.localName.toLowerCase() ?? ''
-      if (!owner || STRUCTURAL_TAGS.has(tag)) {
-        onElementPress(null)
+      if (lastTouchSelectAt && Date.now() - lastTouchSelectAt <= TOUCH_CLICK_DEDUPE_MS) {
+        lastTouchSelectAt = 0
         return
       }
-      const sid = Number(owner.getAttribute(SID_ATTR))
-      onElementPress(Number.isFinite(sid) ? sid : null)
+      reportPress(element)
     }
   }
+
+  // On iOS WKWebView, tapping non-interactive elements (e.g. <p>, <h1>) inside a
+  // sandboxed iframe often skips synthetic `click` synthesis when the listener is
+  // attached only to `document`. Track clean single-finger taps directly.
+  const onTouchStart = (event: Event) => {
+    const touchEvent = event as TouchEvent
+    if (!onElementPress || !touchEvent.touches || touchEvent.touches.length !== 1) {
+      activeTap = null
+      return
+    }
+    const touch = touchEvent.touches[0]
+    if (!touch) {
+      activeTap = null
+      return
+    }
+    activeTap = {
+      id: touch.identifier,
+      x: touch.clientX,
+      y: touch.clientY,
+      startAt: Date.now(),
+      target: event.target,
+    }
+  }
+
+  const onTouchMove = (event: Event) => {
+    if (!activeTap) return
+    const touchEvent = event as TouchEvent
+    const list = touchEvent.touches
+    if (!list || list.length !== 1) {
+      activeTap = null
+      return
+    }
+    const touch = Array.from(list).find((t) => t.identifier === activeTap?.id)
+    if (
+      !touch ||
+      Math.hypot(touch.clientX - activeTap.x, touch.clientY - activeTap.y) > TOUCH_TAP_SLOP_PX
+    ) {
+      activeTap = null
+    }
+  }
+
+  const onTouchEnd = (event: Event) => {
+    const tap = activeTap
+    activeTap = null
+    if (!tap || !onElementPress) return
+    const touchEvent = event as TouchEvent
+    if (touchEvent.touches && touchEvent.touches.length > 0) return
+    const changed = touchEvent.changedTouches
+      ? Array.from(touchEvent.changedTouches).find((t) => t.identifier === tap.id)
+      : undefined
+    if (!changed) return
+    if (Math.hypot(changed.clientX - tap.x, changed.clientY - tap.y) > TOUCH_TAP_SLOP_PX) return
+    if (Date.now() - tap.startAt > TOUCH_TAP_MAX_MS) return
+    lastTouchSelectAt = Date.now()
+    reportPress(elementFromTarget(tap.target))
+  }
+
+  const onTouchCancel = () => {
+    activeTap = null
+  }
+
   const onSubmit = (event: Event) => event.preventDefault()
   frameDocument.addEventListener('click', onClick, true)
   frameDocument.addEventListener('auxclick', onClick, true)
   frameDocument.addEventListener('submit', onSubmit, true)
+  frameDocument.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
+  frameDocument.addEventListener('touchmove', onTouchMove, { capture: true, passive: true })
+  frameDocument.addEventListener('touchend', onTouchEnd, { capture: true, passive: true })
+  frameDocument.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: true })
   return () => {
     frameDocument.removeEventListener('click', onClick, true)
     frameDocument.removeEventListener('auxclick', onClick, true)
     frameDocument.removeEventListener('submit', onSubmit, true)
+    frameDocument.removeEventListener('touchstart', onTouchStart, true)
+    frameDocument.removeEventListener('touchmove', onTouchMove, true)
+    frameDocument.removeEventListener('touchend', onTouchEnd, true)
+    frameDocument.removeEventListener('touchcancel', onTouchCancel, true)
   }
+}
+
+/**
+ * Probes whether the browser actually invokes parent-attached DOM listeners on
+ * a sandboxed iframe document without scripts. Chromium/Android returns true;
+ * Apple WebKit (iOS WKWebView) silently suppresses listeners on script-disabled
+ * documents, so edit-mode selection falls back to a parent-document hit layer.
+ */
+export function frameDocumentFiresEvents(frameDocument: Document): boolean {
+  let fired = false
+  const probe = () => {
+    fired = true
+  }
+  frameDocument.addEventListener('ieum-event-probe', probe, { once: true })
+  try {
+    frameDocument.dispatchEvent(new Event('ieum-event-probe'))
+  } catch {
+    return false
+  } finally {
+    frameDocument.removeEventListener('ieum-event-probe', probe)
+  }
+  return fired
+}
+
+/**
+ * Resolves the selectable element id inside `frame` beneath a parent-viewport
+ * point `(clientX, clientY)` using synchronous same-origin hit testing.
+ */
+export function resolveElementAtFramePoint(
+  frame: HTMLIFrameElement,
+  clientX: number,
+  clientY: number,
+): number | null {
+  const frameDocument = frame.contentDocument
+  if (!frameDocument || typeof frameDocument.elementFromPoint !== 'function') return null
+  const frameRect = frame.getBoundingClientRect()
+  const fx = clientX - frameRect.left - frame.clientLeft
+  const fy = clientY - frameRect.top - frame.clientTop
+  const raw = frameDocument.elementFromPoint(fx, fy)
+  const targetEl = resolveSelectableTarget(raw, frameDocument)
+  const owner = targetEl?.closest(`[${SID_ATTR}]`) ?? null
+  const tag = owner?.localName.toLowerCase() ?? ''
+  if (!owner || STRUCTURAL_TAGS.has(tag)) return null
+  const sid = Number(owner.getAttribute(SID_ATTR))
+  return Number.isFinite(sid) ? sid : null
 }
 
 /** Where the selection box goes, in the overlay layer's coordinates (px). */
@@ -382,6 +519,18 @@ export function HtmlPreviewFrame({
 
   const attachedDocRef = useRef<Document | null>(null)
   const htmlZoomRef = useRef(1)
+  const hitLayerRef = useRef<HTMLDivElement | null>(null)
+  const [needsParentHitLayer, setNeedsParentHitLayer] = useState(false)
+  const hitGestureRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    lastX: number
+    lastY: number
+    moved: boolean
+    multiTouch: boolean
+  } | null>(null)
+  const activeHitPointersRef = useRef(new Set<number>())
 
   const attachCurrentDocument = useCallback(() => {
     const frame = frameRef.current
@@ -390,6 +539,7 @@ export function HtmlPreviewFrame({
       detachRef.current?.()
       detachRef.current = null
       setFrameDoc(null)
+      setNeedsParentHitLayer(false)
       measure()
       emitSnapshot()
       return
@@ -403,6 +553,7 @@ export function HtmlPreviewFrame({
     detachRef.current = null
     attachedDocRef.current = frameDocument
     setFrameDoc(frameDocument)
+    setNeedsParentHitLayer(!frameDocumentFiresEvents(frameDocument))
     frameDocument.documentElement.style.touchAction = 'pan-x pan-y'
     const applyHtmlZoom = (scale: number) => {
       htmlZoomRef.current = scale
@@ -609,6 +760,84 @@ export function HtmlPreviewFrame({
     finishDrag(false)
   }
 
+  const showParentHitLayer = needsParentHitLayer && Boolean(onElementPress)
+
+  useEffect(() => {
+    const hitLayer = hitLayerRef.current
+    if (!showParentHitLayer || !hitLayer) return
+    const applyHtmlZoom = (scale: number) => {
+      htmlZoomRef.current = scale
+      const doc = frameRef.current?.contentDocument
+      if (doc) doc.documentElement.style.zoom = scale === 1 ? '' : String(scale)
+      measure()
+    }
+    return attachPinchZoom(hitLayer, {
+      getScale: () => htmlZoomRef.current,
+      min: 0.5,
+      max: 3,
+      onPreview: applyHtmlZoom,
+      onCommit: applyHtmlZoom,
+      onGestureStart: () => reporter.zooming(true),
+      onGestureEnd: () => reporter.zooming(false),
+    })
+  }, [showParentHitLayer, measure, reporter])
+
+  const onHitLayerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!onElementPressRef.current) return
+    activeHitPointersRef.current.add(event.pointerId)
+    if (activeHitPointersRef.current.size > 1) {
+      if (hitGestureRef.current) hitGestureRef.current.multiTouch = true
+      return
+    }
+    hitGestureRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      moved: false,
+      multiTouch: false,
+    }
+  }
+
+  const onHitLayerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = hitGestureRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId || gesture.multiTouch) return
+    const dist = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY)
+    if (!gesture.moved && dist > TOUCH_TAP_SLOP_PX) {
+      gesture.moved = true
+    }
+    if (gesture.moved) {
+      const doc = frameRef.current?.contentDocument
+      const scroller = doc?.scrollingElement ?? doc?.documentElement
+      if (scroller) {
+        scroller.scrollLeft += gesture.lastX - event.clientX
+        scroller.scrollTop += gesture.lastY - event.clientY
+        measure()
+      }
+    }
+    gesture.lastX = event.clientX
+    gesture.lastY = event.clientY
+  }
+
+  const onHitLayerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    activeHitPointersRef.current.delete(event.pointerId)
+    const gesture = hitGestureRef.current
+    if (!gesture || gesture.pointerId !== event.pointerId) return
+    hitGestureRef.current = null
+    if (gesture.moved || gesture.multiTouch) return
+    const frame = frameRef.current
+    if (!frame || !onElementPressRef.current) return
+    onElementPressRef.current(resolveElementAtFramePoint(frame, event.clientX, event.clientY))
+  }
+
+  const onHitLayerPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    activeHitPointersRef.current.delete(event.pointerId)
+    if (hitGestureRef.current?.pointerId === event.pointerId) {
+      hitGestureRef.current = null
+    }
+  }
+
   const gripBox =
     (showDragGrip || dragging) && selectedSid !== null && box
       ? computeDragGripPosition(box, {
@@ -629,6 +858,18 @@ export function HtmlPreviewFrame({
         data-testid="web-html-preview"
       />
       <div ref={layerRef} className="web-html-overlay">
+        {showParentHitLayer && (
+          <div
+            ref={hitLayerRef}
+            className="web-html-hit-layer"
+            data-testid="web-html-hit-layer"
+            aria-hidden="true"
+            onPointerDown={onHitLayerPointerDown}
+            onPointerMove={onHitLayerPointerMove}
+            onPointerUp={onHitLayerPointerUp}
+            onPointerCancel={onHitLayerPointerCancel}
+          />
+        )}
         {hiddenBoxes.map((hidden) => (
           <div
             key={hidden.sid}

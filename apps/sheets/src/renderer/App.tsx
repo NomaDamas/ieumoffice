@@ -495,6 +495,7 @@ import {
 import { installCachedValueFallbackInterceptor } from './formula-cached-fallback'
 import { readLiveFunctionInfos } from './function-catalog'
 import { installSupportedFunctionProbe } from './function-registry-probe'
+import { localTodayFunction, waitForOpeningToday } from './local-today'
 import { installCellFilenameFunction } from './cell-function'
 import { installCompatFunctions } from './compat-functions'
 import { installFormulaClipboard } from './formula-clipboard'
@@ -2433,6 +2434,7 @@ export function App({
             zoomSlider: false,
           },
           statusBarStatistic: true,
+          formula: { function: [localTodayFunction] },
           // OOXML resolves style defaults as cell over row over column; the
           // render skeleton defaults to column-wins unless this flag is set.
           sheets: { isRowStylePrecedeColumnStyle: true },
@@ -5523,17 +5525,40 @@ export function App({
         }
         // getVisibleRange lags the jump by a frame (same as name-box goto) —
         // anchor the first stream at the restored cell, not the stale origin.
+        const openingSheet = restoredSheet ?? worksheet
+        let markViewportReady: (() => void) | undefined
+        const viewportReady =
+          opts?.onInitialRangeLoaded && state.formulaMode && !isManualCalculation(runtime)
+            ? new Promise<void>((resolve) => {
+                markViewportReady = resolve
+              })
+            : undefined
         void loadVisibleRange(
           runtime,
           lazyWorkbookRef,
-          restoredSheet ?? worksheet,
+          openingSheet,
           setMessage,
           restore && restoredSheet
             ? { row: restore.viewRow, column: restore.viewColumn }
             : undefined,
+          false,
+          markViewportReady,
         )
           .then(
-            () => opts?.onInitialRangeLoaded?.(),
+            async () => {
+              if (
+                viewportReady &&
+                lazyWorkbookRef.current === state &&
+                !isManualCalculation(runtime)
+              ) {
+                await waitForOpeningToday(
+                  runtime.univerAPI.getFormula(),
+                  openingSheet,
+                  viewportReady,
+                )
+              }
+              opts?.onInitialRangeLoaded?.()
+            },
             (error: unknown) => {
               setMessage(error instanceof Error ? error.message : t('appLoadRangeFailed'))
               opts?.onInitialRangeLoaded?.()

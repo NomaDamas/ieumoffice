@@ -80,7 +80,7 @@ export function EpubSearchSheet({
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
-    if (open) inputRef.current?.focus()
+    if (open) inputRef.current?.focus({ preventScroll: true })
   }, [open])
   const result = search.result
   return (

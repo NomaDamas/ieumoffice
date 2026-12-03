@@ -104,4 +104,7 @@ export const zhTW = {
   aiResultsClearBody: '將刪除 AI 產生或取得的圖片以及附加照片的暫存副本。',
   aiResultsClearBusy: 'AI 工作期間無法清除。',
   aiResultsClearFailed: '無法清除。',
+  aiVaultResetNotice: '裝置的安全金鑰已變更，已儲存的 AI 連線資訊已刪除。請重新連線。',
+  aiKeyStoreUnavailable: '暫時無法確認。請再試一次。',
+  aiKeyStoreSaveBlocked: '暫時無法儲存。請稍後再試一次。',
 } as const satisfies Record<keyof typeof zh, string>

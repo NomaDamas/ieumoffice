@@ -1,4 +1,5 @@
 import Foundation
+import ObjectiveC
 import PDFKit
 import Tauri
 import UIKit
@@ -61,6 +62,11 @@ struct UrlArgs: Decodable {
     let url: String
 }
 
+struct EnqueueUrlArgs: Decodable {
+    let url: String
+    let openInPlace: Bool
+}
+
 struct PrintPathArgs: Decodable {
     let path: String
     let jobName: String
@@ -77,13 +83,15 @@ struct RenderPdfThumbArgs: Decodable {
 private final class ScopedLocation {
     let url: URL
     let root: URL
+    let token: String
     let treeBookmark: String?
     let relativePath: String?
     let accessed: Bool
 
-    init(url: URL, root: URL, treeBookmark: String?, relativePath: String?) {
+    init(url: URL, root: URL, token: String, treeBookmark: String?, relativePath: String?) {
         self.url = url
         self.root = root
+        self.token = token
         self.treeBookmark = treeBookmark
         self.relativePath = relativePath
         self.accessed = root.startAccessingSecurityScopedResource()
@@ -92,6 +100,12 @@ private final class ScopedLocation {
     func stop() {
         if accessed { root.stopAccessingSecurityScopedResource() }
     }
+}
+
+private struct ResolvedBookmark {
+    let url: URL
+    let bookmark: String
+    let refreshed: Bool
 }
 
 /// Retains a document or folder picker's delegate until the user picks or cancels.
@@ -120,21 +134,171 @@ private final class DocumentPickerDelegate: NSObject, UIDocumentPickerDelegate {
 public final class IeumFilePlugin: Plugin {
     private static let treePrefix = "ieum-tree:"
     private static let maxLiveUrlCache = 32
+    private static let dedupWindowSeconds: TimeInterval = 2.5
+    private static let hookLock = NSLock()
+    private static weak var activeInstance: IeumFilePlugin?
+    private static var earlyIncomingUrls: [(url: URL, openInPlace: Bool)] = []
+    private static var hookedAppDelegate = false
+    private static var hookedSceneConnect = false
+    private static var hookedSceneOpen = false
 
     private var pendingOpenUrls: [[String: Any]] = []
+    private var recentlyEnqueuedPaths: [String: TimeInterval] = [:]
+    private var refreshedBookmarks: [String: String] = [:]
     private let lock = NSLock()
     private var activePickerDelegate: DocumentPickerDelegate?
     private var scrollOffsetObservation: NSKeyValueObservation?
+    private var keyboardObservers: [NSObjectProtocol] = []
+    private var isPinningScrollOffset = false
     private weak var activeWebView: WKWebView?
     private var appTheme: String = "system"
     private var liveUrlsByToken: [String: URL] = [:]
     private var liveUrlOrder: [String] = []
     private let inputAccessMonitor = InputAccessMonitor()
 
+    public override init() {
+        super.init()
+        loadRefreshedBookmarks()
+        Self.attachInstance(self)
+        Self.installOpenUrlHooksIfNeeded()
+    }
+
+    deinit {
+        scrollOffsetObservation?.invalidate()
+        for observer in keyboardObservers {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    private static func attachInstance(_ instance: IeumFilePlugin) {
+        hookLock.lock()
+        activeInstance = instance
+        let queued = earlyIncomingUrls
+        earlyIncomingUrls.removeAll()
+        hookLock.unlock()
+        for item in queued {
+            instance.enqueueIncomingUrl(item.url, openInPlace: item.openInPlace)
+        }
+    }
+
+    private static func receiveDelegateUrl(_ url: URL, openInPlace: Bool) {
+        guard url.isFileURL else { return }
+        hookLock.lock()
+        let instance = activeInstance
+        if instance == nil {
+            earlyIncomingUrls.append((url: url, openInPlace: openInPlace))
+        }
+        hookLock.unlock()
+        instance?.enqueueIncomingUrl(url, openInPlace: openInPlace)
+    }
+
+    /// Hooks Tao's AppDelegate and TaoSceneDelegate URL-opening methods once so cold-launch
+    /// (`scene:willConnectToSession:options:`) and warm-launch (`application:openURL:options:` /
+    /// `scene:openURLContexts:`) file URLs preserve their live security-scoped NSURL and
+    /// `openInPlace` flag before Tao strips them down to URL strings.
+    private static func installOpenUrlHooksIfNeeded() {
+        hookLock.lock()
+        defer { hookLock.unlock() }
+
+        if !hookedAppDelegate,
+           let appDelegateClass: AnyClass = NSClassFromString("AppDelegate") {
+            let selector = #selector(UIApplicationDelegate.application(_:open:options:))
+            if let method = class_getInstanceMethod(appDelegateClass, selector) {
+                typealias OrigImp = @convention(c) (AnyObject, Selector, UIApplication, NSURL, NSDictionary?) -> Bool
+                let origImp = method_getImplementation(method)
+                let origFn = unsafeBitCast(origImp, to: OrigImp.self)
+                let block: @convention(block) (AnyObject, UIApplication, NSURL, NSDictionary?) -> Bool = {
+                    target, app, nsUrl, options in
+                    let url = nsUrl as URL
+                    let key = UIApplication.OpenURLOptionsKey.openInPlace.rawValue
+                    let openInPlace = (options?[key] as? NSNumber)?.boolValue
+                        ?? (options?[key] as? Bool)
+                        ?? false
+                    IeumFilePlugin.receiveDelegateUrl(url, openInPlace: openInPlace)
+                    return origFn(target, selector, app, nsUrl, options)
+                }
+                method_setImplementation(method, imp_implementationWithBlock(block))
+                hookedAppDelegate = true
+            }
+        }
+
+        if let sceneDelegateClass: AnyClass = NSClassFromString("TaoSceneDelegate") {
+            if !hookedSceneConnect {
+                let selector = #selector(UISceneDelegate.scene(_:willConnectTo:options:))
+                if let method = class_getInstanceMethod(sceneDelegateClass, selector) {
+                    typealias OrigImp = @convention(c) (AnyObject, Selector, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void
+                    let origImp = method_getImplementation(method)
+                    let origFn = unsafeBitCast(origImp, to: OrigImp.self)
+                    let block: @convention(block) (AnyObject, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void = {
+                        target, scene, session, connectionOptions in
+                        for context in connectionOptions.urlContexts {
+                            IeumFilePlugin.receiveDelegateUrl(context.url, openInPlace: context.options.openInPlace)
+                        }
+                        origFn(target, selector, scene, session, connectionOptions)
+                    }
+                    method_setImplementation(method, imp_implementationWithBlock(block))
+                    hookedSceneConnect = true
+                }
+            }
+
+            if !hookedSceneOpen {
+                let selector = #selector(UISceneDelegate.scene(_:openURLContexts:))
+                if let method = class_getInstanceMethod(sceneDelegateClass, selector) {
+                    typealias OrigImp = @convention(c) (AnyObject, Selector, UIScene, NSSet) -> Void
+                    let origImp = method_getImplementation(method)
+                    let origFn = unsafeBitCast(origImp, to: OrigImp.self)
+                    let block: @convention(block) (AnyObject, UIScene, NSSet) -> Void = {
+                        target, scene, urlContexts in
+                        for item in urlContexts {
+                            if let context = item as? UIOpenURLContext {
+                                IeumFilePlugin.receiveDelegateUrl(context.url, openInPlace: context.options.openInPlace)
+                            }
+                        }
+                        origFn(target, selector, scene, urlContexts)
+                    }
+                    method_setImplementation(method, imp_implementationWithBlock(block))
+                    hookedSceneOpen = true
+                }
+            }
+        }
+    }
+
+    private func pinWebViewScrollToTop(_ webview: WKWebView) {
+        let scrollView = webview.scrollView
+        guard scrollView.zoomScale <= 1.01 else { return }
+        guard !isPinningScrollOffset else { return }
+        isPinningScrollOffset = true
+        defer { isPinningScrollOffset = false }
+        scrollView.layer.removeAnimation(forKey: "bounds")
+        if scrollView.contentInset.top != 0 {
+            var inset = scrollView.contentInset
+            inset.top = 0
+            scrollView.contentInset = inset
+        }
+        if scrollView.contentOffset != .zero {
+            scrollView.setContentOffset(.zero, animated: false)
+        }
+    }
+
+    private func schedulePinWebViewScroll(_ webview: WKWebView) {
+        pinWebViewScrollToTop(webview)
+        DispatchQueue.main.async { [weak self, weak webview] in
+            guard let self, let webview else { return }
+            self.pinWebViewScrollToTop(webview)
+        }
+        for delay in [0.08, 0.28] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webview] in
+                guard let self, let webview else { return }
+                self.pinWebViewScrollToTop(webview)
+            }
+        }
+    }
+
     /// Pins the root WKWebView scroll view so iOS keyboard focus does not scroll the
     /// fixed app header into the status bar or Dynamic Island; inner CSS containers scroll instead.
     @objc public override func load(webview: WKWebView) {
         super.load(webview: webview)
+        Self.installOpenUrlHooksIfNeeded()
         self.activeWebView = webview
         self.applyAppTheme(self.appTheme)
         DispatchQueue.main.async { [weak self, weak webview] in
@@ -144,15 +308,111 @@ public final class IeumFilePlugin: Plugin {
             scrollView.contentInsetAdjustmentBehavior = .never
             scrollView.isScrollEnabled = false
             scrollView.bounces = false
-            scrollView.setContentOffset(.zero, animated: false)
-            self.scrollOffsetObservation = scrollView.observe(\.contentOffset, options: [.new]) { view, _ in
-                guard view.zoomScale <= 1.01, view.contentOffset != .zero else { return }
-                view.setContentOffset(.zero, animated: false)
+            self.pinWebViewScrollToTop(webview)
+            self.scrollOffsetObservation = scrollView.observe(\.contentOffset, options: [.new]) { [weak self, weak webview] view, _ in
+                guard let self, let webview, view.zoomScale <= 1.01, view.contentOffset != .zero else { return }
+                self.pinWebViewScrollToTop(webview)
+                DispatchQueue.main.async { [weak self, weak webview] in
+                    guard let self, let webview else { return }
+                    self.pinWebViewScrollToTop(webview)
+                }
+            }
+            for observer in self.keyboardObservers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            self.keyboardObservers.removeAll()
+            let kbEvents: [Notification.Name] = [
+                UIResponder.keyboardWillShowNotification,
+                UIResponder.keyboardDidShowNotification,
+                UIResponder.keyboardWillChangeFrameNotification,
+                UIResponder.keyboardDidChangeFrameNotification,
+                UIResponder.keyboardWillHideNotification
+            ]
+            for name in kbEvents {
+                let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self, weak webview] _ in
+                    guard let self, let webview else { return }
+                    self.schedulePinWebViewScroll(webview)
+                }
+                self.keyboardObservers.append(token)
+            }
+            // Announce any cold-launch incoming document while the initial page boots.
+            for delay in [0.0, 0.15, 0.4, 1.5] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webview] in
+                    guard let self, let webview else { return }
+                    self.announcePendingDocument(webview)
+                }
             }
         }
     }
 
-    public func enqueueIncomingUrl(_ url: URL, openInPlace: Bool) {
+    private func announcePendingDocument(_ webview: WKWebView) {
+        lock.lock()
+        let name = (pendingOpenUrls.first?["name"] as? String) ?? ""
+        lock.unlock()
+        guard !name.isEmpty,
+              let data = try? JSONEncoder().encode(name),
+              let rawQuoted = String(data: data, encoding: .utf8) else {
+            return
+        }
+        let quoted = rawQuoted
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
+        let js = "window.__ieumIncomingPending=\(quoted);window.dispatchEvent(new CustomEvent('ieum:incoming-pending'));"
+        webview.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func notifyIncomingDocument() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let webview = self.activeWebView else { return }
+            self.announcePendingDocument(webview)
+            webview.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('ieum:incoming-document'));",
+                completionHandler: nil
+            )
+        }
+    }
+
+    private func copyIncomingToCache(_ url: URL) -> URL? {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let dir = caches
+            .appendingPathComponent("ieum-tmp", isDirectory: true)
+            .appendingPathComponent("home", isDirectory: true)
+            .appendingPathComponent("incoming", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let dest = dir.appendingPathComponent(safeFileName(url.lastPathComponent))
+        var coordinatorError: NSError?
+        var copyError: Error?
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinatorError) { coordinatedUrl in
+            do {
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: coordinatedUrl, to: dest)
+            } catch {
+                copyError = error
+            }
+        }
+        if coordinatorError != nil || copyError != nil {
+            try? FileManager.default.removeItem(at: dir)
+            return nil
+        }
+        return dest
+    }
+
+    @discardableResult
+    public func enqueueIncomingUrl(_ url: URL, openInPlace: Bool) -> Bool {
+        guard url.isFileURL else { return false }
+        let standardizedPath = url.standardizedFileURL.resolvingSymlinksInPath().path
+        let now = Date().timeIntervalSinceReferenceDate
+        lock.lock()
+        recentlyEnqueuedPaths = recentlyEnqueuedPaths.filter { now - $0.value < Self.dedupWindowSeconds }
+        if let prev = recentlyEnqueuedPaths[standardizedPath], now - prev < Self.dedupWindowSeconds {
+            lock.unlock()
+            return false
+        }
+        recentlyEnqueuedPaths[standardizedPath] = now
+        lock.unlock()
+
         let accessed = url.startAccessingSecurityScopedResource()
         defer {
             if accessed { url.stopAccessingSecurityScopedResource() }
@@ -162,19 +422,67 @@ public final class IeumFilePlugin: Plugin {
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
-        let uriToken = bookmark?.base64EncodedString() ?? url.absoluteString
-        if bookmark != nil {
-            rememberLiveUrl(url, for: uriToken)
+        let values = try? url.resourceValues(forKeys: [.isWritableKey])
+        let isWritable = values?.isWritable ?? true
+        let uriToken: String
+        let writable: Bool
+        let ephemeral: Bool
+        if let bookmark {
+            let encoded = bookmark.base64EncodedString()
+            rememberLiveUrl(url, for: encoded)
+            uriToken = encoded
+            writable = openInPlace && isWritable
+            ephemeral = !openInPlace
+        } else if accessed, !isInsideAppTemp(url) {
+            // No bookmark: copy the file off the main thread. The app delegate calls this on
+            // the main thread, and a large or not-yet-downloaded file would stall launch.
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                guard let self else { return }
+                let reaccessed = url.startAccessingSecurityScopedResource()
+                defer {
+                    if reaccessed { url.stopAccessingSecurityScopedResource() }
+                }
+                let copied = self.copyIncomingToCache(url)
+                self.appendPendingOpen(
+                    uri: copied?.absoluteString ?? url.absoluteString,
+                    name: url.lastPathComponent,
+                    writable: false,
+                    ephemeral: true
+                )
+            }
+            return true
+        } else {
+            uriToken = url.absoluteString
+            writable = false
+            ephemeral = true
         }
+        appendPendingOpen(uri: uriToken, name: url.lastPathComponent, writable: writable, ephemeral: ephemeral)
+        return true
+    }
+
+    private func appendPendingOpen(uri: String, name: String, writable: Bool, ephemeral: Bool) {
         let entry: [String: Any] = [
-            "uri": uriToken,
-            "name": url.lastPathComponent,
-            "writable": openInPlace && bookmark != nil,
-            "ephemeral": !openInPlace || bookmark == nil
+            "uri": uri,
+            "name": name,
+            "writable": writable,
+            "ephemeral": ephemeral
         ]
         lock.lock()
         pendingOpenUrls.append(entry)
         lock.unlock()
+        notifyIncomingDocument()
+    }
+
+    /// Fallback entry point invoked from Rust `RunEvent::Opened` when a file URL arrives
+    /// without going through the ObjC delegate hooks. Duplicate paths are skipped automatically.
+    @objc public func enqueueIncomingUrlCommand(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(EnqueueUrlArgs.self)
+        guard let url = URL(string: args.url), url.isFileURL else {
+            invoke.resolve(["queued": false])
+            return
+        }
+        let queued = enqueueIncomingUrl(url, openInPlace: args.openInPlace)
+        invoke.resolve(["queued": queued])
     }
 
     @objc public func takePendingOpenIntent(_ invoke: Invoke) {
@@ -208,7 +516,7 @@ public final class IeumFilePlugin: Plugin {
             return
         }
         invoke.resolve([
-            "uri": args.uri,
+            "uri": location.token,
             "name": location.url.lastPathComponent,
             "writable": FileManager.default.isWritableFile(atPath: path),
             "ephemeral": false
@@ -603,17 +911,22 @@ public final class IeumFilePlugin: Plugin {
         }
     }
 
-    /// The bookmark lives only in the app's own storage; dropping it there is enough.
+    /// The bookmark lives only in the app's own storage; dropping it there (plus any
+    /// cached stale-bookmark refresh mapping) is enough.
     @objc public func releaseFolder(_ invoke: Invoke) {
+        if let args = try? invoke.parseArgs(ReadUriArgs.self) {
+            forgetRefreshedBookmark(for: args.uri)
+        }
         invoke.resolve(["ok": true])
     }
 
     @objc public func checkFolderGrant(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(ReadUriArgs.self)
-        guard let root = resolveBookmark(args.uri) else {
+        guard let resolved = resolveBookmark(args.uri) else {
             invoke.resolve(["state": "missing"])
             return
         }
+        let root = resolved.url
         let accessed = root.startAccessingSecurityScopedResource()
         defer {
             if accessed { root.stopAccessingSecurityScopedResource() }
@@ -624,15 +937,21 @@ public final class IeumFilePlugin: Plugin {
         }
         var isDir: ObjCBool = false
         let exists = FileManager.default.fileExists(atPath: root.path, isDirectory: &isDir)
-        invoke.resolve(["state": exists && isDir.boolValue ? "alive" : "missing"])
+        var payload: JsonObject = ["state": exists && isDir.boolValue ? "alive" : "missing"]
+        if exists && isDir.boolValue && resolved.refreshed {
+            payload["refreshedUri"] = resolved.bookmark
+        }
+        invoke.resolve(payload)
     }
 
     @objc public func listFolder(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(FolderListArgs.self)
-        guard let root = resolveBookmark(args.uri) else {
+        guard let resolved = resolveBookmark(args.uri) else {
             invoke.reject("PERMISSION_DENIED: folder missing")
             return
         }
+        let root = resolved.url
+        let activeBookmark = resolved.bookmark
         let accessed = root.startAccessingSecurityScopedResource()
         defer {
             if accessed { root.stopAccessingSecurityScopedResource() }
@@ -673,7 +992,7 @@ public final class IeumFilePlugin: Plugin {
             let name = item.lastPathComponent
             let relative = (args.subPath + [name]).joined(separator: "/")
             var entry: [String: Any] = [
-                "uri": treeToken(bookmark: args.uri, relativePath: relative),
+                "uri": treeToken(bookmark: activeBookmark, relativePath: relative),
                 "name": name,
                 "isDir": isDir
             ]
@@ -941,14 +1260,20 @@ public final class IeumFilePlugin: Plugin {
                 return
             }
             let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
-            if let popover = controller.popoverPresentationController {
+            // On iPhone (especially iOS 26+ Liquid Glass), configuring popoverPresentationController
+            // with a sourceRect anchors the share sheet as a clipped side popover instead of the
+            // full-width bottom sheet. Only configure the popover anchor on non-phone idioms (iPad),
+            // centered with no arrow so it cannot clip against a screen edge.
+            if UIDevice.current.userInterfaceIdiom != .phone,
+               let popover = controller.popoverPresentationController {
                 popover.sourceView = presenter.view
                 popover.sourceRect = CGRect(
                     x: presenter.view.bounds.midX,
                     y: presenter.view.bounds.midY,
-                    width: 1,
-                    height: 1
+                    width: 0,
+                    height: 0
                 )
+                popover.permittedArrowDirections = []
             }
             presenter.present(controller, animated: true) {
                 invoke.resolve(["ok": true])
@@ -988,28 +1313,122 @@ public final class IeumFilePlugin: Plugin {
         return liveUrlsByToken[token]
     }
 
-    /// Resolves a base64 security-scoped bookmark, falling back to the live picker URL when
-    /// iOS FileProvider has not finished indexing a freshly exported item yet.
-    private func resolveBookmark(_ base64: String) -> URL? {
-        guard let data = Data(base64Encoded: base64) else { return nil }
+    private func refreshedBookmarksFileUrl() -> URL? {
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        return appSupport.appendingPathComponent("ieum-refreshed-bookmarks.json", isDirectory: false)
+    }
+
+    private func loadRefreshedBookmarks() {
+        guard let url = refreshedBookmarksFileUrl(),
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode([String: String].self, from: data) else {
+            return
+        }
+        lock.lock()
+        refreshedBookmarks = decoded
+        lock.unlock()
+    }
+
+    private func persistRefreshedBookmarksLocked() {
+        guard let url = refreshedBookmarksFileUrl(),
+              let data = try? JSONEncoder().encode(refreshedBookmarks) else {
+            return
+        }
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try? data.write(to: url, options: .atomic)
+    }
+
+    private func rememberRefreshedBookmark(old: String, new: String) {
+        guard !old.isEmpty, !new.isEmpty, old != new else { return }
+        lock.lock()
+        // Collapse chains so earlier stale tokens point straight to the newest bookmark.
+        for (key, value) in refreshedBookmarks where value == old {
+            refreshedBookmarks[key] = new
+        }
+        refreshedBookmarks[old] = new
+        persistRefreshedBookmarksLocked()
+        lock.unlock()
+    }
+
+    private func forgetRefreshedBookmark(for token: String) {
+        lock.lock()
+        let hadKey = refreshedBookmarks.removeValue(forKey: token) != nil
+        var removedValues = false
+        for (key, value) in refreshedBookmarks where value == token {
+            refreshedBookmarks.removeValue(forKey: key)
+            removedValues = true
+        }
+        if hadKey || removedValues {
+            persistRefreshedBookmarksLocked()
+        }
+        lock.unlock()
+    }
+
+    private func latestBookmark(for base64: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return refreshedBookmarks[base64] ?? base64
+    }
+
+    private func regenerateBookmark(for url: URL) -> String? {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+        guard let freshData = try? url.bookmarkData(
+            options: [],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        ) else {
+            return nil
+        }
+        return freshData.base64EncodedString()
+    }
+
+    /// Resolves a base64 security-scoped bookmark, refreshing and persisting it whenever iOS
+    /// reports the bookmark is stale, and falling back to the live picker URL when FileProvider
+    /// has not finished indexing a freshly exported item yet.
+    private func resolveBookmark(_ base64: String) -> ResolvedBookmark? {
+        let current = latestBookmark(for: base64)
+        let candidates = current == base64 ? [base64] : [current, base64]
         var lastError: NSError?
-        for attempt in 0..<3 {
-            var stale = false
-            do {
-                let url = try URL(
-                    resolvingBookmarkData: data,
-                    options: [],
-                    relativeTo: nil,
-                    bookmarkDataIsStale: &stale
-                )
-                return url
-            } catch {
-                lastError = error as NSError
-                if attempt == 0, let cached = cachedLiveUrl(for: base64) {
-                    return cached
-                }
-                if attempt < 2 {
-                    Thread.sleep(forTimeInterval: 0.15)
+        for candidate in candidates {
+            guard let data = Data(base64Encoded: candidate) else { continue }
+            for attempt in 0..<3 {
+                var stale = false
+                do {
+                    let url = try URL(
+                        resolvingBookmarkData: data,
+                        options: [],
+                        relativeTo: nil,
+                        bookmarkDataIsStale: &stale
+                    )
+                    // Some providers report every resolve as stale. Once this launch already
+                    // refreshed the token for the same file, keep it instead of minting a new
+                    // bookmark (and rewriting every stored document key) on each resolve.
+                    let alreadyRefreshedSamePath = candidate != base64
+                        && cachedLiveUrl(for: candidate)?.standardizedFileURL.path
+                            == url.standardizedFileURL.path
+                    if stale, !alreadyRefreshedSamePath, let fresh = regenerateBookmark(for: url) {
+                        rememberRefreshedBookmark(old: base64, new: fresh)
+                        rememberLiveUrl(url, for: fresh)
+                        rememberLiveUrl(url, for: base64)
+                        return ResolvedBookmark(url: url, bookmark: fresh, refreshed: fresh != base64)
+                    }
+                    return ResolvedBookmark(url: url, bookmark: candidate, refreshed: candidate != base64)
+                } catch {
+                    lastError = error as NSError
+                    if attempt == 0, let cached = cachedLiveUrl(for: candidate) ?? cachedLiveUrl(for: base64) {
+                        return ResolvedBookmark(url: cached, bookmark: candidate, refreshed: candidate != base64)
+                    }
+                    if attempt < 2 {
+                        Thread.sleep(forTimeInterval: 0.15)
+                    }
                 }
             }
         }
@@ -1027,16 +1446,33 @@ public final class IeumFilePlugin: Plugin {
             let bookmark = String(body[..<hash])
             let encoded = String(body[body.index(after: hash)...])
             let relative = encoded.removingPercentEncoding ?? encoded
-            guard let root = resolveBookmark(bookmark) else { return nil }
+            guard let resolved = resolveBookmark(bookmark) else { return nil }
+            let root = resolved.url
             let child = root.appendingPathComponent(relative)
             // Refuse paths that climb out of the linked folder.
             let rootPath = root.standardizedFileURL.path
             let childPath = child.standardizedFileURL.path
             guard childPath.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/") else { return nil }
-            return ScopedLocation(url: child, root: root, treeBookmark: bookmark, relativePath: relative)
+            let activeToken = treeToken(bookmark: resolved.bookmark, relativePath: relative)
+            return ScopedLocation(
+                url: child,
+                root: root,
+                token: activeToken,
+                treeBookmark: resolved.bookmark,
+                relativePath: relative
+            )
         }
-        guard let url = resolveUrl(from: token) else { return nil }
-        return ScopedLocation(url: url, root: url, treeBookmark: nil, relativePath: nil)
+        if let direct = URL(string: token), direct.isFileURL {
+            return ScopedLocation(url: direct, root: direct, token: token, treeBookmark: nil, relativePath: nil)
+        }
+        guard let resolved = resolveBookmark(token) else { return nil }
+        return ScopedLocation(
+            url: resolved.url,
+            root: resolved.url,
+            token: resolved.bookmark,
+            treeBookmark: nil,
+            relativePath: nil
+        )
     }
 
     /// Resolves a document under a linked folder for rename/copy/delete, or rejects the invoke
@@ -1147,7 +1583,7 @@ public final class IeumFilePlugin: Plugin {
         if let direct = URL(string: token), direct.isFileURL {
             return direct
         }
-        return resolveBookmark(token)
+        return resolveBookmark(token)?.url
     }
 }
 

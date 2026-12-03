@@ -11,6 +11,8 @@ pub mod stream;
 pub mod tool_settings;
 #[cfg(test)]
 mod tools_tests;
+#[cfg(test)]
+mod vault_recovery_tests;
 pub mod web;
 #[cfg(test)]
 mod web_tests;
@@ -42,7 +44,8 @@ pub use web::{
     MobileAiWebFetchRequest, WEB_EVENT_NAME,
 };
 
-use crate::secrets::SealedVault;
+use crate::error::MobileResult;
+use crate::secrets::{SealedVault, VaultCheckResult};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tauri_plugin_ieum_mobile::auth::NativeAuthBridge;
@@ -60,6 +63,8 @@ pub struct MobileAiService {
     pub tool_settings: Arc<MobileAiToolSettingsStore>,
     /// The `ai-results/` folder (T7).
     pub results: Arc<MobileAiResultStore>,
+    /// Sealed storage for API keys and the ChatGPT connection.
+    pub vault: Arc<SealedVault>,
 }
 
 impl MobileAiService {
@@ -71,7 +76,7 @@ impl MobileAiService {
             settings.clone(),
         ));
         let results = Arc::new(MobileAiResultStore::new(app_data_dir));
-        let chatgpt = Arc::new(ChatGptService::new(vault, auth_bridge));
+        let chatgpt = Arc::new(ChatGptService::new(vault.clone(), auth_bridge));
         let streams = Arc::new(MobileAiStreamManager::new(settings.clone(), chatgpt.clone()));
         let relay = Arc::new(MobileAiRelay::new(settings.clone()));
         Self {
@@ -82,6 +87,21 @@ impl MobileAiService {
             web: Arc::new(MobileAiWeb::new()),
             tool_settings,
             results,
+            vault,
         }
+    }
+
+    /// Startup check of the AI vault slots. Touches the device key store only when a
+    /// sealed file exists; unreadable slots are wiped and leave the reset notice.
+    pub fn vault_check(&self) -> VaultCheckResult {
+        self.vault.check_slots(&[
+            settings::VAULT_SLOT_API_KEYS,
+            chatgpt::VAULT_SLOT_CHATGPT,
+        ])
+    }
+
+    /// Clears the pending vault reset notice once it has been shown.
+    pub fn ack_vault_reset_notice(&self) -> MobileResult<()> {
+        self.vault.ack_reset_notice()
     }
 }
