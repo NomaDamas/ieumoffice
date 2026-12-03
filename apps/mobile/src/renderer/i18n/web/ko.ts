@@ -138,4 +138,10 @@ export const ko = {
   webHtmlStyleClear: '지우기',
   webHtmlStyleClearProp: '{prop} 지우기',
   webHtmlStyleAppliedList: '적용된 스타일',
+  webEditorCrashed: '이 문서를 화면에 보여 주지 못했습니다.',
+  webEditorCrashSavingRecovery: '고친 내용을 복구 사본으로 남기는 중…',
+  webEditorCrashRecoverySaved: '고친 내용은 복구 사본으로 남겼습니다.',
+  webEditorCrashRecoveryFailed:
+    '고친 내용을 복구 사본으로 남기지 못했습니다. 돌아가면 저장할지 묻습니다.',
+  webEditorCrashBack: '돌아가기',
 } as const satisfies Record<keyof typeof zh, string>

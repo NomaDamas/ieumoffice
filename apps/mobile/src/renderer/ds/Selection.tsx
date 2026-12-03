@@ -71,6 +71,11 @@ export interface SelectionMenuAction {
   readonly testId?: string
 }
 
+/** An icon button of the menu's second row; the label is its spoken name. */
+export interface SelectionMenuIconAction extends SelectionMenuAction {
+  readonly icon: ReactNode
+}
+
 export interface SelectionMenuProps {
   /** Spoken name of the menu. */
   readonly label: string
@@ -78,34 +83,66 @@ export interface SelectionMenuProps {
   readonly x: number
   readonly y: number
   readonly actions: readonly SelectionMenuAction[]
+  /** An optional second row of icon buttons under the text buttons. */
+  readonly iconActions?: readonly SelectionMenuIconAction[]
   /** For measuring the menu. */
   readonly ref?: Ref<HTMLDivElement>
   readonly testId?: string
 }
 
 /** Floating menu of a text selection. Pressing it keeps the selection. */
-export function SelectionMenu({ label, x, y, actions, ref, testId }: SelectionMenuProps) {
+export function SelectionMenu({
+  label,
+  x,
+  y,
+  actions,
+  iconActions = [],
+  ref,
+  testId,
+}: SelectionMenuProps) {
+  const textButtons = actions.map((action) => (
+    <button
+      key={action.id}
+      type="button"
+      className="ds-selection-menu-btn"
+      onClick={action.onPress}
+      data-testid={action.testId}
+    >
+      {action.label}
+    </button>
+  ))
+  const rows = iconActions.length > 0
   return (
     <div
       ref={ref}
-      className="ds-selection-menu"
+      className={rows ? 'ds-selection-menu ds-selection-menu-rows' : 'ds-selection-menu'}
       role="toolbar"
       aria-label={label}
       style={{ left: x, top: y }}
       onPointerDown={(event) => event.preventDefault()}
       data-testid={testId}
     >
-      {actions.map((action) => (
-        <button
-          key={action.id}
-          type="button"
-          className="ds-selection-menu-btn"
-          onClick={action.onPress}
-          data-testid={action.testId}
-        >
-          {action.label}
-        </button>
-      ))}
+      {rows ? (
+        <>
+          <div className="ds-selection-menu-row">{textButtons}</div>
+          <div className="ds-selection-menu-row">
+            {iconActions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                className="ds-selection-menu-btn ds-selection-menu-icon"
+                aria-label={action.label}
+                onClick={action.onPress}
+                data-testid={action.testId}
+              >
+                {action.icon}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        textButtons
+      )}
     </div>
   )
 }

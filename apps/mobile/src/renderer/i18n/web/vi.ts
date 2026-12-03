@@ -140,4 +140,10 @@ export const vi = {
   webHtmlStyleClear: 'Xóa',
   webHtmlStyleClearProp: 'Xóa {prop}',
   webHtmlStyleAppliedList: 'Kiểu đã áp dụng',
+  webEditorCrashed: 'Không thể hiển thị tài liệu này.',
+  webEditorCrashSavingRecovery: 'Đang lưu thay đổi thành bản sao khôi phục…',
+  webEditorCrashRecoverySaved: 'Thay đổi đã được lưu thành bản sao khôi phục.',
+  webEditorCrashRecoveryFailed:
+    'Không thể lưu thay đổi thành bản sao khôi phục. Khi quay lại, bạn sẽ được hỏi có muốn lưu không.',
+  webEditorCrashBack: 'Quay lại',
 } as const satisfies Record<keyof typeof zh, string>

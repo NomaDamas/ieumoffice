@@ -2,20 +2,27 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'rea
 import { createTauriMobileTransport } from '@genoffice/mobile-bridge/transport'
 import type { Lang } from '@genoffice/i18n'
 import {
+  iconPx,
   SelectionHandles,
   SelectionLayer,
   SelectionMenu,
   useFloatingReporter,
   type SelectionEdgeName,
 } from '../ds'
+import { IconBold, IconItalic, IconTextFormat, IconUnderline } from '../components/MobileIcons'
+import { translateMobile } from '../i18n'
 import { hwpSelectionLabels } from '../i18n/hwpSelection'
 import {
   attachPageSelectionGestures,
+  PAGE_DOCUMENT_EDITED_EVENT,
   pageSelectionActions,
+  pageSelectionFormats,
   selectionAutoScrollSpeed,
   selectionMenuAnchor,
   visibleSelectionEdge,
   type PageSelectionAction,
+  type PageSelectionFormat,
+  type PageSelectionFormatItem,
   type PageSelectionLayout,
   type PageSelectionRequest,
   type SelectionEdge,
@@ -31,7 +38,29 @@ interface Props {
   enabled: boolean
   lang: Lang
   invoke(request: PageSelectionRequest): Promise<unknown>
+  /**
+   * Toggles a character format over the block with the floating row's command; resolves
+   * whether it ran. Without it the block menu has no format buttons.
+   */
+  onFormat?: (format: PageSelectionFormat) => Promise<boolean>
+  /** Opens the format sheet ([Aa]) over the block. */
+  onOpenFormatSheet?: () => void
+  /** The format sheet is open: the block stays, its menu waits until the sheet closes. */
+  formatSheetOpen?: boolean
 }
+
+const FORMAT_ICONS = {
+  bold: IconBold,
+  italic: IconItalic,
+  underline: IconUnderline,
+  format: IconTextFormat,
+} as const
+const FORMAT_LABELS = {
+  bold: 'bold',
+  italic: 'italic',
+  underline: 'underline',
+  format: 'formatPanel',
+} as const
 
 interface HandleDrag {
   id: number
@@ -47,7 +76,16 @@ interface HandleDrag {
   pending: boolean
 }
 
-export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Props) {
+export function HwpPageSelection({
+  frame,
+  editable,
+  enabled,
+  lang,
+  invoke,
+  onFormat,
+  onOpenFormatSheet,
+  formatSheetOpen = false,
+}: Props) {
   const [layout, setLayout] = useState<PageSelectionLayout | null>(null)
   const [menuVisible, setMenuVisible] = useState(false)
   const [menuSize, setMenuSize] = useState({ width: 0, height: 48 })
@@ -58,10 +96,32 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
   const sequence = useRef(0)
   const drag = useRef<HandleDrag | null>(null)
   const dragFrame = useRef(0)
+  /**
+   * Counts the frame's loads: the page to take hold of may come, or change, with one. The editor
+   * also remounts this component on a reload (); this counter covers the first
+   * load, when the page is not there yet on the first pass.
+   */
+  const [loads, setLoads] = useState(0)
+  /** The document whose page the gestures hold, or null while they hold none. */
+  const heldDoc = useRef<Document | null>(null)
+  /** Formats from the block menu still running: the document changes under the block. */
+  const pendingFormats = useRef(0)
+  const sheetOpen = useRef(formatSheetOpen)
+
+  useEffect(() => {
+    if (!frame) return
+    const loaded = () => {
+      if (frame.contentDocument !== heldDoc.current) setLoads((n) => n + 1)
+    }
+    frame.addEventListener('load', loaded)
+    return () => frame.removeEventListener('load', loaded)
+  }, [frame])
 
   const publish = useCallback((next: PageSelectionLayout | null) => {
     current.current = next
     ownsSelection.current = next !== null
+    // The block is gone: a menu waiting to show would come back over the next one too early.
+    if (!next) setMenuVisible(false)
     setLayout(next)
   }, [])
   const update = useCallback(
@@ -93,13 +153,21 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     const content = doc?.getElementById('scroll-content')
     if (!doc || !surface || !enabled) return
     doc.documentElement.dataset.ieumMobileTextSelection = editable ? 'edit' : 'view'
+    heldDoc.current = doc
 
     let refreshFrame = 0
     const refresh = () => {
       if (!current.current || drag.current || refreshFrame) return
       refreshFrame = requestAnimationFrame(() => {
         refreshFrame = 0
-        if (current.current && !drag.current) update({ action: 'layout' })
+        const held = current.current
+        if (!held || drag.current) return
+        // While formats are applied over the block, the changed document keeps it.
+        update(
+          pendingFormats.current > 0 || sheetOpen.current
+            ? { action: 'formatted', version: held.version }
+            : { action: 'layout' },
+        )
       })
     }
     const motion = () => setMenuVisible(false)
@@ -121,13 +189,19 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
       motion()
       refresh()
     }
+    // Undo, redo, typing or an AI edit may take the range out of the page editor without the
+    // page moving: ask again, so handles and menu never stay for a selection it no longer holds.
+    const view = doc.defaultView
+    view?.addEventListener(PAGE_DOCUMENT_EDITED_EVENT, refresh)
     surface.addEventListener('scroll', scroll, { passive: true })
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refresh)
     observer?.observe(surface)
     if (content) observer?.observe(content)
     return () => {
+      heldDoc.current = null
       doc.documentElement.dataset.ieumMobileTextSelection = 'view'
       dispose()
+      view?.removeEventListener(PAGE_DOCUMENT_EDITED_EVENT, refresh)
       surface.removeEventListener('scroll', scroll)
       observer?.disconnect()
       cancelAnimationFrame(refreshFrame)
@@ -137,7 +211,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
       clear()
       sequence.current += 1
     }
-  }, [clear, editable, enabled, frame, update])
+  }, [clear, editable, enabled, frame, loads, update])
 
   const floating = useFloatingReporter()
   const selecting = enabled && layout !== null
@@ -147,7 +221,17 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     return () => floating.selecting(false)
   }, [selecting, floating])
 
-  const showMenu = Boolean(layout && menuVisible)
+  // The format sheet closed: the block comes back with its menu, painted over the new formats.
+  useEffect(() => {
+    const was = sheetOpen.current
+    sheetOpen.current = formatSheetOpen
+    const held = current.current
+    if (!was || formatSheetOpen || !held) return
+    setMenuVisible(true)
+    void update({ action: 'formatted', version: held.version })
+  }, [formatSheetOpen, update])
+
+  const showMenu = Boolean(layout && menuVisible && !formatSheetOpen)
   useEffect(() => {
     const menu = menuRef.current
     if (!showMenu || !menu) return
@@ -167,7 +251,9 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
   const labels = hwpSelectionLabels(lang)
   const { clientWidth: width, clientHeight: height } = frame
   const menu =
-    menuVisible && selectionMenuAnchor(layout, width, height, menuSize.height, allAnchor.current)
+    menuVisible &&
+    !formatSheetOpen &&
+    selectionMenuAnchor(layout, width, height, menuSize.height, allAnchor.current)
   const menuInset = 8 + (menuSize.width || Math.min(width - 16, 360)) / 2
 
   const startDrag = (event: PointerEvent<HTMLButtonElement>, edge: SelectionEdgeName) => {
@@ -283,6 +369,27 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     }
   }
 
+  const runFormat = async (format: PageSelectionFormat) => {
+    if (!onFormat) return
+    const { version } = layout
+    pendingFormats.current += 1
+    try {
+      if (!(await onFormat(format)) || current.current?.version !== version) return
+      await update({ action: 'formatted', version })
+    } catch {
+      // The block stays as it was when the format did not run.
+    } finally {
+      pendingFormats.current -= 1
+    }
+  }
+  const pressFormat = (item: PageSelectionFormatItem) => {
+    if (item === 'format') onOpenFormatSheet?.()
+    else void runFormat(item)
+  }
+  const formatItems = pageSelectionFormats(editable && layout.canEditRange).filter((item) =>
+    item === 'format' ? Boolean(onOpenFormatSheet) : Boolean(onFormat),
+  )
+
   const handles = layout.adjustable
     ? (['start', 'end'] as const)
         .filter(
@@ -318,6 +425,16 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
             onPress: () => void runAction(action),
             testId: `hwp-selection-${action}`,
           }))}
+          iconActions={formatItems.map((item) => {
+            const FormatIcon = FORMAT_ICONS[item]
+            return {
+              id: item,
+              label: translateMobile(lang, FORMAT_LABELS[item]),
+              icon: <FormatIcon size={iconPx('m')} />,
+              onPress: () => pressFormat(item),
+              testId: `hwp-selection-${item}`,
+            }
+          })}
           testId="hwp-selection-menu"
         />
       )}

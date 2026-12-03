@@ -140,4 +140,10 @@ export const ja = {
   webHtmlStyleClear: '解除',
   webHtmlStyleClearProp: '{prop}を解除',
   webHtmlStyleAppliedList: '適用中のスタイル',
+  webEditorCrashed: 'この文書を表示できませんでした。',
+  webEditorCrashSavingRecovery: '変更内容を復元用コピーとして残しています…',
+  webEditorCrashRecoverySaved: '変更内容は復元用コピーとして残しました。',
+  webEditorCrashRecoveryFailed:
+    '変更内容を復元用コピーとして残せませんでした。戻るときに保存するか確認します。',
+  webEditorCrashBack: '戻る',
 } as const satisfies Record<keyof typeof zh, string>

@@ -1001,6 +1001,8 @@ function startHwpDocument(
     const [tableState, setTableState] = useState<MobileTableState | null>(null)
     const [tableSheetOpen, setTableSheetOpen] = useState(false)
     const [cellSplitOpen, setCellSplitOpen] = useState(false)
+    /** The shell's format sheet ([Aa]); the block menu of the page view opens it too. */
+    const [formatSheetOpen, setFormatSheetOpen] = useState(false)
     const { isTablet: isWideTableDock } = useViewportLayout()
 
     const exitTableCellSelection = useCallback(() => {
@@ -1470,6 +1472,8 @@ function startHwpDocument(
           }}
           quickActions={quickActions}
           formatGroups={formatGroups}
+          formatOpen={formatSheetOpen}
+          onFormatOpenChange={setFormatSheetOpen}
           moreItems={[
             {
               id: 'pageThumbs',
@@ -1573,6 +1577,8 @@ function startHwpDocument(
                   onOpenTableSheet={() => setTableSheetOpen(true)}
                   onOpenCellSplit={() => setCellSplitOpen(true)}
                   onExitCellSelect={exitTableCellSelection}
+                  formatSheetOpen={formatSheetOpen}
+                  onOpenFormatSheet={() => setFormatSheetOpen(true)}
                 />
               </div>
               {isWideTableDock && hwpLayout === 'page' && mode === 'edit' && canEditActive && (

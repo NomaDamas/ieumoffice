@@ -139,4 +139,10 @@ export const cs = {
   webHtmlStyleClear: 'Vymazat',
   webHtmlStyleClearProp: 'Vymazat {prop}',
   webHtmlStyleAppliedList: 'Použité styly',
+  webEditorCrashed: 'Tento dokument nelze zobrazit.',
+  webEditorCrashSavingRecovery: 'Změny se ukládají jako kopie pro obnovení…',
+  webEditorCrashRecoverySaved: 'Změny byly uloženy jako kopie pro obnovení.',
+  webEditorCrashRecoveryFailed:
+    'Změny nelze uložit jako kopii pro obnovení. Při návratu budete dotázáni, zda je uložit.',
+  webEditorCrashBack: 'Zpět',
 } as const satisfies Record<keyof typeof zh, string>

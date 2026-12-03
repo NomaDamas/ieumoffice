@@ -140,4 +140,10 @@ export const ru = {
   webHtmlStyleClear: 'Сбросить',
   webHtmlStyleClearProp: 'Сбросить {prop}',
   webHtmlStyleAppliedList: 'Применённые стили',
+  webEditorCrashed: 'Не удалось показать этот документ.',
+  webEditorCrashSavingRecovery: 'Изменения сохраняются в копию для восстановления…',
+  webEditorCrashRecoverySaved: 'Изменения сохранены в копию для восстановления.',
+  webEditorCrashRecoveryFailed:
+    'Не удалось сохранить изменения в копию для восстановления. При возврате вас спросят, сохранить ли их.',
+  webEditorCrashBack: 'Назад',
 } as const satisfies Record<keyof typeof zh, string>

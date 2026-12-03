@@ -141,4 +141,10 @@ export const it = {
   webHtmlStyleClear: 'Cancella',
   webHtmlStyleClearProp: 'Cancella {prop}',
   webHtmlStyleAppliedList: 'Stili applicati',
+  webEditorCrashed: 'Impossibile mostrare questo documento.',
+  webEditorCrashSavingRecovery: 'Salvataggio delle modifiche come copia di ripristino…',
+  webEditorCrashRecoverySaved: 'Le modifiche sono state conservate come copia di ripristino.',
+  webEditorCrashRecoveryFailed:
+    'Impossibile conservare le modifiche come copia di ripristino. Tornando indietro ti verrà chiesto se salvarle.',
+  webEditorCrashBack: 'Indietro',
 } as const satisfies Record<keyof typeof zh, string>

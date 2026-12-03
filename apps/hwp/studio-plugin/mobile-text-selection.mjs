@@ -210,13 +210,17 @@ export function createMobileTextSelection(wordAt) {
     const ordered = cursor.getSelectionOrdered()
     const start = textPosition(ordered?.start)
     const end = textPosition(ordered?.end)
+    // The app applied a format over the range it holds (bold from the block menu): the
+    // document changed, but the range is kept when the caret still spans the same text.
+    const formatted =
+      request.action === 'formatted' && mode === 'edit' && request.version === current?.version
     if (
       current &&
       (!start ||
         !end ||
         !sameContainer(current.start, start) ||
         !sameContainer(current.end, end) ||
-        current.generation !== wasm.documentGeneration ||
+        (current.generation !== wasm.documentGeneration && !formatted) ||
         compare(current.start, start) ||
         compare(current.end, end))
     )
@@ -273,6 +277,21 @@ export function createMobileTextSelection(wordAt) {
     switch (request.action) {
       case 'layout':
         return layout(input)
+      case 'formatted': {
+        if (!formatted) return null
+        // The text may have grown or shrunk: paint the same range again.
+        const boxes =
+          current.start.sectionIndex !== current.end.sectionIndex
+            ? []
+            : selectionRects(wasm, current.start, current.end, {
+                startPageHint: current.first?.pageIndex,
+                endPageHint: current.last?.pageIndex,
+              })
+        current.generation = wasm.documentGeneration
+        current.first = boxes[0] ?? cursorRect(wasm, current.start)
+        current.last = boxes.at(-1) ?? cursorRect(wasm, current.end)
+        return layout(input)
+      }
       case 'clear':
         cursor.clearSelection()
         input.updateCaret(true)

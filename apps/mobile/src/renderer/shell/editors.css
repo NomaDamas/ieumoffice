@@ -195,3 +195,37 @@
     transform: rotate(360deg);
   }
 }
+
+/* Shown in place of the Markdown/TXT editor area when it failed to render. */
+.mobile-md-error {
+  flex: 1;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-space-3);
+  padding: calc(var(--m-safe-top) + var(--m-space-6)) var(--m-space-5)
+    calc(var(--m-safe-bottom) + var(--m-space-6));
+  background: var(--canvas);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.mobile-md-error-title {
+  margin: 0;
+  max-width: var(--m-measure);
+  font-size: var(--m-text-title-m);
+  line-height: var(--m-line-tight);
+}
+
+.mobile-md-error-detail {
+  margin: 0;
+  max-width: var(--m-measure);
+  font-size: var(--m-text-body-s);
+  color: var(--text-secondary);
+}
+
+.mobile-md-error-detail[data-tone='error'] {
+  color: var(--danger);
+}
