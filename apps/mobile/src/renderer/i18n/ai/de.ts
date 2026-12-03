@@ -44,6 +44,13 @@ export const de = {
     'Erkläre den ausgewählten Text (oder das ganze Dokument, wenn nichts ausgewählt ist) auf Deutsch so, dass ihn auch jemand versteht, der leicht verständliche Texte braucht. Verwende Alltagswörter und kurze Sätze und lass keine Tatsache, Zahl oder Bedingung weg. Ändere das Dokument nicht.',
   aiQuickTranslatePrompt:
     'Übersetze den ausgewählten Text (oder das ganze Dokument, wenn nichts ausgewählt ist) ins Deutsche. Ist er schon auf Deutsch, übersetze ihn ins Englische. Gib die Übersetzung in deiner Antwort aus und ändere das Dokument nicht.',
+  aiQuickSummary: 'Zusammenfassen',
+  aiQuickPolish: 'Überarbeiten',
+  aiQuickSummaryPrompt:
+    'Fasse den ausgewählten Text (oder das ganze Dokument, wenn nichts ausgewählt ist) kurz auf Deutsch zusammen. Behalte die Kernaussagen, Fakten und Zahlen. Gib die Zusammenfassung in deiner Antwort aus und ändere das Dokument nicht.',
+  aiQuickPolishPrompt:
+    'Überarbeite Rechtschreibung und Sätze des ausgewählten Textes (oder des ganzen Dokuments, wenn nichts ausgewählt ist), indem du das Dokument direkt änderst. Ändere nicht den Sinn und lass Fakten, Zahlen und Namen unverändert.',
+  aiReadOnlyKindNotice: 'Diese Dokumentart kann die KI noch nicht direkt bearbeiten',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Foto entfernen',
   aiPhotoNoVision: 'Das gewählte Modell kann keine Fotos sehen.',

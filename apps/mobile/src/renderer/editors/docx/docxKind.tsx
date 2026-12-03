@@ -60,7 +60,8 @@ export function createDocxEditorKind(
     createFormats: ['docx'],
     labelKey: 'docxReadKindLabel',
     editable: true,
-    hasAi: false,
+    hasAi: true,
+    aiEditing: 'readOnly',
     recoveryFormat: () => 'docx',
     async open({ session, client, recoveryBytesBase64, isUntitled, lang = 'en' }) {
       const openedAt = Date.now()
@@ -118,7 +119,9 @@ export function createDocxEditorKind(
           let revision = 0
           let saving = false
           let decision: DocxEditability | null = null
+          let unreadable = false
           const editability = parse.result.then(async (loaded): Promise<DocxEditability | null> => {
+            if (loaded && !('parsed' in loaded)) unreadable = true
             if (disposed || !loaded || !('parsed' in loaded)) return null
             decision = saveApi
               ? await saveApi.checkEditable(openedBytes, loaded.parsed)
@@ -164,7 +167,51 @@ export function createDocxEditorKind(
             get editable() {
               return mayEdit && decision?.editable !== false
             },
-            aiAvailable: false,
+            // Hidden only when the file cannot be read; edit protection and tracked changes
+            // make the document read-only but keep the read-only AI.
+            get aiAvailable() {
+              return !unreadable && decision?.reason !== 'encrypted'
+            },
+            async createAiRun(ctx) {
+              const loaded = await parse.result
+              if (disposed || !loaded || !('parsed' in loaded)) {
+                throw new Error('The Word document could not be read')
+              }
+              const parsed = loaded.parsed
+              const [
+                { createReadOnlyDocSkill },
+                { createDocxAiReader, docxEditorText, docxParsedText },
+              ] = await Promise.all([import('../../ai/readOnlyDocSkill'), import('./docxAiText')])
+              let fromFile: string | null = null
+              let cached: { handle: DocxEditorHandle; revision: number; text: string } | null = null
+              // The flow editor's document once it is mounted (it carries unsaved edits),
+              // otherwise the parsed file the reader view shows.
+              const text = () => {
+                if (handle) {
+                  if (cached?.handle === handle && cached.revision === revision) return cached.text
+                  // getSaveInput() records the document a running save will mark as saved:
+                  // never call it while a save is under way, or text typed meanwhile (an
+                  // unfinished Korean composition does not bump `revision`) would be marked saved.
+                  if (saving)
+                    return cached?.handle === handle
+                      ? cached.text
+                      : (fromFile ??= docxParsedText(parsed))
+                  const doc = (handle.getSaveInput() as { doc?: unknown }).doc
+                  if (doc && typeof doc === 'object' && 'type' in doc) {
+                    const current = docxEditorText(doc as Parameters<typeof docxEditorText>[0])
+                    cached = { handle, revision, text: current }
+                    return current
+                  }
+                }
+                fromFile ??= docxParsedText(parsed)
+                return fromFile
+              }
+              const skill = createReadOnlyDocSkill(createDocxAiReader(text), {
+                id: 'docx-read-only',
+                lang: () => ctx.getLang(),
+              })
+              return { skill }
+            },
             Workspace(props) {
               return (
                 <Suspense

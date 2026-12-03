@@ -141,4 +141,10 @@ export const es = {
   webHtmlStyleClear: 'Borrar',
   webHtmlStyleClearProp: 'Borrar {prop}',
   webHtmlStyleAppliedList: 'Estilos aplicados',
+  webEditorCrashed: 'No se pudo mostrar este documento.',
+  webEditorCrashSavingRecovery: 'Guardando tus cambios como copia de recuperación…',
+  webEditorCrashRecoverySaved: 'Tus cambios se guardaron como copia de recuperación.',
+  webEditorCrashRecoveryFailed:
+    'No se pudieron guardar tus cambios como copia de recuperación. Al volver se te preguntará si quieres guardarlos.',
+  webEditorCrashBack: 'Volver',
 } as const satisfies Record<keyof typeof zh, string>

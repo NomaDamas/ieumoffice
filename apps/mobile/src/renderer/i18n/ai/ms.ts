@@ -44,6 +44,13 @@ export const ms = {
     'Terangkan teks yang dipilih (atau seluruh dokumen jika tiada yang dipilih) dalam bahasa Melayu supaya orang yang memerlukan teks mudah dibaca juga boleh memahaminya. Gunakan perkataan harian dan ayat pendek, dan jangan tinggalkan sebarang fakta, nombor atau syarat. Jangan ubah dokumen.',
   aiQuickTranslatePrompt:
     'Terjemahkan teks yang dipilih (atau seluruh dokumen jika tiada yang dipilih) ke bahasa Melayu. Jika sudah dalam bahasa Melayu, terjemahkan ke bahasa Inggeris. Tunjukkan terjemahan dalam jawapan anda dan jangan ubah dokumen.',
+  aiQuickSummary: 'Ringkaskan',
+  aiQuickPolish: 'Kemaskan',
+  aiQuickSummaryPrompt:
+    'Ringkaskan secara ringkas teks yang dipilih (atau seluruh dokumen jika tiada yang dipilih) dalam bahasa Melayu. Kekalkan isi utama, fakta dan angka. Tunjukkan ringkasan dalam jawapan anda dan jangan ubah dokumen.',
+  aiQuickPolishPrompt:
+    'Kemaskan ejaan dan ayat teks yang dipilih (atau seluruh dokumen jika tiada yang dipilih) dengan menyunting dokumen secara terus. Jangan ubah maksudnya, dan kekalkan fakta, angka serta nama seperti asal.',
+  aiReadOnlyKindNotice: 'Jenis dokumen ini belum boleh disunting terus oleh AI',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Buang foto',
   aiPhotoNoVision: 'Model yang dipilih tidak dapat melihat foto.',

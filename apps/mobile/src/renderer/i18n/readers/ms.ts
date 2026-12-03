@@ -60,6 +60,8 @@ export const ms = {
   readersErrPptxOpen: 'Fail pembentangan tidak dapat dibuka.',
   readersPptxNotes: 'Nota',
   readersPptxNotesEmpty: 'Tiada nota',
+  readersPptxNotesLocked:
+    'Nota ini mengandungi kandungan yang disembunyikan daripada AI pada PC, jadi ia tidak boleh disunting pada telefon.',
   readersPptxNotesPlaceholder: 'Tambah nota pembentang',
   readersPptxNotesEdit: 'Edit',
   readersPptxNotesOnlyHint: 'Hanya nota pembentang boleh diedit',

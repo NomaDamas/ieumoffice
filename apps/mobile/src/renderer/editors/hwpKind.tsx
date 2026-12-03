@@ -129,6 +129,7 @@ export const hwpEditorKind: EditorKind = {
   createFormats: ['hwp', 'hwpx'],
   editable: true,
   hasAi: true,
+  aiEditing: 'text',
   recoveryFormat: (format: MobileDocFormat) => format,
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const hwpApi = createMobileHwpApi(client)
@@ -1001,6 +1002,8 @@ function startHwpDocument(
     const [tableState, setTableState] = useState<MobileTableState | null>(null)
     const [tableSheetOpen, setTableSheetOpen] = useState(false)
     const [cellSplitOpen, setCellSplitOpen] = useState(false)
+    /** The shell's format sheet ([Aa]); the block menu of the page view opens it too. */
+    const [formatSheetOpen, setFormatSheetOpen] = useState(false)
     const { isTablet: isWideTableDock } = useViewportLayout()
 
     const exitTableCellSelection = useCallback(() => {
@@ -1470,6 +1473,8 @@ function startHwpDocument(
           }}
           quickActions={quickActions}
           formatGroups={formatGroups}
+          formatOpen={formatSheetOpen}
+          onFormatOpenChange={setFormatSheetOpen}
           moreItems={[
             {
               id: 'pageThumbs',
@@ -1573,6 +1578,8 @@ function startHwpDocument(
                   onOpenTableSheet={() => setTableSheetOpen(true)}
                   onOpenCellSplit={() => setCellSplitOpen(true)}
                   onExitCellSelect={exitTableCellSelection}
+                  formatSheetOpen={formatSheetOpen}
+                  onOpenFormatSheet={() => setFormatSheetOpen(true)}
                 />
               </div>
               {isWideTableDock && hwpLayout === 'page' && mode === 'edit' && canEditActive && (
@@ -1696,7 +1703,7 @@ function startHwpDocument(
       }
     },
 
-    async exportPdf(doc) {
+    async exportPdf(doc, _target, options) {
       stillHere()
       if (doc.encrypted || doc.distribution) {
         showToast({ message: tNow('homePrintProtected'), tone: 'error' })
@@ -1748,6 +1755,7 @@ function startHwpDocument(
               fontCssCache,
             }),
           )
+          options?.onProgress?.(rendered.length, total)
         }
         if (rendered.length >= total) break
       }

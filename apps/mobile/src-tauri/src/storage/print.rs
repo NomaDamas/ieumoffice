@@ -2,8 +2,8 @@
 //!
 //! Large PDFs never travel across the Tauri IPC boundary as one giant base64 string: the
 //! WebView opens a stage tied to the active document session, streams 4 MiB chunks into a
-//! cache file, and finishes by invoking either the OS print spooler (`ieum-tmp/print`) or
-//! the OS share sheet (`<cache>/shared`). Protected sessions (encrypted/distribution HWP,
+//! cache file, and finishes by invoking the OS print spooler (`ieum-tmp/print`), the OS
+//! share sheet (`<cache>/shared`), or the system "create file" dialog (save a copy). Protected sessions (encrypted/distribution HWP,
 //! encrypted PDF, or encrypted workbooks) are refused here in Rust before any file is written.
 
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
@@ -16,19 +16,23 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri_plugin_ieum_mobile::fs::{
-    NativeFileBridge, NativeFsError, NativeFsErrorKind, PRINT_WORK_RELATIVE_DIR,
+    NativeFileBridge, NativeFsError, NativeFsErrorKind, PRINT_WORK_RELATIVE_DIR, PickedFile,
+    write_new_uri_from_file,
 };
 use uuid::Uuid;
 
 /// Hard upper bound for a staged PDF (32 MiB) to protect low-RAM mobile devices.
 pub const MAX_PRINT_PDF_BYTES: usize = 32 * 1024 * 1024;
 const PDF_MAGIC: &[u8; 5] = b"%PDF-";
+const PDF_MIME: &str = "application/pdf";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PdfStageTarget {
     Print,
     Share,
+    /// Writes the PDF to a new file the person picks in the system "create file" dialog.
+    Save,
 }
 
 /// Snapshot of the session facts Rust needs to enforce protection rules without holding
@@ -111,7 +115,7 @@ impl PrintStagingService {
         let stage_id = Uuid::new_v4().to_string();
 
         let (path, parent_dir_to_clean) = match target {
-            PdfStageTarget::Print => {
+            PdfStageTarget::Print | PdfStageTarget::Save => {
                 let print_dir = dirs.cache_dir.join(PRINT_WORK_RELATIVE_DIR);
                 std::fs::create_dir_all(&print_dir).map_err(io_err)?;
                 (print_dir.join(format!("{stage_id}-{pdf_name}")), None)
@@ -204,14 +208,28 @@ impl PrintStagingService {
         Ok(stage.written)
     }
 
-    /// Finalizes the stage and triggers either native printing or PDF sharing.
+    /// Finalizes the stage and triggers native printing, PDF sharing, or saving a copy.
+    /// Returns the picked file name for `Save`, `None` for `Print` and `Share`.
     pub fn finish(
         &self,
         stage_id: &str,
         session_id: &str,
         format: MobileDocFormat,
         bridge: &dyn NativeFileBridge,
-    ) -> MobileResult<()> {
+    ) -> MobileResult<Option<String>> {
+        self.finish_with_target_guard(stage_id, session_id, format, bridge, &|_| false)
+    }
+
+    /// Like `finish`; for `Save`, `is_original_target` refuses a picked file that is the open
+    /// document itself, so the original is never overwritten.
+    pub fn finish_with_target_guard(
+        &self,
+        stage_id: &str,
+        session_id: &str,
+        format: MobileDocFormat,
+        bridge: &dyn NativeFileBridge,
+        is_original_target: &dyn Fn(&PickedFile) -> bool,
+    ) -> MobileResult<Option<String>> {
         let stage = {
             let mut guard = self.stages.lock().unwrap();
             let matches_session = guard
@@ -247,10 +265,18 @@ impl PrintStagingService {
         let result = match stage.target {
             PdfStageTarget::Print => bridge
                 .print_pdf_from_path(&stage.path, &stage.suggested_name)
+                .map(|()| None)
                 .map_err(map_print_fs_error),
             PdfStageTarget::Share => bridge
-                .share_file_from_path(&stage.path, &stage.suggested_name, "application/pdf")
+                .share_file_from_path(&stage.path, &stage.suggested_name, PDF_MIME)
+                .map(|()| None)
                 .map_err(map_print_fs_error),
+            PdfStageTarget::Save => {
+                // The staged file is ours alone: delete it whether saving worked or not.
+                let saved = save_staged_pdf(&stage, bridge, is_original_target);
+                cleanup_stage_files(&stage);
+                return saved.map(Some);
+            }
         };
         if result.is_err() {
             cleanup_stage_files(&stage);
@@ -360,6 +386,37 @@ pub fn pdf_bytes_have_encrypt_dict(bytes: &[u8]) -> bool {
     false
 }
 
+/// Asks for a new file through the system "create file" dialog and streams the staged PDF
+/// into it. Returns the name the person picked (or the suggested one if none is reported).
+fn save_staged_pdf(
+    stage: &ActiveStage,
+    bridge: &dyn NativeFileBridge,
+    is_original_target: &dyn Fn(&PickedFile) -> bool,
+) -> MobileResult<String> {
+    let picked = bridge
+        .create_save_file(&stage.suggested_name, PDF_MIME)
+        .map_err(map_print_fs_error)?;
+    if is_original_target(&picked) {
+        return Err(MobileError::with_detail(
+            MobileErrorCode::InvalidArgument,
+            "mobile.saveAs.sameAsOriginal",
+            "the picked file is the open document; a PDF copy must go to a new file",
+        ));
+    }
+    let work_dir = stage
+        .path
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(std::env::temp_dir);
+    write_new_uri_from_file(bridge, &picked.uri, &stage.path, &work_dir)
+        .map_err(map_print_fs_error)?;
+    Ok(if picked.name.trim().is_empty() {
+        stage.suggested_name.clone()
+    } else {
+        picked.name
+    })
+}
+
 fn validate_pdf_file_unencrypted(path: &Path) -> MobileResult<()> {
     let bytes = std::fs::read(path).map_err(io_err)?;
     if bytes.len() < PDF_MAGIC.len() || &bytes[..PDF_MAGIC.len()] != PDF_MAGIC {
@@ -463,7 +520,10 @@ fn map_print_fs_error(err: NativeFsError) -> MobileError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tauri_plugin_ieum_mobile::fs::{HostFileBridge, MockPickedDoc};
+    use tauri_plugin_ieum_mobile::fs::{
+        FolderGrantState, HostFileBridge, MockPickedDoc, NativeDirs, NativeFolderEntry,
+        NativeHomeError, NativeIncomingBatch, PickedFile, PickedFolder,
+    };
 
     fn sample_pdf() -> Vec<u8> {
         b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n".to_vec()
@@ -642,5 +702,306 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.code, MobileErrorCode::PasswordProtected);
         assert_eq!(bridge.printed_pdfs().len(), 1);
+    }
+
+    /// Wraps the host bridge to record "create file" requests and optionally report a cancel.
+    struct SaveDialogBridge {
+        inner: HostFileBridge,
+        cancel: bool,
+        picked_name: Option<String>,
+        save_requests: Mutex<Vec<(String, String)>>,
+        picked_uris: Mutex<Vec<String>>,
+    }
+
+    impl SaveDialogBridge {
+        fn new(cache: &Path, cancel: bool, picked_name: Option<&str>) -> Self {
+            let inner = HostFileBridge::new();
+            inner.set_cache_dir(cache);
+            Self {
+                inner,
+                cancel,
+                picked_name: picked_name.map(str::to_string),
+                save_requests: Mutex::new(Vec::new()),
+                picked_uris: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    impl NativeFileBridge for SaveDialogBridge {
+        fn pick_open_file(&self, exts: &[String]) -> Result<PickedFile, NativeFsError> {
+            self.inner.pick_open_file(exts)
+        }
+        fn create_save_file(
+            &self,
+            suggested_name: &str,
+            mime: &str,
+        ) -> Result<PickedFile, NativeFsError> {
+            self.save_requests
+                .lock()
+                .unwrap()
+                .push((suggested_name.to_string(), mime.to_string()));
+            if self.cancel {
+                return Err(NativeFsError::new(NativeFsErrorKind::UserCancelled, "closed"));
+            }
+            let mut picked = self.inner.create_save_file(suggested_name, mime)?;
+            if let Some(name) = &self.picked_name {
+                picked.name = name.clone();
+            }
+            self.picked_uris.lock().unwrap().push(picked.uri.clone());
+            Ok(picked)
+        }
+        fn open_persistent_uri(&self, uri: &str) -> Result<PickedFile, NativeFsError> {
+            self.inner.open_persistent_uri(uri)
+        }
+        fn read_uri_bytes(&self, uri: &str) -> Result<Vec<u8>, NativeFsError> {
+            self.inner.read_uri_bytes(uri)
+        }
+        fn write_uri_bytes_atomic(&self, uri: &str, bytes: &[u8]) -> Result<(), NativeFsError> {
+            self.inner.write_uri_bytes_atomic(uri, bytes)
+        }
+        fn share_file_bytes(
+            &self,
+            suggested_name: &str,
+            mime: &str,
+            bytes: &[u8],
+        ) -> Result<(), NativeFsError> {
+            self.inner.share_file_bytes(suggested_name, mime, bytes)
+        }
+        fn copy_uri_to_file(&self, uri: &str, dest: &Path) -> Result<u64, NativeFsError> {
+            self.inner.copy_uri_to_file(uri, dest)
+        }
+        fn stream_file_to_uri(&self, uri: &str, src: &Path) -> Result<u64, NativeFsError> {
+            self.inner.stream_file_to_uri(uri, src)
+        }
+        fn take_pending_open_intent(&self) -> Option<PickedFile> {
+            self.inner.take_pending_open_intent()
+        }
+        fn pick_folder(&self) -> Result<PickedFolder, NativeHomeError> {
+            self.inner.pick_folder()
+        }
+        fn release_folder(&self, folder_uri: &str) -> Result<(), NativeHomeError> {
+            self.inner.release_folder(folder_uri)
+        }
+        fn check_folder_grant(&self, folder_uri: &str) -> FolderGrantState {
+            self.inner.check_folder_grant(folder_uri)
+        }
+        fn list_folder(
+            &self,
+            folder_uri: &str,
+            sub_path: &[String],
+        ) -> Result<Vec<NativeFolderEntry>, NativeHomeError> {
+            self.inner.list_folder(folder_uri, sub_path)
+        }
+        fn rename_document(&self, uri: &str, new_name: &str) -> Result<String, NativeHomeError> {
+            self.inner.rename_document(uri, new_name)
+        }
+        fn copy_document(&self, uri: &str, new_name: &str) -> Result<String, NativeHomeError> {
+            self.inner.copy_document(uri, new_name)
+        }
+        fn delete_document(&self, uri: &str) -> Result<(), NativeHomeError> {
+            self.inner.delete_document(uri)
+        }
+        fn share_files(&self, uris: &[String]) -> Result<(), NativeHomeError> {
+            self.inner.share_files(uris)
+        }
+        fn take_incoming_batch(&self) -> Option<NativeIncomingBatch> {
+            self.inner.take_incoming_batch()
+        }
+        fn set_keep_screen_on(&self, on: bool) -> Result<(), NativeHomeError> {
+            self.inner.set_keep_screen_on(on)
+        }
+        fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError> {
+            self.inner.open_external_url(url)
+        }
+        fn native_dirs(&self) -> Result<NativeDirs, NativeHomeError> {
+            self.inner.native_dirs()
+        }
+    }
+
+    fn print_dir_is_empty(cache: &Path) -> bool {
+        let dir = cache.join(PRINT_WORK_RELATIVE_DIR);
+        match std::fs::read_dir(&dir) {
+            Ok(entries) => entries.count() == 0,
+            Err(_) => true,
+        }
+    }
+
+    #[test]
+    fn save_is_refused_for_encrypted_and_distribution_sessions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, None);
+        let svc = PrintStagingService::new();
+
+        let enc = make_ctx(MobileDocFormat::Hwp, true, false);
+        let err = svc
+            .begin(&enc, "report.pdf", PdfStageTarget::Save, Some(100), &bridge)
+            .unwrap_err();
+        assert_eq!(err.code, MobileErrorCode::PasswordProtected);
+
+        let dist = make_ctx(MobileDocFormat::Hwpx, false, true);
+        let err = svc
+            .begin(&dist, "report.pdf", PdfStageTarget::Save, Some(100), &bridge)
+            .unwrap_err();
+        assert_eq!(err.code, MobileErrorCode::PasswordProtected);
+        assert!(bridge.save_requests.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn save_rejects_oversized_and_non_pdf_bytes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, None);
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Md, false, false);
+
+        let err = svc
+            .begin(&ctx, "big.md", PdfStageTarget::Save, Some(MAX_PRINT_PDF_BYTES + 1), &bridge)
+            .unwrap_err();
+        assert_eq!(err.message_key, "mobile.print.tooLarge");
+
+        let stage_id = svc
+            .begin(&ctx, "fake.md", PdfStageTarget::Save, None, &bridge)
+            .unwrap();
+        let err = svc.append(&stage_id, &B64.encode(b"NOTAPDF")).unwrap_err();
+        assert_eq!(err.message_key, "mobile.print.invalidPdf");
+        assert!(print_dir_is_empty(tmp.path()));
+        assert!(bridge.save_requests.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn save_refuses_encrypted_pdf_bytes_for_pdf_sessions() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, None);
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Pdf, false, false);
+
+        let stage_id = svc
+            .begin(&ctx, "locked.pdf", PdfStageTarget::Save, None, &bridge)
+            .unwrap();
+        svc.append(
+            &stage_id,
+            &B64.encode(b"%PDF-1.7\ntrailer << /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF"),
+        )
+        .unwrap();
+        let err = svc
+            .finish(&stage_id, "sess-1", MobileDocFormat::Pdf, &bridge)
+            .unwrap_err();
+        assert_eq!(err.code, MobileErrorCode::PasswordProtected);
+        assert!(bridge.save_requests.lock().unwrap().is_empty());
+        assert!(print_dir_is_empty(tmp.path()));
+    }
+
+    #[test]
+    fn save_cancel_returns_user_cancelled_and_deletes_temp_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), true, None);
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Hwp, false, false);
+
+        let stage_id = svc
+            .begin(&ctx, "", PdfStageTarget::Save, None, &bridge)
+            .unwrap();
+        svc.append(&stage_id, &B64.encode(sample_pdf())).unwrap();
+        let err = svc
+            .finish(&stage_id, "sess-1", MobileDocFormat::Hwp, &bridge)
+            .unwrap_err();
+        assert_eq!(err.code, MobileErrorCode::UserCancelled);
+        assert_eq!(
+            bridge.save_requests.lock().unwrap().as_slice(),
+            &[("report.pdf".to_string(), "application/pdf".to_string())]
+        );
+        assert!(print_dir_is_empty(tmp.path()));
+    }
+
+    #[test]
+    fn save_writes_staged_bytes_to_picked_file_and_returns_picked_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, Some("My report (1).pdf"));
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Hwpx, false, false);
+
+        let stage_id = svc
+            .begin(&ctx, "plan v1.2.hwpx", PdfStageTarget::Save, None, &bridge)
+            .unwrap();
+        let pdf = sample_pdf();
+        svc.append(&stage_id, &B64.encode(&pdf[..3])).unwrap();
+        svc.append(&stage_id, &B64.encode(&pdf[3..])).unwrap();
+        let saved = svc
+            .finish(&stage_id, "sess-1", MobileDocFormat::Hwpx, &bridge)
+            .unwrap();
+        assert_eq!(saved.as_deref(), Some("My report (1).pdf"));
+
+        assert_eq!(
+            bridge.save_requests.lock().unwrap().as_slice(),
+            &[("plan v1.2.pdf".to_string(), "application/pdf".to_string())]
+        );
+        let uri = bridge.picked_uris.lock().unwrap()[0].clone();
+        assert_eq!(bridge.inner.read_stored_uri(&uri).unwrap(), pdf);
+        // The original document was never written and nothing was printed or shared.
+        assert!(bridge.inner.read_stored_uri("content://docs/report.hwp").is_none());
+        assert!(bridge.inner.printed_pdfs().is_empty());
+        assert!(bridge.inner.last_shared_meta().is_none());
+        assert!(print_dir_is_empty(tmp.path()));
+    }
+
+    #[test]
+    fn save_falls_back_to_suggested_name_when_picker_reports_none() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, Some("  "));
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Md, false, false);
+
+        let stage_id = svc
+            .begin(&ctx, "notes.md", PdfStageTarget::Save, None, &bridge)
+            .unwrap();
+        svc.append(&stage_id, &B64.encode(sample_pdf())).unwrap();
+        let saved = svc
+            .finish(&stage_id, "sess-1", MobileDocFormat::Md, &bridge)
+            .unwrap();
+        assert_eq!(saved.as_deref(), Some("notes.pdf"));
+    }
+
+    #[test]
+    fn save_refuses_the_open_original_as_target_and_keeps_it_untouched() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = SaveDialogBridge::new(tmp.path(), false, None);
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Pdf, false, false);
+
+        let stage_id = svc
+            .begin(&ctx, "report.pdf", PdfStageTarget::Save, None, &bridge)
+            .unwrap();
+        svc.append(&stage_id, &B64.encode(sample_pdf())).unwrap();
+        let err = svc
+            .finish_with_target_guard(&stage_id, "sess-1", MobileDocFormat::Pdf, &bridge, &|_| true)
+            .unwrap_err();
+        assert_eq!(err.message_key, "mobile.saveAs.sameAsOriginal");
+        let uri = bridge.picked_uris.lock().unwrap()[0].clone();
+        assert!(bridge.inner.read_stored_uri(&uri).unwrap().is_empty());
+        assert!(print_dir_is_empty(tmp.path()));
+    }
+
+    #[test]
+    fn print_and_share_finish_report_no_saved_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bridge = HostFileBridge::new();
+        bridge.set_cache_dir(tmp.path());
+        let svc = PrintStagingService::new();
+        let ctx = make_ctx(MobileDocFormat::Md, false, false);
+
+        for target in [PdfStageTarget::Print, PdfStageTarget::Share] {
+            let stage_id = svc.begin(&ctx, "a.md", target, None, &bridge).unwrap();
+            svc.append(&stage_id, &B64.encode(sample_pdf())).unwrap();
+            let saved = svc
+                .finish(&stage_id, "sess-1", MobileDocFormat::Md, &bridge)
+                .unwrap();
+            assert_eq!(saved, None);
+        }
+    }
+
+    #[test]
+    fn stage_target_serializes_lowercase_including_save() {
+        assert_eq!(serde_json::to_string(&PdfStageTarget::Save).unwrap(), "\"save\"");
+        let parsed: PdfStageTarget = serde_json::from_str("\"save\"").unwrap();
+        assert_eq!(parsed, PdfStageTarget::Save);
     }
 }

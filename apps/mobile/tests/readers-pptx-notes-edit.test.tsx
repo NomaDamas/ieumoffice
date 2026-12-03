@@ -23,7 +23,10 @@ import type {
   EditorFrameProps,
   EditorHost,
 } from '../src/renderer/editors/editorKind'
+import { setRedactExt } from '../../../packages/pptx-engine/src/redaction-xml'
+import type { EditorAiContext } from '../src/renderer/editors/editorKind'
 import { openDeck } from '../src/renderer/editors/readers/pptx/deck'
+import { createPptxController } from '../src/renderer/editors/readers/pptx/pptxDocument'
 import { createPptxEditorKind } from '../src/renderer/editors/readers/pptx/pptxKind'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
@@ -37,6 +40,19 @@ const NOTE_FIXTURES = resolve(__dirname, '../../../packages/pptx-engine/tests/fi
 vi.mock('../../slides/src/renderer/SlideThumb', () => ({
   SlideThumb: () => <div data-testid="slide-thumb" />,
 }))
+
+// the engine's notes writer, watched: notes that hid words must never reach it on mobile
+const engineSetSlideNotes = vi.hoisted(() => ({ calls: [] as number[] }))
+vi.mock('@genoffice/pptx-engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@genoffice/pptx-engine')>()
+  return {
+    ...actual,
+    setSlideNotes: (...args: Parameters<typeof actual.setSlideNotes>) => {
+      engineSetSlideNotes.calls.push(args[1])
+      return actual.setSlideNotes(...args)
+    },
+  }
+})
 
 vi.mock('../src/renderer/editors/readers/shared/keepScreenOn', () => ({
   useReaderKeepScreenOn: () => {},
@@ -781,6 +797,171 @@ describe('V8 PPTX speaker-notes editing', () => {
       await waitFor(ready)
       expect(byTestId('pptx-no-slides')).not.toBeNull()
       expect(byTestId('editor-mode-toggle')).toBeNull()
+    },
+    SLOW,
+  )
+})
+
+describe('PPTX notes editing and the read-only AI', () => {
+  const HIDDEN = 'S3CRET-42'
+  const HIDDEN_RUN = '<a:rPr lang="ko-KR" sz="1200" b="1"/><a:t>42%</a:t>'
+
+  /** fixture 01 with one notes run on slide 1 withheld from the AI */
+  async function markedNotesDeck(): Promise<Uint8Array> {
+    const zip = await JSZip.loadAsync(fixtureBytes('01-formatted-notes.pptx'))
+    const path = 'ppt/notesSlides/notesSlide1.xml'
+    const xml = await zip.file(path)!.async('string')
+    expect(xml).toContain(HIDDEN_RUN)
+    zip.file(
+      path,
+      xml.replace(
+        HIDDEN_RUN,
+        `${setRedactExt('<a:rPr lang="ko-KR" sz="1200" b="1"/>', 'figure')}<a:t>${HIDDEN}</a:t>`,
+      ),
+    )
+    return zip.generateAsync({ type: 'uint8array' })
+  }
+
+  const ctx: EditorAiContext = {
+    getMode: () => 'edit',
+    getCapabilities: () => ({
+      writable: true,
+      encrypted: false,
+      distribution: false,
+      isUntitled: false,
+    }),
+    switchToEdit: () => {},
+    setUndo: () => {},
+    getLang: () => 'ko',
+  }
+
+  const input = () => byTestId('pptx-notes-input') as HTMLTextAreaElement
+
+  const NOTES1 = 'ppt/notesSlides/notesSlide1.xml'
+
+  it(
+    'shows notes that hid a word without an editor, with the notice, and keeps the other slides editable',
+    async () => {
+      const bridge = makeBridge(toBase64(await markedNotesDeck()))
+      await openEditor(bridge, { initialMode: 'view' })
+      await waitFor(ready)
+
+      // view mode: the notes open, but there is no way into editing them
+      await click(byTestId('pptx-notes-toggle'))
+      expect(byTestId('pptx-notes-body')!.textContent).toContain(HIDDEN)
+      expect(byTestId('pptx-notes-edit-btn')).toBeNull()
+      expect(byTestId('pptx-notes-locked')!.textContent).toBe(t('readersPptxNotesLocked'))
+
+      // edit mode (shared top-bar [Edit]): still no editable box on this slide
+      await click(byTestId('editor-mode-toggle'))
+      await waitFor(() => byTestId('pptx-notes-locked') !== null)
+      const box = byTestId('pptx-notes-input') as HTMLTextAreaElement | null
+      expect(box === null || box.readOnly).toBe(true)
+      expect(byTestId('pptx-notes-body')!.textContent).toContain(HIDDEN)
+
+      // slide 2 carries no mark: editable as before, no notice
+      await click(byTestId('pptx-next'))
+      expect(byTestId('pptx-notes-locked')).toBeNull()
+      expect(input().readOnly).toBe(false)
+      expect(input().value).toBe('두 번째 슬라이드 원문')
+    },
+    SLOW,
+  )
+
+  it(
+    'refuses to write notes that hid a word even when asked through the controller',
+    async () => {
+      const original = await markedNotesDeck()
+      const originalNotes = await (
+        await JSZip.loadAsync(original)
+      )
+        .file(NOTES1)!
+        .async('uint8array')
+      const bridge = makeBridge(toBase64(original))
+      const controller = createPptxController({
+        client: bridge.client,
+        docKey: 'doc-marked',
+        base64: toBase64(original),
+      })
+      try {
+        expect(await controller.waitReady()).toBe('ready')
+        expect(controller.current()).toBe(0)
+        expect(controller.marksAtOpen(0).notesMarked).toBe(true)
+        engineSetSlideNotes.calls.length = 0
+
+        controller.editNotes('덮어쓴 노트', { composing: false, commitUndo: true })
+        controller.editNotes('또 덮어쓴 노트')
+        controller.commitDraft(true)
+        expect(controller.slideNotes(0)).toContain(HIDDEN)
+        expect(controller.canUndo()).toBe(false)
+        expect(controller.marksAtOpen(0).markedPartChanged).toBe(false)
+
+        const saved = await controller.saveBytes()
+        const savedNotes = await (await JSZip.loadAsync(saved)).file(NOTES1)!.async('uint8array')
+        expect(Array.from(savedNotes)).toEqual(Array.from(originalNotes))
+        expect(new TextDecoder().decode(savedNotes)).toContain(HIDDEN)
+        expect(engineSetSlideNotes.calls).toEqual([])
+
+        // the deck itself refuses too
+        const deck = await openDeck(original)
+        try {
+          expect(deck.setSlideNotes(0, 'x')).toBe(false)
+          expect(deck.editSlideNotes(0, 'x')).toBeNull()
+          expect(engineSetSlideNotes.calls).toEqual([])
+          // slide 2 has no mark: written through the engine as before
+          expect(deck.editSlideNotes(1, '두 번째 수정')).not.toBeNull()
+          expect(engineSetSlideNotes.calls).toEqual([1])
+          expect(deck.slideNotes(1)).toBe('두 번째 수정')
+        } finally {
+          deck.dispose()
+        }
+      } finally {
+        controller.dispose()
+      }
+    },
+    SLOW,
+  )
+
+  it(
+    'still sends the hidden word as its marker after an attempted edit of marked notes',
+    async () => {
+      const bridge = makeBridge(toBase64(await markedNotesDeck()))
+      const h = await openEditor(bridge, { initialMode: 'edit' })
+      await waitFor(ready)
+
+      const before = await h.doc.createAiRun!(ctx)
+      const context = before.skill.buildContext?.() ?? ''
+      expect(context).toContain('{{figure}}')
+      expect(context).not.toContain(HIDDEN)
+
+      // turning the slides commits nothing on the marked slide
+      await click(byTestId('pptx-next'))
+      await click(byTestId('pptx-prev'))
+      const after = await h.doc.createAiRun!(ctx)
+      const again = after.skill.buildContext?.() ?? ''
+      expect(again).toContain('{{figure}}')
+      expect(again).not.toContain(HIDDEN)
+    },
+    SLOW,
+  )
+
+  it(
+    'reads edited notes of a deck without marks',
+    async () => {
+      const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
+      const h = await openEditor(bridge, { initialMode: 'edit' })
+      await waitFor(ready)
+
+      await typeTextarea(input(), '인사말\n핵심 수치: 45%\n질의응답 5분')
+      // while typing: the on-screen notes
+      const typing = await h.doc.createAiRun!(ctx)
+      expect(typing.skill.buildContext?.() ?? '').toContain('핵심 수치: 45%')
+
+      await click(byTestId('pptx-next'))
+      const committed = await h.doc.createAiRun!(ctx)
+      const context = committed.skill.buildContext?.() ?? ''
+      expect(context).toContain('핵심 수치: 45%')
+      expect(context).not.toContain('42%')
     },
     SLOW,
   )

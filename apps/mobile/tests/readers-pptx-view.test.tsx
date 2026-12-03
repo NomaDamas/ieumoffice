@@ -414,14 +414,15 @@ afterEach(() => {
 // ── tests ───────────────────────────────────────────────────────────
 
 describe('pptx kind', () => {
-  it('is an editable speaker-notes kind without AI or creation', () => {
+  it('is an editable speaker-notes kind with read-only AI and no creation', () => {
     const kind = createPptxEditorKind()
     expect(kind).toMatchObject({
       id: 'pptx',
       formats: ['pptx'],
       openExtensions: ['pptx'],
       editable: true,
-      hasAi: false,
+      hasAi: true,
+      aiEditing: 'readOnly',
       labelKey: 'readersPptxKindLabel',
     })
     expect(kind.createFormats).toBeUndefined()
@@ -476,10 +477,10 @@ describe('pptx kind', () => {
       const bridge = makeBridge(toBase64(await sixBytes()))
       const view = await openReader(bridge)
       expect(view.doc.editable).toBe(true)
-      expect(view.doc.aiAvailable).toBe(false)
+      expect(view.doc.aiAvailable).toBe(true)
       expect(typeof view.doc.save).toBe('function')
       expect(typeof view.doc.writeRecovery).toBe('function')
-      expect(view.doc.createAiRun).toBeUndefined()
+      expect(typeof view.doc.createAiRun).toBe('function')
       await waitFor(ready)
       expect(spy.opened).toBe(1)
       expect(positionText()).toBe('1 / 6')

@@ -17,6 +17,9 @@ import type { MobileWindowClass } from '../shell/useViewportLayout'
 // Types only: the registry and the kind files both import these, so keeping them
 // apart from registry.ts avoids an import cycle.
 
+/** See `EditorKind.aiEditing`. */
+export type EditorAiEditing = 'text' | 'readOnly'
+
 /** One kind of editor the app can open documents in (registered in registry.ts). */
 export interface EditorKind {
   /** Stable id: 'hwp' | 'markdown' now; tracks use 'sheets' | 'pdf' | 'html' | 'epub' | 'pptx'. */
@@ -32,6 +35,15 @@ export interface EditorKind {
   readonly editable: boolean
   /** false: the AI entry points stay hidden for this kind even when AI is on. */
   readonly hasAi: boolean
+  /**
+   * What the AI may do with the text of this kind's documents (separate from `hasAi`, which only
+   * decides whether the AI entry is shown, and from `EditorDocument.aiAvailable`, a per-document hide):
+   * - absent: no read-only-AI notice and no polish quick chip (the default, e.g. sheets, pdf);
+   * - 'text': the AI can rewrite the document's text, so the polish chip may show while the document is editable;
+   * - 'readOnly': the AI only reads and answers; the AI panel shows the "can't be edited by AI yet" notice
+   *   and no polish chip.
+   */
+  readonly aiEditing?: EditorAiEditing
   /** Format of the untitled session a recovery copy of `format` reopens in. */
   recoveryFormat(format: MobileDocFormat): MobileDocFormat
   /** Reads the document; runs before the session switch (which may ask to save). */
@@ -61,6 +73,12 @@ export interface EditorOpened {
   discard?(): void
 }
 
+/** Optional third argument of `EditorDocument.exportPdf`. */
+export interface EditorPdfExportOptions {
+  /** Reports progress while the PDF is produced (e.g. pages done of pages total). */
+  onProgress?(done: number, total: number): void
+}
+
 /** PDF output produced by an editor for native printing or PDF sharing. */
 export type EditorPdfExportResult =
   | {
@@ -82,7 +100,11 @@ export interface EditorDocument {
   save?(doc: ActiveDocState, forceSaveAs: boolean): Promise<boolean>
   share(doc: ActiveDocState): Promise<void>
   /** Produces PDF bytes (or marks an unmodified PDF session) for printing or PDF sharing. */
-  exportPdf?(doc: ActiveDocState, target: 'print' | 'share'): Promise<EditorPdfExportResult | null>
+  exportPdf?(
+    doc: ActiveDocState,
+    target: 'print' | 'share',
+    options?: EditorPdfExportOptions,
+  ): Promise<EditorPdfExportResult | null>
   /** Labels print/PDF actions for scoped editors (EPUB chapter, Sheets active sheet). Defaults to 'document'. */
   readonly exportPdfScope?: 'document' | 'chapter' | 'sheet'
   writeRecovery?(doc: ActiveDocState): Promise<void>

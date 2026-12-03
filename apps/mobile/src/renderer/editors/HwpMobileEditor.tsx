@@ -27,6 +27,7 @@ import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
+import { PAGE_DOCUMENT_EDITED_EVENT, PAGE_MENU_EVENT } from './hwpPageSelectionModel'
 import { HwpCellSelection } from './HwpCellSelection'
 import type { PageSelectionLayout, PageSelectionRequest } from './hwpPageSelectionModel'
 import type {
@@ -156,6 +157,10 @@ export interface HwpMobileEditorProps {
   readonly onOpenTableSheet?: () => void
   readonly onOpenCellSplit?: () => void
   readonly onExitCellSelect?: () => void
+  /** The shell's format sheet ([Aa]) is open: the block menu waits until it closes. */
+  readonly formatSheetOpen?: boolean
+  /** Opens the shell's format sheet from the block menu; without it the menu has no [Aa]. */
+  readonly onOpenFormatSheet?: () => void
 }
 
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
@@ -164,7 +169,7 @@ const STUDIO_DIRTY_EVENT = 'ieum:dirty'
 /** What the app's studio plugin sends (DIRTY_EVENT in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const PLUGIN_DIRTY_EVENT = 'ieum:dirty-changed'
 const PLUGIN_TABLE_STATE_EVENT = 'ieum:mobile-table-state'
-const PLUGIN_EDITED_EVENT = 'ieum:mobile-document-edited'
+const PLUGIN_EDITED_EVENT = PAGE_DOCUMENT_EDITED_EVENT
 const DIRTY_ANSWER_MS = 1000
 /** Id of the app's studio plugin (AGENT_PLUGIN_ID in apps/hwp/studio-plugin/agent-plugin.mjs). */
 const AGENT_PLUGIN_ID = 'ieum-agent'
@@ -432,6 +437,36 @@ function studioView(doc: Document, surface: HTMLElement): StudioView {
 const LINK_PRESS_PX = 3
 
 /**
+ * Keeps the studio's PC right-click menu (cut, copy, paste, shape copy, char shape ...) from ever
+ * opening on mobile: a held finger or pen and a mouse's right button alike, in view and edit
+ * mode, while cells or objects are selected, in headers and footers, and before the app's text
+ * selection is attached to the page. It lives as long as the frame's document, apart from the
+ * text selection, whose own handler turns the same request into a selection. Only a text field
+ * outside the page (a studio dialog) keeps the system's menu while editing; the view-mode guard
+ * still blocks that one.
+ */
+function attachStudioMenuBlock(editor: RhwpEditor): (() => void) | null {
+  try {
+    const doc = editor.element?.contentDocument
+    const view = doc?.defaultView
+    if (!doc || !view) return null
+    const block = (event: Event) => {
+      const target = event.target as Element | null
+      const page = target?.closest?.('#scroll-container') ?? null
+      if (!page && target?.closest?.('input, textarea, [contenteditable="true"]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      // the page's text selection listens below the window, on the page itself
+      page?.dispatchEvent(new Event(PAGE_MENU_EVENT))
+    }
+    view.addEventListener('contextmenu', block, true)
+    return () => view.removeEventListener('contextmenu', block, true)
+  } catch {
+    return null
+  }
+}
+
+/**
  * Blocks focus, virtual keyboard activation, and everything that changes the document inside
  * the same-origin rhwp-studio iframe whenever the mobile view is read-only, in view mode, or
  * hidden under the flow reading view. Presses never reach the studio: they set form fields,
@@ -692,6 +727,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onOpenTableSheet,
       onOpenCellSplit,
       onExitCellSelect,
+      formatSheetOpen = false,
+      onOpenFormatSheet,
     },
     ref,
   ) {
@@ -935,6 +972,24 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
     const interactiveEditRef = useRef(interactiveEdit)
     interactiveEditRef.current = interactiveEdit
+    /** Runs a mobile action's page-editor command; resolves whether it ran. */
+    const runQuickAction = useCallback(
+      (action: HwpQuickAction): Promise<boolean> => {
+        const ed = editorRef.current
+        if (!ed || !interactiveEditRef.current || loadRef.current?.lost || inputGate.isClosed()) {
+          return Promise.resolve(false)
+        }
+        onDocumentEditedRef.current?.()
+        return ed.commands.execute(HWP_ACTION_COMMANDS[action]).then(
+          () => {
+            onDirtyRef.current()
+            return true
+          },
+          () => false,
+        )
+      },
+      [inputGate],
+    )
 
     /** The question asked when editing ended, until it is answered. */
     const leftDirtyRef = useRef<Promise<void> | null>(null)
@@ -987,6 +1042,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let frameWindow: Window | null = null
       let disposePinch: (() => void) | null = null
       let disposeReadOnlyGuard: (() => void) | null = null
+      let disposeMenuBlock: (() => void) | null = null
       let boundDoc: Document | null = null
       let loadedFrame: HTMLIFrameElement | null = null
       let detachGate: (() => void) | null = null
@@ -1025,6 +1081,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       /** What the app puts into the frame's document, in place of what it put into an older one. */
       const bindFrame = (editor: RhwpEditor) => {
         disposeReadOnlyGuard?.()
+        disposeMenuBlock?.()
         disposePinch?.()
         boundDoc = editor.element?.contentDocument ?? null
         load.frame ??= boundDoc
@@ -1033,6 +1090,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         detachGate = gated ? inputGate.attach(gated) : null
         applyMobileStudioCanvasStyle(editor)
         disposePinch = attachStudioPinchZoom(editor, (on) => floatingRef.current.zooming(on))
+        // ahead of the read-only guard, which stops a menu request in view mode
+        disposeMenuBlock = attachStudioMenuBlock(editor)
         disposeReadOnlyGuard = attachStudioReadOnlyGuard(
           editor,
           () => interactiveEditRef.current,
@@ -1122,7 +1181,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
 
           listenDirty(editor)
           dirtyPoll = setInterval(() => {
-            if (!interactiveEditRef.current) return
+            // A change that was reported stays so until a save starts afresh: the answer could
+            // only repeat it, so the page editor is not asked again before then.
+            if (!interactiveEditRef.current || reportedRef.current) return
             void askDirty().catch(() => {})
           }, DIRTY_POLL_MS)
 
@@ -1149,6 +1210,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         inputGate.open()
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
+        disposeMenuBlock?.()
+        disposeMenuBlock = null
         disposePinch?.()
         disposePinch = null
         if (dirtyPoll) clearInterval(dirtyPoll)
@@ -1417,15 +1480,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           }
         },
         runAction(action) {
-          const ed = editorRef.current
-          if (!ed || !interactiveEditRef.current || loadRef.current?.lost || inputGate.isClosed()) {
-            return
-          }
-          onDocumentEditedRef.current?.()
-          void ed.commands
-            .execute(HWP_ACTION_COMMANDS[action])
-            .then(() => onDirtyRef.current())
-            .catch(() => {})
+          void runQuickAction(action)
         },
         fitToWidth,
         startEditAtTap: () => {
@@ -1475,6 +1530,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         noteFit,
         readTableState,
         reportDirty,
+        runQuickAction,
         runTableAction,
         settleDirty,
         startClean,
@@ -1506,6 +1562,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           editable={interactiveEdit}
           lang={lang}
           invoke={selectionCommand}
+          onFormat={runQuickAction}
+          onOpenFormatSheet={onOpenFormatSheet}
+          formatSheetOpen={formatSheetOpen}
         />
         <HwpCellSelection
           key={`cell-${frameLoad}`}

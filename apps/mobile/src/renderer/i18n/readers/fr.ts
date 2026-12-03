@@ -60,6 +60,8 @@ export const fr = {
   readersErrPptxOpen: 'Impossible d’ouvrir le fichier de présentation.',
   readersPptxNotes: 'Notes',
   readersPptxNotesEmpty: 'Aucune note',
+  readersPptxNotesLocked:
+    "Cette note contient du contenu masqué à l'IA sur le PC : elle ne peut pas être modifiée sur le téléphone.",
   readersPptxNotesPlaceholder: 'Saisir des notes de présentation',
   readersPptxNotesEdit: 'Modifier',
   readersPptxNotesOnlyHint: 'Seules les notes de présentation peuvent être modifiées',

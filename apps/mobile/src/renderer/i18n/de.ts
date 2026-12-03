@@ -134,7 +134,7 @@ export const de = {
   aiPlaceholder: 'Fragen zum Dokument stellen oder Änderungen anfordern…',
   aiSend: 'Senden',
   aiStop: 'Stopp',
-  aiEmptyHint: 'Dokument zusammenfassen oder direkt bearbeiten lassen.',
+  aiEmptyHint: 'Fragen Sie alles zu diesem Dokument oder starten Sie mit einer Schaltfläche unten.',
   aiReadOnlyHint: 'Schreibgeschütztes oder geschütztes Dokument: nur Fragen und Zusammenfassungen.',
   aiSwitchedToEditNotice: 'Für KI-Änderungen automatisch in den Bearbeitungsmodus gewechselt.',
   aiOffNotice: 'KI-Assistent ist in den Einstellungen deaktiviert.',

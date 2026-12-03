@@ -697,7 +697,24 @@ export class MindmapDocumentController {
     return {
       Workspace,
       editable: true,
-      aiAvailable: false,
+      // Mind maps have no protection that hides content from reading, so the read-only AI is
+      // always available.
+      aiAvailable: true,
+      // Read-only AI: the factory offers no editing or picture tool. Loaded lazily (it pulls the
+      // Hangul locale bundle).
+      createAiRun: async (ctx) => {
+        const [{ createReadOnlyDocSkill }, { createMindmapAiReader }] = await Promise.all([
+          import('../../ai/readOnlyDocSkill'),
+          import('./mindmapAiReader'),
+        ])
+        const reader = createMindmapAiReader(this.session, () => this.#state.activeSheetKey)
+        return {
+          skill: createReadOnlyDocSkill(reader, {
+            id: 'mindmap-read-only',
+            lang: () => ctx.getLang(),
+          }),
+        }
+      },
       exportPdfScope: 'sheet',
       save: (doc, forceSaveAs) => this.save(doc, forceSaveAs),
       share: async () => {

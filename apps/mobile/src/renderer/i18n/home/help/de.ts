@@ -41,7 +41,7 @@ export const de = {
 
   homeHelpShareTitle: 'Teilen und empfangen',
   homeHelpShareBody1:
-    'Tippen Sie beim Ansehen eines Dokuments auf [Teilen], um das Original unverändert oder in einem anderen Format wie PDF zu senden.',
+    'Tippen Sie beim Ansehen eines Dokuments auf [Teilen], um das Original unverändert zu senden. Um es als PDF zu teilen oder zu speichern, tippen Sie auf [Mehr] > [Als PDF exportieren].',
   homeHelpShareBody2:
     'Wählen Sie in einer Liste auf dem Startbildschirm [⋯] > Teilen, um die Originaldatei zu senden. Mit langem Drücken wählen Sie mehrere Dateien aus und senden sie zusammen.',
   homeHelpShareBody3:
@@ -61,7 +61,7 @@ export const de = {
   homeHelpAiBody2:
     'Um sie zu nutzen, schalten Sie die KI in den Einstellungen ein und fügen unter „KI-Verbindungen“ einen API-Schlüssel hinzu oder wählen eine kostenlose Verbindung. Ein Konto für diese App brauchen Sie nicht.',
   homeHelpAiBody3:
-    'Inhalte gehen nur dann an den gewählten KI-Dienst, wenn Sie die KI um etwas bitten. Schalten Sie die KI wieder aus, verschwinden alle KI-Schaltflächen.',
+    'Inhalte gehen nur dann an den gewählten KI-Dienst, wenn Sie die KI um etwas bitten. Schalten Sie die KI wieder aus, verschwinden alle KI-Schaltflächen. In Word- und PPT-Dokumenten, EPUB-Büchern und Mindmaps liest die KI den Inhalt und antwortet, kann das Dokument aber noch nicht ändern.',
 
   homeHelpFeedbackTitle: 'Feedback senden',
   homeHelpFeedbackBody:

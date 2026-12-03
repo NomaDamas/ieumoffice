@@ -510,14 +510,8 @@ describe('HWP view mode', () => {
     expect(seen()).toEqual(['pointerdown'])
     render('edit')
     all()
-    expect(seen()).toEqual([
-      'mousedown',
-      'drop',
-      'contextmenu',
-      'mousedown',
-      'pointerdown',
-      'keydown',
-    ])
+    // all but the PC menu, which never opens on mobile (hwp-context-menu.test.tsx)
+    expect(seen()).toEqual(['mousedown', 'drop', 'mousedown', 'pointerdown', 'keydown'])
   })
 
   it('still lets a link be followed, and nothing be dragged from it', async () => {

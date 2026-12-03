@@ -41,7 +41,7 @@ export const ms = {
 
   homeHelpShareTitle: 'Berkongsi dan menerima',
   homeHelpShareBody1:
-    'Semasa melihat dokumen, ketik [Kongsi] untuk menghantar fail asal seadanya, atau dalam format lain seperti PDF.',
+    'Semasa melihat dokumen, ketik [Kongsi] untuk menghantar fail asal seadanya. Untuk berkongsi atau menyimpannya sebagai PDF, ketik [Lagi] > [Eksport sebagai PDF].',
   homeHelpShareBody2:
     'Dalam senarai pada skrin utama, pilih [⋯] > Kongsi untuk menghantar fail asal. Tekan lama untuk memilih beberapa fail dan menghantarnya bersama-sama.',
   homeHelpShareBody3:
@@ -60,7 +60,7 @@ export const ms = {
   homeHelpAiBody2:
     'Untuk menggunakannya, hidupkan AI dalam Tetapan, kemudian tambah kunci API atau pilih sambungan percuma di bawah Sambungan AI. Anda tidak memerlukan akaun untuk aplikasi ini.',
   homeHelpAiBody3:
-    'Kandungan dihantar kepada perkhidmatan AI yang anda pilih hanya apabila anda meminta sesuatu daripada AI. Matikan AI semula dan semua butang AI akan hilang.',
+    'Kandungan dihantar kepada perkhidmatan AI yang anda pilih hanya apabila anda meminta sesuatu daripada AI. Matikan AI semula dan semua butang AI akan hilang. Dalam dokumen Word, PPT, buku EPUB dan peta minda, AI membaca dan menjawab, tetapi belum boleh mengubah dokumen itu.',
 
   homeHelpFeedbackTitle: 'Hantar maklum balas',
   homeHelpFeedbackBody:

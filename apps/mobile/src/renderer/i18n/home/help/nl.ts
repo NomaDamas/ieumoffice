@@ -40,7 +40,7 @@ export const nl = {
 
   homeHelpShareTitle: 'Delen en ontvangen',
   homeHelpShareBody1:
-    'Tik tijdens het bekijken van een document op [Delen] om het origineel te sturen zoals het is, of in een ander formaat zoals PDF.',
+    'Tik tijdens het bekijken van een document op [Delen] om het origineel te sturen zoals het is. Om het als PDF te delen of op te slaan, tik je op [Meer] > [Exporteren als PDF].',
   homeHelpShareBody2:
     'Kies in een lijst op het beginscherm [⋯] > Delen om het oorspronkelijke bestand te sturen. Houd ingedrukt om meerdere bestanden te kiezen en ze samen te sturen.',
   homeHelpShareBody3:
@@ -59,7 +59,7 @@ export const nl = {
   homeHelpAiBody2:
     'Wil je het gebruiken, zet AI dan aan in Instellingen en voeg bij AI-verbindingen een API-sleutel toe of kies een gratis verbinding. Je hebt geen account voor deze app nodig.',
   homeHelpAiBody3:
-    'Inhoud gaat alleen naar de AI-dienst die je hebt gekozen als je de AI iets vraagt. Zet je AI weer uit, dan verdwijnen alle AI-knoppen.',
+    'Inhoud gaat alleen naar de AI-dienst die je hebt gekozen als je de AI iets vraagt. Zet je AI weer uit, dan verdwijnen alle AI-knoppen. In Word- en PPT-documenten, EPUB-boeken en mindmaps leest de AI mee en geeft antwoord, maar kan het document nog niet wijzigen.',
 
   homeHelpFeedbackTitle: 'Feedback sturen',
   homeHelpFeedbackBody:

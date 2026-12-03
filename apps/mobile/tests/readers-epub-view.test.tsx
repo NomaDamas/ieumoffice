@@ -549,13 +549,14 @@ describe('reading rules', () => {
 // ---------------------------------------------------------------- the kind
 
 describe('the EPUB kind', () => {
-  it('is a read-only kind without AI', () => {
+  it('is a read-only kind with read-only AI', () => {
     expect(epubEditorKind).toMatchObject({
       id: 'epub',
       formats: ['epub'],
       openExtensions: ['epub'],
       editable: false,
-      hasAi: false,
+      hasAi: true,
+      aiEditing: 'readOnly',
       labelKey: 'readersEpubKindLabel',
     })
     expect(epubEditorKind.createFormats).toBeUndefined()
@@ -581,10 +582,10 @@ describe('the EPUB kind', () => {
     })
     const doc = again.start(env.host)
     expect(doc.editable).toBe(false)
-    expect(doc.aiAvailable).toBe(false)
+    expect(doc.aiAvailable).toBe(true)
     expect(doc.save).toBeUndefined()
     expect(doc.writeRecovery).toBeUndefined()
-    expect(doc.createAiRun).toBeUndefined()
+    expect(typeof doc.createAiRun).toBe('function')
     const view = mount(doc, makeFrame(env))
     await loadFrame(view.el)
     expect(openBook).toHaveBeenCalledTimes(1)
@@ -603,6 +604,8 @@ describe('the EPUB kind', () => {
     await waitFor(() => frame.onBack.mock.calls.length > 0)
     expect(env.host.showToast).toHaveBeenCalledWith(en(key))
     expect(frame.onBack).toHaveBeenCalledTimes(1)
+    // a book the reader cannot render offers no AI
+    expect(doc.aiAvailable).toBe(false)
     doc.dispose?.()
   })
 

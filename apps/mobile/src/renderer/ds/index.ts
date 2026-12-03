@@ -94,6 +94,7 @@ export {
   type SelectionHandle,
   type SelectionHandlesProps,
   type SelectionMenuAction,
+  type SelectionMenuIconAction,
   type SelectionMenuProps,
 } from './Selection'
 export { Stepper, type StepperProps } from './Stepper'

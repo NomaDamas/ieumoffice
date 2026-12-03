@@ -143,4 +143,10 @@ export const ms = {
   webHtmlStyleClear: 'Kosongkan',
   webHtmlStyleClearProp: 'Kosongkan {prop}',
   webHtmlStyleAppliedList: 'Gaya digunakan',
+  webEditorCrashed: 'Dokumen ini tidak dapat dipaparkan.',
+  webEditorCrashSavingRecovery: 'Menyimpan perubahan anda sebagai salinan pemulihan…',
+  webEditorCrashRecoverySaved: 'Perubahan anda disimpan sebagai salinan pemulihan.',
+  webEditorCrashRecoveryFailed:
+    'Perubahan anda tidak dapat disimpan sebagai salinan pemulihan. Apabila kembali, anda akan ditanya sama ada mahu menyimpannya.',
+  webEditorCrashBack: 'Kembali',
 } as const satisfies Record<keyof typeof zh, string>

@@ -45,6 +45,13 @@ export const fr = {
     "Explique en français le texte sélectionné (ou tout le document si rien n'est sélectionné) pour qu'une personne qui a besoin d'un texte facile à lire puisse le comprendre. Utilise des mots de tous les jours et des phrases courtes, et n'oublie aucun fait, chiffre ou condition. Ne modifie pas le document.",
   aiQuickTranslatePrompt:
     "Traduis en français le texte sélectionné (ou tout le document si rien n'est sélectionné). S'il est déjà en français, traduis-le en anglais. Donne la traduction dans ta réponse et ne modifie pas le document.",
+  aiQuickSummary: 'Résumer',
+  aiQuickPolish: 'Peaufiner',
+  aiQuickSummaryPrompt:
+    'Résume brièvement en français le texte sélectionné (ou tout le document si rien n’est sélectionné). Garde l’essentiel, les faits et les chiffres. Donne le résumé dans ta réponse et ne modifie pas le document.',
+  aiQuickPolishPrompt:
+    'Corrige l’orthographe et améliore les phrases du texte sélectionné (ou de tout le document si rien n’est sélectionné) en modifiant directement le document. Ne change pas le sens et garde les faits, chiffres et noms tels quels.',
+  aiReadOnlyKindNotice: 'L’IA ne peut pas encore modifier directement ce type de document',
   aiPhotoAttach: 'Photo',
   aiPhotoRemove: 'Retirer la photo',
   aiPhotoNoVision: 'Le modèle choisi ne peut pas voir les photos.',

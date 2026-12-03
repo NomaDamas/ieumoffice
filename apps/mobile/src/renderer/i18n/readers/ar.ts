@@ -60,6 +60,8 @@ export const ar = {
   readersErrPptxOpen: 'تعذّر فتح ملف العرض التقديمي.',
   readersPptxNotes: 'الملاحظات',
   readersPptxNotesEmpty: 'لا توجد ملاحظات',
+  readersPptxNotesLocked:
+    'تحتوي هذه الملاحظة على محتوى مخفي عن الذكاء الاصطناعي على الكمبيوتر، لذا لا يمكن تعديلها على هاتفك.',
   readersPptxNotesPlaceholder: 'أضف ملاحظات المتحدث',
   readersPptxNotesEdit: 'تعديل',
   readersPptxNotesOnlyHint: 'يمكن تعديل ملاحظات المتحدث فقط',

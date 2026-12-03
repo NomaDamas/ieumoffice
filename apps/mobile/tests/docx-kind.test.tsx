@@ -93,13 +93,14 @@ const host: EditorHost = {
   windowClass: () => 'compact',
 }
 
-it('registers DOCX for open and creation without AI and maps legacy DOC errors', () => {
+it('registers DOCX for open and creation with read-only AI and maps legacy DOC errors', () => {
   const kind = findEditorKind('docx')!
   expect(openableExtensions()).toContain('docx')
   expect(openableExtensions()).not.toContain('doc')
   expect(kind.labelKey).toBe('docxReadKindLabel')
   expect(kind.createFormats).toEqual(['docx'])
-  expect(kind.hasAi).toBe(false)
+  expect(kind.hasAi).toBe(true)
+  expect(kind.aiEditing).toBe('readOnly')
   expect(DOCX_READ_MAX_BYTES).toBe(DOCX_EDIT_MAX_BYTES)
   expect(
     documentOpenErrorKey(

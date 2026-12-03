@@ -287,16 +287,28 @@ pub async fn mobile_print_stage_append(
     .await
 }
 
+/// `savedName` is present only for the `save` target: the file name the person picked.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrintStageFinishResult {
+    pub ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved_name: Option<String>,
+}
+
 #[tauri::command]
 pub async fn mobile_print_stage_finish(
     state: State<'_, Arc<MobileFileService>>,
     stage_id: String,
     session_id: String,
-) -> MobileResult<OkResult> {
+) -> MobileResult<PrintStageFinishResult> {
     let svc = state.inner().clone();
     run_blocking_file_op(move || {
-        svc.print_stage_finish(&stage_id, &session_id)?;
-        Ok(OkResult { ok: true })
+        let saved_name = svc.print_stage_finish(&stage_id, &session_id)?;
+        Ok(PrintStageFinishResult {
+            ok: true,
+            saved_name,
+        })
     })
     .await
 }

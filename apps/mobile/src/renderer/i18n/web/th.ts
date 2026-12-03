@@ -138,4 +138,10 @@ export const th = {
   webHtmlStyleClear: 'ล้าง',
   webHtmlStyleClearProp: 'ล้าง {prop}',
   webHtmlStyleAppliedList: 'สไตล์ที่ใช้',
+  webEditorCrashed: 'ไม่สามารถแสดงเอกสารนี้ได้',
+  webEditorCrashSavingRecovery: 'กำลังเก็บการแก้ไขเป็นสำเนากู้คืน…',
+  webEditorCrashRecoverySaved: 'เก็บการแก้ไขเป็นสำเนากู้คืนแล้ว',
+  webEditorCrashRecoveryFailed:
+    'ไม่สามารถเก็บการแก้ไขเป็นสำเนากู้คืนได้ เมื่อย้อนกลับจะมีการถามว่าจะบันทึกหรือไม่',
+  webEditorCrashBack: 'ย้อนกลับ',
 } as const satisfies Record<keyof typeof zh, string>

@@ -60,6 +60,8 @@ export const hi = {
   readersErrPptxOpen: 'प्रस्तुति फ़ाइल खोली नहीं जा सकती।',
   readersPptxNotes: 'नोट्स',
   readersPptxNotesEmpty: 'कोई नोट्स नहीं',
+  readersPptxNotesLocked:
+    'इस नोट में PC पर AI से छिपाई गई सामग्री है, इसलिए इसे फ़ोन पर संपादित नहीं किया जा सकता।',
   readersPptxNotesPlaceholder: 'वक्ता नोट्स लिखें',
   readersPptxNotesEdit: 'संपादित करें',
   readersPptxNotesOnlyHint: 'केवल वक्ता नोट्स संपादित किए जा सकते हैं',

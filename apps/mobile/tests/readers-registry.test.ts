@@ -17,13 +17,14 @@ describe('the T5 reader kinds in the registry', () => {
     expect(findEditorKind('pptx')).toBe(pptxEditorKind)
   })
 
-  it('declares EPUB as read-only and PPTX as editable without AI or new documents', () => {
+  it('declares EPUB as read-only and PPTX as editable, both with read-only AI, and no new documents', () => {
     expect(epubEditorKind).toMatchObject({
       id: 'epub',
       formats: ['epub'],
       openExtensions: ['epub'],
       editable: false,
-      hasAi: false,
+      hasAi: true,
+      aiEditing: 'readOnly',
       labelKey: 'readersEpubKindLabel',
     })
     expect(pptxEditorKind).toMatchObject({
@@ -31,7 +32,8 @@ describe('the T5 reader kinds in the registry', () => {
       formats: ['pptx'],
       openExtensions: ['pptx'],
       editable: true,
-      hasAi: false,
+      hasAi: true,
+      aiEditing: 'readOnly',
       labelKey: 'readersPptxKindLabel',
     })
     for (const kind of readersEditorKinds) {

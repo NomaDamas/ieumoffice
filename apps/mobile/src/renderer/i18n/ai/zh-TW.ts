@@ -42,6 +42,13 @@ export const zhTW = {
     '請用中文解釋選取的文字（沒有選取時解釋整份文件），讓需要淺顯文字的人也能看懂。用日常詞語和短句，不要漏掉任何事實、數字或條件。不要修改文件。',
   aiQuickTranslatePrompt:
     '請把選取的文字（沒有選取時為整份文件）翻譯成中文。如果已經是中文，請翻譯成英文。請在回答中提供譯文，不要修改文件。',
+  aiQuickSummary: '摘要',
+  aiQuickPolish: '潤飾',
+  aiQuickSummaryPrompt:
+    '請用中文簡要摘要選取的文字（沒有選取時為整份文件）。保留重點、事實與數字。請在回答中提供摘要，不要修改文件。',
+  aiQuickPolishPrompt:
+    '請直接修改文件，潤飾選取文字（沒有選取時為整份文件）的拼字與句子。不要改變原意，事實、數字與名稱維持不變。',
+  aiReadOnlyKindNotice: '這類文件目前還無法由 AI 直接修改',
   aiPhotoAttach: '照片',
   aiPhotoRemove: '移除照片',
   aiPhotoNoVision: '所選模型無法查看照片。',

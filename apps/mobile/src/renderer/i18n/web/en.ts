@@ -139,4 +139,10 @@ export const en = {
   webHtmlStyleClear: 'Clear',
   webHtmlStyleClearProp: 'Clear {prop}',
   webHtmlStyleAppliedList: 'Applied styles',
+  webEditorCrashed: 'This document could not be shown.',
+  webEditorCrashSavingRecovery: 'Keeping your changes as a recovery copy…',
+  webEditorCrashRecoverySaved: 'Your changes were kept as a recovery copy.',
+  webEditorCrashRecoveryFailed:
+    'Your changes could not be kept as a recovery copy. You will be asked whether to save them when you go back.',
+  webEditorCrashBack: 'Go back',
 } as const satisfies Record<keyof typeof zh, string>

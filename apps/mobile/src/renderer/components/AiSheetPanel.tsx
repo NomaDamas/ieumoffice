@@ -71,6 +71,10 @@ export interface AiSheetPanelProps {
   readonly messages: readonly AgentMessage[]
   readonly streaming: boolean
   readonly canMutate: boolean
+  /** the kind's AI only reads (aiEditing 'readOnly'): one notice line in place of the read-only hint */
+  readonly readOnlyKind?: boolean
+  /** the AI can rewrite this document's text: shows the [Polish] chip */
+  readonly canPolish?: boolean
   readonly autoSwitchedNotice: boolean
   readonly recoveryNotice: ChatGptRecoveryNoticeKind
   /** free-limit: when the free allowance resets (epoch ms), when known */
@@ -154,6 +158,8 @@ export function AiSheetPanel({
   messages,
   streaming,
   canMutate,
+  readOnlyKind = false,
+  canPolish = false,
   autoSwitchedNotice,
   recoveryNotice,
   noticeResetsAt,
@@ -319,10 +325,16 @@ export function AiSheetPanel({
         </div>
       )}
 
-      {!canMutate && (
-        <div className="mobile-inline-info" role="status">
-          {t('aiReadOnlyHint')}
+      {readOnlyKind ? (
+        <div className="mobile-inline-info" role="status" data-testid="ai-readonly-kind-notice">
+          {t('aiReadOnlyKindNotice')}
         </div>
+      ) : (
+        !canMutate && (
+          <div className="mobile-inline-info" role="status">
+            {t('aiReadOnlyHint')}
+          </div>
+        )
       )}
 
       {autoSwitchedNotice && (
@@ -608,6 +620,22 @@ export function AiSheetPanel({
           >
             {t('aiQuickTranslate')}
           </Button>
+          <Button
+            variant="secondary"
+            data-testid="ai-quick-summary"
+            onClick={() => sendText(t('aiQuickSummaryPrompt'))}
+          >
+            {t('aiQuickSummary')}
+          </Button>
+          {canPolish && (
+            <Button
+              variant="secondary"
+              data-testid="ai-quick-polish"
+              onClick={() => sendText(t('aiQuickPolishPrompt'))}
+            >
+              {t('aiQuickPolish')}
+            </Button>
+          )}
         </div>
       )}
 

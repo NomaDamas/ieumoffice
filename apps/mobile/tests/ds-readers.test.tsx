@@ -731,6 +731,7 @@ function fakeDeck(count = 5) {
     isHidden: () => false,
     slideText: () => '',
     slideNotes: () => '',
+    notesLocked: () => false,
     notesOpen: () => false,
     setNotesOpen: noop,
     takeFailure: () => false,

@@ -140,4 +140,10 @@ export const hi = {
   webHtmlStyleClear: 'हटाएँ',
   webHtmlStyleClearProp: '{prop} हटाएँ',
   webHtmlStyleAppliedList: 'लागू की गई शैलियाँ',
+  webEditorCrashed: 'यह दस्तावेज़ दिखाया नहीं जा सका।',
+  webEditorCrashSavingRecovery: 'आपके बदलाव पुनर्प्राप्ति प्रति के रूप में रखे जा रहे हैं…',
+  webEditorCrashRecoverySaved: 'आपके बदलाव पुनर्प्राप्ति प्रति के रूप में रखे गए।',
+  webEditorCrashRecoveryFailed:
+    'आपके बदलाव पुनर्प्राप्ति प्रति के रूप में नहीं रखे जा सके। वापस जाने पर पूछा जाएगा कि उन्हें सहेजना है या नहीं।',
+  webEditorCrashBack: 'वापस जाएँ',
 } as const satisfies Record<keyof typeof zh, string>

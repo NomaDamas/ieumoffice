@@ -60,6 +60,8 @@ export const tr = {
   readersErrPptxOpen: 'Sunu dosyası açılamıyor.',
   readersPptxNotes: 'Notlar',
   readersPptxNotesEmpty: 'Not yok',
+  readersPptxNotesLocked:
+    'Bu notta bilgisayarda yapay zekâdan gizlenen içerik olduğu için telefonda düzenlenemez.',
   readersPptxNotesPlaceholder: 'Konuşmacı notları ekleyin',
   readersPptxNotesEdit: 'Düzenle',
   readersPptxNotesOnlyHint: 'Yalnızca konuşmacı notları düzenlenebilir',

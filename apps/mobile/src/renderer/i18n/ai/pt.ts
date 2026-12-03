@@ -44,6 +44,13 @@ export const pt = {
     'Explique em português o texto selecionado (ou o documento inteiro, se nada estiver selecionado) para que alguém que precisa de textos fáceis de ler também entenda. Use palavras do dia a dia e frases curtas, e não deixe de fora nenhum fato, número ou condição. Não altere o documento.',
   aiQuickTranslatePrompt:
     'Traduza para o português o texto selecionado (ou o documento inteiro, se nada estiver selecionado). Se já estiver em português, traduza para o inglês. Mostre a tradução na sua resposta e não altere o documento.',
+  aiQuickSummary: 'Resumir',
+  aiQuickPolish: 'Aprimorar',
+  aiQuickSummaryPrompt:
+    'Resuma brevemente em português o texto selecionado (ou o documento inteiro, se nada estiver selecionado). Mantenha os pontos principais, os fatos e os números. Mostre o resumo na sua resposta e não altere o documento.',
+  aiQuickPolishPrompt:
+    'Aprimore a ortografia e as frases do texto selecionado (ou do documento inteiro, se nada estiver selecionado), editando o documento diretamente. Não mude o sentido e mantenha fatos, números e nomes como estão.',
+  aiReadOnlyKindNotice: 'A IA ainda não consegue editar diretamente este tipo de documento',
   aiPhotoAttach: 'Foto',
   aiPhotoRemove: 'Remover foto',
   aiPhotoNoVision: 'O modelo escolhido não consegue ver fotos.',
