@@ -60,6 +60,8 @@ export const en = {
   readersErrPptxOpen: 'The presentation file cannot be opened.',
   readersPptxNotes: 'Notes',
   readersPptxNotesEmpty: 'No notes',
+  readersPptxNotesLocked:
+    "This note has content hidden from AI on the PC, so it can't be edited on your phone.",
   readersPptxNotesPlaceholder: 'Add speaker notes',
   readersPptxNotesEdit: 'Edit',
   readersPptxNotesOnlyHint: 'Only speaker notes can be edited',

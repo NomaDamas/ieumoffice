@@ -60,6 +60,7 @@ export const ko = {
   readersErrPptxOpen: '프레젠테이션 파일을 열 수 없습니다.',
   readersPptxNotes: '노트',
   readersPptxNotesEmpty: '노트 없음',
+  readersPptxNotesLocked: 'PC에서 AI에게 숨긴 내용이 있어 휴대폰에서는 이 노트를 고칠 수 없어요.',
   readersPptxNotesPlaceholder: '발표자 노트를 입력하세요',
   readersPptxNotesEdit: '고치기',
   readersPptxNotesOnlyHint: '발표자 노트만 편집할 수 있습니다',

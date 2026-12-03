@@ -59,6 +59,7 @@ export const zhTW = {
   readersErrPptxOpen: '無法開啟簡報檔案。',
   readersPptxNotes: '備忘稿',
   readersPptxNotesEmpty: '沒有備忘稿',
+  readersPptxNotesLocked: '此備忘稿含有在電腦上對 AI 隱藏的內容，因此無法在手機上編輯。',
   readersPptxNotesPlaceholder: '輸入演講者備忘稿',
   readersPptxNotesEdit: '編輯',
   readersPptxNotesOnlyHint: '僅可編輯演講者備忘稿',

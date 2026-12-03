@@ -60,9 +60,15 @@ export interface PptxDeck {
   releaseSlide(index: number): void
   /** Speaker notes, lines separated by LF ('' when none) */
   slideNotes(index: number): string
-  /** Writes speaker notes for one slide (plain text, lines separated by LF) */
+  /**
+   * Writes speaker notes for one slide (plain text, lines separated by LF). Refused (false)
+   * for notes that carried a hidden-text mark when opened: see `marksAtOpen`.
+   */
   setSlideNotes(index: number, text: string): boolean
-  /** Writes speaker notes and returns the exact archive entry diff (null if unchanged or failed) */
+  /**
+   * Writes speaker notes and returns the exact archive entry diff (null if unchanged, failed,
+   * or refused for notes that carried a hidden-text mark when opened)
+   */
   editSlideNotes(index: number, text: string): PptxArchivePatch | null
   /** Applies a previously captured archive entry snapshot (null deletes a created part) */
   applyArchiveSnapshot(snapshot: ReadonlyMap<string, Uint8Array | null>): void
@@ -78,7 +84,7 @@ export interface PptxDeck {
    * Hidden-text marks as the deck was opened, for the AI: whether the slide's notes part carried
    * any trace of a mark, and whether a part (slide or notes) that carried one has changed since.
    * The engine's notes writer drops the marks, so a changed part's words are no longer known
-   * to be safe to send.
+   * to be safe to send; for that reason notes marked when opened are never written here.
    */
   marksAtOpen(index: number): { readonly notesMarked: boolean; readonly markedPartChanged: boolean }
   /** Revokes every URL and drops the deck; later calls throw */
@@ -140,6 +146,11 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
     return slide
   }
 
+  // The engine rewrites a notes body with one run style and drops the hidden-text marks, so
+  // notes that carried a mark when opened stay as they are on mobile
+  const notesMarkedAtOpen = (slidePath: string): boolean =>
+    markedAtOpen(notesPathForSlide(live().opened.archive, slidePath))
+
   return {
     slideCount,
     size,
@@ -175,11 +186,13 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
       return getSlideNotes(live().opened.archive, slide.path).replace(/\r\n?/g, '\n')
     },
     setSlideNotes(index, text) {
-      slideAt(index)
+      const slide = slideAt(index)
+      if (notesMarkedAtOpen(slide.path)) return false
       return setSlideNotes(live().opened, index, text)
     },
     editSlideNotes(index, text) {
-      slideAt(index)
+      const slide = slideAt(index)
+      if (notesMarkedAtOpen(slide.path)) return null
       const { opened } = live()
       const prev = new Map(opened.archive.entries)
       if (!setSlideNotes(opened, index, text)) return null

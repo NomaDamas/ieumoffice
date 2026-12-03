@@ -111,12 +111,16 @@ function SlideStage({
   )
 }
 
-/** Speaker notes of the current slide: collapsible in view mode, plain-text editor in edit mode. */
+/**
+ * Speaker notes of the current slide: collapsible in view mode, plain-text editor in edit mode.
+ * Notes that hid words from the AI on the PC are shown but not editable (the engine's notes
+ * writer would drop the marks).
+ */
 function NotesPanel({
   controller,
   current,
-  isEdit,
-  canEdit,
+  isEdit: deckEdit,
+  canEdit: deckCanEdit,
   onEnterEdit,
   keyboardOpen,
   t,
@@ -130,7 +134,10 @@ function NotesPanel({
   readonly t: PptxTranslate
 }) {
   const bodyId = useId()
-  const open = isEdit || controller.notesOpen()
+  const locked = controller.notesLocked(current)
+  const isEdit = deckEdit && !locked
+  const canEdit = deckCanEdit && !locked
+  const open = deckEdit || controller.notesOpen()
   const notes = controller.slideNotes(current)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const composingRef = useRef(false)
@@ -205,7 +212,7 @@ function NotesPanel({
       data-open={open ? 'true' : undefined}
       data-editing={isEdit ? 'true' : undefined}
     >
-      {isEdit ? (
+      {deckEdit ? (
         <div className="mobile-pptx-notes-head">
           <div className="mobile-pptx-notes-head-info">
             <IconReaderNotes size={iconPx('m')} />
@@ -214,7 +221,7 @@ function NotesPanel({
               {t('readersPptxNotesOnlyHint')}
             </span>
           </div>
-          {keyboardOpen && (
+          {isEdit && keyboardOpen && (
             <IconButton
               label={t('hideKeyboard')}
               icon={<IconKeyboardHide size={iconPx('m')} />}
@@ -254,6 +261,11 @@ function NotesPanel({
       )}
       {open && (
         <div id={bodyId} className="mobile-pptx-notes-body" data-testid="pptx-notes-body">
+          {locked && (
+            <p className="mobile-pptx-notes-locked" data-testid="pptx-notes-locked">
+              {t('readersPptxNotesLocked')}
+            </p>
+          )}
           {isEdit ? (
             <textarea
               ref={textareaRef}
