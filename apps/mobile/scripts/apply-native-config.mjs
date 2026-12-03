@@ -155,9 +155,44 @@ function applyV2TestLabel(androidAppDir, enabled) {
     rmSync(overlayDir, { recursive: true, force: true })
     return
   }
-  const valuesDir = join(overlayDir, 'res', 'values')
-  mkdirSync(valuesDir, { recursive: true })
-  writeFileSync(join(valuesDir, 'strings.xml'), V2_TEST_STRINGS, 'utf8')
+  // values-ko too: otherwise the main project's values-ko (a better locale match than the
+  // overlay's values) would show the v1 Korean name on Korean devices.
+  for (const name of ['values', 'values-ko']) {
+    const valuesDir = join(overlayDir, 'res', name)
+    mkdirSync(valuesDir, { recursive: true })
+    writeFileSync(join(valuesDir, 'strings.xml'), V2_TEST_STRINGS, 'utf8')
+  }
+}
+
+// Keep all app data out of cloud backup and device-to-device transfer. The two rule files ship
+// in native-config/android/res/xml and reach the project through the brand resource copy.
+const APPLICATION_ATTRIBUTES = [
+  ['android:allowBackup', 'false'],
+  ['android:dataExtractionRules', '@xml/ieum_data_extraction_rules'],
+  ['android:fullBackupContent', '@xml/ieum_backup_rules'],
+]
+
+/** Sets each attribute on the `<application>` open tag, replacing an existing value. */
+export function applyApplicationAttributes(manifest) {
+  const match = /<application\b[^>]*>/.exec(manifest)
+  if (!match) {
+    throw new Error('Could not locate <application> in AndroidManifest.xml.')
+  }
+  let tag = match[0]
+  for (const [name, value] of APPLICATION_ATTRIBUTES) {
+    const existing = new RegExp(`(\\s)${name}\\s*=\\s*"[^"]*"`)
+    if (existing.test(tag)) {
+      tag = tag.replace(existing, (_, space) => `${space}${name}="${value}"`)
+      continue
+    }
+    // Follow the tag's layout: one attribute per line when it is already multi-line.
+    const close = tag.endsWith('/>') ? tag.length - 2 : tag.length - 1
+    const body = tag.slice(0, close).replace(/\s+$/, '')
+    const indent = /\n([ \t]*)\S[^\n]*$/.exec(body)?.[1]
+    const separator = indent === undefined ? ' ' : `\n${indent}`
+    tag = `${body}${separator}${name}="${value}"${tag.slice(close)}`
+  }
+  return manifest.slice(0, match.index) + tag + manifest.slice(match.index + match[0].length)
 }
 
 export function applyAndroidConfig(genRoot = GEN_DIR) {
@@ -228,6 +263,7 @@ export function applyAndroidConfig(genRoot = GEN_DIR) {
     providerBlock,
     /<\/application>/,
   )
+  manifest = applyApplicationAttributes(manifest)
   writeFileSync(manifestPath, manifest, 'utf8')
 
   // Inject env-driven release signing & versionCode override into Gradle when present.
@@ -313,24 +349,7 @@ function wireIosPrivacyManifestInPbxproj(iosRoot, targetDir, targetDirName) {
 
   // Add the file reference to the single PBXGroup matching the Info.plist folder
   // (bounded to one group block so an earlier root PBXGroup is not matched across blocks).
-  const escapedDir = targetDirName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const groupPattern = new RegExp(
-    `(isa = PBXGroup;[^}]*?children = \\()([^)]*)(\\);[^}]*?path = "?${escapedDir}"?;)`,
-  )
-  if (groupPattern.test(pbx)) {
-    pbx = pbx.replace(
-      groupPattern,
-      `$1\n\t\t\t\t${PRIVACY_FILE_REF_ID} /* PrivacyInfo.xcprivacy */,$2$3`,
-    )
-  } else {
-    const fallbackGroup = /(isa = PBXGroup;[^}]*?children = \()([^)]*?Info\.plist[^)]*)(\);)/
-    if (fallbackGroup.test(pbx)) {
-      pbx = pbx.replace(
-        fallbackGroup,
-        `$1\n\t\t\t\t${PRIVACY_FILE_REF_ID} /* PrivacyInfo.xcprivacy */,$2$3`,
-      )
-    }
-  }
+  pbx = addToTargetGroup(pbx, targetDirName, `${PRIVACY_FILE_REF_ID} /* PrivacyInfo.xcprivacy */`)
 
   // Add the build file to the first PBXResourcesBuildPhase so Xcode copies it into the .app bundle.
   const resourcesPhase = /(isa = PBXResourcesBuildPhase;[\s\S]*?files = \()/
@@ -344,6 +363,112 @@ function wireIosPrivacyManifestInPbxproj(iosRoot, targetDir, targetDirName) {
 
   writeFileSync(pbxPath, pbx, 'utf8')
   return { pbxprojPatched: true, pbxPath }
+}
+
+const KO_VARIANT_GROUP_ID = 'A1E011000000000000000003'
+const KO_FILE_REF_ID = 'A1E011000000000000000004'
+const KO_BUILD_FILE_ID = 'A1E011000000000000000005'
+
+/** Adds a child to the PBXGroup of the target folder (or, failing that, the Info.plist group). */
+function addToTargetGroup(pbx, targetDirName, child) {
+  const escapedDir = targetDirName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const groupPattern = new RegExp(
+    `(isa = PBXGroup;[^}]*?children = \\()([^)]*)(\\);[^}]*?path = "?${escapedDir}"?;)`,
+  )
+  if (groupPattern.test(pbx)) {
+    return pbx.replace(groupPattern, `$1\n\t\t\t\t${child},$2$3`)
+  }
+  const fallbackGroup = /(isa = PBXGroup;[^}]*?children = \()([^)]*?Info\.plist[^)]*)(\);)/
+  if (fallbackGroup.test(pbx)) {
+    return pbx.replace(fallbackGroup, `$1\n\t\t\t\t${child},$2$3`)
+  }
+  return pbx
+}
+
+/**
+ * Idempotently wires ko.lproj/InfoPlist.strings into the generated Xcode project as a
+ * localized resource: `ko` in knownRegions, an InfoPlist.strings variant group holding the
+ * ko file reference, that group in the target folder group and in the Resources build phase.
+ * Each piece is added only when its fixed ID (or the ko region) is missing.
+ */
+function wireIosLocalizedNameInPbxproj(iosRoot, targetDir, targetDirName) {
+  const pbxPath = findXcodeprojPbxproj(iosRoot)
+  if (!pbxPath) return { pbxprojPatched: false, knownRegions: false }
+
+  const original = readFileSync(pbxPath, 'utf8')
+  let pbx = original
+  const buildFileMarker = '/* Begin PBXBuildFile section */'
+  const fileRefMarker = '/* Begin PBXFileReference section */'
+  if (!pbx.includes(buildFileMarker) || !pbx.includes(fileRefMarker)) {
+    throw new Error(`Unexpected project.pbxproj layout at ${pbxPath}`)
+  }
+
+  const relativeStringsPath =
+    resolve(targetDir) === resolve(iosRoot)
+      ? 'ko.lproj/InfoPlist.strings'
+      : `${targetDirName}/ko.lproj/InfoPlist.strings`
+
+  if (!pbx.includes(`${KO_FILE_REF_ID} /* ko */ = {`)) {
+    const fileRefEntry = `\t\t${KO_FILE_REF_ID} /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = "${relativeStringsPath}"; sourceTree = SOURCE_ROOT; };`
+    pbx = pbx.replace(fileRefMarker, `${fileRefMarker}\n${fileRefEntry}`)
+  }
+
+  if (!pbx.includes(`${KO_VARIANT_GROUP_ID} /* InfoPlist.strings */ = {`)) {
+    const groupEntry = [
+      `\t\t${KO_VARIANT_GROUP_ID} /* InfoPlist.strings */ = {`,
+      '\t\t\tisa = PBXVariantGroup;',
+      '\t\t\tchildren = (',
+      `\t\t\t\t${KO_FILE_REF_ID} /* ko */,`,
+      '\t\t\t);',
+      '\t\t\tname = InfoPlist.strings;',
+      '\t\t\tsourceTree = "<group>";',
+      '\t\t};',
+    ].join('\n')
+    const variantMarker = '/* Begin PBXVariantGroup section */'
+    if (pbx.includes(variantMarker)) {
+      pbx = pbx.replace(variantMarker, `${variantMarker}\n${groupEntry}`)
+    } else {
+      const section = `${variantMarker}\n${groupEntry}\n/* End PBXVariantGroup section */\n`
+      const before = '/* Begin XCBuildConfiguration section */'
+      if (pbx.includes(before)) {
+        pbx = pbx.replace(before, `${section}${before}`)
+      } else {
+        const fileRefEnd = '/* End PBXFileReference section */\n'
+        const at = pbx.indexOf(fileRefEnd)
+        if (at === -1) throw new Error(`Unexpected project.pbxproj layout at ${pbxPath}`)
+        const insertAt = at + fileRefEnd.length
+        pbx = pbx.slice(0, insertAt) + section + pbx.slice(insertAt)
+      }
+    }
+    pbx = addToTargetGroup(pbx, targetDirName, `${KO_VARIANT_GROUP_ID} /* InfoPlist.strings */`)
+  }
+
+  if (!pbx.includes(`${KO_BUILD_FILE_ID} /* InfoPlist.strings in Resources */ = {`)) {
+    const buildFileEntry = `\t\t${KO_BUILD_FILE_ID} /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = ${KO_VARIANT_GROUP_ID} /* InfoPlist.strings */; };`
+    pbx = pbx.replace(buildFileMarker, `${buildFileMarker}\n${buildFileEntry}`)
+    const resourcesPhase = /(isa = PBXResourcesBuildPhase;[\s\S]*?files = \()/
+    if (!resourcesPhase.test(pbx)) {
+      throw new Error(`Could not locate PBXResourcesBuildPhase in ${pbxPath}`)
+    }
+    pbx = pbx.replace(
+      resourcesPhase,
+      `$1\n\t\t\t\t${KO_BUILD_FILE_ID} /* InfoPlist.strings in Resources */,`,
+    )
+  }
+
+  // knownRegions is optional here: add `ko` when the list exists, and report when it does not.
+  let knownRegions = false
+  const regions = /(knownRegions = \()([^)]*)(\);)/.exec(pbx)
+  if (regions) {
+    knownRegions = true
+    if (!/(^|[\s,(])"?ko"?\s*,/.test(regions[2])) {
+      pbx = pbx.replace(regions[0], `${regions[1]}\n\t\t\t\tko,${regions[2]}${regions[3]}`)
+    }
+  }
+
+  if (pbx === original) return { pbxprojPatched: false, knownRegions, pbxPath }
+  writeFileSync(pbxPath, pbx, 'utf8')
+  return { pbxprojPatched: true, knownRegions, pbxPath }
 }
 
 export function applyIosConfig(genRoot = GEN_DIR) {
@@ -387,6 +512,12 @@ export function applyIosConfig(genRoot = GEN_DIR) {
   const targetDirName = targetDir.split(/[\\/]/).pop() ?? ''
   const { pbxprojPatched } = wireIosPrivacyManifestInPbxproj(iosRoot, targetDir, targetDirName)
 
+  // Korean home screen name: ko.lproj/InfoPlist.strings as a localized resource.
+  const localizedStringsOut = join(targetDir, 'ko.lproj', 'InfoPlist.strings')
+  mkdirSync(dirname(localizedStringsOut), { recursive: true })
+  copyFileSync(join(NATIVE_CONFIG, 'ios', 'ko.lproj', 'InfoPlist.strings'), localizedStringsOut)
+  const localized = wireIosLocalizedNameInPbxproj(iosRoot, targetDir, targetDirName)
+
   // Replace Tauri's default AppIcon.appiconset with IeumOffice's opaque 1024x1024 RGB icon.
   const brandAppIconSrc = join(NATIVE_CONFIG, 'ios', 'AppIcon.appiconset')
   let appIconOut = null
@@ -410,6 +541,9 @@ export function applyIosConfig(genRoot = GEN_DIR) {
     entitlementsOut,
     privacyManifestOut,
     pbxprojPatched,
+    localizedStringsOut,
+    localizedNamePbxprojPatched: localized.pbxprojPatched,
+    knownRegions: localized.knownRegions,
     appIconOut,
   }
 }

@@ -44,6 +44,19 @@ const SAMPLE_PBXPROJ = `// !$*UTF8*$!
 \t\t\trunOnlyForDeploymentPostprocessing = 0;
 \t\t};
 /* End PBXResourcesBuildPhase section */
+/* Begin PBXProject section */
+\t\t666666666666666666666666 /* Project object */ = {
+\t\t\tisa = PBXProject;
+\t\t\tdevelopmentRegion = en;
+\t\t\tknownRegions = (
+\t\t\t\ten,
+\t\t\t\tBase,
+\t\t\t);
+\t\t\tmainGroup = 000000000000000000000000 /* Root */;
+\t\t};
+/* End PBXProject section */
+/* Begin XCBuildConfiguration section */
+/* End XCBuildConfiguration section */
 \t};
 }
 `
@@ -99,6 +112,10 @@ describe('store readiness native config', () => {
           )?.[0] ?? ''
         expect(rootBlock).not.toContain('PrivacyInfo.xcprivacy')
         expect(appBlock).toContain('PrivacyInfo.xcprivacy')
+        // The Korean name wiring shares the file and stays single after two runs.
+        expect(pbx.match(/InfoPlist\.strings in Resources/g)?.length).toBe(2)
+        expect(appBlock).toContain('/* InfoPlist.strings */')
+        expect(pbx.match(/\n\t\t\t\tko,/g)?.length).toBe(1)
       } finally {
         rmSync(tmp, { recursive: true, force: true })
       }
