@@ -1259,8 +1259,16 @@ impl MobileFileService {
         self.print_staging.append(stage_id, chunk_base64)
     }
 
-    pub fn print_stage_finish(&self, stage_id: &str, session_id: &str) -> MobileResult<()> {
-        // Re-check session protection before handing off to OS print/share.
+    /// Finishes a PDF stage. Returns the picked file name for the `save` target, `None` for
+    /// print and share. Saving writes only the new file: the session, recent list, recovery
+    /// copies, and the original document stay as they are.
+    pub fn print_stage_finish(
+        &self,
+        stage_id: &str,
+        session_id: &str,
+    ) -> MobileResult<Option<String>> {
+        // Re-check session protection before handing off to OS print/share/save.
+        let active = self.active_session(session_id)?;
         let ctx = self.print_context_for_session(session_id)?;
         if ctx.encrypted || ctx.distribution {
             self.print_staging.abort(stage_id);
@@ -1270,8 +1278,13 @@ impl MobileFileService {
                 "encrypted or distribution documents cannot be printed or exported as PDF",
             ));
         }
-        self.print_staging
-            .finish(stage_id, session_id, ctx.format, self.bridge.as_ref())
+        self.print_staging.finish_with_target_guard(
+            stage_id,
+            session_id,
+            ctx.format,
+            self.bridge.as_ref(),
+            &|picked| is_same_document_target(&active, picked),
+        )
     }
 
     pub fn print_stage_abort(&self, stage_id: &str) {
