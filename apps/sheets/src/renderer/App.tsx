@@ -495,6 +495,7 @@ import {
 import { installCachedValueFallbackInterceptor } from './formula-cached-fallback'
 import { readLiveFunctionInfos } from './function-catalog'
 import { installSupportedFunctionProbe } from './function-registry-probe'
+import { localTodayFunction, waitForOpeningToday } from './local-today'
 import { installCellFilenameFunction } from './cell-function'
 import { installCompatFunctions } from './compat-functions'
 import { installFormulaClipboard } from './formula-clipboard'
@@ -2433,6 +2434,7 @@ export function App({
             zoomSlider: false,
           },
           statusBarStatistic: true,
+          formula: { function: [localTodayFunction] },
           // OOXML resolves style defaults as cell over row over column; the
           // render skeleton defaults to column-wins unless this flag is set.
           sheets: { isRowStylePrecedeColumnStyle: true },
@@ -5523,17 +5525,39 @@ export function App({
         }
         // getVisibleRange lags the jump by a frame (same as name-box goto) —
         // anchor the first stream at the restored cell, not the stale origin.
-        void loadVisibleRange(
+        const openingSheet = restoredSheet ?? worksheet
+        const initialRange = loadVisibleRange(
           runtime,
           lazyWorkbookRef,
-          restoredSheet ?? worksheet,
+          openingSheet,
           setMessage,
           restore && restoredSheet
             ? { row: restore.viewRow, column: restore.viewColumn }
             : undefined,
         )
+        const fullLoad = state.formulaMode
+          ? startFullLoad(runtime, lazyWorkbookRef, setMessage)
+          : null
+        void initialRange
           .then(
-            () => opts?.onInitialRangeLoaded?.(),
+            async () => {
+              if (
+                opts?.onInitialRangeLoaded &&
+                lazyWorkbookRef.current === state &&
+                fullLoad &&
+                !isManualCalculation(runtime)
+              ) {
+                const sheetId = openingSheet.getSheetId()
+                const rangePending =
+                  !state.loadedRanges.has(sheetId) || state.decorationsPendingSheets.has(sheetId)
+                await waitForOpeningToday(
+                  runtime.univerAPI.getFormula(),
+                  openingSheet,
+                  rangePending ? fullLoad : undefined,
+                )
+              }
+              opts?.onInitialRangeLoaded?.()
+            },
             (error: unknown) => {
               setMessage(error instanceof Error ? error.message : t('appLoadRangeFailed'))
               opts?.onInitialRangeLoaded?.()
@@ -5553,9 +5577,7 @@ export function App({
             setMessage(notice)
             showToast(notice, 'info')
           })
-        if (state.formulaMode) {
-          void startFullLoad(runtime, lazyWorkbookRef, setMessage)
-        } else {
+        if (!fullLoad) {
           // Deferred so first paint and initial streaming win the sidecar.
           setTimeout(() => {
             void activateFormulaClosure(runtime, lazyWorkbookRef, setMessage)
