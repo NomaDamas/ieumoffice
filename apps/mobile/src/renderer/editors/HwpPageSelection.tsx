@@ -96,7 +96,11 @@ export function HwpPageSelection({
   const sequence = useRef(0)
   const drag = useRef<HandleDrag | null>(null)
   const dragFrame = useRef(0)
-  /** Counts the frame's loads: the page to take hold of may come, or change, with one. */
+  /**
+   * Counts the frame's loads: the page to take hold of may come, or change, with one. The editor
+   * also remounts this component on a reload (); this counter covers the first
+   * load, when the page is not there yet on the first pass.
+   */
   const [loads, setLoads] = useState(0)
   /** The document whose page the gestures hold, or null while they hold none. */
   const heldDoc = useRef<Document | null>(null)
