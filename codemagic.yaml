@@ -186,7 +186,6 @@ workflows:
       - apps/shell/release/*.blockmap
       - apps/shell/release/*-mac.yml
 
-
   ios-testflight:
     name: Mobile iOS TestFlight
     instance_type: mac_mini_m2
