@@ -7,8 +7,185 @@
 # GitHub secrets: IOS_CERTIFICATE, IOS_CERTIFICATE_PASSWORD, IOS_MOBILE_PROVISION,
 # APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_P8.
 # Set UPLOAD_TESTFLIGHT=true when starting a build from main to upload the IPA.
+#
+# `mac-desktop` is the desktop macOS build of .github/workflows/mac-build.yml on the
+# same kind of machine: Developer ID signing and notarization (decision 0196) with the
+# `mac_signing` group (MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD) and the App Store Connect key
+# from `ios_signing`. It leaves the dmgs and zips as build artifacts and attaches
+# nothing to a release. It has no Google Drive client, so it is a check, not a release.
 
 workflows:
+  mac-desktop:
+    name: Desktop macOS (Developer ID)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      node: 22
+      groups:
+        - mac_signing
+        - ios_signing
+      vars:
+        GENOFFICE_MAC_X64: '1'
+        # the Developer ID comes only from CSC_LINK in the Package step
+        CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        NODE_OPTIONS: --max-old-space-size=6144
+        RUNNER_TEMP: /tmp/ieum-ci
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/.cargo/registry
+        - $HOME/Library/Caches/electron
+        - $HOME/Library/Caches/electron-builder
+    scripts:
+      - name: Check that every secret this run needs is set
+        script: |
+          set -euo pipefail
+          for name in MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8; do
+            [ -n "${!name:-}" ] || { echo "Missing Codemagic variable: $name" >&2; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP"
+
+      - name: Install Rust (both Mac CPUs)
+        script: |
+          set -euo pipefail
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          fi
+          . "$HOME/.cargo/env"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$CM_ENV"
+          rustc --version
+
+      - name: Install dependencies
+        # dependency install scripts never see the signing secrets
+        script: env -u MAC_CSC_LINK -u MAC_CSC_KEY_PASSWORD -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID npm ci
+
+      - name: Build apps and the sidecars for both CPUs
+        script: |
+          set -euo pipefail
+          clean="env -u MAC_CSC_LINK -u MAC_CSC_KEY_PASSWORD -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID"
+          $clean npm run build:all
+          $clean npm run native:build:universal -w @genoffice/sheets
+          $clean npm run native:build:universal -w @genoffice/file-parse
+
+      - name: Package (Developer ID, notarized)
+        script: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/notary/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          mkdir -p "$(dirname "$key")"
+          trap 'rm -rf "$RUNNER_TEMP/notary"' EXIT
+          (umask 077 && printf '%s' "$APP_STORE_CONNECT_KEY_P8" > "$key")
+          export GENOFFICE_MAC_SIGN=1 CSC_LINK="$MAC_CSC_LINK" CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+          export APPLE_API_KEY="$key" APPLE_API_KEY_ID="$APP_STORE_CONNECT_KEY_ID" APPLE_API_ISSUER="$APP_STORE_CONNECT_ISSUER_ID"
+          unset MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APP_STORE_CONNECT_KEY_P8 IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION
+          npm run dist:mac -w @genoffice/shell -- --publish never
+
+      - name: Check the signatures and the bundled programs
+        script: |
+          set -euo pipefail
+          for pair in mac-arm64:arm64 mac:x86_64; do
+            dir="${pair%%:*}"
+            cpu="${pair##*:}"
+            app="apps/shell/release/$dir/IeumOffice.app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            signature="$(codesign -dv "$app" 2>&1)"
+            echo "$signature"
+            grep -q 'Authority=Developer ID Application: Junil Park (7WD2WB9YBH)' <<<"$signature"
+            grep -q 'flags=.*(runtime)' <<<"$signature"
+            assessment="$(spctl --assess --type execute -vv "$app" 2>&1)"
+            echo "$assessment"
+            grep -q 'source=Notarized Developer ID' <<<"$assessment"
+            xcrun stapler validate "$app"
+            for bin in \
+              "$app/Contents/MacOS/IeumOffice" \
+              "$app/Contents/Resources/native/xlsx-sidecar" \
+              "$app/Contents/Resources/native/ieum-parse-sidecar" \
+              "$app/Contents/Resources/ocr/vision-ocr"; do
+              test -f "$bin" || { echo "missing: $bin"; exit 1; }
+              lipo -archs "$bin" | grep -qw "$cpu" || { echo "not $cpu: $bin"; exit 1; }
+            done
+            test -f "$app/Contents/Resources/wasm/hwp5_bg.wasm" || { echo "missing: hwp5_bg.wasm"; exit 1; }
+            test -f "$app/Contents/Resources/wasm/print_layout_bg.wasm" || { echo "missing: print_layout_bg.wasm"; exit 1; }
+          done
+          ls apps/shell/release/IeumOffice-*-arm64.dmg apps/shell/release/IeumOffice-*-x64.dmg
+          for dmg in apps/shell/release/IeumOffice-*.dmg; do
+            xcrun stapler validate "$dmg"
+            spctl --assess --type open --context context:primary-signature -vv "$dmg"
+          done
+
+      # same check as mac-build.yml: each update zip unpacks into one signed app
+      # of the feed's version, and the real swap script installs the arm64 one
+      - name: Check the update zips and the swap
+        script: |
+          set -euo pipefail
+          release=apps/shell/release
+          feed=$(ls $release/*-mac.yml)
+          version=$(sed -n 's/^version: *//p' "$feed" | tr -d "'\"")
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$release/mac-arm64/IeumOffice.app/Contents/Info.plist")
+          for name in "IeumOffice-$version-arm64-mac.zip" "IeumOffice-$version-mac.zip"; do
+            grep -qF "url: $name" "$feed" || { echo "not in $feed: $name"; exit 1; }
+            out="$RUNNER_TEMP/unzip-$name"
+            rm -rf "$out"
+            mkdir -p "$out"
+            ditto -x -k "$release/$name" "$out"
+            shopt -s nullglob
+            apps=("$out"/*.app)
+            shopt -u nullglob
+            [ "${#apps[@]}" -eq 1 ] || { echo "$name holds ${#apps[@]} apps"; exit 1; }
+            plist="${apps[0]}/Contents/Info.plist"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$version"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = "$id"
+            codesign --verify --deep --strict "${apps[0]}"
+          done
+          node -e '
+            const fs = require("fs")
+            const src = fs.readFileSync("apps/shell/src/main/mac-update.ts", "utf8")
+            const m = /export const MAC_SWAP_SCRIPT = `([\s\S]*?)`\n/.exec(src)
+            fs.writeFileSync(process.argv[1], m[1].replace(/\\\\n/g, "\\n"))
+          ' "$RUNNER_TEMP/swap.sh"
+          apps_dir="$RUNNER_TEMP/Applications"
+          rm -rf "$apps_dir"
+          mkdir -p "$apps_dir/.IeumOffice.app.update"
+          ditto "$release/mac/IeumOffice.app" "$apps_dir/IeumOffice.app"
+          ditto -x -k "$release/IeumOffice-$version-arm64-mac.zip" "$apps_dir/.IeumOffice.app.update"
+          true & gone=$!
+          wait "$gone"
+          /bin/sh -c "$(cat "$RUNNER_TEMP/swap.sh")" ieumoffice-update "$gone" \
+            "$apps_dir/IeumOffice.app" "$apps_dir/.IeumOffice.app.update/IeumOffice.app" \
+            "$apps_dir/.IeumOffice.app.update" "$apps_dir/.IeumOffice.app.previous" \
+            "$RUNNER_TEMP/update-log.txt" /usr/bin/true
+          cat "$RUNNER_TEMP/update-log.txt"
+          grep -q 'installed the new version' "$RUNNER_TEMP/update-log.txt"
+          test "$(ls -A "$apps_dir")" = "IeumOffice.app"
+          lipo -archs "$apps_dir/IeumOffice.app/Contents/MacOS/IeumOffice" | grep -qw arm64
+          codesign --verify --deep --strict "$apps_dir/IeumOffice.app"
+
+      - name: Smoke test the packaged apps
+        script: |
+          set -euo pipefail
+          arch -x86_64 /usr/bin/true 2>/dev/null ||
+            sudo softwareupdate --install-rosetta --agree-to-license
+          for pair in mac-arm64:arm64 mac:x86_64; do
+            dir="${pair%%:*}"
+            cpu="${pair##*:}"
+            exe="apps/shell/release/$dir/IeumOffice.app/Contents/MacOS/IeumOffice"
+            work="$RUNNER_TEMP/smoke-$cpu"
+            mkdir -p "$work"
+            printf '# Smoke test\n\nHello from the macOS build.\n' > "$work/note.md"
+            printf 'name,count\napple,3\npear,5\n' > "$work/table.csv"
+            for input in note.md table.csv; do
+              arch "-$cpu" "$exe" --headless-export "$work/$input" --to pdf --out "$work/$input.pdf" --json
+              test -s "$work/$input.pdf"
+            done
+          done
+    artifacts:
+      - apps/shell/release/*.dmg
+      - apps/shell/release/*.zip
+      - apps/shell/release/*.blockmap
+      - apps/shell/release/*-mac.yml
+
+
   ios-testflight:
     name: Mobile iOS TestFlight
     instance_type: mac_mini_m2
