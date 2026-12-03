@@ -16,4 +16,6 @@ export const hi = {
   sheetsNoticeExternalLinks: 'दूसरी फ़ाइलों से जुड़े सेल आख़िरी सहेजे गए मान दिखाते हैं।',
   sheetsNoticeMacrosAndLinks:
     'मैक्रो बने रहते हैं, पर चलाए नहीं जाते। दूसरी फ़ाइलों से जुड़े सेल आख़िरी सहेजे गए मान दिखाते हैं।',
+  sheetsNoticeHiddenVisuals:
+    'फ़ोन पर चार्ट और आकृतियाँ नहीं दिखतीं। सहेजने पर वे फ़ाइल में बनी रहती हैं।',
 } as const satisfies Record<keyof typeof zh, string>

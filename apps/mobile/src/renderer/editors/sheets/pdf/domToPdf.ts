@@ -441,7 +441,7 @@ export async function drawPrintPage(
         await drawTextIn(cell, mapping, mapBox(rectOf(clipElement), mapping), style)
       }
     }
-    // Charts and pictures over the cells: the phone grid does not install them yet.
+    // Charts and pictures over the cells: the phone's PDF leaves them out (the grid shows pictures).
     sink.stats.skippedVisuals += content.querySelectorAll('.pv').length
     ops.push(popGraphicsState())
   }

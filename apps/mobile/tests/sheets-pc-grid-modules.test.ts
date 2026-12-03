@@ -15,6 +15,7 @@ const expected: Record<string, readonly string[]> = {
     'installInjectorResolutionGuard',
     'installFindRevealFix',
     'installWrapMeasureLifecycle',
+    'resolveRenderedSheetId',
   ],
   'load-budget.ts': ['workbookCellCounts', 'opensInFormulaMode'],
   'full-load.ts': ['startFullLoad'],
@@ -22,6 +23,7 @@ const expected: Record<string, readonly string[]> = {
   'numfmt-fix.ts': ['installNumberFormatFix'],
   'function-registry-probe.ts': ['installSupportedFunctionProbe'],
   'formula-newline-display.ts': ['installFormulaNewlineDisplay'],
+  'WorkbookVisuals.tsx': ['installWorkbookVisuals', 'installCellImages'],
 }
 
 describe('the desktop grid modules behind the typed boundary', () => {
@@ -41,6 +43,7 @@ describe('the desktop grid modules behind the typed boundary', () => {
         string,
         unknown
       >,
+      'WorkbookVisuals.tsx': boundary.pcWorkbookVisuals as unknown as Record<string, unknown>,
     }
     for (const [file, names] of Object.entries(expected)) {
       for (const name of names) {

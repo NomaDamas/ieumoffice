@@ -16,4 +16,6 @@ export const vi = {
   sheetsNoticeExternalLinks: 'Các ô trỏ tới tệp khác hiển thị giá trị được lưu gần nhất.',
   sheetsNoticeMacrosAndLinks:
     'Macro được giữ nguyên nhưng không chạy. Các ô trỏ tới tệp khác hiển thị giá trị được lưu gần nhất.',
+  sheetsNoticeHiddenVisuals:
+    'Biểu đồ và hình vẽ không hiển thị trên điện thoại. Chúng vẫn được giữ trong tệp khi lưu.',
 } as const satisfies Record<keyof typeof zh, string>

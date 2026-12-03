@@ -16,4 +16,5 @@ export const ar = {
   sheetsNoticeExternalLinks: 'تعرض الخلايا التي تشير إلى ملفات أخرى آخر قيم محفوظة.',
   sheetsNoticeMacrosAndLinks:
     'يتم الاحتفاظ بوحدات الماكرو دون تشغيلها. تعرض الخلايا التي تشير إلى ملفات أخرى آخر قيم محفوظة.',
+  sheetsNoticeHiddenVisuals: 'لا تظهر المخططات والأشكال على الهاتف. تبقى في الملف عند الحفظ.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -15,4 +15,5 @@ export const zhTW = {
   sheetsNoticeMacros: '巨集會保留，但不會執行。',
   sheetsNoticeExternalLinks: '參照其他檔案的儲存格會顯示上次儲存的值。',
   sheetsNoticeMacrosAndLinks: '巨集會保留，但不會執行。參照其他檔案的儲存格會顯示上次儲存的值。',
+  sheetsNoticeHiddenVisuals: '手機上不會顯示圖表和圖形。儲存後仍會保留。',
 } as const satisfies Record<keyof typeof zh, string>

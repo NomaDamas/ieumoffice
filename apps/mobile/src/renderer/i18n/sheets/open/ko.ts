@@ -16,4 +16,5 @@ export const ko = {
   sheetsNoticeExternalLinks: '다른 파일을 가리키는 칸은 마지막에 저장된 값으로 보입니다.',
   sheetsNoticeMacrosAndLinks:
     '매크로는 그대로 두지만 실행하지 않습니다. 다른 파일을 가리키는 칸은 마지막에 저장된 값으로 보입니다.',
+  sheetsNoticeHiddenVisuals: '휴대폰에서는 차트·도형이 보이지 않습니다. 저장해도 그대로 남습니다.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -9,6 +9,7 @@ import { vi } from 'vitest'
 import type { WorkbookCellEdit, WorkbookFile } from '../../../sheets/src/shared/desktop-api'
 import { toSaveEdits } from '../../../sheets/src/renderer/edit-journal'
 import type { LazyWorkbookState, UniverRuntime } from '../../../sheets/src/renderer/univer-state'
+import { disposeFormulaStreamHold } from '../../../sheets/src/renderer/formula-stream-hold'
 
 /** Let Univer reach its rendered stage in jsdom, which has no canvas renderer. */
 export function stubCanvas(): void {
@@ -182,6 +183,8 @@ export async function bootGrid(
     dispose() {
       disposeJournal()
       disposeCompat()
+      // as mobileGrid's dispose: the hold's flush timer would outlive the grid
+      disposeFormulaStreamHold(runtime)
       runtime.univer.dispose()
       container.remove()
       vi.restoreAllMocks()

@@ -18,4 +18,6 @@ export const pt = {
     'As células que apontam para outros arquivos mostram os últimos valores salvos.',
   sheetsNoticeMacrosAndLinks:
     'As macros são mantidas, mas não são executadas. As células que apontam para outros arquivos mostram os últimos valores salvos.',
+  sheetsNoticeHiddenVisuals:
+    'Gráficos e formas não são exibidos no telefone. Eles permanecem no arquivo ao salvar.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -16,4 +16,5 @@ export const he = {
   sheetsNoticeExternalLinks: 'תאים שמפנים לקבצים אחרים מציגים את הערכים שנשמרו לאחרונה.',
   sheetsNoticeMacrosAndLinks:
     'פקודות המאקרו נשמרות אך אינן מופעלות. תאים שמפנים לקבצים אחרים מציגים את הערכים שנשמרו לאחרונה.',
+  sheetsNoticeHiddenVisuals: 'תרשימים וצורות אינם מוצגים בטלפון. הם נשארים בקובץ בעת השמירה.',
 } as const satisfies Record<keyof typeof zh, string>
