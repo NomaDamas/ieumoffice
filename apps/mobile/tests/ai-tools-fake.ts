@@ -57,6 +57,7 @@ export function keySnapshot(provider: string, model: string, freeOnly = false) {
     },
     chatgptVisible: false,
     subscriptionNoticeVersion: 0,
+    keyStoreUnavailable: false,
   } satisfies MobileAiSettingsSnapshot
 }
 
@@ -167,6 +168,10 @@ export function makeFakeRust(init: Partial<Omit<FakeRust, 'client'>> = {}): Fake
           return fake.aiSettings as T
         case 'mobile_chatgpt_status':
           return { state: 'hidden' } as T
+        case 'mobile_ai_vault_check':
+          return { resetNoticePending: false, keyStoreUnavailable: false } as T
+        case 'mobile_ai_ack_vault_reset_notice':
+          return { ok: true } as T
         case 'mobile_ai_get_tool_settings': {
           if (!fake.toolSettings) {
             throw { code: 'INTERNAL_ERROR', messageKey: 'mobile.ai.toolSettingsRead' }

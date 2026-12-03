@@ -116,10 +116,18 @@ public final class IeumAuthPlugin: Plugin, ASWebAuthenticationPresentationContex
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var existing: AnyObject?
-        if SecItemCopyMatching(query as CFDictionary, &existing) == errSecSuccess,
-           let data = existing as? Data,
-           data.count == 32 {
-            invoke.resolve(["keyBase64": data.base64EncodedString()])
+        let readStatus = SecItemCopyMatching(query as CFDictionary, &existing)
+        if readStatus == errSecSuccess {
+            if let data = existing as? Data, data.count == 32 {
+                invoke.resolve(["keyBase64": data.base64EncodedString()])
+                return
+            }
+            // An item exists but is not a 32-byte key: treat it as permanently
+            // broken and replace it below (unchanged behavior).
+        } else if readStatus != errSecItemNotFound {
+            // Transient failure (e.g. errSecInteractionNotAllowed before first
+            // unlock) or any other read error: create and delete nothing.
+            invoke.reject("KEYSTORE_UNAVAILABLE: keychain master key read failed (\(readStatus))")
             return
         }
         var bytes = [UInt8](repeating: 0, count: 32)

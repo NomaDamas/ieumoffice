@@ -107,4 +107,8 @@ export const ko = {
   aiResultsClearBody: 'AI가 만들거나 받은 그림과 붙인 사진의 임시 사본을 지웁니다.',
   aiResultsClearBusy: 'AI가 일하는 동안에는 지울 수 없습니다.',
   aiResultsClearFailed: '지우지 못했습니다.',
+  aiVaultResetNotice:
+    '기기 보안 열쇠가 바뀌어 저장해 둔 AI 연결 정보를 지웠습니다. 다시 연결해 주세요.',
+  aiKeyStoreUnavailable: '잠시 확인할 수 없습니다. 다시 시도해 주세요.',
+  aiKeyStoreSaveBlocked: '지금은 저장할 수 없습니다. 잠시 뒤 다시 시도해 주세요.',
 } as const satisfies Record<keyof typeof zh, string>

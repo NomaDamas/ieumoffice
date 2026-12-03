@@ -174,6 +174,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     },
     getLang: () => langRef.current,
     openSettings: () => setScreen('settings'),
+    showNotice: (message) => showToast(message),
   })
   const { refreshAiState, resetForDocument: resetAiForDocument, cancel: cancelAiRun } = ai
 

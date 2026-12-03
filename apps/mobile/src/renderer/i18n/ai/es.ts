@@ -114,4 +114,8 @@ export const es = {
     'Se borrarán las copias temporales de las imágenes que la IA creó u obtuvo y de las fotos adjuntas.',
   aiResultsClearBusy: 'No se puede borrar mientras la IA trabaja.',
   aiResultsClearFailed: 'No se pudo borrar.',
+  aiVaultResetNotice:
+    'La clave de seguridad del dispositivo cambió, así que se borraron los datos de conexión de IA guardados. Vuelve a conectarte.',
+  aiKeyStoreUnavailable: 'No se puede comprobar ahora. Inténtalo de nuevo.',
+  aiKeyStoreSaveBlocked: 'No se puede guardar ahora. Inténtalo de nuevo en un momento.',
 } as const satisfies Record<keyof typeof zh, string>

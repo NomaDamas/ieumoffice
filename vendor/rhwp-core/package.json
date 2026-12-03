@@ -1,6 +1,6 @@
 {
   "name": "@rhwp/core",
-  "version": "0.9.1-ieum.43",
+  "version": "0.9.1-ieum.44",
   "description": "rhwp v0.9.1 HWP/HWPX engine (WebAssembly) rebuilt with the patches in ./patches",
   "private": true,
   "type": "module",
@@ -66,9 +66,10 @@
       "0064-paragraph-head-text.patch",
       "0065-picture-caption-paragraph-paths.patch",
       "0066-cell-format-syncs-tac-host-row.patch",
-      "0067-edited-table-follows-text-and-size-down.patch"
+      "0067-edited-table-follows-text-and-size-down.patch",
+      "0068-edited-hwp-layout-matches-reopened.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "13e2bb00cfaf601ad68d9f70c5547f672b2e8a2886dae401f24b25775aee384d"
+    "wasmSha256": "b359d13118c9222d82f8c463a32b0f0764781ab2c66e63b8b746db9592714ec7"
   }
 }
