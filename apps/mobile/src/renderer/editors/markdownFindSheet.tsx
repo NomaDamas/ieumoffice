@@ -165,12 +165,12 @@ export function MarkdownFindSheet({
     requestReveal({ focus: false, text: null })
     if (mode === 'edit' && focusReplacementRef.current) {
       focusReplacementRef.current = false
-      replacementInputRef.current?.focus()
+      replacementInputRef.current?.focus({ preventScroll: true })
     }
   }, [mode, open, requestReveal])
 
   useEffect(() => {
-    if (open) queryInputRef.current?.focus()
+    if (open) queryInputRef.current?.focus({ preventScroll: true })
   }, [open])
 
   // ---- input ----

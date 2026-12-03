@@ -211,7 +211,7 @@ export const MarkdownMobileEditor = forwardRef<
       const next = `${cur.slice(0, start)}${before}${selected}${after}${cur.slice(end)}`
       commitValue(next)
       requestAnimationFrame(() => {
-        el.focus()
+        el.focus({ preventScroll: true })
         el.setSelectionRange(start + before.length, start + before.length + selected.length)
       })
     },
@@ -233,7 +233,7 @@ export const MarkdownMobileEditor = forwardRef<
       if (el) {
         const caret = Math.max(lineStart, pos + nextPrefix.length - existing.length)
         requestAnimationFrame(() => {
-          el.focus()
+          el.focus({ preventScroll: true })
           el.setSelectionRange(caret, caret)
         })
       }
@@ -389,7 +389,7 @@ export const MarkdownMobileEditor = forwardRef<
 
   useEffect(() => {
     if (mode === 'edit') {
-      textareaRef.current?.focus()
+      textareaRef.current?.focus({ preventScroll: true })
     }
   }, [mode])
 

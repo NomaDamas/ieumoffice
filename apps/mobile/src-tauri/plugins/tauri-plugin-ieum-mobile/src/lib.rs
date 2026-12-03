@@ -161,10 +161,26 @@ mod mobile_bridge {
         url: &'a str,
     }
 
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct EnqueueUrlArgs<'a> {
+        url: &'a str,
+        open_in_place: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct EnqueueUrlResp {
+        #[serde(default)]
+        queued: bool,
+    }
+
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct GrantResp {
         state: FolderGrantState,
+        #[serde(default)]
+        refreshed_uri: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -355,6 +371,16 @@ mod mobile_bridge {
                 .flatten()
         }
 
+        fn enqueue_incoming_url(&self, url: &str, open_in_place: bool) -> bool {
+            self.handle
+                .run_mobile_plugin::<EnqueueUrlResp>(
+                    "enqueueIncomingUrlCommand",
+                    EnqueueUrlArgs { url, open_in_place },
+                )
+                .map(|r| r.queued)
+                .unwrap_or(false)
+        }
+
         fn pick_folder(&self) -> Result<PickedFolder, NativeHomeError> {
             self.handle
                 .run_mobile_plugin("pickFolder", ())
@@ -370,10 +396,17 @@ mod mobile_bridge {
         }
 
         fn check_folder_grant(&self, folder_uri: &str) -> FolderGrantState {
+            self.check_folder_grant_with_refresh(folder_uri).0
+        }
+
+        fn check_folder_grant_with_refresh(
+            &self,
+            folder_uri: &str,
+        ) -> (FolderGrantState, Option<String>) {
             self.handle
                 .run_mobile_plugin::<GrantResp>("checkFolderGrant", UriArgs { uri: folder_uri })
-                .map(|r| r.state)
-                .unwrap_or(FolderGrantState::Revoked)
+                .map(|r| (r.state, r.refreshed_uri))
+                .unwrap_or((FolderGrantState::Revoked, None))
         }
 
         fn list_folder(

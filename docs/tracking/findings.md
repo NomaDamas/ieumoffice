@@ -49,13 +49,19 @@
 - **왜 중요한가.** "다른 이름으로 저장"이나 내보내기 대상이 특정 클라우드 저장소일 때 저장이 거절될 수 있다.
 - **지금 못 푸는 이유.** 에뮬레이터의 로컬 저장소에서는 재현되지 않아 실제 클라우드 `DocumentsProvider` 실기기 확인이 필요하다.
 
-## 모바일 iOS: "다른 앱에서 열기"가 이어지지 않고 책갈피 갱신과 실기기 확인이 남았다
+## 모바일 iOS: "다른 앱에서 열기"와 낡은 책갈피 갱신은 구현됐으나 iPhone·iPad 실기기 확인이 남았다
 
-- **조건.** iPhone·iPad에서 다른 앱의 파일을 이음오피스로 열거나, 옮겨진 파일·폴더를 오래된 책갈피로 다시 연다(2026-12-01 코드 확인).
-- **보이는 것.** 받은 주소를 담는 `enqueueIncomingUrl`(`IeumFilePlugin.swift`)이 있으나 앱 위임에서 부르는 곳이 없어 "다른 앱에서 열기"가 동작하지 않는다. 책갈피를 풀 때 낡음 표시(`stale`)를 읽기만 하고 다시 만들지 않는다.
-- **확인된 것.** 파일 고르기·저장 창(`pickOpenFile`·`createSaveFile`·`pickFolder`)은 구현돼 있고 `mobile-ios-sim.yml`이 시뮬레이터에서 두 창을 연다(성공 2026-11-29). iOS 앱 묶음은 엑셀 엔진을 포함해 CI에서 빌드된다(`Mobile iOS TestFlight` 성공 2026-11-30). 예전 항목의 "iOS 구현이 없다"와 "Apple 심볼 묶기가 한 번도 돌지 않았다"는 더는 맞지 않는다.
-- **왜 중요한가.** 메신저·메일에서 받은 문서를 여는 길이 iOS에 없고, 폴더가 옮겨지면 다시 연결해야 할 수 있다.
-- **지금 못 푸는 이유.** Tauri 앱 위임과 잇는 일과 iPhone·iPad 실기기 확인이 필요하다.
+- **조건.** iPhone·iPad 실기기에서 파일 앱·메일·메신저의 문서를 이음오피스로 열거나(`openInPlace` 보안 범위 접근), iCloud Drive·외부 File Provider에서 옮겨진 파일·폴더를 오래된 책갈피로 다시 연다.
+- **확인된 것.** `IeumFilePlugin.swift`의 `AppDelegate`/`TaoSceneDelegate` 후킹(`application:openURL:options:`, `scene:willConnectToSession:options:`, `scene:openURLContexts:`)과 Rust `RunEvent::Opened` 보조 경로로 "다른 앱에서 열기"를 `enqueueIncomingUrl`에 연결했고, `mobile-ios-sim.yml`에서 `simctl openurl`로 앱이 켜진 상태·꺼진 상태 모두 `incoming-probe.hwpx` 열기를 확인했다(2026-12-03). 책갈피 `stale` 재생성과 Swift/Rust 저장소 갱신은 Rust 통합 시험(`ios_open_and_bookmark_tests`)과 플러그인 계약 시험으로 검증했다. 키보드 열림 상태에서 마크다운 입력란 재탭 시 머리 줄이 상태 표시줄로 밀리던 현상, 엑셀 긴 누름 타이머·HTML 편집기 WebKit 샌드박스 터치 선택도 함께 고쳐 시뮬레이터에서 확인했다. 파일 고르기·저장 창(`pickOpenFile`·`createSaveFile`·`pickFolder`)과 TestFlight 빌드(`Mobile iOS TestFlight`)도 CI에서 통과한다.
+- **왜 중요한가.** 시뮬레이터 `simctl openurl`은 앱 컨테이너 안의 `file://` 주소로 경로만 검증할 뿐, 실제 다른 앱(파일·메일·메신저)이 발급하는 보안 범위 권한(`startAccessingSecurityScopedResource`), OS가 실제로 `bookmarkDataIsStale == true`를 반환하는 iCloud/File Provider 이동 시나리오, 실기기 키보드·AirPrint·공유 시트·카메라 스캔(V2 합류 뒤)은 시뮬레이터에서 재현되지 않는다.
+- **지금 못 푸는 이유.** 실제 iPhone·iPad 단말에서 외부 앱 열기와 클라우드 책갈피 갱신을 직접 확인해야 한다.
+
+## 모바일 iOS: HTML 미리보기 보기 모드에서 링크·제출 막기가 듣지 않을 수 있다
+
+- **조건.** iPhone·iPad에서 HTML 문서를 보기 모드로 열고 미리보기 안의 링크나 양식 제출 단추를 누른다(2026-12-03, 알파 준비 검토).
+- **보이는 것.** iOS WebKit은 스크립트가 꺼진 미리보기 틀 안의 문서에 부모가 단 이벤트 수신자를 부르지 않는 것으로 보인다(이번 가지가 편집 모드에 부모 쪽 터치 받는 층을 더한 까닭). 그렇다면 `HtmlPreviewFrame.tsx`의 링크·제출 막기도 iOS 보기 모드에서는 듣지 않아, 틀이 바깥 주소를 불러올 수 있다. 편집 모드는 터치 받는 층이 덮어 막힌다.
+- **왜 중요한가.** 받은 HTML 문서를 보기만 하려다 바깥 페이지가 미리보기 안에 열릴 수 있다.
+- **지금 못 푸는 이유.** 시뮬레이터 점검은 편집 모드만 본다. 보기 모드의 링크 누르기는 실기기에서 확인한 뒤 같은 터치 받는 층을 보기 모드에도 둘지 정한다.
 
 ## 모바일 홈: 같은 파일이 폴더와 파일 고르기에서 따로 기록되고 읽던 자리도 나뉜다
 

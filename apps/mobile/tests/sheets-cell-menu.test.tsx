@@ -766,4 +766,57 @@ describe('gesture layer cell long-press and right-click', () => {
       vi.useRealTimers()
     }
   })
+
+  it('still fires cell long-press when WebKit fires setTimeout 1ms before coarsened performance.now(), and swallows a stray lift click without blocking a real tap', () => {
+    vi.useFakeTimers()
+    try {
+      const element = document.createElement('div')
+      const target = document.createElement('canvas')
+      element.appendChild(target)
+      document.body.appendChild(element)
+      let clock = 1000
+      const onCellLongPress = vi.fn()
+      const layer = installGestureLayer(element, mockRuntimeForCell({ row: 4, column: 2 }), {
+        isViewMode: () => false,
+        onHeaderLongPress: () => undefined,
+        onCellLongPress,
+        now: () => clock,
+      })
+
+      // Simulate WebKit firing setTimeout(500) when coarsened now() reports 499ms elapsed.
+      target.dispatchEvent(pointer('pointerdown', 180, 130))
+      clock = 1000 + LONG_PRESS_MS - 1
+      vi.advanceTimersByTime(LONG_PRESS_MS)
+      expect(onCellLongPress).not.toHaveBeenCalled()
+
+      // 1ms later, the rescheduled timer completes and opens the menu.
+      clock = 1000 + LONG_PRESS_MS
+      vi.advanceTimersByTime(1)
+      expect(onCellLongPress).toHaveBeenCalledTimes(1)
+      expect(onCellLongPress).toHaveBeenCalledWith(4, 2, false)
+
+      // Lifting the finger followed by a stray synthetic click on a sheet backdrop is swallowed.
+      target.dispatchEvent(pointer('pointerup', 180, 130))
+      const backdrop = document.createElement('div')
+      document.body.appendChild(backdrop)
+      const backdropClick = vi.fn()
+      backdrop.addEventListener('click', backdropClick)
+
+      const strayClick = new MouseEvent('click', { bubbles: true, cancelable: true })
+      backdrop.dispatchEvent(strayClick)
+      expect(backdropClick).not.toHaveBeenCalled()
+      expect(strayClick.defaultPrevented).toBe(true)
+
+      // A real subsequent tap (pointerdown + click) reaches the menu normally.
+      backdrop.dispatchEvent(pointer('pointerdown', 180, 130))
+      backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+      expect(backdropClick).toHaveBeenCalledTimes(1)
+
+      backdrop.remove()
+      layer.dispose()
+      element.remove()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
