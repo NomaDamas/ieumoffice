@@ -74,9 +74,10 @@ workflows:
           set -euo pipefail
           key="$RUNNER_TEMP/notary/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
           mkdir -p "$(dirname "$key")"
-          trap 'rm -rf "$RUNNER_TEMP/notary"' EXIT
+          trap 'rm -rf "$RUNNER_TEMP/notary"; security delete-keychain "$RUNNER_TEMP/ieum-devid.keychain-db" 2>/dev/null || true' EXIT
           (umask 077 && printf '%s' "$APP_STORE_CONNECT_KEY_P8" > "$key")
-          export GENOFFICE_MAC_SIGN=1 CSC_LINK="$MAC_CSC_LINK" CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+          . apps/shell/build/mac-ci-keychain.sh
+          export GENOFFICE_MAC_SIGN=1
           export APPLE_API_KEY="$key" APPLE_API_KEY_ID="$APP_STORE_CONNECT_KEY_ID" APPLE_API_ISSUER="$APP_STORE_CONNECT_ISSUER_ID"
           unset MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APP_STORE_CONNECT_KEY_P8 IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION
           npm run dist:mac -w @genoffice/shell -- --publish never
