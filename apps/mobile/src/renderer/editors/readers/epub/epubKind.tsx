@@ -1,4 +1,4 @@
-// The EPUB editor kind (read-only, no AI). Opening follows the HWP order: open() only reads the
+// The EPUB editor kind (read-only; the AI only reads the book, see epubAiText.ts). Opening follows the HWP order: open() only reads the
 // bytes; the engine opens the book inside the document after the switch, and a refusal is shown
 // by the reading screen (toast, back home). The reading screen, the adapter and the engine are
 // loaded on first use (dynamic import), so the app-start bundle carries only this file.
@@ -28,7 +28,8 @@ export const epubEditorKind: EditorKind = {
   openExtensions: ['epub'],
   labelKey: 'readersEpubKindLabel',
   editable: false,
-  hasAi: false,
+  hasAi: true,
+  aiEditing: 'readOnly',
   recoveryFormat: (format) => format,
   async open({ session, client }) {
     const read = await client.readFileBytes(session.sessionId)
@@ -70,6 +71,8 @@ function startEpubDocument(
   const startedAt = Date.now()
   let reader: EpubReader | null = null
   let disposed = false
+  /** the reading screen's code could not be loaded: the book cannot be read */
+  let unreadable = false
 
   const loaded = loadReadingScreen().then(
     (screen) => {
@@ -78,7 +81,10 @@ function startEpubDocument(
       else reader = created
       return { screen, reader: created }
     },
-    () => null,
+    () => {
+      unreadable = true
+      return null
+    },
   )
 
   /** Shown when the reading screen's code could not be loaded: the book cannot be opened. */
@@ -156,7 +162,45 @@ function startEpubDocument(
     },
     Workspace: EpubDocumentWorkspace,
     editable: false,
-    aiAvailable: false,
+    // hidden only for a book that cannot be read (refused, e.g. protected, or not loaded)
+    get aiAvailable() {
+      if (unreadable) return false
+      const status = reader?.getState().status
+      return status !== 'refused' && status !== 'closed'
+    },
+    async createAiRun(ctx) {
+      const ready = await loaded
+      const activeReader = ready?.reader ?? reader
+      if (!activeReader || disposed) throw new Error('the book is not open')
+      await activeReader.ready
+      const book = activeReader.book
+      if (activeReader.getState().status !== 'ready' || !book || disposed) {
+        throw new Error('the book could not be read')
+      }
+      const [
+        { chapterSearchText },
+        { createEpubAiReader, readEpubForAi },
+        { createReadOnlyDocSkill },
+      ] = await Promise.all([
+        import('./search'),
+        import('./epubAiText'),
+        import('../../../ai/readOnlyDocSkill'),
+      ])
+      if (disposed) throw new Error('the book is not open')
+      const toc = activeReader.tocEntries
+      const aiBook = await readEpubForAi({
+        chapterCount: book.facts.chapterCount,
+        current: activeReader.place.spineIndex,
+        tocTitle: (spineIndex) =>
+          toc.find((entry) => entry.spineIndex === spineIndex)?.title ?? null,
+        chapterText: (spineIndex) => chapterSearchText(book, spineIndex),
+      })
+      const skill = createReadOnlyDocSkill(createEpubAiReader(aiBook), {
+        id: 'epub-read-only',
+        lang: () => ctx.getLang(),
+      })
+      return { skill }
+    },
     dispose() {
       disposed = true
       reader?.dispose()
