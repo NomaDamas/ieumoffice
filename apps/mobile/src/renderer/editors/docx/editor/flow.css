@@ -18,6 +18,26 @@
   -webkit-touch-callout: default;
 }
 
+/* While editing, the paper runs to the bottom of the editing area, the floating row's
+   room included, so the app background never shows below a short text. */
+.m-docx-editor:not([hidden]):has(> div > .m-docx-flow-editor[data-docx-editing='true']) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.m-docx-editor > div:has(> .m-docx-flow-editor[data-docx-editing='true']) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  width: 100%;
+}
+
+.m-docx-flow-editor[data-docx-editing='true'] {
+  flex: 1 0 auto;
+  padding-bottom: var(--ds-floating-reserved, 0px);
+}
+
 .m-docx-flow-editor[data-docx-theme='dark'] {
   scrollbar-color: var(--border-strong) var(--docx-paper);
 }
