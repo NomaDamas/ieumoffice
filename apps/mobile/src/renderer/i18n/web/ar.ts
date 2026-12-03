@@ -139,4 +139,10 @@ export const ar = {
   webHtmlStyleClear: 'مسح',
   webHtmlStyleClearProp: 'مسح {prop}',
   webHtmlStyleAppliedList: 'الأنماط المطبّقة',
+  webEditorCrashed: 'تعذّر عرض هذا المستند.',
+  webEditorCrashSavingRecovery: 'جارٍ حفظ تغييراتك كنسخة استرداد…',
+  webEditorCrashRecoverySaved: 'حُفظت تغييراتك كنسخة استرداد.',
+  webEditorCrashRecoveryFailed:
+    'تعذّر حفظ تغييراتك كنسخة استرداد. عند الرجوع سيُسأل هل تريد حفظها.',
+  webEditorCrashBack: 'رجوع',
 } as const satisfies Record<keyof typeof zh, string>

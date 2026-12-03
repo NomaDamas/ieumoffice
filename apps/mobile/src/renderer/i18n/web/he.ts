@@ -139,4 +139,9 @@ export const he = {
   webHtmlStyleClear: 'נקה',
   webHtmlStyleClearProp: 'נקה {prop}',
   webHtmlStyleAppliedList: 'סגנונות שהוחלו',
+  webEditorCrashed: 'לא ניתן להציג את המסמך הזה.',
+  webEditorCrashSavingRecovery: 'שומר את השינויים כעותק שחזור…',
+  webEditorCrashRecoverySaved: 'השינויים נשמרו כעותק שחזור.',
+  webEditorCrashRecoveryFailed: 'לא ניתן לשמור את השינויים כעותק שחזור. בחזרה תישאל אם לשמור אותם.',
+  webEditorCrashBack: 'חזרה',
 } as const satisfies Record<keyof typeof zh, string>

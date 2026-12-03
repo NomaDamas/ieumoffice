@@ -141,4 +141,10 @@ export const id = {
   webHtmlStyleClear: 'Hapus',
   webHtmlStyleClearProp: 'Hapus {prop}',
   webHtmlStyleAppliedList: 'Gaya yang diterapkan',
+  webEditorCrashed: 'Dokumen ini tidak dapat ditampilkan.',
+  webEditorCrashSavingRecovery: 'Menyimpan perubahan Anda sebagai salinan pemulihan…',
+  webEditorCrashRecoverySaved: 'Perubahan Anda disimpan sebagai salinan pemulihan.',
+  webEditorCrashRecoveryFailed:
+    'Perubahan Anda tidak dapat disimpan sebagai salinan pemulihan. Saat kembali, Anda akan ditanya apakah ingin menyimpannya.',
+  webEditorCrashBack: 'Kembali',
 } as const satisfies Record<keyof typeof zh, string>

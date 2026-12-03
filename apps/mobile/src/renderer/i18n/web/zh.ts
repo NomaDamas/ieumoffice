@@ -136,4 +136,9 @@ export const zh = {
   webHtmlStyleClear: '清除',
   webHtmlStyleClearProp: '清除{prop}',
   webHtmlStyleAppliedList: '已应用的样式',
+  webEditorCrashed: '无法显示此文档。',
+  webEditorCrashSavingRecovery: '正在将修改保存为恢复副本…',
+  webEditorCrashRecoverySaved: '修改已保存为恢复副本。',
+  webEditorCrashRecoveryFailed: '无法将修改保存为恢复副本。返回时会询问是否保存。',
+  webEditorCrashBack: '返回',
 } as const
