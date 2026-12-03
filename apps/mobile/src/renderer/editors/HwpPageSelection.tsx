@@ -14,6 +14,7 @@ import { translateMobile } from '../i18n'
 import { hwpSelectionLabels } from '../i18n/hwpSelection'
 import {
   attachPageSelectionGestures,
+  PAGE_DOCUMENT_EDITED_EVENT,
   pageSelectionActions,
   pageSelectionFormats,
   selectionAutoScrollSpeed,
@@ -115,6 +116,8 @@ export function HwpPageSelection({
   const publish = useCallback((next: PageSelectionLayout | null) => {
     current.current = next
     ownsSelection.current = next !== null
+    // The block is gone: a menu waiting to show would come back over the next one too early.
+    if (!next) setMenuVisible(false)
     setLayout(next)
   }, [])
   const update = useCallback(
@@ -182,6 +185,10 @@ export function HwpPageSelection({
       motion()
       refresh()
     }
+    // Undo, redo, typing or an AI edit may take the range out of the page editor without the
+    // page moving: ask again, so handles and menu never stay for a selection it no longer holds.
+    const view = doc.defaultView
+    view?.addEventListener(PAGE_DOCUMENT_EDITED_EVENT, refresh)
     surface.addEventListener('scroll', scroll, { passive: true })
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refresh)
     observer?.observe(surface)
@@ -190,6 +197,7 @@ export function HwpPageSelection({
       heldDoc.current = null
       doc.documentElement.dataset.ieumMobileTextSelection = 'view'
       dispose()
+      view?.removeEventListener(PAGE_DOCUMENT_EDITED_EVENT, refresh)
       surface.removeEventListener('scroll', scroll)
       observer?.disconnect()
       cancelAnimationFrame(refreshFrame)

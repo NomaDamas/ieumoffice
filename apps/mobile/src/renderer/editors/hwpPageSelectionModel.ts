@@ -79,6 +79,12 @@ export function selectionMenuAnchor(
  */
 export const PAGE_MENU_EVENT = 'ieum-page-menu'
 
+/**
+ * Fired at the frame's window by the studio plugin for every edit of the document, whoever made
+ * it (onDocumentEdit in apps/hwp/studio-plugin/agent-plugin.mjs, mobile host only).
+ */
+export const PAGE_DOCUMENT_EDITED_EVENT = 'ieum:mobile-document-edited'
+
 const LONG_PRESS_MS = 460
 const MOVE_LIMIT_PX = 10
 const COMPATIBILITY_CLICK_MS = 550
