@@ -47,4 +47,9 @@ export const ja = {
   sheetsCellMenuInsertDelete: '挿入・削除',
   sheetsCellMenuFormat: 'セルの書式',
   sheetsCellMenuFilterNoMatch: '選択したセルではフィルターを適用できません。',
+  sheetsFillDown: '下方向へ連続データを入力',
+  sheetsFillRight: '右方向へ連続データを入力',
+  sheetsFillMultipleRanges: '範囲を 1 つだけ選ぶと入力できます',
+  sheetsFillNoValues: '入力する値がありません',
+  sheetsFillNoEmptyCells: '入力できる空白セルがありません',
 } as const satisfies Record<keyof typeof zh, string>

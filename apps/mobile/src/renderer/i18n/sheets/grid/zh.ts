@@ -45,4 +45,9 @@ export const zh = {
   sheetsCellMenuInsertDelete: '插入 / 删除',
   sheetsCellMenuFormat: '单元格格式',
   sheetsCellMenuFilterNoMatch: '无法按所选单元格筛选。',
+  sheetsFillDown: '向下连续填充',
+  sheetsFillRight: '向右连续填充',
+  sheetsFillMultipleRanges: '只选一个区域即可填充',
+  sheetsFillNoValues: '没有可填充的值',
+  sheetsFillNoEmptyCells: '没有可填充的空单元格',
 } as const

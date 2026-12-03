@@ -47,4 +47,9 @@ export const ms = {
   sheetsCellMenuInsertDelete: 'Sisip & Padam',
   sheetsCellMenuFormat: 'Format sel',
   sheetsCellMenuFilterNoMatch: 'Tidak dapat menapis mengikut sel yang dipilih.',
+  sheetsFillDown: 'Isi siri ke bawah',
+  sheetsFillRight: 'Isi siri ke kanan',
+  sheetsFillMultipleRanges: 'Pilih satu julat sahaja untuk mengisi',
+  sheetsFillNoValues: 'Tiada nilai untuk diisi',
+  sheetsFillNoEmptyCells: 'Tiada sel kosong untuk diisi',
 } as const satisfies Record<keyof typeof zh, string>

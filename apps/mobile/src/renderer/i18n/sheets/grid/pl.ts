@@ -47,4 +47,9 @@ export const pl = {
   sheetsCellMenuInsertDelete: 'Wstaw i usuń',
   sheetsCellMenuFormat: 'Format komórek',
   sheetsCellMenuFilterNoMatch: 'Nie można filtrować według zaznaczonej komórki.',
+  sheetsFillDown: 'Wypełnij serią w dół',
+  sheetsFillRight: 'Wypełnij serią w prawo',
+  sheetsFillMultipleRanges: 'Zaznacz jeden zakres, aby wypełnić',
+  sheetsFillNoValues: 'Brak wartości do wypełnienia',
+  sheetsFillNoEmptyCells: 'Brak pustych komórek do wypełnienia',
 } as const satisfies Record<keyof typeof zh, string>

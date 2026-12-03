@@ -47,4 +47,9 @@ export const ko = {
   sheetsCellMenuInsertDelete: '삽입 · 삭제',
   sheetsCellMenuFormat: '셀 서식',
   sheetsCellMenuFilterNoMatch: '선택한 셀에 필터를 적용할 수 없습니다.',
+  sheetsFillDown: '아래로 연속 채우기',
+  sheetsFillRight: '오른쪽으로 연속 채우기',
+  sheetsFillMultipleRanges: '범위를 하나만 고르면 채울 수 있습니다',
+  sheetsFillNoValues: '채울 값이 없습니다',
+  sheetsFillNoEmptyCells: '채울 빈 칸이 없습니다',
 } as const satisfies Record<keyof typeof zh, string>

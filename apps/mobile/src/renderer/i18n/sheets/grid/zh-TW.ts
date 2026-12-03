@@ -47,4 +47,9 @@ export const zhTW = {
   sheetsCellMenuInsertDelete: '插入 / 刪除',
   sheetsCellMenuFormat: '儲存格格式',
   sheetsCellMenuFilterNoMatch: '無法依所選儲存格篩選。',
+  sheetsFillDown: '向下連續填滿',
+  sheetsFillRight: '向右連續填滿',
+  sheetsFillMultipleRanges: '只選一個範圍即可填滿',
+  sheetsFillNoValues: '沒有可填滿的值',
+  sheetsFillNoEmptyCells: '沒有可填滿的空白儲存格',
 } as const satisfies Record<keyof typeof zh, string>

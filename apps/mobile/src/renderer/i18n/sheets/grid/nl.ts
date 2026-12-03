@@ -47,4 +47,9 @@ export const nl = {
   sheetsCellMenuInsertDelete: 'Invoegen en verwijderen',
   sheetsCellMenuFormat: 'Celopmaak',
   sheetsCellMenuFilterNoMatch: 'Kan niet filteren op de geselecteerde cel.',
+  sheetsFillDown: 'Reeks omlaag doorvoeren',
+  sheetsFillRight: 'Reeks naar rechts doorvoeren',
+  sheetsFillMultipleRanges: 'Selecteer één bereik om door te voeren',
+  sheetsFillNoValues: 'Er zijn geen waarden om door te voeren',
+  sheetsFillNoEmptyCells: 'Er zijn geen lege cellen om te vullen',
 } as const satisfies Record<keyof typeof zh, string>

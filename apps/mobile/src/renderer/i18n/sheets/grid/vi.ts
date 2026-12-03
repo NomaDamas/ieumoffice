@@ -47,4 +47,9 @@ export const vi = {
   sheetsCellMenuInsertDelete: 'Chèn & Xóa',
   sheetsCellMenuFormat: 'Định dạng ô',
   sheetsCellMenuFilterNoMatch: 'Không thể lọc theo ô đã chọn.',
+  sheetsFillDown: 'Điền chuỗi xuống dưới',
+  sheetsFillRight: 'Điền chuỗi sang phải',
+  sheetsFillMultipleRanges: 'Chọn một vùng duy nhất để điền',
+  sheetsFillNoValues: 'Không có giá trị để điền',
+  sheetsFillNoEmptyCells: 'Không có ô trống để điền',
 } as const satisfies Record<keyof typeof zh, string>
