@@ -157,6 +157,10 @@ export interface HwpMobileEditorProps {
   readonly onOpenTableSheet?: () => void
   readonly onOpenCellSplit?: () => void
   readonly onExitCellSelect?: () => void
+  /** The shell's format sheet ([Aa]) is open: the block menu waits until it closes. */
+  readonly formatSheetOpen?: boolean
+  /** Opens the shell's format sheet from the block menu; without it the menu has no [Aa]. */
+  readonly onOpenFormatSheet?: () => void
 }
 
 /** Matches `PASSWORD_FLAG` in `apps/hwp/scripts/rhwp-patches.mjs`. */
@@ -723,6 +727,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       onOpenTableSheet,
       onOpenCellSplit,
       onExitCellSelect,
+      formatSheetOpen = false,
+      onOpenFormatSheet,
     },
     ref,
   ) {
@@ -966,6 +972,24 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
     const interactiveEdit = mode === 'edit' && canEdit && !hidden
     const interactiveEditRef = useRef(interactiveEdit)
     interactiveEditRef.current = interactiveEdit
+    /** Runs a mobile action's page-editor command; resolves whether it ran. */
+    const runQuickAction = useCallback(
+      (action: HwpQuickAction): Promise<boolean> => {
+        const ed = editorRef.current
+        if (!ed || !interactiveEditRef.current || loadRef.current?.lost || inputGate.isClosed()) {
+          return Promise.resolve(false)
+        }
+        onDocumentEditedRef.current?.()
+        return ed.commands.execute(HWP_ACTION_COMMANDS[action]).then(
+          () => {
+            onDirtyRef.current()
+            return true
+          },
+          () => false,
+        )
+      },
+      [inputGate],
+    )
 
     /** The question asked when editing ended, until it is answered. */
     const leftDirtyRef = useRef<Promise<void> | null>(null)
@@ -1454,15 +1478,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           }
         },
         runAction(action) {
-          const ed = editorRef.current
-          if (!ed || !interactiveEditRef.current || loadRef.current?.lost || inputGate.isClosed()) {
-            return
-          }
-          onDocumentEditedRef.current?.()
-          void ed.commands
-            .execute(HWP_ACTION_COMMANDS[action])
-            .then(() => onDirtyRef.current())
-            .catch(() => {})
+          void runQuickAction(action)
         },
         fitToWidth,
         startEditAtTap: () => {
@@ -1512,6 +1528,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         noteFit,
         readTableState,
         reportDirty,
+        runQuickAction,
         runTableAction,
         settleDirty,
         startClean,
@@ -1543,6 +1560,9 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           editable={interactiveEdit}
           lang={lang}
           invoke={selectionCommand}
+          onFormat={runQuickAction}
+          onOpenFormatSheet={onOpenFormatSheet}
+          formatSheetOpen={formatSheetOpen}
         />
         <HwpCellSelection
           key={`cell-${frameLoad}`}

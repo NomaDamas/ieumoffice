@@ -14,15 +14,28 @@ export interface PageSelectionLayout {
 
 export type PageSelectionAction = 'copy' | 'cut' | 'paste' | 'all'
 
+/** Character formats the block menu toggles over the block, as the floating row's B, I and U. */
+export type PageSelectionFormat = 'bold' | 'italic' | 'underline'
+
+/** The block menu's second row: the three formats and the format sheet ([Aa]). */
+export type PageSelectionFormatItem = PageSelectionFormat | 'format'
+
 export type PageSelectionRequest =
   | { action: 'begin'; x: number; y: number }
   | { action: 'move'; edge: 'start' | 'end'; x: number; y: number }
   | { action: 'layout' | 'clear' | 'all' }
   | { action: 'text' | 'cut'; version: number }
+  /** A format was applied over the range of this version: keep it, painted anew. */
+  | { action: 'formatted'; version: number }
   | { action: 'paste'; version: number; text: string }
 
 export function pageSelectionActions(editable: boolean): readonly PageSelectionAction[] {
   return editable ? ['copy', 'cut', 'paste', 'all'] : ['copy', 'all']
+}
+
+/** The second row, only over a range that can be edited in edit mode. */
+export function pageSelectionFormats(editable: boolean): readonly PageSelectionFormatItem[] {
+  return editable ? ['bold', 'italic', 'underline', 'format'] : []
 }
 
 export function visibleSelectionEdge(edge: SelectionEdge, width: number, height: number): boolean {

@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -175,6 +176,13 @@ export interface EditorShellProps {
   readonly showDefaultEditToolbar?: boolean
   /** Groups for the format panel ([Aa]); a group with id 'insert' moves into the [+] insert sheet. */
   readonly formatGroups?: readonly EditorFormatGroup[]
+  /**
+   * Optional: the editor holds whether the format sheet is open (an editor may open it itself).
+   * Without it the shell keeps that to itself.
+   */
+  readonly formatOpen?: boolean
+  /** Optional: told each time the format sheet should open or close. */
+  readonly onFormatOpenChange?: (open: boolean) => void
   /** Explicit items for the [+] insert sheet; defaults to any 'insert' group from `formatGroups`. */
   readonly insertItems?: readonly EditorQuickActionItem[]
   /** Format-specific rows for the More sheet (e.g. Markdown to HWP, Find/Replace). */
@@ -313,6 +321,8 @@ export function EditorShell({
   quickActions,
   showDefaultEditToolbar = true,
   formatGroups = [],
+  formatOpen: formatOpenProp,
+  onFormatOpenChange,
   insertItems,
   moreItems = [],
   morePairs = [],
@@ -343,7 +353,16 @@ export function EditorShell({
   const stageRef = useRef<HTMLElement | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
-  const [formatOpen, setFormatOpen] = useState(false)
+  const [formatOpenOwn, setFormatOpenOwn] = useState(false)
+  const formatOpen = formatOpenProp ?? formatOpenOwn
+  const formatOpenRef = useRef(formatOpen)
+  formatOpenRef.current = formatOpen
+  const onFormatOpenChangeRef = useRef(onFormatOpenChange)
+  onFormatOpenChangeRef.current = onFormatOpenChange
+  const setFormatOpen = useCallback((open: boolean) => {
+    setFormatOpenOwn(open)
+    if (open !== formatOpenRef.current) onFormatOpenChangeRef.current?.(open)
+  }, [])
   const [insertOpen, setInsertOpen] = useState(false)
   const [keyboardLocked, setKeyboardLocked] = useState(false)
   const keyboardOpen = keyboardInsetPx > 0
@@ -361,7 +380,7 @@ export function EditorShell({
     setMoreOpen(false)
     setFormatOpen(false)
     setInsertOpen(false)
-  }, [covered])
+  }, [covered, setFormatOpen])
 
   // Reset edit-only panels and keyboard lock when returning to view mode.
   useEffect(() => {
@@ -370,7 +389,7 @@ export function EditorShell({
       setInsertOpen(false)
       setKeyboardLocked(false)
     }
-  }, [isEdit])
+  }, [isEdit, setFormatOpen])
 
   // Prevent the soft keyboard from popping up while scrolling/reviewing in edit mode.
   useEffect(() => {
@@ -442,17 +461,13 @@ export function EditorShell({
     formatGroups.filter((group) => group.id === 'insert').flatMap((group) => group.items)
 
   const toggleInsertSheet = () => {
-    setInsertOpen((prev) => {
-      if (!prev) setFormatOpen(false)
-      return !prev
-    })
+    if (!insertOpen) setFormatOpen(false)
+    setInsertOpen(!insertOpen)
   }
 
   const toggleFormatSheet = () => {
-    setFormatOpen((prev) => {
-      if (!prev) setInsertOpen(false)
-      return !prev
-    })
+    if (!formatOpen) setInsertOpen(false)
+    setFormatOpen(!formatOpen)
   }
 
   const otherWidth = isTablet ? 'narrow' : 'wide'
