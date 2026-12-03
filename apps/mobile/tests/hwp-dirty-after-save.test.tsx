@@ -725,6 +725,39 @@ describe('leaving the editor right after typing', () => {
   })
 })
 
+describe('asking the page editor while it is edited', () => {
+  it('stops once a change is known, and starts again after a save', async () => {
+    const app = await open()
+    let asked = 0
+    studio.context = async () => {
+      asked += 1
+      return { passwordProtected: false, isDirty: studio.dirty }
+    }
+    await poll()
+    await poll()
+    expect(asked).toBe(2)
+    type('ONE')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+    asked = 0
+    // nothing more can be learned until the change is saved: the page editor is not asked
+    type('ONE TWO')
+    for (let i = 0; i < 5; i++) await poll()
+    expect(asked).toBe(0)
+    expect(app.isDirty()).toBe(true)
+    await app.save()
+    expect(app.isDirty()).toBe(false)
+    expect(app.files).toEqual(['ONE TWO'])
+    asked = 0
+    await poll()
+    expect(asked).toBe(1)
+    expect(app.isDirty()).toBe(false)
+    type('ONE TWO THREE')
+    await poll()
+    expect(app.isDirty()).toBe(true)
+  })
+})
+
 describe('what is no save', () => {
   it('leaves the changes unsaved', async () => {
     const app = await open()
