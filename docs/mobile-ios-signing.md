@@ -55,3 +55,15 @@ openssl req -new -key ios-dist.key -out ios-dist.csr -subj "//CN=IeumOffice Dist
 2. Actions → **Mobile iOS TestFlight** → **Run workflow**. 처음에는 `upload_testflight`를 끄고 IPA만 만들어 본다. TestFlight 올리기는 `main`에서 실행할 때만 된다(다른 가지에서 켜면 시작하자마자 멈춘다).
 3. 빌드 번호(`CFBundleVersion`)는 실행 번호로 저절로 오른다. 앱 버전은 `tauri.conf.json`의 값이다.
 4. 올린 뒤 TestFlight 내부 테스트 그룹에 iPad의 Apple 계정을 넣어 확인한다.
+
+## 5. Codemagic으로 빌드하기
+
+GitHub의 macOS 실행기가 몇 시간씩 배정되지 않을 때는 같은 빌드를 Codemagic(`codemagic.yaml`의 `ios-testflight`)에서 돌린다. Mac은 필요 없다. 무료 등급은 매달 Mac mini M2 500분이고 한 번에 120분까지 돈다.
+
+1. Codemagic에 GitHub 계정으로 가입하고 이 저장소를 앱으로 더한다(설정 방식: `codemagic.yaml`).
+2. 앱 설정의 Environment variables에 `ios_signing` 그룹을 만들고 1절의 여섯 값을 같은 이름으로 넣는다. 모두 Secure로 둔다.
+3. 빌드는 Codemagic 화면의 "Start new build"나 API(`POST https://api.codemagic.io/builds`, 머리글 `x-auth-token`)로 시작한다. 푸시나 풀 리퀘스트로는 돌지 않는다.
+4. TestFlight에 올리려면 main에서 시작하고 변수 `UPLOAD_TESTFLIGHT=true`를 준다. 다른 가지는 IPA만 만들어 산출물로 남긴다.
+
+- 서명 값은 그룹째 모든 단계에 들어오므로, 의존성 설치·웹 빌드·iOS 프로젝트 만들기 단계는 `env -u`로 여섯 값을 빼고 실행한다. 빌드 단계는 App Store Connect 키를 빼고, 올리기 단계만 키를 쓴다.
+- 빌드 번호(`CFBundleVersion`)는 Codemagic 빌드 번호에 100을 더한다. GitHub Actions에서 이미 올린 번호보다 커야 하기 때문이다.
