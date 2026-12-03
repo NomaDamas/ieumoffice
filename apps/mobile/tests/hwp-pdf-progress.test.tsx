@@ -33,7 +33,8 @@ vi.mock('@rhwp/editor', () => ({
             plugin.calls.length > 1 && plugin.changeTo !== null ? plugin.changeTo : plugin.pageCount
           const to = Math.min(count, from + plugin.batchSize)
           const pages = []
-          for (let i = from; i < to; i++) pages.push({ svg: `<svg>${i}</svg>`, width: 10, height: 20 })
+          for (let i = from; i < to; i++)
+            pages.push({ svg: `<svg>${i}</svg>`, width: 10, height: 20 })
           return { pageCount: count, from, pages }
         },
       },

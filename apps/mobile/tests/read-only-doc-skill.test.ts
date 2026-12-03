@@ -105,7 +105,10 @@ describe('tool list', () => {
   })
 
   it('names and shapes the web tools like the Hangul AI', () => {
-    const hwp = createMobileHwpAgent(async () => null, () => 'en').skill
+    const hwp = createMobileHwpAgent(
+      async () => null,
+      () => 'en',
+    ).skill
     const skill = createReadOnlyDocSkill(reader())
     for (const name of ['web_search', 'read_url']) {
       const theirs = hwp.tools.find((tool) => tool.name === name)
