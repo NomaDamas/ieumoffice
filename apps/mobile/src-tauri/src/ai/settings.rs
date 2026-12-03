@@ -1,13 +1,13 @@
 use crate::ai::http::{build_safe_http_client, enforce_https_url, extract_safe_error_code};
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
-use crate::secrets::SealedVault;
+use crate::secrets::{SealedVault, is_master_key_error};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const VAULT_SLOT_API_KEYS: &str = "provider-api-keys";
+pub(crate) const VAULT_SLOT_API_KEYS: &str = "provider-api-keys";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +27,8 @@ pub struct MobileAiSettingsSnapshot {
     pub configured_providers: BTreeMap<String, ConfiguredProviderSummary>,
     pub chatgpt_visible: bool,
     pub subscription_notice_version: u32,
+    /// The device key store could not be reached; key presence is unknown (`has_key` false).
+    pub key_store_unavailable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -108,6 +110,8 @@ pub struct MobileAiCustomEndpoint {
     pub has_key: bool,
     pub model: Option<String>,
     pub models: Vec<String>,
+    /// The device key store could not be reached; key presence is unknown (`has_key` false).
+    pub key_store_unavailable: bool,
 }
 
 /// Saves the self-hosted server. `api_key`: `None` keeps the stored key (dropped when
@@ -188,6 +192,7 @@ fn custom_not_configured() -> MobileError {
 fn custom_endpoint_view(
     meta: &StoredAiMeta,
     keys: &BTreeMap<String, String>,
+    key_store_unavailable: bool,
 ) -> MobileAiCustomEndpoint {
     MobileAiCustomEndpoint {
         base_url: meta.custom_endpoint.as_ref().map(|c| c.base_url.clone()),
@@ -200,6 +205,7 @@ fn custom_endpoint_view(
             .get(CUSTOM_PROVIDER)
             .map(|p| p.models.clone())
             .unwrap_or_default(),
+        key_store_unavailable,
     }
 }
 
@@ -287,6 +293,16 @@ impl MobileAiSettingsStore {
         Ok(self.vault.read_sealed(VAULT_SLOT_API_KEYS)?.unwrap_or_default())
     }
 
+    /// Reads the key slot for display. A master-key failure yields no keys and `true`
+    /// instead of an error, so non-secret settings stay visible.
+    fn load_keys_for_view(&self) -> MobileResult<(BTreeMap<String, String>, bool)> {
+        match self.load_keys() {
+            Ok(keys) => Ok((keys, false)),
+            Err(e) if is_master_key_error(&e) => Ok((BTreeMap::new(), true)),
+            Err(e) => Err(e),
+        }
+    }
+
     fn save_keys(&self, keys: &BTreeMap<String, String>) -> MobileResult<()> {
         self.vault.write_sealed(VAULT_SLOT_API_KEYS, keys)
     }
@@ -307,7 +323,7 @@ impl MobileAiSettingsStore {
 
     pub fn get_snapshot(&self, chatgpt_visible: bool) -> MobileResult<MobileAiSettingsSnapshot> {
         let meta = self.load_meta()?;
-        let keys = self.load_keys()?;
+        let (keys, key_store_unavailable) = self.load_keys_for_view()?;
         let mut configured = BTreeMap::new();
         for (provider, pmeta) in &meta.providers {
             // The self-hosted server is configured by its base URL alone (added below).
@@ -366,6 +382,7 @@ impl MobileAiSettingsStore {
             configured_providers: configured,
             chatgpt_visible,
             subscription_notice_version: meta.subscription_notice_version,
+            key_store_unavailable,
         })
     }
 
@@ -375,8 +392,9 @@ impl MobileAiSettingsStore {
         chatgpt_visible: bool,
     ) -> MobileResult<MobileAiSettingsSnapshot> {
         let mut meta = self.load_meta()?;
-        let mut keys = self.load_keys()?;
-        let mut keys_dirty = false;
+        // The key slot is read and written only for a key change, so other changes
+        // still work while the device key store is unavailable.
+        let mut changed_keys: Option<BTreeMap<String, String>> = None;
 
         if let Some(selected) = patch.selected_provider {
             if selected == "claude-code" || selected == "codex" {
@@ -443,16 +461,16 @@ impl MobileAiSettingsStore {
                     meta.model_by_provider.remove("openrouter");
                 }
             }
+            let mut keys = self.load_keys()?;
             match key_patch.api_key {
                 Some(raw) if !raw.trim().is_empty() => {
                     keys.insert(key_patch.provider.clone(), raw.trim().to_string());
-                    keys_dirty = true;
                 }
                 _ => {
                     keys.remove(&key_patch.provider);
-                    keys_dirty = true;
                 }
             }
+            changed_keys = Some(keys);
         }
 
         if let Some(model_patch) = patch.model_patch {
@@ -488,8 +506,8 @@ impl MobileAiSettingsStore {
             meta.subscription_notice_version = notice_version;
         }
 
-        if keys_dirty {
-            self.save_keys(&keys)?;
+        if let Some(keys) = &changed_keys {
+            self.save_keys(keys)?;
         }
         self.save_meta(&meta)?;
         self.get_snapshot(chatgpt_visible)
@@ -518,8 +536,8 @@ impl MobileAiSettingsStore {
 
     pub fn get_custom_endpoint(&self) -> MobileResult<MobileAiCustomEndpoint> {
         let meta = self.load_meta()?;
-        let keys = self.load_keys()?;
-        Ok(custom_endpoint_view(&meta, &keys))
+        let (keys, key_store_unavailable) = self.load_keys_for_view()?;
+        Ok(custom_endpoint_view(&meta, &keys, key_store_unavailable))
     }
 
     pub fn set_custom_endpoint(
@@ -577,7 +595,7 @@ impl MobileAiSettingsStore {
             self.save_keys(&keys)?;
         }
         self.save_meta(&meta)?;
-        Ok(custom_endpoint_view(&meta, &keys))
+        Ok(custom_endpoint_view(&meta, &keys, false))
     }
 
     /// Forgets the self-hosted server (URL, key, model, model list); unselects it.
@@ -594,7 +612,7 @@ impl MobileAiSettingsStore {
             self.save_keys(&keys)?;
         }
         self.save_meta(&meta)?;
-        Ok(custom_endpoint_view(&meta, &keys))
+        Ok(custom_endpoint_view(&meta, &keys, false))
     }
 
     pub async fn validate_key(

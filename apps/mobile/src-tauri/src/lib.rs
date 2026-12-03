@@ -120,6 +120,8 @@ pub fn run() {
             commands::ai::mobile_ai_validate_key,
             commands::ai::mobile_ai_stream_start,
             commands::ai::mobile_ai_stream_cancel,
+            commands::ai::mobile_ai_vault_check,
+            commands::ai::mobile_ai_ack_vault_reset_notice,
             commands::ai::mobile_chatgpt_status,
             commands::ai::mobile_chatgpt_sign_in,
             commands::ai::mobile_chatgpt_complete_callback,

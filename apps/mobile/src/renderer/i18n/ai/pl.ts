@@ -111,4 +111,8 @@ export const pl = {
     'Zostaną usunięte tymczasowe kopie obrazów utworzonych lub pobranych przez AI oraz dołączonych zdjęć.',
   aiResultsClearBusy: 'Nie można wyczyścić, gdy AI pracuje.',
   aiResultsClearFailed: 'Nie udało się wyczyścić.',
+  aiVaultResetNotice:
+    'Klucz bezpieczeństwa urządzenia się zmienił, więc zapisane dane połączenia z AI zostały usunięte. Połącz się ponownie.',
+  aiKeyStoreUnavailable: 'Nie można teraz sprawdzić. Spróbuj ponownie.',
+  aiKeyStoreSaveBlocked: 'Nie można teraz zapisać. Spróbuj ponownie za chwilę.',
 } as const satisfies Record<keyof typeof zh, string>

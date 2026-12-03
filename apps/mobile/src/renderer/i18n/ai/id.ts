@@ -112,4 +112,8 @@ export const id = {
     'Salinan sementara gambar yang dibuat atau diambil AI dan foto yang dilampirkan akan dihapus.',
   aiResultsClearBusy: 'Tidak dapat menghapus selagi AI bekerja.',
   aiResultsClearFailed: 'Tidak dapat menghapus.',
+  aiVaultResetNotice:
+    'Kunci keamanan perangkat berubah, jadi info koneksi AI yang tersimpan telah dihapus. Silakan hubungkan lagi.',
+  aiKeyStoreUnavailable: 'Tidak dapat memeriksa saat ini. Coba lagi.',
+  aiKeyStoreSaveBlocked: 'Tidak dapat menyimpan saat ini. Coba lagi sebentar lagi.',
 } as const satisfies Record<keyof typeof zh, string>

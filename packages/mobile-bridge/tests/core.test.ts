@@ -390,6 +390,7 @@ describe('AI projection, selectAiProvider, aiSendGate, and stream transport', ()
     },
     chatgptVisible: false,
     subscriptionNoticeVersion: 0,
+    keyStoreUnavailable: false,
   }
 
   it('marks claude-code/codex off, projects hidden chatgpt to signed-out, and never auto-falls back to keys', () => {
