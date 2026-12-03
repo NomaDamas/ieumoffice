@@ -165,8 +165,9 @@ jobs:
             cpu="${pair##*:}"
             app="apps/shell/release/$dir/IeumOffice.app"
             codesign --verify --deep --strict --verbose=2 "$app"
-            # read the whole report first: grep -q quitting early would break the pipe
-            signature="$(codesign -dv "$app" 2>&1)"
+            # read the whole report first: grep -q quitting early would break the pipe;
+            # -dvv, because the Authority= lines need the second level
+            signature="$(codesign -dvv "$app" 2>&1)"
             echo "$signature"
             if [ "$MAC_SIGNED" = "1" ]; then
               # Developer ID, hardened runtime, and Gatekeeper accepts it as notarized

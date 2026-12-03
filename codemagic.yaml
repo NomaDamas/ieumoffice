@@ -90,7 +90,7 @@ workflows:
             cpu="${pair##*:}"
             app="apps/shell/release/$dir/IeumOffice.app"
             codesign --verify --deep --strict --verbose=2 "$app"
-            signature="$(codesign -dv "$app" 2>&1)"
+            signature="$(codesign -dvv "$app" 2>&1)"
             echo "$signature"
             grep -q 'Authority=Developer ID Application: Junil Park (7WD2WB9YBH)' <<<"$signature"
             grep -q 'flags=.*(runtime)' <<<"$signature"
