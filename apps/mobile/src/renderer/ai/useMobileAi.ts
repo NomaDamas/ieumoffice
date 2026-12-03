@@ -457,8 +457,10 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     const images: AgentImage[] = photos.map((p) => ({ base64: p.base64, mime: p.mime }))
 
     const canEdit = optionsRef.current.canMutate
+    // same rule as manual [Edit]: a received file without write permission is editable
+    // (it saves to a new file); encrypted and distribution documents stay closed
     const caps = {
-      writable: Boolean(doc.session.writable && canEdit),
+      writable: canEdit,
       encrypted: doc.encrypted,
       distribution: doc.distribution,
       isUntitled: Boolean(doc.isUntitled && canEdit),

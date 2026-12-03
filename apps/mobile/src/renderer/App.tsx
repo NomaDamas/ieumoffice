@@ -148,27 +148,36 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         openedDoc.doc.editable !== false
       : false
 
-  function enterEdit() {
-    if (!activeDoc || !openedDoc || !canEditActive) return
+  /** Tells once per opening that a received file saves to a new file ([Edit] or the AI). */
+  function noticeSaveAsReceived(doc: ActiveDocState | null, opened: OpenedDocument | null) {
     if (
-      !activeDoc.isUntitled &&
-      (!activeDoc.session.writable || activeDoc.session.ephemeral) &&
-      saveAsNoticeFor.current !== openedDoc.seq
+      doc &&
+      opened &&
+      !doc.isUntitled &&
+      (!doc.session.writable || doc.session.ephemeral) &&
+      saveAsNoticeFor.current !== opened.seq
     ) {
-      saveAsNoticeFor.current = openedDoc.seq
+      saveAsNoticeFor.current = opened.seq
       showToast(translateMobile(langRef.current, 'homeRunSaveAsReceived'))
     }
+  }
+
+  function enterEdit() {
+    if (!activeDoc || !openedDoc || !canEditActive) return
+    noticeSaveAsReceived(activeDoc, openedDoc)
     setMode('edit')
   }
 
   const ai = useMobileAi({
     client,
     aiEnabled: prefs.aiEnabled,
-    canMutate: canEditActive && Boolean(activeDoc?.session.writable || activeDoc?.isUntitled),
+    // the AI edits whatever [Edit] edits; a received file then saves to a new file
+    canMutate: canEditActive,
     getActiveDoc: () => activeDocRef.current,
     getOpenedDocument: () => openedDocRef.current?.doc ?? null,
     getMode: () => modeRef.current,
     setModeEdit: () => {
+      noticeSaveAsReceived(activeDocRef.current, openedDocRef.current)
       setMode('edit')
       modeRef.current = 'edit'
     },

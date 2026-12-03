@@ -269,7 +269,13 @@ export const settle = (ms = 40) => act(async () => new Promise((r) => setTimeout
 
 export async function mountAi(
   rust: FakeAiRust,
-  options: { doc?: DocScript; lang?: Lang; aiEnabled?: boolean } = {},
+  options: {
+    doc?: DocScript
+    lang?: Lang
+    aiEnabled?: boolean
+    activeDoc?: ActiveDocState
+    canMutate?: boolean
+  } = {},
 ): Promise<Mounted> {
   const contexts: EditorAiContext[] = []
   let script: DocScript = options.doc ?? {
@@ -296,8 +302,8 @@ export async function mountAi(
     const ai = useMobileAi({
       client: rust.client,
       aiEnabled: on,
-      canMutate: true,
-      getActiveDoc: () => DOC,
+      canMutate: options.canMutate ?? true,
+      getActiveDoc: () => options.activeDoc ?? DOC,
       getOpenedDocument: () => editorDoc(),
       getMode: () => 'edit',
       setModeEdit: () => {},
