@@ -11,7 +11,8 @@ export const mindmapEditorKind: EditorKind = {
   createFormats: ['xmind'],
   labelKey: 'mindmapKindLabel',
   editable: true,
-  hasAi: false,
+  hasAi: true,
+  aiEditing: 'readOnly',
   recoveryFormat: () => 'xmind',
   async open(request) {
     const { openMindmapDocument } = await import('./openMindmap')
