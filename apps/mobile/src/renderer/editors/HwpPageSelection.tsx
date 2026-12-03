@@ -58,6 +58,19 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
   const sequence = useRef(0)
   const drag = useRef<HandleDrag | null>(null)
   const dragFrame = useRef(0)
+  /** Counts the frame's loads: the page to take hold of may come, or change, with one. */
+  const [loads, setLoads] = useState(0)
+  /** The document whose page the gestures hold, or null while they hold none. */
+  const heldDoc = useRef<Document | null>(null)
+
+  useEffect(() => {
+    if (!frame) return
+    const loaded = () => {
+      if (frame.contentDocument !== heldDoc.current) setLoads((n) => n + 1)
+    }
+    frame.addEventListener('load', loaded)
+    return () => frame.removeEventListener('load', loaded)
+  }, [frame])
 
   const publish = useCallback((next: PageSelectionLayout | null) => {
     current.current = next
@@ -93,6 +106,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     const content = doc?.getElementById('scroll-content')
     if (!doc || !surface || !enabled) return
     doc.documentElement.dataset.ieumMobileTextSelection = editable ? 'edit' : 'view'
+    heldDoc.current = doc
 
     let refreshFrame = 0
     const refresh = () => {
@@ -126,6 +140,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
     observer?.observe(surface)
     if (content) observer?.observe(content)
     return () => {
+      heldDoc.current = null
       doc.documentElement.dataset.ieumMobileTextSelection = 'view'
       dispose()
       surface.removeEventListener('scroll', scroll)
@@ -137,7 +152,7 @@ export function HwpPageSelection({ frame, editable, enabled, lang, invoke }: Pro
       clear()
       sequence.current += 1
     }
-  }, [clear, editable, enabled, frame, update])
+  }, [clear, editable, enabled, frame, loads, update])
 
   const floating = useFloatingReporter()
   const selecting = enabled && layout !== null

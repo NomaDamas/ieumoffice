@@ -27,6 +27,7 @@ import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
+import { PAGE_MENU_EVENT } from './hwpPageSelectionModel'
 import { HwpCellSelection } from './HwpCellSelection'
 import type { PageSelectionLayout, PageSelectionRequest } from './hwpPageSelectionModel'
 import type {
@@ -430,6 +431,36 @@ function studioView(doc: Document, surface: HTMLElement): StudioView {
 
 /** A press that moved farther than this follows no link (the studio's own distance). */
 const LINK_PRESS_PX = 3
+
+/**
+ * Keeps the studio's PC right-click menu (cut, copy, paste, shape copy, char shape ...) from ever
+ * opening on mobile: a held finger or pen and a mouse's right button alike, in view and edit
+ * mode, while cells or objects are selected, in headers and footers, and before the app's text
+ * selection is attached to the page. It lives as long as the frame's document, apart from the
+ * text selection, whose own handler turns the same request into a selection. Only a text field
+ * outside the page (a studio dialog) keeps the system's menu while editing; the view-mode guard
+ * still blocks that one.
+ */
+function attachStudioMenuBlock(editor: RhwpEditor): (() => void) | null {
+  try {
+    const doc = editor.element?.contentDocument
+    const view = doc?.defaultView
+    if (!doc || !view) return null
+    const block = (event: Event) => {
+      const target = event.target as Element | null
+      const page = target?.closest?.('#scroll-container') ?? null
+      if (!page && target?.closest?.('input, textarea, [contenteditable="true"]')) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      // the page's text selection listens below the window, on the page itself
+      page?.dispatchEvent(new Event(PAGE_MENU_EVENT))
+    }
+    view.addEventListener('contextmenu', block, true)
+    return () => view.removeEventListener('contextmenu', block, true)
+  } catch {
+    return null
+  }
+}
 
 /**
  * Blocks focus, virtual keyboard activation, and everything that changes the document inside
@@ -987,6 +1018,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       let frameWindow: Window | null = null
       let disposePinch: (() => void) | null = null
       let disposeReadOnlyGuard: (() => void) | null = null
+      let disposeMenuBlock: (() => void) | null = null
       let boundDoc: Document | null = null
       let loadedFrame: HTMLIFrameElement | null = null
       let detachGate: (() => void) | null = null
@@ -1025,6 +1057,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       /** What the app puts into the frame's document, in place of what it put into an older one. */
       const bindFrame = (editor: RhwpEditor) => {
         disposeReadOnlyGuard?.()
+        disposeMenuBlock?.()
         disposePinch?.()
         boundDoc = editor.element?.contentDocument ?? null
         load.frame ??= boundDoc
@@ -1033,6 +1066,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         detachGate = gated ? inputGate.attach(gated) : null
         applyMobileStudioCanvasStyle(editor)
         disposePinch = attachStudioPinchZoom(editor, (on) => floatingRef.current.zooming(on))
+        // ahead of the read-only guard, which stops a menu request in view mode
+        disposeMenuBlock = attachStudioMenuBlock(editor)
         disposeReadOnlyGuard = attachStudioReadOnlyGuard(
           editor,
           () => interactiveEditRef.current,
@@ -1149,6 +1184,8 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
         inputGate.open()
         disposeReadOnlyGuard?.()
         disposeReadOnlyGuard = null
+        disposeMenuBlock?.()
+        disposeMenuBlock = null
         disposePinch?.()
         disposePinch = null
         if (dirtyPoll) clearInterval(dirtyPoll)

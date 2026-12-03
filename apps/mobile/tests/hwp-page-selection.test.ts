@@ -91,6 +91,112 @@ describe('HWP page selection overlay', () => {
     detach()
   })
 
+  describe('long press with a finger, a pen and a mouse', () => {
+    const press = (
+      surface: HTMLElement,
+      type: string,
+      init: { x?: number; id?: number; kind?: string; primary?: boolean } = {},
+    ) => {
+      const event = new MouseEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: init.x ?? 20,
+        clientY: 60,
+      })
+      Object.defineProperties(event, {
+        pointerType: { value: init.kind ?? 'touch' },
+        pointerId: { value: init.id ?? 1 },
+        isPrimary: { value: init.primary ?? true },
+      })
+      return surface.dispatchEvent(event)
+    }
+    const setup = () => {
+      vi.useFakeTimers()
+      const surface = document.createElement('div')
+      const handlers = { begin: vi.fn(), clear: vi.fn(() => false), motion: vi.fn() }
+      const detach = attachPageSelectionGestures(surface, handlers)
+      return { surface, handlers, detach }
+    }
+
+    it('selects on a pen hold just like on a finger hold', () => {
+      const { surface, handlers, detach } = setup()
+      press(surface, 'pointerdown', { kind: 'pen' })
+      vi.advanceTimersByTime(600)
+      press(surface, 'pointerup', { kind: 'pen' })
+      expect(handlers.begin).toHaveBeenCalledExactlyOnceWith(20, 60)
+      // the click the pen's lift makes does not reach the page editor
+      expect(surface.dispatchEvent(new MouseEvent('click', { cancelable: true }))).toBe(false)
+      detach()
+    })
+
+    it('leaves a held mouse button to the page editor', () => {
+      const { surface, handlers, detach } = setup()
+      press(surface, 'pointerdown', { kind: 'mouse' })
+      vi.advanceTimersByTime(600)
+      press(surface, 'pointerup', { kind: 'mouse' })
+      expect(handlers.begin).not.toHaveBeenCalled()
+      detach()
+    })
+
+    it('selects when the system long press comes before the app timer (cancel, then menu)', () => {
+      const { surface, handlers, detach } = setup()
+      press(surface, 'pointerdown', { x: 30 })
+      vi.advanceTimersByTime(400)
+      // Android WebView: the long press of the system cancels the pointer, then asks for a menu
+      press(surface, 'pointercancel', { x: 30 })
+      expect(press(surface, 'contextmenu', { x: 30 })).toBe(false)
+      expect(handlers.begin).toHaveBeenCalledExactlyOnceWith(30, 60)
+      expect(surface.dispatchEvent(new MouseEvent('click', { cancelable: true }))).toBe(false)
+      vi.advanceTimersByTime(600)
+      expect(handlers.begin).toHaveBeenCalledTimes(1)
+      detach()
+    })
+
+    it('selects at once when the system menu comes while the finger is still down', () => {
+      const { surface, handlers, detach } = setup()
+      press(surface, 'pointerdown', { x: 30, kind: 'pen' })
+      vi.advanceTimersByTime(300)
+      expect(press(surface, 'contextmenu', { x: 30, kind: 'pen' })).toBe(false)
+      expect(handlers.begin).toHaveBeenCalledExactlyOnceWith(30, 60)
+      vi.advanceTimersByTime(600)
+      press(surface, 'pointerup', { x: 30, kind: 'pen' })
+      expect(handlers.begin).toHaveBeenCalledTimes(1)
+      detach()
+    })
+
+    it('does not select from a menu after a swipe, a scroll cancel long ago, or a mouse', () => {
+      const { surface, handlers, detach } = setup()
+      press(surface, 'pointerdown', { x: 20 })
+      press(surface, 'pointermove', { x: 60 })
+      press(surface, 'pointercancel', { x: 60 })
+      expect(press(surface, 'contextmenu', { x: 60 })).toBe(false)
+      press(surface, 'pointerdown', { x: 20 })
+      press(surface, 'pointercancel', { x: 20 })
+      vi.advanceTimersByTime(2000)
+      press(surface, 'contextmenu', { x: 20 })
+      press(surface, 'contextmenu', { x: 20, kind: 'mouse' })
+      expect(handlers.begin).not.toHaveBeenCalled()
+      detach()
+    })
+
+    it('forgets a press whose lift it never saw', () => {
+      const { surface, handlers, detach } = setup()
+      press(surface, 'pointerdown', { id: 1 })
+      // the lift went elsewhere; the next press is a new first finger, not a second one
+      press(surface, 'pointerdown', { id: 2, x: 40 })
+      vi.advanceTimersByTime(600)
+      press(surface, 'pointerup', { id: 2, x: 40 })
+      expect(handlers.begin).toHaveBeenCalledExactlyOnceWith(40, 60)
+
+      // a real second finger still stops the hold
+      press(surface, 'pointerdown', { id: 3 })
+      press(surface, 'pointerdown', { id: 4, primary: false })
+      vi.advanceTimersByTime(600)
+      expect(handlers.begin).toHaveBeenCalledTimes(1)
+      detach()
+    })
+  })
+
   it('consumes a dismissal outside the paper and lets an on-page tap open the caret', () => {
     const surface = document.createElement('div')
     const canvas = document.createElement('canvas')
