@@ -129,6 +129,7 @@ export const hwpEditorKind: EditorKind = {
   createFormats: ['hwp', 'hwpx'],
   editable: true,
   hasAi: true,
+  aiEditing: 'text',
   recoveryFormat: (format: MobileDocFormat) => format,
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const hwpApi = createMobileHwpApi(client)

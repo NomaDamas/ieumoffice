@@ -110,6 +110,7 @@ export const markdownEditorKind: EditorKind = {
   createFormats: ['md'],
   editable: true,
   hasAi: true,
+  aiEditing: 'text',
   recoveryFormat: (format) => (format === 'txt' ? 'txt' : 'md'),
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const markdownApi = createMobileMarkdownApi(client)
