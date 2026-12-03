@@ -11,8 +11,10 @@
 # `mac-desktop` is the desktop macOS build of .github/workflows/mac-build.yml on the
 # same kind of machine: Developer ID signing and notarization (decision 0196) with the
 # `mac_signing` group (MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD) and the App Store Connect key
-# from `ios_signing`. It leaves the dmgs and zips as build artifacts and attaches
-# nothing to a release. It has no Google Drive client, so it is a check, not a release.
+# from `ios_signing`, and the Google Drive client from `google_drive` (decisions 0033,
+# 0085). It leaves the dmgs, zips and latest-mac.yml as build artifacts and attaches
+# nothing to a release: when GitHub's Mac runners go unassigned, the maintainer
+# uploads these artifacts to the release (docs/releasing.ko.md, "Mac 설치 파일").
 
 workflows:
   mac-desktop:
@@ -25,6 +27,7 @@ workflows:
       groups:
         - mac_signing
         - ios_signing
+        - google_drive
       vars:
         GENOFFICE_MAC_X64: '1'
         # the Developer ID comes only from CSC_LINK in the Package step
@@ -41,7 +44,7 @@ workflows:
       - name: Check that every secret this run needs is set
         script: |
           set -euo pipefail
-          for name in MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8; do
+          for name in MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_P8 GENOFFICE_GOOGLE_CLIENT_ID GENOFFICE_GOOGLE_CLIENT_SECRET; do
             [ -n "${!name:-}" ] || { echo "Missing Codemagic variable: $name" >&2; exit 1; }
           done
           mkdir -p "$RUNNER_TEMP"
@@ -59,7 +62,7 @@ workflows:
 
       - name: Install dependencies
         # dependency install scripts never see the signing secrets
-        script: env -u MAC_CSC_LINK -u MAC_CSC_KEY_PASSWORD -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID npm ci
+        script: env -u MAC_CSC_LINK -u MAC_CSC_KEY_PASSWORD -u IOS_CERTIFICATE -u IOS_CERTIFICATE_PASSWORD -u IOS_MOBILE_PROVISION -u APP_STORE_CONNECT_KEY_P8 -u APP_STORE_CONNECT_KEY_ID -u APP_STORE_CONNECT_ISSUER_ID -u GENOFFICE_GOOGLE_CLIENT_ID -u GENOFFICE_GOOGLE_CLIENT_SECRET npm ci
 
       - name: Build apps and the sidecars for both CPUs
         script: |
@@ -81,6 +84,14 @@ workflows:
           export APPLE_API_KEY="$key" APPLE_API_KEY_ID="$APP_STORE_CONNECT_KEY_ID" APPLE_API_ISSUER="$APP_STORE_CONNECT_ISSUER_ID"
           unset MAC_CSC_LINK MAC_CSC_KEY_PASSWORD APP_STORE_CONNECT_KEY_P8 IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION
           npm run dist:mac -w @genoffice/shell -- --publish never
+
+      # same check as mac-build.yml: a release build carries the Drive client
+      - name: The Google Drive client is in the build
+        script: |
+          grep -rqs "apps.googleusercontent.com" apps/shell/out/main || {
+            echo "the Google Drive client did not reach the shell build" >&2
+            exit 1
+          }
 
       - name: Check the signatures and the bundled programs
         script: |
