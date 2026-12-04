@@ -11,6 +11,25 @@ export const zhTW = {
   homeRunReceiveOpen: '開啟',
   homeRunReceivePdfOff: 'PDF 工具已停用',
   homeRunReceivePdfOn: '啟用並繼續',
+  homeRunNext: '下一步',
+  homeRunSkip: '略過',
+  homeRunAccessTitle: 'GenOffice 會使用什麼',
+  homeHelpAccessTitle: '權限與存取',
+  homeAccessFiles: '檔案',
+  homeAccessFilesBody: '應用程式只會開啟你選取、分享給應用程式或從已連結資料夾存取的檔案。',
+  homeAccessFolders: '資料夾',
+  homeAccessFoldersBody: '「資料夾」分頁只顯示你連結的資料夾。',
+  homeAccessCamera: '相機',
+  homeAccessCameraAndroid:
+    '在 Android 上，Google 文件掃描器會在自己的畫面使用相機。GenOffice 不會要求相機權限。',
+  homeAccessCameraIos:
+    '在 iOS 上，Apple 文件掃描器會使用相機。第一次掃描時，iOS 可能會詢問相機權限。',
+  homeAccessCameraBody: '掃描文件時會使用相機。',
+  homeAccessInternetBody:
+    '使用 AI 或開啟含有線上內容的 HTML 檔案時，應用程式會連線。可到應用程式商店查看更新。',
+  homeAccessInternetAndroid:
+    '在 Android 上，Google 可能下載掃描及文字辨識元件，並會收到使用與診斷資料。掃描內容會留在裝置上。',
+  homeAccessInternet: '網際網路',
   homeRunGuideLabel: '入門導覽',
   homeRunWelcomeTitle: '歡迎',
   homeRunWelcomeBody:

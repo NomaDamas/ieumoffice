@@ -31,6 +31,7 @@ export const tr = {
   insertImage: 'Resim ekle',
   insertImageNeedsCaret: 'Önce metinde resmin gideceği yere dokunun.',
   insertImageFailed: 'Bu resim dosyası okunamadı.',
+  markdownEmptyDocument: 'Bu belge boş.',
   flowEditRefused: 'Bu düzenleme burada yapılamıyor, bu yüzden geri alındı.',
   aiChangedPlaces: 'Yapay zekâ {count} yeri değiştirdi.',
   aiUndoRefused:

@@ -11,6 +11,26 @@ export const ja = {
   homeRunReceiveOpen: '開く',
   homeRunReceivePdfOff: 'PDF ツールがオフになっています',
   homeRunReceivePdfOn: 'オンにして続ける',
+  homeRunNext: '次へ',
+  homeRunSkip: 'スキップ',
+  homeRunAccessTitle: 'GenOffice が使う機能',
+  homeHelpAccessTitle: '権限とアクセス',
+  homeAccessFiles: 'ファイル',
+  homeAccessFilesBody:
+    '選んだファイル、アプリに共有したファイル、または連携したフォルダー内のファイルだけを開きます。',
+  homeAccessFolders: 'フォルダー',
+  homeAccessFoldersBody: '「フォルダー」タブには連携したフォルダーだけが表示されます。',
+  homeAccessCamera: 'カメラ',
+  homeAccessCameraAndroid:
+    'Android では、Google の書類スキャナーが専用画面でカメラを使います。GenOffice はカメラの権限を求めません。',
+  homeAccessCameraIos:
+    'iOS では、Apple の書類スキャナーがカメラを使います。初回のスキャン時に、iOS が許可を求める場合があります。',
+  homeAccessCameraBody: '書類をスキャンするときにカメラを使います。',
+  homeAccessInternetBody:
+    'AI を使うときやオンラインの素材を含む HTML を開くときに通信します。更新はアプリストアで確認できます。',
+  homeAccessInternetAndroid:
+    'Android では、Google がスキャンや文字認識の機能をダウンロードする場合があり、利用状況と診断データを受け取ります。スキャンした内容は端末に残ります。',
+  homeAccessInternet: 'インターネット',
   homeRunGuideLabel: 'はじめてのご案内',
   homeRunWelcomeTitle: 'ようこそ',
   homeRunWelcomeBody:

@@ -31,6 +31,7 @@ export const it = {
   insertImage: 'Inserisci immagine',
   insertImageNeedsCaret: 'Tocca prima nel testo il punto in cui inserire l’immagine.',
   insertImageFailed: 'Impossibile leggere questo file immagine.',
+  markdownEmptyDocument: 'Questo documento è vuoto.',
   flowEditRefused: 'Questa modifica non si può fare qui, quindi è stata annullata.',
   aiChangedPlaces: "L'IA ha modificato {count} punti.",
   aiUndoRefused:

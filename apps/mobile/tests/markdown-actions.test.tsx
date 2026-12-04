@@ -128,3 +128,38 @@ describe('markdown format actions', () => {
     expect(selection).toEqual({ start: 9, end: 9 })
   })
 })
+
+describe('markdown view of an empty file (phone check 12-04)', () => {
+  function view(text: string) {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    containers.push(el)
+    act(() =>
+      createRoot(el).render(
+        <MarkdownMobileEditor
+          value={text}
+          mode="view"
+          onChange={() => {}}
+          imageInputLabel="그림 넣기"
+          emptyText="빈 문서입니다."
+        />,
+      ),
+    )
+    return el
+  }
+
+  it('says the file is empty instead of leaving a bare page', () => {
+    const el = view(' \n\n')
+    expect(el.querySelector('[data-testid="markdown-empty"]')?.textContent).toBe('빈 문서입니다.')
+  })
+
+  it('shows the text, not the empty line, when there is text', () => {
+    const el = view('# 제목')
+    expect(el.querySelector('[data-testid="markdown-empty"]')).toBeNull()
+  })
+
+  it('names the hidden picture field in the screen language', () => {
+    const el = view('')
+    expect(el.querySelector('input[type="file"]')?.getAttribute('aria-label')).toBe('그림 넣기')
+  })
+})

@@ -295,6 +295,80 @@ describe('view mode', () => {
     expect(target.textContent).toBe('two one')
   })
 
+  it('renders document syntax and finds its visible text without making it interactive', () => {
+    const registry = stubHighlights()
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    cleanups.push(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+    const text = [
+      '# Notes',
+      '',
+      '> note one',
+      '> another line',
+      '> > note nested',
+      '',
+      '- [ ] note open',
+      '- [x] note done',
+      '- ordinary bullet',
+      '',
+      '[note link](https://example.com/note) ~~note old~~',
+      '',
+      '---',
+      '',
+      '| Topic | Status |',
+      '| :--- | ---: |',
+      '| note table | ready |',
+      '',
+      SPAN,
+      '',
+      '```',
+      '> quoted literally',
+      '```',
+    ].join('\n')
+    const h = mount({ text, mode: 'view', canEdit: true })
+    const preview = h.ref.current!.getPreviewElement()!
+    expect(preview.querySelector('.ai-md-h1')?.textContent).toBe('Notes')
+    expect(preview.querySelector('blockquote > p')?.textContent).toBe('note oneanother line')
+    expect(preview.querySelector('blockquote > p > br')).not.toBeNull()
+    expect(preview.querySelector('blockquote blockquote')?.textContent).toBe('note nested')
+    const tasks = Array.from(preview.querySelectorAll<HTMLInputElement>('li input'))
+    expect(tasks.map((box) => [box.disabled, box.checked])).toEqual([
+      [true, false],
+      [true, true],
+    ])
+    for (const box of tasks) {
+      box.click()
+      box.closest('label')!.click()
+    }
+    expect(tasks.map((box) => box.checked)).toEqual([false, true])
+    expect(preview.querySelector('li:last-child')?.textContent).toBe('ordinary bullet')
+    const link = preview.querySelector<HTMLElement>('.ai-md-document-link')!
+    expect(link.textContent).toBe('note link')
+    expect(preview.querySelector('a, [href], [tabindex]')).toBeNull()
+    const location = window.location.href
+    link.click()
+    expect(window.location.href).toBe(location)
+    expect(h.value).toBe(text)
+    expect(preview.querySelector('del')?.textContent).toBe('note old')
+    expect(preview.querySelectorAll('hr')).toHaveLength(1)
+    expect(preview.querySelector('thead th')?.textContent).toBe('Topic')
+    expect(preview.querySelector('tbody td')?.textContent).toBe('note table')
+    expect(preview.querySelector('pre code')?.textContent).toBe('> quoted literally')
+    expect(preview.querySelector('[data-redaction]')).toBeNull()
+    expect(preview.textContent).toContain('비밀 번호')
+
+    typeInto(h.q('web-find-query'), 'note')
+    expect(h.q('web-find-count')?.textContent).toBe('1/8')
+    const all = registry.get(FIND_HIGHLIGHT)?.ranges ?? []
+    const current = registry.get(FIND_HIGHLIGHT_CURRENT)?.ranges ?? []
+    expect(
+      [...current, ...all].map((range) => range.startContainer.parentElement?.tagName),
+    ).toEqual(['P', 'P', 'P', 'SPAN', 'SPAN', 'SPAN', 'DEL', 'TD'])
+    expect(scroll).toHaveBeenCalled()
+  })
+
   it('clears its highlights when the sheet closes', () => {
     const registry = stubHighlights()
     const h = mount({ text: 'abc abc', mode: 'view', canEdit: true })

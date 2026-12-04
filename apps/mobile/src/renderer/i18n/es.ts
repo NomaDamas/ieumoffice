@@ -31,6 +31,7 @@ export const es = {
   insertImage: 'Insertar imagen',
   insertImageNeedsCaret: 'Primero toca en el texto el lugar donde irá la imagen.',
   insertImageFailed: 'No se pudo leer este archivo de imagen.',
+  markdownEmptyDocument: 'Este documento está vacío.',
   flowEditRefused: 'Esta edición no se puede hacer aquí, así que se ha deshecho.',
   aiChangedPlaces: 'La IA cambió {count} lugares.',
   aiUndoRefused:

@@ -746,6 +746,25 @@ html[dir='rtl'] .ds-page-indicator-physical {
   display: none;
 }
 
+.ds-edit-bar-scroll:not(:last-child) {
+  margin-inline-end: var(--m-space-1);
+}
+
+.ds-edit-bar-scroll[data-scroll-fade] {
+  --edit-bar-fade-direction: to left;
+  --edit-bar-mask: linear-gradient(
+    var(--edit-bar-fade-direction),
+    transparent,
+    black var(--m-space-6)
+  );
+  -webkit-mask-image: var(--edit-bar-mask);
+  mask-image: var(--edit-bar-mask);
+}
+
+.ds-edit-bar-scroll[data-scroll-fade='left'] {
+  --edit-bar-fade-direction: to right;
+}
+
 .ds-edit-bar-btn {
   display: inline-flex;
   align-items: center;

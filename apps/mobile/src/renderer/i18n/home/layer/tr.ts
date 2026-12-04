@@ -12,6 +12,26 @@ export const tr = {
   homeRunReceiveOpen: 'Aç',
   homeRunReceivePdfOff: 'PDF araçları devre dışı',
   homeRunReceivePdfOn: 'Etkinleştir ve devam et',
+  homeRunNext: 'İleri',
+  homeRunSkip: 'Atla',
+  homeRunAccessTitle: 'GenOffice neleri kullanır?',
+  homeHelpAccessTitle: 'İzinler ve erişim',
+  homeAccessFiles: 'Dosyalar',
+  homeAccessFilesBody:
+    'Uygulama yalnızca seçtiğiniz, uygulamayla paylaştığınız veya bağlı bir klasörden açtığınız dosyaları açar.',
+  homeAccessFolders: 'Klasörler',
+  homeAccessFoldersBody: 'Klasörler sekmesinde yalnızca bağladığınız klasörler görünür.',
+  homeAccessCamera: 'Kamera',
+  homeAccessCameraAndroid:
+    'Android’de Google’ın belge tarayıcısı kamerayı kendi ekranında kullanır. GenOffice kamera izni istemez.',
+  homeAccessCameraIos:
+    'iOS’te Apple’ın belge tarayıcısı kamerayı kullanır. iOS ilk taramada izin isteyebilir.',
+  homeAccessCameraBody: 'Belge tararken kamera kullanılır.',
+  homeAccessInternetBody:
+    'AI kullandığınızda veya çevrimiçi içerik barındıran bir HTML dosyası açtığınızda uygulama internete bağlanır. Güncellemeleri uygulama mağazasından kontrol edebilirsiniz.',
+  homeAccessInternetAndroid:
+    'Android’de Google, tarama ve metin tanıma bileşenlerini indirebilir ve kullanım ile tanılama verilerini alır. Taranan içerik cihazınızda kalır.',
+  homeAccessInternet: 'İnternet',
   homeRunGuideLabel: 'Hoş geldiniz rehberi',
   homeRunWelcomeTitle: 'Hoş geldiniz',
   homeRunWelcomeBody:

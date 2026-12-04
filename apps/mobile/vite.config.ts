@@ -4,10 +4,19 @@ import { resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { rhwpPatches } from '../hwp/scripts/rhwp-patches.mjs'
 import { flowHostPlugin, studioWasmFile } from './config/flowEngine'
+import { inlineStartupSplash } from './config/startupSplash'
 import { trackAlias, trackDefine, trackPlugins, trackWorkerPlugins } from './config/tracks'
 
 const studioSrc = resolve(__dirname, '../hwp/public/studio')
 const studioDest = resolve(__dirname, 'dist/studio')
+
+const startupSplash: Plugin = {
+  name: 'ieum-mobile-startup-splash',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: inlineStartupSplash,
+  },
+}
 
 /**
  * Copies the prebuilt rhwp-studio bundle from apps/hwp/public/studio into
@@ -56,6 +65,7 @@ export default defineConfig({
   root: resolve(__dirname, 'src/renderer'),
   base: './',
   plugins: [
+    startupSplash,
     react(),
     rhwpPatches('sdk-scheme') as Plugin,
     sharedRhwpWasmPlugin(),

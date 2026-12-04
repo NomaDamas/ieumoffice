@@ -102,12 +102,14 @@ export function IconButton({
     <button
       type={type}
       className={classes.join(' ')}
-      aria-label={label}
+      aria-label={pressed === undefined ? label : undefined}
       title={label}
       aria-pressed={pressed === undefined ? undefined : pressed}
       {...rest}
     >
       {icon}
+      {/* a toggle's aria-label does not reach content-desc in Android WebView; its text does */}
+      {pressed !== undefined && <span className="mobile-sr-only">{label}</span>}
     </button>
   )
 }

@@ -31,6 +31,7 @@ export const he = {
   insertImage: 'הוסף תמונה',
   insertImageNeedsCaret: 'קודם יש להקיש בטקסט במקום שבו תופיע התמונה.',
   insertImageFailed: 'לא ניתן לקרוא את קובץ התמונה הזה.',
+  markdownEmptyDocument: 'המסמך הזה ריק.',
   flowEditRefused: 'אי אפשר לבצע את העריכה הזו כאן, ולכן היא בוטלה.',
   aiChangedPlaces: 'הבינה המלאכותית שינתה {count} מקומות.',
   aiUndoRefused: 'המסמך השתנה אחרי העריכות של הבינה המלאכותית, ולכן לא ניתן היה לבטל את כולן.',

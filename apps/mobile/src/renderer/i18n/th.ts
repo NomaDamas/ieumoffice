@@ -31,6 +31,7 @@ export const th = {
   insertImage: 'แทรกรูปภาพ',
   insertImageNeedsCaret: 'แตะตำแหน่งในข้อความที่จะใส่รูปภาพก่อน',
   insertImageFailed: 'อ่านไฟล์รูปภาพนี้ไม่ได้',
+  markdownEmptyDocument: 'เอกสารนี้ว่างเปล่า',
   flowEditRefused: 'แก้ไขแบบนี้ตรงนี้ไม่ได้ จึงยกเลิกให้แล้ว',
   aiChangedPlaces: 'AI แก้ไข {count} ตำแหน่ง',
   aiUndoRefused: 'เอกสารเปลี่ยนไปหลังจาก AI แก้ไข จึงยกเลิกการแก้ไขทั้งหมดไม่ได้',

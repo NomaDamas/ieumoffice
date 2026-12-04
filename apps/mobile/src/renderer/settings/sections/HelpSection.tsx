@@ -1,9 +1,11 @@
 // Owner: track T6 (help: how-to articles, replay first run, feedback, what's new).
 import { useCallback, useState } from 'react'
 import { IconChevronRight } from '../../components/MobileIcons'
+import { Sheet } from '../../components/Sheet'
 import { iconPx, ListRow, SettingsGroup } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { HELP_ARTICLES, type HelpArticle } from '../../home/help/articles'
+import { AccessGuide } from '../../home/help/AccessGuide'
 import { FeedbackDialog } from '../../home/help/FeedbackDialog'
 import { HelpArticleSheet } from '../../home/help/HelpArticleSheet'
 import { openPrivacyPolicy, useAppInfo } from '../../home/help/feedback'
@@ -23,10 +25,12 @@ export function HelpSection({ onClose }: HelpSectionProps) {
   const runtime = useHomeRuntime()
   const info = useAppInfo(runtime?.client ?? null)
   const [article, setArticle] = useState<HelpArticle | null>(null)
+  const [accessOpen, setAccessOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
 
   const closeArticle = useCallback(() => setArticle(null), [])
+  const closeAccess = useCallback(() => setAccessOpen(false), [])
   const closeFeedback = useCallback(() => setFeedbackOpen(false), [])
   const closeWhatsNew = useCallback(() => setWhatsNewOpen(false), [])
 
@@ -68,6 +72,14 @@ export function HelpSection({ onClose }: HelpSectionProps) {
         ))}
         <ListRow
           variant="settings"
+          title={t('homeHelpAccessTitle')}
+          trailing={chevron}
+          onPress={() => setAccessOpen(true)}
+          hasPopup="dialog"
+          testId="home-help-access"
+        />
+        <ListRow
+          variant="settings"
           title={t('homeHelpReplay')}
           onPress={() => void replayFirstRun()}
           testId="home-help-replay"
@@ -98,6 +110,15 @@ export function HelpSection({ onClose }: HelpSectionProps) {
       </SettingsGroup>
 
       <HelpArticleSheet article={article} onClose={closeArticle} />
+      <Sheet
+        open={accessOpen}
+        title={t('homeHelpAccessTitle')}
+        closeLabel={t('homeHelpClose')}
+        onClose={closeAccess}
+        testId="home-help-access-sheet"
+      >
+        <AccessGuide platform={info?.platform} />
+      </Sheet>
       <FeedbackDialog open={feedbackOpen} onClose={closeFeedback} />
       <WhatsNewSheet open={whatsNewOpen} entries={latest ? [latest] : []} onClose={closeWhatsNew} />
     </>

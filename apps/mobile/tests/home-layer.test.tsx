@@ -635,23 +635,90 @@ describe('the first-run guide', () => {
     expect(q(div, 'home-run-first')).toBeNull()
   })
 
-  it('shows a single welcome screen over the home with no folder-picker step, and [Get started] records it', async () => {
+  it('advances from welcome to access and records completion only when the guide is dismissed', async () => {
     const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })
     const overlay = q(div, 'home-run-first')
     expect(overlay).not.toBeNull()
     expect(overlay?.getAttribute('data-step')).toBe('welcome')
     expect(q(div, 'mobile-home-screen')).not.toBeNull()
     expect(overlay?.textContent).toContain('반가워요')
-    // Folder linking moved to the home [Folders] tab: no step 2 or folder picker in first run.
-    expect(q(div, 'home-run-first-next')).toBeNull()
     expect(q(div, 'home-run-first-pick')).toBeNull()
-    expect(q(div, 'home-run-first-later')).toBeNull()
-    expect(q(div, 'home-run-first-skip')).toBeNull()
+    expect(q(div, 'home-run-first-start')).toBeNull()
 
+    await click(q(div, 'home-run-first-next'))
+    expect(overlay?.getAttribute('data-step')).toBe('access')
+    expect(document.activeElement).toBe(overlay?.querySelector('h2'))
+    expect(q(div, 'home-access-guide')?.querySelectorAll('dt')).toHaveLength(4)
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([])
     await click(q(div, 'home-run-first-start'))
     expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
     expect(calls.some((c) => c.command === 'mobile_home_link_folder')).toBe(false)
     expect(q(div, 'home-run-first')).toBeNull()
+  })
+
+  it.each(['success', 'cancelled'] as const)(
+    'keeps the access step after folder selection is %s',
+    async (result) => {
+      const { div, calls } = await renderApp({
+        prefs: { firstRunDone: false },
+        appInfo: { version: '0.1.0', platform: 'android' },
+        linkFolder: result === 'success' ? () => ({ id: 'folder-1', name: 'Class' }) : undefined,
+      })
+      await click(q(div, 'home-run-first-next'))
+      const guide = q(div, 'home-access-guide')
+      expect(guide?.textContent).toContain(translateMobile('ko', 'homeAccessCameraAndroid'))
+      expect(guide?.textContent).toContain(translateMobile('ko', 'homeAccessInternetAndroid'))
+      await click(q(div, 'home-run-first-pick'))
+      expect(calls.filter((call) => call.command === 'mobile_home_link_folder')).toHaveLength(1)
+      expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('access')
+      expect((q(div, 'home-run-first-pick') as HTMLButtonElement).disabled).toBe(false)
+      expect(prefWrites(calls, 'firstRunDone')).toEqual([])
+      expect(div.textContent).not.toContain(translateMobile('ko', 'homeSetFailed'))
+      await click(q(div, 'home-run-first-start'))
+      expect(q(div, 'home-run-first')).toBeNull()
+    },
+  )
+
+  it('skips the guide and saves completion from the welcome step', async () => {
+    const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })
+    await click(q(div, 'home-run-first-skip'))
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
+    expect(q(div, 'home-run-first')).toBeNull()
+  })
+
+  it('dismisses the access step with Back and records completion', async () => {
+    const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })
+    await click(q(div, 'home-run-first-next'))
+    await act(async () => {
+      window.history.back()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    await wait()
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
+    expect(q(div, 'home-run-first')).toBeNull()
+  })
+
+  it('shows access information in Help for users who already completed the guide', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: true },
+      appInfo: { version: '0.1.0', platform: 'ios', osVersion: '18' },
+    })
+    expect(q(div, 'home-run-first')).toBeNull()
+    await click(q(div, 'home-tab-settings'))
+    expect(q(div, 'home-help-access')?.getAttribute('aria-haspopup')).toBe('dialog')
+    await click(q(div, 'home-help-access'))
+
+    const sheet = q(div, 'home-help-access-sheet')
+    expect(sheet?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      translateMobile('ko', 'homeHelpAccessTitle'),
+    )
+    expect(sheet?.querySelectorAll('dt')).toHaveLength(4)
+    expect(sheet?.textContent).toContain(translateMobile('ko', 'homeAccessCameraIos'))
+    expect(sheet?.textContent).not.toContain(translateMobile('ko', 'homeAccessInternetAndroid'))
+    await click(sheet?.querySelector('.mobile-sheet-header button') ?? null)
+    expect(q(div, 'home-help-access-sheet')).toBeNull()
+    expect(q(div, 'home-run-first')).toBeNull()
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([])
   })
 })
 

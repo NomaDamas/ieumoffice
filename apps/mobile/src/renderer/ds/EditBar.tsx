@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode } from 'react'
+import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 
 interface EditBarAction {
   readonly id: string
@@ -33,6 +33,8 @@ export type EditBarButtonItem = Extract<EditBarItem, EditBarAction>
 export function EditBarButton({ item }: { readonly item: EditBarButtonItem }) {
   const { id, label, icon, showLabel = false, text, onPress, disabled, tone, testId } = item
   const shown = showLabel || !icon
+  // Android exposes a name from button contents through its text field.
+  const nameFromContents = item.kind === 'toggle' && !shown
   const classes = ['ds-edit-bar-btn']
   if (shown) classes.push('ds-edit-bar-btn-text')
   if (tone === 'ai') classes.push('ds-edit-bar-btn-ai')
@@ -40,7 +42,7 @@ export function EditBarButton({ item }: { readonly item: EditBarButtonItem }) {
     <button
       type="button"
       className={classes.join(' ')}
-      aria-label={label}
+      aria-label={nameFromContents ? undefined : label}
       title={label}
       aria-pressed={item.kind === 'toggle' ? item.pressed : undefined}
       aria-expanded={item.kind === 'disclosure' ? item.expanded : undefined}
@@ -51,7 +53,11 @@ export function EditBarButton({ item }: { readonly item: EditBarButtonItem }) {
       data-testid={testId}
     >
       {icon}
-      {shown && <span className="ds-edit-bar-label">{text ?? label}</span>}
+      {shown ? (
+        <span className="ds-edit-bar-label">{text ?? label}</span>
+      ) : nameFromContents ? (
+        <span className="mobile-sr-only">{label}</span>
+      ) : null}
     </button>
   )
 }
@@ -141,6 +147,54 @@ export function EditBar({
   edge = 'bottom',
   testId,
 }: EditBarProps) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const hasTrailing = Boolean(trailing?.length)
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current
+    if (!scroll || !hasTrailing) return
+
+    const updateFade = () => {
+      const rtl = getComputedStyle(scroll).direction === 'rtl'
+      const offset = rtl ? -scroll.scrollLeft : scroll.scrollLeft
+      // The widths are rounded to whole pixels, while scrollLeft can be fractional.
+      const remaining = scroll.scrollWidth - scroll.clientWidth - Math.max(0, offset)
+      if (remaining <= 1) {
+        scroll.removeAttribute('data-scroll-fade')
+      } else {
+        const edge = rtl ? 'left' : 'right'
+        if (scroll.dataset.scrollFade !== edge) scroll.dataset.scrollFade = edge
+      }
+    }
+
+    updateFade()
+    scroll.addEventListener('scroll', updateFade)
+    const resize =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(updateFade)
+    resize?.observe(scroll)
+    for (const item of scroll.children) resize?.observe(item)
+
+    const itemChanges = new MutationObserver((records) => {
+      for (const { addedNodes, removedNodes } of records) {
+        for (const node of removedNodes) {
+          if (node instanceof Element) resize?.unobserve(node)
+        }
+        for (const node of addedNodes) {
+          if (node instanceof Element) resize?.observe(node)
+        }
+      }
+      updateFade()
+    })
+    itemChanges.observe(scroll, { childList: true })
+
+    return () => {
+      itemChanges.disconnect()
+      resize?.disconnect()
+      scroll.removeEventListener('scroll', updateFade)
+      scroll.removeAttribute('data-scroll-fade')
+    }
+  }, [hasTrailing])
+
   const classes = ['ds-edit-bar']
   if (aboveKeyboard) classes.push('ds-edit-bar-above-keyboard')
   if (edge === 'top') classes.push('ds-edit-bar-top')
@@ -153,7 +207,7 @@ export function EditBar({
       data-testid={testId}
     >
       {leading}
-      <div className="ds-edit-bar-scroll">
+      <div className="ds-edit-bar-scroll" ref={scrollRef}>
         <Items items={items} />
       </div>
       {trailing && <Items items={trailing} />}

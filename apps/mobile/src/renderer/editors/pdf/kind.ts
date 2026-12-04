@@ -1,8 +1,9 @@
 // The PDF editor kind. This file stays light: PDF.js and the viewer load on the
 // first PDF open (dynamic import), so the app's start size does not grow.
-import { normalizeLang, type Lang } from '@genoffice/i18n'
+import type { Lang } from '@genoffice/i18n'
 import type { MobileClient, MobileDocFormat } from '@genoffice/mobile-bridge/transport'
 import { translateMobile, type MobileStringKey } from '../../i18n/strings'
+import { detectSystemLang, resolveInitialLang } from '../../settings/defaultPrefs'
 import type { EditorKind, EditorOpened } from '../editorKind'
 import {
   PdfOpenError,
@@ -40,11 +41,13 @@ export function base64ToBytes(b64: string): Uint8Array {
   return out
 }
 
+// An empty saved language means "follow the phone" (settings/defaultPrefs.ts), as in App;
+// normalizeLang alone turns it into English, so the password sheet came up in English.
 async function appLang(client: MobileClient): Promise<Lang> {
   try {
-    return normalizeLang((await client.getAppPrefs()).lang)
+    return resolveInitialLang((await client.getAppPrefs()).lang)
   } catch {
-    return 'en'
+    return detectSystemLang()
   }
 }
 

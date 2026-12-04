@@ -242,6 +242,27 @@ describe('opening an encrypted PDF', () => {
     // two key derivations and a decrypt on a slow disk under a full run can exceed 5 s
   }, 60_000)
 
+  it('asks in the phone language when no app language was saved', async () => {
+    // the sheet's language is fixed before the bytes are read, so any bytes do
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46])
+    const langs: string[] = []
+    const kind = createPdfEditorKind({
+      askPassword: (lang) => {
+        langs.push(lang)
+        return async () => null
+      },
+    })
+    const client = fakeClient(bytes)
+    client.getAppPrefs = async () => ({ ...(await fakeClient(null).getAppPrefs()), lang: '' })
+    const spy = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['ko-KR'])
+    try {
+      await kind.open({ session: session(), client, isUntitled: false }).catch(() => {})
+    } finally {
+      spy.mockRestore()
+    }
+    expect(langs).toEqual(['ko'])
+  }, 60_000)
+
   it('opens view-only with the user password when /P forbids modifying', async () => {
     const bytes = await encryptedPdf(false)
     const { askPassword } = scriptedPrompt(['user1'])
