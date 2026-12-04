@@ -254,13 +254,16 @@ async function templatesGuide(id: string | undefined, json: boolean): Promise<Co
     fonts,
   })
   const fontList = (t: (typeof all)[number]) =>
-    [t.fonts.title, t.fonts.latinTitle, t.fonts.body].filter((f): f is string => !!f)
+    [t.fonts.title, t.fonts.latinTitle, t.fonts.body, ...(t.fonts.extra ?? [])].filter(
+      (f): f is string => !!f,
+    )
   if (id === undefined) {
     const lines = all.map((t) => {
       const fonts = [
         `title ${t.fonts.title}`,
         ...(t.fonts.latinTitle ? [`Latin title ${t.fonts.latinTitle}`] : []),
         `body ${t.fonts.body}`,
+        ...(t.fonts.extra?.length ? [`also ${t.fonts.extra.join(', ')}`] : []),
       ]
       return `${t.id} — ${t.name} (${t.scheme}): ${t.description} Fonts: ${fonts.join(', ')}.`
     })

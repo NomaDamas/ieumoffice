@@ -5,9 +5,7 @@ import { blockFrame } from './block-frame'
 import { blueProfessional } from './blue-professional'
 import type { SlideTemplate } from './contract'
 import { coral } from './coral'
-import { DESIGN_DIVERSITY_PART_1 } from './design-diversity/part-1'
-import { DESIGN_DIVERSITY_PART_2 } from './design-diversity/part-2'
-import { DESIGN_DIVERSITY_PART_3 } from './design-diversity/part-3'
+import { DESIGN_DIVERSITY_STYLES } from './design-diversity/styles'
 import { editorialTriTone } from './editorial-tri-tone'
 import { emeraldEditorial } from './emerald-editorial'
 import { grove } from './grove'
@@ -39,7 +37,5 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
     ...template,
     ...LEGACY_SLIDE_GALLERY[template.id],
   })),
-  ...DESIGN_DIVERSITY_PART_1,
-  ...DESIGN_DIVERSITY_PART_2,
-  ...DESIGN_DIVERSITY_PART_3,
+  ...DESIGN_DIVERSITY_STYLES,
 ]

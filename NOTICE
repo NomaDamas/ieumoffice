@@ -106,12 +106,17 @@ The Korean font pairings of the templates referred to k-slide
 
 Design Diversity slide styles
 
-Sixty additional built-in slide styles use newly authored style guides and
-editable PageSpec examples based on the Design Diversity design specifications
-and tokens from https://github.com/epoko77-ai/design-diversity at commit
-a9c6336c5a79b404863e7511a9a40e460b793264. The upstream MIT grant covers the
-design specifications, tokens, and documentation. Referenced original visual
-assets, trademarks, and proprietary design systems retain their own terms.
+Fifty additional built-in slide styles come from the Design Diversity packs at
+https://github.com/epoko77-ai/design-diversity, commit
+4435fb31c22be72eaa52463ede159aef1c18125e. Their gallery samples are three
+slides of each pack's template.pptx converted into editable PageSpec pages
+(tools/import-design-diversity.mts), with English text added for the English
+samples; their style sheets are newly written from each pack's design
+specification (prompt.md) and tokens. The packs' slides name only fictional
+companies and products. The repository is distributed under the MIT License
+below; referenced original visual assets, trademarks, and proprietary design
+systems retain their own terms. The ten packs modeled on named companies' or
+ministries' own reports are not included.
 
   MIT License
 
@@ -143,10 +148,13 @@ original distributor's, unmodified, except the two Noto Serif KR faces, whose
 CFF outlines are converted to TrueType (names and metrics unchanged); all are
 licensed under the SIL Open Font License, Version 1.1. Each family's license text sits beside its files, and
 packages/ui/template-fonts/README.md records the license evidence and the
-exact source of every file. All files were downloaded on 2026-10-14.
+exact source of every file. The first files were downloaded on 2026-10-14;
+the Pretendard weight families, Archivo, IBM Plex Mono, Geist Mono, Source
+Serif 4 and Poppins on 2026-12-04.
 
 - Pretendard 1.309 (release v1.3.9), SIL OFL 1.1 with Reserved Font Name
-  "Pretendard", https://github.com/orioncactus/pretendard
+  "Pretendard", https://github.com/orioncactus/pretendard (Regular and Bold,
+  and the SemiBold, Medium and Light weights, each its own family)
 - Noto Serif KR 2.003, SIL OFL 1.1 (Reserved Font Name "Source"), outlines
   converted to TrueType, https://github.com/notofonts/noto-cjk
 - Black Han Sans 1.001, SIL OFL 1.1,
@@ -165,6 +173,15 @@ exact source of every file. All files were downloaded on 2026-10-14.
   "Playfair Display", https://github.com/google/fonts/tree/main/ofl/playfairdisplay
 - Archivo Black 1.006, SIL OFL 1.1,
   https://github.com/google/fonts/tree/main/ofl/archivoblack
+- Archivo 2.001, SIL OFL 1.1, https://github.com/Omnibus-Type/Archivo
+- IBM Plex Mono 2.3, SIL OFL 1.1 with Reserved Font Name "Plex",
+  https://github.com/google/fonts/tree/main/ofl/ibmplexmono
+- Geist Mono 1.701, SIL OFL 1.1,
+  https://github.com/google/fonts/tree/main/ofl/geistmono
+- Source Serif 4 4.004, SIL OFL 1.1,
+  https://github.com/google/fonts/tree/main/ofl/sourceserif4
+- Poppins 4.004, SIL OFL 1.1,
+  https://github.com/google/fonts/tree/main/ofl/poppins
 
 UI fonts
 
