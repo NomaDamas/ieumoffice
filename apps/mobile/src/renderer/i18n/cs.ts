@@ -121,6 +121,9 @@ export const cs = {
   hwpLostNotice:
     'Editor se restartoval, tento dokument zde už nelze upravovat ani uložit. Otevřete jej znovu. Pokud existuje kopie pro obnovení neuložených změn, obnovíte ji na domovské obrazovce.',
   hwpLostReopen: 'Otevřít znovu',
+  hwpFlowAiBusy: 'AI upravuje dokument. Až skončí, můžete pokračovat v psaní.',
+  hwpFlowRecoveryFailed: 'Kopii pro obnovení se nepodařilo uložit. Úpravy z režimu čtení jsou v paměti. Před zavřením to zkuste znovu nebo kopii sdílejte.',
+  homeInterruptedSafWrite: 'Ukládání v Androidu se přerušilo. Kopie původního souboru zůstala k dispozici pro obnovení.',
   imageTooLargeError: 'Obrázek překračuje limit 5 MiB.',
   imageUnsupportedTypeError: 'Podporovány jsou pouze obrázky PNG, JPG, GIF a WebP.',
   aiTitle: 'AI asistent',

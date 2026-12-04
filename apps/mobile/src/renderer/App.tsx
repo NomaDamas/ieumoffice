@@ -11,6 +11,7 @@ import {
   createTauriMobileTransport,
   discardMobileSession,
   isMobileCommandError,
+  invokeMobileCommand,
   type HwpBackupEntry,
   type MobileAppPrefs,
   type MobileAppPrefsPatch,
@@ -147,6 +148,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   }))
   const [recentDocs, setRecentDocs] = useState<RecentDocEntry[]>([])
   const [recoveryEntries, setRecoveryEntries] = useState<RecoveryEntry[]>([])
+  const [interruptedSafWrite, setInterruptedSafWrite] = useState(false)
   const [backups, setBackups] = useState<HwpBackupEntry[]>([])
   const [permissionDeniedRecentId, setPermissionDeniedRecentId] = useState<string | null>(null)
 
@@ -382,10 +384,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     sessionControllerRef.current = createMobileSessionController({
       confirmUnsavedSwitch: async (current) => {
         const doc = openedDocRef.current?.doc
-        // nothing of a lost one can be saved, and its recovery copy stays (below)
-        const choice = doc?.lost?.() ? 'discard' : await requestUnsavedChoice(current)
+        if (!doc?.lost?.()) {
+          const choice = await requestUnsavedChoice(current)
+          await settleWrites()
+          return choice
+        }
         await settleWrites()
-        return choice
+        return doc.hasVolatileRecovery?.() ? requestUnsavedChoice(current) : 'discard'
       },
       saveCurrentDocument: (current) => saveDocumentRef.current(current, false),
       discardRecovery: async (docKey) => {
@@ -574,6 +579,13 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       // The home's lists and the AI state load beside: a received document does not wait for them.
       void refreshHomeData()
       void refreshAiState()
+      if (client.transport) {
+        void invokeMobileCommand<boolean>(client.transport, 'mobile_home_interrupted_saf_write')
+          .then((interrupted) => {
+            if (mounted) setInterruptedSafWrite(interrupted === true)
+          })
+          .catch(() => {})
+      }
       const [loadedPrefs] = await Promise.all([
         client.getAppPrefs().catch(() => DEFAULT_PREFS),
         // the open gate: only the registered editors' formats open
@@ -806,6 +818,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     const lost = openedDocRef.current
     if (!lost?.doc.lost?.()) return
     await settleWrites()
+    if (lost.doc.hasVolatileRecovery?.()) return
     const doc = sessionControllerRef.current!.getActive()
     if (!doc || openedDocRef.current !== lost) return
     const { docKey } = doc.session
@@ -1092,6 +1105,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           <HomeScreen
             recentDocs={recentDocs}
             recoveryEntries={recoveryEntries}
+            interruptedSafWrite={interruptedSafWrite}
             permissionDeniedRecentId={permissionDeniedRecentId}
             defaultHwpFormat={prefs.hwpDefaultFormat}
             onCreateNew={(fmt) => void handleCreateNew(fmt)}
@@ -1192,6 +1206,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         )}
 
         <UnsavedModal
+          canSave={!openedDoc?.doc.lost?.()}
           open={unsavedPromptDoc !== null}
           docTitle={unsavedPromptDoc ?? ''}
           onChoice={resolveUnsavedChoice}

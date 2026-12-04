@@ -27,6 +27,7 @@ use stores::StoredFavorite;
 use tauri_plugin_ieum_mobile::fs::{
     FolderGrantState, INCOMING_RELATIVE_DIR, NativeDirs, NativeFsError, NativeFsErrorKind,
     NativeHomeError, NativeHomeErrorKind, is_openable_external_url, is_valid_document_name,
+    SAF_RECOVERY_DIR, WRITE_WORK_RELATIVE_DIR, has_interrupted_saf_write,
 };
 use uuid::Uuid;
 
@@ -1454,14 +1455,11 @@ impl HomeService {
 
     // --- Storage ---
 
-    fn temp_roots(&self) -> Vec<PathBuf> {
-        let Some(dirs) = self.dirs() else {
-            return Vec::new();
-        };
+    fn temp_roots(dirs: &NativeDirs) -> Vec<PathBuf> {
         let tmp = dirs.cache_dir.join("ieum-tmp");
         let mut roots = vec![tmp.clone()];
         if !dirs.share_temp_dir.starts_with(&tmp) {
-            roots.push(dirs.share_temp_dir);
+            roots.push(dirs.share_temp_dir.clone());
         }
         roots
     }
@@ -1471,8 +1469,19 @@ impl HomeService {
     pub fn storage_usage(&self) -> MobileResult<StorageUsage> {
         Ok(StorageUsage {
             recovery_bytes: disk::tree_size(self.files.recovery_store().dir()),
-            temp_bytes: self.temp_roots().iter().map(|p| disk::tree_size(p)).sum(),
+            temp_bytes: self.dirs().map_or(0, |dirs| {
+                Self::temp_roots(&dirs).iter().map(|p| disk::tree_size(p)).sum()
+            }),
             backup_bytes: disk::tree_size(self.files.backup_store().dir()),
+        })
+    }
+
+    pub fn interrupted_saf_write(&self) -> bool {
+        self.dirs().is_some_and(|dirs| {
+            has_interrupted_saf_write(
+                &dirs.cache_dir.join(WRITE_WORK_RELATIVE_DIR),
+                self.started_at,
+            )
         })
     }
 
@@ -1484,11 +1493,13 @@ impl HomeService {
         keep_doc_key: Option<&str>,
     ) -> MobileResult<ClearStorageResult> {
         let freed_bytes = match kind {
-            ClearStorageKind::Temp => self
-                .temp_roots()
-                .iter()
-                .map(|p| disk::clear_tree_older_than(p, self.started_at))
-                .sum(),
+            ClearStorageKind::Temp => self.dirs().map_or(0, |dirs| {
+                let keep = dirs.cache_dir.join(WRITE_WORK_RELATIVE_DIR).join(SAF_RECOVERY_DIR);
+                Self::temp_roots(&dirs)
+                    .iter()
+                    .map(|p| disk::clear_tree_older_than_except(p, self.started_at, Some(&keep)))
+                    .sum()
+            }),
             ClearStorageKind::Recovery => self
                 .files
                 .recovery_store()

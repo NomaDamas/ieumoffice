@@ -200,6 +200,11 @@ pub async fn mobile_home_storage_usage(state: Home<'_>) -> MobileResult<StorageU
 }
 
 #[tauri::command]
+pub async fn mobile_home_interrupted_saf_write(state: Home<'_>) -> MobileResult<bool> {
+    blocking(state, |s| Ok(s.interrupted_saf_write())).await
+}
+
+#[tauri::command]
 pub async fn mobile_home_clear_storage(
     state: Home<'_>,
     kind: ClearStorageKind,
