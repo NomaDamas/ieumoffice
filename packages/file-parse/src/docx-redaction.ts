@@ -1,7 +1,7 @@
 import { placeholderSource } from '@genoffice/agent-core/redact-core'
-import { REDACT_EL, REDACT_NS, REDACT_PREFIX } from '@genoffice/agent-core/redact-range'
+import { REDACT_EL, REDACT_NS } from '@genoffice/agent-core/redact-range'
 import { RedactionMarkError } from './redaction-error'
-import { countOf, escapeText, scanElements, type XmlElement } from './xml-elements'
+import { escapeText, scanElements, type XmlElement } from './xml-elements'
 
 /**
  * Withheld runs of a Word document, read as another file's material.
@@ -28,15 +28,14 @@ import { countOf, escapeText, scanElements, type XmlElement } from './xml-elemen
 
 const ESCAPED_NS = REDACT_NS.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 
-/** a prefix the namespace is bound to */
-const PREFIX_BINDING = new RegExp(`xmlns:([\\w.-]+)\\s*=\\s*["']${ESCAPED_NS}["']`, 'g')
+const MARK_START = /<(?:[^\s<>/:]+:)?redact\b/g
 
 /** the namespace bound as the default one, which would make a bare `redact` a mark */
 const DEFAULT_BINDING = new RegExp(`xmlns\\s*=\\s*["']${ESCAPED_NS}["']`)
 
 /** Whether a part carries any trace of the mark. */
 export function docxPartHasMarks(xml: string): boolean {
-  return xml.includes(`<${REDACT_EL}`) || xml.includes(REDACT_NS)
+  return xml.search(MARK_START) !== -1 || xml.includes(REDACT_NS)
 }
 
 /** the run a mark withholds, the paragraph mark it sits on (null), or undefined when neither */
@@ -67,18 +66,18 @@ function precedesContent(run: XmlElement, props: XmlElement): boolean {
  */
 export function redactDocxPartXml(xml: string): string {
   if (!docxPartHasMarks(xml)) return xml
-  for (const binding of xml.matchAll(PREFIX_BINDING)) {
-    if (binding[1] !== REDACT_PREFIX && xml.includes(`<${binding[1]}:redact`)) {
-      throw new RedactionMarkError('a mark is written under a prefix the editor does not use')
-    }
-  }
   if (DEFAULT_BINDING.test(xml)) {
     throw new RedactionMarkError('a mark is written in a form that cannot be read')
   }
   const runs = new Map<XmlElement, string>()
   let understood = 0
   for (const el of scanElements(xml)) {
-    if (el.name !== REDACT_EL) continue
+    if (el.name !== REDACT_EL) {
+      if (el.name === 'redact' || el.name.endsWith(':redact')) {
+        throw new RedactionMarkError('a mark is written under a prefix the editor does not use')
+      }
+      continue
+    }
     const owner = ownerOf(el)
     if (owner === undefined) throw new RedactionMarkError('a mark sits where no run carries one')
     const runProps = owner?.children.find((c) => c.name === 'w:rPr')
@@ -91,7 +90,7 @@ export function redactDocxPartXml(xml: string): string {
   }
   // a trace left over is a mark the scan did not see as an element (inside a
   // comment, or split in a way no writer produces)
-  if (countOf(xml, `<${REDACT_EL}`) !== understood) {
+  if ((xml.match(MARK_START)?.length ?? 0) !== understood) {
     throw new RedactionMarkError('a mark is written in a form that cannot be read')
   }
   const out: string[] = []

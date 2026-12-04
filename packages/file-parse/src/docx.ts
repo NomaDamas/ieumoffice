@@ -49,7 +49,8 @@ export async function docxToText(bytes: Uint8Array, opts: DocxTextOptions = {}):
       if (path) parts.set(kind, path)
     }
   }
-  const styleFacts = paragraphStyleFacts(await zip.file(parts.get('styles')!)?.async('string'))
+  const stylesXml = await zip.file(parts.get('styles')!)?.async('string')
+  const styleFacts = paragraphStyleFacts(stylesXml && redactDocxPartXml(stylesXml))
   const out = new TextSink(opts.maxChars ?? Infinity)
   scanBody(redactDocxPartXml(documentXml), styleFacts, out)
   if (!out.lines.some((line) => line.trim()) && out.pictures > 0) {
