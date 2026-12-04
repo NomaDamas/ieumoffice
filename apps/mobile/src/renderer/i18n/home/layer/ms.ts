@@ -12,6 +12,26 @@ export const ms = {
   homeRunReceiveOpen: 'Buka',
   homeRunReceivePdfOff: 'Alat PDF dimatikan',
   homeRunReceivePdfOn: 'Hidupkan dan teruskan',
+  homeRunNext: 'Seterusnya',
+  homeRunSkip: 'Langkau',
+  homeRunAccessTitle: 'Perkara yang digunakan oleh GenOffice',
+  homeHelpAccessTitle: 'Kebenaran dan akses',
+  homeAccessFiles: 'Fail',
+  homeAccessFilesBody:
+    'Apl hanya membuka fail yang anda pilih, kongsi dengan apl atau buka daripada folder terpaut.',
+  homeAccessFolders: 'Folder',
+  homeAccessFoldersBody: 'Tab Folder hanya memaparkan folder yang anda pautkan.',
+  homeAccessCamera: 'Kamera',
+  homeAccessCameraAndroid:
+    'Pada Android, pengimbas dokumen Google menggunakan kamera pada skrinnya sendiri. GenOffice tidak meminta kebenaran kamera.',
+  homeAccessCameraIos:
+    'Pada iOS, pengimbas dokumen Apple menggunakan kamera. iOS mungkin meminta kebenaran pada imbasan pertama.',
+  homeAccessCameraBody: 'Kamera digunakan apabila anda mengimbas dokumen.',
+  homeAccessInternetBody:
+    'Apl menyambung ke internet apabila anda menggunakan AI atau membuka HTML dengan kandungan dalam talian. Semak kemas kini di gedung apl anda.',
+  homeAccessInternetAndroid:
+    'Pada Android, Google mungkin memuat turun komponen imbasan dan pengecaman teks serta menerima data penggunaan dan diagnostik. Kandungan imbasan kekal pada peranti anda.',
+  homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Panduan permulaan',
   homeRunWelcomeTitle: 'Selamat datang',
   homeRunWelcomeBody:

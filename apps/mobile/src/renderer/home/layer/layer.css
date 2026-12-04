@@ -108,14 +108,16 @@
   inset: 0;
   z-index: var(--m-z-modal);
   display: flex;
-  align-items: center;
-  justify-content: center;
+  overflow: auto;
+  scrollbar-width: thin;
   padding: calc(var(--m-space-4) + var(--m-safe-top)) calc(var(--m-space-4) + var(--m-safe-right))
     calc(var(--m-space-4) + var(--m-safe-bottom)) calc(var(--m-space-4) + var(--m-safe-left));
   background: var(--bg-content);
 }
 
 .home-run-first-card {
+  margin: auto;
+  flex: none;
   width: 100%;
   max-width: var(--m-panel-w);
   display: flex;

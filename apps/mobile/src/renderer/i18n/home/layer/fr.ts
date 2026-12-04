@@ -12,6 +12,26 @@ export const fr = {
   homeRunReceiveOpen: 'Ouvrir',
   homeRunReceivePdfOff: 'Les outils PDF sont désactivés',
   homeRunReceivePdfOn: 'Activer et continuer',
+  homeRunNext: 'Suivant',
+  homeRunSkip: 'Passer',
+  homeRunAccessTitle: 'Ce que GenOffice utilise',
+  homeHelpAccessTitle: 'Autorisations et accès',
+  homeAccessFiles: 'Fichiers',
+  homeAccessFilesBody:
+    'L’application ouvre uniquement les fichiers que vous choisissez, que vous partagez avec elle ou qui se trouvent dans un dossier lié.',
+  homeAccessFolders: 'Dossiers',
+  homeAccessFoldersBody: 'L’onglet Dossiers affiche uniquement les dossiers que vous liez.',
+  homeAccessCamera: 'Caméra',
+  homeAccessCameraAndroid:
+    'Sur Android, le scanner de documents de Google utilise la caméra sur son propre écran. GenOffice ne demande pas l’accès à la caméra.',
+  homeAccessCameraIos:
+    'Sur iOS, le scanner de documents d’Apple utilise la caméra. iOS peut demander votre autorisation à la première numérisation.',
+  homeAccessCameraBody: 'La caméra est utilisée pour numériser un document.',
+  homeAccessInternetBody:
+    'L’application se connecte lorsque vous utilisez l’IA ou ouvrez un fichier HTML avec du contenu en ligne. Vérifiez les mises à jour dans votre boutique d’applications.',
+  homeAccessInternetAndroid:
+    'Sur Android, Google peut télécharger des composants de numérisation et de reconnaissance du texte et reçoit des données d’utilisation et de diagnostic. Le contenu numérisé reste sur votre appareil.',
+  homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Guide de bienvenue',
   homeRunWelcomeTitle: 'Bienvenue',
   homeRunWelcomeBody:

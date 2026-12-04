@@ -12,6 +12,26 @@ export const es = {
   homeRunReceiveOpen: 'Abrir',
   homeRunReceivePdfOff: 'Las herramientas PDF están desactivadas',
   homeRunReceivePdfOn: 'Activar y continuar',
+  homeRunNext: 'Continuar',
+  homeRunSkip: 'Omitir',
+  homeRunAccessTitle: 'Qué usa GenOffice',
+  homeHelpAccessTitle: 'Permisos y acceso',
+  homeAccessFiles: 'Archivos',
+  homeAccessFilesBody:
+    'La aplicación solo abre los archivos que eliges, compartes con ella o abres desde una carpeta vinculada.',
+  homeAccessFolders: 'Carpetas',
+  homeAccessFoldersBody: 'La pestaña Carpetas solo muestra las carpetas que vinculas.',
+  homeAccessCamera: 'Cámara',
+  homeAccessCameraAndroid:
+    'En Android, el escáner de documentos de Google usa la cámara en su propia pantalla. GenOffice no pide permiso para usarla.',
+  homeAccessCameraIos:
+    'En iOS, el escáner de documentos de Apple usa la cámara. iOS puede pedir permiso la primera vez que escaneas.',
+  homeAccessCameraBody: 'La cámara se usa al escanear un documento.',
+  homeAccessInternetBody:
+    'La aplicación se conecta al usar la IA o abrir un archivo HTML con contenido en línea. Consulta las actualizaciones en tu tienda de aplicaciones.',
+  homeAccessInternetAndroid:
+    'En Android, Google puede descargar componentes de escaneo y reconocimiento de texto, y recibe datos de uso y diagnóstico. El contenido escaneado se queda en tu dispositivo.',
+  homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Guía de bienvenida',
   homeRunWelcomeTitle: 'Te damos la bienvenida',
   homeRunWelcomeBody:

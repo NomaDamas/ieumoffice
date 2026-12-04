@@ -13,6 +13,26 @@ export const nl = {
   homeRunReceiveOpen: 'Openen',
   homeRunReceivePdfOff: 'De pdf-tools staan uit',
   homeRunReceivePdfOn: 'Aanzetten en doorgaan',
+  homeRunNext: 'Volgende',
+  homeRunSkip: 'Overslaan',
+  homeRunAccessTitle: 'Wat GenOffice gebruikt',
+  homeHelpAccessTitle: 'Machtigingen en toegang',
+  homeAccessFiles: 'Bestanden',
+  homeAccessFilesBody:
+    'De app opent alleen bestanden die je kiest, met de app deelt of vanuit een gekoppelde map opent.',
+  homeAccessFolders: 'Mappen',
+  homeAccessFoldersBody: 'Het tabblad Mappen toont alleen de mappen die je koppelt.',
+  homeAccessCamera: 'Camera',
+  homeAccessCameraAndroid:
+    'Op Android gebruikt de documentscanner van Google de camera in zijn eigen scherm. GenOffice vraagt geen cameratoegang.',
+  homeAccessCameraIos:
+    'Op iOS gebruikt de documentscanner van Apple de camera. iOS kan bij de eerste scan om toestemming vragen.',
+  homeAccessCameraBody: 'De camera wordt gebruikt om documenten te scannen.',
+  homeAccessInternetBody:
+    'De app maakt verbinding als je AI gebruikt of HTML met online inhoud opent. Kijk voor updates in je appwinkel.',
+  homeAccessInternetAndroid:
+    'Op Android kan Google onderdelen voor scannen en tekstherkenning downloaden en ontvangt Google gebruiks- en diagnosegegevens. Gescande inhoud blijft op je apparaat.',
+  homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Welkomstgids',
   homeRunWelcomeTitle: 'Welkom',
   homeRunWelcomeBody:
