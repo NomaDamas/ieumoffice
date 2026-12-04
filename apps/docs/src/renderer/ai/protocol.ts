@@ -1267,8 +1267,8 @@ function rejectProtectedReadNotice(text: string): void {
  * Tolerates markdown code fences and plain-text responses. `keep: 'tokens'`
  * reads keep tokens as pseudo nodes for restoreBlocks (rewrites only).
  */
-export function parseHtmlFragment(raw: string, numIds: NumIds, keep?: 'tokens'): PmNode[] {
-  const tokens = keep === 'tokens'
+export function parseHtmlFragment(raw: string, numIds: NumIds, mode?: 'tokens' | 'insert'): PmNode[] {
+  const tokens = mode === 'tokens'
   let text = raw.trim()
   const fence = /```(?:html)?\s*([\s\S]*?)```/.exec(text)
   if (fence) text = fence[1].trim()
@@ -1288,6 +1288,12 @@ export function parseHtmlFragment(raw: string, numIds: NumIds, keep?: 'tokens'):
 
   const parsed = new DOMParser().parseFromString(text, 'text/html')
   rejectProtectedReadNotice(parsed.body.textContent ?? '')
+  if (mode === 'insert' && (
+    parsed.body.querySelector('keep[id], span[id]') ||
+    Array.from(parsed.body.querySelectorAll('a[id]')).some(tokenIdOf)
+  )) {
+    throw new Error('insert_content takes new content only. Remove existing-object tokens, or use replace_blocks in the original range to keep them.')
+  }
   const out: PmNode[] = []
   const pushFormula = (el: Element) => {
     const latex = (el.textContent ?? '').trim()
