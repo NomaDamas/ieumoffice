@@ -25,9 +25,9 @@ Settle the kind first. Then take the facts below from the request and the attach
 
 | Kind | Facts it needs | Parts, in order |
 | --- | --- | --- |
-| 기안문·공문 (draft, official letter) | who receives it (내부결재 or the receiving school or office), the matter, the document it answers or follows (number and date), what is asked or reported, the deadline, attachments | 수신 → (경유) → 제목 → `1. 관련: …` → `2.` the matter → items → 붙임 → `끝.` |
+| 기안문·공문 (draft, official letter) | who receives it (내부결재 or the receiving school or office), the matter, the document it answers or follows (number and date), what is asked or reported, the deadline, attachments | 두문 (the school's name) → 수신 → (경유) → 제목 → `1. 관련: …` → `2.` the matter → items → 붙임 → `끝.` → 결문 (the sender and the sign-off block, section 7) |
 | 계획서 (plan) | name of the event, purpose, date and time, place, who takes part and how many, who runs it, the main activities, whether there is a budget (then items, quantities, unit prices, budget line and how it is spent) | 제목 → 목적 → 방침 → 세부 계획 (일시·장소·대상·내용, a timetable as a table) → 예산 (a table) → 기대 효과 → 행정 사항 → 붙임 |
-| 가정통신문 (letter to parents) | what is announced, which grades, date and place, cost and how it is paid, whether a reply is needed and by when, whom to ask | 제목 → a short greeting → the matter in one sentence → details (일시·장소·대상·준비물·비용) → what parents do and by when → 문의 → date → `○○학교장` → reply slip under a cut line, when a reply is needed |
+| 가정통신문 (letter to parents) | what is announced, which grades, date and place, cost and how it is paid, whether a reply is needed and by when, whom to ask | the head (section 7) → 제목 → a short greeting → the matter in one sentence → details (일시·장소·대상·준비물·비용) → what parents do and by when → 문의 → date → `○○학교장` → reply slip under a cut line, when a reply is needed |
 | 결과 보고서 (result report) | the plan it reports on, what was done, figures (people, sessions, satisfaction), money spent against the plan, what went wrong | 제목 → 개요 (일시·장소·대상·인원) → 추진 내용 → 성과 (figures in a table) → 문제점 및 개선 방안 → 예산 집행 (계획 대비) → 붙임 |
 | 회의록 (minutes) | name of the meeting, date and time, place, who attended (and how many of how many), the items, what was decided, who does what by when | 회의명 → 일시·장소·참석자 (a table) → 안건 → 논의 내용 → 결정 사항 → 향후 일정 (담당·기한) → signatures of the writer and a checker |
 | 출장 복명서 (business-trip report) | who travelled, dates, where, the purpose, what was done or heard, what follows for the school | 제목 → 출장자·기간·출장지·목적 (a table) → 주요 내용 → 결과 및 건의 사항 → 붙임 (materials received) |
@@ -75,13 +75,25 @@ When the document already holds a form (its own title, tables with labels, a 결
 1. All the text with `insert_paragraphs`, in as few calls as possible, one line per paragraph, with the level marks typed at the start of the lines.
 2. The tables (`insert_table`), each with a caption line above it when it holds data (`<표 1> 세부 추진 일정`), after the text.
 3. The look in one `style_paragraphs` call, as the editor's instructions on the look of a document describe for this kind: an official letter has no title box and no colour; a plan or a report may have a title box (`insert_title_box`); a letter to parents has a centred title and the date and sender centred at the end. A reply slip goes under a cut line.
-4. `read_page_layout`, and `set_page_number` when the document runs over one page.
+4. The head and the foot the kind has (below), with `insert_table`.
+5. `read_page_layout`, and `set_page_number` when the document runs over one page.
+
+### The head and the foot of a draft and of a letter to parents
+
+A draft or an official letter written in a Hangul file has the three parts of the form in the ministry's manual (행정업무운영 편람): the head (두문), the body and the foot (결문). A school that drafts in its electronic approval system (K-에듀파인) gets the head and the foot from that system and needs the body only: when the user says so, write the body alone.
+
+- **두문.** The name of the school or office on the first line, centred, bold, about 16 pt (`○○중학교`). Under it the lines `수신  내부결재` (or the receiver, and `(경유)` when there is one) and `제목  …`, and a thin rule under the 제목 line (a bottom border of that paragraph with `format_paragraph`).
+- **결문**, after `끝.`:
+  - the sender (발신명의) centred, bold, about 16 pt: `○○중학교장` for a letter that goes out; a draft for internal approval (내부결재) has none;
+  - a sign-off table (`insert_table`, look "grid", size 9) of two rows: the positions on the first (`기안자`, `검토자`, `결재권자`, with `협조자` when another department joins) and empty cells for the signatures on the second, row_height_mm 12 (`format_cells`). Write the positions the user gave (`교사`, `교무부장`, `교감`, `교장`); a position you do not know is `○○`. When the head of a department signs for the head of the school, the user says so and the cell reads `전결`;
+  - under it the lines `시행  ○○중학교-○○○○ (2026. ○○. ○○.)    접수  (    )`, then `우 ○○○○○  주소 ○○`, `/  홈페이지 ○○`, then `전화 ○○  전송 ○○  /  ○○@○○  /  공개`, in 9 pt. Each value the user did not give is `○○`; the 공개 구분 is `공개` unless the user says `부분공개` or `비공개`.
+- **The head of a letter to parents.** First a table across the page (`insert_table`, look "grid") of one row: the school's name and `가정통신문` large and bold on the left (about 22 pt), and on the right in small type (9 pt) the lines `제 ○○ 호`, `발행일 2026. ○○. ○○.`, `담당 ○○부`, `☎ ○○`. A school motto or education goal goes in only when the user gives it. The letter ends with the date centred (`2026. ○. ○.`) and `○○학교장` centred and bold under it; the seal (직인) is printed by the school, so leave it out.
 
 ## 8. Check before you answer (required)
 
 Read the document once with `read_document` (and `read_table` for each table) and go through this list. Fix what fails, then answer.
 
-- Every part the kind needs is there, in order; nothing is padded.
+- Every part the kind needs is there, in order; nothing is padded. A draft or a letter has its 두문 and 결문 (unless the user drafts in K-에듀파인 and wants the body only), and a letter to parents its head table, date and sender.
 - Every date, time, place, name and sum is in the user's material or is `○○`.
 - Each day of the week is the right one for its date; each date exists.
 - Times are on the 24-hour clock with a colon; spans use `~` with no spaces.
