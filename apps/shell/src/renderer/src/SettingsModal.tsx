@@ -964,13 +964,16 @@ function AiModelPane({
                   {t(provider === 'gemini' ? 'freeGeminiBilling' : 'setAiKeyHint')}
                 </div>
                 {provider === 'gemini' && (
-                  <button
-                    type="button"
-                    className="ai-sub-link"
-                    onClick={() => void window.aiOffice.openFreeAiKeyPage('gemini')}
-                  >
-                    {t('freeGetKey')}
-                  </button>
+                  <>
+                    <div className="set-field-desc">{t('freeGeminiDesc')}</div>
+                    <button
+                      type="button"
+                      className="ai-sub-link"
+                      onClick={() => void window.aiOffice.openFreeAiKeyPage('gemini')}
+                    >
+                      {t('freeGetKey')}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
