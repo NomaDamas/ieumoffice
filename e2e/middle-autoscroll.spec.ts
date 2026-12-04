@@ -138,8 +138,23 @@ test('Word: a middle click autoscrolls the pages', async () => {
     await editor.click()
     for (let i = 0; i < 80; i++) await docs.keyboard.press('Enter')
     await docs.keyboard.press('Control+Home')
-    const box = (await editor.boundingBox())!
-    const point = { x: box.x + 200, y: 260 }
+    // On Linux a middle press over editable text pastes and is left alone, so
+    // aim at a spot beside the page that is not editable but still scrolls
+    const point = await docs.evaluate(() => {
+      const y = 260
+      for (let x = 8; x < innerWidth - 8; x += 8) {
+        const el = document.elementFromPoint(x, y)
+        if (!el || el.closest('[contenteditable="true"], input, textarea, a, button')) continue
+        for (let p: Element | null = el; p; p = p.parentElement) {
+          const style = getComputedStyle(p)
+          if (/(auto|scroll)/.test(style.overflowY) && p.scrollHeight > p.clientHeight + 1) {
+            return { x, y }
+          }
+        }
+      }
+      return null
+    })
+    if (!point) throw new Error('no scrolling, non-editable spot beside the page')
     await checkAutoscroll(docs, docs, point, scrollTopAt(docs, point.x, point.y))
   } finally {
     await closeAndSaveVideo(launched)
