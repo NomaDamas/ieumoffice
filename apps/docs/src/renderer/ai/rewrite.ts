@@ -26,12 +26,14 @@ import {
   blockRangePositions,
   blockReplacementTr,
   carryParagraphAnchors,
+  guardPlainTextRewrite,
   inheritBlockFormatting,
   inlineReplacementTr,
   isProtectedRewriteBlock,
   modelViewOfRange,
   parseHtmlFragment,
   parseInlineFragment,
+  restoreUnchangedCode,
   type AiTrack,
   type NumIds,
 } from './protocol'
@@ -191,7 +193,9 @@ export function rewriteBlocks(
     try {
       const parsed = parseHtmlFragment(req.html, env.numIds)
       if (parsed.length === 0) return fail('html did not parse into any content blocks')
+      const code = guardPlainTextRewrite(doc, range.start, range.end, parsed, !!env.track)
       const nodes = inheritBlockFormatting(editor, range.start, range.end, parsed, !env.track)
+      restoreUnchangedCode(nodes, code, range.start)
       if (!env.track) carryParagraphAnchors(doc, range.start, range.end, nodes)
       const built = blockReplacementTr(editor, range.start, range.end, nodes, env.track)
       if ('error' in built) return fail(built.error)
@@ -217,12 +221,14 @@ export function rewriteBlocks(
   const drop = parseDrop(req.drop, inv)
   if (Array.isArray(drop)) return fail(keepIssuesMessage(drop, inv, label))
   let parsed: PmNode[]
+  let code: ReturnType<typeof guardPlainTextRewrite>
   try {
     parsed = parseHtmlFragment(req.html, env.numIds, 'tokens')
+    if (parsed.length === 0) return fail('html did not parse into any content blocks')
+    code = guardPlainTextRewrite(doc, range.start, range.end, parsed, !!env.track)
   } catch (e) {
     return fail(errorText(e))
   }
-  if (parsed.length === 0) return fail('html did not parse into any content blocks')
   const inherited = inheritBlockFormatting(editor, range.start, range.end, parsed, !env.track)
   const restored = restoreBlocks(inherited, inv, drop)
   if (!restored.ok) return fail(keepIssuesMessage(restored.issues, inv, label, whereIsIn(editor)))
@@ -231,6 +237,7 @@ export function rewriteBlocks(
   const before = anchoredIn(doc, from, to)
   let built: ReturnType<typeof blockReplacementTr>
   try {
+    restoreUnchangedCode(restored.nodes, code, range.start)
     if (!env.track) carryParagraphAnchors(doc, range.start, range.end, restored.nodes)
     built = blockReplacementTr(
       editor,

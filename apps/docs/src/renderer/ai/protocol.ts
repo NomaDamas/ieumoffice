@@ -13,8 +13,11 @@ import { pmTableToModel, tableModelToPmNode, type PmMark, type PmNode } from '..
 import { equationBlockJson, inlineEquationNodeJson } from '../editor/equation'
 import {
   baseTextStyle,
+  guardTableRewrite,
   inheritFrom,
   inheritTableFormatting,
+  isProtectedInlineObject,
+  PARAGRAPH_ANCHOR_ATTRS,
   sameBlockRole,
 } from './inherit-formatting'
 import {
@@ -1384,7 +1387,52 @@ export function isProtectedRewriteBlock(node: ProseMirrorNode): boolean {
   return !node.attrs.formulaDisplay?.latex
 }
 
-export const PARAGRAPH_ANCHOR_ATTRS = ['bookmarks', 'hiddenBookmarks', 'commentStarts', 'commentEnds'] as const
+export function guardPlainTextRewrite(
+  doc: ProseMirrorNode,
+  start: number,
+  end: number,
+  parsed: PmNode[],
+  tracked: boolean,
+): Map<number, PmNode> {
+  const tables: Array<{ block: ProseMirrorNode; index: number }> = []
+  const code = new Map<number, PmNode>()
+  for (let i = start; i <= end; i++) {
+    const block = doc.child(i)
+    if (block.type.name === 'docTable') {
+      if (isTrackedDeleted(block)) guardTableRewrite(block, undefined, i, tracked)
+      else tables.push({ block, index: i })
+      continue
+    }
+    if (block.type.name !== 'docParagraph') continue
+    const old = block.toJSON() as PmNode
+    if (!isCodeParagraph(old)) continue
+    let hasObject = false
+    block.forEach((child) => { if (isProtectedInlineObject(child)) hasObject = true })
+    if (!hasObject) continue
+    const replacement = parsed[i - start]
+    if (tracked || !replacement || !isCodeParagraph(replacement) ||
+        inlineToPlainText(old.content) !== inlineToPlainText(replacement.content)) {
+      throw new Error(`Cannot rewrite code block ${i}: it contains protected objects. Keep its text and position unchanged, or split the rewrite around this block. With Track Changes on, rewrite only ranges outside this block.`)
+    }
+    code.set(i - start, old)
+  }
+  const replacements = parsed.filter((node) => node.type === 'docTable')
+  tables.forEach(({ block, index }, i) =>
+    guardTableRewrite(block, replacements.length === tables.length ? replacements[i] : undefined, index, tracked),
+  )
+  return code
+}
+
+export function restoreUnchangedCode(nodes: PmNode[], code: Map<number, PmNode>, start: number): void {
+  for (const [index, original] of code) {
+    if ((nodes[index].attrs?.docxIndex ?? null) !== (original.attrs?.docxIndex ?? null)) {
+      throw new Error(`Split the rewrite around code block ${start + index} to keep its protected objects in place.`)
+    }
+    const attrs = { ...original.attrs }
+    for (const key of PARAGRAPH_ANCHOR_ATTRS) delete attrs[key]
+    nodes[index] = { ...original, attrs }
+  }
+}
 
 /** Range anchors must move once, independently of which blocks lent their formatting. */
 export function carryParagraphAnchors(
@@ -1393,8 +1441,9 @@ export function carryParagraphAnchors(
   end: number,
   nodes: PmNode[],
 ): void {
-  const first = nodes.find((node) => TRACKABLE_TYPES.has(node.type))
-  const last = nodes.findLast((node) => TRACKABLE_TYPES.has(node.type))
+  const paragraphs = nodes.filter((node) => TRACKABLE_TYPES.has(node.type))
+  const first = paragraphs[0]
+  const last = paragraphs.at(-1)
   for (const key of PARAGRAPH_ANCHOR_ATTRS) {
     const values = new Set<string>()
     for (let i = start; i <= end; i++) {
