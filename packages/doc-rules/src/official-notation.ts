@@ -12,7 +12,8 @@ import type { TableCell } from './profile'
 
 export type TimeHit = { text: string; suggested: string }
 
-const MERIDIEM_TIME_RE = /(오전|오후|낮|밤|저녁|새벽)\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?/g
+const MERIDIEM_TIME_RE =
+  /(오전|오후|낮|밤|저녁|새벽)\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?/g
 const HOUR_MINUTE_RE = /(?<![\d.:])(\d{1,2})\s*시\s*(\d{1,2})\s*분(?!\s*간)/g
 const HOUR_ONLY_RE = /(?<![\d.:])(\d{1,2})\s*시(?![간대각점분])(?=\s|[,.)~부까에]|$)/g
 
@@ -73,7 +74,8 @@ export function readWordTimes(text: string): TimeHit[] {
 // Money
 
 /** Four or more digits with no comma before 원 (or 천원, 만원): `1500000원`. */
-const BARE_SUM_RE = /(?<![\d,.])(\d{4,})(?=\s*(?:천|만|백만|억)?\s*원(?!년|칙|격|래|본|인|리|형|활|장|주))/g
+const BARE_SUM_RE =
+  /(?<![\d,.])(\d{4,})(?=\s*(?:천|만|백만|억)?\s*원(?!년|칙|격|래|본|인|리|형|활|장|주))/g
 
 /** Sums written without thousands separators. Years and four-digit codes before 원 are rare. */
 export function readBareSums(text: string): string[] {
@@ -246,7 +248,11 @@ export function readAttachments(paragraphs: readonly { index: number; text: stri
       for (let j = i + 1; j < paragraphs.length; j++) {
         const next = LIST_NEXT_RE.exec(paragraphs[j]!.text)
         if (!next) break
-        listed.push({ index: paragraphs[j]!.index, number: Number(next[1]), name: attachmentName(next[2]!) })
+        listed.push({
+          index: paragraphs[j]!.index,
+          number: Number(next[1]),
+          name: attachmentName(next[2]!),
+        })
         listEnd = j
       }
     }
@@ -259,7 +265,11 @@ export function readAttachments(paragraphs: readonly { index: number; text: stri
       const m = HEADING_RE.exec(text) ?? PLAIN_HEADING_RE.exec(text)
       if (!m) continue
       if (/\d+\s*부\s*\.?\s*(?:끝\s*\.)?\s*$/.test(text)) continue
-      headings.push({ index: paragraphs[i]!.index, number: m[1] ? Number(m[1]) : 1, name: m[2]!.trim() })
+      headings.push({
+        index: paragraphs[i]!.index,
+        number: m[1] ? Number(m[1]) : 1,
+        name: m[2]!.trim(),
+      })
     }
   }
   return { listed, headings }
@@ -274,7 +284,10 @@ export type AttachmentProblem = { index: number; label: string }
  * the list names but the file lacks is a separate file, which is normal; a page in the file
  * that the list does not name, a number out of turn and a different name are not.
  */
-export function attachmentProblems(listed: readonly AttachmentLine[], headings: readonly AttachmentLine[]): AttachmentProblem[] {
+export function attachmentProblems(
+  listed: readonly AttachmentLine[],
+  headings: readonly AttachmentLine[],
+): AttachmentProblem[] {
   if (listed.length === 0 || headings.length === 0) return []
   const out: AttachmentProblem[] = []
   const byNumber = new Map(listed.map((line) => [line.number, line]))
@@ -284,11 +297,24 @@ export function attachmentProblems(listed: readonly AttachmentLine[], headings: 
     const line = byNumber.get(heading.number)
     if (!line) {
       out.push({ index: heading.index, label: `[붙임 ${heading.number}]이 붙임 목록에 없음` })
-    } else if (heading.name && line.name && !squash(line.name).includes(squash(heading.name)) && !squash(heading.name).includes(squash(line.name))) {
-      out.push({ index: heading.index, label: `[붙임 ${heading.number}] 이름이 목록과 다름: ${line.name}` })
+    } else if (
+      heading.name &&
+      line.name &&
+      !squash(line.name).includes(squash(heading.name)) &&
+      !squash(heading.name).includes(squash(line.name))
+    ) {
+      out.push({
+        index: heading.index,
+        label: `[붙임 ${heading.number}] 이름이 목록과 다름: ${line.name}`,
+      })
     }
-    if (seen.has(heading.number)) out.push({ index: heading.index, label: `[붙임 ${heading.number}]이 두 번 나옴` })
-    else if (heading.number < last) out.push({ index: heading.index, label: `[붙임 ${heading.number}]의 차례가 앞 붙임보다 앞섬` })
+    if (seen.has(heading.number))
+      out.push({ index: heading.index, label: `[붙임 ${heading.number}]이 두 번 나옴` })
+    else if (heading.number < last)
+      out.push({
+        index: heading.index,
+        label: `[붙임 ${heading.number}]의 차례가 앞 붙임보다 앞섬`,
+      })
     seen.add(heading.number)
     last = Math.max(last, heading.number)
   }
@@ -300,14 +326,18 @@ export function attachmentProblems(listed: readonly AttachmentLine[], headings: 
 
 const QUANTITY_HEAD_RE = /수\s*량|개\s*수|인\s*원|횟\s*수|회\s*수|일\s*수/
 const PRICE_HEAD_RE = /단\s*가/
-const AMOUNT_HEAD_RE = /금\s*액|소\s*요\s*액|예\s*산\s*액|산\s*출\s*액|^\s*계\s*(?:\(|$)|합\s*계\s*\(/
+const AMOUNT_HEAD_RE =
+  /금\s*액|소\s*요\s*액|예\s*산\s*액|산\s*출\s*액|^\s*계\s*(?:\(|$)|합\s*계\s*\(/
 const SUBTOTAL_RE = /^\s*소\s*계\s*$/
 const TOTAL_RE = /^\s*(?:합\s*계|총\s*계|총\s*액|계)\s*$/
 
 /** A plain amount in a cell (`12,000`, `12,000원`, `3명`), or null when the cell holds more. */
 export function cellNumber(text: string | undefined): number | null {
   if (text === undefined) return null
-  const m = /^\s*([\d,]+(?:\.\d+)?)\s*(?:천\s*원|만\s*원|원|명|개|회|식|부|권|매|일|박|대|set|EA|ea)?\s*$/.exec(text)
+  const m =
+    /^\s*([\d,]+(?:\.\d+)?)\s*(?:천\s*원|만\s*원|원|명|개|회|식|부|권|매|일|박|대|set|EA|ea)?\s*$/.exec(
+      text,
+    )
   if (!m || !/\d/.test(m[1]!)) return null
   if (m[1]!.includes(',') && !/^\d{1,3}(,\d{3})*(\.\d+)?$/.test(m[1]!)) return null
   return Number(m[1]!.replace(/,/g, ''))
@@ -354,15 +384,26 @@ export function budgetProblems(cells: readonly TableCell[]): BudgetProblem[] {
     const label = inRow.find((cell) => (cell.text ?? '').trim() !== '')?.text ?? ''
     const amount = cellNumber(at.get(`${row}/${amountCol}`)?.text)
     if (SUBTOTAL_RE.test(label)) {
-      if (amount !== null && itemCount > 0 && !sameSum(amount, sinceSubtotal) && !sameSum(sinceSubtotal, amount)) {
-        out.push({ row, label: `${row + 1}행 소계 ${withCommas(String(amount))} ≠ ${withCommas(String(sinceSubtotal))}` })
+      if (
+        amount !== null &&
+        itemCount > 0 &&
+        !sameSum(amount, sinceSubtotal) &&
+        !sameSum(sinceSubtotal, amount)
+      ) {
+        out.push({
+          row,
+          label: `${row + 1}행 소계 ${withCommas(String(amount))} ≠ ${withCommas(String(sinceSubtotal))}`,
+        })
       }
       sinceSubtotal = 0
       continue
     }
     if (TOTAL_RE.test(label)) {
       if (amount !== null && itemCount > 0 && !sameSum(amount, items) && !sameSum(items, amount)) {
-        out.push({ row, label: `${row + 1}행 합계 ${withCommas(String(amount))} ≠ ${withCommas(String(items))}` })
+        out.push({
+          row,
+          label: `${row + 1}행 합계 ${withCommas(String(amount))} ≠ ${withCommas(String(items))}`,
+        })
       }
       continue
     }

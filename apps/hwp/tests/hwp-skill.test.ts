@@ -4449,6 +4449,8 @@ describe('the skill as the model sees it', () => {
     for (const skill of [
       'hwp-document',
       'hwp-exam-paper',
+      'hwp-worksheet',
+      'school-documents',
       'administration-report',
       'administration-report-draft',
     ]) {
@@ -4458,7 +4460,7 @@ describe('the skill as the model sees it', () => {
       expect(words.length, skill).toBeGreaterThan(3)
       for (const word of words) expect(names.has(word!), `${skill}: ${word}`).toBe(true)
     }
-    for (const name of ['hwp-document', 'hwp-exam-paper']) {
+    for (const name of ['hwp-document', 'hwp-exam-paper', 'hwp-worksheet', 'school-documents']) {
       const own = readFileSync(join(dir, name, 'SKILL.md'), 'utf8')
       expect(own.startsWith(`---\nname: ${name}\n`), name).toBe(true)
       expect(own).toMatch(/\nmetadata:\n {2}ieum-editors: hwp\n---\n/)
@@ -4547,12 +4549,28 @@ describe('the skill as the model sees it', () => {
     expect(named).toEqual([])
   })
 
+  it('sends a worksheet and a school office document to their skills', () => {
+    const prompt = setup().skill.systemPrompt
+    expect(prompt).toContain('read the skill hwp-worksheet with use_skill before the first change')
+    expect(prompt).toContain(
+      'read the skill school-documents with use_skill before the first change',
+    )
+    const dir = join(__dirname, '../../shell/resources/builtin-skills')
+    const school = readFileSync(join(dir, 'school-documents', 'SKILL.md'), 'utf8')
+    // an unknown value stays a blank to fill in, never a guess
+    expect(school).toContain('A value you do not have is written `○○`')
+    expect(school).toContain('`금113,560원(금일십일만삼천오백육십원)`')
+    const worksheet = readFileSync(join(dir, 'hwp-worksheet', 'SKILL.md'), 'utf8')
+    expect(worksheet).toContain('only when the user or the material gives it')
+    expect(worksheet).toContain('tabs `[{ "leader": "line" }]`')
+  })
+
   it('sends a test paper to its skill, which gives the numbers of the test-paper look', () => {
     const prompt = setup().skill.systemPrompt
     expect(prompt).toContain('read the skill hwp-exam-paper with use_skill before the first change')
     expect(prompt).not.toContain('two columns (set_columns) before anything else')
     const worksheet =
-      'A worksheet (학습지) or a quiz sheet is an ordinary document: the test-paper form (B4, approval box, points, page border, end mark) only when asked.'
+      'A worksheet (학습지), a formative quiz (형성평가) or a quiz sheet: read the skill hwp-worksheet with use_skill before the first change, and follow it; it gets the test-paper form (B4, approval box, points, page border, end mark) only when asked.'
     expect(prompt).toContain('- A test paper (시험지, 평가, 고사), from scratch')
     expect(prompt).toContain(worksheet)
     expect(prompt).not.toContain('학습지), from scratch')
@@ -4562,7 +4580,7 @@ describe('the skill as the model sees it', () => {
       'utf8',
     )
     expect(skill).toContain(
-      'A worksheet (학습지) or a quiz sheet is written as an ordinary document: it gets this form (B4, the approval box, points, the page border, the end mark) only when the user asks for it.',
+      'A worksheet (학습지), a formative quiz (형성평가) or a quiz sheet has a skill of its own, `hwp-worksheet`: it gets this form (B4, the approval box, points, the page border, the end mark) only when the user asks for it.',
     )
     expect(skill).not.toContain('a quiz or any sheet of numbered questions')
     expect(skill).toContain(

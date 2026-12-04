@@ -95,12 +95,16 @@ describe('dates with their day of the week', () => {
     expect(readWrongWeekdays('2026. 11. 16.(화)')).toEqual([
       { text: '2026. 11. 16.(화)', actual: '월' },
     ])
-    expect(readWrongWeekdays('2026. 2. 30.(월)')).toEqual([{ text: '2026. 2. 30.(월)', actual: null }])
+    expect(readWrongWeekdays('2026. 2. 30.(월)')).toEqual([
+      { text: '2026. 2. 30.(월)', actual: null },
+    ])
   })
 
   it('takes the year of a full date earlier in the paragraph for a date without one', () => {
     expect(readWrongWeekdays('2026. 3. 2.(월)~3. 6.(금)')).toEqual([])
-    expect(readWrongWeekdays('2026. 3. 2.~3. 6.(목)')).toEqual([{ text: '3. 6.(목)', actual: '금' }])
+    expect(readWrongWeekdays('2026. 3. 2.~3. 6.(목)')).toEqual([
+      { text: '3. 6.(목)', actual: '금' },
+    ])
   })
 
   it('skips a date with no year to go by', () => {
@@ -154,7 +158,9 @@ describe('the attachment list', () => {
   })
 
   it('reads a single unnumbered attachment', () => {
-    const { listed, headings } = readAttachments(doc(['붙임  참가 신청서 1부.  끝.', '[붙임] 참가 신청서']))
+    const { listed, headings } = readAttachments(
+      doc(['붙임  참가 신청서 1부.  끝.', '[붙임] 참가 신청서']),
+    )
     expect(listed).toEqual([{ index: 0, number: 1, name: '참가 신청서' }])
     expect(attachmentProblems(listed, headings)).toEqual([])
   })
@@ -272,7 +278,9 @@ describe('the official style rule set', () => {
     expect(byId.get('official.sum-notation')?.places[0]?.label).toBe('50000 → 50,000')
     expect(byId.has('official.sum-reading')).toBe(false)
     expect(byId.get('official.budget-sum')?.places[0]?.label).toBe('표 1 2행 10 × 1,000 ≠ 9,000')
-    expect(byId.get('official.attachment-list')?.places[0]?.label).toBe('[붙임 2]이 붙임 목록에 없음')
+    expect(byId.get('official.attachment-list')?.places[0]?.label).toBe(
+      '[붙임 2]이 붙임 목록에 없음',
+    )
     expect(byId.get('official.placeholder-left')?.count).toBe(1)
   })
 

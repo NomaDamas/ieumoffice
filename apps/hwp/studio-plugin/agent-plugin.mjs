@@ -6542,7 +6542,9 @@ function profileOf(doc) {
         if (cellTexts < MAX_PROFILE_CELL_TEXTS) {
           cellTexts += 1
           try {
-            const text = paragraphsOf(cellBox(doc, table, cell.cell)).join(' ').trim()
+            const text = paragraphsOf(cellBox(doc, table, cell.cell))
+              .join(' ')
+              .trim()
             entry.text = clip(text, PROFILE_CELL_TEXT_CHARS)
           } catch {
             // a cell whose text the engine will not give is reported without it

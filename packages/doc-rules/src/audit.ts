@@ -728,7 +728,11 @@ function checkOfficialNotation(
     }
     for (const table of profile.tables) {
       const cell = table.cells?.find((c) => c.text !== undefined && hasPlaceholder(c.text))
-      if (cell) places.push({ anchor: table.anchor, label: `${tableLabel(table)} ${shorten(cell.text ?? '', 16)}` })
+      if (cell)
+        places.push({
+          anchor: table.anchor,
+          label: `${tableLabel(table)} ${shorten(cell.text ?? '', 16)}`,
+        })
     }
     add('official.placeholder-left', places)
   }
