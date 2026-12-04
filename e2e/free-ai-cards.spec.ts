@@ -2,18 +2,18 @@ import { test, expect } from '@playwright/test'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { launchShell, closeAndSaveVideo, screenshotPath } from './helpers'
+import { AI_SETTINGS_NOTICE_SEEN, launchShell, closeAndSaveVideo, screenshotPath } from './helpers'
 
 test('Advanced AI settings retain an existing OpenRouter API key and model', async () => {
   const userDataDir = await mkdtemp(join(tmpdir(), 'genoffice-e2e-free-ai-'))
   await writeFile(
     join(userDataDir, 'ai-settings.json'),
     JSON.stringify({
+      ...AI_SETTINGS_NOTICE_SEEN,
       provider: 'openrouter',
       providers: {
         openrouter: { apiKey: 'sk-or-v1-seeded', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
       },
-      subscriptionNoticeSeen: true,
     }),
   )
   const launched = await launchShell({
@@ -51,7 +51,8 @@ test('the first-run API key link opens the Advanced model settings', async () =>
     await expect(step.locator('.free-ai-card')).toHaveCount(0)
     await step.locator('[data-action="connect-api-key"]').click()
     await expect(page.locator('.set-adv-toggle')).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.locator('#set-ai-key')).toBeVisible()
+    await expect(page.locator('#set-ai-key')).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Provider' })).toContainText('Gemini')
     await page.screenshot({ path: screenshotPath('free-ai-onboarding') })
   } finally {
     await closeAndSaveVideo(launched, 'free-ai-onboarding')

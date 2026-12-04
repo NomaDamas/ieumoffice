@@ -477,9 +477,11 @@ export function withAdvancedCustomSave(
  */
 function AiModelPane({
   t,
+  keyEntry = false,
   onCliPathSaved,
 }: {
   t: TFunc
+  keyEntry?: boolean
   /** a CLI's path was saved: check that program again so its card shows what the path found */
   onCliPathSaved?: (provider: AiSubscriptionProviderId) => void
 }) {
@@ -487,6 +489,14 @@ function AiModelPane({
     () => window.aiOffice.getAiProviders?.() ?? [],
   )
   const [settings, setSettings] = useState<AiSettings | null>(null)
+  const scrollToApiKey = useCallback(
+    (input: HTMLInputElement | null) => {
+      if (!keyEntry || !input) return
+      const frame = requestAnimationFrame(() => input.scrollIntoView?.({ block: 'center' }))
+      return () => cancelAnimationFrame(frame)
+    },
+    [keyEntry],
+  )
   /** the provider whose fields are shown; null until the user picks one */
   const [editing, setEditing] = useState<AiProviderId | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -560,7 +570,7 @@ function AiModelPane({
   // stays a no-op while any other provider is shown — a local server saved
   // months ago is never contacted while another provider is being set up.
   const editProvider = settings
-    ? (editing ?? initialAdvancedProvider(settings, catalog))
+    ? (editing ?? initialAdvancedProvider(settings, catalog, keyEntry))
     : undefined
   const endpointProvider = catalog.find(
     (entry) => entry.id === editProvider && entry.needsBaseUrl,
@@ -979,6 +989,7 @@ function AiModelPane({
             </div>
             <input
               id="set-ai-key"
+              ref={scrollToApiKey}
               className="set-input"
               type="password"
               value={config.apiKey}
@@ -2051,7 +2062,11 @@ export function SettingsModal({
                         }
                         advanced={(tab, showCard) =>
                           tab === 'model' ? (
-                            <AiModelPane t={t} onCliPathSaved={connection.recheck} />
+                            <AiModelPane
+                              t={t}
+                              keyEntry={section === 'aiApiKey'}
+                              onCliPathSaved={connection.recheck}
+                            />
                           ) : (
                             <AiMediaPane
                               t={t}

@@ -189,7 +189,6 @@ export function AiSection({
   const [tab, setTab] = useState<AdvancedTab>(openTab ?? 'model')
   const [noticeOpen, setNoticeOpen] = useState(false)
   const cardsRef = useRef<HTMLDivElement>(null)
-  const advancedRef = useRef<HTMLButtonElement>(null)
   /** the automatic-requests switch was pressed while off: the warning is up, nothing is saved yet */
   const [headlessAsked, setHeadlessAsked] = useState(false)
   /** an account action was pressed on a card: its confirmation is up, nothing has run yet */
@@ -202,10 +201,6 @@ export function AiSection({
     if (!openTab) return
     setAdvancedOpen(true)
     setTab(openTab)
-    const frame = requestAnimationFrame(() => {
-      advancedRef.current?.scrollIntoView?.({ block: 'start' })
-    })
-    return () => cancelAnimationFrame(frame)
   }, [openTab])
 
   useEffect(() => {
@@ -419,7 +414,6 @@ export function AiSection({
       <button
         type="button"
         className="set-adv-toggle"
-        ref={advancedRef}
         aria-expanded={advancedOpen}
         onClick={() => setAdvancedOpen((open) => !open)}
       >

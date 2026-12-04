@@ -317,8 +317,11 @@ export function advancedProviderIds(catalog: readonly { id: string }[]): AiProvi
 export function initialAdvancedProvider(
   settings: Pick<AiSettings, 'provider'> & Partial<Pick<AiSettings, 'providers'>>,
   catalog: readonly { id: string; needsCliPath?: boolean | undefined }[],
+  keyEntry = false,
 ): AiProviderId | undefined {
-  const listed = advancedProviderIds(catalog)
+  const listed = advancedProviderIds(catalog).filter(
+    (id) => !keyEntry || !isSubscriptionProvider(id),
+  )
   const selected = providerSelectionOf(settings)
   if (selected !== 'auto' && listed.includes(selected)) return selected
   const providers = settings.providers
@@ -327,7 +330,8 @@ export function initialAdvancedProvider(
     : undefined
   return (
     filled ??
-    listed.find((id) => !catalog.find((entry) => entry.id === id)?.needsCliPath) ??
+    (keyEntry && listed.includes('gemini') ? 'gemini' : undefined) ??
+    listed.find((id) => !isSubscriptionProvider(id)) ??
     listed[0]
   )
 }
