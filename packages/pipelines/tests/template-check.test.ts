@@ -9,6 +9,7 @@ import {
   validateSlideTemplate,
   type TemplateProblem,
 } from '../src/slides/template-check'
+import { loadTemplateSamples } from '../src/slides/template-samples/index'
 import {
   listSlideTemplates,
   SLIDE_TEMPLATE_SOURCE_COMMIT,
@@ -61,8 +62,8 @@ const base = (): SlideTemplate => ({
 /** The fixture with both covers rewritten the same way. */
 const withCovers = (edit: (spec: PageSpec) => void): SlideTemplate => {
   const t = base()
-  edit(t.sampleCover.ko)
-  edit(t.sampleCover.en)
+  edit(t.sampleCover!.ko)
+  edit(t.sampleCover!.en)
   return t
 }
 
@@ -83,12 +84,13 @@ describe('validateSlideTemplate', () => {
 
   it('accepts every template of the catalog', async () => {
     for (const t of listSlideTemplates()) {
-      expect({ id: t.id, problems: await validateSlideTemplate(t) }).toEqual({
+      const samples = await loadTemplateSamples(t.id)
+      expect({ id: t.id, problems: await validateSlideTemplate(t, samples) }).toEqual({
         id: t.id,
         problems: [],
       })
     }
-  }, 60_000)
+  }, 300_000)
 
   it('says where each problem is and what to fix', async () => {
     const problems = await validateSlideTemplate(withStyle('Card background #123456.'))
@@ -334,11 +336,12 @@ describe('validateSlideTemplate: sample cover', () => {
     expect(dropped[0]!.message).toContain('shape without fill or stroke')
     const clamped = await validateSlideTemplate(
       withCovers((spec) => {
-        spec.elements[0]!.w = 1400
+        // a text box is clamped into the canvas (a text-free shape may bleed, decision 0199)
+        titleOf(spec).w = 1400
       }),
     )
     expect(codes(clamped)).toEqual(['cover_spec'])
-    expect(clamped[0]!.message).toContain('element 0')
+    expect(clamped[0]!.message).toContain('element 1')
     const unknownShape = await validateSlideTemplate(
       withCovers((spec) => {
         ;(spec.elements[0] as { shape: string }).shape = 'blob'
@@ -356,12 +359,12 @@ describe('validateSlideTemplate: sample cover', () => {
 
   it('rejects a Korean cover without Korean text and an English cover with Korean text', async () => {
     const t = base()
-    t.sampleCover.ko = cover('Quarterly results', 'One year in three numbers')
+    t.sampleCover!.ko = cover('Quarterly results', 'One year in three numbers')
     expect((await validateSlideTemplate(t)).map((p) => [p.code, p.where])).toEqual([
       ['cover_text', 'sampleCover.ko'],
     ])
     const u = base()
-    u.sampleCover.en = cover('분기 성과 보고', '세 가지 숫자로 보는 한 해')
+    u.sampleCover!.en = cover('분기 성과 보고', '세 가지 숫자로 보는 한 해')
     expect((await validateSlideTemplate(u)).map((p) => [p.code, p.where])).toEqual([
       ['cover_text', 'sampleCover.en'],
     ])
@@ -371,7 +374,7 @@ describe('validateSlideTemplate: sample cover', () => {
     'rejects a cover that shows the word "%s"',
     async (word) => {
       const t = base()
-      t.sampleCover.ko = cover('분기 성과 보고', `한 해의 기록 ${word}`)
+      t.sampleCover!.ko = cover('분기 성과 보고', `한 해의 기록 ${word}`)
       const problems = await validateSlideTemplate(t)
       expect(problems.map((p) => [p.code, p.where])).toEqual([['cover_text', 'sampleCover.ko']])
       expect(problems[0]!.message).toContain(word)
@@ -380,7 +383,7 @@ describe('validateSlideTemplate: sample cover', () => {
 
   it('rejects covers that are not the same composition', async () => {
     const t = base()
-    t.sampleCover.en.elements.splice(1, 0, {
+    t.sampleCover!.en.elements.splice(1, 0, {
       type: 'shape',
       shape: 'rect',
       x: 80,
@@ -486,12 +489,12 @@ describe('validateSlideTemplate: effects and gallery roles', () => {
       styleSheet: template.styleSheet + ' Use a gradient ending at #00000080.',
       ...(withEffects ? { effects: ['gradient-fill', 'alpha'] } : {}),
       sampleBody: {
-        ko: { ...template.sampleCover.ko, background: gradient },
-        en: { ...template.sampleCover.en, background: gradient },
+        ko: { ...template.sampleCover!.ko, background: gradient },
+        en: { ...template.sampleCover!.en, background: gradient },
       },
       sampleAnalysis: {
         kind: 'diagram',
-        samples: template.sampleCover,
+        samples: template.sampleCover!,
       },
     }
   }

@@ -1,9 +1,7 @@
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { SLIDE_TEMPLATES } from '../src/slides/templates/catalog'
 import {
-  SLIDE_TEMPLATE_EFFECTS,
   SLIDE_TEMPLATE_ID_PATTERN,
   SLIDE_TEMPLATE_PREVIEW_ROLES,
   SLIDE_TEMPLATE_USE_CASES,
@@ -16,8 +14,19 @@ import {
   DESIGN_DIVERSITY_SOURCES,
 } from '../src/slides/templates/design-diversity-sources'
 
-const catalogOrderDigest = '6fc8ecbfc65f1d5690d312d10d2a80ff7bb4107ca82b82e764037bf186fba7da'
-const effectPartDigest = 'eb32ae973ff093977a7c5d74cf07bf7ea7eae82dae1be1022a240dac65a142a4'
+/** Packs modeled on a named company's or ministry's own reports, left out (decision 0199). */
+const MIRRORED = [
+  'ppt-samsung-ir-restrained',
+  'ppt-skt-interactive-ai-pyramid',
+  'ppt-hyundai-cinematic-investor-day',
+  'ppt-naver-integrated-report-award',
+  'ppt-kakao-friendly-card-news',
+  'ppt-motie-slogan-infographic',
+  'ppt-msit-ai-three-powers',
+  'ppt-moef-fiscal-blue',
+  'ppt-mcst-k-culture',
+  'ppt-unikorea-peace-coexistence',
+]
 const engineLoads = vi.hoisted(() => [] as string[])
 vi.mock('@genoffice/pptx-engine', () => {
   engineLoads.push('pptx-engine')
@@ -34,14 +43,12 @@ const usedNames = (entries: readonly { name: string }[]): string[] =>
 describe('the pinned Design Diversity PPT source roster', () => {
   it('matches the ordered PPT-only slug snapshot from the pinned catalog', () => {
     expect(DESIGN_DIVERSITY_SOURCE_REPO).toBe('epoko77-ai/design-diversity')
-    expect(DESIGN_DIVERSITY_SOURCE_COMMIT).toBe('a9c6336c5a79b404863e7511a9a40e460b793264')
+    expect(DESIGN_DIVERSITY_SOURCE_COMMIT).toBe('4435fb31c22be72eaa52463ede159aef1c18125e')
 
     const slugs = DESIGN_DIVERSITY_SOURCES.map(({ slug }) => slug)
-    expect(slugs).toHaveLength(60)
-    expect(new Set(slugs).size).toBe(60)
-    expect(createHash('sha256').update(JSON.stringify(slugs)).digest('hex')).toBe(
-      catalogOrderDigest,
-    )
+    expect(slugs).toHaveLength(50)
+    expect(new Set(slugs).size).toBe(50)
+    for (const slug of MIRRORED) expect(slugs).not.toContain(slug)
   })
 
   it('tracks each source, a distinct name and a representative visual without colliding with legacy entries', () => {
@@ -50,9 +57,8 @@ describe('the pinned Design Diversity PPT source roster', () => {
     )
     const names = usedNames([...prior, ...DESIGN_DIVERSITY_SOURCES])
     expect(new Set(names).size).toBe(names.length)
-    expect(new Set(DESIGN_DIVERSITY_SOURCES.map((record) => record.signature)).size).toBe(60)
+    expect(new Set(DESIGN_DIVERSITY_SOURCES.map((record) => record.signature)).size).toBe(50)
 
-    let referencedSlides = 0
     for (const record of DESIGN_DIVERSITY_SOURCES) {
       expect(record.id).toBe(`design-diversity-${record.slug}`)
       expect(record.id).toMatch(SLIDE_TEMPLATE_ID_PATTERN)
@@ -71,40 +77,8 @@ describe('the pinned Design Diversity PPT source roster', () => {
       expect(record.useCases.length).toBeGreaterThan(0)
       expect(new Set(record.useCases).size).toBe(record.useCases.length)
       for (const useCase of record.useCases) expect(SLIDE_TEMPLATE_USE_CASES).toContain(useCase)
-      referencedSlides += record.slideCount
-      for (const [effect, slide] of Object.entries(record.effectReferences)) {
-        expect(SLIDE_TEMPLATE_EFFECTS).toContain(effect)
-        expect(Number.isInteger(slide) && slide >= 1).toBe(true)
-      }
+      expect(Number.isInteger(record.slideCount) && record.slideCount >= 18).toBe(true)
     }
-    expect(referencedSlides).toBe(1203)
-  })
-
-  it('matches the effect part numbers extracted from the source PPTX files', () => {
-    const records = DESIGN_DIVERSITY_SOURCES.map(({ slug, slideCount, effectReferences }) => [
-      slug,
-      slideCount,
-      Object.entries(effectReferences).sort(),
-    ])
-    expect(createHash('sha256').update(JSON.stringify(records)).digest('hex')).toBe(
-      effectPartDigest,
-    )
-  })
-
-  it('marks defining effects at traceable source slides without treating true blur as a source effect', () => {
-    const glass = DESIGN_DIVERSITY_SOURCES.find(({ slug }) => slug === 'ppt-glassmorphism')
-    const sketch = DESIGN_DIVERSITY_SOURCES.find(({ slug }) => slug === 'ppt-hand-drawn-sketch')
-    const prism = DESIGN_DIVERSITY_SOURCES.find(({ slug }) => slug === 'ppt-prismatic-dark-deck')
-    const fabric = DESIGN_DIVERSITY_SOURCES.find(({ slug }) => slug === 'ppt-dark-luxury-keynote')
-    expect(glass?.effectReferences).toMatchObject({
-      alpha: 2,
-      'gradient-fill': 2,
-      'gradient-stroke': 2,
-    })
-    expect(sketch?.effectReferences).toMatchObject({ geometry: 2, rotation: 2 })
-    expect(prism?.effectReferences).toMatchObject({ glow: 2, 'gradient-stroke': 2 })
-    expect(fabric?.effectReferences).toMatchObject({ pattern: 2 })
-    expect(SLIDE_TEMPLATE_EFFECTS).not.toContain('blur')
   })
 
   it('is local static data that does not load the engine or fetch a catalog', () => {

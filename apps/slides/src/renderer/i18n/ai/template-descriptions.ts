@@ -1108,46 +1108,6 @@ const descriptions: Readonly<Record<string, { features: readonly Feature[]; ko: 
     features: ['gold', 'hatch', 'dark'],
     ko: '금색 바느질 선과 테두리 숫자가 어두운 직물과 결이 있는 재질을 감쌉니다.',
   },
-  'samsung-ir-restrained': {
-    features: ['navy', 'comparison', 'cobalt'],
-    ko: '남색 제목 아래 비교표에서 파란 테두리로 중요 열 하나를 표시합니다.',
-  },
-  'skt-interactive-ai-pyramid': {
-    features: ['geometry', 'navy', 'data'],
-    ko: '남색 3단 피라미드를 탭과 대칭으로 놓인 지표 행에 맞춥니다.',
-  },
-  'hyundai-cinematic-investor-day': {
-    features: ['dark', 'arrow', 'glow'],
-    ko: '어두운 장의 모서리에 청록색 화살표를 두고 밝은 빛줄기와 순환 도식을 더합니다.',
-  },
-  'naver-integrated-report-award': {
-    features: ['panels', 'grid', 'data'],
-    ko: '초록 격자 패널과 네 구역의 카드로 크기가 다른 지표를 둘러쌉니다.',
-  },
-  'kakao-friendly-card-news': {
-    features: ['panels', 'warm', 'comparison'],
-    ko: '옅은 회색 바탕에 반원형 제목과 노란 표 띠로 결과를 강조합니다.',
-  },
-  'motie-slogan-infographic': {
-    features: ['bold', 'navy', 'gold'],
-    ko: '굵은 문장 속 금색 단어 한 개로 남색과 옅은 파란 정책 패널의 중심을 잡습니다.',
-  },
-  'msit-ai-three-powers': {
-    features: ['disc', 'gradient', 'navy'],
-    ko: '파랑에서 보라로 이어지는 세 원과 어두운 띠에 우선순위를 표시합니다.',
-  },
-  'moef-fiscal-blue': {
-    features: ['navy', 'panels', 'labels'],
-    ko: '핀을 찍은 띠와 서로 다른 세 색의 패널에 재정 브리핑 내용을 정리합니다.',
-  },
-  'mcst-k-culture': {
-    features: ['pastel', 'curves', 'dots'],
-    ko: '라벤더 곡선과 모서리 점으로 탭이 달린 문화 사업 카드를 구분합니다.',
-  },
-  'unikorea-peace-coexistence': {
-    features: ['navy', 'map', 'sketch'],
-    ko: '남색 지도에 두 지역을 대비시키고 손글씨 제목과 라벨로 내용을 전합니다.',
-  },
 }
 
 const prefix = 'design-diversity-ppt-'

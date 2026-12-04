@@ -53,6 +53,14 @@ export const SLIDE_TEMPLATE_FONTS = [
   'Space Grotesk',
   'Playfair Display',
   'Archivo Black',
+  'Pretendard SemiBold',
+  'Pretendard Medium',
+  'Pretendard Light',
+  'Archivo',
+  'IBM Plex Mono',
+  'Geist Mono',
+  'Source Serif 4',
+  'Poppins',
 ] as const
 
 /** The MIT-licensed project the templates are re-authored from, and the commit they were read at. */
@@ -65,6 +73,8 @@ export interface SlideTemplateFonts {
   body: string
   /** Latin title and numeral font, when it differs from `title` */
   latinTitle?: string
+  /** Other bundled faces the style uses: a weight family ("Pretendard SemiBold") or an accent face (a mono for labels) */
+  extra?: readonly string[]
 }
 
 export interface SlideTemplate {
@@ -80,14 +90,20 @@ export interface SlideTemplate {
   palette: readonly string[]
   /** The style sheet the page generator reads (shape: guides/design.md, "Style sheet first") */
   styleSheet: string
-  /** The same first slide in Korean and in English, on the 1280x720 canvas */
-  sampleCover: SlideTemplateSample
+  /**
+   * The same first slide in Korean and in English, on the 1280x720 canvas. Absent on a
+   * style whose samples are its pack's own slides: those are large and load in the main
+   * process only (`loadTemplateSamples` in `@genoffice/pipelines/slides`).
+   */
+  sampleCover?: SlideTemplateSample
   useCases?: readonly SlideTemplateUseCase[]
   sampleBody?: SlideTemplateSample
   sampleAnalysis?: {
     kind: SlideTemplateAnalysisKind
     samples: SlideTemplateSample
   }
+  /** Whether the third sample is a table or a diagram, for a style whose samples load separately */
+  analysisKind?: SlideTemplateAnalysisKind
   /** Effects available to the generator for this template only. */
   effects?: readonly SlideTemplateEffect[]
   source: {
