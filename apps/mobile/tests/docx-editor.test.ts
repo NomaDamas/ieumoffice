@@ -1,3 +1,4 @@
+import JSZip from 'jszip'
 import { describe, expect, it, vi } from 'vitest'
 import { docxEditorFixtures, useDocxEditorFixtures } from './helpers/docxEditorFixtures'
 
@@ -7,6 +8,52 @@ function open(file = '01-simple-english.docx', editable = true) {
 }
 
 describe('mobile Word flow editor', () => {
+  it.each([
+    ['minorEastAsia', '맑은 고딕'],
+    ['minorEastAsia', '바탕'],
+    ['minorEastAsia', "Unbundled, Editor's Hangul"],
+    ['majorEastAsia', '나눔고딕'],
+  ])('uses the %s Hangul font %s for bold runs when the slot is empty', async (slot, font) => {
+    const zip = new JSZip()
+    const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${w}"><w:body><w:p>
+        <w:r><w:t>보통</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>굵게</w:t></w:r>
+        <w:r><w:rPr><w:rFonts w:eastAsia="함초롬바탕"/></w:rPr><w:t>직접 지정</w:t></w:r>
+      </w:p></w:body></w:document>`,
+    )
+    zip.file(
+      'word/styles.xml',
+      `<w:styles xmlns:w="${w}"><w:docDefaults><w:rPrDefault><w:rPr>
+        <w:rFonts w:asciiTheme="minorHAnsi" w:eastAsiaTheme="${slot}"/>
+        <w:lang w:eastAsia="en-US"/>
+      </w:rPr></w:rPrDefault></w:docDefaults></w:styles>`,
+    )
+    zip.file(
+      'word/theme/theme1.xml',
+      `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+        <a:themeElements><a:fontScheme>
+          <a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/>
+            <a:font script="Hang" typeface="${slot === 'majorEastAsia' ? font : 'Heading Hangul'}"/>
+          </a:majorFont>
+          <a:minorFont><a:latin typeface="Cambria"/><a:ea typeface=""/>
+            <a:font script="Hang" typeface="${slot === 'minorEastAsia' ? font : 'Body Hangul'}"/>
+          </a:minorFont>
+        </a:fontScheme></a:themeElements>
+      </a:theme>`,
+    )
+    const { element, parsed } = await openFixture(await zip.generateAsync({ type: 'uint8array' }))
+    expect(parsed.docDefaults?.eaThemeSlot).toBe(true)
+    const body = element.querySelector('.doc-page')!
+    expect(body.querySelector('strong .doc-east-asian-font')?.textContent).toBe('굵게')
+    const explicit = body.querySelector<HTMLElement>('[data-doc-style*="함초롬바탕"]')!
+    expect(explicit.style.getPropertyValue('--doc-east-asian-font')).toMatch(/^'함초롬바탕'/)
+    const paper = element.querySelector<HTMLElement>('.m-docx-flow-editor')!
+    const fallback = paper.style.getPropertyValue('--doc-east-asian-font')
+    expect(fallback.startsWith(`'${CSS.escape(font)}','Cambria',`)).toBe(true)
+  })
+
   it('exposes the PC model and freezes the submitted baseline while more edits arrive', async () => {
     const { editor, parsed } = await open()
     const change = vi.fn()

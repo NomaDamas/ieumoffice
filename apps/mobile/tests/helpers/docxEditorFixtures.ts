@@ -34,8 +34,9 @@ export function useDocxEditorFixtures() {
     vi.unstubAllGlobals()
   })
 
-  return async function openFixture(path: string, editable = true) {
-    const originalBytes = new Uint8Array(await readFile(resolve(repo, path)))
+  return async function openFixture(source: string | Uint8Array, editable = true) {
+    const originalBytes =
+      typeof source === 'string' ? new Uint8Array(await readFile(resolve(repo, source))) : source
     const parsed = await parseDocx(originalBytes)
     const element = document.createElement('div')
     document.body.append(element)

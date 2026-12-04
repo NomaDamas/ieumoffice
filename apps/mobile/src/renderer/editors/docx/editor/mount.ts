@@ -1,4 +1,6 @@
 import './flow.css'
+import '../../../assets/fonts/fonts.css'
+import JSZip from 'jszip'
 import { Editor } from '@tiptap/core'
 import { undoDepth, redoDepth } from '@tiptap/pm/history'
 import { isInTable } from '@tiptap/pm/tables'
@@ -27,7 +29,9 @@ import {
   docStyleCss,
   docThemeCss,
   docBodyFont,
+  docBodyEastAsiaFont,
 } from '../../../../../../docs/src/renderer/doc-style-css'
+import { cssFontFamily } from '../../../../../../docs/src/renderer/line-metrics'
 import { setModuleLang } from '../../../../../../docs/src/renderer/i18n/locale'
 import {
   EMPTY_PENDING_NUMBERING,
@@ -159,11 +163,36 @@ function appendNotes(root: HTMLElement, parsed: DocxParsed) {
   root.append(section)
 }
 
+async function defaultThemeHangulFont(parsed: DocxParsed, bytes: Uint8Array) {
+  const theme = parsed.themeFonts
+  if (
+    !parsed.docDefaults?.eaThemeSlot ||
+    docBodyEastAsiaFont(parsed) ||
+    (!theme?.minorScripts?.Hang && !theme?.majorScripts?.Hang)
+  ) {
+    return
+  }
+
+  // The parsed defaults retain the presence of a theme slot, but lose its major/minor name.
+  const zip = await JSZip.loadAsync(bytes)
+  const text = await zip.file('word/styles.xml')?.async('string')
+  if (!text) return
+  const xml = new DOMParser().parseFromString(text, 'application/xml')
+  const slot = xml
+    .querySelector('docDefaults > rPrDefault > rPr > rFonts')
+    ?.getAttributeNS(xml.documentElement.namespaceURI, 'eastAsiaTheme')
+  if (slot === 'majorEastAsia') return theme.majorScripts?.Hang
+  if (slot === 'minorEastAsia') return theme.minorScripts?.Hang
+}
+
 export const mountDocxEditor: MountDocxEditor = async (options) => {
   const { parsed, container, theme, lang } = options
   const id = ++nextInstance
   fontOwner = id
-  await adoptEmbeddedFonts(parsed.embeddedFonts)
+  const [, hangulFont] = await Promise.all([
+    adoptEmbeddedFonts(parsed.embeddedFonts),
+    defaultThemeHangulFont(parsed, options.originalBytes).catch(() => undefined),
+  ])
 
   const host = container.ownerDocument
   const win = host.defaultView!
@@ -174,10 +203,17 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
   root.dataset.docxFlow = String(id)
   root.dataset.docxTheme = theme
   root.dataset.docxEditing = String(options.editable)
+  const bodyFont = docBodyFont(parsed)
+  if (hangulFont) {
+    root.style.setProperty(
+      '--doc-east-asian-font',
+      `'${CSS.escape(hangulFont)}',${cssFontFamily(bodyFont ?? 'Calibri')}`,
+    )
+  }
   const scope = `[data-docx-flow="${id}"]`
   const styles = host.createElement('style')
   styles.textContent = [
-    docThemeCss(parsed.themeFonts, parsed.themeColors, !!docBodyFont(parsed)),
+    docThemeCss(parsed.themeFonts, parsed.themeColors, !!bodyFont),
     docStyleCss(parsed),
   ]
     .join('\n')
