@@ -105,6 +105,14 @@ export const it = {
   duplexOff: 'Disattivato',
   duplexLong: 'Capovolgi sul lato lungo',
   duplexShort: 'Capovolgi sul lato corto',
+  duplexHintPortraitLong: 'Le pagine si girano di lato, come un libro.',
+  duplexHintPortraitShort: "Le pagine si girano verso l'alto, come un calendario da muro.",
+  duplexHintLandscapeLong:
+    "Su un foglio orizzontale il lato lungo è in alto, quindi le pagine si girano verso l'alto come un calendario. Per girarle di lato, scegli il lato corto.",
+  duplexHintLandscapeShort:
+    'Su un foglio orizzontale il lato corto è di fianco, quindi le pagine si girano di lato come un libro.',
+  duplexHintMixed:
+    "Il lato lungo gira i fogli verticali di lato e quelli orizzontali verso l'alto. Il lato corto fa il contrario.",
   destination: 'Destinazione',
   destSavePdf: 'Salva come PDF',
   destSaveImages: 'Salva come immagini',

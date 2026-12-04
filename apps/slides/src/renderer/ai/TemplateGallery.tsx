@@ -274,7 +274,9 @@ function SavedCard({
 function roleKey(template: SlideTemplate, role: SlideTemplatePreviewRole): StringKey {
   if (role === 'cover') return 'aiTplRoleCover'
   if (role === 'body') return 'aiTplRoleBody'
-  return template.sampleAnalysis?.kind === 'diagram' ? 'aiTplRoleDiagram' : 'aiTplRoleTable'
+  return (template.analysisKind ?? template.sampleAnalysis?.kind) === 'diagram'
+    ? 'aiTplRoleDiagram'
+    : 'aiTplRoleTable'
 }
 
 function BuiltinDetails({

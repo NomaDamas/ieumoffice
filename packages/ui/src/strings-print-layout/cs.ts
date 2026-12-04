@@ -103,6 +103,14 @@ export const cs = {
   duplexOff: 'Vypnuto',
   duplexLong: 'Překlopit po delší straně',
   duplexShort: 'Překlopit po kratší straně',
+  duplexHintPortraitLong: 'Stránky se otáčejí do strany, jako kniha.',
+  duplexHintPortraitShort: 'Stránky se otáčejí nahoru, jako nástěnný kalendář.',
+  duplexHintLandscapeLong:
+    'Na listu na šířku je delší strana nahoře, takže se stránky otáčejí nahoru jako kalendář. Chcete-li je otáčet do strany, zvolte kratší stranu.',
+  duplexHintLandscapeShort:
+    'Na listu na šířku je kratší strana po boku, takže se stránky otáčejí do strany jako kniha.',
+  duplexHintMixed:
+    'Delší strana otáčí listy na výšku do strany a listy na šířku nahoru. Kratší strana naopak.',
   destination: 'Cíl výstupu',
   destSavePdf: 'Uložit jako PDF',
   destSaveImages: 'Uložit jako obrázky',

@@ -85,6 +85,8 @@ export interface SpecRun {
   color?: string
   font?: string
   gradient?: SpecLinearGradient
+  /** Tracking in pt (negative tightens), -20 to 40 */
+  letterSpacingPt?: number
 }
 
 export interface SpecParagraph {
@@ -177,7 +179,15 @@ function matchingBrace(text: string, start: number): number {
 export interface ParseSpecOptions {
   /** Accept local file paths and data: URLs as image sources (the CLI); default http(s) only. */
   localImages?: boolean
+  /**
+   * Element cap for a trusted page the app ships itself (a built-in template sample).
+   * Model output always keeps the default cap; values above SAMPLE_MAX_ELEMENTS are cut.
+   */
+  maxElements?: number
 }
+
+/** The highest element cap a trusted built-in page may ask for. */
+export const SAMPLE_MAX_ELEMENTS = 256
 
 export function parsePageSpec(
   raw: string,
@@ -211,6 +221,10 @@ export function parsePageSpecObject(
   opts: ParseSpecOptions = {},
 ): { ok: true; spec: PageSpec; warnings: string[] } | { ok: false; error: string } {
   const root = asRecord(parsed)
+  const maxElements = Math.min(
+    Math.max(opts.maxElements ?? MAX_ELEMENTS, MAX_ELEMENTS),
+    SAMPLE_MAX_ELEMENTS,
+  )
   const rawEls = Array.isArray(root.elements) ? root.elements : []
   if (rawEls.length === 0) return { ok: false, error: 'the "elements" array is missing or empty' }
 
@@ -250,6 +264,7 @@ export function parsePageSpecObject(
         const rr = asRecord(r)
         const t = typeof rr.text === 'string' ? rr.text.slice(0, MAX_TEXT_LEN) : ''
         const sizePt = num(rr.sizePt)
+        const letterSpacingPt = num(rr.letterSpacingPt)
         const gradient = effect(
           rr.gradient,
           parseLinearGradient,
@@ -257,11 +272,14 @@ export function parsePageSpecObject(
         )
         runs.push({
           text: t,
-          ...(sizePt ? { sizePt: Math.min(Math.max(sizePt, 6), 160) } : {}),
+          ...(sizePt ? { sizePt: Math.min(Math.max(sizePt, 6), 400) } : {}),
           ...(rr.bold === true ? { bold: true } : {}),
           ...(rr.italic === true ? { italic: true } : {}),
           ...(normColor(rr.color) ? { color: normColor(rr.color) } : {}),
           ...(gradient ? { gradient } : {}),
+          ...(letterSpacingPt
+            ? { letterSpacingPt: Math.min(Math.max(letterSpacingPt, -20), 40) }
+            : {}),
           ...(typeof rr.font === 'string' && rr.font.trim()
             ? { font: rr.font.trim().slice(0, 80) }
             : {}),
@@ -291,8 +309,8 @@ export function parsePageSpecObject(
   }
 
   for (const [i, rawEl] of rawEls.entries()) {
-    if (elements.length >= MAX_ELEMENTS) {
-      warnings.push(`element cap ${MAX_ELEMENTS} reached; the rest were dropped`)
+    if (elements.length >= maxElements) {
+      warnings.push(`element cap ${maxElements} reached; the rest were dropped`)
       break
     }
     const el = asRecord(rawEl)
@@ -309,16 +327,25 @@ export function parsePageSpecObject(
       warnings.push(`element ${i}: outside the ${canvasW}x${canvasH} canvas, dropped`)
       continue
     }
-    const cx = Math.max(0, Math.min(x, canvasW - 1))
-    const cy = Math.max(0, Math.min(y, canvasH - 1))
-    const cw = Math.max(0, Math.min(w - (cx - x), canvasW - cx))
-    const ch = Math.max(0, Math.min(h - (cy - y), canvasH - cy))
+    const type = el.type
+    // A text-free shape may bleed past the edge (the slide clips it): a disc or ring up to
+    // four canvas widths across that still reaches the slide. Anything else is clamped.
+    const bleed =
+      type === 'shape' &&
+      !(Array.isArray(el.paragraphs) && el.paragraphs.length) &&
+      w >= 1 &&
+      h >= 1 &&
+      w <= 4 * canvasW &&
+      h <= 4 * canvasW
+    const cx = bleed ? x : Math.max(0, Math.min(x, canvasW - 1))
+    const cy = bleed ? y : Math.max(0, Math.min(y, canvasH - 1))
+    const cw = bleed ? w : Math.max(0, Math.min(w - (cx - x), canvasW - cx))
+    const ch = bleed ? h : Math.max(0, Math.min(h - (cy - y), canvasH - cy))
     if (cw < 1 || ch < 1) {
       warnings.push(`element ${i}: outside the ${canvasW}x${canvasH} canvas, dropped`)
       continue
     }
     const base = { x: cx, y: cy, w: cw, h: ch }
-    const type = el.type
 
     if (type === 'image') {
       const url =
@@ -583,6 +610,7 @@ function toEngineParagraphs(paragraphs: SpecParagraph[]): Paragraph[] {
         ...(r.italic ? { italic: true } : {}),
         ...(r.color ? { color: r.color } : {}),
         ...(r.font ? { fontFamily: r.font, latinFont: r.font, eaFont: r.font } : {}),
+        ...(r.letterSpacingPt ? { letterSpacing: r.letterSpacingPt } : {}),
       }
       return r.gradient ? gradientTextRun(run, r.gradient) : run
     })

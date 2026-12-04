@@ -24,6 +24,8 @@ describe('the desktop code behind the phone edit journal', () => {
     // Compare changes here against journal/editJournal.ts before updating a
     // digest. Both reload the active sheet after filter removal. Mobile has
     // no live charts and gates filters until preload completes.
+    // The desktop's streamed AutoFilter for every value-mode workbook
+    // (usesStreamedFilter) stays desktop-only for the same reason.
     expect(
       blockDigest(
         'App.tsx',
@@ -31,7 +33,7 @@ describe('the desktop code behind the phone edit journal', () => {
         'const structuralDisposable =',
       ),
       'App.tsx journalDisposable',
-    ).toBe('bc17fa69ef0a1ae5525801d988ab127ee355ac47aaaa7401757c7e86edf672b4')
+    ).toBe('d650ea3c328b1e2c3e99c3a0769671d833bed47cd8a99a28f8dbed84ad88ca15')
     expect(
       blockDigest(
         'App.tsx',
@@ -39,7 +41,7 @@ describe('the desktop code behind the phone edit journal', () => {
         '// File-menu accelerators',
       ),
       'App.tsx structuralDisposable',
-    ).toBe('aa0edc7d081bae8680ee8fe06f147676e820099d89969a3514f86033312ec8b8')
+    ).toBe('0cc26c4c25b4e99e776c19c9376196a0071d3a8fbf5fc2920e2d9db284804c2e')
   })
 
   it('exports the journal functions the phone calls', () => {

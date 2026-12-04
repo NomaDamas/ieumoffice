@@ -105,6 +105,14 @@ export const fr = {
   duplexOff: 'Désactivé',
   duplexLong: 'Retourner sur le bord long',
   duplexShort: 'Retourner sur le bord court',
+  duplexHintPortraitLong: 'Les pages se tournent sur le côté, comme un livre.',
+  duplexHintPortraitShort: 'Les pages se tournent vers le haut, comme un calendrier mural.',
+  duplexHintLandscapeLong:
+    'Sur une feuille en paysage, le bord long est en haut : les pages se tournent vers le haut comme un calendrier. Pour les tourner sur le côté, choisissez le bord court.',
+  duplexHintLandscapeShort:
+    'Sur une feuille en paysage, le bord court est sur le côté : les pages se tournent sur le côté comme un livre.',
+  duplexHintMixed:
+    "Le bord long tourne les feuilles en portrait sur le côté et celles en paysage vers le haut. Le bord court fait l'inverse.",
   destination: 'Sortie',
   destSavePdf: 'Enregistrer en PDF',
   destSaveImages: 'Enregistrer en images',

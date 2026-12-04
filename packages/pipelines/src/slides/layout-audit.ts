@@ -349,6 +349,10 @@ export function auditSlideFindings(
   for (const e of entries) {
     if (findings.length >= budgetFor(3)) break
     const off = offSlide(e)
+    // A text-free shape that still reaches the slide is a bleed (a disc or band cut by the
+    // slide edge on purpose); only content past the edge, or a shape wholly off it, is a finding.
+    if (!off && !isContent(e) && (e.type === 'shape' || e.type === 'text' || e.type === 'group'))
+      continue
     const parts = off ? outside(e, 0) : outside(e)
     if (!parts.length) continue
     findings.push({

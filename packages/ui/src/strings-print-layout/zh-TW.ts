@@ -102,6 +102,12 @@ export const zhTW = {
   duplexOff: '單面',
   duplexLong: '雙面（長邊翻頁）',
   duplexShort: '雙面（短邊翻頁）',
+  duplexHintPortraitLong: '像書一樣向側面翻頁。',
+  duplexHintPortraitShort: '像月曆一樣向上翻頁。',
+  duplexHintLandscapeLong:
+    '橫向紙張的長邊在上方，因此會像月曆一樣向上翻頁。若要向側面翻頁，請選擇短邊翻頁。',
+  duplexHintLandscapeShort: '橫向紙張的短邊在側面，因此會像書一樣向側面翻頁。',
+  duplexHintMixed: '長邊翻頁時，直向紙張向側面翻，橫向紙張向上翻；短邊翻頁則相反。',
   destination: '輸出目標',
   destSavePdf: '儲存為 PDF',
   destSaveImages: '儲存為圖片',

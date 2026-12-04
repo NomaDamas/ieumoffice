@@ -544,13 +544,39 @@ export function extendLargeFilterRange(
   return true
 }
 
-/// Streamed, past the Full Load budget, and not a sheet added this session
-/// (those live entirely in the model).
-export function isLargeFilterSheet(state: LazyWorkbookState, sheetId: string): boolean {
+/// Streamed (value mode, not fully loaded) and not a sheet added this session
+/// (those live entirely in the model). Rust filters such a sheet whatever its
+/// size: a workbook within the Full Load budget used to have to load every
+/// sheet before its first filter, a long wait on a multi-sheet file.
+/// Formula mode preloads at open, so its filters wait for that instead.
+export function usesStreamedFilter(state: LazyWorkbookState, sheetId: string): boolean {
   return (
     !state.flags.preloadComplete &&
-    !state.editJournal.sheets.added.has(sheetId) &&
-    !fitsFullLoad(workbookCellCounts(state.file.sheets))
+    !state.formulaMode &&
+    !state.editJournal.sheets.added.has(sheetId)
+  )
+}
+
+/// Streamed and past the Full Load budget: loading everything is not offered.
+export function isLargeFilterSheet(state: LazyWorkbookState, sheetId: string): boolean {
+  return usesStreamedFilter(state, sheetId) && !fitsFullLoad(workbookCellCounts(state.file.sheets))
+}
+
+/// Rust evaluates value and condition criteria only. A colour criterion, being
+/// set or already on another column, needs the cells resident, so within the
+/// Full Load budget it still asks to load the workbook.
+export function filterNeedsResidentCells(
+  commandId: string,
+  params: unknown,
+  model: FilterModel | null,
+): boolean {
+  if (commandId === 'sheet.command.set-filter-criteria') {
+    const { criteria } = (params ?? {}) as { criteria?: IFilterColumn | null }
+    if (criteria?.colorFilters) return true
+  }
+  return (
+    model?.getAllFilterColumns().some(([, filter]) => !!filter.getColumnData().colorFilters) ??
+    false
   )
 }
 

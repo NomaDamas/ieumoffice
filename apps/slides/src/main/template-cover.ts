@@ -4,7 +4,13 @@
  * image fetcher stays disabled and the open deck is never used.
  */
 import { ipcMain } from 'electron'
-import { buildPagePptx, parsePageSpec, type PageSpec } from '@genoffice/pipelines/slides'
+import {
+  buildPagePptx,
+  loadTemplateSamples,
+  parsePageSpec,
+  SAMPLE_MAX_ELEMENTS,
+  type PageSpec,
+} from '@genoffice/pipelines/slides'
 import { listSlideTemplates } from '@genoffice/pipelines/slides/templates'
 import { openPptx } from '@genoffice/pptx-engine'
 import type { RenderSlide } from '@genoffice/pptx-render'
@@ -16,7 +22,9 @@ const PREVIEW_FIT_WIDTH_PX = 1280
 const previews = new Map<string, Promise<RenderSlide | null>>()
 
 async function buildPreview(sample: PageSpec): Promise<RenderSlide | null> {
-  const parsed = parsePageSpec(JSON.stringify(sample))
+  const parsed = parsePageSpec(JSON.stringify(sample), undefined, undefined, {
+    maxElements: SAMPLE_MAX_ELEMENTS,
+  })
   if (!parsed.ok) return null
   const metrics = getFontMetrics()
   const { bytes } = await buildPagePptx(parsed.spec, {
@@ -34,19 +42,23 @@ export function renderTemplatePreview(
 ): Promise<RenderSlide | null> {
   if (typeof id !== 'string' || (lang !== 'ko' && lang !== 'en')) return Promise.resolve(null)
   if (role !== 'cover' && role !== 'body' && role !== 'analysis') return Promise.resolve(null)
-  const template = listSlideTemplates().find((t) => t.id === id)
-  if (!template) return Promise.resolve(null)
-  const sample = {
-    cover: template.sampleCover[lang],
-    body: template.sampleBody?.[lang],
-    analysis: template.sampleAnalysis?.samples[lang],
-  }[role]
-  if (!sample) return Promise.resolve(null)
-
   const key = [id, lang, role].join('\n')
   const cached = previews.get(key)
   if (cached) return cached
-  const pending = buildPreview(sample).catch(() => null)
+  const template = listSlideTemplates().find((t) => t.id === id)
+  if (!template) return Promise.resolve(null)
+  const pending = loadTemplateSamples(template)
+    .then((samples) => {
+      const sample =
+        samples &&
+        {
+          cover: samples.cover[lang],
+          body: samples.body?.[lang],
+          analysis: samples.analysis?.samples[lang],
+        }[role]
+      return sample ? buildPreview(sample) : null
+    })
+    .catch(() => null)
   previews.set(key, pending)
   void pending.then((slide) => {
     if (!slide) previews.delete(key)

@@ -106,6 +106,14 @@ export const es = {
   duplexOff: 'Desactivado',
   duplexLong: 'Voltear por el borde largo',
   duplexShort: 'Voltear por el borde corto',
+  duplexHintPortraitLong: 'Las páginas pasan hacia el lado, como un libro.',
+  duplexHintPortraitShort: 'Las páginas pasan hacia arriba, como un calendario de pared.',
+  duplexHintLandscapeLong:
+    'En una hoja horizontal el borde largo queda arriba, así que las páginas pasan hacia arriba como un calendario. Para pasarlas hacia el lado, elija el borde corto.',
+  duplexHintLandscapeShort:
+    'En una hoja horizontal el borde corto queda al lado, así que las páginas pasan hacia el lado como un libro.',
+  duplexHintMixed:
+    'El borde largo pasa las hojas verticales hacia el lado y las horizontales hacia arriba. El borde corto hace lo contrario.',
   destination: 'Destino',
   destSavePdf: 'Guardar como PDF',
   destSaveImages: 'Guardar como imágenes',

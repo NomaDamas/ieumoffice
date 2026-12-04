@@ -89,6 +89,26 @@ export function effectiveCollate(options: PrintLayoutOptions, collate: boolean):
 }
 
 /**
+ * The line under the duplex field that says which way the printed sheets
+ * turn. The edge is the paper's own edge, so on a landscape sheet the long
+ * edge is the top and "long edge" turns upward like a calendar, which reads as
+ * the short edge to someone thinking in portrait. `faces` are the printed
+ * sheets (after any layout); null when there is nothing to say.
+ */
+export function duplexHintKey(
+  duplex: PrintLayoutDuplex,
+  faces: readonly PageSize[] | undefined,
+): PrintLayoutStringKey | null {
+  if (duplex === 'simplex' || !faces || faces.length === 0) return null
+  const landscape = faces.filter((f) => f.widthPt > f.heightPt).length
+  if (landscape > 0 && landscape < faces.length) return 'duplexHintMixed'
+  if (landscape > 0) {
+    return duplex === 'longEdge' ? 'duplexHintLandscapeLong' : 'duplexHintLandscapeShort'
+  }
+  return duplex === 'longEdge' ? 'duplexHintPortraitLong' : 'duplexHintPortraitShort'
+}
+
+/**
  * Duplex an option forces in an editor with its own duplex field (spec 4.6).
  * Odd/even means the user turns the sheets by hand, so it wins over booklet.
  */
