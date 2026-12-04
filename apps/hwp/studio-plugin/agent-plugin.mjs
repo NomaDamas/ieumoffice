@@ -11942,6 +11942,9 @@ export const agentPlugin = {
           )
         }
         const line = lineName === null ? null : borderRuleOf({ line: lineName }).line
+        if (given.from !== undefined && given.from !== null) {
+          return setColumnsFrom(given.from, given.occurrence ?? null, count, gapMm, gap, line)
+        }
         const done = change(
           'set-columns',
           (doc) => {
@@ -11970,6 +11973,61 @@ export const agentPlugin = {
         if (!done.ok || count === 1) return done
         const wide = host.read((doc) => tablesWiderThanColumn(doc))
         return wide.length > 0 ? { ...done, wide } : done
+
+        /**
+         * Hangul's 다단 설정 나누기: the columns change from the body paragraph that holds
+         * `find` to the end of the section (or to the next such break). The paragraphs before
+         * it keep their columns, so the head of a quiz (title, name line, goals) stays one
+         * column wide over a body in two.
+         */
+        function setColumnsFrom(find, occurrence, count, gapMm, gap, line) {
+          if (typeof find !== 'string' || find.length === 0) {
+            throw fail('BAD_ARGUMENT', 'from must be text of the paragraph the columns start at')
+          }
+          const plan = (doc) => {
+            const hits = searchAll(doc, find)
+            const picked = pickHit(hits, occurrence)
+            const refuse = (reason) => ({
+              refusal: {
+                ok: false,
+                reason,
+                count: hits.length,
+                ...(reason === 'ambiguous' ? { matches: listMatches(doc, hits) } : {}),
+              },
+            })
+            if (typeof doc.setColumnDefAt !== 'function') return refuse('unsupported_engine')
+            if (!picked.hit) return refuse(picked.reason)
+            if (!isReplaceable(picked.hit) || cellPathOf(picked.hit)) return refuse('in_table')
+            // the first paragraph holds the columns of the whole section: count without from
+            if (picked.hit.para === 0) return refuse('at_start')
+            return { hit: picked.hit }
+          }
+          const refusal = host.read((doc) => plan(doc).refusal ?? null)
+          if (refusal) return refusal
+          const done = change('set-columns-from', (doc) => {
+            const { hit } = plan(doc)
+            if (!hit) throw fail('CHANGED', 'the document changed mid-call')
+            const made = parse(
+              doc.setColumnDefAt(
+                hit.sec,
+                hit.para,
+                JSON.stringify({ count, spacingHu: gap, ...(line ? { separator: line } : {}) }),
+              ),
+            )
+            if (!made || made.ok !== true)
+              throw fail('ENGINE', 'the columns could not be set there')
+            return {
+              ok: true,
+              count,
+              gapMm: count > 1 ? gapMm : 0,
+              from: { sec: hit.sec, para: hit.para },
+              place: { sec: hit.sec, para: hit.para, offset: 0, length: 0 },
+            }
+          })
+          if (!done.ok || count === 1) return done
+          const wide = host.read((doc) => tablesWiderThanColumn(doc))
+          return wide.length > 0 ? { ...done, wide } : done
+        }
       }),
 
       /**

@@ -1920,7 +1920,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'set_columns',
     edits: true,
     description:
-      'Lay the body text out in columns of one width (다단), in the whole document; count 1 takes the columns away. Call it after writing the text and before adding tables: a table added afterwards is one column wide, and tables that are already there keep their width.',
+      'Lay the body text out in columns of one width (다단): in the whole document, or with from from that body paragraph on (다단 설정 나누기), so that the paragraphs before it (the head of a quiz: title, name line, goals) stay one column wide; count 1 takes the columns away. Call it after writing the text and before adding tables: a table added afterwards is one column wide, and tables that are already there keep their width.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1934,6 +1934,16 @@ const TOOLS: HwpToolDef[] = [
           enum: ['none', 'solid', 'dashed', 'dotted'],
           description:
             'a thin line down the middle of each gap, as a test paper has; none takes it away; left out, the line stays as it is',
+        },
+        from: {
+          type: 'string',
+          description:
+            'text of the body paragraph the columns start at; the paragraphs before it keep theirs. Left out, the whole document',
+        },
+        occurrence: {
+          type: 'integer',
+          description:
+            'which match of from, counted from 1, when the text is in more than one place',
         },
       },
       required: ['count'],
@@ -7088,10 +7098,19 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (typeof count !== 'number' || !Number.isInteger(count)) {
           return bad(call, 'count must be a whole number of columns')
         }
+        const from = typeof call.input.from === 'string' ? call.input.from : null
+        if (from !== null && hasLineBreak(from)) return bad(call, ONE_LINE_FIND_HELP('from'))
         const spec = {
           count,
           ...(typeof call.input.gap_mm === 'number' ? { gapMm: call.input.gap_mm } : {}),
           ...(typeof call.input.line === 'string' ? { line: call.input.line as never } : {}),
+          ...(from !== null
+            ? {
+                from,
+                occurrence:
+                  typeof call.input.occurrence === 'number' ? call.input.occurrence : null,
+              }
+            : {}),
         }
         const outcome = await changeWithMemoApproval(
           () => bridge.setColumns(spec),
@@ -7100,13 +7119,35 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (outcome.kind !== 'done')
           return bad(call, memoRemovalDeclined(outcome.refusal, outcome.kind))
         const result = outcome.result
-        if (!result.ok) return bad(call, 'Nothing was changed.')
+        if (!result.ok) {
+          if (!('reason' in result)) return bad(call, 'Nothing was changed.')
+          const why: Record<string, string> = {
+            not_found: 'no body paragraph holds that text',
+            ambiguous: `that text is in ${result.count} places: give occurrence, or more of the text`,
+            no_such_occurrence: `that text is in only ${result.count} places`,
+            in_table: 'that text is in a table cell; columns start at a body paragraph',
+            at_start:
+              'that is the first paragraph, whose columns are those of the whole document: leave from out',
+            unsupported_engine: 'this editor cannot start columns at a paragraph',
+          }
+          return bad(call, `Nothing was changed: ${why[result.reason] ?? result.reason}.`)
+        }
         deps.onChange({
           kind: 'format',
           from: label('aiColumns'),
           to: String(result.count),
           count: 1,
         })
+        if ('from' in result) {
+          return {
+            output:
+              result.count > 1
+                ? `From paragraph ${result.from.para + 1} on, the text runs in ${result.count} columns with ${result.gapMm} mm between them (다단 설정 나누기); the paragraphs before it keep their columns.${wideTablesNote(result.wide)}`
+                : `From paragraph ${result.from.para + 1} on, the text runs in one column.`,
+            mutated: true,
+            summary: label('aiToolColumnsSet', { count: result.count }),
+          }
+        }
         return {
           output:
             result.count > 1

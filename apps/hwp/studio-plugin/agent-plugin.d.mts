@@ -577,6 +577,27 @@ export type AgentColumnsResult =
       line?: AgentColumnLineDrawn | 'none'
       lineKept?: true
     }
+  /** from a paragraph on (다단 설정 나누기): the paragraph the columns start at */
+  | {
+      ok: true
+      count: number
+      gapMm: number
+      from: { sec: number; para: number }
+      place: AgentPlace
+      wide?: number[]
+    }
+  | {
+      ok: false
+      reason:
+        | 'not_found'
+        | 'ambiguous'
+        | 'no_such_occurrence'
+        | 'in_table'
+        | 'at_start'
+        | 'unsupported_engine'
+      count: number
+      matches?: AgentMatch[]
+    }
   | AgentMemoRemovalRefusal
 
 /** The line round every page: as a cell's border line is told; line "none" takes it away. */
@@ -2252,7 +2273,14 @@ export interface AgentPluginSurface {
   /** check form structure integrity, page growth, and leftover placeholders/forbidden words */
   checkFormGuard(options?: AgentFormGuardOptions): AgentFormGuardResult
   setColumns(
-    spec: { count: number; gapMm?: number | null; line?: AgentColumnLine | 'none' | null },
+    spec: {
+      count: number
+      gapMm?: number | null
+      line?: AgentColumnLine | 'none' | null
+      /** text of the body paragraph the columns start at (다단 설정 나누기); left out, the whole document */
+      from?: string | null
+      occurrence?: number | null
+    },
     options?: AgentChangeOptions,
   ): AgentColumnsResult
   insertBreak(

@@ -1,0 +1,137 @@
+/**
+ * Columns from a paragraph on (Hangul's 다단 설정 나누기): the head of a quiz stays one
+ * column wide and the questions run in two under it. Built the way the AI builds a sheet
+ * (text, head table, columns, look, answer box, answer page) in an opened HWP file whose
+ * changes the editor lays out in one go, and checked against a save and a reopen.
+ */
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { beforeAll, describe, expect, it } from 'vitest'
+import init, { HwpDocument } from '@rhwp/core'
+import { agentPlugin, type AgentPluginHost } from '../studio-plugin/agent-plugin.mjs'
+
+const require = createRequire(import.meta.url)
+
+beforeAll(async () => {
+  const wasm = join(dirname(require.resolve('@rhwp/core')), 'rhwp_bg.wasm')
+  await init({ module_or_path: readFileSync(wasm) })
+})
+
+function open() {
+  const blank = HwpDocument.createEmpty()
+  blank.createBlankDocument()
+  // as the editor has it: a file opened from disk, changes laid out once per call
+  const doc = new HwpDocument(blank.exportHwp())
+  const host = {
+    read: (fn: (d: never) => unknown) => fn(doc as never),
+    transaction: (_label: string, fn: (tx: never) => unknown) => {
+      let deferred = false
+      const result = fn({
+        doc: () => doc,
+        deferPagination: () => {
+          if (deferred) return
+          deferred = true
+          doc.beginDeferredPagination()
+        },
+      } as never)
+      if (deferred) doc.flushDeferredPagination()
+      return result
+    },
+    events: { on: () => 0 },
+    automation: { registerCommand: () => {}, execute: () => ({ ok: false }) },
+  } as unknown as AgentPluginHost
+  return { plugin: agentPlugin.activate(host), doc: () => doc }
+}
+
+/** Page, and left or right column, of the first line of each body paragraph. */
+function places(doc: HwpDocument): string[] {
+  const middle = 297.6 // half the width of an A4 page, in px
+  return Array.from({ length: doc.getParagraphCount(0) }, (_, para) => {
+    const rect = JSON.parse(doc.getCursorRect(0, para, 0)) as { pageIndex: number; x: number }
+    return `${rect.pageIndex}${rect.x > middle + 20 ? 'R' : 'L'}`
+  })
+}
+
+const QUESTIONS = Array.from({ length: 6 }, (_, n) => [
+  `${n + 1}. 저항이 일정한 도체에서 전압과 전류의 관계로 옳은 것을 고르시오.`,
+  '① 전압이 커지면 전류는 작아진다.',
+  '② 전압이 커지면 전류도 커진다.',
+  '③ 전압이 변해도 전류는 변하지 않는다.',
+  '④ 전압이 커지면 저항이 커진다.',
+]).flat()
+
+function quiz() {
+  const editor = open()
+  const { plugin } = editor
+  plugin.setPageSetup({ paper: 'A4', margins: { left: 20, right: 20 } })
+  plugin.insertParagraphs('', null, 'end', [...QUESTIONS, '- 끝 -'])
+  plugin.insertTable(QUESTIONS[0]!, null, 'before', [
+    ['', '', '', ''],
+    ['과목', '과학', '이름', ''],
+    ['학습 목표', '', '', ''],
+  ])
+  plugin.mergeCells(1, { row: 1, col: 1 }, { row: 1, col: 4 })
+  plugin.mergeCells(1, { row: 3, col: 2 }, { row: 3, col: 4 })
+  plugin.fillCells(
+    1,
+    [
+      { row: 1, col: 1, text: '옴의 법칙 형성평가' },
+      { row: 3, col: 2, text: '• 전압과 전류의 관계를 설명할 수 있다.\n• 전류를 구할 수 있다.' },
+    ],
+    true,
+  )
+  return editor
+}
+
+describe('columns from the first question on', () => {
+  it('keeps the head in one column and runs the questions in two', () => {
+    const { plugin, doc } = quiz()
+    const result = plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    expect(result).toMatchObject({ ok: true, count: 2, gapMm: 8 })
+    plugin.styleParagraphs({
+      styles: [
+        { name: '문항', format: { size: 10.5, spaceBefore: 12 } },
+        { name: '선지', format: { size: 10.5, marginLeft: 5 } },
+      ],
+      apply: [
+        { style: '문항', numbered: '1.' },
+        { style: '선지', numbered: '①' },
+      ],
+    })
+    const live = places(doc())
+    // the head table's paragraph and the first question start the page in the left column
+    expect(live[0]).toBe('0L')
+    // the questions fill the left column and go on in the right one, on one page
+    expect(doc().pageCount()).toBe(1)
+    expect(live.some((place) => place === '0R')).toBe(true)
+    const again = new HwpDocument(doc().exportHwp())
+    expect(again.pageCount()).toBe(doc().pageCount())
+    expect(places(again)).toEqual(live)
+  })
+
+  it('lays out text written after the columns as a reopen does', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    plugin.insertParagraphs('3. 저항이', null, 'before', [
+      '(보충) 전압과 전류의 관계를 그래프로 나타내면 원점을 지나는 직선이다.',
+    ])
+    plugin.insertTable('6. 저항이', null, 'after', [['']])
+    const again = new HwpDocument(doc().exportHwp())
+    expect(again.pageCount()).toBe(doc().pageCount())
+    expect(places(again)).toEqual(places(doc()))
+  })
+
+  it('refuses the first paragraph and text it cannot find', () => {
+    const { plugin } = quiz()
+    expect(plugin.setColumns({ count: 2, from: '없는 글' })).toMatchObject({
+      ok: false,
+      reason: 'not_found',
+    })
+    expect(plugin.setColumns({ count: 2, from: '저항이 일정한' })).toMatchObject({
+      ok: false,
+      reason: 'ambiguous',
+      count: 6,
+    })
+  })
+})
