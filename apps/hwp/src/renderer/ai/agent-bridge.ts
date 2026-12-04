@@ -83,6 +83,7 @@ const METHODS = [
   'printPageSizes',
   'printFontsReady',
   'documentRevision',
+  'notifySavedAtRevision',
   'previewPage',
   'pageTarget',
   'formatCells',

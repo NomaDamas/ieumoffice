@@ -361,6 +361,7 @@ export function MemoPanel({
   const [editor, setEditor] = useState<MemoEditor | null>(null)
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(false)
+  const openingRef = useRef(false)
   const [modalError, setModalError] = useState<{ key: StringKey; detail?: string } | null>(null)
   const [locks, setLocks] = useState<MemoLockState>(emptyMemoLockState)
   const aliveRef = useRef(true)
@@ -376,6 +377,8 @@ export function MemoPanel({
   const savingRef = useRef(false)
 
   if (!tabIdRef.current) tabIdRef.current = newTabId()
+  const localLockOwner = tabIdRef.current
+  const foreignLockOwner = `${localLockOwner}:foreign`
 
   const modalOpen = editor !== null
   const locked = memoIsLocked(locks)
@@ -526,18 +529,28 @@ export function MemoPanel({
     }
   }, [modalOpen])
 
-  // the editor takes no keys, clicks or paste while any memo modal is open
   useEffect(() => {
-    void bridge.setMemoLock(locked).catch(() => {})
+    void bridge.setMemoLock(hasForeignLock, foreignLockOwner).catch(() => {})
+    return () => {
+      if (hasForeignLock) void bridge.setMemoLock(false, foreignLockOwner).catch(() => {})
+    }
+  }, [bridge, hasForeignLock, foreignLockOwner])
+
+  useEffect(() => {
     onModalOpenChange(locked)
-  }, [locked, bridge, onModalOpenChange])
+  }, [locked, onModalOpenChange])
+
+  const setLocalLock = useCallback(
+    (held: boolean) => bridge.setMemoLock(held, localLockOwner),
+    [bridge, localLockOwner],
+  )
 
   useEffect(
     () => () => {
-      void bridge.setMemoLock(false).catch(() => {})
+      void setLocalLock(false).catch(() => {})
       onModalOpenChange(false)
     },
-    [bridge, onModalOpenChange],
+    [setLocalLock, onModalOpenChange],
   )
 
   useEffect(() => {
@@ -547,13 +560,14 @@ export function MemoPanel({
   }, [modalOpen])
 
   const closeEditor = useCallback(() => {
+    void setLocalLock(false).catch(() => {})
     setEditor(null)
     setModalError(null)
     setBusy(false)
     const back = returnFocusRef.current
     returnFocusRef.current = null
     if (back) requestAnimationFrame(() => back.focus())
-  }, [])
+  }, [setLocalLock])
 
   /** remember where to put the caret back, then show the dialog */
   const openEditor = useCallback((next: MemoEditor) => {
@@ -580,7 +594,7 @@ export function MemoPanel({
   )
 
   const beginInsert = useCallback(async () => {
-    if (opening || busy || editor) return
+    if (openingRef.current || busy || editor) return
     if (unsupported) {
       onNotice({ key: 'memoUnsupportedBuild', tone: 'error' })
       return
@@ -589,8 +603,11 @@ export function MemoPanel({
       onNotice({ key: 'memoLockedElsewhere' })
       return
     }
+    openingRef.current = true
     setOpening(true)
+    let opened = false
     try {
+      await setLocalLock(true)
       const selection = await bridge.memoSelection()
       if (!selection.ok) {
         onNotice({ key: memoSelectionError(selection.reason), tone: 'error' })
@@ -599,6 +616,7 @@ export function MemoPanel({
       const preview = memoSelectionPreview(selection)
       const asked = window.hwpApi.getAuthorName?.()
       const setting = asked ? await asked.catch(() => null) : null
+      if (!aliveRef.current) return
       openEditor({
         mode: 'insert',
         memoId: null,
@@ -608,12 +626,15 @@ export function MemoPanel({
         caret: preview.caret,
         text: '',
       })
+      opened = true
     } catch {
       onNotice({ key: 'memoErrSave', tone: 'error' })
     } finally {
-      setOpening(false)
+      if (!opened) void setLocalLock(false).catch(() => {})
+      openingRef.current = false
+      if (aliveRef.current) setOpening(false)
     }
-  }, [opening, busy, editor, unsupported, foreignOnly, bridge, onNotice, openEditor])
+  }, [busy, editor, unsupported, foreignOnly, bridge, onNotice, openEditor, setLocalLock])
 
   // the editor's Insert > Memo menu asks for the same dialog as the panel's button
   useEffect(() => {
@@ -626,9 +647,12 @@ export function MemoPanel({
 
   const beginEdit = useCallback(
     async (memo: AgentMemo) => {
-      if (opening || busy || editor || foreignOnly || !canEditMemo(memo)) return
+      if (openingRef.current || busy || editor || foreignOnly || !canEditMemo(memo)) return
+      openingRef.current = true
       setOpening(true)
+      let opened = false
       try {
+        await setLocalLock(true)
         const listed = await bridge.listMemos()
         const fresh = listed.memos.find((one) => one.id === memo.id) ?? memo
         if (!canEditMemo(fresh)) {
@@ -636,6 +660,7 @@ export function MemoPanel({
           onNotice({ key })
           return
         }
+        if (!aliveRef.current) return
         openEditor({
           mode: 'edit',
           memoId: fresh.id,
@@ -645,13 +670,16 @@ export function MemoPanel({
           caret: false,
           text: fresh.text,
         })
+        opened = true
       } catch {
         onNotice({ key: 'memoErrLoad', tone: 'error' })
       } finally {
-        setOpening(false)
+        if (!opened) void setLocalLock(false).catch(() => {})
+        openingRef.current = false
+        if (aliveRef.current) setOpening(false)
       }
     },
-    [opening, busy, editor, foreignOnly, bridge, onNotice, openEditor],
+    [busy, editor, foreignOnly, bridge, onNotice, openEditor, setLocalLock],
   )
 
   const save = useCallback(async () => {
@@ -675,7 +703,9 @@ export function MemoPanel({
           setModalError({ key: 'memoErrNone' })
           return
         }
-        const result = await bridge.insertMemo(editor.anchor, editor.author, text)
+        const result = await bridge.insertMemo(editor.anchor, editor.author, text, {
+          memoLockOwner: localLockOwner,
+        })
         if (!result.ok) {
           setModalError({ key: memoMutationErrorKey('save', result.reason), detail: result.reason })
           return
@@ -689,7 +719,7 @@ export function MemoPanel({
           setModalError({ key: 'memoErrSave' })
           return
         }
-        const result = await bridge.setMemo(editor.memoId, text)
+        const result = await bridge.setMemo(editor.memoId, text, { memoLockOwner: localLockOwner })
         if (!result.ok) {
           setModalError({
             key: memoMutationErrorKey('save', result.reason, result.why),
@@ -709,7 +739,7 @@ export function MemoPanel({
       savingRef.current = false
       if (aliveRef.current) setBusy(false)
     }
-  }, [editor, busy, contended, bridge, closeEditor, load, reveal])
+  }, [editor, busy, contended, bridge, closeEditor, load, reveal, localLockOwner])
 
   // Esc cancels and Ctrl+Enter saves wherever the focus is in the modal
   const saveRef = useRef<() => Promise<void>>(async () => {})

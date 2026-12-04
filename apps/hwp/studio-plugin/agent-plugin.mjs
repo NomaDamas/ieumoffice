@@ -590,8 +590,8 @@ const memoSummaryOf = (entry) => ({
 })
 
 /** The memo list with where each anchor is on the pages: what the panel shows. */
-function memoListOf(doc) {
-  return memoEntriesOf(doc).map((entry) => {
+function memoListOf(doc, entries = memoEntriesOf(doc)) {
+  return entries.map((entry) => {
     let rects
     try {
       rects = memoRectsOf(doc, entry)
@@ -8269,7 +8269,7 @@ export const agentPlugin = {
     let memoSelected = null
     let memoLayer = null
     let memoCopied = 0
-    let memoLocked = false
+    const memoLockOwners = new Set()
     // a copy of memo-bearing text made in this instance, and one told on the channel by
     // another instance: a paste that brings neither still needs the app's notice
     const memoInstance = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
@@ -8303,9 +8303,9 @@ export const agentPlugin = {
     }
 
     /** Draw the memo anchors again now, and once more after the editor re-lays the pages. */
-    const refreshMemoAnchors = () => {
+    const refreshMemoAnchors = (entries) => {
       try {
-        host.automation.execute(MEMO_MARK_COMMAND)
+        host.automation.execute(MEMO_MARK_COMMAND, entries ? { entries } : undefined)
       } catch {
         // an editor without commands: the panel still lists the memos
       }
@@ -8321,7 +8321,7 @@ export const agentPlugin = {
     }
 
     /** Put the memo anchors where the editor lays their places out, as it draws its selection. */
-    const drawMemoAnchors = (services) => {
+    const drawMemoAnchors = (services, entries) => {
       const page = globalThis.document
       const content = page ? page.querySelector('#scroll-content') : null
       if (!content) return
@@ -8368,7 +8368,7 @@ export const agentPlugin = {
       if (!scroll || !viewport) return
       let memos
       try {
-        memos = host.read(memoListOf)
+        memos = host.read((doc) => memoListOf(doc, entries))
       } catch {
         return
       }
@@ -8400,9 +8400,9 @@ export const agentPlugin = {
 
     /** A change the user made: memos may have gone, and their anchors moved. */
     const memosAfterUserEdit = () => {
-      if (memoKnown && memoKnown.length > 0) {
-        syncMemos({ notify: true })
-      } else if (!memoProbeTimer) {
+      const hasMemos = memoKnown && memoKnown.length > 0
+      const entries = hasMemos ? syncMemos({ notify: true }) : null
+      if (!hasMemos && !memoProbeTimer) {
         // nothing was known to watch: look again after the typing stops, for memos pasted in
         memoProbeTimer = setTimeout(() => {
           memoProbeTimer = null
@@ -8410,7 +8410,7 @@ export const agentPlugin = {
           refreshMemoAnchors()
         }, MEMO_PROBE_MS)
       }
-      refreshMemoAnchors()
+      refreshMemoAnchors(entries)
     }
 
     /** The list command's answer: a command returns nothing itself. */
@@ -8518,14 +8518,20 @@ export const agentPlugin = {
       }
     }
 
-    /** Block the editor's input while a memo modal is open in the app. */
-    const setMemoLock = (locked) => {
-      memoLocked = locked === true
+    const requireMemoEditAccess = (owner) => {
+      if (memoLockOwners.size === 0) return
+      if (memoLockOwners.size === 1 && memoLockOwners.has(owner)) return
+      throw fail('MEMO_LOCKED', 'The memo editor is open. Close it before editing the document.')
+    }
+
+    const setMemoLock = (locked, owner = 'command') => {
+      if (locked) memoLockOwners.add(owner)
+      else memoLockOwners.delete(owner)
+      const memoLocked = memoLockOwners.size > 0
       if (memoLocked) {
         const target = globalThis.document
         if (target && !stopMemoLock) {
           const block = (event) => {
-            if (!memoLocked) return
             event.preventDefault()
             event.stopPropagation()
             event.stopImmediatePropagation?.()
@@ -9244,9 +9250,9 @@ export const agentPlugin = {
       host.automation.registerCommand({
         id: MEMO_MARK_COMMAND,
         label: 'Draw the memo anchors',
-        execute: (services) => {
+        execute: (services, params) => {
           try {
-            drawMemoAnchors(services)
+            drawMemoAnchors(services, Array.isArray(params?.entries) ? params.entries : undefined)
           } catch {
             // the anchors are a help; a page that cannot take them stays as it is
           }
@@ -9381,6 +9387,7 @@ export const agentPlugin = {
     }
 
     const change = (label, fn, options) => {
+      requireMemoEditAccess(MEMO_CHANGES.has(label) ? options?.memoLockOwner : undefined)
       const allowMemoRemoval = options?.allowMemoRemoval === true || options?.memoPolicy === 'allow'
       const approvedMemos = Array.isArray(options?.approvedMemoIds)
         ? new Set(options.approvedMemoIds)
@@ -9756,6 +9763,10 @@ export const agentPlugin = {
 
       /** Moves with every edit of the document and every document swapped in; reads nothing. */
       documentRevision: () => revision,
+      notifySavedAtRevision: guarded((fileName, expectedRevision) => {
+        if (revision !== expectedRevision) return
+        return globalThis.rhwpStudio.notifySaved(fileName)
+      }),
 
       /** The whole document as plain text, table cells included, in reading order. */
       readText: guarded(() => {
@@ -14800,7 +14811,7 @@ export const agentPlugin = {
       }),
 
       /** Take the editor's input away while the app's memo modal is open. */
-      setMemoLock: guarded((locked) => setMemoLock(locked === true)),
+      setMemoLock: guarded((locked, owner) => setMemoLock(locked === true, owner)),
 
       /** Register the editor's View menu entries for the left workpane (Outline / Find / optional Bibliography). */
       installWorkpaneMenu: guarded((labels) => installWorkpaneMenu(host, labels)),
@@ -14825,6 +14836,7 @@ export const agentPlugin = {
        * awaits any command-error recovery report before resolving.
        */
       runMacro: guarded(async (source, options) => {
+        requireMemoEditAccess()
         if (typeof source !== 'string') {
           throw fail('BAD_ARGUMENT', 'source must be a string')
         }
@@ -15734,6 +15746,7 @@ export const agentPlugin = {
        * in one go, so nothing can slip in between them.
        */
       undo: guarded((steps, expectedForeign) => {
+        requireMemoEditAccess()
         if (!Number.isInteger(steps) || steps < 1 || steps > MAX_UNDO_STEPS) {
           throw fail('BAD_ARGUMENT', 'steps must be a small positive integer')
         }
