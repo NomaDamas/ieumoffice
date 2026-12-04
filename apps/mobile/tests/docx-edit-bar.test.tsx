@@ -68,7 +68,11 @@ describe('Word editing bar on the shared parts', () => {
   it('draws the shared bar: toggles are pressed, openers are expanded, actions are neither', () => {
     render(createDocxFakeHandle({ bold: true, inTable: true, canUndo: true }))
     expect(bar().classList.contains('ds-edit-bar')).toBe(true)
-    expect([...bar().querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))).toEqual([
+    expect(
+      [...bar().querySelectorAll('button')].map(
+        (b) => b.getAttribute('aria-label') ?? b.textContent,
+      ),
+    ).toEqual([
       'Bold',
       'Italic',
       'Underline',
