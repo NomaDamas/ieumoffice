@@ -111,7 +111,11 @@
 /* Univer's formula bar (the desktop part the phone mounts): its ✕ ✓ fx and
    fold buttons are about 24 px; give each a 48 px press area (spec 2.8-1). */
 .m-sheets-grid-host [data-u-comp='formula-bar'] {
-  min-height: var(--m-hit);
+  --m-formula-bar-height: var(--m-hit);
+  /* Center the desktop editor's 28 px first line in the taller touch row. */
+  --m-formula-editor-inset: calc((var(--m-formula-bar-height) - 28px) / 2);
+  min-height: var(--m-formula-bar-height);
+  background: var(--chrome-bg) !important;
 }
 
 /* While a cell is edited (formulaBarEmphasis.ts marks the host): a taller bar
@@ -119,9 +123,38 @@
    size, since Univer draws it on a canvas (spec B4). The outline is inset so
    the layout under the bar does not move. */
 .m-sheets-grid-host[data-formula-bar-emphasis] [data-u-comp='formula-bar'] {
-  min-height: calc(var(--m-hit) + var(--m-space-3));
+  --m-formula-bar-height: calc(var(--m-hit) + var(--m-space-3));
   outline: 2px solid var(--m-accent);
   outline-offset: -2px;
+}
+
+.m-sheets-grid-host [data-u-comp='formula-bar'] > div:nth-child(2),
+.m-sheets-grid-host [data-u-comp='formula-bar'] > div:nth-child(2) > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-sheets-grid-host [data-u-comp='formula-bar'] > div:nth-child(2) > div:last-child > div:first-child {
+  min-width: 0;
+  margin-block-start: var(--m-formula-editor-inset);
+  background: transparent !important;
+}
+
+/* Keep the space above the measured canvas inside the editor's touch target. */
+.m-sheets-grid-host
+  [data-u-comp='formula-bar']
+  > div:nth-child(2)
+  > div:last-child
+  > div:first-child::before {
+  position: absolute;
+  inset: calc(-1 * var(--m-formula-editor-inset)) 0 100%;
+  content: '';
+}
+
+/* Univer inverts the white document background to black in dark mode.
+   Screen the canvas over the chrome so that black shows the chrome color. */
+.m-sheets-grid-host .univer-dark [data-u-comp='formula-bar'] canvas {
+  mix-blend-mode: screen;
 }
 
 .m-sheets-grid-host [data-u-comp='sheets-filter-panel'] {
