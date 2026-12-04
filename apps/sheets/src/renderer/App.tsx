@@ -532,8 +532,9 @@ import { installExcelFilterButton } from './filter-button-excel-style'
 import {
   extendLargeFilterRange,
   filterModelFor,
+  filterNeedsResidentCells,
   setLargeFilterCriteria as setLargeFilterCriteriaNow,
-  isLargeFilterSheet,
+  usesStreamedFilter,
   largeFilterAction as largeFilterActionNow,
 } from './large-filter'
 import { resetLargeFilter } from './large-filter-state'
@@ -3275,7 +3276,7 @@ export function App({
           recordFilterChange(state.editJournal, params.subUnitId)
           if (
             event.id === 'sheet.mutation.set-filter-range' &&
-            isLargeFilterSheet(state, params.subUnitId)
+            usesStreamedFilter(state, params.subUnitId)
           ) {
             const worksheet = runtime.univerAPI
               .getActiveWorkbook()
@@ -3745,9 +3746,21 @@ export function App({
               preloadRunning: state.flags.preloadRunning,
               cellCounts: workbookCellCounts(state.file.sheets),
             })
-            if (verdict === 'workbookTooLarge' && subUnitId !== undefined) {
-              const workbook = runtime.univerAPI.getActiveWorkbook()
-              const worksheet = workbook?.getSheetBySheetId(subUnitId)
+            // Rust filters the streamed file itself, so a workbook within
+            // the budget no longer has to load every sheet first — unless
+            // the criteria need resident cells (colours).
+            const workbook = runtime.univerAPI.getActiveWorkbook()
+            const worksheet =
+              subUnitId === undefined ? undefined : workbook?.getSheetBySheetId(subUnitId)
+            const streamed =
+              verdict === 'workbookTooLarge' ||
+              (verdict === 'offerFullLoad' &&
+                !filterNeedsResidentCells(
+                  event.id,
+                  event.params,
+                  worksheet ? filterModelFor(runtime, worksheet) : null,
+                ))
+            if (streamed && subUnitId !== undefined) {
               const current = () => lazyWorkbookRef.current === state
               const finish = async () => {
                 if (!current()) return
