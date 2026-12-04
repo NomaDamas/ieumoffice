@@ -384,9 +384,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /**
  * Same-directory temp + rename keeps the save atomic. Windows refuses the
  * rename with EPERM/EACCES/EBUSY while antivirus, search indexing, or cloud
- * sync briefly holds either path (user report: "EPERM: operation not permitted,
- * rename .tmp.xlsx → …") — retry with backoff, then fall back to copying the
- * finished bytes over the target in place; the temp file survives until the
+ * sync briefly holds either path. Retry those errors with backoff. Some
+ * network mounts refuse overwrite-by-rename with EEXIST. In either case,
+ * fall back to writing the finished bytes in place; the temp file survives until the
  * write finishes. The in-place write truncates the target before writing, so
  * the target is backed up first and restored if the write fails (the caller
  * deletes the temp on failure). A persistent lock (the workbook is open in
@@ -401,6 +401,7 @@ export async function promoteFileAtomically(temporaryPath: string, path: string)
       return
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code ?? ''
+      if (code === 'EEXIST') break
       if (!RETRYABLE_RENAME_CODES.has(code)) throw error
       if (attempt >= RENAME_RETRIES) break
       await sleep(50 * 2 ** attempt)

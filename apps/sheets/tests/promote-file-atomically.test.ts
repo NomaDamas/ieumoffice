@@ -201,6 +201,23 @@ describe('promoteFileAtomically', () => {
     await rm(survivor, { force: true })
   }, 15_000)
 
+  it('saves in place when the mount refuses overwrite-by-rename with EEXIST', async () => {
+    const dir = await scratchDir()
+    const temporary = join(dir, '.new.tmp.xlsx')
+    const target = join(dir, 'book.xlsx')
+    await writeFile(temporary, 'new-bytes')
+    await writeFile(target, 'old-bytes with a longer tail')
+    renameMock.mockRejectedValue(
+      Object.assign(new Error('EEXIST: file exists'), { code: 'EEXIST' }),
+    )
+
+    await promoteFileAtomically(temporary, target)
+
+    expect(renameMock).toHaveBeenCalledTimes(1)
+    expect(await readFile(target, 'utf8')).toBe('new-bytes')
+    await expect(stat(temporary)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
   it('propagates non-retryable errors untouched', async () => {
     const dir = await scratchDir()
     const temporary = join(dir, '.missing.tmp.xlsx')
