@@ -110,6 +110,8 @@ export const cs = {
   openUnreadable: 'Tento soubor nelze přečíst',
   openRejected: 'Tento soubor nelze otevřít kvůli jeho velikosti nebo struktuře',
   labelHint: 'Více štítků oddělte čárkami',
+  hiddenLinkChangeBody:
+    'Pokud budete pokračovat, skrytý odkaz tohoto tématu na jiné téma nebo přílohu se ztratí. Chcete pokračovat?',
   linkHint: 'Zadejte webovou adresu (http, https) nebo e-mailovou adresu (mailto)',
   linkPreviewOption: 'Načíst náhledový obrázek a název',
   linkPreviewNote: 'Stisknutím OK se tento web jednou navštíví. Obrázek se uloží do souboru mapy',

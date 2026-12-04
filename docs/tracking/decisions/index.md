@@ -196,3 +196,4 @@
 | [0198](0198-mobile-read-only-ai-and-pdf-export.md)            | 모바일: 받은 파일 AI 편집, 워드·PPT·EPUB·마인드맵 읽기 AI, PDF 내보내기 한 흐름(0180을 고침)                      | 2026-12-03 |
 | [0199](0199-design-diversity-original-slides.md)              | Design Diversity 스타일 견본을 원본 팩 슬라이드로 바꾸고 50종으로 줄인다(0178을 고침)                             | 2026-12-04 |
 | [0200](0200-middle-button-autoscroll.md)                      | 가운데 버튼 자동 스크롤을 문서 편집기 모두에 같게 둔다(PDF는 누른 채 끌기를 지킨다)                               | 2026-12-04 |
+| [0204](0204-confirm-hidden-mindmap-link-changes.md)           | 마인드맵의 숨은 링크를 바꾸거나 지우기 전에 묻는다                                                                | 2026-12-04 |

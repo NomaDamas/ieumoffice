@@ -110,6 +110,8 @@ export const ms = {
   openUnreadable: 'Fail ini tidak dapat dibaca',
   openRejected: 'Fail ini tidak dapat dibuka kerana saiz atau strukturnya',
   labelHint: 'Asingkan beberapa label dengan koma',
+  hiddenLinkChangeBody:
+    'Jika anda meneruskan, pautan tersembunyi ke topik lain atau lampiran akan hilang. Teruskan?',
   linkHint: 'Masukkan alamat web (http, https) atau alamat e-mel (mailto)',
   linkPreviewOption: 'Ambil gambar dan tajuk pratonton',
   linkPreviewNote: 'Menekan OK akan melawat laman ini sekali. Gambar disimpan di dalam fail peta',

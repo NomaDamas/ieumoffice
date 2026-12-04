@@ -110,6 +110,8 @@ export const id = {
   openUnreadable: 'File ini tidak dapat dibaca',
   openRejected: 'File ini tidak dapat dibuka karena ukuran atau strukturnya',
   labelHint: 'Pisahkan beberapa label dengan koma',
+  hiddenLinkChangeBody:
+    'Jika Anda melanjutkan, tautan tersembunyi ke topik lain atau lampiran akan hilang. Lanjutkan?',
   linkHint: 'Masukkan alamat web (http, https) atau alamat email (mailto)',
   linkPreviewOption: 'Ambil gambar dan judul pratinjau',
   linkPreviewNote: 'Menekan OK akan membuka situs ini sekali. Gambar disimpan di dalam file peta',

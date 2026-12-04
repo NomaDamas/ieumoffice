@@ -110,6 +110,8 @@ export const tr = {
   openUnreadable: 'Bu dosya okunamıyor',
   openRejected: 'Bu dosya boyutu veya yapısı nedeniyle açılamıyor',
   labelHint: 'Birden çok etiketi virgülle ayırın',
+  hiddenLinkChangeBody:
+    'Devam ederseniz başka bir konuya veya eke giden gizli bağlantı kaybolacak. Devam etmek istiyor musunuz?',
   linkHint: 'Bir web adresi (http, https) veya e-posta adresi (mailto) girin',
   linkPreviewOption: 'Önizleme resmini ve başlığı getir',
   linkPreviewNote:
