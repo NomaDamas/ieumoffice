@@ -143,6 +143,7 @@ import {
   isQuestionToolActivity,
   printLayoutText,
   useAiInlineQuestions,
+  installMiddleAutoscroll,
 } from '@genoffice/ui'
 
 import {
@@ -166,6 +167,7 @@ import {
 import { FormulaExecutedStateType } from '@univerjs/engine-formula'
 import { FindReplaceController, IFindReplaceService } from '@univerjs/find-replace'
 import { ILayoutService } from '@univerjs/ui'
+import { SetScrollRelativeCommand } from '@univerjs/sheets-ui'
 import { UniverSheetsConditionalFormattingPreset } from '@univerjs/preset-sheets-conditional-formatting'
 import UniverPresetSheetsConditionalFormattingEnUS from '@univerjs/preset-sheets-conditional-formatting/locales/en-US'
 import '@univerjs/preset-sheets-conditional-formatting/lib/index.css'
@@ -532,8 +534,9 @@ import { installExcelFilterButton } from './filter-button-excel-style'
 import {
   extendLargeFilterRange,
   filterModelFor,
+  filterNeedsResidentCells,
   setLargeFilterCriteria as setLargeFilterCriteriaNow,
-  isLargeFilterSheet,
+  usesStreamedFilter,
   largeFilterAction as largeFilterActionNow,
 } from './large-filter'
 import { resetLargeFilter } from './large-filter-state'
@@ -3283,7 +3286,7 @@ export function App({
           recordFilterChange(state.editJournal, params.subUnitId)
           if (
             event.id === 'sheet.mutation.set-filter-range' &&
-            isLargeFilterSheet(state, params.subUnitId)
+            usesStreamedFilter(state, params.subUnitId)
           ) {
             const worksheet = runtime.univerAPI
               .getActiveWorkbook()
@@ -3753,9 +3756,21 @@ export function App({
               preloadRunning: state.flags.preloadRunning,
               cellCounts: workbookCellCounts(state.file.sheets),
             })
-            if (verdict === 'workbookTooLarge' && subUnitId !== undefined) {
-              const workbook = runtime.univerAPI.getActiveWorkbook()
-              const worksheet = workbook?.getSheetBySheetId(subUnitId)
+            // Rust filters the streamed file itself, so a workbook within
+            // the budget no longer has to load every sheet first — unless
+            // the criteria need resident cells (colours).
+            const workbook = runtime.univerAPI.getActiveWorkbook()
+            const worksheet =
+              subUnitId === undefined ? undefined : workbook?.getSheetBySheetId(subUnitId)
+            const streamed =
+              verdict === 'workbookTooLarge' ||
+              (verdict === 'offerFullLoad' &&
+                !filterNeedsResidentCells(
+                  event.id,
+                  event.params,
+                  worksheet ? filterModelFor(runtime, worksheet) : null,
+                ))
+            if (streamed && subUnitId !== undefined) {
               const current = () => lazyWorkbookRef.current === state
               const finish = async () => {
                 if (!current()) return
@@ -3984,6 +3999,23 @@ export function App({
           },
         })
       : () => undefined
+    // the middle button autoscrolls as in the other editors; the grid is drawn on
+    // canvases, so it moves by the relative scroll the wheel uses
+    const disposeAutoscroll = installMiddleAutoscroll(window, {
+      scrollerAt: (target) =>
+        gridHost && target.tagName === 'CANVAS' && gridHost.contains(target)
+          ? {
+              x: true,
+              y: true,
+              scrollBy: (offsetX, offsetY) => {
+                void runtime.univerAPI.executeCommand(SetScrollRelativeCommand.id, {
+                  offsetX,
+                  offsetY,
+                })
+              },
+            }
+          : null,
+    })
     const selectionDisposable = runtime.univerAPI.addEvent(
       runtime.univerAPI.Event.SelectionChanged,
       () => {
@@ -4129,6 +4161,7 @@ export function App({
       contentDisposable.dispose()
       disposePictureTransfer()
       disposeWheelZoom()
+      disposeAutoscroll()
       if (visualInstallTimerRef.current) clearTimeout(visualInstallTimerRef.current)
       disposeVisuals(visualDisposablesRef.current)
       visualViewportKeyRef.current = ''

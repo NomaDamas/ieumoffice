@@ -103,6 +103,14 @@ export const en = {
   duplexOff: 'Off',
   duplexLong: 'Flip on long edge',
   duplexShort: 'Flip on short edge',
+  duplexHintPortraitLong: 'Pages turn sideways, like a book.',
+  duplexHintPortraitShort: 'Pages turn upward, like a wall calendar.',
+  duplexHintLandscapeLong:
+    'On a landscape sheet the long edge is the top, so pages turn upward like a calendar. To turn them sideways, choose the short edge.',
+  duplexHintLandscapeShort:
+    'On a landscape sheet the short edge is the side, so pages turn sideways like a book.',
+  duplexHintMixed:
+    'Long edge turns portrait sheets sideways and landscape sheets upward. Short edge does the opposite.',
   destination: 'Destination',
   destSavePdf: 'Save as PDF',
   destSaveImages: 'Save as images',

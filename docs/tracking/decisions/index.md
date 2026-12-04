@@ -194,3 +194,5 @@
 | [0196](0196-mac-developer-id.md)                              | Mac판은 Developer ID로 서명하고 공증한다(0031의 서명 부분을 대신, 업데이트는 0097 그대로)                         | 2026-12-03 |
 | [0197](0197-mobile-backup-exclusion-vault-recovery.md)        | 모바일: Android 앱 데이터를 백업에서 빼고, 풀 수 없게 된 AI 금고 칸은 스스로 지운 뒤 한 번 알린다                 | 2026-12-03 |
 | [0198](0198-mobile-read-only-ai-and-pdf-export.md)            | 모바일: 받은 파일 AI 편집, 워드·PPT·EPUB·마인드맵 읽기 AI, PDF 내보내기 한 흐름(0180을 고침)                      | 2026-12-03 |
+| [0199](0199-design-diversity-original-slides.md)              | Design Diversity 스타일 견본을 원본 팩 슬라이드로 바꾸고 50종으로 줄인다(0178을 고침)                             | 2026-12-04 |
+| [0200](0200-middle-button-autoscroll.md)                      | 가운데 버튼 자동 스크롤을 문서 편집기 모두에 같게 둔다(PDF는 누른 채 끌기를 지킨다)                               | 2026-12-04 |

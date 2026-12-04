@@ -66,7 +66,7 @@ Then `ieumoffice slides check deck/outline.json --json`: errors (unknown layout,
 
 For page N: re-read `deck/style.md` and the page's outline entry, resolve its `image_queries` to files or URLs, write `deck/pages/NN.json` (two-digit, one page object, see `ieumoffice guide slides spec`) echoing the entry's `title`, `type` and `layout` at the top of the object, and run `ieumoffice slides check deck/pages/NN.json --json`. It builds that page alone and returns dropped elements, unreadable images and the geometry audit (out of bounds, text taller than its box, overlaps), then checks the page against outline entry N (`detail.outline.findings`: an echoed field that disagrees or placeholder copy is an error and exits 1; a title missing from the page text or a planned photo without an image element is a warning) and against the style sheet (`detail.style.offPalette`). Fix the file until `audit`, `findings` and `offPalette` are empty, then move to page N+1. Do not batch pages: one page per step, checked, is the whole point.
 
-Canvas is 1280 × 720 px, origin top-left, integers only; nothing may cross the edges. Elements paint in array order: background and decor shapes first, then images, text last.
+Canvas is 1280 × 720 px, origin top-left, integers only; text, images, tables and charts stay inside the edges. A decorative shape without text may bleed past an edge (a disc or ring cut by the slide), as long as part of it stays on the slide. Elements paint in array order: background and decor shapes first, then images, text last.
 
 **Sizing text boxes** (the boxes have zero inner padding; the top-left is where the first glyph starts):
 

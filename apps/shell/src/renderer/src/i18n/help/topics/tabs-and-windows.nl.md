@@ -77,3 +77,11 @@ Zolang een document niet-opgeslagen wijzigingen heeft, bewaart GenOffice ongevee
 Een kopie wordt verwijderd als je het document opslaat, het sluit met **Niet opslaan** of **Verwerpen** kiest, en ook na 30 dagen zonder wijziging. Na een gewone afsluiting start GenOffice zoals voorheen en komen er geen tabbladen terug.
 
 **Dit is geen automatisch opslaan.** Automatisch opslaan schrijft je wijzigingen in het bestand zelf, en pas nadat je het één keer hebt opgeslagen. Een herstelkopie raakt je bestand nooit aan; ze bewaart alleen wat je nog niet hebt opgeslagen, tot je het opslaat of verwerpt.
+
+## Automatisch scrollen met de middelste knop
+
+Druk in de documenteditors één keer op de middelste muisknop (het wieltje) en laat los: op die plek verschijnt een rond teken en de weergave begint te scrollen. Hoe verder u de aanwijzer van het teken af beweegt, hoe sneller het die kant op scrolt. Elke knop, elke toets of het wieltje stopt het.
+
+- Houdt u de middelste knop ingedrukt terwijl u beweegt, dan scrolt het alleen zolang u hem vasthoudt. In pdf's pakt hij zoals voorheen de pagina vast en verschuift die.
+- Boven koppelingen en invoervelden werkt de middelste knop zoals altijd. Onder Linux plakt hij nog steeds waar u typt.
+- Mindmaps, diagrammen en whiteboards hebben geen automatisch scrollen.

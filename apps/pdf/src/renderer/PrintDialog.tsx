@@ -278,6 +278,7 @@ export function PrintDialog(props: PrintDialogProps) {
               lang={lang}
               state={printJob}
               faceCount={faceSizes.length > 0 ? faceSizes.length : undefined}
+              faceSizes={faceSizes}
               grayscale={effectiveOptions.grayscale}
               disabled={running}
             />

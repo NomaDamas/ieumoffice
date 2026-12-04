@@ -2,6 +2,7 @@
 // the only layout entry it reads is the renderer-safe `@genoffice/print-layout/plan`.
 export {
   coupleDuplex,
+  duplexHintKey,
   createDuplexCoupling,
   effectiveCollate,
   forcedDuplex,

@@ -77,3 +77,11 @@ Dokud má dokument neuložené změny, GenOffice si přibližně každých 30 se
 Kopie se smaže, když dokument uložíte, zavřete ho tlačítkem **Neukládat** nebo zvolíte **Zahodit**, a také po 30 dnech beze změny. Po běžném zavření se GenOffice spustí jako dřív a žádné karty nevrací.
 
 **Nejde o automatické ukládání.** Automatické ukládání zapisuje změny přímo do souboru, a to až poté, co jste ho jednou uložili. Kopie pro obnovení se vašeho souboru nikdy nedotkne; uchovává jen to, co jste ještě neuložili, dokud to neuložíte nebo nezahodíte.
+
+## Automatické posouvání prostředním tlačítkem
+
+V editorech dokumentů jednou stiskněte a uvolněte prostřední tlačítko myši (kolečko): v místě klepnutí se objeví kulatá značka a zobrazení se začne posouvat. Čím dál ukazatel od značky odsunete, tím rychleji se posouvá tím směrem. Zastaví ho jakékoli tlačítko, klávesa nebo kolečko.
+
+- Když prostřední tlačítko při pohybu držíte, posouvá se jen po dobu držení. V PDF uchopí stránku a posune ji jako dřív.
+- Nad odkazy a vstupními poli funguje prostřední tlačítko jako obvykle. V Linuxu tam, kde píšete, dál vkládá text.
+- Myšlenkové mapy, diagramy a tabule automatické posouvání nemají.

@@ -77,3 +77,11 @@ Mientras un documento tiene cambios sin guardar, GenOffice guarda una copia de r
 Una copia se borra cuando guarda el documento, lo cierra con **No guardar** o elige **Descartar**, y también tras 30 días sin cambios. Después de un cierre normal, GenOffice se inicia como antes y no recupera pestañas.
 
 **Esto no es el autoguardado.** El autoguardado escribe los cambios en el propio archivo, y solo después de haberlo guardado una vez. Una copia de recuperación nunca toca su archivo; solo conserva lo que aún no ha guardado, hasta que lo guarde o lo descarte.
+
+## Desplazamiento automático con el botón central
+
+En los editores de documentos, pulse y suelte una vez el botón central del ratón (la rueda): aparece una marca redonda donde hizo clic y la vista empieza a desplazarse. Cuanto más aleje el puntero de la marca, más rápido se desplaza en esa dirección. Cualquier botón, cualquier tecla o la rueda lo detiene.
+
+- Si mantiene pulsado el botón central mientras mueve el ratón, solo se desplaza mientras lo mantiene. En los PDF agarra la página y la mueve, como antes.
+- Sobre enlaces y campos de entrada, el botón central funciona como siempre. En Linux sigue pegando donde escribe.
+- Los mapas mentales, los diagramas y las pizarras no tienen desplazamiento automático.

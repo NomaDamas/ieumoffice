@@ -103,6 +103,12 @@ export const he = {
   duplexOff: 'כבוי',
   duplexLong: 'הפיכה בצד הארוך',
   duplexShort: 'הפיכה בצד הקצר',
+  duplexHintPortraitLong: 'הדפים מתהפכים הצידה, כמו בספר.',
+  duplexHintPortraitShort: 'הדפים מתהפכים למעלה, כמו בלוח שנה קיר.',
+  duplexHintLandscapeLong:
+    'בדף לרוחב הצד הארוך הוא העליון, לכן הדפים מתהפכים למעלה כמו בלוח שנה. כדי להפוך הצידה, בחרו בצד הקצר.',
+  duplexHintLandscapeShort: 'בדף לרוחב הצד הקצר נמצא בצד, לכן הדפים מתהפכים הצידה כמו בספר.',
+  duplexHintMixed: 'הצד הארוך הופך דפים לאורך הצידה ודפים לרוחב למעלה. הצד הקצר עושה את ההפך.',
   destination: 'יעד פלט',
   destSavePdf: 'שמירה כ-PDF',
   destSaveImages: 'שמירה כתמונות',

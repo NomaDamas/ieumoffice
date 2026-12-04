@@ -17,6 +17,7 @@ import {
   SAVE_IMAGES_DEST,
   SAVE_PDF_DEST,
   buildOverlayBundle,
+  duplexHintKey,
   printLayoutIssueText,
   printLayoutProblem,
   printLayoutText,
@@ -608,6 +609,7 @@ export function PrintDialog({
     )
   }
 
+  const duplexHint = systemDialog ? null : duplexHintKey(duplex, faceSizes)
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal print-dialog" onClick={(e) => e.stopPropagation()}>
@@ -683,6 +685,11 @@ export function PrintDialog({
                       ))}
                     </select>
                   </label>
+                  {duplexHint && (
+                    <p className="gs-pl-note" data-print="duplex-hint">
+                      {printLayoutText(lang, duplexHint)}
+                    </p>
+                  )}
                 </>
               )}
               {isSavePdf && effectiveOptions.grayscale && (
