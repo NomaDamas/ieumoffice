@@ -71,19 +71,19 @@ class IeumScanPlugin(private val activity: Activity) : Plugin(activity) {
     fun launchScanner(invoke: Invoke) {
         val args = invoke.parseArgs(LaunchScannerArgs::class.java)
         if (args.destDir.isBlank()) {
-            invoke.reject("INVALID_ARGUMENT: destDir is required")
+            invoke.rejectLogged("INVALID_ARGUMENT: destDir is required")
             return
         }
         if (!isGooglePlayServicesPresent(activity.applicationContext)) {
-            invoke.reject("UNSUPPORTED: Google Play services is not available")
+            invoke.rejectLogged("UNSUPPORTED: Google Play services is not available")
             return
         }
         if (!hasSufficientMemory(activity.applicationContext)) {
-            invoke.reject("UNSUPPORTED: device memory is below 1.7 GB")
+            invoke.rejectLogged("UNSUPPORTED: device memory is below 1.7 GB")
             return
         }
         if (!activity.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-            invoke.reject("UNSUPPORTED: device has no camera")
+            invoke.rejectLogged("UNSUPPORTED: device has no camera")
             return
         }
         MlKitScanRuntime.launchScanner(
@@ -100,11 +100,11 @@ class IeumScanPlugin(private val activity: Activity) : Plugin(activity) {
     fun recognizeText(invoke: Invoke) {
         val args = invoke.parseArgs(RecognizeTextArgs::class.java)
         if (args.imagePath.isBlank()) {
-            invoke.reject("INVALID_ARGUMENT: imagePath is required")
+            invoke.rejectLogged("INVALID_ARGUMENT: imagePath is required")
             return
         }
         if (!isGooglePlayServicesPresent(activity.applicationContext)) {
-            invoke.reject("UNSUPPORTED: Google Play services is not available")
+            invoke.rejectLogged("UNSUPPORTED: Google Play services is not available")
             return
         }
         MlKitScanRuntime.recognizeText(
