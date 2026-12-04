@@ -584,7 +584,6 @@ describe('AiConnectPrompt', () => {
       ['claude-code', en.guideBadgeInstalled],
       ['chatgpt', null],
       ['antigravity', null],
-      ['free', null],
     ])
     expect(host.textContent).toContain(en.guidePathCodexTitle)
     expect(cards()).toEqual([])
@@ -657,7 +656,7 @@ describe('AiConnectPrompt', () => {
     expect(paths()[1]).toEqual(['chatgpt', en.cardSigningIn])
   })
 
-  it('the free path points to the free connections in Settings', () => {
+  it('the secondary API key link opens Settings directly', () => {
     const onOpenSettings = vi.fn()
     render(
       defaultAiSettings(),
@@ -667,10 +666,9 @@ describe('AiConnectPrompt', () => {
       },
       { onOpenSettings },
     )
-    click('[data-path="free"]')
-    expect(host.querySelector('.ai-sub-guide-need')!.textContent).toBe(en.guidePathFreeBody)
+    expect(host.querySelector('[data-path="free"]')).toBeNull()
     expect(cards()).toEqual([])
-    click('[data-action="connect-free"]')
+    click('[data-action="connect-api-key"]')
     expect(onOpenSettings).toHaveBeenCalledOnce()
   })
 
@@ -724,9 +722,9 @@ describe('AiConnectPrompt', () => {
       { codex: status('codex', 'signed-out') },
       { onOpenSettings: vi.fn() },
     )
-    expect(host.querySelector('[data-action="connect-free"]')).toBeNull()
+    expect(host.querySelector('[data-action="connect-api-key"]')).toBeNull()
     render(defaultAiSettings(), { codex: status('codex', 'signed-out') })
-    expect(host.querySelector('[data-action="connect-free"]')).toBeNull()
+    expect(host.querySelector('[data-action="connect-api-key"]')).toBeNull()
   })
 
   it('shows a provider that has not reported yet as checking', () => {
@@ -735,7 +733,6 @@ describe('AiConnectPrompt', () => {
       ['claude-code', null],
       ['chatgpt', null],
       ['antigravity', null],
-      ['free', null],
     ])
     click('[data-path="claude-code"]')
     expect(cards()).toEqual([['claude-code', 'checking']])

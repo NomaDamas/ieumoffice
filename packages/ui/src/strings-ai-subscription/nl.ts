@@ -73,7 +73,7 @@ export const nl = {
     'De uurlimiet voor automatische verzoeken is bereikt. Verzoeken zijn weer mogelijk om {time}.',
   connectFreeHint:
     'Geen abonnement? In Instellingen koppel je in ongeveer een minuut een gratis AI.',
-  actionConnectFree: 'Gratis AI koppelen',
+  actionConnectFree: 'Verbinden met een API-sleutel',
   errFreeLimit:
     'Het gratis tegoed van vandaag is op. Probeer het morgen opnieuw of kies een andere AI in Instellingen.',
   errFreeLimitReset: 'Het gratis tegoed van vandaag is op. Je kunt het weer gebruiken om {time}.',

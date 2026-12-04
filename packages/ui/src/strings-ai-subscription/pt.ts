@@ -72,7 +72,7 @@ export const pt = {
     'O limite por hora de solicitações automáticas foi atingido. Elas voltam a ser possíveis às {time}.',
   connectFreeHint:
     'Não tem assinatura? Você pode conectar uma IA gratuita nas Configurações em cerca de um minuto.',
-  actionConnectFree: 'Conectar uma IA gratuita',
+  actionConnectFree: 'Conectar com uma chave de API',
   errFreeLimit:
     'O uso gratuito de hoje acabou. Tente novamente amanhã ou escolha outra IA nas Configurações.',
   errFreeLimitReset: 'O uso gratuito de hoje acabou. Você poderá usá-lo novamente às {time}.',

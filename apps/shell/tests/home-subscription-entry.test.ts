@@ -408,11 +408,11 @@ describe('ask panel without a connection', () => {
     const badges = Array.from(
       host.querySelectorAll<HTMLElement>('.kb-ask .ai-sub-prompt .ai-sub-guide-path'),
     ).map((el) => [el.dataset.path, el.querySelector('.ai-sub-guide-badge')?.textContent ?? null])
+    expect(host.querySelector('.kb-ask [data-action="connect-api-key"]')).not.toBeNull()
     expect(badges).toEqual([
       ['claude-code', null],
       ['chatgpt', null],
       ['antigravity', null],
-      ['free', null],
     ])
     // the Codex program is a way within the one ChatGPT answer
     await click(host.querySelector('.kb-ask .ai-sub-prompt [data-path="chatgpt"]'))

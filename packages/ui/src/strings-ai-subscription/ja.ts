@@ -71,7 +71,7 @@ export const ja = {
   errHeadlessLimitReset:
     '自動呼び出しの 1 時間あたりの上限に達しました。{time} から再び利用できます。',
   connectFreeHint: 'サブスクリプションがなくても、設定から 1 分ほどで無料の AI を接続できます。',
-  actionConnectFree: '無料の AI を接続',
+  actionConnectFree: 'API キーで接続',
   errFreeLimit:
     '今日の無料利用分を使い切りました。明日もう一度お試しいただくか、設定で別の AI を選んでください。',
   errFreeLimitReset: '今日の無料利用分を使い切りました。{time} から再び利用できます。',

@@ -69,7 +69,7 @@ export const tr = {
     'Otomatik istekler için saatlik sınıra ulaşıldı. {time} itibarıyla yeniden istek gönderilebilir.',
   connectFreeHint:
     'Aboneliğiniz yok mu? Ayarlar’da yaklaşık bir dakikada ücretsiz bir AI bağlayabilirsiniz.',
-  actionConnectFree: 'Ücretsiz AI bağla',
+  actionConnectFree: 'API anahtarıyla bağlan',
   errFreeLimit:
     'Bugünkü ücretsiz kullanım hakkı tükendi. Yarın yeniden deneyin veya Ayarlar’da başka bir AI seçin.',
   errFreeLimitReset:

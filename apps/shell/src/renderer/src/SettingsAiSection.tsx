@@ -15,7 +15,6 @@ import {
 import type { Lang } from '@genoffice/i18n'
 import { AI_SUBSCRIPTION_PROVIDERS, selectAiProvider } from '@genoffice/ai-provider/browser'
 import type { AiSettings, AiSubscriptionProviderId } from '@genoffice/ai-provider/browser'
-import { FreeAiCards } from './FreeAiCards'
 import { LocalAiSection } from './LocalAiSection'
 import type { TFunc } from './locale'
 import type { SubscriptionConnection } from './subscription-client'
@@ -190,6 +189,7 @@ export function AiSection({
   const [tab, setTab] = useState<AdvancedTab>(openTab ?? 'model')
   const [noticeOpen, setNoticeOpen] = useState(false)
   const cardsRef = useRef<HTMLDivElement>(null)
+  const advancedRef = useRef<HTMLButtonElement>(null)
   /** the automatic-requests switch was pressed while off: the warning is up, nothing is saved yet */
   const [headlessAsked, setHeadlessAsked] = useState(false)
   /** an account action was pressed on a card: its confirmation is up, nothing has run yet */
@@ -202,6 +202,10 @@ export function AiSection({
     if (!openTab) return
     setAdvancedOpen(true)
     setTab(openTab)
+    const frame = requestAnimationFrame(() => {
+      advancedRef.current?.scrollIntoView?.({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [openTab])
 
   useEffect(() => {
@@ -356,11 +360,6 @@ export function AiSection({
           </Fragment>
         ))}
       </div>
-      <h4 className="set-pane-subtitle set-sub-title free-ai-title" id="set-free-ai">
-        {t('setFreeTitle')}
-      </h4>
-      <div className="set-field-desc set-ai-note">{t('setFreeDesc')}</div>
-      <FreeAiCards t={t} />
       {settings && <LocalAiSection t={t} settings={settings} onApply={change} />}
       {settings && (
         <>
@@ -420,6 +419,7 @@ export function AiSection({
       <button
         type="button"
         className="set-adv-toggle"
+        ref={advancedRef}
         aria-expanded={advancedOpen}
         onClick={() => setAdvancedOpen((open) => !open)}
       >
@@ -433,7 +433,7 @@ export function AiSection({
             strokeLinejoin="round"
           />
         </svg>
-        {t('setAiAdvanced')}
+        {t('setAiAdvanced')} · {t('setAiApiKey')}
       </button>
       <div className="set-field-desc">{t('setAiAdvancedDesc')}</div>
       {advancedOpen && (

@@ -1,3 +1,4 @@
+import { OpenRouterConnection } from './FreeAiCards'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RELEASE_IS_BETA } from '../../shared/release-stage'
 import type { ReactNode } from 'react'
@@ -33,6 +34,8 @@ import {
   customEndpointLabel,
   isSubscriptionProvider,
   keyProviderModels,
+  isOpenRouterFreeModel,
+  OPENROUTER_FREE_MODELS,
   newCustomEndpointId,
   normalizeAiSettings,
   removeCustomEndpoint,
@@ -470,7 +473,7 @@ export function withAdvancedCustomSave(
 /**
  * AI model pane (Advanced): provider / model / key / base URL, saved to
  * userData/ai-settings.json. The provider picked here is the one being filled
- * in; which AI is in use is chosen in the section above, never here.
+ * in. The explicit use action also appears here once its settings are saved.
  */
 function AiModelPane({
   t,
@@ -627,9 +630,21 @@ function AiModelPane({
   const cliProvider = meta?.needsCliPath === true
   /** an API-key provider: the fixed catalog plus what the vendor listed for the key (decision 0087) */
   const keyProvider = !meta?.needsBaseUrl && !isSubscriptionProvider(provider)
-  const modelOptions = keyProvider
+  const catalogModels = keyProvider
     ? keyProviderModels(provider, config.model, config.models)
     : (meta?.models ?? [])
+  const modelOptions =
+    provider === 'openrouter'
+      ? [
+          ...new Set([
+            ...keyProviderModels(provider, OPENROUTER_FREE_MODELS[0] ?? '', config.models),
+            ...catalogModels,
+            ...keyProviderModels(provider, '', config.models).filter(
+              (model) => !isOpenRouterFreeModel(model),
+            ),
+          ]),
+        ]
+      : catalogModels
 
   const touch = () => {
     setDirty(true)
@@ -879,6 +894,9 @@ function AiModelPane({
       <div className="set-field">
         <div className="set-field-text">
           <label className="set-field-label">{t('setAiModelId')}</label>
+          {provider === 'openrouter' && (
+            <div className="set-field-desc">{t('openRouterModelBilling')}</div>
+          )}
         </div>
         {meta && modelOptions.length > 0 && !typingModel ? (
           <Dropdown
@@ -942,7 +960,18 @@ function AiModelPane({
                 <label className="set-field-label" htmlFor="set-ai-key">
                   {t('setAiApiKey')}
                 </label>
-                <div className="set-field-desc">{t('setAiKeyHint')}</div>
+                <div className="set-field-desc">
+                  {t(provider === 'gemini' ? 'freeGeminiBilling' : 'setAiKeyHint')}
+                </div>
+                {provider === 'gemini' && (
+                  <button
+                    type="button"
+                    className="ai-sub-link"
+                    onClick={() => void window.aiOffice.openFreeAiKeyPage('gemini')}
+                  >
+                    {t('freeGetKey')}
+                  </button>
+                )}
               </div>
             </div>
             <input
@@ -956,6 +985,12 @@ function AiModelPane({
               onChange={(e) => updateConfig({ apiKey: e.target.value.trim() })}
             />
           </div>
+          {provider === 'openrouter' && (
+            <OpenRouterConnection t={t} config={config} disabled={dirty || testing} />
+          )}
+          {(provider === 'gemini' || provider === 'openrouter') && (
+            <p className="set-field-desc">{t('freePrivacy')}</p>
+          )}
           <div className="set-field">
             <div className="set-field-text">
               <div className="set-field-stack">
@@ -2004,7 +2039,13 @@ export function SettingsModal({
                         t={t}
                         lang={lang}
                         connection={connection}
-                        openTab={section === 'aiMedia' ? 'media' : undefined}
+                        openTab={
+                          section === 'aiMedia'
+                            ? 'media'
+                            : section === 'aiApiKey'
+                              ? 'model'
+                              : undefined
+                        }
                         advanced={(tab, showCard) =>
                           tab === 'model' ? (
                             <AiModelPane t={t} onCliPathSaved={connection.recheck} />

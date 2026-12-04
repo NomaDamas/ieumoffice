@@ -66,7 +66,7 @@ export const he = {
   errHeadlessLimitReset:
     'הושגה המכסה השעתית של בקשות אוטומטיות. אפשר יהיה לשלוח בקשות שוב ב-{time}.',
   connectFreeHint: 'אין לכם מינוי? אפשר לחבר בינה מלאכותית בחינם בהגדרות תוך כדקה.',
-  actionConnectFree: 'חיבור בינה מלאכותית בחינם',
+  actionConnectFree: 'חיבור באמצעות מפתח API',
   errFreeLimit: 'המכסה החינמית להיום נוצלה. נסו שוב מחר, או בחרו בינה מלאכותית אחרת בהגדרות.',
   errFreeLimitReset: 'המכסה החינמית להיום נוצלה. אפשר יהיה להשתמש בה שוב ב-{time}.',
   errFreeTierModel:
