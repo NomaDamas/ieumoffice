@@ -12,6 +12,26 @@ export const hi = {
   homeRunReceiveOpen: 'खोलें',
   homeRunReceivePdfOff: 'PDF टूल बंद हैं',
   homeRunReceivePdfOn: 'चालू करें और जारी रखें',
+  homeRunNext: 'आगे',
+  homeRunSkip: 'छोड़ें',
+  homeRunAccessTitle: 'GenOffice किन चीज़ों का इस्तेमाल करता है',
+  homeHelpAccessTitle: 'अनुमतियाँ और ऐक्सेस',
+  homeAccessFiles: 'फ़ाइलें',
+  homeAccessFilesBody:
+    'ऐप सिर्फ़ वे फ़ाइलें खोलता है जिन्हें आप चुनते हैं, ऐप के साथ शेयर करते हैं या जुड़े फ़ोल्डर से खोलते हैं।',
+  homeAccessFolders: 'फ़ोल्डर',
+  homeAccessFoldersBody: 'फ़ोल्डर टैब में सिर्फ़ आपके जोड़े हुए फ़ोल्डर दिखते हैं।',
+  homeAccessCamera: 'कैमरा',
+  homeAccessCameraAndroid:
+    'Android पर Google का दस्तावेज़ स्कैनर अपनी स्क्रीन पर कैमरे का इस्तेमाल करता है। GenOffice कैमरे की अनुमति नहीं माँगता।',
+  homeAccessCameraIos:
+    'iOS पर Apple का दस्तावेज़ स्कैनर कैमरे का इस्तेमाल करता है। पहली बार स्कैन करने पर iOS अनुमति माँग सकता है।',
+  homeAccessCameraBody: 'दस्तावेज़ स्कैन करते समय कैमरे का इस्तेमाल होता है।',
+  homeAccessInternetBody:
+    'AI का इस्तेमाल करने या ऑनलाइन सामग्री वाली HTML फ़ाइल खोलने पर ऐप इंटरनेट से जुड़ता है। अपडेट के लिए अपना ऐप स्टोर देखें।',
+  homeAccessInternetAndroid:
+    'Android पर Google स्कैन और टेक्स्ट पहचान के लिए ज़रूरी हिस्से डाउनलोड कर सकता है। उसे इस्तेमाल और गड़बड़ी की जाँच से जुड़े आँकड़े मिलते हैं। स्कैन की गई सामग्री आपके डिवाइस पर रहती है।',
+  homeAccessInternet: 'इंटरनेट',
   homeRunGuideLabel: 'शुरुआती गाइड',
   homeRunWelcomeTitle: 'स्वागत है',
   homeRunWelcomeBody:

@@ -11,6 +11,25 @@ export const th = {
   homeRunReceiveOpen: 'เปิด',
   homeRunReceivePdfOff: 'เครื่องมือ PDF ปิดอยู่',
   homeRunReceivePdfOn: 'เปิดใช้และทำต่อ',
+  homeRunNext: 'ถัดไป',
+  homeRunSkip: 'ข้าม',
+  homeRunAccessTitle: 'สิ่งที่ GenOffice ใช้',
+  homeHelpAccessTitle: 'สิทธิ์และการเข้าถึง',
+  homeAccessFiles: 'ไฟล์',
+  homeAccessFilesBody: 'แอปเปิดเฉพาะไฟล์ที่คุณเลือก แชร์ให้แอป หรือเปิดจากโฟลเดอร์ที่เชื่อมไว้',
+  homeAccessFolders: 'โฟลเดอร์',
+  homeAccessFoldersBody: 'แท็บโฟลเดอร์แสดงเฉพาะโฟลเดอร์ที่คุณเชื่อมไว้',
+  homeAccessCamera: 'กล้อง',
+  homeAccessCameraAndroid:
+    'บน Android ตัวสแกนเอกสารของ Google ใช้กล้องในหน้าจอของตัวเอง GenOffice ไม่ขอสิทธิ์ใช้กล้อง',
+  homeAccessCameraIos:
+    'บน iOS ตัวสแกนเอกสารของ Apple ใช้กล้อง และ iOS อาจขอสิทธิ์เมื่อคุณสแกนครั้งแรก',
+  homeAccessCameraBody: 'กล้องจะทำงานเมื่อคุณสแกนเอกสาร',
+  homeAccessInternetBody:
+    'แอปเชื่อมต่ออินเทอร์เน็ตเมื่อคุณใช้ AI หรือเปิดไฟล์ HTML ที่มีเนื้อหาออนไลน์ ตรวจสอบอัปเดตได้ในร้านค้าแอป',
+  homeAccessInternetAndroid:
+    'บน Android Google อาจดาวน์โหลดส่วนประกอบสำหรับสแกนและจดจำข้อความ และจะได้รับข้อมูลการใช้งานและการวินิจฉัย เนื้อหาที่สแกนจะอยู่บนอุปกรณ์ของคุณ',
+  homeAccessInternet: 'อินเทอร์เน็ต',
   homeRunGuideLabel: 'คำแนะนำเริ่มต้น',
   homeRunWelcomeTitle: 'ยินดีต้อนรับ',
   homeRunWelcomeBody:

@@ -12,6 +12,26 @@ export const ru = {
   homeRunReceiveOpen: 'Открыть',
   homeRunReceivePdfOff: 'Инструменты PDF выключены',
   homeRunReceivePdfOn: 'Включить и продолжить',
+  homeRunNext: 'Далее',
+  homeRunSkip: 'Пропустить',
+  homeRunAccessTitle: 'Что использует GenOffice',
+  homeHelpAccessTitle: 'Разрешения и доступ',
+  homeAccessFiles: 'Файлы',
+  homeAccessFilesBody:
+    'Приложение открывает только выбранные вами файлы, файлы, которыми вы с ним поделились, и файлы из подключённых папок.',
+  homeAccessFolders: 'Папки',
+  homeAccessFoldersBody: 'На вкладке «Папки» видны только папки, которые вы подключили.',
+  homeAccessCamera: 'Камера',
+  homeAccessCameraAndroid:
+    'На Android сканер документов Google использует камеру в собственном окне. GenOffice не запрашивает доступ к камере.',
+  homeAccessCameraIos:
+    'На iOS сканер документов Apple использует камеру. При первом сканировании iOS может запросить разрешение.',
+  homeAccessCameraBody: 'Камера используется при сканировании документов.',
+  homeAccessInternetBody:
+    'Приложение подключается к интернету при использовании ИИ или открытии HTML с сетевым содержимым. Обновления можно проверить в магазине приложений.',
+  homeAccessInternetAndroid:
+    'На Android компания Google может загружать компоненты сканирования и распознавания текста и получает данные об использовании и диагностике. Отсканированное содержимое остаётся на устройстве.',
+  homeAccessInternet: 'Интернет',
   homeRunGuideLabel: 'Знакомство с приложением',
   homeRunWelcomeTitle: 'Добро пожаловать',
   homeRunWelcomeBody:

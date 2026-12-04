@@ -12,6 +12,26 @@ export const cs = {
   homeRunReceiveOpen: 'Otevřít',
   homeRunReceivePdfOff: 'Nástroje PDF jsou vypnuté',
   homeRunReceivePdfOn: 'Zapnout a pokračovat',
+  homeRunNext: 'Další',
+  homeRunSkip: 'Přeskočit',
+  homeRunAccessTitle: 'Co GenOffice používá',
+  homeHelpAccessTitle: 'Oprávnění a přístup',
+  homeAccessFiles: 'Soubory',
+  homeAccessFilesBody:
+    'Aplikace otevírá pouze soubory, které vyberete, sdílíte s ní nebo otevřete z připojené složky.',
+  homeAccessFolders: 'Složky',
+  homeAccessFoldersBody: 'Karta Složky zobrazuje pouze složky, které připojíte.',
+  homeAccessCamera: 'Fotoaparát',
+  homeAccessCameraAndroid:
+    'V Androidu používá skener dokumentů od Googlu fotoaparát na vlastní obrazovce. GenOffice o přístup k fotoaparátu nežádá.',
+  homeAccessCameraIos:
+    'V iOS používá skener dokumentů od Applu fotoaparát. Při prvním skenování vás iOS může požádat o povolení.',
+  homeAccessCameraBody: 'Fotoaparát se používá při skenování dokumentů.',
+  homeAccessInternetBody:
+    'Aplikace se připojuje k internetu, když používáte AI nebo otevřete HTML s online obsahem. Aktualizace najdete v obchodě s aplikacemi.',
+  homeAccessInternetAndroid:
+    'V Androidu může Google stáhnout součásti pro skenování a rozpoznávání textu a dostává údaje o používání a diagnostice. Naskenovaný obsah zůstává v zařízení.',
+  homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Úvodní průvodce',
   homeRunWelcomeTitle: 'Vítejte',
   homeRunWelcomeBody:
