@@ -9,7 +9,7 @@
  */
 import { HeuristicMetrics } from '@genoffice/pptx-render'
 import { auditDeck } from './audit-deck'
-import { buildPagePptx, parsePageSpec, type PageSpec } from './page-spec'
+import { buildPagePptx, parsePageSpec, SAMPLE_MAX_ELEMENTS, type PageSpec } from './page-spec'
 import { pageColors, pageEffects, pageText } from './stage-check'
 import {
   SLIDE_TEMPLATE_EFFECTS,
@@ -144,12 +144,26 @@ function canonical(v: unknown): string {
   )
 }
 
+/** Page-spec warnings that advise a model about its copy, not faults in a shipped sample. */
+const ADVISORY_WARNING = /^elements \d+ and \d+: (near-duplicate|identical) text/
+
+/** Samples kept outside the template (a Design Diversity style's pack pages). */
+export interface SlideTemplateSamplesInput {
+  cover: unknown
+  body?: unknown
+  analysis?: unknown
+}
+
 /**
  * Checks one template and returns every problem found; an empty list means the
  * template is valid. Each message names the value at fault so the template file
- * can be fixed from the message alone.
+ * can be fixed from the message alone. A template without inline samples is checked
+ * with `samples` (from loadTemplateSamples).
  */
-export async function validateSlideTemplate(template: unknown): Promise<TemplateProblem[]> {
+export async function validateSlideTemplate(
+  template: unknown,
+  samples?: SlideTemplateSamplesInput,
+): Promise<TemplateProblem[]> {
   const problems: TemplateProblem[] = []
   const add = (code: TemplateProblemCode, where: string, message: string): void => {
     problems.push({ code, where, message })
@@ -184,6 +198,23 @@ export async function validateSlideTemplate(template: unknown): Promise<Template
     fontsValid = false
     add('field', 'fonts', 'fonts must be { title, body, latinTitle? }')
   } else {
+    const extra = t.fonts.extra
+    if (extra !== undefined && !Array.isArray(extra)) {
+      fontsValid = false
+      add('field', 'fonts.extra', 'fonts.extra must list bundled fonts')
+    }
+    for (const font of Array.isArray(extra) ? (extra as unknown[]) : []) {
+      if (typeof font === 'string' && SLIDE_TEMPLATE_FONTS.some((f) => f === font)) {
+        fonts.add(font)
+        continue
+      }
+      fontsValid = false
+      add(
+        'field',
+        'fonts.extra',
+        `fonts.extra ${JSON.stringify(font)} is not a font bundled with the app`,
+      )
+    }
     for (const role of ['title', 'body', 'latinTitle'] as const) {
       const font = t.fonts[role]
       if (font === undefined && role === 'latinTitle') continue
@@ -307,6 +338,7 @@ export async function validateSlideTemplate(template: unknown): Promise<Template
     }
   }
 
+  const inline = t.sampleCover !== undefined
   // The same round-trip QA runs for all authored roles.
   const sampledEffects = new Set<SlideTemplateEffect>()
   async function checkSample(sample: unknown, role: string): Promise<void> {
@@ -328,15 +360,19 @@ export async function validateSlideTemplate(template: unknown): Promise<Template
       ) {
         add('cover_image', where, 'a sample slide must not contain an image element')
       }
-      const parsed = parsePageSpec(JSON.stringify(raw))
+      const parsed = parsePageSpec(JSON.stringify(raw), undefined, undefined, {
+        maxElements: SAMPLE_MAX_ELEMENTS,
+      })
       if (!parsed.ok) {
         add('cover_spec', where, `page-spec validation failed: ${parsed.error}`)
         continue
       }
       const spec = parsed.spec
       parsedCovers.push(spec)
-      for (const warning of parsed.warnings)
+      for (const warning of parsed.warnings) {
+        if (ADVISORY_WARNING.test(warning)) continue
         add('cover_spec', where, `page-spec validation: ${warning}`)
+      }
       // The stored sample must be exactly what the builder draws.
       const rawEls = Array.isArray(raw.elements) ? (raw.elements as unknown[]) : []
       if (canonical({ ...raw, elements: [] }) !== canonical({ ...spec, elements: [] })) {
@@ -425,10 +461,14 @@ export async function validateSlideTemplate(template: unknown): Promise<Template
         )
       }
 
-      const { bytes } = await buildPagePptx(spec, { fetchImage: async () => null })
-      const pages = await auditDeck(bytes, { metrics: new HeuristicMetrics() })
-      for (const issue of pages.flatMap((page) => page.issues)) {
-        add('cover_audit', where, `geometry audit: ${issue}`)
+      // Pack pages are the pack author's own layouts, where text boxes may overlap while
+      // their text does not; the geometry audit (heuristic metrics) is for authored samples.
+      if (inline) {
+        const { bytes } = await buildPagePptx(spec, { fetchImage: async () => null })
+        const pages = await auditDeck(bytes, { metrics: new HeuristicMetrics() })
+        for (const issue of pages.flatMap((page) => page.issues)) {
+          add('cover_audit', where, `geometry audit: ${issue}`)
+        }
       }
     }
 
@@ -445,10 +485,31 @@ export async function validateSlideTemplate(template: unknown): Promise<Template
       }
     }
   }
-  await checkSample(t.sampleCover, 'sampleCover')
-  if (t.sampleBody !== undefined) await checkSample(t.sampleBody, 'sampleBody')
-  if (t.sampleAnalysis !== undefined) {
-    const analysis = t.sampleAnalysis
+  if (!inline && !samples) {
+    add(
+      'field',
+      'sampleCover',
+      'a template without inline samples must be checked with its samples',
+    )
+    return problems
+  }
+  const cover = inline ? t.sampleCover : samples!.cover
+  const body = inline ? t.sampleBody : samples!.body
+  const analysisRole = inline ? t.sampleAnalysis : samples!.analysis
+  if (t.analysisKind !== undefined) {
+    const kind = isRecord(analysisRole) ? analysisRole.kind : undefined
+    if (t.analysisKind !== kind) {
+      add(
+        'field',
+        'analysisKind',
+        `analysisKind ${JSON.stringify(t.analysisKind)} does not match the samples (${JSON.stringify(kind)})`,
+      )
+    }
+  }
+  await checkSample(cover, 'sampleCover')
+  if (body !== undefined) await checkSample(body, 'sampleBody')
+  if (analysisRole !== undefined) {
+    const analysis = analysisRole
     if (!isRecord(analysis) || (analysis.kind !== 'table' && analysis.kind !== 'diagram')) {
       add('field', 'sampleAnalysis', 'sampleAnalysis must declare table or diagram')
     } else {

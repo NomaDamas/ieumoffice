@@ -132,7 +132,7 @@ describe('template cover preview channel', () => {
     const template = listSlideTemplates()[0]!
     const koText = textsOf((await render(template.id, 'ko'))!.nodes).join(' ')
     const enText = textsOf((await render(template.id, 'en'))!.nodes).join(' ')
-    const koWord = textsOf(template.sampleCover.ko).find((s) => /[가-힣]/.test(s))
+    const koWord = textsOf(template.sampleCover!.ko).find((s) => /[가-힣]/.test(s))
     expect(koWord).toBeDefined()
     expect(koText).toContain(koWord!.split(/\s+/)[0]!)
     expect(enText).not.toMatch(/[가-힣]/)
@@ -172,7 +172,7 @@ describe('template detail preview channel', () => {
   const korean = ['표지', '본문', '분석']
 
   function fixture(id: string): SlideTemplate {
-    const sample = (text: string): SlideTemplate['sampleCover']['en'] => ({
+    const sample = (text: string): NonNullable<SlideTemplate['sampleCover']>['en'] => ({
       elements: [
         {
           type: 'text',

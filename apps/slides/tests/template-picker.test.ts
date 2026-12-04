@@ -244,9 +244,9 @@ describe('template gallery', () => {
     const root = pickGallery(undefined, 'ko')
     await flush()
     const cards = builtinCards(root)
-    expect(cards).toHaveLength(72)
+    expect(cards).toHaveLength(62)
     expect(cards.map((card) => card.dataset.templateId)).toEqual(TEMPLATES.map(({ id }) => id))
-    expect(root.querySelector('.ai-tpl-result-count')?.textContent).toBe('템플릿 72개')
+    expect(root.querySelector('.ai-tpl-result-count')?.textContent).toBe('템플릿 62개')
     cards.forEach((card, index) => {
       const template = TEMPLATES[index]!
       const name = document.getElementById(card.getAttribute('aria-labelledby')!)!
@@ -266,14 +266,14 @@ describe('template gallery', () => {
     })
   })
 
-  it('provides localized non-fallback descriptions for all 72 styles in each supported language', () => {
+  it('provides localized non-fallback descriptions for all 62 styles in each supported language', () => {
     for (const lang of Object.keys(strings) as Lang[]) {
       const descriptions = TEMPLATES.map((template) =>
         templateDescription(template, lang, (key, params) =>
           str(lang, key, params as Record<string, string>),
         ),
       )
-      expect(new Set(descriptions).size).toBe(72)
+      expect(new Set(descriptions).size).toBe(62)
       expect(descriptions.every((description) => !!description)).toBe(true)
       if (lang !== 'en')
         descriptions.forEach((description, i) =>
@@ -310,7 +310,7 @@ describe('template gallery', () => {
       ),
     )
     expect(search(root).value).toBe('')
-    expect(builtinCards(root)).toHaveLength(72)
+    expect(builtinCards(root)).toHaveLength(62)
     expect(savedCards(root)).toHaveLength(1)
   })
 
@@ -547,7 +547,7 @@ describe('AI panel template entry points', () => {
     const browse = empty.querySelector<HTMLButtonElement>('[data-template-browse]')!
     await click(browse)
     const modal = gallery()!
-    expect(builtinCards(modal)).toHaveLength(72)
+    expect(builtinCards(modal)).toHaveLength(62)
     expect(document.activeElement).toBe(search(modal))
     const close = modal.querySelector<HTMLButtonElement>('.ai-tpl-dialog-close')!
     const useStyle = apply(modal)!
