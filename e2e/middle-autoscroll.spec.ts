@@ -79,23 +79,6 @@ async function checkAutoscroll(
   expect(await read()).toBe(stopped)
 }
 
-/** The element the pointer at (x, y) would scroll: its nearest scrolling ancestor */
-function scrollTopAt(surface: Surface, x: number, y: number) {
-  return () =>
-    surface.evaluate(
-      ({ x, y }) => {
-        for (let el = document.elementFromPoint(x, y); el; el = el.parentElement) {
-          const style = getComputedStyle(el)
-          if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1) {
-            return el.scrollTop
-          }
-        }
-        return document.scrollingElement?.scrollTop ?? 0
-      },
-      { x, y },
-    )
-}
-
 test('PDF: a middle click autoscrolls, a middle drag still grabs the page', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'genoffice-autoscroll-pdf-'))
   const pdfPath = join(dir, 'long.pdf')
