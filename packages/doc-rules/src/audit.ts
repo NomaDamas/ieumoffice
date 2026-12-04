@@ -1,5 +1,16 @@
 import { isHangulOnlyFont, isOutsideRecommendedFont } from './fonts'
 import { numberingOf, type NumberingKind, type NumberingToken } from './numbering'
+import {
+  attachmentProblems,
+  budgetProblems,
+  hasPlaceholder,
+  readAttachments,
+  readBareSums,
+  readSumReadingMismatches,
+  readWordTimes,
+  readWrongWeekdays,
+  withCommas,
+} from './official-notation'
 import { ADMINISTRATION_RULES } from './rules/administration-ko'
 import { OFFICIAL_WORDING_PAIRS } from './rules/official-style-ko'
 import type { RuleId, RuleLimits, RuleSet, Severity } from './rule-set'
@@ -106,6 +117,7 @@ export function audit(
   checkNumbering(body, on, add)
   checkReadability(profile, body, ruleSet.limits, on, add)
   checkOfficialStyle(body, on, add)
+  checkOfficialNotation(profile, body, on, add)
 
   pending.sort(
     (a, b) =>
@@ -629,5 +641,95 @@ function checkOfficialStyle(
       }
     }
     add('official.closing-mark', places)
+  }
+}
+
+function checkOfficialNotation(
+  profile: DocumentProfile,
+  body: readonly ParagraphInfo[],
+  on: (id: RuleId) => boolean,
+  add: Add,
+): void {
+  const at = (p: ParagraphInfo): Anchor => ({ section: p.section, para: p.index })
+
+  if (on('official.date-weekday')) {
+    const places: Place[] = []
+    for (const p of body) {
+      for (const hit of readWrongWeekdays(p.text)) {
+        places.push({
+          anchor: at(p),
+          label: hit.actual ? `${hit.text} → ${hit.actual}요일` : `${hit.text}: 없는 날짜`,
+        })
+      }
+    }
+    add('official.date-weekday', places)
+  }
+
+  if (on('official.sum-reading')) {
+    const places: Place[] = []
+    for (const p of body) {
+      for (const hit of readSumReadingMismatches(p.text)) {
+        places.push({
+          anchor: at(p),
+          label: `${hit.figure}원 ≠ ${hit.words}(${withCommas(String(hit.wordsValue))})`,
+        })
+      }
+    }
+    add('official.sum-reading', places)
+  }
+
+  if (on('official.budget-sum')) {
+    const places: Place[] = []
+    for (const table of profile.tables) {
+      if (!table.cells || table.cells.every((cell) => cell.text === undefined)) continue
+      for (const problem of budgetProblems(table.cells)) {
+        places.push({ anchor: table.anchor, label: `${tableLabel(table)} ${problem.label}` })
+      }
+    }
+    add('official.budget-sum', places)
+  }
+
+  if (on('official.attachment-list')) {
+    const { listed, headings } = readAttachments(body)
+    const bySection = new Map(body.map((p) => [p.index, p.section]))
+    add(
+      'official.attachment-list',
+      attachmentProblems(listed, headings).map((problem) => ({
+        anchor: { section: bySection.get(problem.index), para: problem.index },
+        label: problem.label,
+      })),
+    )
+  }
+
+  if (on('official.time-notation')) {
+    const places: Place[] = []
+    for (const p of body) {
+      for (const hit of readWordTimes(p.text)) {
+        places.push({ anchor: at(p), label: `${hit.text} → ${hit.suggested}` })
+      }
+    }
+    add('official.time-notation', places)
+  }
+
+  if (on('official.sum-notation')) {
+    const places: Place[] = []
+    for (const p of body) {
+      for (const digits of readBareSums(p.text)) {
+        places.push({ anchor: at(p), label: `${digits} → ${withCommas(digits)}` })
+      }
+    }
+    add('official.sum-notation', places)
+  }
+
+  if (on('official.placeholder-left')) {
+    const places: Place[] = []
+    for (const p of body) {
+      if (hasPlaceholder(p.text)) places.push({ anchor: at(p), label: shorten(p.text, 24) })
+    }
+    for (const table of profile.tables) {
+      const cell = table.cells?.find((c) => c.text !== undefined && hasPlaceholder(c.text))
+      if (cell) places.push({ anchor: table.anchor, label: `${tableLabel(table)} ${shorten(cell.text ?? '', 16)}` })
+    }
+    add('official.placeholder-left', places)
   }
 }

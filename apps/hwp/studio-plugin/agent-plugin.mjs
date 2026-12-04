@@ -165,6 +165,10 @@ const MAX_PROFILE_TABLES = 500
 const MAX_PROFILE_CELLS = 2000
 /** Character-shape reads one documentProfile call makes, body and cells together. */
 const MAX_PROFILE_SHAPES = 60000
+/** Cells one documentProfile call reads the text of, for the checks that read figures. */
+const MAX_PROFILE_CELL_TEXTS = 6000
+/** Characters of a cell's text the profile keeps: enough for a sum or a short label. */
+const PROFILE_CELL_TEXT_CHARS = 60
 /** Cell paragraphs one documentProfile call reads fonts from. */
 const MAX_PROFILE_CELL_PARAGRAPHS = 4000
 /** Pictures one documentProfile call reports. */
@@ -6523,6 +6527,7 @@ function profileOf(doc) {
   }
 
   const found = tablesOf(doc)
+  let cellTexts = 0
   if (found.partial) truncated = true
   if (found.tables.length > MAX_PROFILE_TABLES) truncated = true
   for (const table of found.tables.slice(0, MAX_PROFILE_TABLES)) {
@@ -6533,7 +6538,19 @@ function profileOf(doc) {
           truncated = true
           break
         }
-        cells.push({ row: cell.row, col: cell.col, rowSpan: cell.rowSpan, colSpan: cell.colSpan })
+        const entry = { row: cell.row, col: cell.col, rowSpan: cell.rowSpan, colSpan: cell.colSpan }
+        if (cellTexts < MAX_PROFILE_CELL_TEXTS) {
+          cellTexts += 1
+          try {
+            const text = paragraphsOf(cellBox(doc, table, cell.cell)).join(' ').trim()
+            entry.text = clip(text, PROFILE_CELL_TEXT_CHARS)
+          } catch {
+            // a cell whose text the engine will not give is reported without it
+          }
+        } else {
+          truncated = true
+        }
+        cells.push(entry)
       }
     } catch {
       // a table whose cells the engine will not read is reported without them
