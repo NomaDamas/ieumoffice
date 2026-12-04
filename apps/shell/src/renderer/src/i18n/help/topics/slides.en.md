@@ -2,6 +2,8 @@
 
 Slides is the presentation editor: it opens and saves .pptx files.
 
+**Review → Password to open** (`.pptx`). Changes apply when you save. Previously saved copies keep their passwords.
+
 ## The interface
 
 - **Ribbon**: the Home tab carries insert & format (text box/shape/picture/table/chart), font & paragraph, align & arrange (z-order, align, distribute).

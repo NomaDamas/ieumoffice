@@ -32,6 +32,8 @@ export const HWP_CHANNELS = {
   /** invoke → `{ name, format } | null`: the pending path is an untitled copy (spec 5.7) */
   untitledCopy: 'hwp:untitled-copy',
   readFile: 'hwp:read-file',
+  passwordStatus: 'hwp:password-status',
+  requestPassword: 'hwp:request-password',
   beginSave: 'hwp:begin-save',
   commitSave: 'hwp:commit-save',
   newTabs: 'hwp:new-tabs',
@@ -911,6 +913,12 @@ export interface HwpApi {
   /** the pending path is an untitled copy (a skill template's): its name and format; null otherwise */
   untitledCopy?(): Promise<{ name: string; format: 'hwp' | 'hwpx' } | null>
   readFile(path: string): Promise<Uint8Array>
+  passwordStatus(): Promise<
+    import('@genoffice/electron-utils/document-password').DocumentPasswordStatus | null
+  >
+  requestPassword(
+    password: string | null,
+  ): Promise<import('@genoffice/electron-utils/document-password').DocumentPasswordStatus | null>
   /**
    * the file `readFile` gave this view had tracked changes and was given without them: the
    * text as it reads now, which is what a save writes (decision 0025)

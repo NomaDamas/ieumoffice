@@ -2,6 +2,8 @@
 
 Slides ialah editor persembahan. Ia membuka dan menyimpan fail .pptx.
 
+**Semak → Kata laluan untuk membuka** (`.pptx`). Perubahan digunakan apabila disimpan. Salinan yang disimpan sebelum ini mengekalkan kata laluannya.
+
 ## Antara muka
 
 - **Reben**: tab Laman Utama membawa sisip dan pemformatan (kotak teks, bentuk, imej, jadual, carta), fon dan perenggan, penjajaran dan susunan (susunan lapisan, penjajaran, agihan).

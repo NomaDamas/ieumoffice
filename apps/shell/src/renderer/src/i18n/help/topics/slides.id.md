@@ -2,6 +2,8 @@
 
 Slides adalah editor presentasi: membuka dan menyimpan file .pptx.
 
+**Tinjau → Kata sandi untuk membuka** (`.pptx`). Perubahan berlaku saat disimpan. Salinan yang sudah disimpan memakai kata sandi yang sama.
+
 ## Antarmuka
 
 - **Pita**: tab Beranda memuat sisip & format (kotak teks/bentuk/gambar/tabel/bagan), font & paragraf, serta rata & atur (urutan-z, perataan, sebar).

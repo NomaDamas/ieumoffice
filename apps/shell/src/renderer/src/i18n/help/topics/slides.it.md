@@ -2,6 +2,8 @@
 
 Slides è l'editor di presentazioni: apre e salva file .pptx.
 
+**Revisione → Password per l'apertura** (`.pptx`). Le modifiche si applicano al salvataggio. Le copie già salvate mantengono la loro password.
+
 ## L'interfaccia
 
 - **Barra multifunzione**: la scheda Home contiene inserimento e formattazione (casella di testo/forma/immagine/tabella/grafico), carattere e paragrafo, allineamento e disposizione (livello, allineamento, distribuzione).

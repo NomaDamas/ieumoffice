@@ -2,6 +2,8 @@
 
 Slides es el editor de presentaciones: abre y guarda archivos .pptx.
 
+**Revisar → Contraseña de apertura** (`.pptx`). Los cambios se aplican al guardar. Las copias ya guardadas conservan su contraseña.
+
 ## La interfaz
 
 - **Cinta de opciones**: la pestaña Inicio reúne insertar y dar formato (cuadro de texto/forma/imagen/tabla/gráfico), fuente y párrafo, alinear y organizar (orden de superposición, alinear, distribuir).

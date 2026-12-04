@@ -391,6 +391,8 @@ export {
 export { CROP_EDGE_LABELS } from './strings-crop-edges'
 export { ImageViewer, type ImageViewerLabels } from './image-viewer'
 export { trapTab, useModalKeys } from './modal-keys'
+export { DocumentPasswordDialog } from './document-password-dialog'
+export { documentPasswordText } from './document-password-strings'
 export {
   presentationKeyOf,
   type PresentationKey,

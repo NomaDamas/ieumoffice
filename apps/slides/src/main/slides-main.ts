@@ -170,15 +170,21 @@ import {
 import { DEFAULT_PICTURE_DPI, pictureFrame } from './picture-frame'
 import { refineComplexWidths, shapedMetricsReady } from './shaped-metrics'
 import { cfbKind, isCfbHeader } from './cfb-sniff'
-import { atomicWriteFile, atomicWriteVia } from '@genoffice/electron-utils/atomic-write'
+import {
+  atomicWriteFile,
+  atomicWriteVia,
+  withDocumentWriteLock,
+} from '@genoffice/electron-utils/atomic-write'
 import {
   decryptOfficeFile,
   encryptOoxml,
+  fileHasCfbHeader,
   isEncryptedOoxml,
   OfficeDecryptError,
   unlockOfficeFile,
   type OfficePasswordAsk,
 } from '@genoffice/electron-utils/office-encryption'
+import { DocumentPassword } from '@genoffice/electron-utils/document-password'
 import { unplayableAudioCodec } from './mp4-audio-sniff'
 import { audioFrame, videoFrame, videoSize, type Point, type Size } from './video-size'
 import { AUDIO_EXTS, VIDEO_EXTS } from '../shared/media-kinds'
@@ -310,6 +316,7 @@ import {
   scheduleHistoryNotify,
   setActiveSlidesWebContents,
   sessions,
+  openPasswordOf,
   showChrome,
   takeSnapshot,
   windowRefs,
@@ -714,7 +721,22 @@ async function writeSessionCopy(session: Session, ignoreBackoff: boolean): Promi
   // copy after its delete. The store keeps such a deck blocked until the
   // window close is cancelled (the tab stays open: copies resume at the next
   // pass) or the deck is opened again; asking it first spares the serializing.
-  if (!sessionIsOpen(session)) return
+  if (!sessionIsOpen(session) || protectionWrites.has(session)) return
+  const passwordState = session.openPassword
+  const password = passwordState?.snapshot(false).password ?? null
+  if (password === null && passwordState?.status.willProtect) return
+  if (
+    session.path &&
+    password === null &&
+    (await fileHasCfbHeader(session.path).catch(() => false))
+  )
+    return
+  if (
+    !sessionIsOpen(session) ||
+    protectionWrites.has(session) ||
+    (password === null && session.openPassword?.status.willProtect)
+  )
+    return
   const identity = recoveryIdentityOf(session)
   if (recoveryStore.isDiscarded(identity)) return
   const key = recoveryStore.copyPath(identity)
@@ -737,7 +759,7 @@ async function writeSessionCopy(session: Session, ignoreBackoff: boolean): Promi
     // instead of assembling the whole package in memory every 30s; a password
     // deck has to be encrypted as one buffer (its plaintext never hits the disk)
     const result =
-      session.password === undefined
+      password === null
         ? await recoveryStore.writeCopyStreamed(
             identity,
             (tempPath) => savePptxToFile(session.opened, tempPath),
@@ -745,7 +767,7 @@ async function writeSessionCopy(session: Session, ignoreBackoff: boolean): Promi
           )
         : await recoveryStore.writeCopy(
             identity,
-            deckFileBytes(session, await savePptx(session.opened)),
+            deckFileBytes(await savePptx(session.opened), password),
             options,
           )
     autosaveBackoff.delete(key)
@@ -866,7 +888,7 @@ function requestRendererSave(contents: WebContents): Promise<boolean> {
 
 export function slidesIsDirty(webContentsId: number): boolean {
   const session = sessions.get(webContentsId)
-  return !!session && sessionDirty(session)
+  return !!session && (session.openPassword?.status.pending === true || sessionDirty(session))
 }
 
 /**
@@ -886,7 +908,7 @@ export async function requestSlidesClose(
   const shared = sessions.get(contents.id)
   if (shared && editorAttachedIds(shared).length > 1) return true
   // Autosave on and a path exists: save silently and proceed without bothering the user; only a failed save falls through to the dialog
-  if (autoSavePrefByWc.get(contents.id) && sessions.get(contents.id)?.path) {
+  if (autoSavePrefByWc.get(contents.id) && shared?.path && !shared.openPassword?.status.pending) {
     if (await requestRendererSave(contents)) return true
   }
   const options = {
@@ -1162,10 +1184,12 @@ async function preparePptxOpen(path: string): Promise<'plain' | 'rejected' | Unl
 }
 
 /** Package bytes as they land on disk: re-encrypted for a deck opened with a password. */
-function deckFileBytes(session: Session, bytes: Uint8Array): Buffer {
+function deckFileBytes(bytes: Uint8Array, password: string | null): Buffer {
   const plain = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  return session.password === undefined ? plain : encryptOoxml(plain, session.password)
+  return password === null ? plain : encryptOoxml(plain, password)
 }
+
+const protectionWrites = new WeakSet<Session>()
 
 /**
  * Write the session's deck to `filePath`. A plain deck streams to disk
@@ -1173,15 +1197,79 @@ function deckFileBytes(session: Session, bytes: Uint8Array): Buffer {
  * encrypted as one buffer, so it is assembled in memory, encrypted, then
  * written atomically — its plaintext never touches the disk.
  */
-async function writeDeckFile(session: Session, filePath: string): Promise<void> {
-  if (session.password === undefined) {
-    // savePptxToFile truncates the path it streams into, so the deck goes out
-    // through a sibling temp renamed over `filePath` once the stream finished:
-    // a save that dies mid-way leaves the previous deck on disk (genoffice#2123)
-    await atomicWriteVia(filePath, (tmp) => savePptxToFile(session.opened, tmp))
-    return
-  }
-  await atomicWriteFile(filePath, deckFileBytes(session, await savePptx(session.opened)))
+async function writeDeckFile(
+  session: Session,
+  filePath: string,
+  applyPasswordChange = false,
+): Promise<void> {
+  await withDocumentWriteLock(filePath, async () => {
+    if (protectionWrites.has(session)) throw new Error('A password save is already in progress')
+    const state = openPasswordOf(session)
+    const snapshot = state.snapshot(applyPasswordChange)
+    const sourcePath = session.path
+    const sourceHash = session.diskState?.hash
+    if (snapshot.change !== null) {
+      protectionWrites.add(session)
+      try {
+        const targetState = sourcePath === filePath ? null : await recordDiskState(filePath)
+        const data = deckFileBytes(await savePptx(session.opened), snapshot.password)
+        await atomicWriteVia(filePath, (tmp) => writeFile(tmp, data, { mode: 0o600 }), {
+          requireRename: true,
+          beforeReplace: async () => {
+            if (
+              sourcePath &&
+              (!sourceHash || (await recordDiskState(sourcePath))?.hash !== sourceHash)
+            ) {
+              throw new Error(
+                'The presentation changed on disk. Reopen it before changing its password.',
+              )
+            }
+            if (sourcePath !== filePath) {
+              const current = await recordDiskState(filePath)
+              if ((current?.hash ?? null) !== (targetState?.hash ?? null)) {
+                throw new Error('The save destination changed on disk')
+              }
+            }
+            if (!sessionIsOpen(session) || session.path !== sourcePath)
+              throw new Error('The presentation changed')
+            const copies = [fileRecoveryId(filePath)]
+            if (sourcePath && sourcePath !== filePath) copies.push(fileRecoveryId(sourcePath))
+            if (session.recoveryId) copies.push(session.recoveryId)
+            for (const identity of copies) {
+              if (
+                recoveryStore.deleteCopy(identity, 'saved') === 'refused' ||
+                recoveryStore.copyInfo(identity)
+              ) {
+                throw new Error('Could not remove the previous recovery copy')
+              }
+            }
+            copyMarks.delete(session)
+          },
+        })
+        state.commit(snapshot)
+      } finally {
+        protectionWrites.delete(session)
+      }
+      return
+    }
+    if (
+      session.path === filePath &&
+      (await isModifiedSince(session.diskState, filePath)) &&
+      (snapshot.password !== null || (await fileHasCfbHeader(filePath).catch(() => false)))
+    )
+      throw new Error('The presentation protection changed. Reopen the file before saving.')
+    if (snapshot.password === null) {
+      // savePptxToFile truncates the path it streams into, so the deck goes out
+      // through a sibling temp renamed over `filePath` once the stream finished:
+      // a save that dies mid-way leaves the previous deck on disk (genoffice#2123)
+      await atomicWriteVia(filePath, (tmp) => savePptxToFile(session.opened, tmp))
+      return
+    }
+    await atomicWriteFile(
+      filePath,
+      deckFileBytes(await savePptx(session.opened), snapshot.password),
+    )
+  })
 }
 
 /** Register the deck's usable embedded fonts before layout; new faces invalidate cached metrics. */
@@ -1232,7 +1320,7 @@ async function openAndBuild(
       slides: buildAllRenderSlides(existing.opened, fitWidthPx),
       size: { cx: existing.opened.deck.size.cx, cy: existing.opened.deck.size.cy },
       defaultFont: deckDefaultFont(existing.opened),
-      ...(existing.password !== undefined ? { encrypted: true } : {}),
+      ...(existing.openPassword?.status.protected ? { encrypted: true } : {}),
     }
   }
   const raw = unlocked?.bytes ?? (await readFile(path))
@@ -1266,7 +1354,7 @@ async function openAndBuild(
     redoStack: [],
     ...(recovered ? { metaDirty: true } : {}),
     ...(diskState === null ? {} : { diskState }),
-    ...(unlocked === undefined ? {} : { password: unlocked.password }),
+    ...(unlocked === undefined ? {} : { openPassword: new DocumentPassword(unlocked.password) }),
   })
   const session = sessions.get(wc.id)!
   scheduleHistoryNotify(session)
@@ -1853,7 +1941,7 @@ export function registerSlidesIpc(): void {
         slides: buildAllRenderSlides(session.opened, fitWidthPx),
         size: { cx: session.opened.deck.size.cx, cy: session.opened.deck.size.cy },
         defaultFont: deckDefaultFont(session.opened),
-        ...(session.password !== undefined ? { encrypted: true } : {}),
+        ...(session.openPassword?.status.protected ? { encrypted: true } : {}),
       } satisfies OpenResult
     }
     return null
@@ -4944,21 +5032,29 @@ export function registerSlidesIpc(): void {
     return buildAllRenderSlides(session.opened, session.fitWidthPx)
   })
 
-  ipcMain.handle('slides:is-dirty', (e) => {
+  ipcMain.handle('slides:is-dirty', (e, contentOnly?: unknown) => {
     const session = sessions.get(e.sender.id)
-    if (!session) return false
-    return (
-      !!session.metaDirty ||
-      session.opened.deck.slides.some(
-        (s) => s.structureDirty || s.elements.some((el) => el.dirty || el.dirtyTransform),
-      )
-    )
+    return contentOnly === true ? !!session && sessionDirty(session) : slidesIsDirty(e.sender.id)
+  })
+
+  ipcMain.handle('slides:password-status', (e) => {
+    const session = sessions.get(e.sender.id)
+    return session ? openPasswordOf(session).status : null
+  })
+
+  ipcMain.handle('slides:request-password', (e, value: unknown) => {
+    const session = sessions.get(e.sender.id)
+    if (!session || session.masterEdit) return null
+    if (value !== null && (typeof value !== 'string' || value.length === 0 || value.length > 1024))
+      return null
+    return openPasswordOf(session).request(value)
   })
 
   ipcMain.handle('slides:save', async (e, auto?: unknown) => {
     const session = sessions.get(e.sender.id)
     if (!session) return { ok: false, error: 'no file open' }
     const previousPath = session.path
+    let target = previousPath
     // An untitled deck asks where its first save goes (decision 0061: nothing
     // lands in the user's folders unasked — template copies, AI-generated decks
     // and new blank decks alike); the AutoSave pass leaves it alone until then
@@ -4979,11 +5075,7 @@ export function registerSlidesIpc(): void {
       )
       // nothing written: the deck stays unsaved and no failure is shown
       if (picked.canceled || !picked.filePath) return { ok: false, reason: 'external-modified' }
-      session.path = picked.filePath
-      session.askPathOnFirstSave = false
-      followTemplateSelection(session, '', session.path)
-      await pushRecent(session.path)
-      slidesOpenedHook?.(e.sender, session.path)
+      target = /\.pptx$/i.test(picked.filePath) ? picked.filePath : picked.filePath + '.pptx'
     }
     // Split-view copy pair (same deck open in another pane): when the disk
     // moved past what this copy read, a save the user asked for asks before
@@ -5010,7 +5102,17 @@ export function registerSlidesIpc(): void {
     }
     try {
       const metaRevAtSave = session.metaRev ?? 0
-      await writeDeckFile(session, session.path)
+      if (sessions.get(e.sender.id) !== session || session.path !== previousPath) {
+        return { ok: false, reason: 'external-modified' }
+      }
+      await writeDeckFile(session, target, auto !== true)
+      if (!previousPath) {
+        session.path = target
+        session.askPathOnFirstSave = false
+        followTemplateSelection(session, '', target)
+        await pushRecent(target)
+        slidesOpenedHook?.(e.sender, target)
+      }
       // the saved bytes are the new baseline for the split-view guard
       session.diskState = (await recordDiskState(session.path)) ?? undefined
       recoveryCopiesSaved(session, previousPath)
@@ -5023,6 +5125,7 @@ export function registerSlidesIpc(): void {
       return {
         ok: true,
         path: session.path,
+        passwordPending: openPasswordOf(session).status.pending,
         slides: buildAllRenderSlides(session.opened, session.fitWidthPx),
       }
     } catch (err) {
@@ -5047,7 +5150,10 @@ export function registerSlidesIpc(): void {
       const written = await write(
         e.sender.id,
         fileName,
-        deckFileBytes(session, await savePptx(session.opened)),
+        deckFileBytes(
+          await savePptx(session.opened),
+          session.openPassword?.snapshot(false).password ?? null,
+        ),
       )
       // no project chosen, or a save that asked where landed meanwhile
       if (!written || session.path) return { ok: false, skipped: true }
@@ -5084,6 +5190,7 @@ export function registerSlidesIpc(): void {
     const r = await showSaveDialogWithMemory(dialog, parent, options, getDraftsDir())
     if (r.canceled || !r.filePath) return { ok: false }
     const pick = resolveSlidesSaveAsPick(r.filePath)
+    if (pick.kind !== 'pptx' && session.openPassword?.status.pending) return { ok: false }
     // A copy format writes no deck: the renderer runs the existing export to
     // the picked path, and the session keeps its path, dirty state and
     // recovery copy. The PNG name is authorized for one image export.
@@ -5096,7 +5203,8 @@ export function registerSlidesIpc(): void {
     try {
       const metaRevAtSave = session.metaRev ?? 0
       const previousPath = session.path
-      await writeDeckFile(session, target)
+      if (sessions.get(e.sender.id) !== session) return { ok: false }
+      await writeDeckFile(session, target, true)
       followTemplateSelection(session, session.path, target)
       session.path = target
       session.diskState = (await recordDiskState(target)) ?? undefined
@@ -5110,6 +5218,7 @@ export function registerSlidesIpc(): void {
       return {
         ok: true,
         path: target,
+        passwordPending: openPasswordOf(session).status.pending,
         slides: buildAllRenderSlides(session.opened, session.fitWidthPx),
       }
     } catch (err) {

@@ -2,6 +2,8 @@
 
 Slides je editor prezentací: otevírá a ukládá soubory .pptx.
 
+**Revize → Heslo k otevření** (`.pptx`). Změny se projeví po uložení. Dříve uložené kopie si ponechají původní heslo.
+
 ## Rozhraní
 
 - **Pásek**: karta Domů obsahuje vkládání a formátování (textové pole/tvar/obrázek/tabulka/graf), písmo a odstavec, zarovnání a uspořádání (vrstvy, zarovnání, rozložení).

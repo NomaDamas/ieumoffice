@@ -305,6 +305,7 @@ export interface Props {
   onUndo: () => void
   onRedo: () => void
   onSaveAs: () => void
+  onOpenPassword: () => void
   /** Export as PDF (hidden slides skipped) */
   onExportPdf: () => void
   onPrint: (initialDestination?: string) => void

@@ -2,6 +2,8 @@
 
 GenOffice otevírá a upravuje dokumenty Hangul `.hwp` a `.hwpx` na kartě a podporuje klávesové zkratky, styly, tabulky, poznámky, tisk i panel AI. Vše běží lokálně na vašem počítači.
 
+**Soubor → Heslo k otevření** (`.hwp`, `.hwpx`). Změny se projeví po uložení. Dříve uložené kopie si ponechají původní heslo.
+
 ## Otevírání, ukládání a tisk
 
 - Otevírá soubory `.hwp` a `.hwpx` z domovské obrazovky, přes **Soubor > Otevřít**, přetažením do okna nebo z Disku Google; převádí soubory PDF na nové karty Hangul přes **Soubor > Importovat PDF**.

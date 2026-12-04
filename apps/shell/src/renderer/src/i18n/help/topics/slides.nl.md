@@ -2,6 +2,8 @@
 
 Slides is de presentatie-editor: opent en bewaart .pptx-bestanden.
 
+**Controleren → Wachtwoord om te openen** (`.pptx`). Wijzigingen worden toegepast bij het opslaan. Eerder opgeslagen kopieën behouden hun wachtwoord.
+
 ## De interface
 
 - **Lint**: het tabblad Start bevat invoegen en opmaken (tekstvak/vorm/afbeelding/tabel/grafiek), lettertype en alinea, uitlijnen en ordenen (volgorde, uitlijning, verdelen).

@@ -683,6 +683,10 @@ import { planStillMatches } from './lazy-plan'
 import { lastSurvivingScreenLine, netAxisDelta, screenToFile } from './view-transform'
 import { selectionFormatEquals, toSelectionFormat, type SelectionFormat } from './selection-format'
 import { ExcelShell, type SelectedShapeRibbon } from './ExcelShell'
+import { DocumentPasswordDialog, documentPasswordText } from '@genoffice/ui'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
+import '@genoffice/ui/image-dialogs.css'
+import '@genoffice/ui/document-password.css'
 import { odsConversionNoticeOf, type OdsConversionNotice } from './ods-import'
 import { ToastHost } from './toast'
 import { showToast } from './toast-bus'
@@ -837,6 +841,10 @@ export function App({
   const [_revision, setRevision] = useState(0)
   const [workbookFile, setWorkbookFile] = useState<WorkbookFile | null>(null)
   const [pendingEdits, setPendingEdits] = useState(0)
+  const [passwordDialog, setPasswordDialog] = useState<{
+    sessionId: string
+    state: DocumentPasswordStatus
+  } | null>(null)
   /// The note-picture lookup reads the file through a ref: the hover-card
   /// install lives once per runtime while the file changes across loads.
   const workbookFileRef = useRef<WorkbookFile | null>(null)
@@ -5705,7 +5713,9 @@ export function App({
       return
     }
     const state = lazyWorkbookRef.current
-    if (!state || journalSize(state.editJournal) === 0) {
+    const passwordPending =
+      state && (await window.desktopApi.openPasswordStatus?.(state.file.sessionId))?.pending
+    if (!state || (journalSize(state.editJournal) === 0 && !passwordPending)) {
       window.desktopApi?.reportCloseSaveResult?.(true)
       return
     }
@@ -5714,11 +5724,15 @@ export function App({
     // the save wrote this document and left nothing unsaved (cells typed
     // while it was written stay pending)
     const after = lazyWorkbookRef.current
+    const passwordStillPending =
+      after && (await window.desktopApi.openPasswordStatus?.(after.file.sessionId))?.pending
     window.desktopApi?.reportCloseSaveResult?.(
       closeSaveSucceeded(
         outcome,
         documentRef.current === document,
-        (after ? journalSize(after.editJournal) : 0) + (reopenedCell.pending() ? 1 : 0),
+        (after ? journalSize(after.editJournal) : 0) +
+          (reopenedCell.pending() ? 1 : 0) +
+          (passwordStillPending ? 1 : 0),
       ),
     )
   }
@@ -6149,6 +6163,22 @@ export function App({
           onClose={() => setChartDialog(null)}
         />
       )}
+      {passwordDialog && (
+        <DocumentPasswordDialog
+          lang={getLang()}
+          protected={passwordDialog.state.protected}
+          canRemove={passwordDialog.state.willProtect}
+          onClose={() => setPasswordDialog(null)}
+          onRequest={async (value) => {
+            const updated = await window.desktopApi.requestOpenPassword(
+              passwordDialog.sessionId,
+              value,
+            )
+            if (updated) setMessage(documentPasswordText(getLang()).hint)
+            return updated !== null
+          }}
+        />
+      )}
       <ExcelShell
         openingWorkbook={openingWorkbook}
         prompt={prompt}
@@ -6322,6 +6352,16 @@ export function App({
         onGetSortColumns={sortColumnOptions}
         onGetSheetProtection={sheetProtectionEcho}
         onProtectSheet={protectActiveSheet}
+        onOpenPassword={() => {
+          const state = lazyWorkbookRef.current
+          if (!state) return
+          const sessionId = state.file.sessionId
+          void window.desktopApi.openPasswordStatus(sessionId).then((status) => {
+            if (status && lazyWorkbookRef.current?.file.sessionId === sessionId) {
+              setPasswordDialog({ sessionId, state: status })
+            }
+          })
+        }}
         onUnprotectSheet={unprotectActiveSheet}
         sheetTabActions={sheetTabActions}
         onGetWorkbookProtection={workbookProtectionEcho}

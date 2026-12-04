@@ -384,6 +384,33 @@ export async function inflateRawWithinCap(
   return out
 }
 
+/** Read one small ZIP part with a hard cap, without inflating the other parts. */
+export async function readZipPart(
+  bytes: Uint8Array,
+  name: string,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  const matches = scanParts(bytes).filter((part) => part.name === name)
+  if (matches.length === 0) return null
+  const part = matches[0]!
+  if (
+    matches.length > 1 ||
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes < 0 ||
+    part.usize > maxBytes
+  ) {
+    throw new Error('zip rejected: ambiguous or oversized part')
+  }
+  const data = bytes.subarray(part.dataStart, part.dataStart + part.csize)
+  const result = part.method === 0 ? data : await inflateRawWithinCap(data, part.usize)
+  if (!result || result.byteLength !== part.usize)
+    throw new Error('zip rejected: invalid part size')
+  const crc = new Crc32()
+  crc.update(result)
+  if (crc.value !== part.crc32) throw new Error('zip rejected: invalid part CRC')
+  return result
+}
+
 /** UTF-8 with the high bytes preserved, matching what JSZip does with names. */
 function decodeLatin1(bytes: Uint8Array): string {
   let out = ''

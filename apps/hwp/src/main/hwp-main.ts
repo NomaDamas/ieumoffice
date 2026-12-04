@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { BrowserWindow, WebContentsView, app, dialog, ipcMain, shell, webContents } from 'electron'
 import type { WebContents } from 'electron'
@@ -11,6 +11,7 @@ import {
   installNavigationGuard,
   installRendererProtocol,
   isHeadlessMode,
+  isModifiedSince,
   recordDiskState,
   registerRendererScheme,
   rendererUrl,
@@ -30,6 +31,10 @@ import { getUiLang } from '@genoffice/i18n'
 import { registerHwpAttachmentIpc } from './attachments-ipc'
 import { registerHwpImageIpc } from './ai-image'
 import { atomicWriteFile, copyFileReplacing } from './atomic-write'
+import { atomicWriteVia, withDocumentWriteLock } from '@genoffice/electron-utils/atomic-write'
+import { DocumentPassword } from '@genoffice/electron-utils/document-password'
+import { hwp5PasswordKind, transformHwp5Password } from './hwp5-password'
+import { hwpxPasswordKind, transformHwpxPassword } from './hwpx-password'
 import { registerHwpBibliographyIpc } from './bibliography-ipc'
 import { readHwpDefaultFormat } from './default-format'
 import { registerHwpMacrosIpc } from './macros-ipc'
@@ -48,6 +53,7 @@ import type { FieldKinds } from './field-kinds'
 import { lostMemoCountOf } from './memos'
 import {
   hwpRecoveryBeforeSave,
+  hwpRecoveryClearForProtection,
   hwpRecoveryDontSave,
   hwpRecoveryFileRenamed,
   hwpRecoveryOnRead,
@@ -173,6 +179,84 @@ const readBytesWaiters = new Map<number, (result: unknown) => void>()
 const readTextInFlight = new Map<number, Promise<string>>()
 /** Target a view resolved with beginSave and has not committed yet */
 const pendingSaveByWc = new Map<number, { path: string; format: HwpFormat }>()
+const openPasswordsByWc = new Map<number, DocumentPassword>()
+const passwordUnsupportedByWc = new Set<number>()
+
+interface HwpPasswordPrompt {
+  ask(retry: boolean): Promise<string | null>
+  close(): void
+}
+
+let passwordPrompt:
+  ((parent: BrowserWindow | undefined, name: string) => HwpPasswordPrompt) | undefined
+
+export function setHwpPasswordPrompt(
+  prompt: (parent: BrowserWindow | undefined, name: string) => HwpPasswordPrompt,
+): void {
+  passwordPrompt = prompt
+}
+
+function passwordOf(wcId: number): DocumentPassword {
+  let state = openPasswordsByWc.get(wcId)
+  if (!state) {
+    state = new DocumentPassword()
+    openPasswordsByWc.set(wcId, state)
+  }
+  return state
+}
+
+function protectedForRecovery(wcId: number): boolean {
+  const state = openPasswordsByWc.get(wcId)?.status
+  return state?.protected === true || state?.willProtect === true
+}
+
+async function passwordKind(data: Uint8Array, format: HwpFormat) {
+  return format === 'hwp' ? hwp5PasswordKind(data) : hwpxPasswordKind(data)
+}
+
+async function transformPassword(
+  data: Uint8Array,
+  format: HwpFormat,
+  password: string,
+  encrypt: boolean,
+) {
+  return format === 'hwp'
+    ? transformHwp5Password(data, password, encrypt)
+    : transformHwpxPassword(data, password, encrypt)
+}
+
+async function unlockedFile(
+  contents: WebContents,
+  path: string,
+  data: Uint8Array,
+  format: HwpFormat,
+) {
+  if (isHeadlessMode() || headlessTargetByWc.has(contents.id)) return null
+  const prompt = passwordPrompt?.(
+    BrowserWindow.fromWebContents(contents) ?? undefined,
+    basename(path),
+  )
+  if (!prompt) return null
+  let retry = false
+  try {
+    while (!contents.isDestroyed()) {
+      const password = await prompt.ask(retry)
+      if (password === null) throw new Error('HWP_PASSWORD_CANCELLED')
+      if (password.length > 0 && password.length <= 1024) {
+        try {
+          const bytes = await transformPassword(data, format, password, false)
+          return { bytes, password }
+        } catch {
+          // Keep the current document closed while another password is tried.
+        }
+      }
+      retry = true
+    }
+    throw new Error('HWP_PASSWORD_CANCELLED')
+  } finally {
+    prompt.close()
+  }
+}
 /** Target a view resolved with beginSubmissionSave and has not committed yet */
 const pendingSubmissionByWc = new Map<number, { path: string; format: HwpFormat }>()
 /** The PDF path a view's Save As picked; its next PDF may write exactly that path, once */
@@ -213,6 +297,15 @@ const recoveryHost: HwpRecoveryHost = {
   openPathOf: (wcId) => openPathByWc.get(wcId),
   saveBaseOf: (wcId) => ({ tails: tailsByWc.get(wcId), kinds: fieldKindsByWc.get(wcId) }),
   isDirty: (wcId) => dirtyByWc.has(wcId),
+  isProtected: protectedForRecovery,
+  isExternallyProtected: async (wcId) => {
+    const path = savePathByWc.get(wcId)
+    const format = path && hwpFormatOfPath(path)
+    if (!path || !format || !(await isModifiedSince(recordedDiskState(wcId, path), path)))
+      return false
+    const bytes = await readFile(path).catch(() => null)
+    return bytes !== null && (await passwordKind(bytes, format)) === 'protected'
+  },
   markDirty: (wcId) => {
     dirtyByWc.add(wcId)
   },
@@ -287,7 +380,9 @@ export function setHwpFileSavedHook(hook: (wc: WebContents, path: string) => voi
 }
 
 export function hwpIsDirty(webContentsId: number): boolean {
-  return dirtyByWc.has(webContentsId)
+  return (
+    dirtyByWc.has(webContentsId) || openPasswordsByWc.get(webContentsId)?.status.pending === true
+  )
 }
 
 /** The file was renamed on disk: follow it, so the next save lands on the new name */
@@ -345,7 +440,7 @@ export async function requestHwpClose(
     if (!contents.isDestroyed() && dirtyByWc.has(contents.id)) hwpRecoveryDontSave(contents)
     return true
   }
-  if (!dirtyByWc.has(contents.id)) return true
+  if (!hwpIsDirty(contents.id)) return true
   const options = {
     type: 'warning' as const,
     message: tm('closeUnsavedMsg'),
@@ -758,8 +853,6 @@ function registerHwpIpc(): void {
     if (typeof path !== 'string' || !allowedByWc.get(e.sender.id)?.has(path)) {
       throw new Error('hwp: path not granted to this view')
     }
-    // a recovery copy left for this file is settled before any content reaches the editor
-    const restored = await hwpRecoveryOnRead(e.sender, path)
     const info = await stat(path)
     if (info.size > MAX_HWP_SAVE_BYTES) throw new Error('hwp: file is too large to open')
     let bytes: Uint8Array = await readFile(path)
@@ -767,6 +860,22 @@ function registerHwpIpc(): void {
     // restored copy included: its saves correct against the file at its path)
     const wcId = e.sender.id
     await rememberDiskState(wcId, path, bytes)
+    openPasswordsByWc.delete(wcId)
+    passwordUnsupportedByWc.delete(wcId)
+    const format = hwpFormatOfPath(path)
+    const kind = format ? await passwordKind(bytes, format) : 'unsupported'
+    if (kind === 'unsupported') passwordUnsupportedByWc.add(wcId)
+    if (kind === 'protected' && format) {
+      const unlocked = await unlockedFile(e.sender, path, bytes, format)
+      if (unlocked) {
+        if (e.sender.isDestroyed()) throw new Error('HWP_PASSWORD_CANCELLED')
+        bytes = unlocked.bytes
+        openPasswordsByWc.set(wcId, new DocumentPassword(unlocked.password))
+      } else {
+        passwordUnsupportedByWc.add(wcId)
+      }
+    }
+    const restored = kind !== 'protected' ? await hwpRecoveryOnRead(e.sender, path) : null
     trackedByWc.delete(wcId)
     trackingDroppedByWc.delete(wcId)
     if (bytesMatchFormat(bytes, 'hwp') && hasTrackedChanges(bytes)) {
@@ -786,6 +895,25 @@ function registerHwpIpc(): void {
     if (kinds) fieldKindsByWc.set(e.sender.id, kinds)
     else fieldKindsByWc.delete(e.sender.id)
     return restored ?? bytes
+  })
+
+  ipcMain.handle(HWP_CHANNELS.passwordStatus, (e) => {
+    const wcId = e.sender.id
+    if (!hwpViews.has(wcId) || passwordUnsupportedByWc.has(wcId) || trackedByWc.has(wcId))
+      return null
+    return passwordOf(wcId).status
+  })
+
+  ipcMain.handle(HWP_CHANNELS.requestPassword, (e, password: unknown) => {
+    const wcId = e.sender.id
+    if (!hwpViews.has(wcId) || passwordUnsupportedByWc.has(wcId) || trackedByWc.has(wcId))
+      return null
+    if (
+      password !== null &&
+      (typeof password !== 'string' || password.length === 0 || password.length > 1024)
+    )
+      return null
+    return passwordOf(wcId).request(password)
   })
 
   ipcMain.handle(HWP_CHANNELS.trackingDropped, (e) => trackingDroppedByWc.has(e.sender.id))
@@ -824,12 +952,14 @@ function registerHwpIpc(): void {
       }
       const wcId = e.sender.id
       const name = basename(resolved)
-      if (intoCurrentBlank === true && !savePathByWc.has(wcId) && !dirtyByWc.has(wcId)) {
+      if (intoCurrentBlank === true && !savePathByWc.has(wcId) && !hwpIsDirty(wcId)) {
         // Keep the tab untitled so the first Save prompts Save As instead of writing to temp
         untitledCopyByWc.set(wcId, { name, format })
         dirtyByWc.add(wcId)
         trackedByWc.delete(wcId)
         trackingDroppedByWc.delete(wcId)
+        openPasswordsByWc.delete(wcId)
+        passwordUnsupportedByWc.delete(wcId)
         tailsByWc.delete(wcId)
         fieldKindsByWc.delete(wcId)
         return { ok: true, mode: 'current', name, format, bytes }
@@ -997,6 +1127,12 @@ function registerHwpIpc(): void {
       }
       try {
         const target = pending.path
+        const source = savePathByWc.get(wcId)
+        const password = passwordOf(wcId)
+        const snapshot = password.snapshot(!saveOptions.auto)
+        const protectedWrite = snapshot.change !== null || snapshot.password !== null
+        const sourceHash = source ? recordedDiskState(wcId, source)?.hash : null
+        const targetBaseline = protectedWrite ? await recordDiskState(target) : null
         // split-pane copy pair: when a sibling copy changed the file after this copy
         // read or wrote it, a manual save asks before overwriting and an automatic one
         // stands down quietly; a file open nowhere else saves exactly as before
@@ -1045,7 +1181,12 @@ function registerHwpIpc(): void {
           let original: Uint8Array | null = null
           if (opened && hwpFormatOfPath(opened) === 'hwpx') {
             try {
-              original = await readFile(opened)
+              const sourceBytes = await readFile(opened)
+              const diskPassword = password.snapshot(false).password
+              original =
+                diskPassword === null
+                  ? sourceBytes
+                  : await transformPassword(sourceBytes, 'hwpx', diskPassword, false)
             } catch {
               original = null
             }
@@ -1059,11 +1200,71 @@ function registerHwpIpc(): void {
         const recoveryBefore = hwpRecoveryBeforeSave(wcId)
         const written = writtenByWc.get(wcId) ?? new Set<string>()
         let backupPath: string | undefined
-        if (needsBackup(target, existsSync(target), written)) {
-          backupPath = backupPathFor(target)
-          await copyFileReplacing(target, backupPath)
-        }
-        await atomicWriteFile(target, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
+        await withDocumentWriteLock(target, async () => {
+          if (
+            !protectedWrite &&
+            source === target &&
+            (await isModifiedSince(recorded, target)) &&
+            (await recoveryHost.isExternallyProtected?.(wcId))
+          )
+            throw new Error(EXTERNAL_MODIFIED)
+          if (protectedWrite) {
+            const output =
+              snapshot.password === null
+                ? bytes
+                : await transformPassword(bytes, pending.format, snapshot.password, true)
+            const ensureUnchanged = async () => {
+              const [sourceState, targetState] = await Promise.all([
+                source ? recordDiskState(source) : null,
+                recordDiskState(target),
+              ])
+              if (
+                e.sender.isDestroyed() ||
+                openPasswordsByWc.get(wcId) !== password ||
+                (source && (!sourceHash || sourceState?.hash !== sourceHash)) ||
+                (targetState?.hash ?? null) !== (targetBaseline?.hash ?? null)
+              )
+                throw new Error(EXTERNAL_MODIFIED)
+            }
+            await atomicWriteVia(target, (temp) => writeFile(temp, output, { mode: 0o600 }), {
+              requireRename: true,
+              beforeReplace: async () => {
+                await ensureUnchanged()
+                if (needsBackup(target, existsSync(target), written)) {
+                  backupPath = backupPathFor(target)
+                  const previous = await readFile(target)
+                  const kind = await passwordKind(previous, pending.format)
+                  const backup =
+                    kind === 'plain' && snapshot.password !== null
+                      ? await transformPassword(previous, pending.format, snapshot.password, true)
+                      : previous
+                  if (kind === 'unsupported' && snapshot.password !== null) {
+                    throw new Error('hwp: cannot protect the previous version')
+                  }
+                  await atomicWriteVia(
+                    backupPath,
+                    (temp) => writeFile(temp, backup, { mode: 0o600 }),
+                    {
+                      requireRename: true,
+                    },
+                  )
+                }
+                await ensureUnchanged()
+                hwpRecoveryClearForProtection(wcId, target)
+              },
+            })
+            password.commit(snapshot)
+          } else {
+            if (needsBackup(target, existsSync(target), written)) {
+              backupPath = backupPathFor(target)
+              await copyFileReplacing(target, backupPath)
+            }
+            await atomicWriteFile(
+              target,
+              Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+            )
+          }
+        })
         await rememberDiskState(wcId, target)
         written.add(target)
         writtenByWc.set(wcId, written)
@@ -1078,6 +1279,7 @@ function registerHwpIpc(): void {
         allowed.add(target)
         allowedByWc.set(wcId, allowed)
         dirtyByWc.delete(wcId)
+        passwordUnsupportedByWc.delete(wcId)
         hwpRecoverySaved(wcId, recoveryBefore)
         if (isNewPath) fileSavedHook?.(e.sender, target)
         return done({
@@ -1118,6 +1320,10 @@ function registerHwpIpc(): void {
         return { ok: false, error: 'hwp: unauthorized sender' }
       }
       pendingSubmissionByWc.delete(wcId)
+      if (protectedForRecovery(wcId)) {
+        settleSubmission(wcId, false)
+        return { ok: false, error: 'hwp: protected document' }
+      }
       if (memoModalByWc.has(wcId)) {
         e.sender.send(HWP_CHANNELS.memoBlocked)
         settleSubmission(wcId, false)
@@ -1199,6 +1405,7 @@ function registerHwpIpc(): void {
         return result
       }
       if (!pending) return done({ ok: false, error: 'hwp: no submission save in progress' })
+      if (protectedForRecovery(wcId)) return done({ ok: false, error: 'hwp: protected document' })
       if (!(data instanceof Uint8Array) || data.length === 0 || data.length > MAX_HWP_SAVE_BYTES) {
         return done({ ok: false, error: 'hwp: bad submission save request' })
       }
@@ -1510,6 +1717,8 @@ function grantAndTrack(
     trackedByWc.delete(wcId)
     trackingDroppedByWc.delete(wcId)
     diskStatesByWc.delete(wcId)
+    openPasswordsByWc.delete(wcId)
+    passwordUnsupportedByWc.delete(wcId)
     closeSaveWaiters.get(wcId)?.(false)
     closeSaveWaiters.delete(wcId)
     settleSave(wcId, false)
