@@ -77,3 +77,11 @@ Solange ein Dokument ungespeicherte Änderungen hat, legt GenOffice etwa alle 30
 Eine Kopie wird gelöscht, wenn Sie das Dokument speichern, es mit **Nicht speichern** schließen oder **Verwerfen** wählen, und außerdem nach 30 Tagen ohne Änderung. Nach einem normalen Beenden startet GenOffice wie bisher und bringt keine Tabs zurück.
 
 **Das ist nicht AutoSpeichern.** AutoSpeichern schreibt Ihre Änderungen in die Datei selbst, und erst nachdem Sie einmal gespeichert haben. Eine Wiederherstellungskopie berührt Ihre Datei nie; sie hält nur fest, was Sie noch nicht gespeichert haben, bis Sie speichern oder verwerfen.
+
+## Automatischer Bildlauf mit der mittleren Maustaste
+
+Drücken Sie in den Dokument-Editoren die mittlere Maustaste (das Mausrad) einmal und lassen Sie sie los: An der Stelle erscheint eine runde Markierung, und die Ansicht beginnt zu scrollen. Je weiter Sie den Zeiger von der Markierung wegbewegen, desto schneller scrollt sie in diese Richtung. Jede Taste, jede Maustaste oder das Mausrad beendet ihn.
+
+- Halten Sie die mittlere Taste beim Bewegen gedrückt, wird nur gescrollt, solange sie gedrückt ist. In PDFs greift sie wie bisher die Seite und verschiebt sie.
+- Über Links und Eingabefeldern verhält sich die mittlere Taste wie gewohnt. Unter Linux fügt sie beim Schreiben weiterhin ein.
+- Mindmaps, Diagramme und Whiteboards haben keinen automatischen Bildlauf.

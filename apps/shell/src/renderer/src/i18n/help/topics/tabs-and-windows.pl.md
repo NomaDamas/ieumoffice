@@ -77,3 +77,11 @@ Dopóki dokument ma niezapisane zmiany, GenOffice mniej więcej co 30 sekund zac
 Kopia jest usuwana, gdy zapiszesz dokument, zamkniesz go przyciskiem **Nie zapisuj** lub wybierzesz **Odrzuć**, a także po 30 dniach bez zmian. Po zwykłym zamknięciu GenOffice uruchamia się jak dawniej i nie przywraca kart.
 
 **To nie jest Autozapis.** Autozapis zapisuje zmiany w samym pliku i działa dopiero po pierwszym zapisaniu. Kopia odzyskiwania nigdy nie dotyka pliku; przechowuje tylko to, czego jeszcze nie zapisano, dopóki tego nie zapiszesz lub nie odrzucisz.
+
+## Automatyczne przewijanie środkowym przyciskiem
+
+W edytorach dokumentów naciśnij i puść raz środkowy przycisk myszy (kółko): w miejscu kliknięcia pojawi się okrągły znacznik, a widok zacznie się przewijać. Im dalej odsuniesz wskaźnik od znacznika, tym szybciej przewija się w tę stronę. Zatrzymuje je dowolny przycisk, dowolny klawisz lub kółko.
+
+- Gdy przytrzymasz środkowy przycisk podczas ruchu, widok przewija się tylko, dopóki go trzymasz. W plikach PDF chwyta stronę i ją przesuwa, jak dotąd.
+- Nad linkami i polami tekstowymi środkowy przycisk działa jak zwykle. W systemie Linux nadal wkleja tam, gdzie piszesz.
+- Mapy myśli, diagramy i tablice nie mają automatycznego przewijania.

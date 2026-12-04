@@ -423,6 +423,11 @@ export {
   wheelZoomStepPercent,
   type ZoomWheelIntent,
 } from './wheel-zoom'
+export {
+  installMiddleAutoscroll,
+  type AutoscrollScroller,
+  type MiddleAutoscrollOptions,
+} from './middle-autoscroll'
 export { AiModelPicker, aiModelPopoverStyle, type AiModelPickerBridge } from './AiModelPicker'
 export { withAiModelSelection, type AiModelPickerSelection } from './ai-model-picker-options'
 export {

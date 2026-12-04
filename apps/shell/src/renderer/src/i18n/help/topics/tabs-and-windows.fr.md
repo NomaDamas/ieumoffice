@@ -77,3 +77,11 @@ Tant qu’un document a des modifications non enregistrées, GenOffice en garde 
 Une copie est supprimée quand vous enregistrez le document, le fermez avec **Ne pas enregistrer** ou choisissez **Abandonner**, ainsi qu’après 30 jours sans modification. Après une fermeture normale, GenOffice démarre comme avant, sans rouvrir d’onglets.
 
 **Ce n’est pas l’enregistrement automatique.** L’enregistrement automatique écrit vos modifications dans le fichier lui-même, et seulement après un premier enregistrement. Une copie de récupération ne touche jamais votre fichier ; elle garde seulement ce que vous n’avez pas encore enregistré, jusqu’à ce que vous enregistriez ou abandonniez.
+
+## Défilement automatique avec le bouton central
+
+Dans les éditeurs de documents, appuyez une fois sur le bouton central de la souris (la molette) puis relâchez-le : un repère rond apparaît à cet endroit et l'affichage commence à défiler. Plus vous éloignez le pointeur du repère, plus le défilement est rapide dans cette direction. N'importe quel bouton, n'importe quelle touche ou la molette l'arrête.
+
+- Si vous maintenez le bouton central en déplaçant la souris, le défilement ne dure que tant qu'il est maintenu. Dans les PDF, il saisit la page et la déplace, comme avant.
+- Sur les liens et les champs de saisie, le bouton central fonctionne comme d'habitude. Sous Linux, il colle toujours là où vous écrivez.
+- Les cartes mentales, les diagrammes et les tableaux blancs n'ont pas de défilement automatique.

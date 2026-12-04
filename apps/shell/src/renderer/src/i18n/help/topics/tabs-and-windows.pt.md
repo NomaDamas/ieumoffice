@@ -77,3 +77,11 @@ Enquanto um documento tem alterações não salvas, o GenOffice guarda uma cópi
 Uma cópia é apagada quando salva o documento, o fecha com **Não Salvar** ou escolhe **Descartar**, e também ao fim de 30 dias sem alterações. Depois de um fecho normal, o GenOffice arranca como antes e não traz separadores de volta.
 
 **Isto não é o Salvamento automático.** O Salvamento automático escreve as alterações no próprio ficheiro, e só depois de o ter salvo uma vez. Uma cópia de recuperação nunca toca no seu ficheiro; guarda apenas o que ainda não salvou, até salvar ou descartar.
+
+## Rolagem automática com o botão do meio
+
+Nos editores de documentos, pressione e solte uma vez o botão do meio do mouse (a roda): aparece uma marca redonda onde você clicou e a visualização começa a rolar. Quanto mais longe da marca você levar o ponteiro, mais rápido ela rola nessa direção. Qualquer botão, qualquer tecla ou a roda a interrompe.
+
+- Se mantiver o botão do meio pressionado enquanto move o mouse, a rolagem dura só enquanto ele estiver pressionado. Nos PDFs ele agarra a página e a move, como antes.
+- Sobre links e campos de entrada, o botão do meio funciona normalmente. No Linux ele continua colando onde você digita.
+- Mapas mentais, diagramas e quadros brancos não têm rolagem automática.

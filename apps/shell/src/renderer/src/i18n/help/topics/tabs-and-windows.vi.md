@@ -77,3 +77,11 @@ Khi một tài liệu có thay đổi chưa lưu, GenOffice giữ một bản sa
 Bản sao bị xóa khi bạn lưu tài liệu, đóng nó bằng **Không lưu** hoặc chọn **Bỏ đi**, và cả khi không có thay đổi trong 30 ngày. Sau khi đóng bình thường, GenOffice khởi động như trước và không đưa thẻ nào trở lại.
 
 **Đây không phải là Tự động lưu.** Tự động lưu ghi thay đổi vào chính tệp, và chỉ sau khi bạn đã lưu một lần. Bản sao khôi phục không bao giờ chạm vào tệp của bạn; nó chỉ giữ phần bạn chưa lưu cho đến khi bạn lưu hoặc bỏ đi.
+
+## Tự cuộn bằng nút giữa
+
+Trong các trình soạn thảo tài liệu, nhấn rồi thả nút giữa của chuột (bánh xe) một lần: một dấu tròn hiện ra tại chỗ bạn nhấp và khung nhìn bắt đầu cuộn. Đưa con trỏ càng xa dấu tròn thì cuộn về hướng đó càng nhanh. Bất kỳ nút nào, phím nào hoặc bánh xe cũng làm nó dừng.
+
+- Nếu giữ nút giữa trong khi di chuyển, khung nhìn chỉ cuộn khi bạn còn giữ. Trong PDF, nút này nắm trang và kéo đi như trước.
+- Trên liên kết và ô nhập liệu, nút giữa hoạt động như bình thường. Trên Linux, nút này vẫn dán ở chỗ bạn đang gõ.
+- Sơ đồ tư duy, sơ đồ và bảng trắng không có tự cuộn.
