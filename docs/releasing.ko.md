@@ -243,6 +243,8 @@ Mac판은 Apple Silicon용과 Intel용을 함께 내고, Developer ID로 서명�
 
 끝나면 릴리스 페이지에서 Mac 파일 다섯 개(dmg 둘, zip 둘, `latest-mac.yml`)가 붙었는지 확인합니다.
 
+**GitHub의 Mac 실행기가 잡히지 않을 때 (Codemagic).** 실행이 15분 기다리다 "The job was not acquired by Runner" 로 취소되면, Codemagic의 `mac-desktop` 워크플로(`codemagic.yaml`, 앱 `6b10ca83301ce6206029d4e9`)로 같은 빌드와 검사를 돌립니다. 변수 그룹 `mac_signing`·`ios_signing`·`google_drive`(드라이브 클라이언트)를 씁니다. 릴리스 태그의 코드로 빌드하려면 태그에서 가지를 만들어 그 가지를 빌드합니다. 결과의 dmg 둘, zip 둘, `latest-mac.yml`을 내려받아 `gh release upload <태그> … --repo pblsketch/ieumoffice`로 붙입니다. 올리기 전에 `latest-mac.yml`의 `version:`이 태그와 같은지, zip 둘의 크기·sha512가 yml과 같은지 봅니다(dmg 값은 다를 수 있습니다, findings). 이렇게 올린 Mac 파일에는 GitHub 출처 증명이 붙지 않습니다. 0.13.5를 이렇게 냈습니다.
+
 **손으로 올리기.** release_tag를 비워 두면 결과를 내려받아 직접 올립니다.
 
 1. 3번에서 버전을 올린 커밋을 push한 뒤, GitHub 저장소의 **Actions** 탭 → 왼쪽의 **macOS build** → **Run workflow**를 누릅니다. 가지는 그 커밋이 있는 가지를 고릅니다.
