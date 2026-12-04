@@ -172,14 +172,8 @@ const APPLICATION_ATTRIBUTES = [
   ['android:fullBackupContent', '@xml/ieum_backup_rules'],
 ]
 
-/** Sets each attribute on the `<application>` open tag, replacing an existing value. */
-export function applyApplicationAttributes(manifest) {
-  const match = /<application\b[^>]*>/.exec(manifest)
-  if (!match) {
-    throw new Error('Could not locate <application> in AndroidManifest.xml.')
-  }
-  let tag = match[0]
-  for (const [name, value] of APPLICATION_ATTRIBUTES) {
+function setTagAttributes(tag, attributes) {
+  for (const [name, value] of attributes) {
     const existing = new RegExp(`(\\s)${name}\\s*=\\s*"[^"]*"`)
     if (existing.test(tag)) {
       tag = tag.replace(existing, (_, space) => `${space}${name}="${value}"`)
@@ -192,7 +186,16 @@ export function applyApplicationAttributes(manifest) {
     const separator = indent === undefined ? ' ' : `\n${indent}`
     tag = `${body}${separator}${name}="${value}"${tag.slice(close)}`
   }
-  return manifest.slice(0, match.index) + tag + manifest.slice(match.index + match[0].length)
+  return tag
+}
+
+/** Sets each attribute on the application open tag, replacing an existing value. */
+export function applyApplicationAttributes(manifest) {
+  const application = /<application\b[^>]*>/
+  if (!application.test(manifest)) {
+    throw new Error('Could not locate <application> in AndroidManifest.xml.')
+  }
+  return manifest.replace(application, (tag) => setTagAttributes(tag, APPLICATION_ATTRIBUTES))
 }
 
 export function applyAndroidConfig(genRoot = GEN_DIR) {
@@ -208,7 +211,7 @@ export function applyAndroidConfig(genRoot = GEN_DIR) {
   mkdirSync(xmlDir, { recursive: true })
   copyFileSync(join(NATIVE_CONFIG, 'android', 'file_paths.xml'), join(xmlDir, 'file_paths.xml'))
 
-  // Replace Tauri's default launcher icons with IeumOffice adaptive/legacy icons.
+  // Copy the branded launcher icons, launch theme, and app resources into the generated project.
   const brandResSrc = join(NATIVE_CONFIG, 'android', 'res')
   const androidResDest = join(androidAppMain, 'res')
   if (existsSync(brandResSrc)) {
@@ -264,6 +267,13 @@ export function applyAndroidConfig(genRoot = GEN_DIR) {
     /<\/application>/,
   )
   manifest = applyApplicationAttributes(manifest)
+  const mainActivity = /<activity\b(?=[^>]*\sandroid:name="(?:[\w.]*\.)?MainActivity")[^>]*>/
+  if (!mainActivity.test(manifest)) {
+    throw new Error('Could not locate MainActivity in AndroidManifest.xml.')
+  }
+  manifest = manifest.replace(mainActivity, (tag) =>
+    setTagAttributes(tag, [['android:theme', '@style/IeumMobileLaunchTheme']]),
+  )
   writeFileSync(manifestPath, manifest, 'utf8')
 
   // Inject env-driven release signing & versionCode override into Gradle when present.
