@@ -2,6 +2,8 @@
 
 GenOffice ouvre et modifie les documents Hangul `.hwp` et `.hwpx` dans un onglet, avec raccourcis clavier, styles, tableaux, mémos, impression et panneau IA. Tout s’exécute localement sur votre PC.
 
+**Fichier → Mot de passe d'ouverture** (`.hwp`, `.hwpx`). Les changements prennent effet à l’enregistrement. Les copies déjà enregistrées gardent leur mot de passe.
+
 ## Ouverture, enregistrement et impression
 
 - Ouvre les fichiers `.hwp` et `.hwpx` depuis l’Accueil, **Fichier > Ouvrir**, par glisser-déposer dans la fenêtre ou depuis Google Drive ; convertit les PDF en nouveaux onglets Hangul via **Fichier > Importer un PDF**.

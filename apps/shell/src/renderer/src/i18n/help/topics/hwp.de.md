@@ -2,6 +2,8 @@
 
 GenOffice öffnet und bearbeitet `.hwp`- und `.hwpx`-Hangul-Dokumente in einem Tab – mit Tastenkürzeln, Formatvorlagen, Tabellen, Memos, Druckfunktionen und einem KI-Bereich. Alles läuft lokal auf Ihrem PC.
 
+**Datei → Kennwort zum Öffnen** (`.hwp`, `.hwpx`). Änderungen gelten beim Speichern. Bereits gespeicherte Kopien behalten ihr Passwort.
+
 ## Öffnen, Speichern und Drucken
 
 - Öffnet `.hwp`- und `.hwpx`-Dateien über Start, **Datei > Öffnen**, per Ziehen ins Fenster oder aus Google Drive; wandelt PDFs über **Datei > PDF importieren** in neue Hangul-Tabs um.

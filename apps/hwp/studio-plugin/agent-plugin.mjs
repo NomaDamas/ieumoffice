@@ -256,6 +256,7 @@ const FILE_MENU = [
   { command: 'open', id: 'ext:ieum-open', shortcut: 'Ctrl+O' },
   { command: 'save', id: 'ext:ieum-save', shortcut: 'Ctrl+S' },
   { command: 'saveAs', id: 'ext:ieum-save-as', shortcut: 'Ctrl+Shift+S' },
+  { command: 'password', id: 'ext:ieum-open-password' },
   { command: 'saveSubmission', id: 'ext:ieum-save-submission' },
   { command: 'importPdf', id: 'ext:ieum-import-pdf' },
   { command: 'pdf', id: 'ext:ieum-export-pdf' },
@@ -13122,13 +13123,16 @@ export const agentPlugin = {
        * where they were; the names stay the first ones.
        */
       installFileMenu: guarded((labels) => {
-        for (const item of FILE_MENU) {
+        const items = FILE_MENU.filter(
+          (item) => item.command !== 'password' || labels?.password !== undefined,
+        )
+        for (const item of items) {
           if (typeof labels?.[item.command] !== 'string' || !labels[item.command]) {
             throw fail('BAD_ARGUMENT', `labels.${item.command} must be a non-empty string`)
           }
         }
         if (!host.automation.registerCommand || !host.automation.addMenuItem) return { ok: false }
-        for (const item of FILE_MENU) {
+        for (const item of items) {
           try {
             host.automation.registerCommand({
               id: item.id,
@@ -13146,7 +13150,7 @@ export const agentPlugin = {
         }
         try {
           // each item goes on top, so the last one put there comes first
-          for (const item of [...FILE_MENU].reverse()) {
+          for (const item of [...items].reverse()) {
             host.automation.addMenuItem({ menuId: 'file', commandId: item.id, position: 'top' })
           }
         } catch {

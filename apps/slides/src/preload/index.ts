@@ -457,7 +457,9 @@ const api: SlidesApi = {
   },
   reportCloseSaveResult: (ok: boolean) => ipcRenderer.send('slides:close-save-result', ok === true),
   setAutoSavePref: (on: boolean) => ipcRenderer.send('slides:autosave-pref', on === true),
-  isDirty: () => ipcRenderer.invoke('slides:is-dirty'),
+  isDirty: (contentOnly?: boolean) => ipcRenderer.invoke('slides:is-dirty', contentOnly === true),
+  passwordStatus: () => ipcRenderer.invoke('slides:password-status'),
+  requestPassword: (value: string | null) => ipcRenderer.invoke('slides:request-password', value),
   getRecentFiles: () => ipcRenderer.invoke('slides:recent'),
   onMenuCommand: (handler: (command: MenuCommand) => void) => {
     const listener = (_e: IpcRendererEvent, cmd: MenuCommand) => handler(cmd)

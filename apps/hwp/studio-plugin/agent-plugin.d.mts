@@ -1250,7 +1250,15 @@ export type AgentDeleteTableResult =
 
 /** What a File menu item of the editor asks the app to do. */
 export type AgentFileCommand =
-  'open' | 'save' | 'saveAs' | 'saveSubmission' | 'importPdf' | 'pdf' | 'preview' | 'print'
+  | 'open'
+  | 'save'
+  | 'saveAs'
+  | 'saveSubmission'
+  | 'importPdf'
+  | 'pdf'
+  | 'preview'
+  | 'print'
+  | 'password'
 
 /** The event those items fire on the editor's window; `detail` is the AgentFileCommand. */
 export declare const FILE_COMMAND_EVENT: 'ieum:file-command'
@@ -2094,7 +2102,9 @@ export interface AgentPluginSurface {
     options?: AgentChangeOptions,
   ): AgentRemoveLinesResult
   deleteTable(table: number, options?: AgentChangeOptions): AgentDeleteTableResult
-  installFileMenu(labels: Record<AgentFileCommand, string>): { ok: boolean }
+  installFileMenu(
+    labels: Record<Exclude<AgentFileCommand, 'password'>, string> & { password?: string },
+  ): { ok: boolean }
   installEasyWords(label: string): { ok: boolean }
   removeEasyWords(): { ok: boolean }
   showCharCount(labels: AgentCharCountLabels): { ok: boolean }

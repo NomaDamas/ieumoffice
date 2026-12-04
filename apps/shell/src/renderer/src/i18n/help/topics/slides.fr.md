@@ -2,6 +2,8 @@
 
 Slides est l’éditeur de présentations : il ouvre et enregistre des fichiers .pptx.
 
+**Révision → Mot de passe d'ouverture** (`.pptx`). Les changements prennent effet à l’enregistrement. Les copies déjà enregistrées gardent leur mot de passe.
+
 ## L’interface
 
 - **Ruban**: l’onglet Accueil porte l’insertion et la mise en forme (zone de texte/forme/image/tableau/graphique), la police et le paragraphe, l’alignement et la disposition (ordre de superposition, alignement, répartition).

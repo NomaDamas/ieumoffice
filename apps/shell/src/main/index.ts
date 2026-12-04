@@ -359,6 +359,7 @@ import {
   requestHwpSave,
   requestHwpSubmissionSave,
   setHwpFileSavedHook,
+  setHwpPasswordPrompt,
 } from '../../../hwp/src/main/hwp-main'
 import {
   HWP_DEFAULT_FORMAT_KEY,
@@ -6095,6 +6096,7 @@ function createShellWindow(): void {
     )
   setSheetsPasswordPrompt(documentPasswordPrompt)
   setSlidesPasswordPrompt(documentPasswordPrompt)
+  setHwpPasswordPrompt(documentPasswordPrompt)
   // docs' save-as / silent first save lands on a new path → sync the tab title too
   setDocsFileSavedHook((wc, path) => {
     manager.setTabFileFor(wc.id, path)

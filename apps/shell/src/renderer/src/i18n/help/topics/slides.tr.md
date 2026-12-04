@@ -2,6 +2,8 @@
 
 Slides sunum düzenleyicisidir: .pptx dosyalarını açar ve kaydeder.
 
+**Gözden Geçir → Açma parolası** (`.pptx`). Değişiklikler kaydedince uygulanır. Önceden kaydedilen kopyaların parolası değişmez.
+
 ## Arayüz
 
 - **Şerit**: Giriş sekmesi ekleme ve biçimlendirmeyi (metin kutusu/şekil/resim/tablo/grafik), yazı tipi ve paragrafı, hizalama ve düzenlemeyi (z sırası, hizalama, eşit dağıtma) taşır.

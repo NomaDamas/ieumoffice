@@ -2,6 +2,8 @@
 
 GenOffice mở và chỉnh sửa tài liệu Hangul `.hwp` và `.hwpx` trong một thẻ, với các phím tắt, kiểu, bảng, ghi chú, in ấn và bảng điều khiển AI. Mọi thao tác đều chạy cục bộ trên máy tính của bạn.
 
+**Tệp → Mật khẩu mở tài liệu** (`.hwp`, `.hwpx`). Thay đổi có hiệu lực khi lưu. Các bản sao đã lưu giữ nguyên mật khẩu.
+
 ## Mở, lưu và in
 
 - Mở tệp `.hwp` và `.hwpx` từ Trang chủ, **Tệp > Mở**, kéo thả vào cửa sổ hoặc Google Drive; chuyển đổi PDF thành các thẻ Hangul mới qua **Tệp > Nhập PDF**.

@@ -2,6 +2,8 @@
 
 O Slides é o editor de apresentações: abre e guarda ficheiros .pptx.
 
+**Revisão → Senha para abrir** (`.pptx`). As alterações são aplicadas ao salvar. As cópias já salvas mantêm suas senhas.
+
 ## A interface
 
 - **Friso**: o separador Página Inicial traz inserção e formatação (caixa de texto/forma/imagem/tabela/gráfico), fonte e parágrafo, e alinhar e dispor (ordem z, alinhamento, distribuir).
