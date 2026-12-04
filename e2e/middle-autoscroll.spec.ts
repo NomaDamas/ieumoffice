@@ -128,34 +128,49 @@ test('PDF: a middle click autoscrolls, a middle drag still grabs the page', asyn
 })
 
 test('Word: a middle click autoscrolls the pages', async () => {
-  const launched = await launchShell({ onboardingSeen: true, videoDir: 'middle-autoscroll-docs' })
+  const launched = await launchShell({
+    onboardingSeen: true,
+    openFile: join(__dirname, 'assets', 'justify-pagegap-fr.docx'),
+    videoDir: 'middle-autoscroll-docs',
+  })
   try {
-    const { app, page } = launched
-    await page.locator('.quick-card', { hasText: 'AI Docs' }).click()
-    const docs = await waitForPageWithUrl(app, '://docs/')
-    const editor = docs.locator('.ProseMirror').first()
-    await editor.waitFor({ timeout: 60_000 })
-    await editor.click()
-    for (let i = 0; i < 80; i++) await docs.keyboard.press('Enter')
-    await docs.keyboard.press('Control+Home')
+    const docs = await waitForPageWithUrl(launched.app, '://docs/')
+    const scroller = docs.locator('.editor-scroll').filter({ has: docs.locator('.ProseMirror') })
+    await scroller.waitFor({ timeout: 60_000 })
+    await expect
+      .poll(() => scroller.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+      .toBeGreaterThan(150)
     // On Linux a middle press over editable text pastes and is left alone, so
-    // aim at a spot beside the page that is not editable but still scrolls
-    const point = await docs.evaluate(() => {
-      const y = 260
-      for (let x = 8; x < innerWidth - 8; x += 8) {
+    // pick a gutter that sends the event to the document's scroll container.
+    const point = await scroller.evaluate((target) => {
+      const bounds = target.getBoundingClientRect()
+      const y = Math.round(bounds.top + Math.min(100, bounds.height / 3))
+      if (y + 150 >= bounds.bottom) return null
+      for (let x = Math.ceil(bounds.left + 8); x < bounds.right - 8; x += 8) {
         const el = document.elementFromPoint(x, y)
-        if (!el || el.closest('[contenteditable="true"], input, textarea, a, button')) continue
+        if (
+          !el ||
+          !target.contains(el) ||
+          el.closest('[contenteditable="true"], input, textarea, a, button')
+        ) {
+          continue
+        }
         for (let p: Element | null = el; p; p = p.parentElement) {
           const style = getComputedStyle(p)
-          if (/(auto|scroll)/.test(style.overflowY) && p.scrollHeight > p.clientHeight + 1) {
-            return { x, y }
+          const scrolls = /^(auto|scroll|overlay)$/
+          if (
+            (scrolls.test(style.overflowY) && p.scrollHeight > p.clientHeight + 1) ||
+            (scrolls.test(style.overflowX) && p.scrollWidth > p.clientWidth + 1)
+          ) {
+            if (p === target) return { x, y }
+            break
           }
         }
       }
       return null
     })
     if (!point) throw new Error('no scrolling, non-editable spot beside the page')
-    await checkAutoscroll(docs, docs, point, scrollTopAt(docs, point.x, point.y))
+    await checkAutoscroll(docs, docs, point, () => scroller.evaluate((el) => el.scrollTop))
   } finally {
     await closeAndSaveVideo(launched)
   }
