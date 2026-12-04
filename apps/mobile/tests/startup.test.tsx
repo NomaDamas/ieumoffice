@@ -5,7 +5,7 @@ import { createMobileClient, type MobileAppPrefs, type RecentDocEntry } from '@g
 import { MobileApp } from '../src/renderer/App'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { DEFAULT_PREFS } from '../src/renderer/settings/defaultPrefs'
-import { STARTUP_THEME_KEY, STARTUP_TIMEOUT_MS } from '../src/renderer/startup'
+import { STARTUP_LANG_KEY, STARTUP_THEME_KEY, STARTUP_TIMEOUT_MS } from '../src/renderer/startup'
 
 const storedPrefs: MobileAppPrefs = { ...DEFAULT_PREFS, lang: 'en', theme: 'dark', firstRunDone: true }
 const recent: RecentDocEntry = {
@@ -28,6 +28,7 @@ describe('mobile startup', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     resetHomePrefsForTest()
     localStorage.setItem(STARTUP_THEME_KEY, 'light')
+    localStorage.setItem(STARTUP_LANG_KEY, 'ko')
     document.documentElement.dataset.launching = ''
     document.documentElement.dataset.launchTheme = 'light'
     splash = document.createElement('div')
@@ -45,6 +46,7 @@ describe('mobile startup', () => {
       document.documentElement.removeAttribute(attr)
     }
     localStorage.removeItem(STARTUP_THEME_KEY)
+    localStorage.removeItem(STARTUP_LANG_KEY)
     vi.useRealTimers()
     vi.unstubAllGlobals()
     resetHomePrefsForTest()
@@ -52,9 +54,10 @@ describe('mobile startup', () => {
 
   async function mount(prefs: Promise<MobileAppPrefs>, recents: Promise<RecentDocEntry[]>) {
     const client = createMobileClient({
-      async invoke<T>(command: string): Promise<T> {
+      async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
         switch (command) {
           case 'mobile_get_app_prefs': return await prefs as T
+          case 'mobile_set_app_prefs': return { ...(await prefs), ...args } as T
           case 'mobile_list_recent_docs': return await recents as T
           case 'mobile_recovery_list': return await new Promise<T>(() => {})
           case 'mobile_hwp_backup_list': return [] as T
@@ -96,6 +99,7 @@ describe('mobile startup', () => {
     expect(container.textContent).toContain(recent.name)
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem(STARTUP_THEME_KEY)).toBe('dark')
+    expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('en')
     expect(splash.classList.contains('is-leaving')).toBe(true)
     splash.dispatchEvent(new Event('transitionend'))
     expect(document.getElementById('launch-splash')).toBeNull()
@@ -112,9 +116,26 @@ describe('mobile startup', () => {
     expect(container.childElementCount).toBeGreaterThan(0)
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
     expect(localStorage.getItem(STARTUP_THEME_KEY)).toBe('light')
+    expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('ko')
     await act(async () => { await vi.advanceTimersByTimeAsync(250) })
     expect(document.getElementById('launch-splash')).toBeNull()
     await act(async () => { recents.resolve([recent]) })
     expect(container.textContent).not.toContain(recent.name)
+  })
+
+  it('remembers the language after the user saves a different language in Settings', async () => {
+    await mount(Promise.resolve(storedPrefs), Promise.resolve([recent]))
+    expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('en')
+    const settings = container.querySelector<HTMLButtonElement>('[data-testid="home-tab-settings"]')
+    expect(settings).not.toBeNull()
+    await act(async () => settings!.click())
+    const select = container.querySelector<HTMLSelectElement>('[data-testid="settings-lang-select"]')
+    expect(select).not.toBeNull()
+    await act(async () => {
+      select!.value = 'tr'
+      select!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('tr')
+    expect(localStorage.getItem(STARTUP_THEME_KEY)).toBe('dark')
   })
 })

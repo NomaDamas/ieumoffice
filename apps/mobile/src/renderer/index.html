@@ -73,11 +73,27 @@
   </head>
   <body>
     <div id="launch-splash">
-      <div class="launch-brand" lang="ko">
+      <div class="launch-brand">
         <img src="%MOBILE_STARTUP_ICON%" alt="" width="80" height="80" />
-        <span>%MOBILE_PRODUCT_NAME_KO%</span>
+        <span id="launch-product-name" lang="en">%MOBILE_PRODUCT_NAME%</span>
       </div>
     </div>
+    <script>
+      (() => {
+        let lang = navigator.language
+        try {
+          lang = localStorage.getItem('%MOBILE_STARTUP_LANG_KEY%')?.trim() || lang
+        } catch {}
+        const base = lang?.trim().toLowerCase().split(/[-_]/)[0]
+        const localizedNames = %MOBILE_STARTUP_LOCALIZED_NAMES%
+        const localized = localizedNames.find(([locale]) => locale === base)
+        if (localized) {
+          const brand = document.getElementById('launch-product-name')
+          brand.lang = localized[0]
+          brand.textContent = localized[1]
+        }
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="./main.tsx"></script>
   </body>

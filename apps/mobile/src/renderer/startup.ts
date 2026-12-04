@@ -1,7 +1,9 @@
+import type { Lang } from '@genoffice/i18n'
 import type { MobileTheme } from '@genoffice/mobile-bridge/transport'
 
 export const STARTUP_TIMEOUT_MS = 2500
 export const STARTUP_THEME_KEY = 'ieum-mobile:startup-theme'
+export const STARTUP_LANG_KEY = 'ieum-mobile:startup-lang'
 
 export function readStartupValue<T>(read: Promise<T>): Promise<T | null> {
   return new Promise((resolve) => {
@@ -14,9 +16,10 @@ export function readStartupValue<T>(read: Promise<T>): Promise<T | null> {
   })
 }
 
-export function rememberStartupTheme(theme: MobileTheme): void {
+export function rememberStartupPrefs(theme: MobileTheme, lang: Lang): void {
   try {
     localStorage.setItem(STARTUP_THEME_KEY, theme)
+    localStorage.setItem(STARTUP_LANG_KEY, lang)
   } catch {
     // A blocked WebView cache must not interfere with the saved settings.
   }

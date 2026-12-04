@@ -1,12 +1,11 @@
 import react from '@vitejs/plugin-react'
-import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { rhwpPatches } from '../hwp/scripts/rhwp-patches.mjs'
-import { productName } from '../../packages/i18n/src/product'
 import { flowHostPlugin, studioWasmFile } from './config/flowEngine'
+import { inlineStartupSplash } from './config/startupSplash'
 import { trackAlias, trackDefine, trackPlugins, trackWorkerPlugins } from './config/tracks'
-import { STARTUP_THEME_KEY } from './src/renderer/startup'
 
 const studioSrc = resolve(__dirname, '../hwp/public/studio')
 const studioDest = resolve(__dirname, 'dist/studio')
@@ -15,16 +14,7 @@ const startupSplash: Plugin = {
   name: 'ieum-mobile-startup-splash',
   transformIndexHtml: {
     order: 'pre',
-    handler(html) {
-      const icon = readFileSync(
-        resolve(__dirname, 'native-config/android/res/mipmap-xxxhdpi/ic_launcher.png'),
-      )
-      return html
-        .replace('%MOBILE_PRODUCT_NAME%', productName('en'))
-        .replace('%MOBILE_PRODUCT_NAME_KO%', productName('ko'))
-        .replace('%MOBILE_STARTUP_THEME_KEY%', STARTUP_THEME_KEY)
-        .replace('%MOBILE_STARTUP_ICON%', `data:image/png;base64,${icon.toString('base64')}`)
-    },
+    handler: inlineStartupSplash,
   },
 }
 

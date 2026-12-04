@@ -51,7 +51,7 @@ import { EditorLayer } from './shell/EditorLayer'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
 import { documentOpenErrorKey } from './editors/docx/read/errors'
-import { dismissStartupSplash, readStartupValue, rememberStartupTheme } from './startup'
+import { dismissStartupSplash, readStartupValue, rememberStartupPrefs } from './startup'
 import { applyDocumentTheme, useNativeSystemDark } from './theme'
 
 function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
@@ -586,7 +586,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         const resolvedLang = resolveInitialLang(loadedPrefs.lang)
         langRef.current = resolvedLang
         setPrefs({ ...loadedPrefs, lang: resolvedLang })
-        rememberStartupTheme(loadedPrefs.theme)
+        rememberStartupPrefs(loadedPrefs.theme, resolvedLang)
       },
     )
     void Promise.all([prefsReady, refreshHomeData(true)]).then(() => {
@@ -1055,7 +1055,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const resolvedLang = resolveInitialLang(updated.lang)
       langRef.current = resolvedLang
       setPrefs({ ...updated, lang: resolvedLang })
-      rememberStartupTheme(updated.theme)
+      rememberStartupPrefs(updated.theme, resolvedLang)
     },
     [client],
   )
