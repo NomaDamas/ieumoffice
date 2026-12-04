@@ -466,7 +466,7 @@ export const MarkdownMobileEditor = forwardRef<
               {previewText}
             </pre>
           ) : (
-            <Markdown text={previewText} />
+            <Markdown text={previewText} mode="document" />
           )}
         </article>
       ) : (
