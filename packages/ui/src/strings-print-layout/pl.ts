@@ -104,6 +104,14 @@ export const pl = {
   duplexOff: 'Wyłączone',
   duplexLong: 'Odwróć wzdłuż dłuższej krawędzi',
   duplexShort: 'Odwróć wzdłuż krótszej krawędzi',
+  duplexHintPortraitLong: 'Strony obraca się na bok, jak w książce.',
+  duplexHintPortraitShort: 'Strony obraca się do góry, jak w kalendarzu ściennym.',
+  duplexHintLandscapeLong:
+    'Na arkuszu poziomym dłuższa krawędź jest u góry, więc strony obraca się do góry jak w kalendarzu. Aby obracać je na bok, wybierz krótszą krawędź.',
+  duplexHintLandscapeShort:
+    'Na arkuszu poziomym krótsza krawędź jest z boku, więc strony obraca się na bok jak w książce.',
+  duplexHintMixed:
+    'Dłuższa krawędź obraca arkusze pionowe na bok, a poziome do góry. Krótsza krawędź działa odwrotnie.',
   destination: 'Miejsce docelowe',
   destSavePdf: 'Zapisz jako PDF',
   destSaveImages: 'Zapisz jako obrazy',

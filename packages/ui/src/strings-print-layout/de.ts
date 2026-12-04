@@ -105,6 +105,14 @@ export const de = {
   duplexOff: 'Aus',
   duplexLong: 'An langer Kante spiegeln',
   duplexShort: 'An kurzer Kante spiegeln',
+  duplexHintPortraitLong: 'Die Seiten werden seitlich umgeblättert, wie bei einem Buch.',
+  duplexHintPortraitShort: 'Die Seiten werden nach oben umgeblättert, wie bei einem Wandkalender.',
+  duplexHintLandscapeLong:
+    'Bei Querformat ist die lange Kante oben, daher wird nach oben umgeblättert wie bei einem Kalender. Für seitliches Umblättern die kurze Kante wählen.',
+  duplexHintLandscapeShort:
+    'Bei Querformat liegt die kurze Kante an der Seite, daher wird seitlich umgeblättert wie bei einem Buch.',
+  duplexHintMixed:
+    'Die lange Kante blättert Hochformat seitlich und Querformat nach oben um. Die kurze Kante macht es umgekehrt.',
   destination: 'Ausgabeziel',
   destSavePdf: 'Als PDF speichern',
   destSaveImages: 'Als Bilder speichern',

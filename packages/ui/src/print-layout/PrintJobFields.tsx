@@ -16,7 +16,8 @@ import {
   SYSTEM_DIALOG,
   type PrintJobState,
 } from './hooks'
-import type { PrintLayoutDuplex } from './model'
+import { duplexHintKey, type PrintLayoutDuplex } from './model'
+import type { PageSize } from '@genoffice/print-layout/plan'
 import './print-layout.css'
 
 const DUPLEX_MODES: readonly PrintLayoutDuplex[] = ['simplex', 'longEdge', 'shortEdge']
@@ -35,6 +36,8 @@ export interface PrintJobFieldsProps {
   /** show the grayscale note when Save as PDF is selected */
   grayscale?: boolean | undefined
   disabled?: boolean | undefined
+  /** the printed sheets after any layout; says which way two-sided pages turn */
+  faceSizes?: readonly PageSize[] | undefined
 }
 
 /**
@@ -43,9 +46,10 @@ export interface PrintJobFieldsProps {
  * export format/quality/bundle.
  */
 export function PrintJobFields(props: PrintJobFieldsProps): ReactElement {
-  const { lang, state, faceCount, grayscale = false, disabled = false } = props
+  const { lang, state, faceCount, grayscale = false, disabled = false, faceSizes } = props
   const t = (key: PrintLayoutStringKey) => printLayoutText(lang, key)
   const showMultiPageBundle = faceCount === undefined || faceCount > 1
+  const duplexHint = state.systemDialog ? null : duplexHintKey(state.duplex, faceSizes)
 
   return (
     <fieldset className="gs-pl-printer">
@@ -128,6 +132,11 @@ export function PrintJobFields(props: PrintJobFieldsProps): ReactElement {
               ))}
             </select>
           </label>
+          {duplexHint && (
+            <p className="gs-pl-hint" data-print="duplex-hint">
+              {t(duplexHint)}
+            </p>
+          )}
         </>
       )}
 

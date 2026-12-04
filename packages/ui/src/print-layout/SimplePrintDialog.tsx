@@ -282,6 +282,7 @@ export function SimplePrintDialog(props: SimplePrintDialogProps): ReactElement {
               lang={lang}
               state={printJob}
               faceCount={faceSizes.length > 0 ? faceSizes.length : undefined}
+              faceSizes={faceSizes}
               grayscale={effectiveOptions.grayscale}
               disabled={running}
             />

@@ -104,6 +104,14 @@ export const pt = {
   duplexOff: 'Desativado',
   duplexLong: 'Virar na borda longa',
   duplexShort: 'Virar na borda curta',
+  duplexHintPortraitLong: 'As páginas viram para o lado, como um livro.',
+  duplexHintPortraitShort: 'As páginas viram para cima, como um calendário de parede.',
+  duplexHintLandscapeLong:
+    'Numa folha em paisagem a borda longa fica em cima, então as páginas viram para cima como um calendário. Para virar para o lado, escolha a borda curta.',
+  duplexHintLandscapeShort:
+    'Numa folha em paisagem a borda curta fica do lado, então as páginas viram para o lado como um livro.',
+  duplexHintMixed:
+    'A borda longa vira folhas em retrato para o lado e folhas em paisagem para cima. A borda curta faz o contrário.',
   destination: 'Destino',
   destSavePdf: 'Salvar como PDF',
   destSaveImages: 'Salvar como imagens',
