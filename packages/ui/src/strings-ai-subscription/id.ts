@@ -68,7 +68,7 @@ export const id = {
     'Batas per jam untuk permintaan otomatis sudah tercapai. Permintaan bisa dilakukan lagi pada {time}.',
   connectFreeHint:
     'Tidak punya langganan? Anda bisa menghubungkan AI gratis di Pengaturan dalam sekitar satu menit.',
-  actionConnectFree: 'Hubungkan AI gratis',
+  actionConnectFree: 'Hubungkan dengan kunci API',
   errFreeLimit:
     'Jatah gratis hari ini sudah habis. Coba lagi besok, atau pilih AI lain di Pengaturan.',
   errFreeLimitReset: 'Jatah gratis hari ini sudah habis. Anda bisa memakainya lagi pada {time}.',

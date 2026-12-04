@@ -43,20 +43,19 @@
 
 ## 요금 경로: 돈이 나가는 쪽으로 스스로 가지 않는다
 
-| 연결                         | 누가 고르나                                    | 자동으로 쓰이나               |
-| ---------------------------- | ---------------------------------------------- | ----------------------------- |
-| 구독 로그인(`ready`)         | `auto` 또는 사용자                             | 예. `auto`의 유일한 후보다    |
-| ChatGPT 직접 연결(`ready`)   | `auto` 또는 사용자                             | 예. 요금제 범위 토큰뿐이다    |
-| 종량 로그인(`metered`)       | 사용자가 "그래도 사용"으로 허용한 뒤 직접 고름 | 아니오                        |
-| 키 제공자(대화용)            | 사용자가 직접 고름                             | 아니오                        |
-| 무료 연결(OpenRouter·Gemini) | 사용자가 카드에서 연결 버튼을 누름             | 아니오. 누른 것이 고른 것이다 |
-| 이미지·분석·검색용 키        | 사용자가 그 용도로 넣음                        | 그 용도 안에서만              |
-| GitHub 읽기 토큰(`read_url`) | 사용자가 그 용도로 넣음                        | 그 용도 안에서만              |
+| 연결                         | 누가 고르나                                    | 자동으로 쓰이나            |
+| ---------------------------- | ---------------------------------------------- | -------------------------- |
+| 구독 로그인(`ready`)         | `auto` 또는 사용자                             | 예. `auto`의 유일한 후보다 |
+| ChatGPT 직접 연결(`ready`)   | `auto` 또는 사용자                             | 예. 요금제 범위 토큰뿐이다 |
+| 종량 로그인(`metered`)       | 사용자가 "그래도 사용"으로 허용한 뒤 직접 고름 | 아니오                     |
+| 키 제공자(대화용)            | 사용자가 직접 고름                             | 아니오                     |
+| 이미지·분석·검색용 키        | 사용자가 그 용도로 넣음                        | 그 용도 안에서만           |
+| GitHub 읽기 토큰(`read_url`) | 사용자가 그 용도로 넣음                        | 그 용도 안에서만           |
 
 - GitHub 읽기 토큰은 `ai-settings.json`에 AI 키와 같은 방식으로 저장되고(Windows·Linux는 봉인, 결정 0063), `api.github.com` 요청에만 실린다. 다른 사이트나 리다이렉트 홉에는 보내지 않는다.
 - 실행 중 막혀도 요금이 나가는 연결로 넘어가는 버튼은 만들지 않는다.
 - 그림 도구에 모델 이름이 와도 경로(Codex인지 어느 키 제공자인지)는 설정이 정한다(결정 0145). 다른 경로의 모델이거나 모르는 이름이면 요청을 보내기 전에 거절하고, 쓸 수 있는 모델을 알린다. AI가 대화를 해석해 돈이 드는 키 제공자로 옮기는 일이 없게 하기 위해서다. Codex 그림은 구독 로그인일 때만 만들고, 종량 로그인은 허용했어도 그림에 쓰지 않는다.
-- 무료 연결로 만든 OpenRouter 설정은 `:free` 모델만 고를 수 있다. 그 계정에 충전된 돈이 있어도 무료 연결이 유료 모델로 가지 않게 하기 위해서다. Gemini 키는 무료와 유료를 구분할 수 없으므로 카드에 요금 가능성을 적는다.
+- OpenRouter 브라우저 연결은 무료 모델을 저장하며, 유료 모델은 고급 화면에서 사용자가 직접 고른다. Gemini는 키로 결제 설정을 판별할 수 없으므로 고급 화면에 요금 가능성을 적는다.
 - 프로그램을 실행할 때 요금 경로를 바꾸는 환경변수를 넘기지 않는다. 대상: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_USE_MANTLE`, `CLAUDE_CODE_USE_ANTHROPIC_AWS`, `CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD`, `ANTHROPIC_CUSTOM_HEADERS`, `ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `CODEX_API_KEY`, `CODEX_ACCESS_TOKEN`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GEMINI_BASE_URL`, `AGY_ADC_AUTH`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_QUOTA_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_GENAI_USE_VERTEXAI`. Windows에서는 대소문자를 가리지 않고 뺀다. 원래 환경은 바꾸지 않고 사본을 만든다.
 - Codex는 실행 직전에 계정 종류를 다시 읽는다. 상태 확인 때와 달라졌으면(구독이었는데 종량으로 바뀜) 그 실행은 `metered-not-accepted`로 거부된다. Claude에는 이 재확인이 없다. 상태 확인(앱 시작, 설정 열기, 창으로 돌아오기) 사이에 로그인 방식을 바꾼 경우는 다음 확인 때까지 잡히지 않는다.
 - 종량 허용은 설정값 하나만으로 유효하지 않다. 데이터 폴더의 기록에 적힌 로그인 종류와 지금 감지된 종류가 같을 때만 유효하다.

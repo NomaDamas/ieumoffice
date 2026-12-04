@@ -74,7 +74,7 @@ export const fr = {
     'La limite horaire des requêtes automatiques est atteinte. Les requêtes seront de nouveau possibles à {time}.',
   connectFreeHint:
     'Pas d’abonnement ? Vous pouvez connecter une IA gratuite dans les paramètres en une minute environ.',
-  actionConnectFree: 'Connecter une IA gratuite',
+  actionConnectFree: 'Connecter avec une clé API',
   errFreeLimit:
     'Le quota gratuit du jour est épuisé. Réessayez demain ou choisissez une autre IA dans les paramètres.',
   errFreeLimitReset:

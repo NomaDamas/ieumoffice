@@ -1,3 +1,4 @@
+import { OpenRouterConnection } from './FreeAiCards'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { RELEASE_IS_BETA } from '../../shared/release-stage'
 import type { ReactNode } from 'react'
@@ -33,6 +34,8 @@ import {
   customEndpointLabel,
   isSubscriptionProvider,
   keyProviderModels,
+  isOpenRouterFreeModel,
+  OPENROUTER_FREE_MODELS,
   newCustomEndpointId,
   normalizeAiSettings,
   removeCustomEndpoint,
@@ -470,13 +473,15 @@ export function withAdvancedCustomSave(
 /**
  * AI model pane (Advanced): provider / model / key / base URL, saved to
  * userData/ai-settings.json. The provider picked here is the one being filled
- * in; which AI is in use is chosen in the section above, never here.
+ * in. The explicit use action also appears here once its settings are saved.
  */
 function AiModelPane({
   t,
+  keyEntry = false,
   onCliPathSaved,
 }: {
   t: TFunc
+  keyEntry?: boolean
   /** a CLI's path was saved: check that program again so its card shows what the path found */
   onCliPathSaved?: (provider: AiSubscriptionProviderId) => void
 }) {
@@ -484,6 +489,14 @@ function AiModelPane({
     () => window.aiOffice.getAiProviders?.() ?? [],
   )
   const [settings, setSettings] = useState<AiSettings | null>(null)
+  const scrollToApiKey = useCallback(
+    (input: HTMLInputElement | null) => {
+      if (!keyEntry || !input) return
+      const frame = requestAnimationFrame(() => input.scrollIntoView?.({ block: 'center' }))
+      return () => cancelAnimationFrame(frame)
+    },
+    [keyEntry],
+  )
   /** the provider whose fields are shown; null until the user picks one */
   const [editing, setEditing] = useState<AiProviderId | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -557,7 +570,7 @@ function AiModelPane({
   // stays a no-op while any other provider is shown — a local server saved
   // months ago is never contacted while another provider is being set up.
   const editProvider = settings
-    ? (editing ?? initialAdvancedProvider(settings, catalog))
+    ? (editing ?? initialAdvancedProvider(settings, catalog, keyEntry))
     : undefined
   const endpointProvider = catalog.find(
     (entry) => entry.id === editProvider && entry.needsBaseUrl,
@@ -627,9 +640,21 @@ function AiModelPane({
   const cliProvider = meta?.needsCliPath === true
   /** an API-key provider: the fixed catalog plus what the vendor listed for the key (decision 0087) */
   const keyProvider = !meta?.needsBaseUrl && !isSubscriptionProvider(provider)
-  const modelOptions = keyProvider
+  const catalogModels = keyProvider
     ? keyProviderModels(provider, config.model, config.models)
     : (meta?.models ?? [])
+  const modelOptions =
+    provider === 'openrouter'
+      ? [
+          ...new Set([
+            ...keyProviderModels(provider, OPENROUTER_FREE_MODELS[0] ?? '', config.models),
+            ...catalogModels,
+            ...keyProviderModels(provider, '', config.models).filter(
+              (model) => !isOpenRouterFreeModel(model),
+            ),
+          ]),
+        ]
+      : catalogModels
 
   const touch = () => {
     setDirty(true)
@@ -879,6 +904,9 @@ function AiModelPane({
       <div className="set-field">
         <div className="set-field-text">
           <label className="set-field-label">{t('setAiModelId')}</label>
+          {provider === 'openrouter' && (
+            <div className="set-field-desc">{t('openRouterModelBilling')}</div>
+          )}
         </div>
         {meta && modelOptions.length > 0 && !typingModel ? (
           <Dropdown
@@ -942,11 +970,26 @@ function AiModelPane({
                 <label className="set-field-label" htmlFor="set-ai-key">
                   {t('setAiApiKey')}
                 </label>
-                <div className="set-field-desc">{t('setAiKeyHint')}</div>
+                <div className="set-field-desc">
+                  {t(provider === 'gemini' ? 'freeGeminiBilling' : 'setAiKeyHint')}
+                </div>
+                {provider === 'gemini' && (
+                  <>
+                    <div className="set-field-desc">{t('freeGeminiDesc')}</div>
+                    <button
+                      type="button"
+                      className="ai-sub-link"
+                      onClick={() => void window.aiOffice.openFreeAiKeyPage('gemini')}
+                    >
+                      {t('freeGetKey')}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
             <input
               id="set-ai-key"
+              ref={scrollToApiKey}
               className="set-input"
               type="password"
               value={config.apiKey}
@@ -956,6 +999,12 @@ function AiModelPane({
               onChange={(e) => updateConfig({ apiKey: e.target.value.trim() })}
             />
           </div>
+          {provider === 'openrouter' && (
+            <OpenRouterConnection t={t} config={config} disabled={dirty || testing} />
+          )}
+          {(provider === 'gemini' || provider === 'openrouter') && (
+            <p className="set-field-desc">{t('freePrivacy')}</p>
+          )}
           <div className="set-field">
             <div className="set-field-text">
               <div className="set-field-stack">
@@ -2004,10 +2053,20 @@ export function SettingsModal({
                         t={t}
                         lang={lang}
                         connection={connection}
-                        openTab={section === 'aiMedia' ? 'media' : undefined}
+                        openTab={
+                          section === 'aiMedia'
+                            ? 'media'
+                            : section === 'aiApiKey'
+                              ? 'model'
+                              : undefined
+                        }
                         advanced={(tab, showCard) =>
                           tab === 'model' ? (
-                            <AiModelPane t={t} onCliPathSaved={connection.recheck} />
+                            <AiModelPane
+                              t={t}
+                              keyEntry={section === 'aiApiKey'}
+                              onCliPathSaved={connection.recheck}
+                            />
                           ) : (
                             <AiMediaPane
                               t={t}

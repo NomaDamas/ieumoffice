@@ -3666,7 +3666,7 @@ export function Home({
             statuses={connection.statuses}
             noticeDue={noticeDue}
             onNoticeNeeded={() => setProjectsNoticeAsked(true)}
-            onOpenAiSettings={() => setSettingsRequest({ section: 'aiModel' })}
+            onOpenAiSettings={() => setSettingsRequest({ section: 'aiApiKey' })}
             aiOn={aiOn}
             onOpenHomeAsk={(chat) => {
               if (!aiOn) return
@@ -3682,7 +3682,7 @@ export function Home({
             connection={connection}
             aiSettings={aiSettings}
             noticeDue={noticeDue}
-            onOpenAiSettings={() => setSettingsRequest({ section: 'aiModel' })}
+            onOpenAiSettings={() => setSettingsRequest({ section: 'aiApiKey' })}
             openChatRequest={askOpenChat}
             onOpenPath={(path) => void window.aiOffice.openPath(path)}
             onGoToRecents={() => changeView('recent')}

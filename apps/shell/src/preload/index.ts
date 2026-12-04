@@ -690,6 +690,9 @@ const homeApi: HomeApi = {
       ? { ok: true }
       : { ok: false, error: typeof raw.error === 'string' ? raw.error : 'Connection failed' }
   },
+  async openAiModelSettings() {
+    await ipcRenderer.invoke('ai:open-model-settings')
+  },
   async connectFreeAi(input) {
     return freeAiConnectResultOf(await ipcRenderer.invoke(FREE_AI_IPC_CHANNELS.connect, input))
   },

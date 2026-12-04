@@ -70,7 +70,7 @@ export const pl = {
   errHeadlessLimitReset:
     'Osiągnięto godzinny limit żądań automatycznych. Będą znów możliwe o {time}.',
   connectFreeHint: 'Nie masz subskrypcji? W Ustawieniach połączysz darmowe AI w około minutę.',
-  actionConnectFree: 'Połącz darmowe AI',
+  actionConnectFree: 'Połącz za pomocą klucza API',
   errFreeLimit:
     'Dzisiejszy darmowy limit został wykorzystany. Spróbuj ponownie jutro lub wybierz inne AI w Ustawieniach.',
   errFreeLimitReset:

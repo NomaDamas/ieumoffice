@@ -75,7 +75,7 @@ export const de = {
     'Das Stundenlimit für automatische Anfragen ist erreicht. Anfragen sind ab {time} wieder möglich.',
   connectFreeHint:
     'Kein Abonnement? In den Einstellungen verbinden Sie in etwa einer Minute eine kostenlose KI.',
-  actionConnectFree: 'Kostenlose KI verbinden',
+  actionConnectFree: 'Mit API-Schlüssel verbinden',
   errFreeLimit:
     'Das kostenlose Kontingent für heute ist aufgebraucht. Versuchen Sie es morgen erneut oder wählen Sie in den Einstellungen eine andere KI.',
   errFreeLimitReset:

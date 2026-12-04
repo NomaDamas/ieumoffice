@@ -69,7 +69,7 @@ export const cs = {
   errHeadlessLimitReset:
     'Byl dosažen hodinový limit automatických požadavků. Znovu budou možné v {time}.',
   connectFreeHint: 'Nemáte předplatné? V Nastavení můžete bezplatnou AI připojit zhruba za minutu.',
-  actionConnectFree: 'Připojit bezplatnou AI',
+  actionConnectFree: 'Připojit pomocí klíče API',
   errFreeLimit:
     'Dnešní bezplatný limit je vyčerpán. Zkuste to zítra, nebo v Nastavení zvolte jinou AI.',
   errFreeLimitReset: 'Dnešní bezplatný limit je vyčerpán. Znovu ho můžete použít v {time}.',

@@ -74,7 +74,7 @@ export const it = {
     'È stato raggiunto il limite orario delle richieste automatiche. Saranno di nuovo possibili alle {time}.',
   connectFreeHint:
     'Non hai un abbonamento? Puoi collegare un’IA gratuita nelle Impostazioni in circa un minuto.',
-  actionConnectFree: 'Collega un’IA gratuita',
+  actionConnectFree: 'Collega con una chiave API',
   errFreeLimit:
     'La quota gratuita di oggi è esaurita. Riprova domani oppure scegli un’altra IA nelle Impostazioni.',
   errFreeLimitReset: 'La quota gratuita di oggi è esaurita. Potrai usarla di nuovo alle {time}.',

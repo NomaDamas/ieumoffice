@@ -430,7 +430,7 @@ describe('Onboarding', () => {
       Array.from(step.querySelectorAll<HTMLElement>('.ai-sub-guide-path')).map(
         (el) => el.dataset.path,
       ),
-    ).toEqual(['claude-code', 'chatgpt', 'antigravity', 'free'])
+    ).toEqual(['claude-code', 'chatgpt', 'antigravity'])
     expect(cards()).toEqual([])
     // the ChatGPT answer connects directly: the line about Codex belongs to the Codex way alone
     expect(step.querySelector('.ai-sub-codex')).toBeNull()
@@ -476,40 +476,26 @@ describe('Onboarding', () => {
     )
   })
 
-  it('offers the free connections on the connect step and names a made one on the last step', async () => {
-    const connectFreeAi = vi.fn(async () => ({
-      ok: true as const,
-      provider: 'gemini' as const,
-      model: 'm',
-    }))
+  it('opens API key settings and still names a saved key provider on the last step', async () => {
+    const openAiModelSettings = vi.fn(async () => {})
     vi.stubGlobal('aiOffice', {
       getAiSettings: async () => ({
+        provider: 'openrouter',
         providers: {
-          openrouter: { apiKey: 'sk-or-v1-x', model: 'nvidia/nemotron-3-super-120b-a12b:free' },
+          openrouter: { apiKey: 'sk-or-v1-x', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
         },
       }),
       onAiSettingsChanged: () => () => {},
-      getFreeAiQuota: async () => ({ used: 9, limit: 50, remaining: 41 }),
-      connectFreeAi,
+      openAiModelSettings,
     })
     try {
       renderOnboarding()
       await toConnect()
       const step = host.querySelector('.onb-slide.active')!
-      // a free connection already made opens the free path by itself
-      expect(step.querySelector('.ai-sub-guide-open')!.getAttribute('data-path')).toBe('free')
-      // the free cards say what free use means themselves: no line of the guide repeats it
-      expect(step.querySelector('.ai-sub-guide-need')).toBeNull()
-      expect(
-        [...step.querySelectorAll<HTMLElement>('.free-ai-card')].map((el) => [
-          el.dataset.provider,
-          el.dataset.state,
-        ]),
-      ).toEqual([
-        ['openrouter', 'connected'],
-        ['gemini', 'idle'],
-      ])
-      expect(step.textContent).toContain('41 of 50 free requests left today')
+      expect(step.querySelector('[data-badge="guideBadgeReady"]')).not.toBeNull()
+      expect(step.querySelector('.free-ai-card')).toBeNull()
+      await click('.onb-slide.active [data-action="connect-api-key"]')
+      expect(openAiModelSettings).toHaveBeenCalledOnce()
       await click('.onb-next')
       expect(host.querySelector('.onb-slide.active .onb-subtitle')!.textContent).toBe(
         'AI is connected: OpenRouter.',

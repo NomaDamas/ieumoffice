@@ -10799,7 +10799,7 @@ function openHomeSettings(target: { section: string; field?: string }): void {
   tabManager?.openHomeTab()
   win.webContents.send(HOME_CHANNELS.openSettings, target)
 }
-ipcMain.handle('ai:open-model-settings', () => openHomeSettings({ section: 'aiModel' }))
+ipcMain.handle('ai:open-model-settings', () => openHomeSettings({ section: 'aiApiKey' }))
 // the slides template gallery's "Change" beside the default fonts (decision 0115)
 ipcMain.handle('slides:open-font-settings', () =>
   openHomeSettings({ section: 'general', field: 'slidesAiFonts' }),
