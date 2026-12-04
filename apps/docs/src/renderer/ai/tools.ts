@@ -2239,6 +2239,7 @@ function executeSyncTool(
         selection: scope,
         dryRun,
         styles: extras?.styles,
+        anchorCleanup: { notes, comments },
       })
       if (!outcome.ok) return fail(t('aiSumApplyCommands'), outcome.error ?? 'op execution failed')
       if (dryRun) {
