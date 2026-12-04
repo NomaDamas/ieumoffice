@@ -65,7 +65,8 @@ it('recalculates Korean defined names whose precedents are outside the streamed 
   const directory = await mkdtemp(join(tmpdir(), 'xlsx-streamed-names-'))
   const executable = process.platform === 'win32' ? 'xlsx-sidecar.exe' : 'xlsx-sidecar'
   const client = new XlsxSidecarClient(
-    fileURLToPath(new URL(`../native/xlsx-engine/target/release/${executable}`, import.meta.url)),
+    process.env.XLSX_SIDECAR_PATH ??
+      fileURLToPath(new URL(`../native/xlsx-engine/target/release/${executable}`, import.meta.url)),
   )
   const univer = new Univer({ locale: LocaleType.EN_US, locales: {} })
   let sessionId: string | undefined
