@@ -104,6 +104,13 @@ export const ja = {
   duplexOff: '片面',
   duplexLong: '両面（長辺とじ）',
   duplexShort: '両面（短辺とじ）',
+  duplexHintPortraitLong: '本のように横にめくります。',
+  duplexHintPortraitShort: 'カレンダーのように上にめくります。',
+  duplexHintLandscapeLong:
+    '横向きの用紙では長辺が上になるため、カレンダーのように上にめくります。横にめくるには短辺とじを選んでください。',
+  duplexHintLandscapeShort: '横向きの用紙では短辺が横になるため、本のように横にめくります。',
+  duplexHintMixed:
+    '長辺とじは縦向きの用紙を横に、横向きの用紙を上にめくります。短辺とじはその逆です。',
   destination: '出力先',
   destSavePdf: 'PDF として保存',
   destSaveImages: '画像として保存',

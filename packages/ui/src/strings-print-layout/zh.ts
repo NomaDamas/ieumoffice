@@ -100,6 +100,12 @@ export const zh = {
   duplexOff: '单面',
   duplexLong: '双面（长边翻转）',
   duplexShort: '双面（短边翻转）',
+  duplexHintPortraitLong: '像书一样向侧面翻页。',
+  duplexHintPortraitShort: '像挂历一样向上翻页。',
+  duplexHintLandscapeLong:
+    '横向纸张的长边在上方，因此会像挂历一样向上翻页。若要向侧面翻页，请选择短边翻转。',
+  duplexHintLandscapeShort: '横向纸张的短边在侧面，因此会像书一样向侧面翻页。',
+  duplexHintMixed: '长边翻转时，纵向纸张向侧面翻，横向纸张向上翻；短边翻转则相反。',
   destination: '输出目标',
   destSavePdf: '保存为 PDF',
   destSaveImages: '保存为图片',

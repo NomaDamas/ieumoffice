@@ -103,6 +103,13 @@ export const vi = {
   duplexOff: 'Tắt',
   duplexLong: 'Lật theo cạnh dài',
   duplexShort: 'Lật theo cạnh ngắn',
+  duplexHintPortraitLong: 'Lật trang sang bên, như sách.',
+  duplexHintPortraitShort: 'Lật trang lên trên, như lịch treo tường.',
+  duplexHintLandscapeLong:
+    'Với giấy ngang, cạnh dài nằm ở trên nên trang lật lên trên như lịch. Muốn lật sang bên, hãy chọn cạnh ngắn.',
+  duplexHintLandscapeShort: 'Với giấy ngang, cạnh ngắn nằm ở bên nên trang lật sang bên như sách.',
+  duplexHintMixed:
+    'Cạnh dài lật giấy dọc sang bên và giấy ngang lên trên. Cạnh ngắn thì ngược lại.',
   destination: 'Đích xuất',
   destSavePdf: 'Lưu dưới dạng PDF',
   destSaveImages: 'Lưu dưới dạng ảnh',

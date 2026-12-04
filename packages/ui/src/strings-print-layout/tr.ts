@@ -104,6 +104,14 @@ export const tr = {
   duplexOff: 'Kapalı',
   duplexLong: 'Uzun kenardan çevir',
   duplexShort: 'Kısa kenardan çevir',
+  duplexHintPortraitLong: 'Sayfalar bir kitap gibi yana çevrilir.',
+  duplexHintPortraitShort: 'Sayfalar bir duvar takvimi gibi yukarı çevrilir.',
+  duplexHintLandscapeLong:
+    'Yatay kâğıtta uzun kenar üsttedir, bu yüzden sayfalar takvim gibi yukarı çevrilir. Yana çevirmek için kısa kenarı seçin.',
+  duplexHintLandscapeShort:
+    'Yatay kâğıtta kısa kenar yandadır, bu yüzden sayfalar kitap gibi yana çevrilir.',
+  duplexHintMixed:
+    'Uzun kenar dikey kâğıtları yana, yatay kâğıtları yukarı çevirir. Kısa kenar bunun tersini yapar.',
   destination: 'Hedef',
   destSavePdf: 'PDF olarak kaydet',
   destSaveImages: 'Görsel olarak kaydet',

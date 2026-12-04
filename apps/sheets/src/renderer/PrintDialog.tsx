@@ -15,6 +15,7 @@ import {
   PrintLayoutSchematic,
   printLayoutIssueText,
   printLayoutProblem,
+  duplexHintKey,
   printLayoutText,
   SAVE_IMAGES_DEST,
   SAVE_PDF_DEST,
@@ -440,6 +441,7 @@ export function PrintDialog({
     [job, host, effectiveLayout, faceSizes, editorKey],
   )
 
+  const duplexHint = deviceName === SYSTEM_DIALOG ? null : duplexHintKey(duplex, faceSizes)
   return (
     <div className="dialog-backdrop" onClick={onClose}>
       <div
@@ -510,6 +512,11 @@ export function PrintDialog({
                       <option value="shortEdge">{printLayoutText(lang, 'duplexShort')}</option>
                     </select>
                   </label>
+                  {duplexHint && (
+                    <p className="gs-pl-note dialog-span" data-print="duplex-hint">
+                      {printLayoutText(lang, duplexHint)}
+                    </p>
+                  )}
                 </>
               )}
               {isSavePdf && effectiveLayout.grayscale && (

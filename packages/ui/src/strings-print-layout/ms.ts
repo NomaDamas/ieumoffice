@@ -103,6 +103,14 @@ export const ms = {
   duplexOff: 'Mati',
   duplexLong: 'Balik pada tepi panjang',
   duplexShort: 'Balik pada tepi pendek',
+  duplexHintPortraitLong: 'Halaman diselak ke tepi, seperti buku.',
+  duplexHintPortraitShort: 'Halaman diselak ke atas, seperti kalendar dinding.',
+  duplexHintLandscapeLong:
+    'Pada kertas landskap tepi panjang berada di atas, jadi halaman diselak ke atas seperti kalendar. Untuk menyelak ke tepi, pilih tepi pendek.',
+  duplexHintLandscapeShort:
+    'Pada kertas landskap tepi pendek berada di sisi, jadi halaman diselak ke tepi seperti buku.',
+  duplexHintMixed:
+    'Tepi panjang menyelak kertas potret ke tepi dan kertas landskap ke atas. Tepi pendek sebaliknya.',
   destination: 'Destinasi cetak',
   destSavePdf: 'Simpan sebagai PDF',
   destSaveImages: 'Simpan sebagai imej',

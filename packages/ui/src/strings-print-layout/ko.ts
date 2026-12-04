@@ -103,6 +103,13 @@ export const ko = {
   duplexOff: '끄기',
   duplexLong: '긴 쪽으로 넘김',
   duplexShort: '짧은 쪽으로 넘김',
+  duplexHintPortraitLong: '책처럼 옆으로 넘깁니다.',
+  duplexHintPortraitShort: '달력처럼 위로 넘깁니다.',
+  duplexHintLandscapeLong:
+    '가로 종이는 긴 쪽이 위쪽이라 달력처럼 위로 넘깁니다. 옆으로 넘기려면 짧은 쪽을 고르세요.',
+  duplexHintLandscapeShort: '가로 종이는 짧은 쪽이 옆쪽이라 책처럼 옆으로 넘깁니다.',
+  duplexHintMixed:
+    '긴 쪽은 세로 종이를 옆으로, 가로 종이를 위로 넘깁니다. 짧은 쪽은 그 반대입니다.',
   destination: '출력 대상',
   destSavePdf: 'PDF로 저장',
   destSaveImages: '그림으로 저장',

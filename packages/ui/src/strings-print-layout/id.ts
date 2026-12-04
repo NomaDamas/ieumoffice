@@ -103,6 +103,14 @@ export const id = {
   duplexOff: 'Nonaktif',
   duplexLong: 'Balik pada tepi panjang',
   duplexShort: 'Balik pada tepi pendek',
+  duplexHintPortraitLong: 'Halaman dibalik ke samping, seperti buku.',
+  duplexHintPortraitShort: 'Halaman dibalik ke atas, seperti kalender dinding.',
+  duplexHintLandscapeLong:
+    'Pada kertas lanskap tepi panjang ada di atas, jadi halaman dibalik ke atas seperti kalender. Untuk membalik ke samping, pilih tepi pendek.',
+  duplexHintLandscapeShort:
+    'Pada kertas lanskap tepi pendek ada di samping, jadi halaman dibalik ke samping seperti buku.',
+  duplexHintMixed:
+    'Tepi panjang membalik kertas potret ke samping dan kertas lanskap ke atas. Tepi pendek sebaliknya.',
   destination: 'Tujuan cetak',
   destSavePdf: 'Simpan sebagai PDF',
   destSaveImages: 'Simpan sebagai gambar',

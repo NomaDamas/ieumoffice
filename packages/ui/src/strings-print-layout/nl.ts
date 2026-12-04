@@ -106,6 +106,14 @@ export const nl = {
   duplexOff: 'Uit',
   duplexLong: 'Omslaan langs lange zijde',
   duplexShort: 'Omslaan langs korte zijde',
+  duplexHintPortraitLong: "De pagina's slaan opzij om, zoals een boek.",
+  duplexHintPortraitShort: "De pagina's slaan naar boven om, zoals een wandkalender.",
+  duplexHintLandscapeLong:
+    "Bij een liggend vel is de lange zijde de bovenkant, dus slaan de pagina's naar boven om zoals een kalender. Kies de korte zijde om ze opzij om te slaan.",
+  duplexHintLandscapeShort:
+    "Bij een liggend vel is de korte zijde de zijkant, dus slaan de pagina's opzij om zoals een boek.",
+  duplexHintMixed:
+    'De lange zijde slaat staande vellen opzij en liggende vellen naar boven om. De korte zijde doet het omgekeerde.',
   destination: 'Bestemming',
   destSavePdf: 'Opslaan als PDF',
   destSaveImages: 'Opslaan als afbeeldingen',

@@ -579,6 +579,7 @@ export function PrintPreviewDialog({
               lang={lang}
               state={printJob}
               faceCount={faceSizes.length > 0 ? faceSizes.length : undefined}
+              faceSizes={faceSizes}
               grayscale={effectiveLayout.grayscale}
               disabled={printing}
             />
