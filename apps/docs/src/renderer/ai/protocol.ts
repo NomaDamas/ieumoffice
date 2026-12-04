@@ -1384,6 +1384,32 @@ export function isProtectedRewriteBlock(node: ProseMirrorNode): boolean {
   return !node.attrs.formulaDisplay?.latex
 }
 
+export const PARAGRAPH_ANCHOR_ATTRS = ['bookmarks', 'hiddenBookmarks', 'commentStarts', 'commentEnds'] as const
+
+/** Range anchors must move once, independently of which blocks lent their formatting. */
+export function carryParagraphAnchors(
+  doc: ProseMirrorNode,
+  start: number,
+  end: number,
+  nodes: PmNode[],
+): void {
+  const first = nodes.find((node) => TRACKABLE_TYPES.has(node.type))
+  const last = nodes.findLast((node) => TRACKABLE_TYPES.has(node.type))
+  for (const key of PARAGRAPH_ANCHOR_ATTRS) {
+    const values = new Set<string>()
+    for (let i = start; i <= end; i++) {
+      const anchors = doc.child(i).attrs[key]
+      if (Array.isArray(anchors)) for (const value of anchors) values.add(value)
+    }
+    if (values.size === 0) continue
+    const target = key === 'commentEnds' ? last : first
+    if (!target) {
+      throw new Error('The range contains bookmarks or comment endpoints. Include a paragraph, heading or list item to keep those anchors.')
+    }
+    target.attrs = { ...target.attrs, [key]: [...values] }
+  }
+}
+
 // ---- formatting inheritance for rewrites ----
 
 /**

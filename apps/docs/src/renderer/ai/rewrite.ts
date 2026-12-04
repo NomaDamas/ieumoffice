@@ -25,13 +25,13 @@ import { noteAnchors, renumber, type AiNotesAccess, type NoteKind } from './note
 import {
   blockRangePositions,
   blockReplacementTr,
+  carryParagraphAnchors,
   inheritBlockFormatting,
   inlineReplacementTr,
   isProtectedRewriteBlock,
   modelViewOfRange,
   parseHtmlFragment,
   parseInlineFragment,
-  replaceBlockRange,
   type AiTrack,
   type NumIds,
 } from './protocol'
@@ -188,17 +188,20 @@ export function rewriteBlocks(
     return fail(`Not applied: protected block(s) ${protectedIndexes.join(', ')} in ${label}. Split the rewrite into separate replace_blocks calls that exclude those blocks.`)
   }
   if (env.format === 'literal-html') {
-    let nodes: PmNode[]
     try {
-      nodes = parseHtmlFragment(req.html, env.numIds)
+      const parsed = parseHtmlFragment(req.html, env.numIds)
+      if (parsed.length === 0) return fail('html did not parse into any content blocks')
+      const nodes = inheritBlockFormatting(editor, range.start, range.end, parsed, !env.track)
+      if (!env.track) carryParagraphAnchors(doc, range.start, range.end, nodes)
+      const built = blockReplacementTr(editor, range.start, range.end, nodes, env.track)
+      if ('error' in built) return fail(built.error)
+      editor.view.dispatch(built.tr)
+      return {
+        ok: true,
+        output: `Replaced ${label} with ${nodes.length} block(s); the new blocks kept the replaced blocks' formatting. Block indexes have changed; use get_document_context if needed.`,
+      }
     } catch (e) {
       return fail(errorText(e))
-    }
-    if (nodes.length === 0) return fail('html did not parse into any content blocks')
-    replaceBlockRange(editor, range.start, range.end, nodes, env.track)
-    return {
-      ok: true,
-      output: `Replaced ${label} with ${nodes.length} block(s); the new blocks kept the replaced blocks' formatting. Block indexes have changed; use get_document_context if needed.`,
     }
   }
   const view = modelViewOfRange(editor, range.start, range.end)
@@ -228,6 +231,7 @@ export function rewriteBlocks(
   const before = anchoredIn(doc, from, to)
   let built: ReturnType<typeof blockReplacementTr>
   try {
+    if (!env.track) carryParagraphAnchors(doc, range.start, range.end, restored.nodes)
     built = blockReplacementTr(
       editor,
       range.start,

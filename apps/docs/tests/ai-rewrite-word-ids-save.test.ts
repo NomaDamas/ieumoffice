@@ -160,6 +160,37 @@ async function rewriteBlocks(editor: Editor, end: number, track?: typeof TRACK) 
 }
 
 describe('an AI rewrite saves a document.xml Word opens', () => {
+  it('keeps bookmarks and the endpoints of a multi-paragraph comment after an untracked rewrite', async () => {
+    const { parsed, editor } = await openFixture(
+      '<w:p><w:bookmarkStart w:id="3" w:name="Section"/><w:bookmarkEnd w:id="3"/>' +
+      '<w:bookmarkStart w:id="4" w:name="_Ref123"/><w:bookmarkEnd w:id="4"/>' +
+      '<w:commentRangeStart w:id="0"/>' + run('Opening') + '</w:p>' +
+      '<w:p>' + run('Closing') + '<w:commentRangeEnd w:id="0"/>' +
+      '<w:r><w:commentReference w:id="0"/></w:r></w:p>' +
+      '<w:p><w:fldSimple w:instr=" REF _Ref123 ">' + run('Opening') + '</w:fldSimple></w:p>',
+    )
+    expect(editor.state.doc.child(0).attrs.hiddenBookmarks).toEqual(['_Ref123'])
+    expect(editor.state.doc.child(1).attrs.commentEnds).toEqual(['0'])
+    const out = await executeTool(editor, {
+      id: 't', name: 'replace_blocks', input: {
+        startBlockIndex: 0, endBlockIndex: 1, html: '<h2>New opening</h2><p>New middle</p><p>New closing</p>',
+      },
+    }, NUM_IDS)
+    expect(out.isError, out.output).toBeFalsy()
+    const saved = await saveDocx(parsed, pmDocToSavePlan(editor.getJSON() as PmNode, parsed.blocks).saveBlocks)
+    const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string')
+    expect(count(xml, 'commentRangeStart', '0')).toBe(1)
+    expect(count(xml, 'commentRangeEnd', '0')).toBe(1)
+    expect(count(xml, 'commentReference', '0')).toBe(1)
+    expect(xml).toContain('REF _Ref123')
+    const reopened = await parseDocx(saved)
+    expect(reopened.blocks[0]).toMatchObject({
+      bookmarks: ['Section'], hiddenBookmarks: ['_Ref123'], commentStarts: ['0'],
+    })
+    expect(reopened.blocks[1]).not.toHaveProperty('commentEnds', ['0'])
+    expect(reopened.blocks[2]).toMatchObject({ commentEnds: ['0'] })
+  })
+
   it.each([
     ['untracked', undefined],
     ['tracked', TRACK],
