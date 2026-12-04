@@ -77,3 +77,11 @@ Selagi sesuatu dokumen mempunyai perubahan yang belum disimpan, GenOffice menyim
 Salinan dipadamkan apabila anda menyimpan dokumen, menutupnya dengan **Jangan Simpan** atau memilih **Buang**, dan juga selepas 30 hari tanpa perubahan. Selepas ditutup seperti biasa, GenOffice bermula seperti dahulu tanpa mengembalikan tab.
 
 **Ini bukan Autosimpan.** Autosimpan menulis perubahan ke dalam fail itu sendiri, dan hanya selepas anda menyimpannya sekali. Salinan pemulihan tidak pernah menyentuh fail anda; ia hanya menyimpan apa yang belum anda simpan, sehingga anda menyimpan atau membuangnya.
+
+## Tatal automatik dengan butang tengah
+
+Dalam editor dokumen, tekan dan lepaskan butang tengah tetikus (roda) sekali: penanda bulat muncul di tempat anda klik dan paparan mula menatal. Makin jauh penuding dari penanda, makin laju tatalan ke arah itu. Mana-mana butang, kekunci atau roda menghentikannya.
+
+- Jika butang tengah ditahan semasa menggerakkan tetikus, paparan hanya menatal selagi ia ditahan. Dalam PDF ia memegang halaman dan mengalihkannya seperti sebelum ini.
+- Di atas pautan dan medan input, butang tengah berfungsi seperti biasa. Di Linux ia masih menampal di tempat anda menaip.
+- Peta minda, rajah dan papan putih tidak mempunyai tatal automatik.

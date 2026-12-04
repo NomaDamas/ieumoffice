@@ -77,3 +77,11 @@ Finché un documento ha modifiche non salvate, GenOffice ne conserva una copia d
 Una copia viene cancellata quando salvi il documento, lo chiudi con **Non salvare** o scegli **Scarta**, e anche dopo 30 giorni senza modifiche. Dopo una chiusura normale, GenOffice si avvia come prima e non riporta indietro schede.
 
 **Non è il salvataggio automatico.** Il salvataggio automatico scrive le modifiche nel file stesso, e solo dopo che lo hai salvato una volta. Una copia di recupero non tocca mai il tuo file; conserva solo ciò che non hai ancora salvato, finché non salvi o scarti.
+
+## Scorrimento automatico con il tasto centrale
+
+Negli editor di documenti, premi e rilascia una volta il tasto centrale del mouse (la rotellina): nel punto del clic compare un segno rotondo e la vista inizia a scorrere. Più allontani il puntatore dal segno, più veloce è lo scorrimento in quella direzione. Qualsiasi pulsante, qualsiasi tasto o la rotellina lo fermano.
+
+- Se tieni premuto il tasto centrale mentre muovi il mouse, la vista scorre solo finché resta premuto. Nei PDF afferra la pagina e la sposta, come prima.
+- Sopra link e campi di inserimento il tasto centrale funziona come sempre. Su Linux continua a incollare dove scrivi.
+- Mappe mentali, diagrammi e lavagne non hanno lo scorrimento automatico.

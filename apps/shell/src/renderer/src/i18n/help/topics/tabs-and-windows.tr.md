@@ -77,3 +77,11 @@ Bir belgede kaydedilmemiş değişiklikler varken GenOffice, uygulamanın kendi 
 Kopya, belgeyi kaydettiğinizde, **Kaydetme** ile kapattığınızda ya da **At** seçeneğini seçtiğinizde ve ayrıca 30 gün değişmeden kaldığında silinir. Normal kapanıştan sonra GenOffice eskisi gibi başlar ve hiçbir sekmeyi geri getirmez.
 
 **Bu, Otomatik Kaydet değildir.** Otomatik Kaydet değişikliklerinizi dosyanın kendisine yazar ve bunu yalnızca bir kez kaydettikten sonra yapar. Kurtarma kopyası dosyanıza asla dokunmaz; yalnızca henüz kaydetmediğiniz şeyi, siz kaydedene ya da atana kadar tutar.
+
+## Orta düğmeyle otomatik kaydırma
+
+Belge düzenleyicilerinde farenin orta düğmesine (tekerlek) bir kez basıp bırakın: tıkladığınız yerde yuvarlak bir işaret belirir ve görünüm kaymaya başlar. İşaretçiyi işaretten ne kadar uzağa götürürseniz o yöne o kadar hızlı kayar. Herhangi bir düğme, herhangi bir tuş veya tekerlek onu durdurur.
+
+- Orta düğmeyi basılı tutarak hareket ettirirseniz yalnızca basılı tuttuğunuz sürece kayar. PDF'lerde sayfayı eskisi gibi tutup taşır.
+- Bağlantıların ve giriş alanlarının üzerinde orta düğme her zamanki gibi çalışır. Linux'ta yazdığınız yerde yapıştırmaya devam eder.
+- Zihin haritaları, diyagramlar ve beyaz tahtalarda otomatik kaydırma yoktur.

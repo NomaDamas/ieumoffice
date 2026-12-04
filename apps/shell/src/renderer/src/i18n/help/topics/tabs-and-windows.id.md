@@ -77,3 +77,11 @@ Selama sebuah dokumen punya perubahan yang belum disimpan, GenOffice menyimpan s
 Salinan dihapus saat Anda menyimpan dokumen, menutupnya dengan **Jangan Simpan**, atau memilih **Buang**, dan juga setelah 30 hari tanpa perubahan. Setelah ditutup dengan normal, GenOffice dimulai seperti biasa tanpa mengembalikan tab.
 
 **Ini bukan Simpan Otomatis.** Simpan Otomatis menulis perubahan ke berkas itu sendiri, dan hanya setelah Anda menyimpannya sekali. Salinan pemulihan tidak pernah menyentuh berkas Anda; salinan itu hanya menyimpan bagian yang belum Anda simpan, sampai Anda menyimpan atau membuangnya.
+
+## Gulir otomatis dengan tombol tengah
+
+Di editor dokumen, tekan lalu lepaskan tombol tengah mouse (roda) sekali: penanda bulat muncul di tempat Anda mengeklik dan tampilan mulai menggulir. Makin jauh penunjuk dari penanda, makin cepat guliran ke arah itu. Tombol apa pun, tuts apa pun, atau roda menghentikannya.
+
+- Jika tombol tengah ditahan sambil menggerakkan mouse, tampilan hanya menggulir selama ditahan. Di PDF, tombol ini memegang halaman dan menggesernya seperti sebelumnya.
+- Di atas tautan dan kolom isian, tombol tengah bekerja seperti biasa. Di Linux, tombol ini tetap menempel di tempat Anda mengetik.
+- Peta pikiran, diagram, dan papan tulis tidak memiliki gulir otomatis.

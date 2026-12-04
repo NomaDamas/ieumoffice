@@ -143,6 +143,7 @@ import {
   isQuestionToolActivity,
   printLayoutText,
   useAiInlineQuestions,
+  installMiddleAutoscroll,
 } from '@genoffice/ui'
 
 import {
@@ -166,6 +167,7 @@ import {
 import { FormulaExecutedStateType } from '@univerjs/engine-formula'
 import { FindReplaceController, IFindReplaceService } from '@univerjs/find-replace'
 import { ILayoutService } from '@univerjs/ui'
+import { SetScrollRelativeCommand } from '@univerjs/sheets-ui'
 import { UniverSheetsConditionalFormattingPreset } from '@univerjs/preset-sheets-conditional-formatting'
 import UniverPresetSheetsConditionalFormattingEnUS from '@univerjs/preset-sheets-conditional-formatting/locales/en-US'
 import '@univerjs/preset-sheets-conditional-formatting/lib/index.css'
@@ -3989,6 +3991,23 @@ export function App({
           },
         })
       : () => undefined
+    // the middle button autoscrolls as in the other editors; the grid is drawn on
+    // canvases, so it moves by the relative scroll the wheel uses
+    const disposeAutoscroll = installMiddleAutoscroll(window, {
+      scrollerAt: (target) =>
+        gridHost && target.tagName === 'CANVAS' && gridHost.contains(target)
+          ? {
+              x: true,
+              y: true,
+              scrollBy: (offsetX, offsetY) => {
+                void runtime.univerAPI.executeCommand(SetScrollRelativeCommand.id, {
+                  offsetX,
+                  offsetY,
+                })
+              },
+            }
+          : null,
+    })
     const selectionDisposable = runtime.univerAPI.addEvent(
       runtime.univerAPI.Event.SelectionChanged,
       () => {
@@ -4134,6 +4153,7 @@ export function App({
       contentDisposable.dispose()
       disposePictureTransfer()
       disposeWheelZoom()
+      disposeAutoscroll()
       if (visualInstallTimerRef.current) clearTimeout(visualInstallTimerRef.current)
       disposeVisuals(visualDisposablesRef.current)
       visualViewportKeyRef.current = ''
