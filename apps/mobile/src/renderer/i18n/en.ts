@@ -31,6 +31,7 @@ export const en = {
   insertImage: 'Insert image',
   insertImageNeedsCaret: 'Tap in the text where the picture should go first.',
   insertImageFailed: 'This picture file could not be read.',
+  markdownEmptyDocument: 'This document is empty.',
   flowEditRefused: "This edit can't be made here, so it was undone.",
   aiChangedPlaces: 'AI changed {count} places.',
   aiUndoRefused: "The document changed after the AI's edits, so they could not all be undone.",

@@ -611,6 +611,8 @@ function startMarkdownDocument(
             onErrorNotice={(key) => setNoticeBanner(tNow(key))}
             onSelectionChange={hideAvailable ? onSelectionChange : undefined}
             editorLabel={tNow('webMarkdownEditorLabel')}
+            imageInputLabel={tNow('insertImage')}
+            emptyText={tNow('markdownEmptyDocument')}
           />
         </EditorShell>
         <MarkdownFindSheet

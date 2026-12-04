@@ -31,6 +31,7 @@ export const pl = {
   insertImage: 'Wstaw obraz',
   insertImageNeedsCaret: 'Najpierw stuknij w tekście miejsce, w którym ma być obraz.',
   insertImageFailed: 'Nie udało się odczytać tego pliku obrazu.',
+  markdownEmptyDocument: 'Ten dokument jest pusty.',
   flowEditRefused: 'Tej zmiany nie można tu wprowadzić, więc została cofnięta.',
   aiChangedPlaces: 'AI zmieniła {count} miejsc.',
   aiUndoRefused: 'Dokument zmienił się po zmianach AI, więc nie udało się cofnąć wszystkich.',

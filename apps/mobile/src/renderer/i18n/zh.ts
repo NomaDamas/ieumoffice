@@ -29,6 +29,7 @@ export const zh = {
   insertImage: '插入图片',
   insertImageNeedsCaret: '请先在文字中点按要插入图片的位置。',
   insertImageFailed: '无法读取此图片文件。',
+  markdownEmptyDocument: '这份文档是空的。',
   flowEditRefused: '此处无法进行这项编辑，已撤销。',
   aiChangedPlaces: 'AI 修改了 {count} 处。',
   aiUndoRefused: 'AI 修改后文档又有变动，因此无法全部撤销。',

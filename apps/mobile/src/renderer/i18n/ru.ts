@@ -31,6 +31,7 @@ export const ru = {
   insertImage: 'Вставить изображение',
   insertImageNeedsCaret: 'Сначала коснитесь места в тексте, куда вставить рисунок.',
   insertImageFailed: 'Не удалось прочитать этот файл изображения.',
+  markdownEmptyDocument: 'Этот документ пуст.',
   flowEditRefused: 'Здесь эту правку сделать нельзя, поэтому она отменена.',
   aiChangedPlaces: 'ИИ изменил мест: {count}.',
   aiUndoRefused: 'После правок ИИ документ изменился, поэтому отменить их все не удалось.',

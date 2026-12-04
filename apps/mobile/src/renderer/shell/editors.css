@@ -33,6 +33,13 @@
   color: var(--text-primary);
 }
 
+/* an empty file says so instead of leaving a bare page */
+.mobile-md-empty {
+  margin: var(--m-space-6) 0 0;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
 .mobile-markdown-preview h1,
 .mobile-markdown-preview .ai-md-h1 {
   margin: 0 0 var(--m-space-4);

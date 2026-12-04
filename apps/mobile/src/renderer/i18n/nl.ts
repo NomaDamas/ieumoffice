@@ -32,6 +32,7 @@ export const nl = {
   insertImage: 'Afbeelding invoegen',
   insertImageNeedsCaret: 'Tik eerst in de tekst op de plek waar de afbeelding moet komen.',
   insertImageFailed: 'Dit afbeeldingsbestand kon niet worden gelezen.',
+  markdownEmptyDocument: 'Dit document is leeg.',
   flowEditRefused: 'Deze bewerking kan hier niet, dus is ze ongedaan gemaakt.',
   aiChangedPlaces: 'De AI heeft {count} plekken gewijzigd.',
   aiUndoRefused:

@@ -31,6 +31,7 @@ export const cs = {
   insertImage: 'Vložit obrázek',
   insertImageNeedsCaret: 'Nejprve klepněte v textu na místo, kam má obrázek přijít.',
   insertImageFailed: 'Tento soubor obrázku se nepodařilo přečíst.',
+  markdownEmptyDocument: 'Tento dokument je prázdný.',
   flowEditRefused: 'Tuto úpravu zde nelze provést, proto byla vrácena.',
   aiChangedPlaces: 'AI změnila {count} míst.',
   aiUndoRefused: 'Dokument se po úpravách AI změnil, proto je nešlo vrátit všechny.',

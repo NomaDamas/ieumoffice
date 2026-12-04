@@ -31,6 +31,7 @@ export const ms = {
   insertImage: 'Sisipkan imej',
   insertImageNeedsCaret: 'Ketik dahulu tempat dalam teks untuk meletakkan gambar.',
   insertImageFailed: 'Fail gambar ini tidak dapat dibaca.',
+  markdownEmptyDocument: 'Dokumen ini kosong.',
   flowEditRefused: 'Suntingan ini tidak boleh dibuat di sini, jadi ia dibatalkan.',
   aiChangedPlaces: 'AI mengubah {count} tempat.',
   aiUndoRefused: 'Dokumen berubah selepas suntingan AI, jadi tidak semuanya dapat dibatalkan.',

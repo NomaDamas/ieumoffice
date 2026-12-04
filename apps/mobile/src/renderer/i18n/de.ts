@@ -32,6 +32,7 @@ export const de = {
   insertImage: 'Bild einfügen',
   insertImageNeedsCaret: 'Tippe zuerst im Text an die Stelle, an der das Bild hin soll.',
   insertImageFailed: 'Diese Bilddatei konnte nicht gelesen werden.',
+  markdownEmptyDocument: 'Dieses Dokument ist leer.',
   flowEditRefused: 'Diese Änderung ist hier nicht möglich und wurde rückgängig gemacht.',
   aiChangedPlaces: 'Die KI hat {count} Stellen geändert.',
   aiUndoRefused:
