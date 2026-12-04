@@ -331,7 +331,7 @@ export function initialAdvancedProvider(
   return (
     filled ??
     (keyEntry && listed.includes('gemini') ? 'gemini' : undefined) ??
-    listed.find((id) => !isSubscriptionProvider(id)) ??
+    listed.find((id) => !catalog.find((entry) => entry.id === id)?.needsCliPath) ??
     listed[0]
   )
 }
