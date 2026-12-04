@@ -10,7 +10,7 @@ import {
   type FilterPage,
   type FilterValueSource,
   type FilterValueTreeInput,
-  isLargeFilterSheet,
+  usesStreamedFilter,
   readLargeFilterPage,
 } from './large-filter'
 import type { LazyWorkbookState, UniverRuntime, UniverWorksheet } from './univer-state'
@@ -90,7 +90,7 @@ export function prepareLargeFilterPanel(
           const state = ref.current
           // The stock controller constructs its value model even when our
           // checklist is displayed. Do not make it walk a million grid rows.
-          if (!workbook || !sheet || (state && isLargeFilterSheet(state, params.subUnitId))) {
+          if (!workbook || !sheet || (state && usesStreamedFilter(state, params.subUnitId))) {
             return { filterTreeItems: [], filterTreeMapCache: new Map() }
           }
           return buildFilterValueTree({
