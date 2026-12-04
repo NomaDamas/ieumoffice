@@ -236,25 +236,44 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     dismissStartupSplash(document)
   }, [startupReady, prefs.theme, nativeSystemDark])
 
+  // Resolves after the first home render is committed: the home layer registers its gates and
+  // dialogs in its own effects, which run before this one. A received document waits for it,
+  // or a gate (an editor that is off) would find no dialog to ask with.
+  const homeShownRef = useRef<{ resolve: () => void; promise: Promise<void> } | null>(null)
+  if (!homeShownRef.current) {
+    let resolve = () => {}
+    const promise = new Promise<void>((r) => {
+      resolve = r
+    })
+    homeShownRef.current = { resolve, promise }
+  }
+  useEffect(() => {
+    if (startupReady) homeShownRef.current?.resolve()
+  }, [startupReady])
+
   const homeDataSeqRef = useRef(0)
-  const refreshHomeData = useCallback(async (initial = false) => {
-    const seq = ++homeDataSeqRef.current
-    const recentRead = client.listRecentDocs()
-    const recentReady = (initial ? readStartupValue(recentRead) : recentRead.catch(() => null))
-      .then((recent) => {
+  const refreshHomeData = useCallback(
+    async (initial = false) => {
+      const seq = ++homeDataSeqRef.current
+      const recentRead = client.listRecentDocs()
+      const recentReady = (
+        initial ? readStartupValue(recentRead) : recentRead.catch(() => null)
+      ).then((recent) => {
         if (seq === homeDataSeqRef.current) setRecentDocs(recent ?? [])
       })
-    const otherLists = Promise.all([
-      client.recoveryList().catch(() => []),
-      client.hwpBackupList().catch(() => []),
-    ]).then(([recovery, bk]) => {
-      if (seq !== homeDataSeqRef.current) return
-      setRecoveryEntries(recovery)
-      setBackups(bk)
-    })
-    if (initial) await recentReady
-    else await Promise.all([recentReady, otherLists])
-  }, [client])
+      const otherLists = Promise.all([
+        client.recoveryList().catch(() => []),
+        client.hwpBackupList().catch(() => []),
+      ]).then(([recovery, bk]) => {
+        if (seq !== homeDataSeqRef.current) return
+        setRecoveryEntries(recovery)
+        setBackups(bk)
+      })
+      if (initial) await recentReady
+      else await Promise.all([recentReady, otherLists])
+    },
+    [client],
+  )
 
   const requestUnsavedChoice = useCallback(
     async (doc: ActiveDocState): Promise<UnsavedSwitchChoice> => {
@@ -599,6 +618,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         // the open gate: only the registered editors' formats open
         client.setOpenableExtensions(openableExtensions()).catch(() => {}),
       ])
+      if (!mounted) return
+      await homeShownRef.current?.promise
       if (!mounted) return
 
       await receiveIncomingDocument(

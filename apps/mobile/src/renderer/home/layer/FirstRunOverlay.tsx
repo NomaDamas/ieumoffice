@@ -64,7 +64,11 @@ export function FirstRunOverlay({ host, platform, onFinish }: FirstRunOverlayPro
           <AccessGuide
             platform={platform}
             folderAction={
-              <Button data-testid="home-run-first-pick" busy={linking} onClick={() => void connect()}>
+              <Button
+                data-testid="home-run-first-pick"
+                busy={linking}
+                onClick={() => void connect()}
+              >
                 {t('homeSetFolderLink')}
               </Button>
             }

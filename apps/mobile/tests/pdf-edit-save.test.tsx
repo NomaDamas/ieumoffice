@@ -763,7 +763,8 @@ describe('recovery copies', () => {
 
 const barButtons = (host: HTMLElement) =>
   [...host.querySelectorAll('[data-testid="phone-quick-toolbar"] button')].map(
-    (button) => button.getAttribute('aria-label') ?? '',
+    // an icon-only toggle is named by its hidden text, others by aria-label
+    (button) => button.getAttribute('aria-label') ?? button.textContent ?? '',
   )
 
 describe('edit bar', () => {

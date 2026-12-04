@@ -55,9 +55,9 @@ export function EditBarButton({ item }: { readonly item: EditBarButtonItem }) {
       {icon}
       {shown ? (
         <span className="ds-edit-bar-label">{text ?? label}</span>
-      ) : (
+      ) : nameFromContents ? (
         <span className="mobile-sr-only">{label}</span>
-      )}
+      ) : null}
     </button>
   )
 }

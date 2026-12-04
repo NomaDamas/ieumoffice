@@ -124,9 +124,9 @@ describe('buttons', () => {
     expect(button?.querySelector('.mobile-sr-only')?.textContent).toBe('Bold')
     draw(<IconButton label="Share" icon={<Icon>{dot}</Icon>} />)
     expect(host.querySelector('button')?.hasAttribute('aria-pressed')).toBe(false)
-    expect(host.querySelector('button')?.querySelector('.mobile-sr-only')?.textContent).toBe(
-      'Share',
-    )
+    // a plain icon button keeps aria-label and adds no text (notices read their text alone)
+    expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Share')
+    expect(host.querySelector('button')?.querySelector('.mobile-sr-only')).toBeNull()
   })
 
   it('a chip draws the home chip look with its pressed state', () => {

@@ -108,7 +108,8 @@ export function IconButton({
       {...rest}
     >
       {icon}
-      <span className="mobile-sr-only">{label}</span>
+      {/* a toggle's aria-label does not reach content-desc in Android WebView; its text does */}
+      {pressed !== undefined && <span className="mobile-sr-only">{label}</span>}
     </button>
   )
 }

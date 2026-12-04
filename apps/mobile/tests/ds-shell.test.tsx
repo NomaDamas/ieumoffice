@@ -492,7 +492,11 @@ describe('quick action states', () => {
 
   it('the edit bar says what is on and what is open, and shows the names asked for', () => {
     draw({ mode: 'edit', quickActions: tools })
-    const button = (name: string) => host.querySelector(`button[aria-label="${name}"]`)!
+    // by accessible name: an icon-only toggle carries it as hidden text, not aria-label
+    const button = (name: string) =>
+      [...host.querySelectorAll('button')].find(
+        (b) => (b.getAttribute('aria-label') ?? b.textContent) === name,
+      )!
     expect(button('Pen').getAttribute('aria-pressed')).toBe('true')
     expect(button('Pen').getAttribute('data-testid')).toBe('own-pen')
     expect(button('Cells').getAttribute('aria-expanded')).toBe('false')

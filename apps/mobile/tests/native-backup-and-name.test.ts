@@ -167,10 +167,16 @@ describe('Android backup exclusion', () => {
       }
       expect(resource('values', 'ieum_launch_colors.xml')).toContain('#FFFFFF')
       expect(resource('values-night', 'ieum_launch_colors.xml')).toContain('#1E1E1E')
-      expect(resource('values', 'ieum_launch_theme.xml')).toContain('parent="Theme.ieumoffice_mobile"')
+      expect(resource('values', 'ieum_launch_theme.xml')).toContain(
+        'parent="Theme.ieumoffice_mobile"',
+      )
       const android12 = resource('values-v31', 'ieum_launch_theme.xml')
-      expect(android12).toContain('name="android:windowSplashScreenBackground">@color/ieum_launch_surface')
-      expect(android12).toContain('name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher')
+      expect(android12).toContain(
+        'name="android:windowSplashScreenBackground">@color/ieum_launch_surface',
+      )
+      expect(android12).toContain(
+        'name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher',
+      )
       expect(resource('values-v33', 'ieum_launch_theme.xml')).toContain(
         'name="android:windowSplashScreenBehavior">icon_preferred',
       )

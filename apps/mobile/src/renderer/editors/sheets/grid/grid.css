@@ -134,7 +134,11 @@
   min-width: 0;
 }
 
-.m-sheets-grid-host [data-u-comp='formula-bar'] > div:nth-child(2) > div:last-child > div:first-child {
+.m-sheets-grid-host
+  [data-u-comp='formula-bar']
+  > div:nth-child(2)
+  > div:last-child
+  > div:first-child {
   min-width: 0;
   margin-block-start: var(--m-formula-editor-inset);
   background: transparent !important;

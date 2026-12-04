@@ -38,10 +38,14 @@ export function dismissStartupSplash(doc: Document): void {
     return
   }
   const timer = setTimeout(remove, 250)
-  splash.addEventListener('transitionend', () => {
-    clearTimeout(timer)
-    remove()
-  }, { once: true })
+  splash.addEventListener(
+    'transitionend',
+    () => {
+      clearTimeout(timer)
+      remove()
+    },
+    { once: true },
+  )
   splash.setAttribute('aria-hidden', 'true')
   splash.classList.add('is-leaving')
 }

@@ -16,8 +16,7 @@ export const he = {
   homeRunAccessTitle: 'במה GenOffice משתמש',
   homeHelpAccessTitle: 'הרשאות וגישה',
   homeAccessFiles: 'קבצים',
-  homeAccessFilesBody:
-    'האפליקציה פותחת רק קבצים שבחרת, ששיתפת איתה או שפתחת מתוך תיקייה מקושרת.',
+  homeAccessFilesBody: 'האפליקציה פותחת רק קבצים שבחרת, ששיתפת איתה או שפתחת מתוך תיקייה מקושרת.',
   homeAccessFolders: 'תיקיות',
   homeAccessFoldersBody: 'הלשונית ״תיקיות״ מציגה רק את התיקיות שקישרת.',
   homeAccessCamera: 'מצלמה',

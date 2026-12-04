@@ -656,25 +656,28 @@ describe('the first-run guide', () => {
     expect(q(div, 'home-run-first')).toBeNull()
   })
 
-  it.each(['success', 'cancelled'] as const)('keeps the access step after folder selection is %s', async (result) => {
-    const { div, calls } = await renderApp({
-      prefs: { firstRunDone: false },
-      appInfo: { version: '0.1.0', platform: 'android' },
-      linkFolder: result === 'success' ? () => ({ id: 'folder-1', name: 'Class' }) : undefined,
-    })
-    await click(q(div, 'home-run-first-next'))
-    const guide = q(div, 'home-access-guide')
-    expect(guide?.textContent).toContain(translateMobile('ko', 'homeAccessCameraAndroid'))
-    expect(guide?.textContent).toContain(translateMobile('ko', 'homeAccessInternetAndroid'))
-    await click(q(div, 'home-run-first-pick'))
-    expect(calls.filter((call) => call.command === 'mobile_home_link_folder')).toHaveLength(1)
-    expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('access')
-    expect((q(div, 'home-run-first-pick') as HTMLButtonElement).disabled).toBe(false)
-    expect(prefWrites(calls, 'firstRunDone')).toEqual([])
-    expect(div.textContent).not.toContain(translateMobile('ko', 'homeSetFailed'))
-    await click(q(div, 'home-run-first-start'))
-    expect(q(div, 'home-run-first')).toBeNull()
-  })
+  it.each(['success', 'cancelled'] as const)(
+    'keeps the access step after folder selection is %s',
+    async (result) => {
+      const { div, calls } = await renderApp({
+        prefs: { firstRunDone: false },
+        appInfo: { version: '0.1.0', platform: 'android' },
+        linkFolder: result === 'success' ? () => ({ id: 'folder-1', name: 'Class' }) : undefined,
+      })
+      await click(q(div, 'home-run-first-next'))
+      const guide = q(div, 'home-access-guide')
+      expect(guide?.textContent).toContain(translateMobile('ko', 'homeAccessCameraAndroid'))
+      expect(guide?.textContent).toContain(translateMobile('ko', 'homeAccessInternetAndroid'))
+      await click(q(div, 'home-run-first-pick'))
+      expect(calls.filter((call) => call.command === 'mobile_home_link_folder')).toHaveLength(1)
+      expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('access')
+      expect((q(div, 'home-run-first-pick') as HTMLButtonElement).disabled).toBe(false)
+      expect(prefWrites(calls, 'firstRunDone')).toEqual([])
+      expect(div.textContent).not.toContain(translateMobile('ko', 'homeSetFailed'))
+      await click(q(div, 'home-run-first-start'))
+      expect(q(div, 'home-run-first')).toBeNull()
+    },
+  )
 
   it('skips the guide and saves completion from the welcome step', async () => {
     const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })

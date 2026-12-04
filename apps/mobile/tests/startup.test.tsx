@@ -1,20 +1,35 @@
 import { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMobileClient, type MobileAppPrefs, type RecentDocEntry } from '@genoffice/mobile-bridge/transport'
+import {
+  createMobileClient,
+  type MobileAppPrefs,
+  type RecentDocEntry,
+} from '@genoffice/mobile-bridge/transport'
 import { MobileApp } from '../src/renderer/App'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { DEFAULT_PREFS } from '../src/renderer/settings/defaultPrefs'
 import { STARTUP_LANG_KEY, STARTUP_THEME_KEY, STARTUP_TIMEOUT_MS } from '../src/renderer/startup'
 
-const storedPrefs: MobileAppPrefs = { ...DEFAULT_PREFS, lang: 'en', theme: 'dark', firstRunDone: true }
+const storedPrefs: MobileAppPrefs = {
+  ...DEFAULT_PREFS,
+  lang: 'en',
+  theme: 'dark',
+  firstRunDone: true,
+}
 const recent: RecentDocEntry = {
-  id: 'recent-1', docKey: 'doc-1', name: 'Startup notes.md', format: 'md', openedAt: Date.now(),
+  id: 'recent-1',
+  docKey: 'doc-1',
+  name: 'Startup notes.md',
+  format: 'md',
+  openedAt: Date.now(),
 }
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => { resolve = done })
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
   return { promise, resolve }
 }
 
@@ -56,12 +71,18 @@ describe('mobile startup', () => {
     const client = createMobileClient({
       async invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
         switch (command) {
-          case 'mobile_get_app_prefs': return await prefs as T
-          case 'mobile_set_app_prefs': return { ...(await prefs), ...args } as T
-          case 'mobile_list_recent_docs': return await recents as T
-          case 'mobile_recovery_list': return await new Promise<T>(() => {})
-          case 'mobile_hwp_backup_list': return [] as T
-          case 'mobile_chatgpt_status': return { state: 'hidden' } as T
+          case 'mobile_get_app_prefs':
+            return (await prefs) as T
+          case 'mobile_set_app_prefs':
+            return { ...(await prefs), ...args } as T
+          case 'mobile_list_recent_docs':
+            return (await recents) as T
+          case 'mobile_recovery_list':
+            return await new Promise<T>(() => {})
+          case 'mobile_hwp_backup_list':
+            return [] as T
+          case 'mobile_chatgpt_status':
+            return { state: 'hidden' } as T
           case 'mobile_get_ai_settings':
             return {
               selectedProvider: 'auto',
@@ -70,56 +91,75 @@ describe('mobile startup', () => {
               chatgptVisible: false,
               subscriptionNoticeVersion: 0,
             } as T
-          case 'mobile_consume_pending_open_intent': return null as T
-          default: return {} as T
+          case 'mobile_consume_pending_open_intent':
+            return null as T
+          default:
+            return {} as T
         }
       },
-      async listen() { return () => {} },
+      async listen() {
+        return () => {}
+      },
     })
     await act(async () => {
-      root.render(<StrictMode><MobileApp client={client} /></StrictMode>)
+      root.render(
+        <StrictMode>
+          <MobileApp client={client} />
+        </StrictMode>,
+      )
     })
   }
 
-  it.each(['settings', 'recent documents'] as const)('keeps the splash up until %s arrive', async (last) => {
-    const prefs = deferred<MobileAppPrefs>()
-    const recents = deferred<RecentDocEntry[]>()
-    await mount(prefs.promise, recents.promise)
-    await act(async () => {
-      if (last === 'settings') recents.resolve([recent])
-      else prefs.resolve(storedPrefs)
-    })
-    expect(container.childElementCount).toBe(0)
-    expect(splash.classList.contains('is-leaving')).toBe(false)
+  it.each(['settings', 'recent documents'] as const)(
+    'keeps the splash up until %s arrive',
+    async (last) => {
+      const prefs = deferred<MobileAppPrefs>()
+      const recents = deferred<RecentDocEntry[]>()
+      await mount(prefs.promise, recents.promise)
+      await act(async () => {
+        if (last === 'settings') recents.resolve([recent])
+        else prefs.resolve(storedPrefs)
+      })
+      expect(container.childElementCount).toBe(0)
+      expect(splash.classList.contains('is-leaving')).toBe(false)
 
-    await act(async () => {
-      prefs.resolve(storedPrefs)
-      recents.resolve([recent])
-    })
-    expect(container.textContent).toContain(recent.name)
-    expect(document.documentElement.dataset.theme).toBe('dark')
-    expect(localStorage.getItem(STARTUP_THEME_KEY)).toBe('dark')
-    expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('en')
-    expect(splash.classList.contains('is-leaving')).toBe(true)
-    splash.dispatchEvent(new Event('transitionend'))
-    expect(document.getElementById('launch-splash')).toBeNull()
-    expect(document.documentElement.hasAttribute('data-launching')).toBe(false)
-  })
+      await act(async () => {
+        prefs.resolve(storedPrefs)
+        recents.resolve([recent])
+      })
+      expect(container.textContent).toContain(recent.name)
+      expect(document.documentElement.dataset.theme).toBe('dark')
+      expect(localStorage.getItem(STARTUP_THEME_KEY)).toBe('dark')
+      expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('en')
+      expect(splash.classList.contains('is-leaving')).toBe(true)
+      splash.dispatchEvent(new Event('transitionend'))
+      expect(document.getElementById('launch-splash')).toBeNull()
+      expect(document.documentElement.hasAttribute('data-launching')).toBe(false)
+    },
+  )
 
   it('opens with defaults at the deadline and removes the splash even without a transition event', async () => {
     const prefs = deferred<MobileAppPrefs>()
     const recents = deferred<RecentDocEntry[]>()
     await mount(prefs.promise, recents.promise)
-    await act(async () => { await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS - 1) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTUP_TIMEOUT_MS - 1)
+    })
     expect(container.childElementCount).toBe(0)
-    await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
     expect(container.childElementCount).toBeGreaterThan(0)
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
     expect(localStorage.getItem(STARTUP_THEME_KEY)).toBe('light')
     expect(localStorage.getItem(STARTUP_LANG_KEY)).toBe('ko')
-    await act(async () => { await vi.advanceTimersByTimeAsync(250) })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250)
+    })
     expect(document.getElementById('launch-splash')).toBeNull()
-    await act(async () => { recents.resolve([recent]) })
+    await act(async () => {
+      recents.resolve([recent])
+    })
     expect(container.textContent).not.toContain(recent.name)
   })
 
@@ -129,7 +169,9 @@ describe('mobile startup', () => {
     const settings = container.querySelector<HTMLButtonElement>('[data-testid="home-tab-settings"]')
     expect(settings).not.toBeNull()
     await act(async () => settings!.click())
-    const select = container.querySelector<HTMLSelectElement>('[data-testid="settings-lang-select"]')
+    const select = container.querySelector<HTMLSelectElement>(
+      '[data-testid="settings-lang-select"]',
+    )
     expect(select).not.toBeNull()
     await act(async () => {
       select!.value = 'tr'

@@ -8,7 +8,10 @@ import { inlineStartupSplash } from '../config/startupSplash'
 import { STARTUP_LANG_KEY } from '../src/renderer/startup'
 
 const html = inlineStartupSplash(
-  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../src/renderer/index.html'), 'utf8'),
+  readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), '../src/renderer/index.html'),
+    'utf8',
+  ),
 )
 
 function bootBrand(language: string, cachedLanguage: string | null, storageBlocked = false) {
@@ -36,12 +39,15 @@ describe('startup product name before the app bundle loads', () => {
     })
   })
 
-  it.each(['ko-KR', 'en-US', 'fr-FR', 'zz-ZZ'])('uses the browser locale %s without a cache', (lang) => {
-    expect(bootBrand(lang, null)).toEqual({
-      name: productName(lang),
-      lang: lang === 'ko-KR' ? 'ko' : 'en',
-    })
-  })
+  it.each(['ko-KR', 'en-US', 'fr-FR', 'zz-ZZ'])(
+    'uses the browser locale %s without a cache',
+    (lang) => {
+      expect(bootBrand(lang, null)).toEqual({
+        name: productName(lang),
+        lang: lang === 'ko-KR' ? 'ko' : 'en',
+      })
+    },
+  )
 
   it('uses the browser language even when storage is blocked', () => {
     expect(bootBrand('ko-KR', 'en', true)).toEqual({ name: productName('ko'), lang: 'ko' })

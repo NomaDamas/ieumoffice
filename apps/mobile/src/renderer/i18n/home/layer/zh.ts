@@ -19,11 +19,15 @@ export const zh = {
   homeAccessFolders: '文件夹',
   homeAccessFoldersBody: '“文件夹”标签页只显示你连接的文件夹。',
   homeAccessCamera: '相机',
-  homeAccessCameraAndroid: '在 Android 上，Google 文档扫描器在自己的界面中使用相机。GenOffice 不会请求相机权限。',
-  homeAccessCameraIos: '在 iOS 上，Apple 文档扫描器会使用相机。首次扫描时，iOS 可能会请求相机权限。',
+  homeAccessCameraAndroid:
+    '在 Android 上，Google 文档扫描器在自己的界面中使用相机。GenOffice 不会请求相机权限。',
+  homeAccessCameraIos:
+    '在 iOS 上，Apple 文档扫描器会使用相机。首次扫描时，iOS 可能会请求相机权限。',
   homeAccessCameraBody: '扫描文档时会使用相机。',
-  homeAccessInternetBody: '使用 AI 或打开含有在线内容的 HTML 文件时，应用会联网。可在应用商店查看更新。',
-  homeAccessInternetAndroid: '在 Android 上，Google 可能下载扫描和文字识别组件，并会接收使用情况及诊断数据。扫描内容留在设备上。',
+  homeAccessInternetBody:
+    '使用 AI 或打开含有在线内容的 HTML 文件时，应用会联网。可在应用商店查看更新。',
+  homeAccessInternetAndroid:
+    '在 Android 上，Google 可能下载扫描和文字识别组件，并会接收使用情况及诊断数据。扫描内容留在设备上。',
   homeAccessInternet: '互联网',
   homeRunGuideLabel: '入门引导',
   homeRunWelcomeTitle: '欢迎',
