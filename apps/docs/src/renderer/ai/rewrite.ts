@@ -27,6 +27,7 @@ import {
   blockReplacementTr,
   inheritBlockFormatting,
   inlineReplacementTr,
+  isProtectedRewriteBlock,
   modelViewOfRange,
   parseHtmlFragment,
   parseInlineFragment,
@@ -178,6 +179,14 @@ export function rewriteBlocks(
   env: RewriteEnv & { numIds: NumIds; format?: 'literal-html' },
 ): RewriteOutcome {
   const label = `blocks ${range.start}-${range.end}`
+  const doc = editor.state.doc
+  const protectedIndexes: number[] = []
+  for (let i = range.start; i <= range.end; i++) {
+    if (isProtectedRewriteBlock(doc.child(i))) protectedIndexes.push(i)
+  }
+  if (protectedIndexes.length > 0) {
+    return fail(`Not applied: protected block(s) ${protectedIndexes.join(', ')} in ${label}. Split the rewrite into separate replace_blocks calls that exclude those blocks.`)
+  }
   if (env.format === 'literal-html') {
     let nodes: PmNode[]
     try {
@@ -193,7 +202,6 @@ export function rewriteBlocks(
     }
   }
   const view = modelViewOfRange(editor, range.start, range.end)
-  const doc = editor.state.doc
   const unread = view.formatted.filter((i) => !wasShown(editor, doc.child(i)))
   if (unread.length > 0) {
     const read = readBlocks(editor, range, 0)
