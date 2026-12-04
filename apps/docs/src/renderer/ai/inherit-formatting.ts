@@ -476,7 +476,7 @@ export function guardTableRewrite(
       const expected = entry.vMerge === 'continue' ? '' : cellText(owner.json)
       if (tracked || !sameGrid || !replacement || cellText(replacement) !== expected) {
         const location = `table block ${block}, row ${r + 1}, cell ${c + 1}`
-        throw new Error(`Cannot rewrite ${location}: it contains protected objects or anchors. Keep the cell text and table grid unchanged, or split the rewrite around this table. With Track Changes on, rewrite only ranges outside this table.`)
+        throw new Error(`Cannot rewrite ${location}: it is a protected table cell with objects or anchors. Keep the cell text and table grid unchanged, or split the rewrite around this table. With Track Changes on, rewrite only ranges outside this table.`)
       }
     })
   })

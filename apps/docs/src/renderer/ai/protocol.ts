@@ -132,6 +132,7 @@ export const HTML_RULES = [
 export const KEEP_RULES = [
   'read_blocks and the selection HTML mark, inside the text, what the tags above cannot write. replace_blocks and replace_selection must carry these tokens:',
   '- [Protected content: …] and [Protected formula: …] are notices. Leave those blocks in place and call replace_blocks separately on either side; never write the notices into the document.',
+  '- A table cell or code paragraph with protected objects must keep its original text. If a rewrite is refused, keep the table grid or code paragraph in place, or split the rewrite around it.',
   '- <keep id="k…" what="footnote 1"/> is an object you cannot edit: a footnote or endnote mark, a picture, a field or cross-reference result, a symbol, a checkbox, an index entry, ruby text or an imported formula. Copy it unchanged and move it with the words it belongs to.',
   '- <span id="k…">…</span> carries formatting or a comment range the tags cannot express (color, highlight, font, a comment). Reword the text inside freely; keep the span around the words that carry it.',
   '- <a href="…" id="k…"> keeps a link (you may change the href); an <a> without an id is a new link.',
