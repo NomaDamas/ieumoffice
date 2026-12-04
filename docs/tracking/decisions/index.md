@@ -197,4 +197,5 @@
 | [0199](0199-design-diversity-original-slides.md)              | Design Diversity 스타일 견본을 원본 팩 슬라이드로 바꾸고 50종으로 줄인다(0178을 고침)                             | 2026-12-04 |
 | [0200](0200-middle-button-autoscroll.md)                      | 가운데 버튼 자동 스크롤을 문서 편집기 모두에 같게 둔다(PDF는 누른 채 끌기를 지킨다)                               | 2026-12-04 |
 | [0211](0211-mobile-first-run-access-guide.md) | 모바일 첫 실행과 도움말에서 접근 범위를 안내하고 첫 실행에서 폴더를 연결할 수 있게 한다 | 2026-12-04 |
+| [0212](0212-mobile-startup-splash.md)                          | 모바일 시작 화면을 띄우고 설정과 최근 문서를 읽은 뒤 첫 홈을 그린다                                               | 2026-12-04 |
 | [0213](0213-mobile-markdown-document-mode.md)               | 모바일 마크다운 보기는 문서 모드를 켜서 인용·할 일·링크·취소선·가로줄을 그린다                                  | 2026-12-04 |

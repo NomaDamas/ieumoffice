@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { normalizeLang, type Lang } from '@genoffice/i18n'
 import {
   createMobileSessionController,
@@ -40,6 +40,7 @@ import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
 import { receiveIncomingDocument } from './home/incoming'
+import { ensureLoaded } from './home/prefsStore'
 import { MobileLocaleProvider, translateMobile, type MobileStringKey } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
 import { SettingsContent, SettingsScreen } from './settings/SettingsScreen'
@@ -50,6 +51,7 @@ import { EditorLayer } from './shell/EditorLayer'
 import type { EditorSaveState } from './shell/EditorShell'
 import { useViewportLayout } from './shell/useViewportLayout'
 import { documentOpenErrorKey } from './editors/docx/read/errors'
+import { dismissStartupSplash, readStartupValue, rememberStartupPrefs } from './startup'
 import { applyDocumentTheme, useNativeSystemDark } from './theme'
 
 function editorSaveState(saving: boolean, dirty: boolean): EditorSaveState {
@@ -141,6 +143,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   const [settingsTabOpen, setSettingsTabOpen] = useState(false)
   // The open document was restored in the settings tab: closing it goes back there, once.
   const returnToSettingsTabRef = useRef(false)
+  const [startupReady, setStartupReady] = useState(false)
   const [prefs, setPrefs] = useState<MobileAppPrefs>(() => ({
     ...DEFAULT_PREFS,
     lang: detectSystemLang(),
@@ -227,24 +230,30 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
 
   const nativeSystemDark = useNativeSystemDark()
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return
+  useLayoutEffect(() => {
+    if (!startupReady) return
     applyDocumentTheme(document, prefs.theme, nativeSystemDark)
-  }, [prefs.theme, nativeSystemDark])
+    dismissStartupSplash(document)
+  }, [startupReady, prefs.theme, nativeSystemDark])
 
   const homeDataSeqRef = useRef(0)
-  const refreshHomeData = useCallback(async () => {
+  const refreshHomeData = useCallback(async (initial = false) => {
     const seq = ++homeDataSeqRef.current
-    const [recent, recovery, bk] = await Promise.all([
-      client.listRecentDocs().catch(() => []),
+    const recentRead = client.listRecentDocs()
+    const recentReady = (initial ? readStartupValue(recentRead) : recentRead.catch(() => null))
+      .then((recent) => {
+        if (seq === homeDataSeqRef.current) setRecentDocs(recent ?? [])
+      })
+    const otherLists = Promise.all([
       client.recoveryList().catch(() => []),
       client.hwpBackupList().catch(() => []),
-    ])
-    // a later refresh (e.g. after opening a document) already read newer lists
-    if (seq !== homeDataSeqRef.current) return
-    setRecentDocs(recent)
-    setRecoveryEntries(recovery)
-    setBackups(bk)
+    ]).then(([recovery, bk]) => {
+      if (seq !== homeDataSeqRef.current) return
+      setRecoveryEntries(recovery)
+      setBackups(bk)
+    })
+    if (initial) await recentReady
+    else await Promise.all([recentReady, otherLists])
   }, [client])
 
   const requestUnsavedChoice = useCallback(
@@ -570,19 +579,27 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   // Initial load + external Share-In / Open-With intent check.
   useEffect(() => {
     let mounted = true
+    const initialPrefs = readStartupValue(client.getAppPrefs())
+    const prefsReady = Promise.all([initialPrefs, ensureLoaded(client, initialPrefs)]).then(
+      ([loadedPrefs]) => {
+        if (!mounted || !loadedPrefs) return
+        const resolvedLang = resolveInitialLang(loadedPrefs.lang)
+        langRef.current = resolvedLang
+        setPrefs({ ...loadedPrefs, lang: resolvedLang })
+        rememberStartupPrefs(loadedPrefs.theme, resolvedLang)
+      },
+    )
+    void Promise.all([prefsReady, refreshHomeData(true)]).then(() => {
+      if (mounted) setStartupReady(true)
+    })
     void (async () => {
-      // The home's lists and the AI state load beside: a received document does not wait for them.
-      void refreshHomeData()
       void refreshAiState()
-      const [loadedPrefs] = await Promise.all([
-        client.getAppPrefs().catch(() => DEFAULT_PREFS),
+      await Promise.all([
+        prefsReady,
         // the open gate: only the registered editors' formats open
         client.setOpenableExtensions(openableExtensions()).catch(() => {}),
       ])
       if (!mounted) return
-      const resolvedLang = resolveInitialLang(loadedPrefs.lang)
-      langRef.current = resolvedLang
-      setPrefs({ ...loadedPrefs, lang: resolvedLang })
 
       await receiveIncomingDocument(
         client,
@@ -1038,6 +1055,7 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
       const resolvedLang = resolveInitialLang(updated.lang)
       langRef.current = resolvedLang
       setPrefs({ ...updated, lang: resolvedLang })
+      rememberStartupPrefs(updated.theme, resolvedLang)
     },
     [client],
   )
@@ -1084,6 +1102,8 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   // only over the document it was made of
   const shownPdfFlow =
     pdfFlow && openedDoc && pdfFlow.seq === openedDoc.seq && screen !== 'home' ? pdfFlow : null
+
+  if (!startupReady) return null
 
   return (
     <MobileLocaleProvider lang={lang}>

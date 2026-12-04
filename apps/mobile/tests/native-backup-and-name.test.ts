@@ -153,6 +153,31 @@ describe('Android backup exclusion', () => {
       )
     })
 
+    it('attaches the launch theme to MainActivity and copies its day, night, and Android 12 resources', () => {
+      applyAndroidConfig(tmp)
+      const result = manifest()
+      expect(applicationTag(result)).toContain('android:theme="@style/Theme.ieumoffice_mobile"')
+      expect(result).toContain(
+        '<activity android:name=".MainActivity" android:label="@string/main_activity_title" android:theme="@style/IeumMobileLaunchTheme">',
+      )
+      const resource = (qualifier: string, file: string) => {
+        const installed = readFileSync(join(main(), 'res', qualifier, file), 'utf8')
+        expect(installed).toBe(readNative('android', 'res', qualifier, file))
+        return installed
+      }
+      expect(resource('values', 'ieum_launch_colors.xml')).toContain('#FFFFFF')
+      expect(resource('values-night', 'ieum_launch_colors.xml')).toContain('#1E1E1E')
+      expect(resource('values', 'ieum_launch_theme.xml')).toContain('parent="Theme.ieumoffice_mobile"')
+      const android12 = resource('values-v31', 'ieum_launch_theme.xml')
+      expect(android12).toContain('name="android:windowSplashScreenBackground">@color/ieum_launch_surface')
+      expect(android12).toContain('name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher')
+      expect(resource('values-v33', 'ieum_launch_theme.xml')).toContain(
+        'name="android:windowSplashScreenBehavior">icon_preferred',
+      )
+      applyAndroidConfig(tmp)
+      expect(manifest()).toBe(result)
+    })
+
     it('the v2 test app keeps the backup attributes and shows its own name in Korean', () => {
       process.env.IEUM_ANDROID_V2_TEST = '1'
       writeFileSync(join(tmp, 'android', 'app', 'build.gradle.kts'), 'android {\n}\n', 'utf8')
