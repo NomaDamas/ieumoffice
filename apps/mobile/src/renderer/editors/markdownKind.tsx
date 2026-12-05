@@ -25,6 +25,14 @@ import {
   type MobileMarkdownOpenedText,
 } from '@genoffice/mobile-bridge/markdown'
 import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import {
+  BUNDLED_DOCUMENT_FONT_NAMES,
+  documentFontChoices,
+  fontChoiceStrings,
+} from '../assets/fonts/fontChoices'
+import { Sheet } from '../components/Sheet'
+import { IconReaderSettings } from '../components/icons/readers'
+import { FontChoices } from '../ds/FontChoices'
 import { translateMobile } from '../i18n'
 import type { MobileStringKey } from '../i18n/strings'
 import {
@@ -42,6 +50,17 @@ import { MarkdownFindSheet } from './markdownFindSheet'
 import { MarkdownHideSheet } from './markdownHideSheet'
 import { OdtConfirmSheet } from './markdownOdtConfirmSheet'
 import { IconWebFind, IconWebHide, IconWebUnhide } from '../components/icons/web'
+
+const DISPLAY_FONT_KEY = 'ieum.mobile.markdownTextDisplayFont'
+
+function readDisplayFont(): string {
+  try {
+    const stored = window.localStorage.getItem(DISPLAY_FONT_KEY)
+    return BUNDLED_DOCUMENT_FONT_NAMES.find((name) => name === stored) ?? ''
+  } catch {
+    return ''
+  }
+}
 
 /** Values of one open document that outlive its Workspace (unmounted on the settings screen). */
 interface MarkdownKeptState {
@@ -394,6 +413,22 @@ function startMarkdownDocument(
   function MarkdownWorkspaceContent({ frame, mode, canEdit, lang }: EditorWorkspaceProps) {
     const { markdownText, zoomScale, odtReport } = useSyncExternalStore(kept.subscribe, kept.get)
     const [findOpen, setFindOpen] = useState(false)
+    const [fontOpen, setFontOpen] = useState(false)
+    const [displayFont, setDisplayFont] = useState(readDisplayFont)
+    const font = fontChoiceStrings(lang)
+    const displayChoices = documentFontChoices(null)
+    const displayFamily = displayChoices.find(
+      (option) => option.value === displayFont,
+    )?.previewFamily
+    const pickDisplayFont = (value: string) => {
+      setDisplayFont(value)
+      setFontOpen(false)
+      try {
+        window.localStorage.setItem(DISPLAY_FONT_KEY, value)
+      } catch {
+        // The choice still applies on this screen when device storage is unavailable.
+      }
+    }
     const closeFind = useCallback(() => setFindOpen(false), [])
     const getEditor = useCallback(() => markdownEditorRef.current, [])
     const activeFormat = frame.docFormat
@@ -559,6 +594,16 @@ function startMarkdownDocument(
           quickActions={quickActions}
           formatGroups={formatGroups}
           moreItems={[
+            ...(mode === 'view'
+              ? [
+                  {
+                    id: 'markdown-display-font',
+                    label: font.displayFont,
+                    icon: <IconReaderSettings size={iconPx('m')} />,
+                    onPress: () => setFontOpen(true),
+                  },
+                ]
+              : []),
             {
               id: 'webFindReplace',
               label: tNow('webFindReplace'),
@@ -603,6 +648,7 @@ function startMarkdownDocument(
             mode={mode}
             isPlainText={activeFormat === 'txt'}
             zoomScale={zoomScale}
+            displayFontFamily={displayFamily}
             onZoomChange={(next) => kept.set({ zoomScale: next })}
             onChange={(next) => {
               setMarkdownText(next)
@@ -615,6 +661,21 @@ function startMarkdownDocument(
             emptyText={tNow('markdownEmptyDocument')}
           />
         </EditorShell>
+        <Sheet
+          open={mode === 'view' && fontOpen}
+          title={font.displayFont}
+          closeLabel={tNow('webFindClose')}
+          onClose={() => setFontOpen(false)}
+          testId="markdown-display-font-sheet"
+        >
+          <FontChoices
+            label={font.displayFont}
+            options={[{ value: '', label: font.defaultFont }, ...displayChoices]}
+            value={displayFont}
+            onChange={pickDisplayFont}
+            testId="markdown-display-font-choices"
+          />
+        </Sheet>
         <MarkdownFindSheet
           open={findOpen}
           onClose={closeFind}

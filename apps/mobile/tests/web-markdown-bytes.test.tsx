@@ -168,6 +168,62 @@ const COMBOS = [false, true].flatMap((bom) =>
 )
 
 describe('Markdown kind keeps the bytes of the file it opened', () => {
+  it('remembers the display font between Markdown and TXT without writing either document', async () => {
+    const { MobileApp } = await import('../src/renderer/App')
+    const mdBytes = utf8('# 읽기\r\n\r\n```\r\n코드\r\n```\r\n', true)
+    const txtBytes = utf8('텍스트\r\n', true)
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    const q = (id: string) => container.querySelector<HTMLElement>('[data-testid="' + id + '"]')
+    const click = (element: HTMLElement) => act(() => element.click())
+    const render = async (client: ReturnType<typeof fakeTransport>['client'], key: string) => {
+      await act(async () => {
+        root.render(<MobileApp client={client} key={key} />)
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      })
+    }
+    try {
+      const md = fakeTransport(mdBytes, fileSession())
+      await render(md.client, 'md')
+      click(q('editor-more-btn')!)
+      click(q('editor-more-markdown-display-font')!)
+      const choices = q('markdown-display-font-choices')!
+      click(choices.querySelector<HTMLElement>('button[aria-label="바탕"]')!)
+      const preview = container.querySelector<HTMLElement>('.mobile-markdown-preview')!
+      expect(preview.style.fontFamily).toContain('바탕')
+      expect(preview.querySelector('pre')?.style.fontFamily).toBe('')
+      expect(preview.querySelector('code')?.textContent).toContain('코드')
+      expect(md.calls.some(({ command }) => /mobile_(save|recovery_write)/.test(command))).toBe(
+        false,
+      )
+
+      await act(async () => q('editor-share-btn')!.click())
+      expect(bytesOf(last(md.calls, 'mobile_share_file').args?.bytesBase64)).toEqual(
+        Array.from(mdBytes),
+      )
+      const txt = fakeTransport(
+        txtBytes,
+        fileSession({ ext: 'txt', format: 'txt', name: 'note.txt' }),
+      )
+      await render(txt.client, 'txt')
+      expect(
+        container.querySelector<HTMLElement>('.mobile-plain-text-view')?.style.fontFamily,
+      ).toContain('바탕')
+      expect(txt.calls.some(({ command }) => /mobile_(save|recovery_write)/.test(command))).toBe(
+        false,
+      )
+      await act(async () => q('editor-share-btn')!.click())
+      expect(bytesOf(last(txt.calls, 'mobile_share_file').args?.bytesBase64)).toEqual(
+        Array.from(txtBytes),
+      )
+    } finally {
+      act(() => root.unmount())
+      container.remove()
+      window.localStorage.removeItem('ieum.mobile.markdownTextDisplayFont')
+    }
+  })
+
   for (const { bom, eol, trailing } of COMBOS) {
     const label = `${bom ? 'BOM' : 'no BOM'}, ${eol === '\n' ? 'LF' : 'CRLF'}, ${
       trailing ? 'trailing newline' : 'none'
