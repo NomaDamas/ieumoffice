@@ -1597,4 +1597,11 @@ export const ko = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS를 xlsx 사본으로 열었습니다. 저장하면 xlsx로 저장됩니다.',
   appOdsFormulasDropped: '수식 {count}개는 값만 남겼습니다.',
+  appWorkbookLoadFailedTitle: '새 통합 문서를 열지 못했습니다',
+  appWorkbookLoadFailedBody:
+    '임시 파일 생성이나 불러오기에 실패했습니다. 데이터 유실을 막기 위해 임시 편집으로 전환하지 않았습니다.',
+  appWorkbookLoadRetry: '다시 시도',
+  appChartFilterApplied: '필터 적용: {value}',
+  appChartFilterCleared: '필터 해제: {value}',
+  appChartFilterBroken: '연결된 필터 셀을 찾을 수 없어 클릭 필터를 해제했습니다.',
 } satisfies Record<keyof typeof zh, string>

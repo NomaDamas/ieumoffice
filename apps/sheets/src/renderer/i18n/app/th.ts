@@ -1541,4 +1541,11 @@ export const th = {
   // ── ODS import ──
   appOdsImportNotice: 'เปิด ODS เป็นสำเนา xlsx การบันทึกจะเขียนไฟล์ xlsx',
   appOdsFormulasDropped: 'เก็บไว้เฉพาะค่าใน {count} สูตร',
+  appWorkbookLoadFailedTitle: 'ไม่สามารถเปิดเวิร์กบุ๊กใหม่ได้',
+  appWorkbookLoadFailedBody:
+    'การสร้างหรือโหลดไฟล์เวิร์กบุ๊กล้มเหลว หยุดการแก้ไขชั่วคราวเพื่อป้องกันข้อมูลสูญหาย',
+  appWorkbookLoadRetry: 'ลองอีกครั้ง',
+  appChartFilterApplied: 'ใช้ตัวกรองแล้ว: {value}',
+  appChartFilterCleared: 'ล้างตัวกรองแล้ว: {value}',
+  appChartFilterBroken: 'ไม่พบเซลล์ตัวกรองที่เชื่อมโยง จึงล้างตัวกรองเมื่อคลิกแล้ว',
 } satisfies Record<keyof typeof zh, string>

@@ -1485,4 +1485,10 @@ export const zhTW = {
   // ── ODS import ──
   appOdsImportNotice: '已將 ODS 作為 xlsx 副本開啟。儲存時將儲存為 xlsx 檔案。',
   appOdsFormulasDropped: '有 {count} 個公式僅保留了值。',
+  appWorkbookLoadFailedTitle: '無法開啟新活頁簿',
+  appWorkbookLoadFailedBody: '建立或載入活頁簿檔案失敗。為防止資料遺失，已暫停編輯。',
+  appWorkbookLoadRetry: '重試',
+  appChartFilterApplied: '已套用篩選：{value}',
+  appChartFilterCleared: '已清除篩選：{value}',
+  appChartFilterBroken: '找不到連結的篩選儲存格，已解除點擊篩選。',
 } satisfies Record<keyof typeof zh, string>

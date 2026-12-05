@@ -1611,4 +1611,12 @@ export const pl = {
   // ── ODS import ──
   appOdsImportNotice: 'Plik ODS otwarto jako kopię xlsx. Zapis utworzy plik xlsx.',
   appOdsFormulasDropped: 'W {count} formułach zachowano tylko wartości.',
+  appWorkbookLoadFailedTitle: 'Nie udało się otworzyć nowego skoroszytu',
+  appWorkbookLoadFailedBody:
+    'Nie udało się utworzyć ani wczytać pliku skoroszytu. Edycja została wstrzymana, aby zapobiec utracie danych.',
+  appWorkbookLoadRetry: 'Ponów',
+  appChartFilterApplied: 'Zastosowano filtr: {value}',
+  appChartFilterCleared: 'Wyczyszczono filtr: {value}',
+  appChartFilterBroken:
+    'Nie znaleziono powiązanej komórki filtra; filtr kliknięcia został wyczyszczony.',
 } satisfies Record<keyof typeof zh, string>

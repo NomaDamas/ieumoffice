@@ -1632,4 +1632,12 @@ export const ja = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS を xlsx のコピーとして開きました。保存すると xlsx ファイルになります。',
   appOdsFormulasDropped: '数式 {count} 個は値のみ残しました。',
+  appWorkbookLoadFailedTitle: '新しいブックを開けませんでした',
+  appWorkbookLoadFailedBody:
+    'ブックファイルの作成または読み込みに失敗しました。データ消失を防ぐため編集を一時停止しています。',
+  appWorkbookLoadRetry: '再試行',
+  appChartFilterApplied: 'フィルターを適用: {value}',
+  appChartFilterCleared: 'フィルターを解除: {value}',
+  appChartFilterBroken:
+    'リンク先のフィルターセルが見つからないため、クリックフィルターを解除しました。',
 } satisfies Record<keyof typeof zh, string>

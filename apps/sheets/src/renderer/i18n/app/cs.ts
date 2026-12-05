@@ -1583,4 +1583,11 @@ export const cs = {
   // ── ODS import ──
   appOdsImportNotice: 'Soubor ODS byl otevřen jako kopie xlsx. Uložením se zapíše soubor xlsx.',
   appOdsFormulasDropped: 'U {count} vzorců byly ponechány pouze hodnoty.',
+  appWorkbookLoadFailedTitle: 'Nepodařilo se otevřít nový sešit',
+  appWorkbookLoadFailedBody:
+    'Vytvoření nebo načtení souboru sešitu selhalo. Úpravy jsou pozastaveny, aby nedošlo ke ztrátě dat.',
+  appWorkbookLoadRetry: 'Zkusit znovu',
+  appChartFilterApplied: 'Filtr použit: {value}',
+  appChartFilterCleared: 'Filtr vymazán: {value}',
+  appChartFilterBroken: 'Propojená buňka filtru nebyla nalezena; klikací filtr byl vymazán.',
 } satisfies Record<keyof typeof zh, string>

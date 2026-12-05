@@ -1647,4 +1647,11 @@ export const de = {
   appOdsImportNotice:
     'Die ODS-Datei wurde als xlsx-Kopie geöffnet. Beim Speichern wird eine xlsx-Datei geschrieben.',
   appOdsFormulasDropped: 'Bei {count} Formeln blieben nur die Werte erhalten.',
+  appWorkbookLoadFailedTitle: 'Neue Arbeitsmappe konnte nicht geöffnet werden',
+  appWorkbookLoadFailedBody:
+    'Das Erstellen oder Laden der Arbeitsmappendatei ist fehlgeschlagen. Die Bearbeitung wurde pausiert, um Datenverlust zu verhindern.',
+  appWorkbookLoadRetry: 'Erneut versuchen',
+  appChartFilterApplied: 'Filter angewendet: {value}',
+  appChartFilterCleared: 'Filter aufgehoben: {value}',
+  appChartFilterBroken: 'Verknüpfte Filterzelle nicht gefunden; der Klickfilter wurde entfernt.',
 } satisfies Record<keyof typeof zh, string>

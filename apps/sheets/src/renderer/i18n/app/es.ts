@@ -1632,4 +1632,11 @@ export const es = {
   appOdsImportNotice:
     'El ODS se abrió como una copia xlsx. Al guardar se escribirá un archivo xlsx.',
   appOdsFormulasDropped: 'En {count} fórmulas solo se conservaron los valores.',
+  appWorkbookLoadFailedTitle: 'No se pudo abrir el nuevo libro',
+  appWorkbookLoadFailedBody:
+    'Error al crear o cargar el archivo del libro. La edición está en pausa para evitar la pérdida de datos.',
+  appWorkbookLoadRetry: 'Reintentar',
+  appChartFilterApplied: 'Filtro aplicado: {value}',
+  appChartFilterCleared: 'Filtro borrado: {value}',
+  appChartFilterBroken: 'No se encontró la celda de filtro vinculada; se borró el filtro al clic.',
 } satisfies Record<keyof typeof zh, string>
