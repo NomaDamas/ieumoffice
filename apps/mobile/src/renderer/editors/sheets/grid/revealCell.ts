@@ -30,17 +30,3 @@ export function revealScrollDelta(input: {
   }
   return 0
 }
-
-/**
- * The bottom of the part of the page the person can see while typing: the
- * visual viewport (it shrinks with the keyboard on iOS), less the keyboard
- * inset the shell publishes (`--m-kb`, Android may resize the web view
- * instead) and the keyboard bar.
- */
-export function visibleBottom(input: {
-  readonly visualViewportBottom: number
-  readonly keyboardInset: number
-  readonly keyboardBarHeight: number
-}): number {
-  return input.visualViewportBottom - input.keyboardInset - input.keyboardBarHeight
-}

@@ -146,7 +146,11 @@ describe('the AI button and the sheet tabs', () => {
   )
   const rule = /([^{}/]+)\{\s*--m-floating-bottom:([^;]+);\s*\}/.exec(css)
 
-  function drawTabs(count: number, mode: 'view' | 'edit' = 'view') {
+  function drawTabs(
+    count: number,
+    mode: 'view' | 'edit' = 'view',
+    formula = { open: false, toggle: () => {} },
+  ) {
     const grid = fakeGrid()
     const sheets = Array.from({ length: count }, (_, i) => ({
       isSheetHidden: () => false,
@@ -155,7 +159,17 @@ describe('the AI button and the sheet tabs', () => {
     }))
     const api = grid.runtime.univerAPI as unknown as Record<string, unknown>
     api.getActiveWorkbook = () => ({ getSheets: () => sheets, getActiveSheet: () => sheets[0] })
-    draw(grid, mode, <SheetSwitcher runtime={grid.runtime} mode={mode} lang="en" />)
+    draw(
+      grid,
+      mode,
+      <SheetSwitcher
+        runtime={grid.runtime}
+        mode={mode}
+        lang="en"
+        formulaOpen={formula.open}
+        onToggleFormula={formula.toggle}
+      />,
+    )
     return grid
   }
   const lifted = () => host.querySelector('.ds-floating-row')!.matches(rule![1].trim())
@@ -175,6 +189,16 @@ describe('the AI button and the sheet tabs', () => {
     drawTabs(0)
     expect(host.querySelector('[data-testid="sheets-switcher"]')).toBeNull()
     expect(lifted()).toBe(false)
+  })
+
+  it('offers a labelled formula bar toggle in view mode', () => {
+    const toggle = vi.fn()
+    drawTabs(2, 'view', { open: true, toggle })
+    const button = host.querySelector<HTMLButtonElement>('[data-testid="sheets-formula-toggle"]')!
+    expect(button.title).toBe('Formula Bar')
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    act(() => button.click())
+    expect(toggle).toHaveBeenCalledOnce()
   })
 
   it('comes back to the same place after it was hidden', () => {

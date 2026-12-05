@@ -8,6 +8,11 @@
   flex-direction: column;
 }
 
+.m-sheets-stage[data-cell-editing],
+.m-sheets-stage:has([data-u-comp='formula-bar'] input:focus) {
+  padding-bottom: max(var(--m-kb), var(--m-safe-bottom));
+}
+
 .m-sheets-slot {
   flex: 1;
   min-height: 0;
@@ -22,13 +27,9 @@
 }
 
 .m-sheets-kbbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: var(--m-kb);
-  z-index: var(--m-z-sheet);
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: var(--m-space-2);
   min-height: var(--m-kbbar-h);
   padding: 0 calc(var(--m-space-2) + var(--m-safe-right)) 0

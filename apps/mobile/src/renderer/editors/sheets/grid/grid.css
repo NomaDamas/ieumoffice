@@ -21,7 +21,15 @@
   overflow-x: auto;
   scrollbar-width: none;
   /* keep tabs out of the screen-edge band of the back gesture */
-  padding: 0 var(--m-space-6);
+  padding-inline-end: var(--m-space-6);
+}
+
+.m-sheets-formula-toggle {
+  align-self: center;
+  flex-shrink: 0;
+  margin-inline-start: var(--m-space-3);
+  font-size: var(--m-text-body);
+  font-weight: 600;
 }
 
 .m-sheets-tabs-scroll::-webkit-scrollbar {
@@ -108,14 +116,54 @@
   font-size: var(--m-text-body-s);
 }
 
-/* Univer's formula bar (the desktop part the phone mounts): its ✕ ✓ fx and
-   fold buttons are about 24 px; give each a 48 px press area (spec 2.8-1). */
+/* Keep the mounted Univer editor and move its workbench row below the canvas. */
+.m-sheets-grid-host section:has(> header > [data-u-comp='formula-bar']) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.m-sheets-grid-host header:has(> [data-u-comp='formula-bar']) {
+  grid-row: 2;
+  width: 100%;
+  z-index: var(--m-z-page-1);
+  padding: 0 var(--m-safe-right) 0 var(--m-safe-left);
+  background: var(--chrome-bg);
+}
+
+.m-sheets-stage:not([data-formula-visible])
+  .m-sheets-grid-host
+  header:has(> [data-u-comp='formula-bar']) {
+  /* The editor still measures its canvas while the row is out of view. */
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+/* The keyboard bar owns confirm and cancel. Keep fx and the expansion control. */
+.m-sheets-stage
+  .m-sheets-grid-host
+  [data-u-comp='formula-bar']
+  > div:nth-child(2)
+  > div:first-child
+  > div
+  > span:not(:last-child),
+.m-sheets-stage[data-cell-editing]
+  .m-sheets-grid-host
+  [data-u-comp='formula-bar']
+  > div:first-child,
+.m-sheets-stage[data-cell-editing] .m-sheets-tabs {
+  display: none;
+}
+
 .m-sheets-grid-host [data-u-comp='formula-bar'] {
   --m-formula-bar-height: var(--m-hit);
   /* Center the desktop editor's 28 px first line in the taller touch row. */
   --m-formula-editor-inset: calc((var(--m-formula-bar-height) - 28px) / 2);
   min-height: var(--m-formula-bar-height);
   background: var(--chrome-bg) !important;
+}
+
+.m-sheets-stage .m-sheets-grid-host [data-u-comp='formula-bar'] {
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* While a cell is edited (formulaBarEmphasis.ts marks the host): a taller bar
