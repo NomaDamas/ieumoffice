@@ -72,6 +72,59 @@ describe('flow view block selection and character formats (real rhwp engine)', (
     doc.free()
   })
 
+  it('changes both script fonts of the selected runs and restores their original styles', () => {
+    const before = JSON.parse(doc.getCharPropertiesAt(0, 0, 1))
+    const outside = JSON.parse(doc.getCharPropertiesAt(0, 0, 4))
+    const selection = selectRange(document, pEl(0), 1, pEl(0), 4)
+    const font = editor.fontSelection()
+    expect(font?.apply('나눔고딕')).toBe(true)
+    const chosen = JSON.parse(doc.getCharPropertiesAt(0, 0, 1))
+    expect(chosen.fontFamilies.slice(0, 2)).toEqual(['나눔고딕', '나눔고딕'])
+    expect(chosen.bold).toBe(before.bold)
+    expect(chosen.fontSize).toBe(before.fontSize)
+    expect(JSON.parse(doc.getCharPropertiesAt(0, 0, 4))).toEqual(outside)
+    expect(selection.toString()).toBe(PARA0.slice(1, 4))
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    for (const bytes of [doc.exportHwp(), doc.exportHwpx()]) {
+      const reopened = new HwpDocument(bytes)
+      try {
+        expect(JSON.parse(reopened.getCharPropertiesAt(0, 0, 1)).fontFamilies.slice(0, 2)).toEqual([
+          '나눔고딕',
+          '나눔고딕',
+        ])
+      } finally {
+        reopened.free()
+      }
+    }
+
+    editor.undo()
+    expect(JSON.parse(doc.getCharPropertiesAt(0, 0, 1))).toEqual(before)
+    editor.redo()
+    expect(JSON.parse(doc.getCharPropertiesAt(0, 0, 1)).fontFamilies[0]).toBe('나눔고딕')
+  })
+
+  it('applies a font in a cell only while its original text range remains selected', () => {
+    const [cell] = Array.from(document.querySelectorAll<HTMLElement>('.flow-p[data-path]')).filter(
+      (block) => (block.textContent?.length ?? 0) >= 3,
+    )
+    const sec = Number(cell.dataset.sec)
+    const para = Number(cell.dataset.para)
+    const path = cell.dataset.path!
+    const before = JSON.parse(doc.getCellCharPropertiesAtByPath(sec, para, path, 2))
+    selectRange(document, cell, 0, cell, 2)
+    const stale = editor.fontSelection()
+    const selection = selectRange(document, cell, 1, cell, 2)
+    expect(stale?.apply('나눔고딕')).toBe(false)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(editor.fontSelection()?.apply('나눔고딕')).toBe(true)
+    expect(
+      JSON.parse(doc.getCellCharPropertiesAtByPath(sec, para, path, 1)).fontFamilies.slice(0, 2),
+    ).toEqual(['나눔고딕', '나눔고딕'])
+    expect(JSON.parse(doc.getCellCharPropertiesAtByPath(sec, para, path, 2))).toEqual(before)
+    expect(selection.toString()).toHaveLength(1)
+  })
+
   it.each(['bold', 'italic', 'underline'] as const)(
     'applies %s to exactly the selected characters and keeps the selection',
     (action) => {

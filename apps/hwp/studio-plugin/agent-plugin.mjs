@@ -1645,9 +1645,9 @@ function containerOf(doc, hit) {
           throw fail('HAS_OBJECTS', 'the split would have moved an object of the paragraph')
         }
       },
-      runLooks: (k, length) =>
-        parse(doc.getCharShapeRuns(sec, k, 0, length)).map((run) =>
-          parse(doc.getCharPropertiesAt(sec, k, run.startOffset ?? 0)),
+      runLooks: (k, end, start = 0) =>
+        parse(doc.getCharShapeRuns(sec, k, start, end)).map((run) =>
+          parse(doc.getCharPropertiesAt(sec, k, Math.max(start, run.startOffset ?? 0))),
         ),
       // an empty paragraph after k without splitting k: it takes k's paragraph formatting
       addAfter: (k) => expectOk(doc.insertParagraph(sec, k + 1), 'add a paragraph'),
@@ -1737,9 +1737,16 @@ function containerOf(doc, hit) {
             return inner / 100 - ptOfPx(Number(marginLeft) + Number(marginRight))
           }
         : null,
-    runLooks: (k, length) =>
-      parse(doc.getCharShapeRunsInCellByPath(sec, para, at(k), 0, length)).map((run) =>
-        parse(doc.getCellCharPropertiesAtByPath(sec, para, at(k), run.startOffset ?? 0)),
+    runLooks: (k, end, start = 0) =>
+      parse(doc.getCharShapeRunsInCellByPath(sec, para, at(k), start, end)).map((run) =>
+        parse(
+          doc.getCellCharPropertiesAtByPath(
+            sec,
+            para,
+            at(k),
+            Math.max(start, run.startOffset ?? 0),
+          ),
+        ),
       ),
     // the engine has no caret place to ask for in a cell paragraph
     split: (k, textOffset) =>
@@ -13445,6 +13452,38 @@ export const agentPlugin = {
         mobileTextSelectionResult = null
         host.automation.execute(MOBILE_TEXT_SELECTION_COMMAND, request)
         return mobileTextSelectionResult
+      }),
+
+      readMobileSelectionFonts: guarded(() => {
+        const selection = api.selection()
+        if (!selection.ok || !selection.contiguous) return null
+        const segments = selection.segments.filter(({ length }) => length > 0)
+        if (!segments.length) return null
+        const families = host.read((doc) => {
+          const names = new Set()
+          for (const segment of segments) {
+            const { box, k } = segmentBox(doc, segment)
+            for (const look of box.runLooks(k, segment.offset + segment.length, segment.offset)) {
+              const fonts = Array.isArray(look.fontFamilies) ? look.fontFamilies : [look.fontFamily]
+              for (const name of fonts) {
+                if (typeof name === 'string' && name) names.add(name)
+              }
+            }
+          }
+          return [...names]
+        })
+        return { revision, selected: JSON.stringify(segments), families }
+      }),
+
+      setMobileSelectionFont: guarded((shown, font) => {
+        if (shown?.revision !== revision) return { ok: false, reason: 'changed' }
+        const selection = api.selection()
+        if (!selection.ok || !selection.contiguous) return { ok: false, reason: 'changed' }
+        const segments = selection.segments.filter(({ length }) => length > 0)
+        if (!segments.length || shown.selected !== JSON.stringify(segments)) {
+          return { ok: false, reason: 'changed' }
+        }
+        return api.formatSelection(segments, { font }, { foreign: true })
       }),
 
       readMobileTableState: guarded(() => {

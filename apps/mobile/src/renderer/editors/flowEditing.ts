@@ -156,6 +156,24 @@ export interface FlowEditDocument extends FlowSourceDocument {
   mergeParagraph(sec: number, para: number): string
   getTextRange(sec: number, para: number, offset: number, count: number): string
   applyCharFormat(sec: number, para: number, start: number, end: number, propsJson: string): string
+  findOrCreateFontIdForLang(lang: number, name: string): number
+  getCharShapeRuns(sec: number, para: number, start: number, end: number): string
+  getCharShapeRunsInCellByPath(
+    sec: number,
+    para: number,
+    path: string,
+    start: number,
+    end: number,
+  ): string
+  setCharShapeId(sec: number, para: number, start: number, end: number, id: number): string
+  setCharShapeIdInCellByPath(
+    sec: number,
+    para: number,
+    path: string,
+    start: number,
+    end: number,
+    id: number,
+  ): string
   getCharPropertiesAt(sec: number, para: number, offset: number): string
   insertTextInCellByPath(
     sec: number,
@@ -243,12 +261,27 @@ const MEMO_HIGHLIGHT = 'ieum-memo'
 const FONT_STEP = 100
 const FONT_MIN = 600
 const FONT_MAX = 7200
+const FONT_LANGUAGE_COUNT = 7
+
+interface CharShapeRun {
+  readonly startOffset: number
+  readonly endOffset: number
+  readonly charShapeId: number
+}
 
 type UndoStep =
   | { kind: 'text'; at: BlockAddress; offset: number; removed: string; inserted: string }
   | { kind: 'split'; at: BlockAddress; offset: number }
   | { kind: 'merge'; at: BlockAddress; joinOffset: number }
   | { kind: 'format'; at: BlockAddress; start: number; end: number; before: string; after: string }
+  | {
+      kind: 'font'
+      at: BlockAddress
+      start: number
+      end: number
+      before: CharShapeRun[]
+      after: string
+    }
   | { kind: 'para'; at: BlockAddress; before: string; after: string }
   | { kind: 'picture'; at: FlowPosition; picture: FlowPicture; ctrl: number }
 
@@ -287,6 +320,11 @@ export interface FlowMemo {
   readonly editable: boolean
 }
 
+export interface HwpFontSelection {
+  readonly families: readonly string[]
+  apply(family: string): boolean | Promise<boolean>
+}
+
 export interface FlowEditor {
   /** Memos in document order. */
   memos(): FlowMemo[]
@@ -304,6 +342,7 @@ export interface FlowEditor {
   reveal(at: BlockAddress): void
   setEditable(editable: boolean): void
   runFormat(action: FlowFormatAction): void
+  fontSelection(): HwpFontSelection | null
   /** Puts a picture in line at the end of the caret's paragraph; false without a caret in text. */
   insertPicture(picture: FlowPicture): boolean
   undo(): void
@@ -586,10 +625,46 @@ function blockOps(doc: FlowEditDocument) {
     },
     format(at: BlockAddress, start: number, end: number, json: string) {
       const t = target(at)
-      if (t.kind === 'body') doc.applyCharFormat(at.sec, at.para, start, end, json)
+      if (t.kind === 'body') return doc.applyCharFormat(at.sec, at.para, start, end, json)
       else if (t.kind === 'flat') {
-        doc.applyCharFormatInCell(at.sec, at.para, t.ctrl, t.cell, t.cellPara, start, end, json)
-      } else doc.applyCharFormatInCellByPath(at.sec, at.para, t.json, start, end, json)
+        return doc.applyCharFormatInCell(
+          at.sec,
+          at.para,
+          t.ctrl,
+          t.cell,
+          t.cellPara,
+          start,
+          end,
+          json,
+        )
+      }
+      return doc.applyCharFormatInCellByPath(at.sec, at.para, t.json, start, end, json)
+    },
+    charRuns(at: BlockAddress, start: number, end: number): CharShapeRun[] {
+      const raw = at.path
+        ? doc.getCharShapeRunsInCellByPath(at.sec, at.para, JSON.stringify(at.path), start, end)
+        : doc.getCharShapeRuns(at.sec, at.para, start, end)
+      return (JSON.parse(raw) as CharShapeRun[]).map((run) => ({
+        ...run,
+        startOffset: Math.max(start, run.startOffset),
+        endOffset: Math.min(end, run.endOffset),
+      }))
+    },
+    restoreCharRuns(at: BlockAddress, runs: readonly CharShapeRun[]) {
+      for (const { startOffset, endOffset, charShapeId } of runs) {
+        if (at.path) {
+          doc.setCharShapeIdInCellByPath(
+            at.sec,
+            at.para,
+            JSON.stringify(at.path),
+            startOffset,
+            endOffset,
+            charShapeId,
+          )
+        } else {
+          doc.setCharShapeId(at.sec, at.para, startOffset, endOffset, charShapeId)
+        }
+      }
     },
     props(at: BlockAddress, offset: number): Record<string, unknown> {
       const t = target(at)
@@ -641,6 +716,7 @@ export function createFlowEditor({
   const redoStack: UndoStep[][] = []
   let composing = false
   let editable = false
+  let textEditRevision = 0
 
   const blockEl = (at: BlockAddress): HTMLElement | null => {
     for (const el of body.querySelectorAll<HTMLElement>(
@@ -763,6 +839,7 @@ export function createFlowEditor({
 
   const recordEdit = (steps: UndoStep[]) => {
     if (steps.length === 0) return
+    textEditRevision += 1
     undoStack.push(steps)
     redoStack.length = 0
     refreshMemoHighlights()
@@ -1030,6 +1107,11 @@ export function createFlowEditor({
       }
       case 'format':
         ops.format(entry.at, entry.start, entry.end, reverse ? entry.before : entry.after)
+        redraw(entry.at)
+        break
+      case 'font':
+        if (reverse) ops.restoreCharRuns(entry.at, entry.before)
+        else ops.format(entry.at, entry.start, entry.end, entry.after)
         redraw(entry.at)
         break
       case 'para':
@@ -1403,9 +1485,75 @@ export function createFlowEditor({
       }
       restoreSelection(info)
     },
+    fontSelection() {
+      const selected = selectionInfo()
+      if (!editable || composing || !selected || selected.collapsed) return null
+      const blocks = [...body.querySelectorAll<HTMLElement>('.flow-p')]
+      const from = blocks.indexOf(selected.start.el)
+      const to = blocks.indexOf(selected.end.el)
+      if (from < 0 || to < from) return null
+      const ranges: { at: BlockAddress; start: number; end: number; before: CharShapeRun[] }[] = []
+      const families = new Set<string>()
+      for (let i = from; i <= to; i += 1) {
+        const at = blockAddress(blocks[i])
+        if (!at) return null
+        const start = i === from ? selected.start.offset : 0
+        const end = i === to ? selected.end.offset : ops.length(at)
+        if (start >= end) continue
+        const before = ops.charRuns(at, start, end)
+        if (!before.length) return null
+        for (const run of before) {
+          const props = ops.props(at, run.startOffset)
+          const names = Array.isArray(props.fontFamilies) ? props.fontFamilies : [props.fontFamily]
+          for (const name of names) {
+            if (typeof name === 'string' && name) families.add(name)
+          }
+        }
+        ranges.push({ at, start, end, before })
+      }
+      if (!ranges.length) return null
+      const revision = textEditRevision
+      return {
+        families: [...families],
+        apply(family) {
+          const live = selectionInfo()
+          if (
+            !editable ||
+            composing ||
+            textEditRevision !== revision ||
+            !live ||
+            live.start.el !== selected.start.el ||
+            live.start.offset !== selected.start.offset ||
+            live.end.el !== selected.end.el ||
+            live.end.offset !== selected.end.offset
+          )
+            return false
+          const fontIds = Array.from({ length: FONT_LANGUAGE_COUNT }, (_, lang) =>
+            doc.findOrCreateFontIdForLang(lang, family),
+          )
+          if (fontIds.some((id) => !Number.isSafeInteger(id) || id < 0)) return false
+          const after = JSON.stringify({ fontIds })
+          const steps: UndoStep[] = []
+          for (const { at, start, end, before } of ranges) {
+            const answer = JSON.parse(ops.format(at, start, end, after)) as { ok?: boolean }
+            if (!answer.ok) {
+              for (const step of steps.reverse()) applyUndo(step, true)
+              restoreSelection(selected)
+              return false
+            }
+            steps.push({ kind: 'font', at, start, end, before, after })
+          }
+          for (const { at } of ranges) redraw(at)
+          recordEdit(steps)
+          restoreSelection(selected)
+          return true
+        },
+      }
+    },
     undo() {
       const entry = undoStack.pop()
       if (!entry) return
+      textEditRevision += 1
       for (const step of [...entry].reverse()) applyUndo(step, true)
       redoStack.push(entry)
       refreshMemoHighlights()
@@ -1414,6 +1562,7 @@ export function createFlowEditor({
     redo() {
       const entry = redoStack.pop()
       if (!entry) return
+      textEditRevision += 1
       for (const step of entry) applyUndo(step, false)
       undoStack.push(entry)
       refreshMemoHighlights()
