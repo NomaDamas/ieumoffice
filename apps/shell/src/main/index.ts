@@ -11244,7 +11244,8 @@ app.whenReady().then(async () => {
       ),
     parse: (path) => parseFileToText(path),
     freeAi: () => freeAiInUse(readStoredAiSettings()),
-    documentOf: (id) => tabManager?.describeWebContents(id)?.filePath ?? null,
+    documentOf: (id) =>
+      (tabManager?.describeWebContents(id) ?? detachedDocumentFor(id))?.filePath ?? null,
   })
   // The person's own MCP servers: one connection per server for every window;
   // Settings changes them through a channel only the shell window may use.
@@ -11461,7 +11462,13 @@ app.whenReady().then(async () => {
       revealShellWindow()
       const manager = ensureTabManager()
       const contents = manager.webContentsForTab(manager.openGenerateTargetTab(handoff))
-      if (contents) followOpenerProject(contents, opener)
+      if (contents) {
+        driveService?.trackMaterials(
+          contents,
+          handoff.materials.map((material) => material.path),
+        )
+        followOpenerProject(contents, opener)
+      }
     },
     askEditor: (item, withFileOnly, source) =>
       withFileOnly
@@ -11477,7 +11484,10 @@ app.whenReady().then(async () => {
       revealShellWindow()
       const manager = ensureTabManager()
       const contents = manager.webContentsForTab(manager.openConversionResult(doc))
-      if (contents) followOpenerProject(contents, opener)
+      if (contents) {
+        driveService?.trackMaterials(contents, doc.sources)
+        followOpenerProject(contents, opener)
+      }
     },
     starredGroupPaths: (group) => {
       const groupOf = readStarredGroupMap()
