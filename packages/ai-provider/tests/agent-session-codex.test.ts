@@ -194,7 +194,7 @@ describe('the launch and the thread', () => {
       'web_search="disabled"',
     ])
     // the chat process alone also starts with Codex's image tool off; agent mode does not inherit it
-    expect(codexAppServerLaunchArgs()).toEqual([
+    expect(codexAppServerLaunchArgs('linux')).toEqual([
       'app-server',
       ...CODEX_CONFIG_OVERRIDES.flatMap((override) => ['-c', override]),
       '-c',

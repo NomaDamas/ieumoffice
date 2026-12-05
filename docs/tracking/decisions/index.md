@@ -209,4 +209,5 @@
 | [0213](0213-mobile-markdown-document-mode.md)                 | 모바일 마크다운 보기는 문서 모드를 켜서 인용·할 일·링크·취소선·가로줄을 그린다                                    | 2026-12-04 |
 | [0214](0214-user-mcp-url-secrets-and-plain-http.md)           | 사용자 MCP 주소 쿼리의 열쇠를 봉인하고 평문 연결을 확인한 주소에 묶는다                                           | 2026-12-05 |
 | [0215](0215-agent-protected-project-data.md)                  | 에이전트 세션의 프로젝트 데이터를 보호하고 승인할 때 열린 문서를 확인한다                                         | 2026-12-05 |
+| [0216](0216-codex-chat-requires-permission-profile.md)        | 기본 AI의 Codex는 Windows에서 MXC로 띄워 권한 프로필을 확인한 뒤 입력을 보낸다(MXC 없는 Windows는 예전대로)       | 2026-12-05 |
 | [0217](0217-drive-materials-ai-send-guard.md)                 | 만들기 자료의 드라이브 출처를 새 탭에서 기억하고 무료 AI 전송을 거절한다                                          | 2026-12-05 |
