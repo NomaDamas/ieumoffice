@@ -349,7 +349,7 @@ const copy = <T>(value: T): T => structuredClone(value)
 function prepareServerUrl(server: McpServerConfig): McpServerConfig {
   if (server.kind !== 'remote') return server
   const fields = separateMcpUrlSecrets(server.url, server.urlQuerySecrets ? server : undefined)
-  const { urlQuerySecrets, ...rest } = server
+  const { urlQuerySecrets: _urlQuerySecrets, ...rest } = server
   return {
     ...rest,
     url: fields.url,

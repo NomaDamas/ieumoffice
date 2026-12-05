@@ -284,7 +284,7 @@ describe('Track A performance, memory baseline, and process lifecycle', () => {
       process.stdout.write(String(child.pid) + '\\n');
       for (let i = 0; i < 20; i++) {
         child.stdin.write(JSON.stringify({
-          version: PARSE_SIDECAR_PROTOCOL_VERSION,
+          version: ${PARSE_SIDECAR_PROTOCOL_VERSION},
           requestId: 'heavy-' + i,
           command: 'extract_thumbnail',
           path: process.argv[2],
