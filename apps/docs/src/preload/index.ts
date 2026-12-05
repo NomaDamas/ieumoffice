@@ -292,9 +292,15 @@ const api: DesktopApi = {
   aiStream: (request: AiStreamRequest) => ipcRenderer.invoke('ai:stream', request),
   aiStreamCancel: (requestId: string) => ipcRenderer.invoke('ai:stream-cancel', requestId),
   aiToolCapabilities: () => ipcRenderer.invoke('ai:tool-capabilities'),
-  webSearch: (query: string, maxResults?: number) =>
-    ipcRenderer.invoke('ai:web-search', query, maxResults),
-  readUrl: (url: string, offset?: number) => ipcRenderer.invoke('ai:read-url', url, offset),
+  webSearch: (query: string, maxResults?: number, callId?: string) =>
+    callId !== undefined
+      ? ipcRenderer.invoke('ai:web-search', query, maxResults, callId)
+      : ipcRenderer.invoke('ai:web-search', query, maxResults),
+  readUrl: (url: string, offset?: number, callId?: string) =>
+    callId !== undefined
+      ? ipcRenderer.invoke('ai:read-url', url, offset, callId)
+      : ipcRenderer.invoke('ai:read-url', url, offset),
+  cancelToolCall: (callId: string) => ipcRenderer.invoke('ai:tool-cancel', callId),
   imageSearch: (query: string, maxResults?: number) =>
     ipcRenderer.invoke('ai:image-search', query, maxResults),
   analyzeMedia: (op: { mediaUrls: string[]; requirements: string }) =>

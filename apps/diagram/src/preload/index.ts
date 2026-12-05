@@ -202,8 +202,15 @@ const ai: DiagramAiApi = {
   aiStream: (request) => ipcRenderer.invoke(AI_CHANNELS.stream, request),
   aiStreamCancel: (requestId) => ipcRenderer.invoke(AI_CHANNELS.streamCancel, requestId),
   onAiStream: (handler) => listen<[AiStreamChunk]>(AI_CHANNELS.streamChunk, handler),
-  webSearch: (query, maxResults) => ipcRenderer.invoke(AI_CHANNELS.webSearch, query, maxResults),
-  readUrl: (url, offset) => ipcRenderer.invoke(AI_CHANNELS.readUrl, url, offset),
+  webSearch: (query, maxResults, callId) =>
+    callId !== undefined
+      ? ipcRenderer.invoke(AI_CHANNELS.webSearch, query, maxResults, callId)
+      : ipcRenderer.invoke(AI_CHANNELS.webSearch, query, maxResults),
+  readUrl: (url, offset, callId) =>
+    callId !== undefined
+      ? ipcRenderer.invoke(AI_CHANNELS.readUrl, url, offset, callId)
+      : ipcRenderer.invoke(AI_CHANNELS.readUrl, url, offset),
+  cancelToolCall: (callId) => ipcRenderer.invoke(AI_CHANNELS.toolCancel, callId),
 }
 
 const api: DiagramApi = { ...core, ...exporting, ...recovery, ...queries, ...headless, ...ai }

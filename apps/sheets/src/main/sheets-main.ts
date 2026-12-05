@@ -166,6 +166,7 @@ import {
 } from '@genoffice/xlsx-gateway/gateway/csv-import'
 import {
   abortMediaCalls,
+  abortToolCall,
   aiToolCapabilities,
   readAiSettingsFile,
   webSearchTool,
@@ -174,7 +175,7 @@ import {
   generateImageTool,
   localMediaRoots,
   isLocalMediaPathAllowed,
-  withMediaCallSignal,
+  withToolCallSignal,
   type AiToolCapabilities,
 } from '@genoffice/ai-search'
 import {
@@ -5883,20 +5884,33 @@ export function registerSheetsAiIpc(): void {
     abortMediaCalls(event.sender.id)
   })
 
+  ipcMain.handle(IPC_CHANNELS.aiToolCancel, (event, callId: unknown) => {
+    sessionFor(event)
+    const parsedCallId = z.string().trim().min(1).max(256).parse(callId)
+    abortToolCall(event.sender.id, parsedCallId)
+  })
+
   // Shared search tools (content + images): Serper with DuckDuckGo fallback
   // (same source as slides/docs)
-  ipcMain.handle('ai:web-search', async (event, query: unknown, maxResults?: unknown) => {
-    sessionFor(event)
-    try {
-      return await webSearchTool(
-        SETTINGS_PATH(),
-        z.string().parse(query),
-        typeof maxResults === 'number' ? maxResults : 6,
-      )
-    } catch (err) {
-      return { results: [], method: 'error', error: String(err) }
-    }
-  })
+  ipcMain.handle(
+    'ai:web-search',
+    async (event, query: unknown, maxResults?: unknown, callId?: unknown) => {
+      sessionFor(event)
+      try {
+        const parsedCallId = z.string().max(256).optional().parse(callId)?.trim() || undefined
+        return await withToolCallSignal(event.sender, parsedCallId, (signal) =>
+          webSearchTool(
+            SETTINGS_PATH(),
+            z.string().parse(query),
+            typeof maxResults === 'number' ? maxResults : 6,
+            { signal },
+          ),
+        )
+      } catch (err) {
+        return { results: [], method: 'error', error: String(err) }
+      }
+    },
+  )
   ipcMain.handle('ai:image-search', async (event, query: unknown, maxResults?: unknown) => {
     sessionFor(event)
     try {
@@ -5910,11 +5924,12 @@ export function registerSheetsAiIpc(): void {
     }
   })
   // Read one web page as text (the read_url tool), paged by character offset.
-  // A long download ends with the tab or when the tab's AI run is stopped.
-  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown) => {
+  // A long download ends with the tab, per-call cancel (ai:tool-cancel), or Stop.
+  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown, callId?: unknown) => {
     sessionFor(event)
     try {
-      return await withMediaCallSignal(event.sender, (signal) =>
+      const parsedCallId = z.string().max(256).optional().parse(callId)?.trim() || undefined
+      return await withToolCallSignal(event.sender, parsedCallId, (signal) =>
         readUrlTool(
           SETTINGS_PATH(),
           z.string().parse(url),

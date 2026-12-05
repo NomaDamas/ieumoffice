@@ -760,6 +760,7 @@ export interface DesktopApi {
   webSearch(
     query: string,
     maxResults?: number,
+    callId?: string,
   ): Promise<{
     results: Array<{ title: string; url: string; snippet: string }>
     answer?: string
@@ -768,7 +769,9 @@ export interface DesktopApi {
     error?: string
   }>
   /** Read one web page as text (the shared ai:read-url handler), paged by character offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   imageSearch(
     query: string,
     maxResults?: number,

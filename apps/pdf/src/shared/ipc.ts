@@ -1761,6 +1761,7 @@ export const AI_CHANNELS = {
   stream: 'ai:stream',
   streamChunk: 'ai:stream-chunk',
   streamCancel: 'ai:stream-cancel',
+  toolCancel: 'ai:tool-cancel',
   imageSearch: 'ai:image-search',
   webSearch: 'ai:web-search',
   readUrl: 'ai:read-url',
@@ -2016,9 +2017,11 @@ export interface PdfApi {
   /** Web image search for AI tools (app-wide ai:image-search handler) */
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResponse>
   /** Web search for AI tools (app-wide ai:web-search handler) */
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /** Read one web page as text for AI tools (app-wide ai:read-url handler), paged by offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   /** Download an image URL in the main process (SSRF-guarded, avoids CORS); null on failure */
   fetchImage(url: string): Promise<{ base64: string; mime: string } | null>
   /** AI image generation (Codex subscription or a media API key); returns a downloadable URL or an error message.

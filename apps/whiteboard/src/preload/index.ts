@@ -204,8 +204,15 @@ const ai: WhiteboardAiApi = {
     ipcRenderer.invoke(WHITEBOARD_CHANNELS.aiReadAttachmentImage, path),
   savePastedImage: (bytes, mime) =>
     ipcRenderer.invoke(WHITEBOARD_CHANNELS.aiSavePastedImage, bytes, mime),
-  webSearch: (query, maxResults) => ipcRenderer.invoke(AI_CHANNELS.webSearch, query, maxResults),
-  readUrl: (url, offset) => ipcRenderer.invoke(AI_CHANNELS.readUrl, url, offset),
+  webSearch: (query, maxResults, callId) =>
+    callId !== undefined
+      ? ipcRenderer.invoke(AI_CHANNELS.webSearch, query, maxResults, callId)
+      : ipcRenderer.invoke(AI_CHANNELS.webSearch, query, maxResults),
+  readUrl: (url, offset, callId) =>
+    callId !== undefined
+      ? ipcRenderer.invoke(AI_CHANNELS.readUrl, url, offset, callId)
+      : ipcRenderer.invoke(AI_CHANNELS.readUrl, url, offset),
+  cancelToolCall: (callId) => ipcRenderer.invoke(AI_CHANNELS.toolCancel, callId),
   imageSearch: (query) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.aiImageSearch, query),
   generateImage: (op) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.aiGenerateImage, op),
   fetchImage: (url) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.fetchImage, url),

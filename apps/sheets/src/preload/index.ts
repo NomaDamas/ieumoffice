@@ -715,25 +715,43 @@ const desktopApi: DesktopApi = {
     }
     return result as unknown as AiToolCapabilities
   },
-  async webSearch(query, maxResults) {
+  async webSearch(query, maxResults, callId) {
     if (typeof query !== 'string' || !query.trim() || query.length > 512) {
       throw new Error('Invalid search query.')
     }
-    const result: unknown = await ipcRenderer.invoke('ai:web-search', query, maxResults)
+    if (callId !== undefined && (typeof callId !== 'string' || callId.length > 256)) {
+      throw new Error('Invalid tool call ID.')
+    }
+    const result: unknown =
+      callId !== undefined
+        ? await ipcRenderer.invoke('ai:web-search', query, maxResults, callId)
+        : await ipcRenderer.invoke('ai:web-search', query, maxResults)
     if (!isRecord(result) || !Array.isArray(result.results) || typeof result.method !== 'string') {
       throw new Error('Invalid web search response.')
     }
     return result as unknown as WebSearchResult
   },
-  async readUrl(url, offset) {
+  async readUrl(url, offset, callId) {
     if (typeof url !== 'string' || !url.trim()) {
       throw new Error('Invalid URL.')
     }
-    const result: unknown = await ipcRenderer.invoke('ai:read-url', url, offset)
+    if (callId !== undefined && (typeof callId !== 'string' || callId.length > 256)) {
+      throw new Error('Invalid tool call ID.')
+    }
+    const result: unknown =
+      callId !== undefined
+        ? await ipcRenderer.invoke('ai:read-url', url, offset, callId)
+        : await ipcRenderer.invoke('ai:read-url', url, offset)
     if (!isRecord(result) || typeof result.ok !== 'boolean') {
       throw new Error('Invalid read URL response.')
     }
     return result as unknown as ReadUrlResult
+  },
+  async cancelToolCall(callId) {
+    if (typeof callId !== 'string' || !callId.trim() || callId.length > 256) {
+      throw new Error('Invalid tool call ID.')
+    }
+    await ipcRenderer.invoke(IPC_CHANNELS.aiToolCancel, callId)
   },
   async imageSearch(query, maxResults) {
     if (typeof query !== 'string' || !query.trim() || query.length > 512) {

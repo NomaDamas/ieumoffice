@@ -118,6 +118,7 @@ export const IPC_CHANNELS = {
   aiChat: 'ai:chat',
   aiStream: 'ai:stream',
   aiStreamCancel: 'ai:stream-cancel',
+  aiToolCancel: 'ai:tool-cancel',
   aiStreamChunk: 'ai:stream-chunk',
   aiImageSearch: 'ai:image-search',
   aiFetchImage: 'ai:fetch-image',

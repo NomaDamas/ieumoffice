@@ -3404,9 +3404,11 @@ export interface DesktopApi {
   /// What the image and search tools can do right now (sheets-owned channel)
   aiToolCapabilities(): Promise<AiToolCapabilities>
   /// Web search (main-process Serper/DuckDuckGo, shared with docs/slides)
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /// Read one web page as text (shared ai:read-url handler), paged by character offset
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /// Cancel a single in-flight read_url / web_search call without aborting the AI stream
+  cancelToolCall?(callId: string): Promise<void>
   /// Image search (same shared main-process channel as docs/slides)
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResponse>
   /// AI image generation (sheets-owned channel)
