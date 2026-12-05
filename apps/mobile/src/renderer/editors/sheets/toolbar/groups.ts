@@ -22,6 +22,7 @@ import type { StringKey } from '../../../../../../sheets/src/renderer/i18n/local
 import { numberFormatCategories } from '../../../../../../sheets/src/renderer/number-format'
 import { DEFAULT_FONT_FAMILIES } from '../../../../../../sheets/src/renderer/system-fonts'
 import type { MobileStringKey } from '../../../i18n'
+import { documentFontChoices } from '../../../assets/fonts/fontChoices'
 
 export type ToolbarGroupId = 'format' | 'rows' | 'sort' | 'insert'
 
@@ -128,11 +129,8 @@ export function fontSizeCommand(size: number): string {
   return `font-size:${size}`
 }
 
-/** The font families the picker lists (the desktop's candidates; a phone cannot list its fonts). */
-export function fontFamilyChoices(current: string | null): readonly string[] {
-  return current && !DEFAULT_FONT_FAMILIES.includes(current)
-    ? [current, ...DEFAULT_FONT_FAMILIES]
-    : DEFAULT_FONT_FAMILIES
+export function fontFamilyChoices(current: string | null) {
+  return documentFontChoices(current, DEFAULT_FONT_FAMILIES)
 }
 
 export function toolbarGroups(lang: Lang): readonly ToolbarGroup[] {

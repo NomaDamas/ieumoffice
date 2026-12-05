@@ -55,6 +55,8 @@ pub enum ReaderLayout {
 #[serde(rename_all = "camelCase")]
 pub struct ReaderSettings {
     pub font_scale: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub epub_font_family: Option<String>,
     pub line_height: Option<f64>,
     pub theme: ReaderTheme,
     pub layout: ReaderLayout,
@@ -121,6 +123,14 @@ pub fn validate_settings(settings: &ReaderSettings) -> MobileResult<()> {
         return Err(invalid(
             "mobile.readers.invalidSettings",
             "fontScale must be a finite number above 0",
+        ));
+    }
+    if settings.epub_font_family.as_ref().is_some_and(|family| {
+        family.trim().is_empty() || family.len() > 128 || family.chars().any(char::is_control)
+    }) {
+        return Err(invalid(
+            "mobile.readers.invalidSettings",
+            "epubFontFamily must be null or a nonempty font name of up to 128 bytes",
         ));
     }
     if let Some(line_height) = settings.line_height {
@@ -278,6 +288,7 @@ mod tests {
     fn settings() -> ReaderSettings {
         ReaderSettings {
             font_scale: 1.25,
+            epub_font_family: None,
             line_height: Some(1.6),
             theme: ReaderTheme::Sepia,
             layout: ReaderLayout::Scroll,
@@ -521,7 +532,12 @@ mod tests {
     #[test]
     fn rejects_settings_with_a_bad_theme_layout_or_scale() {
         let good = json!({ "fontScale": 1.0, "lineHeight": null, "theme": "app", "layout": "paged", "notesOpen": false });
-        assert!(parse_settings(good.clone()).is_ok());
+        assert_eq!(parse_settings(good.clone()).unwrap().epub_font_family, None);
+        let mut chosen = good.clone();
+        chosen["epubFontFamily"] = json!("바탕");
+        let parsed = parse_settings(chosen.clone()).unwrap();
+        assert_eq!(parsed.epub_font_family.as_deref(), Some("바탕"));
+        assert_eq!(serde_json::to_value(parsed).unwrap(), chosen);
         let mut cases = Vec::new();
         for (field, bad) in [
             ("theme", json!("blue")),
@@ -530,6 +546,9 @@ mod tests {
             ("fontScale", json!(-1.0)),
             ("fontScale", json!(null)),
             ("fontScale", json!("1")),
+            ("epubFontFamily", json!(false)),
+            ("epubFontFamily", json!(" ")),
+            ("epubFontFamily", json!("Invalid\nFont")),
             ("lineHeight", json!(0)),
             ("lineHeight", json!("tall")),
             ("notesOpen", json!("yes")),

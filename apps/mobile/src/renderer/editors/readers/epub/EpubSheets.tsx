@@ -1,12 +1,14 @@
 // The sheets of the EPUB reading screen: contents, search, reading settings and the outside-link
 // confirmation. Each is a design-system Sheet, so Android Back closes the top one first.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Params } from '@genoffice/i18n'
+import type { Lang, Params } from '@genoffice/i18n'
+import { documentFontChoices, fontChoiceStrings } from '../../../assets/fonts/fontChoices'
 import type { ReaderSettings } from '@genoffice/mobile-bridge/readers'
 import type { MobileClient } from '@genoffice/mobile-bridge/transport'
 import { Sheet } from '../../../components/Sheet'
 import type { ToastRequest } from '../../../components/Toast'
 import { Button, ChoiceGroup, ListRow, Stepper } from '../../../ds'
+import { FontChoices } from '../../../ds/FontChoices'
 import type { MobileStringKey } from '../../../i18n/strings'
 import { copyText, isOpenableExternalUrl, readerExternalUrlOpener } from '../shared/externalUrl'
 import type { ReaderTocEntry } from './book'
@@ -169,6 +171,7 @@ const BOOK_LINE_HEIGHT = 'book'
 export function EpubSettingsSheet({
   open,
   settings,
+  lang,
   fixedLayout,
   onChange,
   onClose,
@@ -176,12 +179,14 @@ export function EpubSettingsSheet({
 }: {
   readonly open: boolean
   readonly settings: ReaderSettings
+  readonly lang: Lang
   /** pre-paginated: only the background can change */
   readonly fixedLayout: boolean
   readonly onChange: (patch: Partial<ReaderSettings>) => void
   readonly onClose: () => void
   readonly t: Translate
 }) {
+  const font = fontChoiceStrings(lang)
   // the steps are not evenly apart: the stepper walks their places
   const fontStep = Math.max(
     0,
@@ -220,6 +225,20 @@ export function EpubSettingsSheet({
             increaseTestId="epub-font-larger"
           />
         </Setting>
+        {!fixedLayout && (
+          <Setting label={font.displayFont}>
+            <FontChoices
+              label={font.displayFont}
+              options={[
+                { value: '', label: t('readersEpubLineHeightBook') },
+                ...documentFontChoices(null),
+              ]}
+              value={settings.epubFontFamily ?? ''}
+              onChange={(value) => onChange({ epubFontFamily: value || null })}
+              testId="epub-display-font"
+            />
+          </Setting>
+        )}
         <Setting label={t('readersEpubLineHeight')}>
           <ChoiceGroup
             label={t('readersEpubLineHeight')}

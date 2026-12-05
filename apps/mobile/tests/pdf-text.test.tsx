@@ -561,6 +561,10 @@ describe('Text box tool', () => {
     click(host, 'pdf-text-size-up')
     click(host, 'pdf-text-font')
     const firstFont = q(host, 'pdf-text-font-arial')!
+    expect(firstFont.querySelector('[aria-hidden="true"]')?.textContent).toContain('가나다 Aa')
+    expect(
+      firstFont.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })),
+    ).toBe(false)
     act(() =>
       firstFont.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })),
     )
@@ -692,13 +696,19 @@ describe('Text box tool', () => {
     // the PC block editor: one logical paragraph, soft-wrapped at the block width
     expect(box.value).toBe('Second page line MORE TEXT HERE')
     expect(box.getAttribute('wrap')).toBe('soft')
-    // the font button is one hit wide: a sample in the face, the name in its label
+    // The current document font is visible even when the chooser is closed.
     const font = q(host, 'pdf-text-font')!
     expect(font.classList.contains('m-pdf-text-btn')).toBe(true)
-    expect(font.textContent).toBe('Aa')
-    expect(font.getAttribute('aria-label')).toBe(
-      `${ko('pdfTextFont')}: ${ko('pdfTextFontDocument')}`,
-    )
+    await waitFor(() => font.textContent?.includes('Helvetica'), 'the current font name')
+    click(host, 'pdf-text-font')
+    const list = host.querySelector('[role="radiogroup"]')!
+    expect(list.querySelectorAll('[role="radio"]')).toHaveLength(4)
+    expect(list.querySelector('[aria-label="Helvetica"]')).toBeNull()
+    click(host, 'pdf-text-font-times')
+    click(host, 'pdf-text-font')
+    expect(q(host, 'pdf-text-font-document')?.textContent).toContain('Helvetica')
+    click(host, 'pdf-text-font-document')
+    expect(q(host, 'pdf-text-font')?.getAttribute('aria-label')).toContain('Helvetica')
 
     typeInto(box, 'Second sheet line MORE TEXT HERE')
     click(host, 'pdf-text-confirm')

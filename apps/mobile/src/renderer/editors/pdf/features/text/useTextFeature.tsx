@@ -586,6 +586,7 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
                 color: draft.color,
                 font: draft.font,
                 documentStyle: true,
+                documentFontNames: draft.runFontNames,
                 ...(draft.seedInk ? { documentInk: draft.seedInk } : {}),
               }
         }

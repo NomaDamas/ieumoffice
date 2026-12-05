@@ -116,6 +116,16 @@ export function createCommands(
     outdent() {
       if (canEdit()) stepParagraphIndent(editor, -1)
     },
+    setFontFamily(family) {
+      if (!family.trim()) return
+      changeTextStyle({
+        font: family,
+        fontAscii: family,
+        eastAsiaFont: family,
+        eaSlotEmpty: false,
+        themeRFonts: null,
+      })
+    },
     setFontSize(pt) {
       if (pt === null || (Number.isFinite(pt) && pt >= 1 && pt <= 1638)) {
         changeTextStyle({ sizeHalfPoints: pt === null ? null : Math.round(pt * 2) })
