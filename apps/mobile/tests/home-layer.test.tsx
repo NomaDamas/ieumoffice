@@ -230,7 +230,9 @@ it.each([true, false])(
   'shows the SAF backup notice only when the native check reports one (%s)',
   async (interruptedSafWrite) => {
     const { div, calls } = await renderApp({ interruptedSafWrite })
-    expect(calls.filter(({ command }) => command === 'mobile_home_interrupted_saf_write')).toHaveLength(1)
+    expect(
+      calls.filter(({ command }) => command === 'mobile_home_interrupted_saf_write'),
+    ).toHaveLength(1)
     expect(Boolean(q(div, 'home-saf-recovery'))).toBe(interruptedSafWrite)
   },
 )

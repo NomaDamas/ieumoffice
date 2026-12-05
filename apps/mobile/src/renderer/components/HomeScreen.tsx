@@ -297,7 +297,11 @@ export function HomeScreen({
   const recentBody = (
     <main key="recent" className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
       {interruptedSafWrite && (
-        <p className="mobile-card mobile-recovery-banner" role="status" data-testid="home-saf-recovery">
+        <p
+          className="mobile-card mobile-recovery-banner"
+          role="status"
+          data-testid="home-saf-recovery"
+        >
           {t('homeInterruptedSafWrite')}
         </p>
       )}

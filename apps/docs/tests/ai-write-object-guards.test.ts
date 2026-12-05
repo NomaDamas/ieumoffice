@@ -15,7 +15,10 @@ const NOTE: PmNode = { type: 'docNoteRef', attrs: { kind: 'footnote', id: '1', n
 
 async function open(block: PmNode) {
   const { editorExtensions } = await import('../src/renderer/editor/extensions')
-  const editor = new Editor({ element: document.createElement('div'), extensions: editorExtensions })
+  const editor = new Editor({
+    element: document.createElement('div'),
+    extensions: editorExtensions,
+  })
   editors.push(editor)
   editor.commands.setContent({ type: 'doc', content: [block] })
   markDocSeen(editor)
@@ -23,25 +26,42 @@ async function open(block: PmNode) {
 }
 
 function write(editor: Editor, writer: AiDocWriter, input = { replaceDocument: true }) {
-  return executeTool(editor, { id: 't', name: 'write_document', input: { plan: 'Rewrite', ...input } },
-    NUM_IDS, undefined, undefined, null, undefined, undefined, writer)
+  return executeTool(
+    editor,
+    { id: 't', name: 'write_document', input: { plan: 'Rewrite', ...input } },
+    NUM_IDS,
+    undefined,
+    undefined,
+    null,
+    undefined,
+    undefined,
+    writer,
+  )
 }
 
 it.each([
   { type: 'docProtected', attrs: { blockType: 'image' } },
   { type: 'docParagraph', content: [TEXT, NOTE] },
   { type: 'docParagraph', attrs: { hiddenBookmarks: ['_Ref7'] } },
-  { type: 'docParagraph', content: [{ ...TEXT, marks: [{ type: 'comment', attrs: { ids: '0' } }] }] },
-] satisfies PmNode[])('refuses full writing over a protected $type before starting the writer', async (block) => {
-  const editor = await open(block)
-  const before = editor.state.doc
-  const writer = { write: vi.fn<AiDocWriter['write']>().mockResolvedValue({ ok: true, html: '<p>New</p>' }) }
-  const out = await write(editor, writer)
-  expect(out.isError).toBe(true)
-  expect(out.output).toContain('replace_blocks')
-  expect(writer.write).not.toHaveBeenCalled()
-  expect(editor.state.doc).toBe(before)
-})
+  {
+    type: 'docParagraph',
+    content: [{ ...TEXT, marks: [{ type: 'comment', attrs: { ids: '0' } }] }],
+  },
+] satisfies PmNode[])(
+  'refuses full writing over a protected $type before starting the writer',
+  async (block) => {
+    const editor = await open(block)
+    const before = editor.state.doc
+    const writer = {
+      write: vi.fn<AiDocWriter['write']>().mockResolvedValue({ ok: true, html: '<p>New</p>' }),
+    }
+    const out = await write(editor, writer)
+    expect(out.isError).toBe(true)
+    expect(out.output).toContain('replace_blocks')
+    expect(writer.write).not.toHaveBeenCalled()
+    expect(editor.state.doc).toBe(before)
+  },
+)
 
 it('checks the live document after the draft finishes', async () => {
   const editor = await open({ type: 'docParagraph', content: [TEXT] })
@@ -66,7 +86,11 @@ it.each([
 ])('rejects an insertion containing an existing-object token', async (html) => {
   const editor = await open({ type: 'docParagraph', content: [TEXT] })
   const before = editor.state.doc
-  const out = await executeTool(editor, { id: 't', name: 'insert_content', input: { html } }, NUM_IDS)
+  const out = await executeTool(
+    editor,
+    { id: 't', name: 'insert_content', input: { html } },
+    NUM_IDS,
+  )
   expect(out.isError).toBe(true)
   expect(out.output).toContain('replace_blocks')
   expect(editor.state.doc).toBe(before)
@@ -74,11 +98,17 @@ it.each([
 
 it('allows ordinary links and escaped examples of keep syntax', async () => {
   const editor = await open({ type: 'docParagraph', content: [TEXT, NOTE] })
-  const out = await executeTool(editor, {
-    id: 't', name: 'insert_content', input: {
-      html: '<p><a href="https://example.com">New link</a> &lt;keep id="example"/&gt;</p>',
+  const out = await executeTool(
+    editor,
+    {
+      id: 't',
+      name: 'insert_content',
+      input: {
+        html: '<p><a href="https://example.com">New link</a> &lt;keep id="example"/&gt;</p>',
+      },
     },
-  }, NUM_IDS)
+    NUM_IDS,
+  )
   expect(out.isError, out.output).toBeFalsy()
   expect(editor.state.doc.textContent).toContain('<keep id="example"/>')
 })

@@ -154,7 +154,9 @@ export function rewriteBlocks(
     if (isProtectedRewriteBlock(doc.child(i))) protectedIndexes.push(i)
   }
   if (protectedIndexes.length > 0) {
-    return fail(`Not applied: protected block(s) ${protectedIndexes.join(', ')} in ${label}. Split the rewrite into separate replace_blocks calls that exclude those blocks.`)
+    return fail(
+      `Not applied: protected block(s) ${protectedIndexes.join(', ')} in ${label}. Split the rewrite into separate replace_blocks calls that exclude those blocks.`,
+    )
   }
   if (env.format === 'literal-html') {
     try {

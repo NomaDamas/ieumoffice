@@ -1259,7 +1259,9 @@ function parseBlockquote(el: Element, tokens: boolean): PmNode | null {
 
 function rejectProtectedReadNotice(text: string): void {
   if (/\[protected\s+(?:content|formula)\s*:/i.test(text)) {
-    throw new Error('Remove the [Protected content: …] or [Protected formula: …] notice from html and split replace_blocks around the protected block.')
+    throw new Error(
+      'Remove the [Protected content: …] or [Protected formula: …] notice from html and split replace_blocks around the protected block.',
+    )
   }
 }
 
@@ -1268,7 +1270,11 @@ function rejectProtectedReadNotice(text: string): void {
  * Tolerates markdown code fences and plain-text responses. `keep: 'tokens'`
  * reads keep tokens as pseudo nodes for restoreBlocks (rewrites only).
  */
-export function parseHtmlFragment(raw: string, numIds: NumIds, mode?: 'tokens' | 'insert'): PmNode[] {
+export function parseHtmlFragment(
+  raw: string,
+  numIds: NumIds,
+  mode?: 'tokens' | 'insert',
+): PmNode[] {
   const tokens = mode === 'tokens'
   let text = raw.trim()
   const fence = /```(?:html)?\s*([\s\S]*?)```/.exec(text)
@@ -1289,11 +1295,14 @@ export function parseHtmlFragment(raw: string, numIds: NumIds, mode?: 'tokens' |
 
   const parsed = new DOMParser().parseFromString(text, 'text/html')
   rejectProtectedReadNotice(parsed.body.textContent ?? '')
-  if (mode === 'insert' && (
-    parsed.body.querySelector('keep[id], span[id]') ||
-    Array.from(parsed.body.querySelectorAll('a[id]')).some(tokenIdOf)
-  )) {
-    throw new Error('insert_content takes new content only. Remove existing-object tokens, or use replace_blocks in the original range to keep them.')
+  if (
+    mode === 'insert' &&
+    (parsed.body.querySelector('keep[id], span[id]') ||
+      Array.from(parsed.body.querySelectorAll('a[id]')).some(tokenIdOf))
+  ) {
+    throw new Error(
+      'insert_content takes new content only. Remove existing-object tokens, or use replace_blocks in the original range to keep them.',
+    )
   }
   const out: PmNode[] = []
   const pushFormula = (el: Element) => {
@@ -1414,26 +1423,45 @@ export function guardPlainTextRewrite(
     const old = block.toJSON() as PmNode
     if (!isCodeParagraph(old)) continue
     let hasObject = false
-    block.forEach((child) => { if (isProtectedInlineObject(child)) hasObject = true })
+    block.forEach((child) => {
+      if (isProtectedInlineObject(child)) hasObject = true
+    })
     if (!hasObject) continue
     const replacement = parsed[i - start]
-    if (tracked || !replacement || !isCodeParagraph(replacement) ||
-        inlineToPlainText(old.content) !== inlineToPlainText(replacement.content)) {
-      throw new Error(`Cannot rewrite code block ${i}: it contains protected objects. Keep its text and position unchanged, or split the rewrite around this block. With Track Changes on, rewrite only ranges outside this block.`)
+    if (
+      tracked ||
+      !replacement ||
+      !isCodeParagraph(replacement) ||
+      inlineToPlainText(old.content) !== inlineToPlainText(replacement.content)
+    ) {
+      throw new Error(
+        `Cannot rewrite code block ${i}: it contains protected objects. Keep its text and position unchanged, or split the rewrite around this block. With Track Changes on, rewrite only ranges outside this block.`,
+      )
     }
     code.set(i - start, old)
   }
   const replacements = parsed.filter((node) => node.type === 'docTable')
   tables.forEach(({ block, index }, i) =>
-    guardTableRewrite(block, replacements.length === tables.length ? replacements[i] : undefined, index, tracked),
+    guardTableRewrite(
+      block,
+      replacements.length === tables.length ? replacements[i] : undefined,
+      index,
+      tracked,
+    ),
   )
   return code
 }
 
-export function restoreUnchangedCode(nodes: PmNode[], code: Map<number, PmNode>, start: number): void {
+export function restoreUnchangedCode(
+  nodes: PmNode[],
+  code: Map<number, PmNode>,
+  start: number,
+): void {
   for (const [index, original] of code) {
     if ((nodes[index].attrs?.docxIndex ?? null) !== (original.attrs?.docxIndex ?? null)) {
-      throw new Error(`Split the rewrite around code block ${start + index} to keep its protected objects in place.`)
+      throw new Error(
+        `Split the rewrite around code block ${start + index} to keep its protected objects in place.`,
+      )
     }
     const attrs = { ...original.attrs }
     for (const key of PARAGRAPH_ANCHOR_ATTRS) delete attrs[key]
@@ -1460,7 +1488,9 @@ export function carryParagraphAnchors(
     if (values.size === 0) continue
     const target = key === 'commentEnds' ? last : first
     if (!target) {
-      throw new Error('The range contains bookmarks or comment endpoints. Include a paragraph, heading or list item to keep those anchors.')
+      throw new Error(
+        'The range contains bookmarks or comment endpoints. Include a paragraph, heading or list item to keep those anchors.',
+      )
     }
     target.attrs = { ...target.attrs, [key]: [...values] }
   }

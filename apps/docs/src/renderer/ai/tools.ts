@@ -1454,8 +1454,11 @@ function hasProtectedDocumentContent(doc: ProseMirrorNode): boolean {
   let found = false
   doc.descendants((node, _pos, parent) => {
     if (found) return false
-    found = hasParagraphAnchors(node) || isProtectedInlineObject(node) ||
-      node.type.name === 'docTable' || node.type.name === 'docProtected' ||
+    found =
+      hasParagraphAnchors(node) ||
+      isProtectedInlineObject(node) ||
+      node.type.name === 'docTable' ||
+      node.type.name === 'docProtected' ||
       (parent === doc && isProtectedRewriteBlock(node))
     return !found
   })
@@ -1540,7 +1543,8 @@ async function writeDocument(
     position.kind === 'whole' &&
     (isBlankDocument(editor) || call.input.replaceDocument === true)
   ) {
-    if (hasProtectedDocumentContent(editor.state.doc)) return fail(summary, WHOLE_WRITE_OBJECT_ERROR)
+    if (hasProtectedDocumentContent(editor.state.doc))
+      return fail(summary, WHOLE_WRITE_OBJECT_ERROR)
     replaceBlockRange(editor, 0, editor.state.doc.childCount - 1, nodes, track)
   } else {
     insertBlocksAfter(editor, draft.indexBefore(), nodes, track)

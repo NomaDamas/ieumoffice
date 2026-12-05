@@ -759,7 +759,8 @@ function startHwpDocument(
     return true
   }
 
-  let lostFlowCopy: { session: MobileDocSession; port: MobileHwpEditorPort; round: number } | null = null
+  let lostFlowCopy: { session: MobileDocSession; port: MobileHwpEditorPort; round: number } | null =
+    null
   const lostFlowFlags = { encrypted: false, distribution: false }
   const lostFlowApi = createMobileHwpApi({
     ...host.client,
@@ -780,7 +781,12 @@ function startHwpDocument(
       if (ok) lostFlowCopy = null
       kept.set({ lostRecovery: ok ? null : 'failed' })
     }
-    void tracked(write.then(({ ok }) => settle(ok), () => settle(false)))
+    void tracked(
+      write.then(
+        ({ ok }) => settle(ok),
+        () => settle(false),
+      ),
+    )
   }
 
   /** Keep this snapshot until the recovery store confirms it has the bytes. */
@@ -975,8 +981,16 @@ function startHwpDocument(
   }
 
   function HwpWorkspace({ frame, mode, canEdit, lang, theme }: EditorWorkspaceProps) {
-    const { hwpBytes, flowBytes, hwpLayout, studioMounted, lost, flowZoom, flowAiBusy, lostRecovery } =
-      useSyncExternalStore(kept.subscribe, kept.get)
+    const {
+      hwpBytes,
+      flowBytes,
+      hwpLayout,
+      studioMounted,
+      lost,
+      flowZoom,
+      flowAiBusy,
+      lostRecovery,
+    } = useSyncExternalStore(kept.subscribe, kept.get)
     const canEditActive = canEdit && !flowAiBusy
     // under the settings: as under the flow view, no keyboard and no selection handles
     const studioHidden = useEditorCovered() || hwpLayout === 'flow'
@@ -1515,7 +1529,7 @@ function startHwpDocument(
             ? {
                 mode: 'view' as const,
                 canEdit: false,
-              onDismissNotice: undefined,
+                onDismissNotice: undefined,
                 noticeBanner: tNow(
                   lostRecovery === 'saving'
                     ? 'saveStateSaving'
@@ -1944,7 +1958,9 @@ function startHwpDocument(
               if (studioEditedRef.current) reloading = await operation.publish()
               if (!changed || disposed || lost) return
               ctx.setUndo({
-                summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', { count: changed.places }),
+                summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', {
+                  count: changed.places,
+                }),
                 undo: () => {
                   void (async () => {
                     const undo = await startAiOperation()

@@ -46,7 +46,8 @@ export function renumberNotes(tr: Transaction): void {
 export function settleAnchors(editor: Editor, before: Anchored, access: AnchorCleanupAccess): void {
   const notes = access.notes
   const comments = access.comments
-  if ((!notes || before.notes.size === 0) && (!comments?.remove || before.comments.size === 0)) return
+  if ((!notes || before.notes.size === 0) && (!comments?.remove || before.comments.size === 0))
+    return
   const live = emptyAnchors()
   editor.state.doc.descendants((node) => collectAnchor(node, live, true))
   if (notes) {

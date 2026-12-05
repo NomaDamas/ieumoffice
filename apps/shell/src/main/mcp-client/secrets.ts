@@ -72,7 +72,9 @@ export function mapServerSecrets<T extends McpSecretFields>(
     ...server,
     headers: mapValues(server.headers, 'headers', fn),
     env: mapValues(server.env, 'env', fn),
-    ...(server.urlQuerySecrets && { urlQuerySecrets: mapValues(server.urlQuerySecrets, 'query', fn) }),
+    ...(server.urlQuerySecrets && {
+      urlQuerySecrets: mapValues(server.urlQuerySecrets, 'query', fn),
+    }),
     oauth: server.oauth
       ? {
           ...server.oauth,

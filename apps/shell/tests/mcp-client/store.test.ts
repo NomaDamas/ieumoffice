@@ -178,7 +178,9 @@ describe('createMcpServersStore', () => {
     writeFileSync(path, JSON.stringify({ servers: [{ ...remote(), url }] }))
     const cannotSeal = {
       ...codec(),
-      seal: () => { throw new Error('locked') },
+      seal: () => {
+        throw new Error('locked')
+      },
     }
     const store = createMcpServersStore(path, cannotSeal)
     await store.load()

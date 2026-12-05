@@ -14,16 +14,24 @@ import { REDACT_MARK } from './redact'
 
 const hasDelMark = (node: ProseMirrorNode) => node.marks.some((m) => m.type.name === 'del')
 
-export const PARAGRAPH_ANCHOR_ATTRS = ['bookmarks', 'hiddenBookmarks', 'commentStarts', 'commentEnds'] as const
+export const PARAGRAPH_ANCHOR_ATTRS = [
+  'bookmarks',
+  'hiddenBookmarks',
+  'commentStarts',
+  'commentEnds',
+] as const
 
 export function hasParagraphAnchors(node: ProseMirrorNode): boolean {
-  return PARAGRAPH_ANCHOR_ATTRS.some((key) => Array.isArray(node.attrs[key]) && node.attrs[key].length > 0)
+  return PARAGRAPH_ANCHOR_ATTRS.some(
+    (key) => Array.isArray(node.attrs[key]) && node.attrs[key].length > 0,
+  )
 }
 
 export function isProtectedInlineObject(node: ProseMirrorNode): boolean {
-  return node.isInline && (
-    (!node.isText && node.type.name !== 'hardBreak') ||
-    node.marks.some((mark) => ['link', 'comment', REDACT_MARK].includes(mark.type.name))
+  return (
+    node.isInline &&
+    ((!node.isText && node.type.name !== 'hardBreak') ||
+      node.marks.some((mark) => ['link', 'comment', REDACT_MARK].includes(mark.type.name)))
   )
 }
 
@@ -463,10 +471,14 @@ export function guardTableRewrite(
   const oldJson = old.toJSON() as PmNode
   const grid = pmTableToModel(oldJson).rows
   const replacements = next?.content ?? []
-  const sameGrid = replacements.length === grid.length && grid.every((row, r) => {
-    const cells = replacements[r].content ?? []
-    return cells.length >= row.length && cells.slice(row.length).every((cell) => cellText(cell) === '')
-  })
+  const sameGrid =
+    replacements.length === grid.length &&
+    grid.every((row, r) => {
+      const cells = replacements[r].content ?? []
+      return (
+        cells.length >= row.length && cells.slice(row.length).every((cell) => cellText(cell) === '')
+      )
+    })
   const owners = entryOwners(old, oldJson)
   grid.forEach((row, r) => {
     row.forEach((entry, c) => {
@@ -476,7 +488,9 @@ export function guardTableRewrite(
       const expected = entry.vMerge === 'continue' ? '' : cellText(owner.json)
       if (tracked || !sameGrid || !replacement || cellText(replacement) !== expected) {
         const location = `table block ${block}, row ${r + 1}, cell ${c + 1}`
-        throw new Error(`Cannot rewrite ${location}: it is a protected table cell with objects or anchors. Keep the cell text and table grid unchanged, or split the rewrite around this table. With Track Changes on, rewrite only ranges outside this table.`)
+        throw new Error(
+          `Cannot rewrite ${location}: it is a protected table cell with objects or anchors. Keep the cell text and table grid unchanged, or split the rewrite around this table. With Track Changes on, rewrite only ranges outside this table.`,
+        )
       }
     })
   })

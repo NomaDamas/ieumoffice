@@ -23,7 +23,10 @@ it('connects a plain MCP name through its approved loopback address and preserve
     const url = `http://mcp.test:${port}/mcp?token=sample-value`
     const response = await request(url, { method: 'POST', body: 'hello' })
     expect(await response.json()).toEqual([
-      `mcp.test:${port}`, '/mcp?token=sample-value', 'POST', 'hello',
+      `mcp.test:${port}`,
+      '/mcp?token=sample-value',
+      'POST',
+      'hello',
     ])
     expect(resolveHost).toHaveBeenCalledExactlyOnceWith('mcp.test')
     expect(resolveProxy).toHaveBeenCalledOnce()
@@ -31,7 +34,9 @@ it('connects a plain MCP name through its approved loopback address and preserve
     expect(electronFetch).not.toHaveBeenCalled()
   } finally {
     server.closeAllConnections()
-    await new Promise<void>((resolve) => { server.close(() => resolve()) })
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+    })
   }
 })
 

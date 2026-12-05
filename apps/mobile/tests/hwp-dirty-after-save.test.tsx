@@ -324,7 +324,8 @@ async function open(
     files,
     recovered,
     sharedRecovery,
-    failRecovery: () => vi.mocked(client.recoveryWrite).mockRejectedValueOnce(new Error('disk full')),
+    failRecovery: () =>
+      vi.mocked(client.recoveryWrite).mockRejectedValueOnce(new Error('disk full')),
     saves,
     calls,
     doc,

@@ -196,17 +196,17 @@
 | [0198](0198-mobile-read-only-ai-and-pdf-export.md)            | 모바일: 받은 파일 AI 편집, 워드·PPT·EPUB·마인드맵 읽기 AI, PDF 내보내기 한 흐름(0180을 고침)                      | 2026-12-03 |
 | [0199](0199-design-diversity-original-slides.md)              | Design Diversity 스타일 견본을 원본 팩 슬라이드로 바꾸고 50종으로 줄인다(0178을 고침)                             | 2026-12-04 |
 | [0200](0200-middle-button-autoscroll.md)                      | 가운데 버튼 자동 스크롤을 문서 편집기 모두에 같게 둔다(PDF는 누른 채 끌기를 지킨다)                               | 2026-12-04 |
-| [0201](0201-docx-redaction-in-cross-file-reads.md)             | 첨부·묻기·색인·만들기에서 워드의 가리기를 적용한다                                                                | 2026-12-04 |
-| [0202](0202-docs-ai-rewrite-guards.md)                        | 워드 AI 다시 쓰기에서 책갈피와 여러 문단 메모의 양 끝을 승계한다                                                 | 2026-12-04 |
+| [0201](0201-docx-redaction-in-cross-file-reads.md)            | 첨부·묻기·색인·만들기에서 워드의 가리기를 적용한다                                                                | 2026-12-04 |
+| [0202](0202-docs-ai-rewrite-guards.md)                        | 워드 AI 다시 쓰기에서 책갈피와 여러 문단 메모의 양 끝을 승계한다                                                  | 2026-12-04 |
 | [0203](0203-hwp-memo-edit-lock.md)                            | 한글 메모 창이 앵커를 읽기 전에 편집을 잠그고 HWPX 저장 중 본문 입력을 받는다                                     | 2026-12-04 |
 | [0204](0204-confirm-hidden-mindmap-link-changes.md)           | 마인드맵의 숨은 링크를 바꾸거나 지우기 전에 묻는다                                                                | 2026-12-04 |
 | [0205](0205-xlsx-save-keeps-existing-file.md)                 | 엑셀 저장에서 rename이 거절되면 기존 파일을 보존하고 쓰기 실패 시 복구한다                                        | 2026-12-04 |
-| [0206](0206-streamed-defined-name-dependencies.md)           | 나눠 불러오는 엑셀의 수식 묶음에서 이름 정의가 참조하는 칸도 읽는다                                                | 2026-12-04 |
-| [0207](0207-hwp-numbering-restart-export.md)                 | 문단 번호의 1수준 재시작을 HWP·HWPX의 번호 정의와 문단 참조로 저장한다                                           | 2026-12-04 |
-| [0208](0208-mobile-hwp-and-saf-recovery.md) | 모바일 한글 AI 입력 잠금과 저장 중단 복구 | 2026-12-04 |
+| [0206](0206-streamed-defined-name-dependencies.md)            | 나눠 불러오는 엑셀의 수식 묶음에서 이름 정의가 참조하는 칸도 읽는다                                               | 2026-12-04 |
+| [0207](0207-hwp-numbering-restart-export.md)                  | 문단 번호의 1수준 재시작을 HWP·HWPX의 번호 정의와 문단 참조로 저장한다                                            | 2026-12-04 |
+| [0208](0208-mobile-hwp-and-saf-recovery.md)                   | 모바일 한글 AI 입력 잠금과 저장 중단 복구                                                                         | 2026-12-04 |
 | [0211](0211-mobile-first-run-access-guide.md)                 | 모바일 첫 실행과 도움말에서 접근 범위를 안내하고 첫 실행에서 폴더를 연결할 수 있게 한다                           | 2026-12-04 |
 | [0212](0212-mobile-startup-splash.md)                         | 모바일 시작 화면을 띄우고 설정과 최근 문서를 읽은 뒤 첫 홈을 그린다                                               | 2026-12-04 |
 | [0213](0213-mobile-markdown-document-mode.md)                 | 모바일 마크다운 보기는 문서 모드를 켜서 인용·할 일·링크·취소선·가로줄을 그린다                                    | 2026-12-04 |
-| [0214](0214-user-mcp-url-secrets-and-plain-http.md)            | 사용자 MCP 주소 쿼리의 열쇠를 봉인하고 평문 연결을 확인한 주소에 묶는다                                           | 2026-12-05 |
+| [0214](0214-user-mcp-url-secrets-and-plain-http.md)           | 사용자 MCP 주소 쿼리의 열쇠를 봉인하고 평문 연결을 확인한 주소에 묶는다                                           | 2026-12-05 |
 | [0215](0215-agent-protected-project-data.md)                  | 에이전트 세션의 프로젝트 데이터를 보호하고 승인할 때 열린 문서를 확인한다                                         | 2026-12-05 |
-| [0217](0217-drive-materials-ai-send-guard.md) | 만들기 자료의 드라이브 출처를 새 탭에서 기억하고 무료 AI 전송을 거절한다 | 2026-12-05 |
+| [0217](0217-drive-materials-ai-send-guard.md)                 | 만들기 자료의 드라이브 출처를 새 탭에서 기억하고 무료 AI 전송을 거절한다                                          | 2026-12-05 |

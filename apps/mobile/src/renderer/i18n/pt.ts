@@ -128,9 +128,12 @@ export const pt = {
   hwpLostNotice:
     'O editor foi reiniciado e este documento já não pode ser editado nem guardado aqui. Abra-o novamente. Se existir uma cópia de recuperação das alterações não guardadas, pode restaurá-la no ecrã inicial.',
   hwpLostReopen: 'Abrir novamente',
-  hwpFlowAiBusy: 'A IA está trabalhando no documento. Você poderá voltar a digitar quando ela terminar.',
-  hwpFlowRecoveryFailed: 'Não foi possível salvar a cópia de recuperação. As alterações da visualização de leitura estão na memória. Tente novamente ou compartilhe a cópia antes de fechar.',
-  homeInterruptedSafWrite: 'Um salvamento no Android foi interrompido. Uma cópia do arquivo original continua disponível para recuperação.',
+  hwpFlowAiBusy:
+    'A IA está trabalhando no documento. Você poderá voltar a digitar quando ela terminar.',
+  hwpFlowRecoveryFailed:
+    'Não foi possível salvar a cópia de recuperação. As alterações da visualização de leitura estão na memória. Tente novamente ou compartilhe a cópia antes de fechar.',
+  homeInterruptedSafWrite:
+    'Um salvamento no Android foi interrompido. Uma cópia do arquivo original continua disponível para recuperação.',
   imageTooLargeError: 'A imagem excede o limite de 5 MiB.',
   imageUnsupportedTypeError: 'Apenas imagens PNG, JPG, GIF e WebP são suportadas.',
   aiTitle: 'Assistente de IA',

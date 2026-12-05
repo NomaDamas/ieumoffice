@@ -5,7 +5,14 @@ import type { Transaction } from '@tiptap/pm/state'
 import { generateTocFieldXml, type TocEntry } from '@genoffice/docx-engine'
 import { isEastAsianFontName } from '../font-list'
 import { t } from '../i18n/locale'
-import { collectAnchor, emptyAnchors, renumberNotes, settleAnchors, type Anchored, type AnchorCleanupAccess } from './anchor-cleanup'
+import {
+  collectAnchor,
+  emptyAnchors,
+  renumberNotes,
+  settleAnchors,
+  type Anchored,
+  type AnchorCleanupAccess,
+} from './anchor-cleanup'
 import { blockRangePositions, isTrackedDeleted, liveText } from './doc-utils'
 import { styleOpDefs, type AiStyleAccess } from './style-ops'
 import { fieldOpDefs } from './field-ops'
@@ -1702,7 +1709,8 @@ export function executeOps(editor: Editor, ops: unknown, ctx: OpContext = {}): E
     } else {
       editor.view.dispatch(tr)
     }
-    if (deletedAnchors && ctx.anchorCleanup) settleAnchors(editor, deletedAnchors, ctx.anchorCleanup)
+    if (deletedAnchors && ctx.anchorCleanup)
+      settleAnchors(editor, deletedAnchors, ctx.anchorCleanup)
   }
   return { ok: true, results, summary: summarize(results), plan }
 }

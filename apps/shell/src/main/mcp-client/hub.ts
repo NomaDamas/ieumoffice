@@ -1142,9 +1142,10 @@ export function createMcpHub(deps: McpHubDeps): McpHub {
     }
     await replaceServer(id, () => next)
     const live = lives.get(id)
-    if (live && (
-      remoteAddressKeyOf(next) !== remoteAddressKeyOf(current) || next.command !== current.command
-    )) {
+    if (
+      live &&
+      (remoteAddressKeyOf(next) !== remoteAddressKeyOf(current) || next.command !== current.command)
+    ) {
       live.listed = false
       live.failure = null
       live.localProblem = null

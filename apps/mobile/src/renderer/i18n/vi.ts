@@ -124,8 +124,10 @@ export const vi = {
     'Trình chỉnh sửa đã khởi động lại nên không thể sửa hoặc lưu tài liệu này ở đây nữa. Vui lòng mở lại. Nếu có bản khôi phục cho các thay đổi chưa lưu, bạn có thể khôi phục ở màn hình chính.',
   hwpLostReopen: 'Mở lại',
   hwpFlowAiBusy: 'AI đang xử lý tài liệu. Bạn có thể tiếp tục nhập khi AI hoàn tất.',
-  hwpFlowRecoveryFailed: 'Không thể lưu bản sao khôi phục. Các chỉnh sửa trong chế độ đọc vẫn nằm trong bộ nhớ. Hãy thử lại hoặc chia sẻ bản sao trước khi đóng.',
-  homeInterruptedSafWrite: 'Quá trình lưu trên Android bị gián đoạn. Bản sao của tệp gốc vẫn còn để khôi phục.',
+  hwpFlowRecoveryFailed:
+    'Không thể lưu bản sao khôi phục. Các chỉnh sửa trong chế độ đọc vẫn nằm trong bộ nhớ. Hãy thử lại hoặc chia sẻ bản sao trước khi đóng.',
+  homeInterruptedSafWrite:
+    'Quá trình lưu trên Android bị gián đoạn. Bản sao của tệp gốc vẫn còn để khôi phục.',
   imageTooLargeError: 'Kích thước ảnh vượt quá giới hạn 5 MiB.',
   imageUnsupportedTypeError: 'Chỉ hỗ trợ ảnh PNG, JPG, GIF và WebP.',
   aiTitle: 'Trợ lý AI',

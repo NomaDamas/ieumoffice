@@ -353,7 +353,9 @@ function prepareServerUrl(server: McpServerConfig): McpServerConfig {
   return {
     ...rest,
     url: fields.url,
-    ...(Object.keys(fields.urlQuerySecrets).length > 0 && { urlQuerySecrets: fields.urlQuerySecrets }),
+    ...(Object.keys(fields.urlQuerySecrets).length > 0 && {
+      urlQuerySecrets: fields.urlQuerySecrets,
+    }),
   }
 }
 

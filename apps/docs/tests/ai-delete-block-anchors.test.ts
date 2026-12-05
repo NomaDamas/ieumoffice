@@ -11,7 +11,10 @@ afterEach(() => {
 
 async function open(content: PmNode[]) {
   const { editorExtensions } = await import('../src/renderer/editor/extensions')
-  const editor = new Editor({ element: document.createElement('div'), extensions: editorExtensions })
+  const editor = new Editor({
+    element: document.createElement('div'),
+    extensions: editorExtensions,
+  })
   editors.push(editor)
   editor.commands.setContent({ type: 'doc', content })
   markDocSeen(editor)
@@ -19,10 +22,13 @@ async function open(content: PmNode[]) {
 }
 
 const paragraph = (text: string, attrs?: PmNode['attrs']): PmNode => ({
-  type: 'docParagraph', attrs, content: [{ type: 'text', text }],
+  type: 'docParagraph',
+  attrs,
+  content: [{ type: 'text', text }],
 })
 const noteRef = (id: string, num: number): PmNode => ({
-  type: 'docNoteRef', attrs: { kind: 'footnote', id, num },
+  type: 'docNoteRef',
+  attrs: { kind: 'footnote', id, num },
 })
 
 it('cleans up only the last references removed in a successful deleteBlocks batch', async () => {
@@ -37,14 +43,27 @@ it('cleans up only the last references removed in a successful deleteBlocks batc
   const dropComment = vi.fn(() => true)
   const notes: AiNotesAccess = {
     list: () => ['1', '2', '3'].map((id) => ({ id, text: `Note ${id}` })),
-    add: vi.fn(), remove: vi.fn(() => true), replace: vi.fn(),
-    protectedMarkBlock: (_kind, id) => id === '3' ? 2 : null,
+    add: vi.fn(),
+    remove: vi.fn(() => true),
+    replace: vi.fn(),
+    protectedMarkBlock: (_kind, id) => (id === '3' ? 2 : null),
   }
   const comments = { list: () => [], reply: vi.fn(), resolve: vi.fn(), remove: dropComment }
-  const apply = (input: Record<string, unknown>) => executeTool(
-    editor, { id: 't', name: 'apply_ops', input }, { bullet: null, ordered: null },
-    undefined, undefined, null, comments, undefined, undefined, undefined, undefined, notes,
-  )
+  const apply = (input: Record<string, unknown>) =>
+    executeTool(
+      editor,
+      { id: 't', name: 'apply_ops', input },
+      { bullet: null, ordered: null },
+      undefined,
+      undefined,
+      null,
+      comments,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      notes,
+    )
   const dropFirst = { op: 'deleteBlocks', target: { blockIndexes: [0] } }
   const dry = await apply({ ops: [dropFirst], dryRun: true })
   expect(dry.isError).toBeFalsy()

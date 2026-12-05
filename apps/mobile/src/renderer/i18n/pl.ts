@@ -126,8 +126,10 @@ export const pl = {
     'Edytor został uruchomiony ponownie i tego dokumentu nie można już tu edytować ani zapisać. Otwórz go ponownie. Jeśli istnieje kopia odzyskiwania niezapisanych zmian, możesz ją przywrócić na ekranie głównym.',
   hwpLostReopen: 'Otwórz ponownie',
   hwpFlowAiBusy: 'AI pracuje nad dokumentem. Gdy skończy, możesz wrócić do pisania.',
-  hwpFlowRecoveryFailed: 'Nie udało się zapisać kopii do odzyskania. Zmiany z widoku czytania są w pamięci. Przed zamknięciem spróbuj ponownie lub udostępnij kopię.',
-  homeInterruptedSafWrite: 'Zapisywanie na Androidzie zostało przerwane. Kopia oryginalnego pliku jest dostępna do odzyskania.',
+  hwpFlowRecoveryFailed:
+    'Nie udało się zapisać kopii do odzyskania. Zmiany z widoku czytania są w pamięci. Przed zamknięciem spróbuj ponownie lub udostępnij kopię.',
+  homeInterruptedSafWrite:
+    'Zapisywanie na Androidzie zostało przerwane. Kopia oryginalnego pliku jest dostępna do odzyskania.',
   imageTooLargeError: 'Obraz przekracza limit 5 MiB.',
   imageUnsupportedTypeError: 'Obsługiwane są tylko obrazy PNG, JPG, GIF i WebP.',
   aiTitle: 'Asystent AI',
