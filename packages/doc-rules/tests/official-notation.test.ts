@@ -47,6 +47,12 @@ describe('times', () => {
     expect(readWordTimes('16시부터')).toEqual([{ text: '16시', suggested: '16:00' }])
   })
 
+  it('gives an hour under ten its zero', () => {
+    expect(readWordTimes('9:30에 모입니다.')).toEqual([{ text: '9:30', suggested: '09:30' }])
+    expect(readWordTimes('09:30~12:20')).toEqual([])
+    expect(readWordTimes('비율 3:1, 2025. 2. 1. 14:00')).toEqual([])
+  })
+
   it('gives both halves of the day when the text does not say which', () => {
     expect(readWordTimes('2시 30분')[0]?.suggested).toBe('02:30 또는 14:30')
   })
@@ -201,6 +207,23 @@ describe('budget tables', () => {
       '2행 30 × 3,000 ≠ 80,000',
       '4행 합계 150,000 ≠ 140,000',
     ])
+  })
+
+  it('checks a total written first, under the head, against the items', () => {
+    const fine = grid([
+      ['구분', '수량', '단가(원)', '금액(원)'],
+      ['합계', '', '', '150,000'],
+      ['간식', '30', '3,000', '90,000'],
+      ['문구', '30', '2,000', '60,000'],
+    ])
+    expect(budgetProblems(fine)).toEqual([])
+    const wrong = grid([
+      ['구분', '수량', '단가(원)', '금액(원)'],
+      ['합계', '', '', '160,000'],
+      ['간식', '30', '3,000', '90,000'],
+      ['문구', '30', '2,000', '60,000'],
+    ])
+    expect(budgetProblems(wrong).map((p) => p.label)).toEqual(['2행 합계 160,000 ≠ 150,000'])
   })
 
   it('accepts amounts in thousands of the unit price', () => {

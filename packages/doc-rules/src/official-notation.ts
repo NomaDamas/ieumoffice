@@ -15,6 +15,8 @@ export type TimeHit = { text: string; suggested: string }
 const MERIDIEM_TIME_RE =
   /(오전|오후|낮|밤|저녁|새벽)\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?/g
 const HOUR_MINUTE_RE = /(?<![\d.:])(\d{1,2})\s*시\s*(\d{1,2})\s*분(?!\s*간)/g
+/** A clock time whose hour has one digit (`9:30`), not part of a longer number or a ratio. */
+const SHORT_HOUR_CLOCK_RE = /(?<![\d:.])(\d):([0-5]\d)(?![\d:])/g
 const HOUR_ONLY_RE = /(?<![\d.:])(\d{1,2})\s*시(?![간대각점분])(?=\s|[,.)~부까에]|$)/g
 
 function clock(hour: number, minute: number): string | null {
@@ -24,7 +26,8 @@ function clock(hour: number, minute: number): string | null {
 
 /**
  * Times written in words (`오후 2시`, `14시 30분`) where the official rule wants the 24-hour
- * clock with a colon (`14:00`, `14:30`). Durations (`2시간`, `30분간`) are not times.
+ * clock with a colon (`14:00`, `14:30`), and clock times whose hour under ten lacks its zero
+ * (`9:30` → `09:30`). Durations (`2시간`, `30분간`) are not times.
  */
 export function readWordTimes(text: string): TimeHit[] {
   const hits: TimeHit[] = []
@@ -66,6 +69,12 @@ export function readWordTimes(text: string): TimeHit[] {
     const suggested = clock(hour, 0)
     if (!suggested) continue
     hits.push({ text: m[0], suggested })
+  }
+  // an hour under ten on the clock takes its zero: 9:30 → 09:30
+  for (const m of text.matchAll(SHORT_HOUR_CLOCK_RE)) {
+    const start = m.index ?? 0
+    if (!free(start, start + m[0].length)) continue
+    hits.push({ text: m[0], suggested: `0${m[1]}:${m[2]}` })
   }
   return hits
 }
@@ -379,6 +388,8 @@ export function budgetProblems(cells: readonly TableCell[]): BudgetProblem[] {
   let sinceSubtotal = 0
   let items = 0
   let itemCount = 0
+  // a planned budget puts its 합계 first, under the head; it is checked once the items are read
+  let leadingTotal: { row: number; amount: number } | null = null
   for (let row = headRow + 1; row < rows; row++) {
     const inRow = cells.filter((cell) => cell.row === row).sort((a, b) => a.col - b.col)
     const label = inRow.find((cell) => (cell.text ?? '').trim() !== '')?.text ?? ''
@@ -399,6 +410,10 @@ export function budgetProblems(cells: readonly TableCell[]): BudgetProblem[] {
       continue
     }
     if (TOTAL_RE.test(label)) {
+      if (amount !== null && itemCount === 0 && leadingTotal === null) {
+        leadingTotal = { row, amount }
+        continue
+      }
       if (amount !== null && itemCount > 0 && !sameSum(amount, items) && !sameSum(items, amount)) {
         out.push({
           row,
@@ -422,6 +437,17 @@ export function budgetProblems(cells: readonly TableCell[]): BudgetProblem[] {
         label: `${row + 1}행 ${withCommas(String(qty))} × ${withCommas(String(price))} ≠ ${withCommas(String(amount))}`,
       })
     }
+  }
+  if (
+    leadingTotal &&
+    itemCount > 0 &&
+    !sameSum(leadingTotal.amount, items) &&
+    !sameSum(items, leadingTotal.amount)
+  ) {
+    out.push({
+      row: leadingTotal.row,
+      label: `${leadingTotal.row + 1}행 합계 ${withCommas(String(leadingTotal.amount))} ≠ ${withCommas(String(items))}`,
+    })
   }
   return out
 }

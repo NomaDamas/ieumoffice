@@ -145,6 +145,16 @@ describe('OFFICIAL_STYLE_RULES', () => {
     expect(ids).toContain('official.closing-mark')
   })
 
+  it('names the humbling -오- of old letters with its plain form', () => {
+    const profile = baseProfile({
+      paragraphs: [{ index: 0, text: '1. 행사를 운영하고자 하오니 결재하여 주시기 바랍니다.' }],
+    })
+    const finding = audit(profile, OFFICIAL_STYLE_RULES).findings.find(
+      (f) => f.id === 'official.archaic-wording',
+    )
+    expect(finding?.places[0]?.label).toBe('하오니 → 하니')
+  })
+
   it('ignores properly spaced dates, URLs, and consistent prose endings', () => {
     const profile = baseProfile({
       paragraphs: [

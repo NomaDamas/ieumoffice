@@ -87,7 +87,7 @@ export const OFFICIAL_STYLE_RULES: RuleSet = {
       enabled: true,
       principle: 'official',
       title: '시각 표기 형식 확인',
-      why: '시각은 24시각제로 시와 분을 쌍점(:)으로 구분해 적습니다(오후 2시 30분 → 14:30).',
+      why: '시각은 24시각제로 시와 분을 쌍점(:)으로 구분해 적고, 10시 전은 앞에 0을 붙입니다(오후 2시 30분 → 14:30, 9:30 → 09:30).',
     },
     {
       id: 'official.sum-notation',
@@ -131,4 +131,9 @@ export const OFFICIAL_WORDING_PAIRS: readonly {
   { pattern: /시행코자/, term: '시행코자', plain: '시행하고자' },
   { pattern: /우천\s*시/, term: '우천 시', plain: '비가 오면' },
   { pattern: /제반(?=\s)/, term: '제반', plain: '여러' },
+  // the humbling '-오-' is not used in official writing; the honorific '-시-' is
+  { pattern: /하오니/, term: '하오니', plain: '하니' },
+  { pattern: /드리오니/, term: '드리오니', plain: '드리니' },
+  { pattern: /바라오니/, term: '바라오니', plain: '바라니' },
+  { pattern: /있사오니/, term: '있사오니', plain: '있으니' },
 ]
