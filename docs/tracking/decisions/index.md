@@ -199,6 +199,7 @@
 | [0203](0203-hwp-memo-edit-lock.md)                            | 한글 메모 창이 앵커를 읽기 전에 편집을 잠그고 HWPX 저장 중 본문 입력을 받는다                                     | 2026-12-04 |
 | [0204](0204-confirm-hidden-mindmap-link-changes.md)           | 마인드맵의 숨은 링크를 바꾸거나 지우기 전에 묻는다                                                                | 2026-12-04 |
 | [0205](0205-xlsx-save-keeps-existing-file.md)                 | 엑셀 저장에서 rename이 거절되면 기존 파일을 보존하고 쓰기 실패 시 복구한다                                        | 2026-12-04 |
+| [0206](0206-streamed-defined-name-dependencies.md)           | 나눠 불러오는 엑셀의 수식 묶음에서 이름 정의가 참조하는 칸도 읽는다                                                | 2026-12-04 |
 | [0211](0211-mobile-first-run-access-guide.md)                 | 모바일 첫 실행과 도움말에서 접근 범위를 안내하고 첫 실행에서 폴더를 연결할 수 있게 한다                           | 2026-12-04 |
 | [0212](0212-mobile-startup-splash.md)                         | 모바일 시작 화면을 띄우고 설정과 최근 문서를 읽은 뒤 첫 홈을 그린다                                               | 2026-12-04 |
 | [0213](0213-mobile-markdown-document-mode.md)                 | 모바일 마크다운 보기는 문서 모드를 켜서 인용·할 일·링크·취소선·가로줄을 그린다                                    | 2026-12-04 |
