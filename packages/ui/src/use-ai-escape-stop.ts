@@ -25,8 +25,7 @@ const NON_TEXT_INPUT_TYPES = new Set([
   'submit',
 ])
 
-const OVERLAY_SELECTOR =
-  '[role="dialog"][aria-modal="true"], dialog[open], [role="menu"], [role="listbox"]'
+const OVERLAY_SELECTOR = '[role="dialog"], dialog[open], [role="menu"], [role="listbox"]'
 
 const AI_COMPOSER_SELECTOR = '[data-ai-composer="true"], .ai-input-box'
 

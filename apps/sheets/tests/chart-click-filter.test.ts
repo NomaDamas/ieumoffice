@@ -486,4 +486,79 @@ describe('ChartFormatPane click-filter binding controls', () => {
     })
     expect(host.querySelector('.chart-click-filter-section')).toBeNull()
   })
+
+  it('switches ChartVisual between cross-filter and bar-format mode via chartClickFilter external store when format pane toggles', () => {
+    let formatOpen = false
+    let version = 0
+    const listeners = new Set<() => void>()
+    const notify = () => {
+      version += 1
+      for (const listener of listeners) listener()
+    }
+    const onApplyFilter = vi.fn()
+    const controller: ChartClickFilterController = {
+      resolve: () => ({ binding: SAMPLE_BINDING, activeValue: DEFAULT_ALL_VALUE }),
+      isFormatPaneOpen: () => formatOpen,
+      onApplyFilter,
+      onRequestBind: vi.fn(),
+      onUnbindFilter: vi.fn(),
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      getVersion: () => version,
+    }
+
+    const chart = makeChart(['barChart'], { barDirection: 'col' })
+    act(() => {
+      root.render(
+        createElement(ChartVisual, {
+          chart,
+          visualId: 'chart-1',
+          chartPath: 'xl/charts/chart1.xml',
+          sheetId: 'sheet-1',
+          chartEditing: { edits: new Map(), onEdit: vi.fn() },
+          chartClickFilter: controller,
+        }),
+      )
+    })
+
+    const filterHit = () =>
+      host.querySelector<SVGElement>('[data-chart-filter-hit="true"][data-filter-category="Seoul"]')
+    expect(filterHit()).not.toBeNull()
+    act(() => {
+      filterHit()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(onApplyFilter).toHaveBeenCalledTimes(1)
+    expect(onApplyFilter).toHaveBeenLastCalledWith(SAMPLE_BINDING, 'Seoul')
+
+    // Opening ChartFormatPane notifies the external store without re-rendering
+    // ChartVisual from a parent React tree (separate Univer float-DOM root).
+    act(() => {
+      formatOpen = true
+      notify()
+    })
+    expect(host.querySelector('[data-chart-filter-hit="true"]')).toBeNull()
+    const firstBar = host.querySelector<SVGRectElement>('svg.chart-svg rect')
+    expect(firstBar).not.toBeNull()
+    act(() => {
+      firstBar!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(onApplyFilter).toHaveBeenCalledTimes(1)
+    expect(getChartElementSelection()).toEqual({
+      visualId: 'chart-1',
+      element: { kind: 'series', seriesIndex: 0 },
+    })
+
+    // Closing ChartFormatPane re-enables click filtering immediately.
+    act(() => {
+      formatOpen = false
+      notify()
+    })
+    expect(filterHit()).not.toBeNull()
+    act(() => {
+      filterHit()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(onApplyFilter).toHaveBeenCalledTimes(2)
+  })
 })

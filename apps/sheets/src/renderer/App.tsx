@@ -1130,6 +1130,13 @@ export function App({
   )
   const chartDialogRef = useRef<{ kind: ChartDialogKind; editKey: string } | null>(null)
   chartDialogRef.current = chartDialog
+  // ChartVisual lives inside Univer's separate float-DOM React root and only
+  // re-renders on chartClickFilter external-store ticks. Notify it whenever the
+  // format pane opens or closes so bar/slice clicks switch between cross-filter
+  // mode and individual series/point format selection immediately.
+  useEffect(() => {
+    notifyChartFilterChange()
+  }, [chartDialog])
   const chartElement = useSyncExternalStore(
     subscribeChartElementSelection,
     getChartElementSelection,
@@ -2698,10 +2705,14 @@ export function App({
   useEffect(() => {
     let active = true
     void window.desktopApi?.consumeWorkbookLoadError?.().then((err) => {
-      if (active && err?.reason) setWorkbookLoadError(err.reason)
+      if (active && err?.reason) {
+        setOpeningWorkbook(false)
+        setWorkbookLoadError(err.reason)
+      }
     })
     const off = window.desktopApi?.onWorkbookLoadFailed?.((payload) => {
       setRetryingWorkbookLoad(false)
+      setOpeningWorkbook(false)
       setWorkbookLoadError(payload.reason)
     })
     return () => {
@@ -4843,9 +4854,6 @@ export function App({
         } finally {
           journalSuppression.active = false
         }
-        for (const rename of plan.sheetRenames) {
-          void dashboardHandlersRef.current().rewriteForSheetRename(rename.before, rename.after)
-        }
         // The CommandExecuted chart↔data sync listener is gated on
         // journalSuppression, so re-queue the sync for the cells this plan
         // actually changed.
@@ -4868,6 +4876,9 @@ export function App({
           }
         }
         for (const [sheetId, bounds] of chartSyncBounds) queueChartDataSync(sheetId, bounds)
+      }
+      for (const rename of plan.sheetRenames) {
+        void dashboardHandlersRef.current().rewriteForSheetRename(rename.before, rename.after)
       }
       const revision = prunedRevision ?? receipt.revision
       setRevision(revision)
@@ -6029,14 +6040,19 @@ export function App({
       }
       if (!(await openLazyWorkbook(selected, { onInitialRangeLoaded: finishOpening }))) {
         finishOpening()
-        setMessage(t('appOpenFailed'))
+        const reason = t('appOpenFailed')
+        setMessage(reason)
+        if (!lazyWorkbookRef.current) setWorkbookLoadError(reason)
         return
       }
       setEmptyCsvNotice(selected.emptyCsv === true)
       setOdsNotice(odsConversionNoticeOf(selected))
       setMessage(selected.emptyCsv ? '' : t('appOpened', { name: selected.name }))
     } catch (error: unknown) {
-      setMessage(error instanceof Error ? stripIpcErrorWrapper(error.message) : t('appOpenFailed'))
+      const reason =
+        error instanceof Error ? stripIpcErrorWrapper(error.message) : t('appOpenFailed')
+      setMessage(reason)
+      if (!lazyWorkbookRef.current) setWorkbookLoadError(reason)
       finishOpening()
     }
   }
@@ -6839,7 +6855,7 @@ export function App({
             : handleApplyHeaderFooterImpl(pageLayoutContext(), result)
         }
       />
-      {openingWorkbook && (
+      {openingWorkbook && !workbookLoadError && (
         <div className="workbook-opening-screen" role="status" aria-live="polite">
           {t('appOpeningWorkbook')}
         </div>

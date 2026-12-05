@@ -817,8 +817,7 @@ export function createInteractiveDashboardHandlers(
         const binding = findChartBindingForVisual(chart)
         if (!binding) return null
         const read = readTargetCellText(workbook, binding.target)
-        if (!read.ok) return null
-        return { binding, activeValue: read.value }
+        return { binding, activeValue: read.ok ? read.value : null }
       },
       isFormatPaneOpen: () => deps.isFormatPaneOpen(),
       onApplyFilter(binding, nextValue) {

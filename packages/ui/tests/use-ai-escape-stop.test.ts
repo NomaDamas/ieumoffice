@@ -284,4 +284,19 @@ describe('useAiEscapeStop', () => {
     pressEscape(document.body)
     expect(onStop).not.toHaveBeenCalled()
   })
+
+  it('does not stop when a non-modal role="dialog" popover is open', () => {
+    const onStop = vi.fn()
+    act(() => root.render(createElement(ComposerHarness, { busy: true, onStop })))
+
+    const popover = document.createElement('div')
+    popover.setAttribute('role', 'dialog')
+    document.body.append(popover)
+    try {
+      pressEscape(document.body)
+      expect(onStop).not.toHaveBeenCalled()
+    } finally {
+      popover.remove()
+    }
+  })
 })

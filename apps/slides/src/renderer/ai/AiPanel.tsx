@@ -2613,8 +2613,7 @@ export function AiPanel({
     onStop: cancel,
     isBlocked: () =>
       document.fullscreenElement !== null ||
-      document.querySelector('.slideshow-overlay, .slide-show-overlay, [data-slideshow="true"]') !==
-        null,
+      document.querySelector('.slideshow, .presenter') !== null,
   })
 
   // Abort a QC pass still running when the panel unmounts (new file / panel remount by key)
