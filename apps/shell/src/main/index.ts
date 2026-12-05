@@ -167,6 +167,11 @@ import { writeDocumentFileOnly } from './document-file-only'
 import { setEditorEntranceAsker } from '@genoffice/electron-utils/editor-entrance'
 import { aiFeaturesOn, appChoice } from '@genoffice/electron-utils/app-choice'
 import {
+  installProxyRoutingDispatcher,
+  redactProxyUrl,
+  resolveProxyUrlFromEnv,
+} from '@genoffice/electron-utils/proxy-dispatcher'
+import {
   editorItemOfTabKind,
   hiddenNewDocumentKinds,
   type EditorItemId,
@@ -693,6 +698,7 @@ import { normalizeAgentPrefs } from '../shared/agent-api'
 import {
   droppedSkillSourceOf,
   normalizeAiSettings,
+  setAiProxyRouteResolver,
   setAiSecretCodec,
   type AiSettings,
 } from '@genoffice/ai-provider'
@@ -10766,14 +10772,7 @@ function installDockMenu(): void {
 // env vars, so fall back to the system HTTP proxy. The renderer uses Chromium's system proxy and
 // is unaffected. Same bootstrap as slides-main startSlidesStandalone.
 async function installMainProcessProxy(): Promise<void> {
-  let proxyUrl = [
-    process.env.HTTPS_PROXY,
-    process.env.https_proxy,
-    process.env.HTTP_PROXY,
-    process.env.http_proxy,
-    process.env.ALL_PROXY,
-    process.env.all_proxy,
-  ].find((v) => v && /^https?:\/\//.test(v))
+  let proxyUrl = resolveProxyUrlFromEnv(process.env)
   if (!proxyUrl) {
     try {
       // PAC/rule proxies answer per-host; one dispatcher serves every main-process
@@ -10788,12 +10787,12 @@ async function installMainProcessProxy(): Promise<void> {
   }
   if (!proxyUrl) return
   try {
-    const { ProxyAgent, setGlobalDispatcher } = await import('undici')
-    setGlobalDispatcher(new ProxyAgent(proxyUrl))
+    const dispatcher = await installProxyRoutingDispatcher({ proxyUrl })
+    setAiProxyRouteResolver((url) => dispatcher.routeFor(url))
     // strip user:pass credentials before logging
-    console.log('[proxy] main-process fetch via', proxyUrl.replace(/\/\/[^@/]*@/, '//***@'))
+    console.log('[proxy] main-process fetch via', redactProxyUrl(proxyUrl))
   } catch (e) {
-    console.warn('[proxy] failed to set ProxyAgent:', e)
+    console.warn('[proxy] failed to set proxy dispatcher:', e)
   }
 }
 

@@ -118,6 +118,11 @@ import { DocumentPassword } from '@genoffice/electron-utils/document-password'
 import { documentPasswordText } from '@genoffice/ui/document-password-strings'
 import { atomicWriteVia, withDocumentWriteLock } from '@genoffice/electron-utils/atomic-write'
 import {
+  installProxyRoutingDispatcher,
+  redactProxyUrl,
+  resolveProxyUrlFromEnv,
+} from '@genoffice/electron-utils/proxy-dispatcher'
+import {
   brandText,
   createI18n,
   getUiLang,
@@ -137,6 +142,7 @@ import {
   isAiOverloadedError,
   chatForProvider,
   maxOutputTokensOf,
+  setAiProxyRouteResolver,
   setAiUserAgent,
   setRescueFetch,
   streamForProvider,
@@ -7064,21 +7070,15 @@ export {
 async function applyMainProcessProxy(): Promise<void> {
   const setDispatcher = async (proxyUrl: string) => {
     try {
-      const { ProxyAgent, setGlobalDispatcher } = await import('undici')
-      setGlobalDispatcher(new ProxyAgent(proxyUrl))
+      const dispatcher = await installProxyRoutingDispatcher({ proxyUrl })
+      setAiProxyRouteResolver((url) => dispatcher.routeFor(url))
       // strip user:pass credentials before logging
-      console.log('[proxy] main-process fetch via', proxyUrl.replace(/\/\/[^@/]*@/, '//***@'))
+      console.log('[proxy] main-process fetch via', redactProxyUrl(proxyUrl))
     } catch (e) {
-      console.warn('[proxy] failed to set ProxyAgent:', e)
+      console.warn('[proxy] failed to set proxy dispatcher:', e)
     }
   }
-  const envProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy ||
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.ALL_PROXY ||
-    process.env.all_proxy
+  const envProxy = resolveProxyUrlFromEnv(process.env)
   if (envProxy) {
     await setDispatcher(envProxy)
     return
