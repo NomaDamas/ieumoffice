@@ -1,8 +1,8 @@
 // Reads computed style snapshots from a same-origin script-less preview iframe (same field shape
 // as the desktop inspector.js) and defines the style undo-coalescing window.
-import type { ComputedSnapshot } from '../../../../../html/src/renderer/preview/inspector-protocol'
+import type { ComputedSnapshot as InspectorSnapshot } from '../../../../../html/src/renderer/preview/inspector-protocol'
 
-export type { ComputedSnapshot }
+export type ComputedSnapshot = InspectorSnapshot & { readonly fontFamily?: string }
 
 /** Repeated style edits on the same element & property set within this window share one undo step. */
 export const STYLE_UNDO_COALESCE_MS = 800
@@ -67,6 +67,7 @@ export function readElementSnapshot(el: Element, frameWindow: Window): ComputedS
   const imgEl = isImg ? (el as HTMLImageElement) : null
   return {
     color: rgbToHex(c.color),
+    fontFamily: c.fontFamily,
     fontSize: roundPx(c.fontSize),
     fontWeight: c.fontWeight,
     fontStyle: c.fontStyle,
