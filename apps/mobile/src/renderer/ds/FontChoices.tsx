@@ -9,7 +9,9 @@ export interface FontChoice<T extends string = string> {
 
 interface FontChoicesProps<T extends string> {
   readonly label: string
+  /** Choices allowed by the editor, including closed lists such as the PDF fonts. */
   readonly options: readonly FontChoice<T>[]
+  /** A selected option or null. The trigger owns current, inherited, mixed and disabled states. */
   readonly value: T | null
   readonly onChange: (value: T) => void
   readonly layout?: 'list' | 'row'

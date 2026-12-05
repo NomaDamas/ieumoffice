@@ -1,5 +1,6 @@
 import type { Lang } from '@genoffice/i18n'
 import type { FontChoice } from '../../ds/FontChoices'
+import './fonts.css'
 
 export const BUNDLED_DOCUMENT_FONT_NAMES = ['맑은 고딕', '바탕', '나눔고딕'] as const
 
