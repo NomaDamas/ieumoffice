@@ -230,7 +230,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     /**
      * Paints the WebView with the launch screen's surface colour so no black frame shows between
      * the native launch screen and the first web paint. The colour lives in the app module
-     * (`native-config/android/res/values*/ieum_launch_colors.xml`, light and night), so it is
+     * (`ieum_launch_colors.xml` under `native-config/android/res/values` and `values-night`), so it is
      * looked up by name; without it the WebView keeps its default background.
      */
     private fun paintLaunchSurface(webView: WebView) {
