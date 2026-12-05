@@ -1,6 +1,6 @@
 {
   "name": "@rhwp/core",
-  "version": "0.9.1-ieum.46",
+  "version": "0.9.1-ieum.47",
   "description": "rhwp v0.9.1 HWP/HWPX engine (WebAssembly) rebuilt with the patches in ./patches",
   "private": true,
   "type": "module",
@@ -77,9 +77,10 @@
       "0075-column-starts-on-save.patch",
       "0076-zone-under-self-spaced-band.patch",
       "0077-tab-rows-kept-when-widths-filled.patch",
-      "0078-column-table-not-above-paragraph.patch"
+      "0078-column-table-not-above-paragraph.patch",
+      "0079-hwpx-tab-rows-kept-when-widths-filled.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "1f43be99f0bb68147339d83c18770f4ffdefbc7ce3a4d455f6925bcf3bf33201"
+    "wasmSha256": "81f20add6632dba5efea0681a8e7d9d690a1ec7777bdc1a5fd3decbc2f40e689"
   }
 }
