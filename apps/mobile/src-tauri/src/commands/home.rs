@@ -5,7 +5,7 @@ use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use crate::storage::{MobileDocSession, ThumbnailPayload};
 use crate::storage::home::{
     AppInfo, ClearStorageKind, ClearStorageResult, CountFolderEntriesResult, DeleteFilesResult,
-    FavoriteEntry, FavoriteGroup, FileRef, FileRefBytes, FolderEntry, HomeOkResult, HomeService,
+    DeviceDoc, DeviceDocsAccess, FavoriteEntry, FavoriteGroup, FileRef, FileRefBytes, FolderEntry, HomeOkResult, HomeService,
     IncomingBatch, LinkedFolder, RecentMetaEntry, StorageUsage, UnlinkFolderResult,
 };
 use std::sync::Arc;
@@ -78,6 +78,33 @@ pub async fn mobile_home_open_folder_entry(
     entry_id: String,
 ) -> MobileResult<MobileDocSession> {
     blocking(state, move |s| s.open_folder_entry(&folder_id, &entry_id)).await
+}
+
+/// Whole-device document access (decision 0218): Android 11+ "All files access".
+#[tauri::command]
+pub async fn mobile_home_device_docs_access(state: Home<'_>) -> MobileResult<DeviceDocsAccess> {
+    blocking(state, |s| Ok(s.device_docs_access())).await
+}
+
+/// Opens the system page for the access and answers once the person comes back.
+#[tauri::command]
+pub async fn mobile_home_request_device_docs_access(
+    state: Home<'_>,
+) -> MobileResult<DeviceDocsAccess> {
+    blocking(state, |s| Ok(s.request_device_docs_access())).await
+}
+
+#[tauri::command]
+pub async fn mobile_home_list_device_docs(state: Home<'_>) -> MobileResult<Vec<DeviceDoc>> {
+    blocking(state, |s| s.list_device_docs()).await
+}
+
+#[tauri::command]
+pub async fn mobile_home_open_device_doc(
+    state: Home<'_>,
+    id: String,
+) -> MobileResult<MobileDocSession> {
+    blocking(state, move |s| s.open_device_doc(&id)).await
 }
 
 /// Not in the spec 3.20 table: opens a favorite that has left the recent list.

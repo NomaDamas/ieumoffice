@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { LANGS } from '../../../packages/i18n/src/index'
 import { productName } from '../../../packages/i18n/src/product'
 import { inlineStartupSplash } from '../config/startupSplash'
-import { STARTUP_LANG_KEY } from '../src/renderer/startup'
+import {
+  SPLASH_MIN_FIRST_MS,
+  SPLASH_MIN_MS,
+  STARTUP_LANG_KEY,
+  STARTUP_THEME_KEY,
+} from '../src/renderer/startup'
 
 const html = inlineStartupSplash(
   readFileSync(
@@ -51,5 +56,42 @@ describe('startup product name before the app bundle loads', () => {
 
   it('uses the browser language even when storage is blocked', () => {
     expect(bootBrand('ko-KR', 'en', true)).toEqual({ name: productName('ko'), lang: 'ko' })
+  })
+})
+
+describe('startup splash minimum time', () => {
+  function bootMinimum(theme: string | null, storageBlocked = false) {
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const localStorage = {
+      getItem(key: string) {
+        if (storageBlocked) throw new Error('Storage blocked')
+        return key === STARTUP_THEME_KEY ? theme : null
+      },
+    }
+    for (const script of document.querySelectorAll('script:not([src])')) {
+      const run = new Function('document', 'navigator', 'localStorage', script.textContent ?? '')
+      run(document, { language: 'ko-KR' }, localStorage)
+    }
+    return Number(document.documentElement.dataset.launchMinMs)
+  }
+
+  it('is longer on the first launch, before any startup theme is remembered', () => {
+    expect(bootMinimum(null)).toBe(SPLASH_MIN_FIRST_MS)
+  })
+
+  it.each(['light', 'dark', 'system'])('is the usual time once %s is remembered', (theme) => {
+    expect(bootMinimum(theme)).toBe(SPLASH_MIN_MS)
+  })
+
+  it('is the usual time when storage is blocked', () => {
+    expect(bootMinimum(null, true)).toBe(SPLASH_MIN_MS)
+  })
+
+  it('animates the brand only without reduced motion', () => {
+    expect(html).toMatch(/\.launch-brand img \{\s*animation: launch-icon/)
+    expect(html).toMatch(/#launch-product-name \{\s*animation: launch-name/)
+    expect(html).toMatch(
+      /prefers-reduced-motion: reduce\)[\s\S]*\.launch-brand img,\s*#launch-product-name \{\s*animation: none/,
+    )
   })
 })

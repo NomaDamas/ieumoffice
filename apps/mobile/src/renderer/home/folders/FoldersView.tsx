@@ -16,6 +16,7 @@ import { useMobileLocale } from '../../i18n'
 import { HomeConfirmDialog } from '../actions'
 import type { HomeHost } from '../homeHost'
 import { useFoldersRevision } from '../homeRuntime'
+import { DeviceDocsBrowser, DeviceDocsEntry, useDeviceDocsAccess } from './DeviceDocs'
 import { FolderBrowser } from './FolderBrowser'
 import {
   countOf,
@@ -54,6 +55,8 @@ export function FoldersView({ host }: { readonly host: HomeHost }) {
   const [place, setPlace] = useState<Place | null>(null)
   const [menuFolder, setMenuFolder] = useState<LinkedFolder | null>(null)
   const [pending, setPending] = useState<PendingRemoval | null>(null)
+  const [deviceOpen, setDeviceOpen] = useState(false)
+  const device = useDeviceDocsAccess(client)
   const foldersRevision = useFoldersRevision()
   const busy = useRef(false)
 
@@ -160,6 +163,20 @@ export function FoldersView({ host }: { readonly host: HomeHost }) {
 
   const current = place ? folders.find((folder) => folder.id === place.folderId) : undefined
 
+  if (deviceOpen && client && device.access?.granted) {
+    return (
+      <DeviceDocsBrowser
+        host={host}
+        client={client}
+        onClose={() => setDeviceOpen(false)}
+        onRevoked={() => {
+          setDeviceOpen(false)
+          void device.recheck()
+        }}
+      />
+    )
+  }
+
   if (place && current && client) {
     return (
       <FolderBrowser
@@ -189,6 +206,13 @@ export function FoldersView({ host }: { readonly host: HomeHost }) {
       aria-label={t('homeFolderListLabel')}
       data-testid="home-folders"
     >
+      <DeviceDocsEntry
+        client={client}
+        access={device.access}
+        onAccess={device.set}
+        onOpen={() => setDeviceOpen(true)}
+        toast={toast}
+      />
       {folders.length === 0 ? (
         (loaded || !client) && (
           <EmptyState

@@ -13,7 +13,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
-use tauri_plugin_ieum_mobile::fs::{HostFileBridge, MockIncomingFile, MockPickedDoc};
+use ieumoffice_mobile_lib::storage::home::DeviceDocsAccess;
+use tauri_plugin_ieum_mobile::fs::{
+    HostFileBridge, MockIncomingFile, MockPickedDoc, NativeDeviceDoc,
+};
 
 struct Env {
     _tmp: tempfile::TempDir,
@@ -1122,4 +1125,103 @@ fn app_info_screen_and_external_links() {
             "mailto:reader@example.com".to_string(),
         ]
     );
+}
+
+// --- Whole-device documents (decision 0218) ---
+
+fn device_doc(id: u32, name: &str, modified_ms: i64, path: &str) -> NativeDeviceDoc {
+    NativeDeviceDoc {
+        uri: format!("content://media/external/file/{id}"),
+        name: name.to_string(),
+        size_bytes: Some(10),
+        modified_ms: Some(modified_ms),
+        relative_path: Some(path.to_string()),
+    }
+}
+
+#[test]
+fn device_docs_are_unsupported_and_empty_where_the_os_has_no_such_access() {
+    let env = env();
+    assert_eq!(env.home.device_docs_access(), DeviceDocsAccess::UNSUPPORTED);
+    assert_eq!(env.home.request_device_docs_access(), DeviceDocsAccess::UNSUPPORTED);
+    assert_eq!(env.bridge.device_docs_requests(), 0);
+    assert!(env.home.list_device_docs().unwrap().is_empty());
+}
+
+#[test]
+fn device_docs_request_answers_the_state_after_the_person_returns() {
+    let env = env();
+    env.bridge.set_device_docs_access(DeviceDocsAccess { supported: true, granted: false });
+    let refused = env.home.request_device_docs_access();
+    assert_eq!(refused, DeviceDocsAccess { supported: true, granted: false });
+    let err = env.home.list_device_docs().unwrap_err();
+    assert_eq!(err.code, MobileErrorCode::PermissionDenied);
+    env.bridge.set_device_docs_grant_on_request(true);
+    let granted = env.home.request_device_docs_access();
+    assert_eq!(granted, DeviceDocsAccess { supported: true, granted: true });
+    assert_eq!(env.bridge.device_docs_requests(), 2);
+    assert!(env.home.device_docs_access().granted);
+}
+
+#[test]
+fn device_docs_list_openable_documents_newest_first_without_locations() {
+    let env = env();
+    env.bridge.set_device_docs_access(DeviceDocsAccess { supported: true, granted: true });
+    env.bridge.add_device_doc(device_doc(1, "old.hwp", 100, "Documents/"), b"hwp");
+    env.bridge.add_device_doc(device_doc(2, "new.pdf", 300, "Download/"), b"%PDF");
+    env.bridge.add_device_doc(device_doc(3, "mid.docx", 200, ""), b"PK");
+    env.bridge.add_device_doc(device_doc(4, "photo.jpg", 400, "DCIM/"), b"jpg");
+    let docs = env.home.list_device_docs().unwrap();
+    let names: Vec<&str> = docs.iter().map(|d| d.name.as_str()).collect();
+    assert_eq!(names, ["new.pdf", "mid.docx", "old.hwp"]);
+    assert_eq!(docs[0].format, MobileDocFormat::Pdf);
+    assert_eq!(docs[0].location.as_deref(), Some("Download"));
+    assert_eq!(docs[1].location, None);
+    let json = serde_json::to_string(&docs).unwrap();
+    assert!(!json.contains("content://"), "{json}");
+
+    // The open gate narrows the list too.
+    env.files.set_openable_formats(&["hwp".to_string()]);
+    let docs = env.home.list_device_docs().unwrap();
+    let names: Vec<&str> = docs.iter().map(|d| d.name.as_str()).collect();
+    assert_eq!(names, ["old.hwp"]);
+}
+
+#[test]
+fn a_device_doc_opens_like_a_folder_file_and_joins_the_recent_list() {
+    let env = env();
+    env.bridge.set_device_docs_access(DeviceDocsAccess { supported: true, granted: true });
+    env.bridge.add_device_doc(device_doc(9, "plan.md", 100, "Documents/"), b"# plan");
+    let id = env.home.list_device_docs().unwrap()[0].id.clone();
+    let session = env.home.open_device_doc(&id).unwrap();
+    assert_eq!(session.name, "plan.md");
+    assert_eq!(session.format, MobileDocFormat::Md);
+    let recent = env.files.list_recent_docs().unwrap();
+    assert!(recent.iter().any(|r| r.name == "plan.md"));
+
+    // An id from no listing is refused.
+    let err = env.home.open_device_doc("nope").unwrap_err();
+    assert_err(err, MobileErrorCode::InternalError, "mobile.home.notFound");
+
+    // Turning the access off stops the open even with a known id.
+    env.bridge.set_device_docs_access(DeviceDocsAccess { supported: true, granted: false });
+    let err = env.home.open_device_doc(&id).unwrap_err();
+    assert_eq!(err.code, MobileErrorCode::PermissionDenied);
+}
+
+#[test]
+fn device_docs_outside_the_media_index_are_not_listed() {
+    let env = env();
+    env.bridge.set_device_docs_access(DeviceDocsAccess { supported: true, granted: true });
+    env.bridge.add_device_doc(
+        NativeDeviceDoc {
+            uri: "content://com.example.docs/document/1".to_string(),
+            name: "x.hwp".to_string(),
+            size_bytes: None,
+            modified_ms: None,
+            relative_path: None,
+        },
+        b"hwp",
+    );
+    assert!(env.home.list_device_docs().unwrap().is_empty());
 }

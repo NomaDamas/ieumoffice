@@ -211,3 +211,4 @@
 | [0215](0215-agent-protected-project-data.md)                  | 에이전트 세션의 프로젝트 데이터를 보호하고 승인할 때 열린 문서를 확인한다                                         | 2026-12-05 |
 | [0216](0216-codex-chat-requires-permission-profile.md)        | 기본 AI의 Codex는 Windows에서 MXC로 띄워 권한 프로필을 확인한 뒤 입력을 보낸다(MXC 없는 Windows는 예전대로)       | 2026-12-05 |
 | [0217](0217-drive-materials-ai-send-guard.md)                 | 만들기 자료의 드라이브 출처를 새 탭에서 기억하고 무료 AI 전송을 거절한다                                          | 2026-12-05 |
+| [0218](0218-mobile-onboarding-device-documents.md)            | 모바일 첫 실행을 다섯 장 소개로 바꾸고, Android에서 기기 문서 찾기(모든 파일 접근)를 선택 권한으로 둔다           | 2026-12-05 |

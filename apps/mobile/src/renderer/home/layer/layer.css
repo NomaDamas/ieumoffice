@@ -102,49 +102,357 @@
   color: var(--text-primary);
 }
 
-/* First-run guide: a full-screen layer over the home, which stays mounted below it. */
+/* First-run guide: five full-screen pages over the home, which stays mounted below it. */
 .home-run-first {
   position: fixed;
   inset: 0;
   z-index: var(--m-z-modal);
   display: flex;
-  overflow: auto;
-  scrollbar-width: thin;
-  padding: calc(var(--m-space-4) + var(--m-safe-top)) calc(var(--m-space-4) + var(--m-safe-right))
-    calc(var(--m-space-4) + var(--m-safe-bottom)) calc(var(--m-space-4) + var(--m-safe-left));
+  flex-direction: column;
+  padding: var(--m-safe-top) var(--m-safe-right) var(--m-safe-bottom) var(--m-safe-left);
   background: var(--bg-content);
+  color: var(--text-primary);
 }
 
-.home-run-first-card {
+.home-run-first-top {
+  position: absolute;
+  inset-block-start: var(--m-safe-top);
+  inset-inline: var(--m-safe-left) var(--m-safe-right);
+  z-index: var(--m-z-page-1);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-block-size: var(--m-appbar-h);
+  padding-inline: var(--m-space-2);
+  pointer-events: none;
+}
+
+.home-run-first-top > * {
+  pointer-events: auto;
+}
+
+/* Up and down stays the page's own scroll; sideways moves are the swipe. */
+.home-run-first-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.home-run-first-track {
+  display: flex;
+  height: 100%;
+  transition: transform var(--m-motion-sheet) var(--m-ease-standard);
+}
+
+.home-run-first-track[data-dragging] {
+  transition: none;
+}
+
+.home-run-first-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.home-run-first-page-body {
   margin: auto;
-  flex: none;
   width: 100%;
-  max-width: var(--m-panel-w);
+  max-width: var(--m-measure);
   display: flex;
   flex-direction: column;
-  gap: var(--m-space-4);
+  gap: var(--m-space-5);
+  /* room for the skip button above; the last page has none */
+  padding: var(--m-appbar-h) var(--m-space-6) var(--m-space-4);
 }
 
 .home-run-first-title {
   margin: 0;
   font-size: var(--m-text-title-l);
   font-weight: 700;
+  line-height: var(--m-line-tight);
   color: var(--text-primary);
   outline: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .home-run-first-body {
   margin: 0;
   font-size: var(--m-text-body);
   line-height: var(--m-line-body);
-  color: var(--text-primary);
+  color: var(--text-secondary);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
-.home-run-first-actions {
+/* Page 1: the app icon, the name, one line. */
+.home-run-first-hero {
   display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--m-space-4);
+  text-align: center;
+}
+
+.home-run-first-app-icon {
+  margin-block-end: var(--m-space-4);
+}
+
+.home-run-first-app-icon img {
+  border-radius: 0;
+}
+
+.home-run-first-brand {
+  font-size: calc(var(--m-text-title-l) * 1.25);
+}
+
+/* Pages 2 and 3: three cards, the icon beside the text. */
+.home-run-first-features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-3);
+}
+
+.home-run-first-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--m-space-4);
+  padding: var(--m-space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--m-radius-card);
+  background: var(--surface);
+}
+
+.home-run-first-feature-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--m-accent);
+}
+
+.home-run-first-feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-1);
+  min-width: 0;
+}
+
+.home-run-first-feature-title {
+  font-size: var(--m-text-title-m);
+  font-weight: 700;
+  line-height: var(--m-line-tight);
+  overflow-wrap: anywhere;
+}
+
+.home-run-first-feature-body {
+  font-size: var(--m-text-body-s);
+  line-height: var(--m-line-body);
+  color: var(--text-secondary);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* Page 4: three marks side by side. */
+.home-run-first-free {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--m-space-3);
+}
+
+.home-run-first-free-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: var(--m-space-2);
+  min-block-size: calc(2 * var(--m-hit));
+  padding: var(--m-space-3) var(--m-space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--m-radius-card);
+  background: var(--surface);
+  font-size: var(--m-text-body-s);
+  font-weight: 700;
+  line-height: var(--m-line-tight);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.home-run-first-free-tile svg {
+  color: var(--m-accent);
+}
+
+/* Page 5: what to allow. One screen; the full list of what the app uses is in Help. */
+.home-run-first-page[data-page='access'] .home-run-first-page-body {
+  gap: var(--m-space-3);
+  padding-block: var(--m-space-4);
+}
+
+.home-run-first-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-2);
+}
+
+.home-run-first-perm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-3);
+  padding: var(--m-space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--m-radius-card);
+  background: var(--surface);
+}
+
+.home-run-first-perm[data-main] {
+  box-shadow: var(--m-elev-1);
+}
+
+.home-run-first-perm[data-compact] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon title action'
+    'body body body';
+  align-items: center;
+  gap: var(--m-space-2) var(--m-space-3);
+  padding: var(--m-space-3) var(--m-space-4);
+}
+
+.home-run-first-perm[data-compact] > .home-run-first-perm-icon {
+  grid-area: icon;
+}
+
+.home-run-first-perm[data-compact] > .home-run-first-perm-title {
+  grid-area: title;
+}
+
+.home-run-first-perm[data-compact] > .ds-btn {
+  grid-area: action;
+}
+
+.home-run-first-perm[data-compact] > .home-run-first-perm-body {
+  grid-area: body;
+}
+
+.home-run-first-perm-head {
+  display: flex;
+  align-items: center;
+  gap: var(--m-space-3);
+}
+
+.home-run-first-perm-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--m-accent);
+}
+
+.home-run-first-perm-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--m-text-title-m);
+  font-weight: 700;
+  line-height: var(--m-line-tight);
+  overflow-wrap: anywhere;
+}
+
+.home-run-first-badge {
+  flex: none;
+  padding: var(--m-space-half) var(--m-space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--m-radius-full);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--m-text-caption);
+  font-weight: 700;
+  line-height: var(--m-line-tight);
+}
+
+.home-run-first-perm-body {
+  margin: 0;
+  font-size: var(--m-text-body-s);
+  line-height: var(--m-line-body);
+  color: var(--text-secondary);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.home-run-first-perm > .ds-btn {
+  flex: none;
+}
+
+.home-run-first-perm-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-space-2);
+  min-block-size: var(--m-btn-h);
+  margin: 0;
+  border-radius: var(--m-radius-control);
+  background: var(--surface-subtle);
+  font-weight: 700;
+}
+
+.home-run-first-perm-done svg {
+  color: var(--m-accent);
+}
+
+.home-run-first-note {
+  margin: 0;
+  font-size: var(--m-text-caption);
+  line-height: var(--m-line-body);
+  color: var(--text-secondary);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.home-run-first-bottom {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--m-space-4);
+  padding: var(--m-space-3) var(--m-space-6) var(--m-space-4);
+}
+
+.home-run-first-bottom > .ds-btn {
+  flex: none;
+  max-width: var(--m-measure);
+}
+
+.home-run-first-dots {
+  display: flex;
+  gap: var(--m-space-2);
+}
+
+.home-run-first-dot {
+  inline-size: var(--m-space-2);
+  block-size: var(--m-space-2);
+  border-radius: var(--m-radius-full);
+  background: var(--m-control-edge);
+  transition:
+    inline-size var(--m-motion-standard) var(--m-ease-standard),
+    background-color var(--m-motion-standard) var(--m-ease-standard);
+}
+
+.home-run-first-dot[data-current] {
+  inline-size: var(--m-space-6);
+  background: var(--m-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-run-first-track,
+  .home-run-first-dot {
+    transition: none;
+  }
 }

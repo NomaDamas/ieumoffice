@@ -5,6 +5,7 @@ import {
   countFolderEntries,
   deleteFiles,
   deleteGroup,
+  deviceDocsAccess,
   duplicateFile,
   type FileRef,
   HOME_ERROR_KEYS,
@@ -12,8 +13,10 @@ import {
   listFavorites,
   listFolder,
   listFolders,
+  listDeviceDocs,
   listGroups,
   moveToGroup,
+  openDeviceDoc,
   openExternalUrl,
   openFolderEntry,
   openIncomingEntry,
@@ -21,6 +24,7 @@ import {
   readFileRefBytes,
   recentMeta,
   renameFile,
+  requestDeviceDocsAccess,
   saveGroup,
   setFavorite,
   setKeepScreenOn,
@@ -68,6 +72,30 @@ const CASES: readonly Case[] = [
     args: undefined,
   },
   { name: 'linkFolder', run: (c) => linkFolder(c), command: 'mobile_home_link_folder', args: {} },
+  {
+    name: 'deviceDocsAccess',
+    run: (c) => deviceDocsAccess(c),
+    command: 'mobile_home_device_docs_access',
+    args: undefined,
+  },
+  {
+    name: 'requestDeviceDocsAccess',
+    run: (c) => requestDeviceDocsAccess(c),
+    command: 'mobile_home_request_device_docs_access',
+    args: undefined,
+  },
+  {
+    name: 'listDeviceDocs',
+    run: (c) => listDeviceDocs(c),
+    command: 'mobile_home_list_device_docs',
+    args: undefined,
+  },
+  {
+    name: 'openDeviceDoc',
+    run: (c) => openDeviceDoc(c, 'd1'),
+    command: 'mobile_home_open_device_doc',
+    args: { id: 'd1' },
+  },
   {
     name: 'linkFolder with replaceId',
     run: (c) => linkFolder(c, 'f1'),
@@ -273,6 +301,7 @@ describe('non-array tolerance', () => {
     ['deleteGroup', (c) => deleteGroup(c, 'g1')],
     ['moveToGroup', (c) => moveToGroup(c, [recentRef], null)],
     ['recentMeta', (c) => recentMeta(c)],
+    ['listDeviceDocs', (c) => listDeviceDocs(c)],
   ]
 
   it.each(listWrappers)('%s returns [] for { ok: true }', async (_name, run) => {
@@ -320,6 +349,32 @@ describe('non-array tolerance', () => {
   it('setKeepScreenOn resolves to undefined', async () => {
     const { client } = makeClient(() => ({ ok: true }))
     await expect(setKeepScreenOn(client, true)).resolves.toBeUndefined()
+  })
+})
+
+describe('device document access', () => {
+  it('answers unsupported for a stub answer', async () => {
+    for (const answer of [{ ok: true }, null, undefined, 'x']) {
+      const { client } = makeClient(() => answer)
+      await expect(deviceDocsAccess(client)).resolves.toEqual({ supported: false, granted: false })
+      await expect(requestDeviceDocsAccess(client)).resolves.toEqual({
+        supported: false,
+        granted: false,
+      })
+    }
+  })
+
+  it('never reports granted without supported', async () => {
+    const { client } = makeClient(() => ({ supported: false, granted: true }))
+    await expect(deviceDocsAccess(client)).resolves.toEqual({ supported: false, granted: false })
+  })
+
+  it('passes a real answer through', async () => {
+    const { client } = makeClient(() => ({ supported: true, granted: true }))
+    await expect(requestDeviceDocsAccess(client)).resolves.toEqual({
+      supported: true,
+      granted: true,
+    })
   })
 })
 

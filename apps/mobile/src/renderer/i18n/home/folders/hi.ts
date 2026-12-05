@@ -23,4 +23,33 @@ export const hi = {
   homeFolderPath: 'मौजूदा फ़ोल्डर',
   homeFolderSubfolder: 'फ़ोल्डर',
   homeFolderInsideEmpty: 'इस फ़ोल्डर में खोलने लायक कोई दस्तावेज़ या तस्वीर नहीं है।',
+  homeDeviceDocsTitle: 'इस डिवाइस के दस्तावेज़',
+  homeDeviceDocsRowMeta: 'फ़ोन के सभी दस्तावेज़ एक सूची में',
+  homeDeviceDocsAskBody:
+    'इस फ़ोन पर HWP, Word, Excel, PDF और दूसरे दस्तावेज़ अपने-आप ढूँढकर यहाँ एक साथ दिखाता है।',
+  homeDeviceDocsAskPrivacy:
+    'दस्तावेज़ सिर्फ़ खोलने पर पढ़ा जाता है और कहीं भी भेजा नहीं जाता। अनुमति न देने पर भी सब कुछ पहले की तरह चलता है।',
+  homeDeviceDocsAllow: 'अनुमति दें',
+  homeDeviceDocsAllowHint:
+    'खुलने वाले सेटिंग पेज में इस ऐप के लिए सभी फ़ाइलों का ऐक्सेस चालू करें, फिर वापस आएँ।',
+  homeDeviceDocsNotGranted: 'अभी अनुमति नहीं मिली है। ज़रूरत हो तब फिर से टैप करें।',
+  homeDeviceDocsBack: 'फ़ोल्डर सूची पर वापस',
+  homeDeviceDocsLoading: 'दस्तावेज़ ढूँढे जा रहे हैं',
+  homeDeviceDocsFailed: 'दस्तावेज़ों की सूची नहीं मिल सकी।',
+  homeDeviceDocsRetry: 'फिर से ढूँढें',
+  homeDeviceDocsEmpty: 'इस डिवाइस पर खोले जा सकने वाले दस्तावेज़ नहीं मिले।',
+  homeDeviceDocsSearch: 'दस्तावेज़ के नाम से खोजें',
+  homeDeviceDocsKinds: 'दस्तावेज़ का प्रकार',
+  homeDeviceDocsKindAll: 'सभी',
+  homeDeviceDocsKindHwp: 'HWP',
+  homeDeviceDocsKindWord: 'Word',
+  homeDeviceDocsKindExcel: 'Excel',
+  homeDeviceDocsKindPdf: 'PDF',
+  homeDeviceDocsKindPpt: 'PowerPoint',
+  homeDeviceDocsKindOther: 'अन्य',
+  homeDeviceDocsCount: '{count} दस्तावेज़',
+  homeDeviceDocsNoMatch: 'कोई मेल खाता दस्तावेज़ नहीं है।',
+  homeDeviceDocsMore: '{count} और दिखाएँ',
+  homeDeviceDocsOpenFailed:
+    'दस्तावेज़ नहीं खुल सका। हो सकता है वह हटा दिया गया हो, या सभी फ़ाइलों का ऐक्सेस बंद हो।',
 } as const satisfies Record<keyof typeof zh, string>
