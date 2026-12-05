@@ -72,6 +72,7 @@ Herramientas de dibujo: **Dibujar, Rectángulo, Elipse, Línea, Flecha, Nota**, 
 
 - **Girar / eliminar / reordenar**: arrastre las miniaturas para reordenar; la eliminación pide confirmación.
 - **Varias páginas a la vez**: haga clic en las miniaturas con Ctrl o Mayús pulsado para seleccionar varias páginas. Supr las elimina; Ctrl+C, Ctrl+X y Ctrl+V las copian, las cortan y las pegan. Las páginas copiadas también se pueden pegar en otra pestaña de PDF, y lo pegado se guarda en el archivo de inmediato. Si las miniaturas están cerradas, el botón del borde izquierdo del área de páginas las vuelve a abrir.
+- **Imágenes como páginas**: arrastre archivos de imagen (JPG, PNG, WebP, GIF, BMP) desde el explorador de archivos. Si los suelta entre miniaturas, se insertan en ese lugar; si los suelta sobre una página de la vista principal, van antes de ella desde la mitad superior o después desde la mitad inferior. Cada imagen se convierte en una página del tamaño de la página vecina, en horizontal si la imagen es ancha. El resultado se guarda en el archivo de inmediato.
 - **Importar páginas**: arrastre páginas desde otro PDF. **Insertar página en blanco** añade una página vacía.
 - **Reemplazar páginas** cambia un intervalo por páginas de otro documento; **Recortar páginas** recorta los bordes, con una opción para aplicarlo a todas las páginas.
 - **Tamaño de página** reescala todas las páginas a un mismo tamaño de papel; **Invertir orden** da la vuelta al documento de principio a fin.

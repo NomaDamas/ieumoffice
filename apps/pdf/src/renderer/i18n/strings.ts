@@ -10,6 +10,7 @@ import { highlightStrings } from './strings-highlight'
 import { notesStrings } from './strings-notes'
 import { pageSelectStrings } from './strings-page-select'
 import { handPanStrings } from './strings-hand-pan'
+import { imageDropStrings } from './strings-image-drop'
 import { ribbonScrollStrings } from './strings-ribbon-scroll'
 import { diskChangeStrings } from './strings-disk-change'
 import { protectStringsFor } from './protect-strings'
@@ -2421,6 +2422,7 @@ export const strings = {
     ...notesStrings.zh,
     ...pageSelectStrings.zh,
     ...handPanStrings.zh,
+    ...imageDropStrings.zh,
 
     ...ribbonScrollStrings.zh,
     ...diskChangeStrings.zh,
@@ -2889,6 +2891,7 @@ export const strings = {
     ...notesStrings.en,
     ...pageSelectStrings.en,
     ...handPanStrings.en,
+    ...imageDropStrings.en,
 
     ...ribbonScrollStrings.en,
     ...diskChangeStrings.en,
@@ -3369,6 +3372,7 @@ export const strings = {
     ...notesStrings.vi,
     ...pageSelectStrings.vi,
     ...handPanStrings.vi,
+    ...imageDropStrings.vi,
 
     ...ribbonScrollStrings.vi,
     ...diskChangeStrings.vi,
@@ -3854,6 +3858,7 @@ export const strings = {
     ...notesStrings.tr,
     ...pageSelectStrings.tr,
     ...handPanStrings.tr,
+    ...imageDropStrings.tr,
 
     ...ribbonScrollStrings.tr,
     ...diskChangeStrings.tr,
@@ -4335,6 +4340,7 @@ export const strings = {
     ...notesStrings.ja,
     ...pageSelectStrings.ja,
     ...handPanStrings.ja,
+    ...imageDropStrings.ja,
 
     ...ribbonScrollStrings.ja,
     ...diskChangeStrings.ja,
@@ -4815,6 +4821,7 @@ export const strings = {
     ...notesStrings.ko,
     ...pageSelectStrings.ko,
     ...handPanStrings.ko,
+    ...imageDropStrings.ko,
 
     ...ribbonScrollStrings.ko,
     ...diskChangeStrings.ko,
@@ -5294,6 +5301,7 @@ export const strings = {
     ...notesStrings.fr,
     ...pageSelectStrings.fr,
     ...handPanStrings.fr,
+    ...imageDropStrings.fr,
 
     ...ribbonScrollStrings.fr,
     ...diskChangeStrings.fr,
@@ -5785,6 +5793,7 @@ export const strings = {
     ...notesStrings.de,
     ...pageSelectStrings.de,
     ...handPanStrings.de,
+    ...imageDropStrings.de,
 
     ...ribbonScrollStrings.de,
     ...diskChangeStrings.de,
@@ -6274,6 +6283,7 @@ export const strings = {
     ...notesStrings.es,
     ...pageSelectStrings.es,
     ...handPanStrings.es,
+    ...imageDropStrings.es,
 
     ...ribbonScrollStrings.es,
     ...diskChangeStrings.es,
@@ -6761,6 +6771,7 @@ export const strings = {
     ...notesStrings.th,
     ...pageSelectStrings.th,
     ...handPanStrings.th,
+    ...imageDropStrings.th,
 
     ...ribbonScrollStrings.th,
     ...diskChangeStrings.th,
@@ -7238,6 +7249,7 @@ export const strings = {
     ...notesStrings.id,
     ...pageSelectStrings.id,
     ...handPanStrings.id,
+    ...imageDropStrings.id,
 
     ...ribbonScrollStrings.id,
     ...diskChangeStrings.id,
@@ -7722,6 +7734,7 @@ export const strings = {
     ...notesStrings.ru,
     ...pageSelectStrings.ru,
     ...handPanStrings.ru,
+    ...imageDropStrings.ru,
 
     ...ribbonScrollStrings.ru,
     ...diskChangeStrings.ru,
@@ -8208,6 +8221,7 @@ export const strings = {
     ...notesStrings.ar,
     ...pageSelectStrings.ar,
     ...handPanStrings.ar,
+    ...imageDropStrings.ar,
 
     ...ribbonScrollStrings.ar,
     ...diskChangeStrings.ar,
@@ -8685,6 +8699,7 @@ export const strings = {
     ...notesStrings.pt,
     ...pageSelectStrings.pt,
     ...handPanStrings.pt,
+    ...imageDropStrings.pt,
 
     ...ribbonScrollStrings.pt,
     ...diskChangeStrings.pt,
@@ -9171,6 +9186,7 @@ export const strings = {
     ...notesStrings.it,
     ...pageSelectStrings.it,
     ...handPanStrings.it,
+    ...imageDropStrings.it,
 
     ...ribbonScrollStrings.it,
     ...diskChangeStrings.it,
@@ -9661,6 +9677,7 @@ export const strings = {
     ...notesStrings.pl,
     ...pageSelectStrings.pl,
     ...handPanStrings.pl,
+    ...imageDropStrings.pl,
 
     ...ribbonScrollStrings.pl,
     ...diskChangeStrings.pl,
@@ -10147,6 +10164,7 @@ export const strings = {
     ...notesStrings.cs,
     ...pageSelectStrings.cs,
     ...handPanStrings.cs,
+    ...imageDropStrings.cs,
 
     ...ribbonScrollStrings.cs,
     ...diskChangeStrings.cs,
@@ -10630,6 +10648,7 @@ export const strings = {
     ...notesStrings.nl,
     ...pageSelectStrings.nl,
     ...handPanStrings.nl,
+    ...imageDropStrings.nl,
 
     ...ribbonScrollStrings.nl,
     ...diskChangeStrings.nl,
@@ -11118,6 +11137,7 @@ export const strings = {
     ...notesStrings.ms,
     ...pageSelectStrings.ms,
     ...handPanStrings.ms,
+    ...imageDropStrings.ms,
 
     ...ribbonScrollStrings.ms,
     ...diskChangeStrings.ms,
@@ -11603,6 +11623,7 @@ export const strings = {
     ...notesStrings.he,
     ...pageSelectStrings.he,
     ...handPanStrings.he,
+    ...imageDropStrings.he,
 
     ...ribbonScrollStrings.he,
     ...diskChangeStrings.he,
@@ -12073,6 +12094,7 @@ export const strings = {
     ...notesStrings.hi,
     ...pageSelectStrings.hi,
     ...handPanStrings.hi,
+    ...imageDropStrings.hi,
 
     ...ribbonScrollStrings.hi,
     ...diskChangeStrings.hi,
@@ -12555,6 +12577,7 @@ export const strings = {
     ...notesStrings['zh-TW'],
     ...pageSelectStrings['zh-TW'],
     ...handPanStrings['zh-TW'],
+    ...imageDropStrings['zh-TW'],
 
     ...ribbonScrollStrings['zh-TW'],
     ...diskChangeStrings['zh-TW'],

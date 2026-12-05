@@ -72,6 +72,7 @@ Outils de dessin : **Dessin, Rectangle, Ellipse, Ligne, Flèche, Note**, plus le
 
 - **Rotation / suppression / réorganisation** : faites glisser les vignettes pour réorganiser ; la suppression demande confirmation.
 - **Plusieurs pages à la fois** : cliquez sur les vignettes en maintenant Ctrl ou Maj pour sélectionner plusieurs pages. Suppr les supprime ; Ctrl+C, Ctrl+X et Ctrl+V les copient, les coupent et les collent. Les pages copiées se collent aussi dans un autre onglet PDF, et un collage est enregistré aussitôt dans le fichier. Si les vignettes sont fermées, le bouton sur le bord gauche de la zone des pages les rouvre.
+- **Images en pages** : faites glisser des fichiers image (JPG, PNG, WebP, GIF, BMP) depuis votre gestionnaire de fichiers. Déposées entre les vignettes, elles s’insèrent à cet endroit ; déposées sur une page de la vue principale, elles vont avant elle depuis la moitié haute ou après elle depuis la moitié basse. Chaque image devient une page de la taille de la page voisine, en paysage pour une image large. Le résultat est enregistré aussitôt dans le fichier.
 - **Importer des pages** : faites venir des pages depuis un autre PDF. **Insérer une page vierge** ajoute une page vide.
 - **Remplacer les pages** échange une plage contre des pages venant d’ailleurs ; **Rogner les pages** rogne les bords, avec une option pour l’appliquer à toutes les pages.
 - **Taille de page** redimensionne toutes les pages à un même format de papier ; **Inverser l’ordre** retourne le document de bout en bout.

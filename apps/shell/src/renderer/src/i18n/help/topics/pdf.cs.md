@@ -72,6 +72,7 @@ Nástroje: **tuš, obdélník, elipsa, čára, šipka, poznámka**, navíc **za�
 
 - **Otočit / odstranit / přesunout**: tažením miniatur měníte pořadí; odstranění vyžaduje potvrzení.
 - **Více stránek najednou**: klikáním na miniatury s podrženou klávesou Ctrl nebo Shift vyberete více stránek. Delete je odstraní; Ctrl+C, Ctrl+X a Ctrl+V je zkopírují, vyjmou a vloží. Zkopírované stránky lze vložit i do jiné karty PDF a vložení se hned uloží do souboru. Když jsou miniatury zavřené, znovu je otevře tlačítko u levého okraje oblasti stránek.
+- **Obrázky jako stránky**: přetáhněte soubory obrázků (JPG, PNG, WebP, GIF, BMP) ze správce souborů. Puštěné mezi miniatury se vloží na to místo; puštěné na stránku v hlavním zobrazení se vloží před ni z horní poloviny nebo za ni z dolní. Každý obrázek se stane stránkou velikosti sousední stránky, u širokého obrázku na šířku. Výsledek se hned uloží do souboru.
 - **Importovat stránky**: přeneste stránky z jiného souboru PDF. **Vložit prázdnou stránku** přidá prázdnou stránku.
 - **Nahradit stránky** nahradí celý rozsah stránkami odjinud; **Oříznout stránky** zkrátí okraje, s možností použít to na všechny stránky.
 - **Velikost stránky** přepočítá všechny stránky na jediný rozměr papíru; **Obrátit pořadí** otočí dokument od konce k začátku.

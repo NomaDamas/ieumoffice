@@ -101,6 +101,7 @@ export const PDF_CHANNELS = {
   insertPdf: 'pdf:insert-pdf',
   copyPages: 'pdf:copy-pages',
   pastePages: 'pdf:paste-pages',
+  insertImagePages: 'pdf:insert-image-pages',
   copiedPageCount: 'pdf:copied-page-count',
   compareReadPdf: 'pdf:compare-read-pdf',
   compareReadOpen: 'pdf:compare-read-open',
@@ -1182,6 +1183,20 @@ export interface PastePagesRequest {
   afterPageIndex: number
 }
 
+/** Pictures dropped on the view, inserted as one page each (no dialog) */
+export interface InsertImagePagesRequest {
+  path: string
+  /** Insert after this page index of the file as saved; -1 means front of the document */
+  afterPageIndex: number
+  /** JPEG or PNG bytes; the view turns other picture formats into PNG first */
+  images: Uint8Array[]
+  /** Page size in points (portrait), taken from the neighboring page; the picture fits inside */
+  paper: { w: number; h: number }
+}
+
+export type InsertImagePagesResult =
+  { ok: true; insertedCount: number } | { ok: false; error: string; protected?: true }
+
 /** insertedCount 0: nothing has been copied */
 export type PastePagesResult =
   { ok: true; insertedCount: number } | { ok: false; error: string; protected?: true }
@@ -1948,6 +1963,8 @@ export interface PdfApi {
   /** Page clipboard of the thumbnail sidebar; absent in a build without it */
   copyPages?(request: CopyPagesRequest): Promise<CopyPagesResult>
   pastePages?(request: PastePagesRequest): Promise<PastePagesResult>
+  /** Pictures dropped on the view as new pages; absent in a build without it */
+  insertImagePages?(request: InsertImagePagesRequest): Promise<InsertImagePagesResult>
   /** How many pages the page clipboard holds (0 = nothing copied) */
   copiedPageCount?(): Promise<number>
   insertBlankPage(request: InsertBlankPageRequest): Promise<InsertBlankPageResult>

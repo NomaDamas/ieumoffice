@@ -72,6 +72,7 @@ Zeichenwerkzeuge: **Freihand, Rechteck, Ellipse, Linie, Pfeil, Notiz** sowie **B
 
 - **Drehen / löschen / neu anordnen**: Ziehen Sie Miniaturen zum Umsortieren; beim Löschen wird nachgefragt.
 - **Mehrere Seiten auf einmal**: Klicken Sie mit gedrückter Strg- oder Umschalttaste auf Miniaturen, um mehrere Seiten auszuwählen. Entf löscht sie; Strg+C, Strg+X und Strg+V kopieren sie, schneiden sie aus und fügen sie ein. Kopierte Seiten lassen sich auch in einen anderen PDF-Tab einfügen, und das Einfügen wird sofort in der Datei gespeichert. Sind die Miniaturen geschlossen, öffnet die Schaltfläche am linken Rand des Seitenbereichs sie wieder.
+- **Bilder als Seiten**: Ziehen Sie Bilddateien (JPG, PNG, WebP, GIF, BMP) aus dem Dateimanager. Zwischen Miniaturen abgelegt, kommen sie an diese Stelle; auf einer Seite der Hauptansicht abgelegt, kommen sie über die obere Hälfte davor und über die untere Hälfte dahinter. Jedes Bild wird eine Seite in der Größe der Nachbarseite, bei breiten Bildern im Querformat. Das Ergebnis wird sofort in der Datei gespeichert.
 - **Seiten importieren**: ziehen Sie Seiten aus einem anderen PDF herein. **Leere Seite einfügen** fügt eine leere Seite hinzu.
 - **Seiten ersetzen** tauscht einen Bereich gegen Seiten aus einer anderen Datei; **Seiten zuschneiden** beschneidet, mit der Option, das auf alle Seiten anzuwenden.
 - **Seitengröße** skaliert alle Seiten auf ein einziges Papierformat; **Reihenfolge umkehren** dreht das Dokument von hinten nach vorne.

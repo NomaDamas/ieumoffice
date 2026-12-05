@@ -72,6 +72,7 @@ Drawing tools include **ink, rectangle, ellipse, line, arrow, note**, plus the *
 
 - **Rotate / delete / reorder**: drag thumbnails to reorder; deletion confirms.
 - **Several pages at once**: Ctrl-click or Shift-click thumbnails to pick several pages. Delete removes them; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste them. Copied pages can be pasted into another PDF tab too, and a paste is saved to the file right away. If the thumbnails are closed, the button on the left edge of the page area brings them back.
+- **Pictures as pages**: drag picture files (JPG, PNG, WebP, GIF, BMP) from your file manager. Dropped between thumbnails they go in at that spot; dropped on a page in the main view they go before it from the upper half or after it from the lower half. Each picture becomes one page the size of the page next to it, turned landscape for a wide picture. The result is saved to the file right away.
 - **Import pages**: pull pages in from another PDF. **Insert blank page** adds an empty one.
 - **Replace pages** swaps a range for pages from elsewhere; **Crop pages** trims, with an option to apply to all.
 - **Page size** rescales every page to one paper size; **Reverse order** flips the document end to end.
