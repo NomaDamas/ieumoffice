@@ -278,7 +278,6 @@ import {
   unmarkSheetsUnsavedNew,
   sheetsSuggestedPathTaken,
   authorizeMcpSheetWrite,
-  sendSheetsMenuAction,
   setSheetsRetryNewBlankHook,
   sheetsFileRenamed,
   setSheetsCloseTabHook,

@@ -2652,7 +2652,25 @@ export function App({
         // Anything reaching here genuinely streams; refuse blocks too large
         // to load in one request.
         if (rangeCellCount(range) > MAX_READ_RANGE_CELLS) return false
-        return ensureLazyRangeLoaded(runtime, lazyWorkbookRef, worksheet, range, setMessage)
+        // Cells beyond the file's original screen extent (e.g., pasted or
+        // added during this session) already live in the grid / edit journal.
+        const fileExtent = lazySheetScreenExtent(state, worksheet.getSheetId())
+        if (
+          !fileExtent ||
+          fileExtent.rows === 0 ||
+          fileExtent.columns === 0 ||
+          range.startRow >= fileExtent.rows ||
+          range.startColumn >= fileExtent.columns
+        ) {
+          return true
+        }
+        const clampedRange = {
+          startRow: range.startRow,
+          startColumn: range.startColumn,
+          endRow: Math.min(range.endRow, fileExtent.rows - 1),
+          endColumn: Math.min(range.endColumn, fileExtent.columns - 1),
+        }
+        return ensureLazyRangeLoaded(runtime, lazyWorkbookRef, worksheet, clampedRange, setMessage)
       },
       readCells: (addresses, sheetId) => readCellsImpl(readContext(), addresses, sheetId),
       readFormats: (addresses, sheetId) => readFormatsImpl(readContext(), addresses, sheetId),

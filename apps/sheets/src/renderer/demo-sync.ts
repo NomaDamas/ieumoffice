@@ -175,7 +175,7 @@ export function readLiveCell(worksheet: UniverWorksheet, address: string): LiveC
   }
 
   const rawValue = rawCell !== undefined ? extractRawScalar(rawCell) : undefined
-  let displayValue: CellScalar = null
+  let displayValue: CellScalar
   try {
     displayValue =
       typeof range.getValue === 'function' ? toCellScalar(range.getValue()) : (rawValue ?? null)

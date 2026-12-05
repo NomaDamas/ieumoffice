@@ -791,3 +791,54 @@ describe('readSheetFeatures: hides internal _ieum_* defined names', () => {
     expect(report).not.toContain('_ieum_')
   })
 })
+
+describe('getActiveSheetInfo (lazy mode): reflects pasted/journaled cells beyond file extent', () => {
+  it('expands 0x0 blank file extent when cells are pasted into a new file-backed sheet', () => {
+    const mock = createMockUniver([
+      {
+        id: 'sheet-1',
+        name: 'Sheet1',
+        cells: new Map([
+          ['0:0', { v: 'Region' }],
+          ['0:1', { v: 'Sales' }],
+          ['1:0', { v: 'Seoul' }],
+          ['1:1', { v: 120 }],
+          ['2:0', { v: 'Busan' }],
+          ['2:1', { v: 85 }],
+        ]),
+      },
+    ])
+    const lazyState = {
+      file: {
+        sheets: [{ id: 'sheet-1', name: 'Sheet1', rowCount: 0, columnCount: 0 }],
+        visuals: [],
+      },
+      formulaMode: true,
+      loadedRanges: new Map(),
+      streamAliases: new Map(),
+      editJournal: {
+        cells: new Map([
+          [
+            'sheet-1',
+            new Map([
+              ['0:0', { row: 0, column: 0, hasValue: true, value: 'Region' }],
+              ['2:1', { row: 2, column: 1, hasValue: true, value: 85 }],
+            ]),
+          ],
+        ]),
+        bulkConstantFills: new Map(),
+        structuralOps: new Map(),
+        visualAdds: [],
+      },
+    }
+    const ctx: WorkbookReadContext = {
+      univerRef: { current: mock.runtime },
+      lazyWorkbookRef: { current: lazyState as never },
+      adapterRef: { current: emptyAdapter() },
+    }
+
+    const info = getActiveSheetInfo(ctx)
+    expect(info.mode).toBe('lazy')
+    expect(info.sheets).toEqual([{ id: 'sheet-1', name: 'Sheet1', rows: 3, columns: 2 }])
+  })
+})

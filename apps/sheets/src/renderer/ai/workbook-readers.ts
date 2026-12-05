@@ -313,6 +313,63 @@ export function readFormats(
 }
 
 /**
+ * Computes the effective data extent of a file-backed (`lazy`) sheet for AI
+ * context and range validation: the union of the file's screen extent, any
+ * session cell edits or bulk fills recorded in the edit journal, and (for
+ * formula-mode / empty / session-added sheets) populated live Univer cells.
+ * Without this, cells pasted into a newly created blank `.xlsx` sheet (whose
+ * file extent is 0x0) would be rejected by `read_range` as empty.
+ */
+function effectiveLazySheetExtent(
+  state: LazyWorkbookState,
+  worksheet: ReturnType<
+    NonNullable<ReturnType<UniverRuntime['univerAPI']['getActiveWorkbook']>>['getSheets']
+  >[number],
+): { rows: number; columns: number } | null {
+  const sheetId = worksheet.getSheetId()
+  const base = lazySheetScreenExtent(state, sheetId)
+  let rows = base?.rows ?? 0
+  let columns = base?.columns ?? 0
+  let hasExtraData = false
+
+  const journal = state.editJournal.cells.get(sheetId)
+  if (journal) {
+    for (const entry of journal.values()) {
+      if (!entry.hasValue) continue
+      if (entry.value === null && !entry.formula) continue
+      hasExtraData = true
+      if (entry.row + 1 > rows) rows = entry.row + 1
+      if (entry.column + 1 > columns) columns = entry.column + 1
+    }
+  }
+
+  const fills = state.editJournal.bulkConstantFills.get(sheetId)
+  if (fills) {
+    for (const fill of fills) {
+      if (fill.value === null) continue
+      hasExtraData = true
+      if (fill.endRow + 1 > rows) rows = fill.endRow + 1
+      if (fill.endColumn + 1 > columns) columns = fill.endColumn + 1
+    }
+  }
+
+  if (state.formulaMode || !base || (rows === 0 && columns === 0)) {
+    const live = readLiveWorksheetCells(worksheet)
+    if (live.available) {
+      for (const address of Object.keys(live.cells)) {
+        const cell = parseAddress(address)
+        hasExtraData = true
+        if (cell.row + 1 > rows) rows = cell.row + 1
+        if (cell.column + 1 > columns) columns = cell.column + 1
+      }
+    }
+  }
+
+  if (!base && !hasExtraData) return null
+  return { rows, columns }
+}
+
+/**
  * `frozen` is the selection scope of the run in flight: `undefined` when no run
  * owns one (report the live grid selection), `null` when the user dropped the
  * scope off the composer chip, otherwise the send-time snapshot.
@@ -366,7 +423,7 @@ export function getActiveSheetInfo(
       knownAddresses: [],
       loadedRange,
       sheets: workbook.getSheets().map((sheet) => {
-        const extent = lazySheetScreenExtent(state, sheet.getSheetId())
+        const extent = effectiveLazySheetExtent(state, sheet)
         const meta = state.file.sheets.find((candidate) => candidate.id === sheet.getSheetId())
         const oversized = (meta?.sourceXmlBytes ?? 0) > MAX_PATCH_ENTRY_BYTES
         return {
