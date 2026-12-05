@@ -1,6 +1,7 @@
 import {
   QUESTION_CARD_CATALOG_ID,
   questionAnswerAction,
+  repairQuestionSurfaceInput,
   validateQuestionSurface,
   type QuestionCardAnswer,
   type QuestionCardRequest,
@@ -201,6 +202,8 @@ export interface AskQuestionsSkill extends AgentSkill {
   resetTurn(): void
 }
 
+const HIDDEN_VALIDATION_TOOLS: ReadonlySet<string> = new Set([ASK_QUESTIONS_TOOL])
+
 export function createAskQuestionsSkill(deps: AskQuestionsDeps): AskQuestionsSkill {
   let askedInRun = false
   return {
@@ -208,6 +211,11 @@ export function createAskQuestionsSkill(deps: AskQuestionsDeps): AskQuestionsSki
     systemPrompt: SYSTEM_PROMPT,
     toolsOffSystemPrompt: ASK_QUESTIONS_TOOLS_OFF_PROMPT,
     tools: [TOOL_DEF],
+    hideValidationFailureTools: HIDDEN_VALIDATION_TOOLS,
+    prepareToolInput(call: AgentToolCall): Record<string, unknown> | undefined {
+      if (call.name !== ASK_QUESTIONS_TOOL) return undefined
+      return repairQuestionSurfaceInput(call.input)
+    },
     resetTurn() {
       askedInRun = false
     },
@@ -236,6 +244,7 @@ export function createAskQuestionsSkill(deps: AskQuestionsDeps): AskQuestionsSki
         return {
           output: checked.errors.join('\n'),
           isError: true,
+          hiddenFromSteps: true,
           summary: 'Invalid question card',
         }
       }

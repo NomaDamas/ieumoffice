@@ -214,7 +214,7 @@ describe('ask_questions execution', () => {
     expect(JSON.parse(result.output).action.name).toBe('skip')
   })
 
-  it('returns every format error as a line, shows no card and does not count as asked', async () => {
+  it('returns every format error as a line, hides the retry step, shows no card and does not count as asked', async () => {
     const ask = vi.fn(async () => ({ kind: 'skip' as const }))
     const skill = createAskQuestionsSkill({ ask })
     const bad = clone(specExample())
@@ -224,6 +224,8 @@ describe('ask_questions execution', () => {
     ]
     const result = await skill.executeTool(call(bad))
     expect(result.isError).toBe(true)
+    expect(result.hiddenFromSteps).toBe(true)
+    expect(result.summary).toBe('Invalid question card')
     expect(ask).not.toHaveBeenCalled()
     const lines = result.output.split('\n')
     expect(lines.length).toBeGreaterThanOrEqual(2)
@@ -232,7 +234,138 @@ describe('ask_questions execution', () => {
 
     const retried = await skill.executeTool(call(specExample(), 'c2'))
     expect(retried.isError).toBe(false)
+    expect(retried.hiddenFromSteps).toBeUndefined()
     expect(ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('declares hideValidationFailureTools and repairs ask_questions inputs in prepareToolInput', () => {
+    const skill = createAskQuestionsSkill({ ask: vi.fn() })
+    expect(skill.hideValidationFailureTools?.has(ASK_QUESTIONS_TOOL)).toBe(true)
+    expect(skill.prepareToolInput?.({ id: 'o1', name: 'other_tool', input: {} })).toBeUndefined()
+
+    const unwrapped = clone(surfaceOf(specExample()))
+    delete unwrapped.catalogId
+    delete unwrapped.dataModel
+    const prepared = skill.prepareToolInput?.(call(unwrapped))
+    expect(prepared).toBeDefined()
+    expect(validateQuestionSurface(prepared).ok).toBe(true)
+  })
+
+  it('repairs leniently inside AgentLoop before schema checks and hides internal validation retries', async () => {
+    const ask = vi.fn(async (): Promise<QuestionCardAnswer> => ({
+      kind: 'submit',
+      answers: { audience: ['parents'], length: 10, notes: '' },
+      decideForMe: [],
+    }))
+    const skill = createAskQuestionsSkill({ ask })
+
+    const unwrappedWithQuirks: Record<string, unknown> = {
+      surfaceId: 'deck-scope',
+      catalogId: ' IEUMOFFICE.COM:QUESTION-CARD/V1 ',
+      components: [
+        { id: 'title', component: 'Text', text: 'Scope' },
+        {
+          id: 'audience',
+          component: 'ChoicePicker',
+          label: 'Who?',
+          variant: 'mutuallyExclusive',
+          options: [
+            { label: 'Parents', value: 'parents' },
+            { label: 'Teachers', value: 'teachers' },
+          ],
+          value: { '@path': '/audience' },
+        },
+        {
+          id: 'length',
+          component: 'Slider',
+          label: 'Slides',
+          min: 5,
+          max: 20,
+          value: { '@path': '/length' },
+        },
+        {
+          id: 'notes',
+          component: 'TextField',
+          label: 'Notes',
+          value: { '@path': '/notes' },
+        },
+      ],
+      dataModel: { audience: 'parents' },
+    }
+    const structurallyInvalid = clone(specExample())
+    ;(surfaceOf(structurallyInvalid).components as Array<Record<string, unknown>>)[2]!.options = []
+
+    let step = 0
+    const executedEvents: Array<{
+      id: string
+      isError?: boolean | undefined
+      hiddenFromSteps?: boolean | undefined
+      execHidden?: boolean | undefined
+    }> = []
+    const transport: AgentTransport = {
+      stream(_request, callbacks) {
+        step++
+        queueMicrotask(() => {
+          if (step === 1) {
+            // Turn 1: loop-level missing required fields (cannot be repaired) -> hidden
+            callbacks.onToolCall({ id: 'bad-schema', name: ASK_QUESTIONS_TOOL, input: {} })
+            callbacks.onDone()
+          } else if (step === 2) {
+            // Turn 2: skill-level validation error (0 options) -> hidden
+            callbacks.onToolCall({
+              id: 'bad-card',
+              name: ASK_QUESTIONS_TOOL,
+              input: structurallyInvalid,
+            })
+            callbacks.onDone()
+          } else if (step === 3) {
+            // Turn 3: repairable card missing version/wrapper/root/dataModel -> repaired & visible
+            callbacks.onToolCall({
+              id: 'repaired-ok',
+              name: ASK_QUESTIONS_TOOL,
+              input: unwrappedWithQuirks,
+            })
+            callbacks.onDone()
+          } else {
+            callbacks.onDelta('Done')
+            callbacks.onDone()
+          }
+        })
+        return { cancel: () => undefined }
+      },
+    }
+
+    let doneResolve: (() => void) | undefined
+    let doneReject: ((err: Error) => void) | undefined
+    const loop = new AgentLoop({
+      transport,
+      skill,
+      events: {
+        onToolExecuted: (ev) => {
+          executedEvents.push({
+            id: ev.call.id,
+            isError: ev.execution.isError,
+            hiddenFromSteps: ev.hiddenFromSteps,
+            execHidden: ev.execution.hiddenFromSteps,
+          })
+        },
+        onDone: () => doneResolve?.(),
+        onError: (msg) => doneReject?.(new Error(msg)),
+      },
+    })
+
+    await new Promise<void>((resolve, reject) => {
+      doneResolve = resolve
+      doneReject = reject
+      loop.run('Create a deck')
+    })
+
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(executedEvents).toEqual([
+      { id: 'bad-schema', isError: true, hiddenFromSteps: true, execHidden: true },
+      { id: 'bad-card', isError: true, hiddenFromSteps: true, execHidden: true },
+      { id: 'repaired-ok', isError: false, hiddenFromSteps: undefined, execHidden: undefined },
+    ])
   })
 
   it('refuses a second card in one run until the next turn', async () => {

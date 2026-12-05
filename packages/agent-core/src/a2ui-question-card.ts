@@ -801,6 +801,226 @@ export function validateQuestionSurface(raw: unknown): QuestionSurfaceValidation
 }
 
 // ────────────────────────────────────────────────────────────
+// Pre-validation lenient repair
+// ────────────────────────────────────────────────────────────
+
+const REPAIRABLE_CATALOG_ID = /^(?:ieumoffice(?:\.com)?[:/])?question[-_]card\/v1(?:\.0)?$/
+
+function shouldRepairCatalogId(value: unknown): boolean {
+  if (value === undefined) return true
+  if (typeof value !== 'string' || value === QUESTION_CARD_CATALOG_ID) return false
+  const trimmed = value.trim()
+  if (!trimmed) return true
+  const normalized = trimmed
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/^https?:\/\//, '')
+  return normalized === QUESTION_CARD_CATALOG_ID || REPAIRABLE_CATALOG_ID.test(normalized)
+}
+
+function emptyInitialForRawInput(component: Obj): QuestionAnswerValue | undefined {
+  switch (component.component) {
+    case 'ChoicePicker':
+      return []
+    case 'CheckBox':
+      return false
+    case 'TextField':
+      return ''
+    case 'Slider':
+      return isFiniteNumber(component.min) ? component.min : 0
+    default:
+      return undefined
+  }
+}
+
+function repairUnsafe(raw: unknown): Record<string, unknown> | undefined {
+  if (!isObj(raw)) return undefined
+
+  let changed = false
+  let topFields: Obj
+  let surface: Obj
+
+  if (raw.createSurface === undefined) {
+    if (typeof raw.surfaceId !== 'string' || !Array.isArray(raw.components)) return undefined
+    const { version, ...surfaceFields } = raw
+    topFields = version !== undefined ? { version } : {}
+    surface = surfaceFields
+    changed = true
+  } else if (isObj(raw.createSurface)) {
+    topFields = raw
+    surface = raw.createSurface
+  } else {
+    return undefined
+  }
+
+  if (!Array.isArray(surface.components)) return undefined
+
+  let version = topFields.version
+  if (version === undefined || (typeof version === 'string' && !version.trim())) {
+    version = A2UI_PROTOCOL_VERSION
+    changed = true
+  }
+
+  let surfaceOut: Obj = surface
+  const ensureSurfaceCopy = (): Obj => {
+    if (surfaceOut === surface) surfaceOut = { ...surface }
+    return surfaceOut
+  }
+
+  if (shouldRepairCatalogId(surface.catalogId)) {
+    ensureSurfaceCopy().catalogId = QUESTION_CARD_CATALOG_ID
+    changed = true
+  }
+
+  const rawComponents = surface.components
+  let rootIndex = -1
+  let hasAnyColumn = false
+  const nonRootIds: string[] = []
+  const nonRootIdSet = new Set<string>()
+
+  for (let i = 0; i < rawComponents.length; i++) {
+    const entry = rawComponents[i]
+    if (!isObj(entry)) continue
+    if (entry.component === 'Column') hasAnyColumn = true
+    if (entry.id === 'root') {
+      if (rootIndex === -1) rootIndex = i
+      continue
+    }
+    if (
+      typeof entry.id === 'string' &&
+      entry.id.length > 0 &&
+      entry.component !== 'Column' &&
+      !nonRootIdSet.has(entry.id)
+    ) {
+      nonRootIdSet.add(entry.id)
+      nonRootIds.push(entry.id)
+    }
+  }
+
+  let componentsOut: unknown[] = rawComponents
+  if (rootIndex === -1) {
+    if (!hasAnyColumn && nonRootIds.length > 0) {
+      componentsOut = [{ id: 'root', component: 'Column', children: nonRootIds }, ...rawComponents]
+      ensureSurfaceCopy().components = componentsOut
+      changed = true
+    }
+  } else {
+    const rootEntry = rawComponents[rootIndex] as Obj
+    if (rootEntry.component === 'Column') {
+      const existingChildren = rootEntry.children
+      if (existingChildren === undefined && nonRootIds.length > 0) {
+        componentsOut = rawComponents.slice()
+        componentsOut[rootIndex] = { ...rootEntry, children: nonRootIds }
+        ensureSurfaceCopy().components = componentsOut
+        changed = true
+      } else if (Array.isArray(existingChildren)) {
+        const listed = new Set<string>()
+        let allValid = true
+        for (const child of existingChildren) {
+          if (
+            typeof child !== 'string' ||
+            child === 'root' ||
+            listed.has(child) ||
+            !nonRootIdSet.has(child)
+          ) {
+            allValid = false
+            break
+          }
+          listed.add(child)
+        }
+        if (allValid && listed.size < nonRootIds.length) {
+          componentsOut = rawComponents.slice()
+          componentsOut[rootIndex] = { ...rootEntry, children: nonRootIds }
+          ensureSurfaceCopy().components = componentsOut
+          changed = true
+        }
+      }
+    }
+  }
+
+  const rawDataModel = surface.dataModel
+  if (rawDataModel === undefined || isObj(rawDataModel)) {
+    const seenInputIds = new Set<string>()
+    const inputs: Obj[] = []
+    for (const entry of componentsOut) {
+      if (!isObj(entry)) continue
+      if (
+        typeof entry.id === 'string' &&
+        entry.id.length > 0 &&
+        typeof entry.component === 'string' &&
+        INPUT_KINDS.has(entry.component) &&
+        !seenInputIds.has(entry.id)
+      ) {
+        seenInputIds.add(entry.id)
+        inputs.push(entry)
+      }
+    }
+
+    if (inputs.length > 0) {
+      let dataModelOut: Obj | undefined = isObj(rawDataModel) ? rawDataModel : undefined
+      const ensureDataModelCopy = (): Obj => {
+        if (!dataModelOut) {
+          dataModelOut = {}
+        } else if (dataModelOut === rawDataModel) {
+          dataModelOut = { ...rawDataModel }
+        }
+        return dataModelOut
+      }
+
+      let dataChanged = false
+      for (const input of inputs) {
+        const id = input.id as string
+        const hasKey =
+          dataModelOut !== undefined &&
+          Object.prototype.hasOwnProperty.call(dataModelOut, id) &&
+          dataModelOut[id] !== undefined
+        if (!hasKey) {
+          const initial = emptyInitialForRawInput(input)
+          if (initial !== undefined) {
+            ensureDataModelCopy()[id] = initial
+            dataChanged = true
+          }
+        } else if (input.component === 'ChoicePicker' && typeof dataModelOut![id] === 'string') {
+          ensureDataModelCopy()[id] = [dataModelOut![id] as string]
+          dataChanged = true
+        }
+      }
+
+      if (dataChanged && dataModelOut) {
+        ensureSurfaceCopy().dataModel = dataModelOut
+        changed = true
+      }
+    }
+  }
+
+  if (!changed) return undefined
+
+  return {
+    ...topFields,
+    version,
+    createSurface: surfaceOut,
+  }
+}
+
+/**
+ * Losslessly normalizes common model omissions in an `ask_questions` input before
+ * schema and strict A2UI validation: wraps bare `{ surfaceId, components }`
+ * payloads in `createSurface`, fills a missing `version` or missing/minor-typo
+ * `catalogId`, synthesizes a missing `root` Column or omitted `root.children`,
+ * fills missing `dataModel` entries with empty type defaults, and wraps
+ * single-string ChoicePicker values in a list. Structural violations are left
+ * intact for `validateQuestionSurface` to reject. Returns `undefined` when
+ * nothing needed repair or the input is not repairable. Never throws.
+ */
+export function repairQuestionSurfaceInput(raw: unknown): Record<string, unknown> | undefined {
+  try {
+    return repairUnsafe(raw)
+  } catch {
+    return undefined
+  }
+}
+
+// ────────────────────────────────────────────────────────────
 // Answers and actions
 // ────────────────────────────────────────────────────────────
 

@@ -34,6 +34,7 @@ export {
   emptyAnswerOf,
   fitAnswer,
   questionAnswerAction,
+  repairQuestionSurfaceInput,
   skipAction,
   submitAction,
   validateQuestionSurface,

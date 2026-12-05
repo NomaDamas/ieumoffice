@@ -4,6 +4,7 @@ import {
   QUESTION_CARD_MAX_ERRORS,
   QUESTION_SKIP_COMPONENT_ID,
   QUESTION_SUBMIT_COMPONENT_ID,
+  repairQuestionSurfaceInput,
   skipAction,
   submitAction,
   validateQuestionSurface,
@@ -758,9 +759,304 @@ describe('submitAction and skipAction', () => {
   })
 })
 
+describe('repairQuestionSurfaceInput', () => {
+  it('returns undefined when already canonical, non-object, missing components, or throwing', () => {
+    expect(repairQuestionSurfaceInput(specExample())).toBeUndefined()
+    expect(repairQuestionSurfaceInput(undefined)).toBeUndefined()
+    expect(repairQuestionSurfaceInput(null)).toBeUndefined()
+    expect(repairQuestionSurfaceInput('text')).toBeUndefined()
+    expect(repairQuestionSurfaceInput(42)).toBeUndefined()
+    expect(repairQuestionSurfaceInput([])).toBeUndefined()
+    expect(repairQuestionSurfaceInput({})).toBeUndefined()
+    expect(repairQuestionSurfaceInput({ version: '1.0', createSurface: null })).toBeUndefined()
+    expect(
+      repairQuestionSurfaceInput({ version: '1.0', createSurface: { surfaceId: 's' } }),
+    ).toBeUndefined()
+    expect(repairQuestionSurfaceInput({ surfaceId: 's' })).toBeUndefined()
+    const hostile = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('boom')
+        },
+      },
+    )
+    expect(repairQuestionSurfaceInput(hostile)).toBeUndefined()
+  })
+
+  it('fills a missing version without mutating the input and leaves wrong versions for rejection', () => {
+    const missing = specExample()
+    delete missing.version
+    const snapshot = clone(missing)
+    const repaired = repairQuestionSurfaceInput(missing)
+    expect(repaired).toBeDefined()
+    expect(repaired?.version).toBe('1.0')
+    expect(validateQuestionSurface(repaired).ok).toBe(true)
+    expect(missing).toEqual(snapshot)
+
+    const wrong = specExample()
+    wrong.version = '2.0'
+    expect(repairQuestionSurfaceInput(wrong)).toBeUndefined()
+    expect(validateQuestionSurface(wrong).ok).toBe(false)
+  })
+
+  it('fills missing or minor-typo catalogId and leaves external or v2 catalogs untouched', () => {
+    const repairable = [
+      undefined,
+      '',
+      '  ',
+      'IEUMOFFICE.COM:QUESTION-CARD/V1',
+      ' ieumoffice.com:question-card/v1 ',
+      'ieumoffice.com : question-card / v1',
+      'ieumoffice.com:question_card/v1',
+      'ieumoffice.com/question-card/v1',
+      'https://ieumoffice.com/question-card/v1',
+      'ieumoffice.com:question-card/v1.0',
+      'question-card/v1',
+    ]
+    for (const value of repairable) {
+      const msg = specExample()
+      if (value === undefined) delete surfaceOf(msg).catalogId
+      else surfaceOf(msg).catalogId = value
+      const repaired = repairQuestionSurfaceInput(msg)
+      expect(repaired, String(value)).toBeDefined()
+      expect(surfaceOf(repaired!).catalogId).toBe(QUESTION_CARD_CATALOG_ID)
+      expect(validateQuestionSurface(repaired).ok).toBe(true)
+    }
+
+    const external = [
+      'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json',
+      'ieumoffice.com:question-card/v2',
+      'other.example.com:question-card/v1',
+      'custom:form/v1',
+    ]
+    for (const value of external) {
+      const msg = specExample()
+      surfaceOf(msg).catalogId = value
+      expect(repairQuestionSurfaceInput(msg), value).toBeUndefined()
+      expect(validateQuestionSurface(msg).ok).toBe(false)
+    }
+  })
+
+  it('wraps a bare top-level surfaceId + components object into a createSurface envelope', () => {
+    const bare = clone(surfaceOf(specExample()))
+    const repaired = repairQuestionSurfaceInput(bare)
+    expect(repaired).toBeDefined()
+    expect(repaired?.version).toBe('1.0')
+    expect(surfaceOf(repaired!).surfaceId).toBe('deck-scope')
+    expect(validateQuestionSurface(repaired).ok).toBe(true)
+
+    const withVersion = { version: '1.0', ...clone(surfaceOf(specExample())) }
+    const repairedWithVersion = repairQuestionSurfaceInput(withVersion)
+    expect(repairedWithVersion).toBeDefined()
+    expect(repairedWithVersion?.version).toBe('1.0')
+    expect('version' in surfaceOf(repairedWithVersion!)).toBe(false)
+    expect(validateQuestionSurface(repairedWithVersion).ok).toBe(true)
+
+    const withUnknownKey = { ...clone(surfaceOf(specExample())), theme: {} }
+    const repairedUnknown = repairQuestionSurfaceInput(withUnknownKey)
+    expect(repairedUnknown).toBeDefined()
+    expect(validateQuestionSurface(repairedUnknown).ok).toBe(false)
+  })
+
+  it('fills missing dataModel and omitted input ids with type-appropriate empty values', () => {
+    const noModel = everyPropertyExample()
+    delete surfaceOf(noModel).dataModel
+    const repaired = repairQuestionSurfaceInput(noModel)
+    expect(repaired).toBeDefined()
+    expect(surfaceOf(repaired!).dataModel).toEqual({
+      pick: [],
+      agree: false,
+      count: '',
+      name: '',
+      level: 0,
+    })
+    expect(validateQuestionSurface(repaired).ok).toBe(true)
+
+    const partial = specExample()
+    surfaceOf(partial).dataModel = { notes: 'Keep it brief' }
+    const repairedPartial = repairQuestionSurfaceInput(partial)
+    expect(repairedPartial).toBeDefined()
+    expect(surfaceOf(repairedPartial!).dataModel).toEqual({
+      audience: [],
+      length: 5,
+      notes: 'Keep it brief',
+    })
+    expect(validateQuestionSurface(repairedPartial).ok).toBe(true)
+
+    const badModel = specExample()
+    surfaceOf(badModel).dataModel = []
+    expect(repairQuestionSurfaceInput(badModel)).toBeUndefined()
+    expect(validateQuestionSurface(badModel).ok).toBe(false)
+  })
+
+  it('wraps a single string ChoicePicker value in dataModel as a one-element array', () => {
+    const msg = specExample()
+    surfaceOf(msg).dataModel = { audience: 'parents', length: 10, notes: '' }
+    const repaired = repairQuestionSurfaceInput(msg)
+    expect(repaired).toBeDefined()
+    expect(surfaceOf(repaired!).dataModel).toEqual({
+      audience: ['parents'],
+      length: 10,
+      notes: '',
+    })
+    const checked = validateQuestionSurface(repaired)
+    expect(checked.ok).toBe(true)
+    if (checked.ok) expect(checked.view.inputs[0]!.initial).toEqual(['parents'])
+
+    // invalid option string is still caught by strict validation after wrapping
+    const invalidOption = specExample()
+    surfaceOf(invalidOption).dataModel = { audience: 'unknown', length: 10, notes: '' }
+    const repairedInvalid = repairQuestionSurfaceInput(invalidOption)
+    expect(repairedInvalid).toBeDefined()
+    expect(validateQuestionSurface(repairedInvalid).ok).toBe(false)
+  })
+
+  it('synthesizes a missing root Column and fills omitted root.children in appearance order', () => {
+    const noRoot = specExample()
+    surfaceOf(noRoot).components = components(noRoot).filter((c) => c.id !== 'root')
+    const repairedNoRoot = repairQuestionSurfaceInput(noRoot)
+    expect(repairedNoRoot).toBeDefined()
+    expect(componentOf(repairedNoRoot!, 'root')).toEqual({
+      id: 'root',
+      component: 'Column',
+      children: ['title', 'audience', 'length', 'notes'],
+    })
+    expect(validateQuestionSurface(repairedNoRoot).ok).toBe(true)
+
+    const missingChildren = specExample()
+    componentOf(missingChildren, 'root').children = ['title', 'notes']
+    const repairedMissing = repairQuestionSurfaceInput(missingChildren)
+    expect(repairedMissing).toBeDefined()
+    expect(componentOf(repairedMissing!, 'root').children).toEqual([
+      'title',
+      'audience',
+      'length',
+      'notes',
+    ])
+    expect(validateQuestionSurface(repairedMissing).ok).toBe(true)
+
+    const omittedChildrenProp = specExample()
+    delete componentOf(omittedChildrenProp, 'root').children
+    const repairedOmitted = repairQuestionSurfaceInput(omittedChildrenProp)
+    expect(repairedOmitted).toBeDefined()
+    expect(componentOf(repairedOmitted!, 'root').children).toEqual([
+      'title',
+      'audience',
+      'length',
+      'notes',
+    ])
+    expect(validateQuestionSurface(repairedOmitted).ok).toBe(true)
+
+    // preserves custom order when all non-root components are already listed
+    const customOrder = specExample()
+    componentOf(customOrder, 'root').children = ['title', 'notes', 'audience', 'length']
+    expect(repairQuestionSurfaceInput(customOrder)).toBeUndefined()
+
+    // leaves malformed root.children (ghost id / template) untouched so validation rejects
+    const ghostChild = specExample()
+    rootChildren(ghostChild).push('ghost')
+    expect(repairQuestionSurfaceInput(ghostChild)).toBeUndefined()
+    expect(validateQuestionSurface(ghostChild).ok).toBe(false)
+
+    const templateChildren = specExample()
+    componentOf(templateChildren, 'root').children = { componentId: 'notes', path: '/items' }
+    expect(repairQuestionSurfaceInput(templateChildren)).toBeUndefined()
+    expect(validateQuestionSurface(templateChildren).ok).toBe(false)
+  })
+
+  it('repairs combined omissions in one pass while keeping structural violations rejected', () => {
+    const combined = {
+      surfaceId: 'deck-scope',
+      catalogId: ' IEUMOFFICE.COM:QUESTION-CARD/V1 ',
+      components: [
+        { id: 'title', component: 'Text', text: 'Scope' },
+        {
+          id: 'audience',
+          component: 'ChoicePicker',
+          label: 'Audience',
+          variant: 'mutuallyExclusive',
+          options: [
+            { label: 'Parents', value: 'parents' },
+            { label: 'Teachers', value: 'teachers' },
+          ],
+          value: { '@path': '/audience' },
+        },
+        {
+          id: 'length',
+          component: 'Slider',
+          label: 'Slides',
+          min: 5,
+          max: 20,
+          value: { '@path': '/length' },
+        },
+      ],
+      dataModel: { audience: 'teachers' },
+    }
+    const repaired = repairQuestionSurfaceInput(combined)
+    expect(repaired).toBeDefined()
+    const checked = validateQuestionSurface(repaired)
+    expect(checked.ok ? [] : checked.errors).toEqual([])
+    if (checked.ok) {
+      expect(checked.view.inputs[0]!.initial).toEqual(['teachers'])
+      expect(checked.view.inputs[1]!.initial).toBe(5)
+    }
+
+    // Structural violations must still fail strict validation after repair attempt
+    const reservedId = specExample()
+    delete reservedId.version
+    componentOf(reservedId, 'notes').id = 'ieum_notes'
+    componentOf(reservedId, 'ieum_notes').value = { '@path': '/ieum_notes' }
+    rootChildren(reservedId)[3] = 'ieum_notes'
+    delete surfaceOf(reservedId).dataModel
+    expect(validateQuestionSurface(repairQuestionSurfaceInput(reservedId) ?? reservedId).ok).toBe(
+      false,
+    )
+
+    const tooManyInputs = specExample()
+    delete tooManyInputs.version
+    for (const id of ['a1', 'a2', 'a3']) {
+      rootChildren(tooManyInputs).push(id)
+      components(tooManyInputs).push({
+        id,
+        component: 'CheckBox',
+        label: id,
+        value: { '@path': `/${id}` },
+      })
+    }
+    expect(
+      validateQuestionSurface(repairQuestionSurfaceInput(tooManyInputs) ?? tooManyInputs).ok,
+    ).toBe(false)
+
+    const zeroInputs = {
+      surfaceId: 's',
+      components: [{ id: 't', component: 'Text', text: 'Only text' }],
+    }
+    expect(validateQuestionSurface(repairQuestionSurfaceInput(zeroInputs) ?? zeroInputs).ok).toBe(
+      false,
+    )
+
+    const badOptions = specExample()
+    delete badOptions.version
+    componentOf(badOptions, 'audience').options = []
+    expect(validateQuestionSurface(repairQuestionSurfaceInput(badOptions) ?? badOptions).ok).toBe(
+      false,
+    )
+
+    const badComponent = specExample()
+    delete badComponent.version
+    rootChildren(badComponent).push('go')
+    components(badComponent).push({ id: 'go', component: 'Button', child: 'title' })
+    expect(
+      validateQuestionSurface(repairQuestionSurfaceInput(badComponent) ?? badComponent).ok,
+    ).toBe(false)
+  })
+})
+
 describe('package exports', () => {
   it('exports the question card contract from the package entry', () => {
     expect(index.validateQuestionSurface).toBe(validateQuestionSurface)
+    expect(index.repairQuestionSurfaceInput).toBe(repairQuestionSurfaceInput)
     expect(index.submitAction).toBe(submitAction)
     expect(index.skipAction).toBe(skipAction)
     expect(index.QUESTION_CARD_CATALOG_ID).toBe('ieumoffice.com:question-card/v1')
