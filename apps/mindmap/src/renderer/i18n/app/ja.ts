@@ -101,6 +101,8 @@ export const ja = {
   noticePreserved:
     'このファイルには、ここに表示されない要素が {count} 個あります。保存しても削除されません。ただし、自分で削除したトピックに付いているものは一緒に削除されます。',
   noticeTheme: 'このマップはここでは既定の見た目で表示されます。ファイルのテーマは変更されません。',
+  noticeThinkWiseImport:
+    'ThinkWise ファイル（.twd）からトピックのタイトルと階層を取り込みました。マップは {ext} 形式で保存されます。',
   noticeImported:
     'FreeMind・Freeplane ファイル（.mm）から読み込んだ新しいマップです。保存すると新しいファイルになり、元の .mm ファイルはそのまま残ります。画像・アイコン・色・フォントは読み込みません。',
   importedPicture: '（画像）',

@@ -102,6 +102,8 @@ export const pl = {
   noticePreserved:
     'Ten plik zawiera elementy, które nie są tu wyświetlane: {count}. Zapisanie ich nie usuwa. Usuwane są tylko te, które należą do tematu usuwanego przez Ciebie.',
   noticeTheme: 'Ta mapa jest tu wyświetlana w domyślnym wyglądzie. Motyw pliku nie jest zmieniany.',
+  noticeThinkWiseImport:
+    'Tytuły tematów i ich hierarchia zostały zaimportowane z pliku ThinkWise (.twd). Mapa jest zapisywana w formacie {ext}.',
   noticeImported:
     'To nowa mapa zaimportowana z pliku FreeMind lub Freeplane (.mm). Zapisanie tworzy nowy plik, a plik .mm pozostaje bez zmian. Obrazy, ikony, kolory i czcionki nie są importowane.',
   importedPicture: '(obraz)',

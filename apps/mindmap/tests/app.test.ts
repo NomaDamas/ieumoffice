@@ -226,6 +226,18 @@ describe('a file that does not open', () => {
   })
 })
 
+it('shows the imported ThinkWise map and explains that it saves as .xmind', async () => {
+  const fake = fakeApi('C:/maps/Team plan.twd', {
+    status: 'import',
+    importer: 'thinkwise',
+    title: 'Team plan',
+    bytes: await (await documentOf(plainSheet())).save(),
+  })
+  await mountApp(fake)
+  expect(container.querySelector('[data-notice="imported"]')?.textContent).toContain('ThinkWise')
+  expect(container.querySelector('[data-notice="imported"]')?.textContent).toContain('.xmind')
+})
+
 describe('a FreeMind / Freeplane map (.mm)', () => {
   const MM =
     '<map version="1.0.1"><node TEXT="Plan"><node TEXT="Goals" POSITION="right"/>' +

@@ -104,6 +104,8 @@ export const nl = {
     'Dit bestand bevat {count} elementen die hier niet worden getoond. Bij opslaan worden ze niet verwijderd. Alleen wat hoort bij een onderwerp dat u zelf verwijdert, wordt mee verwijderd.',
   noticeTheme:
     'Deze mindmap wordt hier met het standaarduiterlijk getoond. Het thema van het bestand wordt niet gewijzigd.',
+  noticeThinkWiseImport:
+    'De onderwerptitels en hun hiërarchie zijn geïmporteerd uit het ThinkWise-bestand (.twd). De mindmap wordt opgeslagen als {ext}.',
   noticeImported:
     'Dit is een nieuwe map, geïmporteerd uit een FreeMind- of Freeplane-bestand (.mm). Opslaan maakt een nieuw bestand; het .mm-bestand blijft ongewijzigd. Afbeeldingen, pictogrammen, kleuren en lettertypen worden niet overgenomen.',
   importedPicture: '(afbeelding)',

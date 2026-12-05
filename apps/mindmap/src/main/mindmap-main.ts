@@ -56,6 +56,7 @@ import type {
 } from '@genoffice/electron-utils'
 import { getUiLang, normalizeLang, setUiLang } from '@genoffice/i18n'
 import { openXmind } from '@genoffice/xmind-engine'
+import { importThinkWise, MAX_THINKWISE_BYTES } from './thinkwise'
 import { registerMindmapAiIpc } from './ai-attachments'
 import { registerMindmapImageIpc } from './ai-image'
 import { registerLinkPreviewIpc } from './link-preview'
@@ -106,10 +107,10 @@ export { DONT_SAVE_HOLD_MS as MINDMAP_DONT_SAVE_HOLD_MS } from './recovery-main'
 
 /** The one extension a map is saved with. */
 const MAP_EXTENSION = '.xmind'
-/** FreeMind and Freeplane maps: imported into a new map, never written. */
-const FREEMIND_RE = /\.mm$/i
+/** Source formats imported into a new map. */
+const IMPORT_MAP_RE = /\.(mm|twd)$/i
 /** The files this editor opens: its own maps and the ones it imports. */
-const MAP_FILE_RE = /\.(xmind|mm)$/i
+const MAP_FILE_RE = /\.(xmind|mm|twd)$/i
 /** The largest `.mm` read for an import; a FreeMind map is plain XML. */
 const MAX_FREEMIND_BYTES = 32 * 1024 * 1024
 
@@ -154,7 +155,7 @@ const savePathByWc = new Map<number, string>()
  * written for a view in here, to any path. A view for a new map is never in.
  */
 const unopenedByWc = new Map<number, 'pending' | 'failed'>()
-/** Views whose map was imported from a `.mm`: that file, never written, and its name */
+/** Views whose map was imported from another format: its source path and base name */
 const importByWc = new Map<number, { path: string; title: string }>()
 
 /** Whether anything may be written for this view. */
@@ -494,7 +495,7 @@ function fileNameBase(name: string | undefined): string {
     .trim()
 }
 
-/** An imported map's first save: an `.xmind` of the same name beside its `.mm`. */
+/** An imported map's first save suggests an `.xmind` beside the original file. */
 function importSaveAsDefault(wcId: number): string | undefined {
   const imported = importByWc.get(wcId)
   if (!imported) return undefined
@@ -517,7 +518,7 @@ async function resolveSaveTarget(
   const win =
     BrowserWindow.fromWebContents(e.sender) ?? BrowserWindow.getFocusedWindow() ?? undefined
   // a restored map whose file is gone is offered that file's old place, an
-  // imported map the place of the .mm it came from
+  // imported map the place of its source file
   const restoredPath = current
     ? undefined
     : (viewSaveAsDefault(e.sender.id) ?? importSaveAsDefault(e.sender.id))
@@ -609,7 +610,7 @@ function registerMindmapIpc(): void {
       }
       return result
     }
-    if (FREEMIND_RE.test(path)) return notifyHeadless(await importFreeMind(wcId, path))
+    if (IMPORT_MAP_RE.test(path)) return notifyHeadless(await importMap(wcId, path))
     // A recovery copy left for this file is settled before any of the map is loaded.
     const restored = headlessOpenCallbacks.has(wcId)
       ? null
@@ -837,24 +838,26 @@ function registerMindmapIpc(): void {
 }
 
 /**
- * A `.mm` for the renderer to import: its bytes, read and never written. The
- * map it becomes is untitled, so it may be saved, and only where the person
- * picks; a file too large or not there opens nothing.
+ * FreeMind is parsed by the renderer; ThinkWise is converted here. Both open
+ * as untitled maps that can be saved to a new path.
  */
-async function importFreeMind(wcId: number, path: string): Promise<OpenFileResult> {
+async function importMap(wcId: number, path: string): Promise<OpenFileResult> {
+  const title = basename(path).replace(IMPORT_MAP_RE, '')
+  const importer = /\.twd$/i.test(path) ? 'thinkwise' : 'freemind'
+  const maxBytes = importer === 'thinkwise' ? MAX_THINKWISE_BYTES : MAX_FREEMIND_BYTES
   let bytes: Uint8Array
   try {
-    if ((await stat(path)).size > MAX_FREEMIND_BYTES) throw new Error('too large')
+    if ((await stat(path)).size > maxBytes) throw new Error('too large')
     bytes = new Uint8Array(await readFile(path))
+    if (importer === 'thinkwise') bytes = await importThinkWise(bytes, title)
   } catch {
     refuseWrites(wcId)
     return { status: 'unreadable' }
   }
   unopenedByWc.delete(wcId)
   savePathByWc.delete(wcId)
-  const title = basename(path).replace(FREEMIND_RE, '')
   importByWc.set(wcId, { path, title })
-  return { status: 'import', importer: 'freemind', bytes, title }
+  return { status: 'import', importer, bytes, title }
 }
 
 /** The view's file did not open: it has no save target and gets none. */
@@ -926,7 +929,7 @@ export function createMindmapView(openPath?: string | null): WebContentsView {
 }
 
 /**
- * Dialog-free PDF export for `.xmind` and `.mm` files via a hidden renderer
+ * Dialog-free PDF export for mind map files via a hidden renderer
  * window, reusing the File menu's own snapshot -> HTML -> printToPDF pipeline.
  */
 export async function exportMindmapPdfHeadless(
