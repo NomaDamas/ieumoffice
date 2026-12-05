@@ -122,6 +122,43 @@ describe('columns from the first question on', () => {
     expect(places(again)).toEqual(places(doc()))
   })
 
+  it('wraps the questions at the width of a column, live and after a reopen', () => {
+    const { plugin, doc } = quiz()
+    const first = 1 // after the head table's paragraph
+    const question = (d: HwpDocument) =>
+      JSON.parse(d.getLineInfo(0, first, d.getParagraphLength(0, first) - 1)) as {
+        lineCount: number
+      }
+    expect(doc().getTextRange(0, first, 0, 2)).toBe('1.')
+    // one line across the page before the columns
+    expect(question(doc()).lineCount).toBe(1)
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    // the zone's lines are wrapped again at its own width, not the page's
+    expect(question(doc()).lineCount).toBe(2)
+    expect(question(new HwpDocument(doc().exportHwp())).lineCount).toBe(2)
+  })
+
+  it('puts a tab stop at the right edge of the column the paragraph is in', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    plugin.insertParagraphs('- 끝 -', null, 'before', ['답:\t'])
+    expect(
+      plugin.formatParagraph('답:', null, { tabs: [{ align: 'right', leader: 'line' }] }),
+    ).toMatchObject({ ok: true })
+    const para = Array.from({ length: doc().getParagraphCount(0) }, (_, p) => p).find(
+      (p) => doc().getTextRange(0, p, 0, 2) === '답:',
+    )!
+    const stops = (
+      JSON.parse(doc().getParaPropertiesAt(0, para)) as {
+        tabStops: { position: number }[]
+      }
+    ).tabStops
+    // stored doubled; a column of the 170 mm text is 81 mm, about 22,960 units
+    const atMm = (stops[0]!.position / 2 / 7200) * 25.4
+    expect(atMm).toBeGreaterThan(78)
+    expect(atMm).toBeLessThan(82)
+  })
+
   it('refuses the first paragraph and text it cannot find', () => {
     const { plugin } = quiz()
     expect(plugin.setColumns({ count: 2, from: '없는 글' })).toMatchObject({

@@ -920,6 +920,11 @@ export class HwpDocument {
      */
     getColumnDef(section_idx: number): string;
     /**
+     * 한 문단이 놓인 단 구역의 다단 설정을 JSON으로 반환한다 — 그 문단까지의 마지막
+     * 단 정의(다단 설정 나누기)를 따른다. 꼴은 `getColumnDef` 와 같다.
+     */
+    getColumnDefAt(section_idx: number, para_idx: number): string;
+    /**
      * 덧말·글자 겹침 하나의 값(겹칠 글자는 친 글 그대로).
      */
     getComposeControl(sec: number, para: number, ctrl_idx: number): string;
@@ -3470,6 +3475,7 @@ export interface InitOutput {
     readonly hwpdocument_getClickHereProps: (a: number, b: number) => [number, number];
     readonly hwpdocument_getClipboardText: (a: number) => [number, number];
     readonly hwpdocument_getColumnDef: (a: number, b: number) => [number, number, number, number];
+    readonly hwpdocument_getColumnDefAt: (a: number, b: number, c: number) => [number, number, number, number];
     readonly hwpdocument_getComposeControl: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly hwpdocument_getComposeControlByPath: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly hwpdocument_getComposeControlInFootnote: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];

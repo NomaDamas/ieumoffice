@@ -69,9 +69,10 @@
       "0067-edited-table-follows-text-and-size-down.patch",
       "0068-edited-hwp-layout-matches-reopened.patch",
       "0071-column-setting-break.patch",
-      "0072-head-band-line-spacing.patch"
+      "0072-head-band-line-spacing.patch",
+      "0073-column-zone-rewrap.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "fd3e39c3c89b091836c1ec85a30d0de343b9783974d3bf2d428bdf4105aa56b4"
+    "wasmSha256": "fbab8d88d39090c5fe35f69b811610f0b3def8d5145866686105489d9e0bb760"
   }
 }

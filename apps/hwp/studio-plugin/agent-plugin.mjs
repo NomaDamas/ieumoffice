@@ -3326,7 +3326,7 @@ function plainAnswerFields(doc, ids, keys = null) {
  * A checked format as the engine takes it, in a change: a font is looked up in the
  * document's font lists, one per language, and added to them where it is missing.
  */
-function resolveFormat(doc, spec) {
+function resolveFormat(doc, spec, at = null) {
   let chars = null
   if (spec.chars) {
     const out = { ...spec.chars }
@@ -3354,7 +3354,7 @@ function resolveFormat(doc, spec) {
   }
   return {
     chars,
-    paragraph: spec.paragraph ? JSON.stringify(paragraphFormatOf(doc, spec.paragraph)) : null,
+    paragraph: spec.paragraph ? JSON.stringify(paragraphFormatOf(doc, spec.paragraph, at)) : null,
     style,
     charShape,
   }
@@ -3366,15 +3366,20 @@ function resolveFormat(doc, spec) {
  * The numbering or bullet definition is found or added to the document (the editor's
  * default numbering; a bullet by its character).
  */
-function paragraphFormatOf(doc, paragraph) {
+function paragraphFormatOf(doc, paragraph, at = null) {
   const { list, tabs, hangByMark: _measuredLater, ...rest } = paragraph
   if (tabs) {
     // a stop's place is counted from the left edge of the text, whatever the paragraph's
     // margins are, in twice the engine's unit; the right edge is the width of a column
-    // less the right margin the same call sets. A .hwp keeps the doubled number as it is,
+    // less the right margin the same call sets: the column of the paragraph it is for, or,
+    // for a style, the narrowest the section has (a quiz keeps answer lines in two columns
+    // under a one-column head). A .hwp keeps the doubled number as it is,
     // and Hangul lays out a line again past a stop stored odd as out of reach, so every
     // place is a whole unit doubled, as Hangul stores its own
-    const edge = 2 * (columnWidthUnits(doc, 0) - Math.round((rest.marginRight ?? 0) / 2))
+    const edge =
+      2 *
+      (columnWidthUnits(doc, at?.sec ?? 0, at ? at.para : 'narrowest') -
+        Math.round((rest.marginRight ?? 0) / 2))
     rest.tabStops = tabs.map((tab) => ({
       position: tab.atMm === null ? edge : 2 * Math.round((tab.atMm * 7200) / 25.4),
       type: tab.type,
@@ -7212,10 +7217,14 @@ export function textWidthPt(doc, sec) {
 }
 
 /** The columns of a section's text: how many, and the gap between them in points. */
-function columnsOf(doc, sec) {
+function columnsOf(doc, sec, para = null) {
   let def = null
   try {
-    def = parse(doc.getColumnDef(sec))
+    def = parse(
+      para !== null && typeof doc.getColumnDefAt === 'function'
+        ? doc.getColumnDefAt(sec, para)
+        : doc.getColumnDef(sec),
+    )
   } catch {
     // an engine without the call: one column
   }
@@ -7365,17 +7374,32 @@ function columnsWhereLaid(doc, sec, para) {
 
 /**
  * The width one column of a section takes in the engine's units, not rounded to points:
- * a tab stop at the right edge must not stand past it.
+ * a tab stop at the right edge must not stand past it. With a paragraph, the columns of the
+ * part of the section it is in (the columns can change from a paragraph on); with
+ * `'narrowest'`, the narrowest column any part of the section has.
  */
-export function columnWidthUnits(doc, sec) {
+export function columnWidthUnits(doc, sec, para = null) {
   const page = parse(doc.getPageDef(sec))
   const text =
     (page.landscape ? page.height : page.width) -
     page.marginLeft -
     page.marginRight -
     (page.marginGutter ?? 0)
-  const { count, gapPt } = columnsOf(doc, sec)
-  return Math.max(4000, Math.floor((text - gapPt * 100 * (count - 1)) / count))
+  const width = ({ count, gapPt }) =>
+    Math.max(4000, Math.floor((text - gapPt * 100 * (count - 1)) / count))
+  if (para !== 'narrowest') return width(columnsOf(doc, sec, para))
+  if (typeof doc.getColumnDefAt !== 'function') return width(columnsOf(doc, sec))
+  // the columns change only at a paragraph that starts a part of its own; reading each
+  // paragraph's part finds every one of them
+  let narrowest = Infinity
+  let seen = ''
+  for (let at = 0, n = doc.getParagraphCount(sec); at < n; at++) {
+    const part = doc.getColumnDefAt(sec, at)
+    if (part === seen) continue
+    seen = part
+    narrowest = Math.min(narrowest, width(columnsOf(doc, sec, at)))
+  }
+  return Number.isFinite(narrowest) ? narrowest : width(columnsOf(doc, sec))
 }
 
 /** The width one column of a section takes, in points: the text width when it has one. */
@@ -10533,7 +10557,8 @@ export const agentPlugin = {
               if (!box) throw fail('CHANGED', 'the document changed mid-call')
               const before = objectsOf(doc)
               const length = box.length(box.index)
-              const { chars, paragraph, style, charShape } = resolveFormat(doc, spec)
+              const at = box.inTable ? null : { sec: box.place(box.index, 0).sec, para: box.index }
+              const { chars, paragraph, style, charShape } = resolveFormat(doc, spec, at)
               // the styles first: what was asked for besides goes over them
               const keptOwnLook = style !== null && keepsOwnLook(doc, box, box.index) === true
               if (style !== null) box.applyStyle(box.index, style)
@@ -14686,7 +14711,11 @@ export const agentPlugin = {
               const group = find(doc)
               if (!group) throw fail('CHANGED', 'the document changed mid-call')
               const before = objectsOf(doc)
-              const { chars, paragraph, style, charShape } = resolveFormat(doc, spec)
+              const { chars, paragraph, style, charShape } = resolveFormat(
+                doc,
+                spec,
+                group.places.length === 1 ? group.places[0] : null,
+              )
               let keptOwnLook = 0
               const marks = []
               for (const { sec, para } of group.places) {

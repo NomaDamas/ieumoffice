@@ -189,6 +189,7 @@ export const hwpdocument_getChartDataByIndex: (a: number, b: number) => [number,
 export const hwpdocument_getClickHereProps: (a: number, b: number) => [number, number];
 export const hwpdocument_getClipboardText: (a: number) => [number, number];
 export const hwpdocument_getColumnDef: (a: number, b: number) => [number, number, number, number];
+export const hwpdocument_getColumnDefAt: (a: number, b: number, c: number) => [number, number, number, number];
 export const hwpdocument_getComposeControl: (a: number, b: number, c: number, d: number) => [number, number, number, number];
 export const hwpdocument_getComposeControlByPath: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const hwpdocument_getComposeControlInFootnote: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
