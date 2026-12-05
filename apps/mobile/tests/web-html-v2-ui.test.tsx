@@ -378,6 +378,30 @@ describe('V6 HTML breadcrumb, duplicate and move up/down', () => {
 })
 
 describe('V6 HTML style editing, in-place sync and undo coalescing', () => {
+  it('changes only the chosen element font family and uses the HTML undo path', async () => {
+    const h = await setup()
+    const doc = await loadFrame(h)
+    await pressInFrame(doc, 'h2.hero-title')
+    await click(toolbarBtn(h, 'webHtmlStyle'))
+    await click(document.querySelector('[data-testid="web-html-font-current"]'))
+    const group = document.querySelector('[data-testid="web-html-font-choices"]')
+    const batang = Array.from(group?.querySelectorAll('[role="radio"]') ?? []).find((option) =>
+      option.textContent?.includes('바탕'),
+    )
+    await click(batang ?? null)
+
+    expect(doc.querySelector('h2.hero-title')?.getAttribute('style')).toBe(
+      'font-size: 20px; font-family: "바탕"',
+    )
+    expect(await h.source()).toContain(
+      '<h2 class="hero-title" style="font-size: 20px; font-family: &quot;바탕&quot;">',
+    )
+    expect(await h.source()).toContain('background-image: linear-gradient(90deg, #dbeafe, #e0f2fe)')
+
+    await click(headerBtn(h, 'undo'))
+    expect(await h.source()).toBe(PAGE)
+  })
+
   it('applies styles in-place without reloading srcDoc and coalesces burst edits within 800ms', async () => {
     let now = 100_000
     vi.spyOn(Date, 'now').mockImplementation(() => now)

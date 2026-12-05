@@ -13,6 +13,7 @@ import {
   rotateImage,
   transformStyles,
 } from '../../../../../html/src/renderer/document/image-style'
+import { documentFontChoices, fontChoiceStrings } from '../../assets/fonts/fontChoices'
 import { IconClose } from '../../components/MobileIcons'
 import { Sheet } from '../../components/Sheet'
 import {
@@ -32,6 +33,7 @@ import {
   SwitchRow,
   iconPx,
 } from '../../ds'
+import { FontChoices } from '../../ds/FontChoices'
 import { useMobileLocale } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import { parsePxNumber, type ComputedSnapshot } from './htmlComputedStyle'
@@ -106,6 +108,7 @@ export interface HtmlStyleSheetProps {
   readonly isTablet: boolean
   readonly tag: string
   readonly tagLabel: string
+  readonly selectionId?: number | null
   readonly snapshot: ComputedSnapshot
   /** Raw decoded inline `style` attribute from the selected element, or null when absent. */
   readonly inlineStyle?: string | null
@@ -436,11 +439,85 @@ function ImageStyleSections({
   )
 }
 
+function firstFontFamily(css: string | undefined): string | null {
+  const match = /^\s*(?:"([^"]+)"|'([^']+)'|([^,]+))/.exec(css ?? '')
+  return (match?.[1] ?? match?.[2] ?? match?.[3])?.trim() || null
+}
+
+const GENERIC_FAMILIES = new Set([
+  'serif',
+  'sans-serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'system-ui',
+  'ui-serif',
+  'ui-sans-serif',
+  'ui-monospace',
+  'ui-rounded',
+  'emoji',
+  'math',
+  'fangsong',
+])
+
+function HtmlFontField({
+  family,
+  hasInline,
+  onStyle,
+}: {
+  readonly family: string | null
+  readonly hasInline: boolean
+  readonly onStyle: HtmlStyleSheetProps['onStyle']
+}) {
+  const { lang } = useMobileLocale()
+  const labels = fontChoiceStrings(lang)
+  const [open, setOpen] = useState(false)
+  const value = hasInline ? family : ''
+  const currentLabel = hasInline
+    ? (family ?? labels.defaultFont)
+    : [labels.defaultFont, family].filter(Boolean).join(' · ')
+
+  return (
+    <>
+      <div className="web-html-style-row">
+        <span className="web-html-row-label">{labels.font}</span>
+        <Button
+          aria-label={`${labels.font}: ${currentLabel}`}
+          aria-expanded={open}
+          onClick={() => setOpen((previous) => !previous)}
+          data-testid="web-html-font-current"
+        >
+          {currentLabel}
+        </Button>
+      </div>
+      {open && (
+        <FontChoices
+          label={labels.font}
+          options={[{ value: '', label: labels.defaultFont }, ...documentFontChoices(family)]}
+          value={value}
+          testId="web-html-font-choices"
+          onChange={(next) => {
+            setOpen(false)
+            if (next === value || next.includes(';')) return
+            const css = !next
+              ? null
+              : GENERIC_FAMILIES.has(next.toLowerCase())
+                ? next
+                : `"${next.replace(/[\\"]/g, '\\$&')}"`
+            onStyle({ 'font-family': css })
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 function TextBoxStyleSections({
   snapshot,
   inlineStyle,
+  selectionId,
   onStyle,
-}: Pick<HtmlStyleSheetProps, 'snapshot' | 'inlineStyle' | 'onStyle'>) {
+}: Pick<HtmlStyleSheetProps, 'snapshot' | 'inlineStyle' | 'selectionId' | 'onStyle'>) {
   const { t, lang } = useMobileLocale()
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [cssDraft, setCssDraft] = useState('')
@@ -494,6 +571,12 @@ function TextBoxStyleSections({
   return (
     <div className="web-html-style-panel">
       <section className="web-html-style-section" aria-label={t('webHtmlStyleTextSection')}>
+        <HtmlFontField
+          key={selectionId}
+          family={firstFontFamily(snapshot.fontFamily || inlineMap.get('font-family'))}
+          hasInline={inlineMap.has('font-family')}
+          onStyle={onStyle}
+        />
         <h3 className="web-html-style-heading">{t('webHtmlStyleTextSection')}</h3>
         <div className="web-html-toggle-pair">
           <Button
@@ -857,6 +940,7 @@ export function HtmlStyleSheet({
   isTablet,
   tag,
   tagLabel,
+  selectionId,
   snapshot,
   inlineStyle,
   onStyle,
@@ -877,7 +961,12 @@ export function HtmlStyleSheet({
         onAttr={onAttr}
       />
     ) : (
-      <TextBoxStyleSections snapshot={snapshot} inlineStyle={inlineStyle} onStyle={onStyle} />
+      <TextBoxStyleSections
+        snapshot={snapshot}
+        inlineStyle={inlineStyle}
+        selectionId={selectionId}
+        onStyle={onStyle}
+      />
     )
 
   if (isTablet) {
