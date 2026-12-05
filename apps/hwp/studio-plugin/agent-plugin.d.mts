@@ -718,6 +718,8 @@ export interface AgentParagraphBorder {
   width?: number
   /** #RRGGBB */
   color?: string
+  /** room between the line and the words, in mm (0 to 10), on the sides with a line */
+  gapMm?: number
 }
 
 export interface AgentTextFormat {

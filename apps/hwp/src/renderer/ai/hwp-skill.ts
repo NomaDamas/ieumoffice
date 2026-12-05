@@ -526,6 +526,11 @@ const PARAGRAPH_FORMAT_SCHEMA = {
       line: { type: 'string', enum: ['solid', 'dashed', 'dotted', 'double'] },
       width: { type: 'number', description: 'line width in mm, 0.1 to 5; default 0.12' },
       color: { type: 'string', description: 'line colour as #RRGGBB; default black' },
+      gap_mm: {
+        type: 'number',
+        description:
+          'room between the line and the words in mm, 0 to 10, on the sides with a line; default none. The line moves out by that much and the paragraph does not grow (Hangul does the same): give the paragraph at least as much space_before (for a top line) or space_after (for a bottom line), or keep an empty line on that side, or the line runs over the next words',
+      },
     },
     description:
       'a border of the paragraph (문단 테두리): a box round it, a line under a heading (bottom), a band at its left. Neighbours with the same border make one box. Its lines stand at the edges of the text column: margin_left and margin_right move only the words in (6 to 10 pt in a box), and space_before and space_after lie inside it',
