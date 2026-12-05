@@ -1628,4 +1628,12 @@ export const pt = {
   // ── ODS import ──
   appOdsImportNotice: 'O ODS foi aberto como uma cópia xlsx. Salvar gravará um arquivo xlsx.',
   appOdsFormulasDropped: 'Em {count} fórmulas, apenas os valores foram mantidos.',
+  appWorkbookLoadFailedTitle: 'Não foi possível abrir a nova pasta de trabalho',
+  appWorkbookLoadFailedBody:
+    'Falha ao criar ou carregar o arquivo da pasta de trabalho. A edição foi pausada para evitar perda de dados.',
+  appWorkbookLoadRetry: 'Tentar novamente',
+  appChartFilterApplied: 'Filtro aplicado: {value}',
+  appChartFilterCleared: 'Filtro limpo: {value}',
+  appChartFilterBroken:
+    'Célula de filtro vinculada não encontrada; o filtro por clique foi removido.',
 } satisfies Record<keyof typeof zh, string>

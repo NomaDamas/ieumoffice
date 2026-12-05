@@ -1572,4 +1572,11 @@ export const vi = {
   // ── ODS import ──
   appOdsImportNotice: 'Đã mở ODS dưới dạng bản sao xlsx. Khi lưu sẽ ghi tệp xlsx.',
   appOdsFormulasDropped: 'Chỉ giữ lại giá trị của {count} công thức.',
+  appWorkbookLoadFailedTitle: 'Không thể mở sổ làm việc mới',
+  appWorkbookLoadFailedBody:
+    'Không thể tạo hoặc tải tệp sổ làm việc. Đã tạm dừng chỉnh sửa để tránh mất dữ liệu.',
+  appWorkbookLoadRetry: 'Thử lại',
+  appChartFilterApplied: 'Đã áp dụng bộ lọc: {value}',
+  appChartFilterCleared: 'Đã xóa bộ lọc: {value}',
+  appChartFilterBroken: 'Không tìm thấy ô bộ lọc được liên kết; đã xóa bộ lọc khi nhấp.',
 } satisfies Record<keyof typeof zh, string>

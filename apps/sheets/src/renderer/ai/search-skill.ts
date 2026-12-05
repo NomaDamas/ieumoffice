@@ -10,6 +10,7 @@ import { t } from '../i18n/locale'
 const SEARCH_SYSTEM_PROMPT = `## Web search
 - When you need up-to-date information, data, or facts beyond the workbook, use web_search; never fabricate numbers from memory.
 - When writing search results into the workbook, you must attribute the data source (load_guide: data-attribution first).
+- If web_search fails with a service error twice in a row, stop retrying and do NOT call read_url on guessed URLs. For style preferences or missing external details, ask the user directly via the question card (ask_questions) or state a reasonable default and proceed.
 
 ## Reading web pages
 - Read a link the user gave (a skill, a guide, an article) with read_url before using it; do not answer from the address alone.

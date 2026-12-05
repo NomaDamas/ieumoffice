@@ -1518,4 +1518,11 @@ export const he = {
   // ── ODS import ──
   appOdsImportNotice: 'קובץ ה-ODS נפתח כעותק xlsx. השמירה תכתוב קובץ xlsx.',
   appOdsFormulasDropped: 'ב-{count} נוסחאות נשמרו הערכים בלבד.',
+  appWorkbookLoadFailedTitle: 'לא ניתן לפתוח חוברת עבודה חדשה',
+  appWorkbookLoadFailedBody:
+    'יצירת או טעינת קובץ חוברת העבודה נכשלה. העריכה הושהתה כדי למנוע אובדן נתונים.',
+  appWorkbookLoadRetry: 'נסה שוב',
+  appChartFilterApplied: 'המסנן הוחל: {value}',
+  appChartFilterCleared: 'המסנן נוקה: {value}',
+  appChartFilterBroken: 'תא המסנן המקושר לא נמצא; המסנן בלחיצה נוקה.',
 } satisfies Record<keyof typeof zh, string>

@@ -1583,4 +1583,11 @@ export const hi = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS को xlsx प्रति के रूप में खोला गया। सहेजने पर xlsx फ़ाइल लिखी जाएगी।',
   appOdsFormulasDropped: '{count} सूत्रों में केवल मान रखे गए।',
+  appWorkbookLoadFailedTitle: 'नई कार्यपुस्तिका नहीं खोली जा सकी',
+  appWorkbookLoadFailedBody:
+    'कार्यपुस्तिका फ़ाइल बनाना या लोड करना विफल रहा। डेटा हानि रोकने के लिए संपादन रोका गया है।',
+  appWorkbookLoadRetry: 'फिर से कोशिश करें',
+  appChartFilterApplied: 'फ़िल्टर लागू: {value}',
+  appChartFilterCleared: 'फ़िल्टर साफ़ किया गया: {value}',
+  appChartFilterBroken: 'लिंक किया गया फ़िल्टर सेल नहीं मिला; क्लिक फ़िल्टर साफ़ कर दिया गया।',
 } satisfies Record<keyof typeof zh, string>
