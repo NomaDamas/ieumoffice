@@ -104,6 +104,8 @@ export const it = {
     'Questo file contiene {count} elementi che non vengono mostrati qui. Il salvataggio non li elimina. Vengono eliminati solo quelli collegati a un argomento che elimini tu stesso.',
   noticeTheme:
     "Questa mappa viene mostrata qui con l'aspetto predefinito. Il tema del file non viene modificato.",
+  noticeThinkWiseImport:
+    'I titoli degli argomenti e la loro gerarchia sono stati importati dal file ThinkWise (.twd). La mappa si salva in formato {ext}.',
   noticeImported:
     'Questa è una nuova mappa importata da un file FreeMind o Freeplane (.mm). Il salvataggio crea un nuovo file e il file .mm resta invariato. Immagini, icone, colori e caratteri non vengono importati.',
   importedPicture: '(immagine)',

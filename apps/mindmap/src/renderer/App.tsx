@@ -26,7 +26,7 @@ import { mapStrings } from './i18n/map-strings'
 import type { StringKey } from './i18n/locale'
 import { linkFromInput, linkInputKind } from './document/link-input'
 import { newMap, type OpenFailure, type OpenNotices, openMapBytes } from './document/open'
-import { importedMap, openCopiedMap, seededMap } from './document/open'
+import { openCopiedMap, openImportedMap, seededMap } from './document/open'
 import { useRecoveryCopies } from './document/recovery-copies'
 import type { DocumentSession, SheetTab } from './document/session'
 import { deleteSheetAfterConfirm } from './document/sheet-actions'
@@ -221,10 +221,10 @@ export default function App() {
           const file = await window.mindmapApi.openFile(pending)
           const started = performance.now()
           // a restored recovery copy opens with unsaved changes; without its file it is
-          // untitled, and so is a map imported from a .mm, which is never written
+          // untitled, as is a map imported from another format
           const result =
             file.status === 'import'
-              ? await importedMap(file.bytes, file.title, translate('importedPicture'))
+              ? await openImportedMap(file, translate('importedPicture'))
               : file.status !== 'ok'
                 ? file
                 : file.restored
@@ -978,8 +978,12 @@ export default function App() {
           {notices.imported && (
             <Notice
               kind="imported"
-              text={t('noticeImported')}
-              onClose={() => setNotices((current) => ({ ...current, imported: false }))}
+              text={
+                notices.imported === 'thinkwise'
+                  ? t('noticeThinkWiseImport', { ext: '.xmind' })
+                  : t('noticeImported')
+              }
+              onClose={() => setNotices((current) => ({ ...current, imported: undefined }))}
             />
           )}
           {notices.preserved > 0 && (

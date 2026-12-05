@@ -102,6 +102,8 @@ export const pt = {
   noticePreserved:
     'Este arquivo contém {count} elementos que não são exibidos aqui. Salvar não os exclui. Apenas os que pertencem a um tópico que você mesmo excluir são excluídos junto.',
   noticeTheme: 'Este mapa é exibido aqui com a aparência padrão. O tema do arquivo não é alterado.',
+  noticeThinkWiseImport:
+    'Os títulos dos tópicos e a respetiva hierarquia foram importados do ficheiro ThinkWise (.twd). O mapa é guardado como {ext}.',
   noticeImported:
     'Este é um novo mapa importado de um arquivo do FreeMind ou Freeplane (.mm). Ao salvar, é criado um novo arquivo e o arquivo .mm não é alterado. Imagens, ícones, cores e fontes não são importados.',
   importedPicture: '(imagem)',

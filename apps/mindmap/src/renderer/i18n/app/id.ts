@@ -102,6 +102,8 @@ export const id = {
   noticePreserved:
     'File ini berisi {count} elemen yang tidak ditampilkan di sini. Menyimpan tidak menghapusnya. Hanya yang melekat pada topik yang Anda hapus sendiri yang ikut dihapus.',
   noticeTheme: 'Peta ini ditampilkan di sini dengan tampilan bawaan. Tema file tidak diubah.',
+  noticeThinkWiseImport:
+    'Judul topik dan susunan cabangnya diimpor dari file ThinkWise (.twd). Peta disimpan sebagai {ext}.',
   noticeImported:
     'Ini peta baru yang diimpor dari file FreeMind atau Freeplane (.mm). Menyimpan akan membuat file baru, dan file .mm tetap seperti semula. Gambar, ikon, warna, dan font tidak diimpor.',
   importedPicture: '(gambar)',

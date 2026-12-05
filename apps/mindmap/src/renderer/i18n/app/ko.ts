@@ -101,6 +101,8 @@ export const ko = {
   noticePreserved:
     '이 파일에는 여기서 보이지 않는 요소가 {count}개 있습니다. 저장해도 지워지지 않습니다. 다만 직접 지운 토픽에 딸린 것은 함께 지워집니다.',
   noticeTheme: '이 지도는 여기서 기본 모양으로 보입니다. 파일의 테마는 바뀌지 않습니다.',
+  noticeThinkWiseImport:
+    'ThinkWise 파일(.twd)에서 토픽 제목과 가지 구조를 가져왔습니다. 지도는 {ext} 파일로 저장됩니다.',
   noticeImported:
     'FreeMind·Freeplane 파일(.mm)에서 가져온 새 지도입니다. 저장하면 새 파일로 저장되고, 원래 .mm 파일은 그대로입니다. 그림·아이콘·색·글꼴은 가져오지 않습니다.',
   importedPicture: '(그림)',

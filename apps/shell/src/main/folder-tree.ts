@@ -54,6 +54,7 @@ export const TREE_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
   'htm',
   'xmind',
   'mm',
+  'twd',
   'hwp',
   'hwpx',
   'epub',
