@@ -78,6 +78,6 @@
       "0078-column-table-not-above-paragraph.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "3afceb0d2de36f9c9841788ca0035b7da6a5e5247df03947c02298d07e61039f"
+    "wasmSha256": "d62bfa34b9b3bab817bc71b05ac2ab3946fe76a311fe334a7aa9a6b46b9ba94f"
   }
 }

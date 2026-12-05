@@ -1,4 +1,4 @@
-From 168c833a81c89fce413a45f1430a56e3594690e4 Mon Sep 17 00:00:00 2001
+From 67c5bd312ee4bec6e63ea65c7a188ddf904644a6 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 16:19:49 +0900
 Subject: [PATCH] fix(columns): keep a character-placed table at or below its
@@ -9,18 +9,18 @@ spacing (height_for_fit), so from the second paragraph of a column on, the pen a
 table line takes from it lies above the stored line ladder the text is drawn on. A
 table that owns its whole line was drawn there and covered the last line of the
 paragraph above (the quiz's answer box in the right column, 13px high; Hangul's own
-save of that page shows the same in our layout). In a zone of more than one column,
-a placed table now starts no higher than its paragraph.
+save of that page shows the same in our layout), and the paragraph after it started
+as much too high (the quiz's closing line, 11px). In a zone of more than one column,
+a placed table now starts no higher than its paragraph, and its end moves down with it.
 
 Of 285 sample documents one renders differently: exam_science.hwp page 2, whose
-question 9 table moves 5.9px down, away from the text above it as Hangul draws it; the
-sentence under the table keeps its place.
+question 9 table and the lines after it move 5.9px down, as Hangul places them.
 ---
- src/renderer/layout.rs | 19 ++++++++++++++++---
- 1 file changed, 16 insertions(+), 3 deletions(-)
+ src/renderer/layout.rs | 27 +++++++++++++++++++++++----
+ 1 file changed, 23 insertions(+), 4 deletions(-)
 
 diff --git a/src/renderer/layout.rs b/src/renderer/layout.rs
-index 3bf5dcd1b1..09708447fc 100644
+index 3bf5dcd1b1..2fbc3df5d2 100644
 --- a/src/renderer/layout.rs
 +++ b/src/renderer/layout.rs
 @@ -13378,14 +13378,26 @@ impl LayoutEngine {
@@ -62,6 +62,21 @@ index 3bf5dcd1b1..09708447fc 100644
                  } else {
                      let table_y_start =
                          if let Some((_, _, _, lane_top, _, _)) = para_float_lane_info {
+@@ -14946,7 +14959,13 @@ impl LayoutEngine {
+             }
+             // 저장 줄 계획의 pen/advance는 typeset과 동일하다. 표 하단에서 gap을
+             // 다시 추측하거나 위아래 여백을 후가산하지 않는다.
+-            if let Some(end) = flow_placement.and_then(|placement| placement.advance_end) {
++            if let Some((placement, end)) = flow_placement
++                .and_then(|placement| placement.advance_end.map(|end| (placement, end)))
++            {
++                // 표를 제 문단 자리로 내렸으면(위 `flow_placement_top`) 그 끝도 같이 내린다.
++                // 아니면 뒤 문단이 내린 만큼 위에서 시작한다.
++                let lowered = flow_placement_top(placement) - (col_area.y + placement.y);
++                let end = if lowered > 0.0 { end + lowered } else { end };
+                 self.collect_tac_paragraph_fill(
+                     para,
+                     composed.get(para_index),
 -- 
 2.52.0.windows.1
 

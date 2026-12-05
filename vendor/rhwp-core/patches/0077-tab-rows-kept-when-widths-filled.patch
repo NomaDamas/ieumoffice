@@ -1,4 +1,4 @@
-From fa36eb1bab4dd53dea6238afedbc29682b745e9a Mon Sep 17 00:00:00 2001
+From 0db5c8f01b604283c674372c7c3e535cfecb6d01 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 14:40:09 +0900
 Subject: [PATCH] fix(save): keep the lines of a paragraph whose tab widths the
@@ -22,10 +22,11 @@ HWPX, keep the rule. The mark survives undo snapshots and documents swapped in.
  src/parser/mod.rs                      |  2 ++
  src/parser/pdf/allocation.rs           |  1 +
  src/serializer/cfb_writer.rs           |  1 +
+ src/serializer/cfb_writer/tests.rs     |  6 +++++
  src/serializer/control.rs              |  6 +++++
  src/serializer/line_cache.rs           | 31 +++++++++++++++++++++++++-
  src/wasm_api.rs                        |  7 ++++++
- 9 files changed, 62 insertions(+), 1 deletion(-)
+ 10 files changed, 68 insertions(+), 1 deletion(-)
 
 diff --git a/src/document_core/commands/document.rs b/src/document_core/commands/document.rs
 index b722103cf7..e8ceb1301d 100644
@@ -136,6 +137,58 @@ index 722245d8fa..82f4de4c21 100644
      crate::model::section_tail::validate_preservation(doc)
          .map_err(SerializeError::UnsupportedInput)?;
      let storage_error = |error| SerializeError::CfbError(format!("{error}"));
+diff --git a/src/serializer/cfb_writer/tests.rs b/src/serializer/cfb_writer/tests.rs
+index 9f77f952e2..7fc1ea3e17 100644
+--- a/src/serializer/cfb_writer/tests.rs
++++ b/src/serializer/cfb_writer/tests.rs
+@@ -45,6 +45,7 @@ fn test_serialize_hwp_empty_document() {
+ fn test_serialize_hwp_cfb_streams() {
+     let doc = Document {
+         memo_parents: Vec::new(),
++        tab_widths_filled_after_save: false,
+         header: FileHeader {
+             version: HwpVersion {
+                 major: 5,
+@@ -105,6 +106,7 @@ fn test_serialize_hwp_cfb_streams() {
+ fn test_serialize_hwp_compressed() {
+     let doc = Document {
+         memo_parents: Vec::new(),
++        tab_widths_filled_after_save: false,
+         header: FileHeader {
+             version: HwpVersion {
+                 major: 5,
+@@ -188,6 +190,7 @@ fn test_full_roundtrip_uncompressed() {
+ 
+     let original = Document {
+         memo_parents: Vec::new(),
++        tab_widths_filled_after_save: false,
+         header: FileHeader {
+             version: HwpVersion {
+                 major: 5,
+@@ -271,6 +274,7 @@ fn test_full_roundtrip_uncompressed() {
+ fn test_full_roundtrip_compressed() {
+     let original = Document {
+         memo_parents: Vec::new(),
++        tab_widths_filled_after_save: false,
+         header: FileHeader {
+             version: HwpVersion {
+                 major: 5,
+@@ -1678,6 +1682,7 @@ fn test_ole_storage_size_prefix_restored() {
+ 
+     let doc = Document {
+         memo_parents: Vec::new(),
++        tab_widths_filled_after_save: false,
+         header: FileHeader {
+             version: HwpVersion {
+                 major: 5,
+@@ -1768,6 +1773,7 @@ fn test_compressed_ole_storage_payload_is_deflated() {
+ 
+     let doc = Document {
+         memo_parents: Vec::new(),
++        tab_widths_filled_after_save: false,
+         header: FileHeader {
+             version: HwpVersion {
+                 major: 5,
 diff --git a/src/serializer/control.rs b/src/serializer/control.rs
 index 827d8d0f76..292bb5c7f3 100644
 --- a/src/serializer/control.rs
