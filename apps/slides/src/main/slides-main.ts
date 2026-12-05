@@ -40,7 +40,13 @@ import {
   LABEL_SPEC_FILE_NAME,
   registerPrintLayoutIpc,
 } from '@genoffice/electron-utils/print-arranged'
+import { setAiProxyRouteResolver } from '@genoffice/ai-provider'
 import { shutdownSubscriptionChildren } from '@genoffice/ai-provider/subscription'
+import {
+  installProxyRoutingDispatcher,
+  redactProxyUrl,
+  resolveProxyUrlFromEnv,
+} from '@genoffice/electron-utils/proxy-dispatcher'
 import {
   appMenuLabels,
   configuredAuthorName,
@@ -5847,21 +5853,15 @@ export function installSlidesMenu(): void {
 async function applyMainProcessProxy(): Promise<void> {
   const setDispatcher = async (proxyUrl: string) => {
     try {
-      const { ProxyAgent, setGlobalDispatcher } = await import('undici')
-      setGlobalDispatcher(new ProxyAgent(proxyUrl))
+      const dispatcher = await installProxyRoutingDispatcher({ proxyUrl })
+      setAiProxyRouteResolver((url) => dispatcher.routeFor(url))
       // strip user:pass credentials before logging
-      console.log('[proxy] main-process fetch via', proxyUrl.replace(/\/\/[^@/]*@/, '//***@'))
+      console.log('[proxy] main-process fetch via', redactProxyUrl(proxyUrl))
     } catch (e) {
-      console.warn('[proxy] failed to set ProxyAgent:', e)
+      console.warn('[proxy] failed to set proxy dispatcher:', e)
     }
   }
-  const envProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy ||
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.ALL_PROXY ||
-    process.env.all_proxy
+  const envProxy = resolveProxyUrlFromEnv(process.env)
   if (envProxy) {
     await setDispatcher(envProxy)
     return

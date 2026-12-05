@@ -5,6 +5,7 @@ import {
   isSubscriptionProvider,
   normalizeAiSettings,
   providerSelectionOf,
+  setAiProxyRouteResolver,
   setCodexImageGenerationAvailable,
   type AiSettings,
   type AiSubscriptionProviderId,
@@ -28,6 +29,10 @@ import {
   type AiToolCallContext,
   type MediaToolFailure,
 } from '@genoffice/ai-search'
+import {
+  installProxyRoutingDispatcher,
+  resolveProxyUrlFromEnv,
+} from '@genoffice/electron-utils/proxy-dispatcher'
 import { PRODUCT_NAME } from '@genoffice/i18n'
 import { genofficeUserDataDir } from './gui'
 import { CliError, EXIT } from './result'
@@ -75,16 +80,7 @@ export function registerCodexImageRoute(env: NodeJS.ProcessEnv): void {
 
 /** First http(s) proxy in the usual environment variables, as the app's main process reads them. */
 export function proxyUrlFromEnv(env: NodeJS.ProcessEnv): string | null {
-  return (
-    [
-      env.HTTPS_PROXY,
-      env.https_proxy,
-      env.HTTP_PROXY,
-      env.http_proxy,
-      env.ALL_PROXY,
-      env.all_proxy,
-    ].find((v) => v && /^https?:\/\//.test(v)) ?? null
-  )
+  return resolveProxyUrlFromEnv(env)
 }
 
 let prepared = false
@@ -93,10 +89,10 @@ let prepared = false
 export async function prepareCloud(env: NodeJS.ProcessEnv): Promise<void> {
   if (prepared) return
   prepared = true
-  const proxy = proxyUrlFromEnv(env)
-  if (proxy) {
-    const { ProxyAgent, setGlobalDispatcher } = await import('undici')
-    setGlobalDispatcher(new ProxyAgent(proxy))
+  const proxyUrl = proxyUrlFromEnv(env)
+  if (proxyUrl) {
+    const dispatcher = await installProxyRoutingDispatcher({ proxyUrl, env })
+    setAiProxyRouteResolver((url) => dispatcher.routeFor(url))
   }
 }
 
