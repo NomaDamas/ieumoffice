@@ -5,7 +5,12 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LANGS } from '@genoffice/i18n'
-import { attachPinchZoom, computePinchScale } from '../src/renderer/editors/pinchZoom'
+import {
+  attachPinchZoom,
+  computePinchScale,
+  focusScrollShift,
+} from '../src/renderer/editors/pinchZoom'
+import { captureFlowZoomAnchor } from '../src/renderer/editors/flowZoomAnchor'
 import { buildFlowDocument } from '../src/renderer/editors/hwpFlow'
 import { readStudioZoom, studioZoomPercentToSlider } from '../src/renderer/editors/HwpMobileEditor'
 import { MarkdownMobileEditor } from '../src/renderer/editors/MarkdownMobileEditor'
@@ -78,9 +83,67 @@ describe('document-only pinch zoom and viewport lock', () => {
     expect(move.defaultPrevented).toBe(true)
     el.dispatchEvent(fakeTouchEvent('touchend', []))
 
-    expect(commit).toHaveBeenCalledWith(1.5)
+    expect(commit).toHaveBeenCalledWith(1.5, { x: 50, y: 0 })
     expect(current).toBe(1.5)
     dispose()
+  })
+
+  it('reports the finger midpoint at touch-down to preview, commit and start', () => {
+    const el = document.createElement('div')
+    const start = vi.fn()
+    const preview = vi.fn()
+    const commit = vi.fn()
+    const dispose = attachPinchZoom(el, {
+      getScale: () => 1,
+      min: 0.5,
+      max: 3,
+      onPreview: preview,
+      onCommit: commit,
+      onGestureStart: start,
+    })
+    el.dispatchEvent(
+      fakeTouchEvent('touchstart', [
+        [200, 300],
+        [300, 500],
+      ]),
+    )
+    // the fingers drift while spreading; the spot to keep is where they first met
+    el.dispatchEvent(
+      fakeTouchEvent('touchmove', [
+        [100, 200],
+        [500, 700],
+      ]),
+    )
+    el.dispatchEvent(fakeTouchEvent('touchend', []))
+    expect(start).toHaveBeenCalledWith({ x: 250, y: 400 })
+    expect(commit).toHaveBeenCalledWith(expect.any(Number), { x: 250, y: 400 })
+    dispose()
+  })
+
+  it('scrolls a centered zoom so the pinched point stays under the fingers', () => {
+    // centre at 500: doubling moves a point 300px below the centre to 600px below it
+    expect(focusScrollShift(2, 800, 500)).toBe(300)
+    expect(focusScrollShift(0.5, 800, 500)).toBe(-150)
+    expect(focusScrollShift(2, 500, 500)).toBe(0)
+    expect(focusScrollShift(Number.NaN, 800, 500)).toBe(0)
+  })
+
+  it('keeps the text under the fingers at the same height when the reading view re-flows', () => {
+    const doc = document.implementation.createHTMLDocument('flow')
+    const para = doc.createElement('p')
+    doc.body.appendChild(para)
+    let top = 900
+    para.getBoundingClientRect = () => ({ top, height: 40 }) as DOMRect
+    doc.elementFromPoint = () => para
+    const scroller = { scrollTop: 0 }
+    Object.defineProperty(doc, 'scrollingElement', { value: scroller })
+
+    const anchor = captureFlowZoomAnchor(doc, { x: 100, y: 910 })
+    expect(anchor).not.toBeNull()
+    // the paragraph moved down to 1500 after the text grew 1.5x; finger was 10px into it
+    top = 1500
+    anchor?.restore(1.5)
+    expect(scroller.scrollTop).toBe(1500 + 15 - 910)
   })
 
   it('maps rhwp-studio zoom percentages to its logarithmic slider range and reads aria-valuetext', () => {

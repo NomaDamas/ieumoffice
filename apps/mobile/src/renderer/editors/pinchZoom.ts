@@ -5,6 +5,12 @@
  * (top bar, toolbars, sheets) stays at 1x.
  */
 
+/** Where the two fingers first came down, in the target's client (viewport) coordinates. */
+export interface PinchFocus {
+  readonly x: number
+  readonly y: number
+}
+
 export interface PinchZoomOptions {
   /** Reads the document's current zoom factor when two fingers touch down. */
   readonly getScale: () => number
@@ -12,12 +18,15 @@ export interface PinchZoomOptions {
   readonly max: number
   /** Rounding precision (decimal places, default 2). */
   readonly decimals?: number
-  /** Called while fingers move (at most once per animation frame). */
-  readonly onPreview?: (scale: number, ratio: number) => void
+  /**
+   * Called while fingers move (at most once per animation frame). `focus` is the point
+   * between the fingers at touch-down: the part of the document that should stay under it.
+   */
+  readonly onPreview?: (scale: number, ratio: number, focus: PinchFocus) => void
   /** Called once when the pinch ends if the scale changed. */
-  readonly onCommit: (scale: number) => void
+  readonly onCommit: (scale: number, focus: PinchFocus) => void
   /** Two fingers are down / no longer are (also when the listeners go away). */
-  readonly onGestureStart?: () => void
+  readonly onGestureStart?: (focus: PinchFocus) => void
   readonly onGestureEnd?: () => void
 }
 
@@ -39,6 +48,22 @@ export function computePinchScale(
   return Math.round(clamped * factor) / factor
 }
 
+/**
+ * How far to scroll after a zoom by `ratio` that kept `center` still, so that the point
+ * that was at `focus` is back under it. Both are on one axis, in the same coordinates.
+ */
+export function focusScrollShift(ratio: number, focus: number, center: number): number {
+  if (!Number.isFinite(ratio) || ratio <= 0) return 0
+  return (ratio - 1) * (focus - center)
+}
+
+function touchMidpoint(touches: TouchList): PinchFocus {
+  const a = touches[0]
+  const b = touches[1]
+  if (!a || !b) return { x: 0, y: 0 }
+  return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }
+}
+
 function touchDistance(touches: TouchList): number {
   const a = touches[0]
   const b = touches[1]
@@ -55,14 +80,19 @@ export function attachPinchZoom(
   options: PinchZoomOptions,
 ): () => void {
   const decimals = options.decimals ?? 2
-  let pinch: { startScale: number; startDistance: number; currentScale: number } | null = null
+  let pinch: {
+    startScale: number
+    startDistance: number
+    currentScale: number
+    focus: PinchFocus
+  } | null = null
   let rafId = 0
 
   const flushPreview = () => {
     rafId = 0
     if (!pinch) return
     const ratio = pinch.startScale > 0 ? pinch.currentScale / pinch.startScale : 1
-    options.onPreview?.(pinch.currentScale, ratio)
+    options.onPreview?.(pinch.currentScale, ratio, pinch.focus)
   }
 
   const onStart = (event: Event) => {
@@ -71,8 +101,9 @@ export function attachPinchZoom(
     const dist = touchDistance(touchEvent.touches)
     if (dist <= 0) return
     const startScale = options.getScale()
-    if (!pinch) options.onGestureStart?.()
-    pinch = { startScale, startDistance: dist, currentScale: startScale }
+    const focus = touchMidpoint(touchEvent.touches)
+    if (!pinch) options.onGestureStart?.(focus)
+    pinch = { startScale, startDistance: dist, currentScale: startScale, focus }
   }
 
   const onMove = (event: Event) => {
@@ -108,9 +139,9 @@ export function attachPinchZoom(
       rafId = 0
     }
     if (finished.currentScale !== finished.startScale) {
-      options.onCommit(finished.currentScale)
+      options.onCommit(finished.currentScale, finished.focus)
     } else {
-      options.onPreview?.(finished.startScale, 1)
+      options.onPreview?.(finished.startScale, 1, finished.focus)
     }
     options.onGestureEnd?.()
   }

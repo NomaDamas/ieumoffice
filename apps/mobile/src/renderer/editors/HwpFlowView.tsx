@@ -14,6 +14,7 @@ import {
   createFlowEditor,
   type FlowEditDocument,
   type FlowEditor,
+  type HwpFontSelection,
   type FlowFormatAction,
   type BlockAddress,
   type FlowMemo,
@@ -22,10 +23,12 @@ import {
 import { buildFlowDocument, buildFlowHtml } from './hwpFlow'
 import { createInputGate, type ClosedInput } from './inputGate'
 import { attachPinchZoom } from './pinchZoom'
+import { captureFlowZoomAnchor, type FlowZoomAnchor } from './flowZoomAnchor'
 import type { FlowEngineDocument } from './rhwpEngine'
 
 export interface HwpFlowViewHandle {
   runFormat(action: FlowFormatAction): void
+  fontSelection(): HwpFontSelection | null
   /** Puts a picture in line at the caret; false when there is no caret in text. */
   insertPicture(picture: FlowPicture): boolean
   memos(): FlowMemo[]
@@ -221,20 +224,32 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     unwatchRef.current?.()
     unwatchRef.current = floating.attach(frameDoc)
     pinchDisposeRef.current?.()
+    // The text under the fingers when the pinch began, kept there as the text re-flows.
+    let anchor: FlowZoomAnchor | null = null
+    let anchorZoom = zoomRef.current
     pinchDisposeRef.current = attachPinchZoom(frameDoc, {
       getScale: () => zoomRef.current,
       min: minZoomRef.current,
       max: maxZoomRef.current,
       onPreview: (next) => {
         frameDoc.documentElement.style.setProperty('--flow-zoom', String(next))
+        anchor?.restore(next / anchorZoom)
       },
       onCommit: (next) => {
         zoomRef.current = next
         frameDoc.documentElement.style.setProperty('--flow-zoom', String(next))
+        anchor?.restore(next / anchorZoom)
         onZoomChangeRef.current?.(next)
       },
-      onGestureStart: () => floating.zooming(true),
-      onGestureEnd: () => floating.zooming(false),
+      onGestureStart: (focus) => {
+        anchorZoom = zoomRef.current
+        anchor = captureFlowZoomAnchor(frameDoc, focus)
+        floating.zooming(true)
+      },
+      onGestureEnd: () => {
+        anchor = null
+        floating.zooming(false)
+      },
     })
     editorRef.current?.dispose()
     editorRef.current = null
@@ -314,6 +329,17 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     ref,
     () => ({
       runFormat: (action) => changeable()?.runFormat(action),
+      fontSelection: () => {
+        if (!changeable()) return null
+        const editor = editorRef.current
+        const selection = editor?.fontSelection()
+        return selection
+          ? {
+              families: selection.families,
+              apply: (family) => (changeable() === editor ? selection.apply(family) : false),
+            }
+          : null
+      },
       insertPicture: (picture) => changeable()?.insertPicture(picture) ?? false,
       memos: () => editorRef.current?.memos() ?? [],
       addMemo: (text, author) => changeable()?.addMemo(text, author) ?? false,

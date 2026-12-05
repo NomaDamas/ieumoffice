@@ -76,6 +76,65 @@ describe('mobile Word editor and save round trip', () => {
     ).toContain(text.trim())
   })
 
+  it('saves a single font in both script slots of only the selected Korean and Latin text', async () => {
+    const fixture = await open(notice)
+    const paragraph = bodyParagraph(fixture)
+    const index = Number(paragraph.dataset.idx)
+    const { tiptap, position } = atStart(fixture, paragraph)
+    const { commands } = fixture.editor
+    const selected = '한글 Latin'
+    const text = selected + ' 바깥 '
+    const select = (length: number) =>
+      tiptap.commands.setTextSelection({ from: position, to: position + length })
+
+    commands.insertText(text)
+    select(text.length)
+    commands.setFontFamily('Arial')
+    select(2)
+    commands.setFontFamily('Calibri')
+    commands.setFontSize(14)
+    select(selected.length)
+    expect(fixture.editor.getSelectionState().fontFamilyState).toBe('mixed')
+
+    commands.setFontFamily('맑은 고딕')
+    expect(fixture.editor.getSelectionState()).toMatchObject({
+      fontFamily: '맑은 고딕',
+      fontFamilyState: 'specified',
+    })
+
+    const reopened = await saveAndReopen(fixture)
+    const runs = reopened.blocks.find((block) => block.docxIndex === index)?.runs ?? []
+    const selectedRuns = runs.slice(0, 2)
+    expect(selectedRuns.map((run) => run.text).join('')).toBe(selected)
+    expect(selectedRuns.map((run) => [run.fontAscii, run.eastAsiaFont])).toEqual([
+      ['맑은 고딕', '맑은 고딕'],
+      ['맑은 고딕', '맑은 고딕'],
+    ])
+    expect(selectedRuns[0]).toMatchObject({ text: '한글', sizeHalfPoints: 28 })
+    expect(runs.find((run) => run.text.includes('바깥'))).toMatchObject({
+      fontAscii: 'Arial',
+      eastAsiaFont: 'Arial',
+    })
+  })
+
+  it('uses the picked font for subsequent caret input and preserves the unedited document until typing', async () => {
+    const fixture = await open(notice)
+    const paragraph = bodyParagraph(fixture)
+    const index = Number(paragraph.dataset.idx)
+    atStart(fixture, paragraph)
+    fixture.editor.commands.setFontFamily('나눔고딕')
+    expect(fixture.editor.getSelectionState().fontFamily).toBe('나눔고딕')
+    expect(fixture.editor.isDirty()).toBe(false)
+    fixture.editor.commands.insertText('새 글 text')
+
+    const reopened = await saveAndReopen(fixture)
+    expect(reopened.blocks.find((block) => block.docxIndex === index)?.runs?.[0]).toMatchObject({
+      text: '새 글 text',
+      fontAscii: '나눔고딕',
+      eastAsiaFont: '나눔고딕',
+    })
+  })
+
   it('reopens an added table row and its cell text', async () => {
     const fixture = await open(tables)
     const table = fixture.element.querySelector<HTMLTableElement>('.m-docx-table-scroll > table')!

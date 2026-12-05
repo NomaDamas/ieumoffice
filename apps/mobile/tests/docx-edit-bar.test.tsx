@@ -168,11 +168,10 @@ describe('Word editing bar on the shared parts', () => {
     expect(commands.outdent).toHaveBeenCalledOnce()
     expect(commands.clearFormatting).toHaveBeenCalledOnce()
     expect(commands.toggleStrike).toHaveBeenCalledOnce()
-    const defaults = [...sheet()!.querySelectorAll('button')].filter(
-      (b) => b.textContent?.trim() === 'Default',
-    )
-    expect(defaults).toHaveLength(2)
-    for (const item of defaults) act(() => item.click())
+    for (const name of ['Font size', 'Text color']) {
+      const group = sheet()!.querySelector(`[role="group"][aria-label="${name}"]`)!
+      click('Default', group)
+    }
     click('72 pt')
     click('Blue')
     expect(commands.setFontSize.mock.calls).toEqual([[null], [72]])

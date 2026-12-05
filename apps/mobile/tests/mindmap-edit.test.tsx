@@ -202,6 +202,38 @@ describe('V1 mindmap M2 touch editing, format, theme/layout, fields, and sheets'
     expect(controller.topic('t-1')?.link).toBe('https://ieumoffice.com')
   })
 
+  it('persists the chosen font on the selected topic only and restores it on undo', async () => {
+    const { el, doc, original } = await renderWorkspace('edit')
+    const controller = doc.getActiveController()!
+    act(() => {
+      controller.mind.selectNode(controller.mind.findEle('t-1'))
+      doc.notifyMapState()
+    })
+    await click(el.querySelector('[data-testid="mindmap-bar-format"]'))
+    await click(el.querySelector('[data-testid="mindmap-font-current"]'))
+    const group = el.querySelector('[data-testid="mindmap-font-choices"]')
+    const batang = Array.from(group?.querySelectorAll('[role="radio"]') ?? []).find((option) =>
+      option.textContent?.includes('바탕'),
+    )
+    await click(batang ?? null)
+    expect(controller.textFormat()?.fontFamily).toBe('바탕')
+
+    const { openXmind } = await import('@genoffice/xmind-engine')
+    const reopened = await openXmind(await doc.session.recoveryBytes())
+    expect(reopened.status).toBe('ok')
+    if (reopened.status !== 'ok') throw new Error('failed to open the edited file')
+    const topics = reopened.document.sheets[0]!.rootTopic.children?.attached ?? []
+    expect(topics.find((item) => item.id === 't-1')?.style).toMatchObject({
+      properties: { 'fo:font-family': '바탕' },
+    })
+    expect(topics.find((item) => item.id === 't-2')?.style).toBeUndefined()
+
+    act(() => {
+      controller.undo()
+    })
+    expect(await doc.session.recoveryBytes()).toEqual(original)
+  })
+
   it('applies text/line formats, format painter, and theme/layout settings', async () => {
     const { el, doc } = await renderWorkspace('edit')
     const controller = doc.getActiveController()!

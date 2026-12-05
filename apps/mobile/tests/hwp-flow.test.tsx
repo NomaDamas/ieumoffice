@@ -23,6 +23,11 @@ import { paragraphText } from '../src/renderer/editors/flowEditing'
 import { HwpFlowView } from '../src/renderer/editors/HwpFlowView'
 import type { FlowEngineDocument } from '../src/renderer/editors/rhwpEngine'
 
+// Vitest omits inline CSS. Give the frame a recognizable local stylesheet.
+vi.mock('../src/renderer/assets/fonts/fonts.css?inline', () => ({
+  default: '@font-face { font-family: "Flow fixture"; src: url("flow-fixture.woff2"); }',
+}))
+
 const require = createRequire(import.meta.url)
 const fixtures = join(__dirname, '../../hwp/tests/fixtures')
 
@@ -142,6 +147,8 @@ describe('HWP flow builder (real rhwp engine)', () => {
       stripClipboardFragment('<html><!--StartFragment--><p>a</p><!--EndFragment--></html>'),
     ).toBe('<p>a</p>')
     const page = buildFlowDocument('<div class="flow-p">x</div>', 1.3, 'ko', 128)
+    expect(page).toContain('@font-face')
+    expect(page).toContain('font-family: "Flow fixture"')
     expect(page).toContain('--flow-zoom:1.3')
     expect(page).toContain('--flow-bottom-pad:128px')
     expect(page).toContain('<meta name="color-scheme" content="light">')

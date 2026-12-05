@@ -181,7 +181,7 @@ export type MindmapOpenStatus = 'ok' | 'legacy-format' | 'encrypted' | 'unreadab
  */
 export type OpenFileResult =
   | { status: 'ok'; bytes: Uint8Array; restored?: 'file' | 'untitled' }
-  | { status: 'import'; importer: 'freemind'; bytes: Uint8Array; title: string }
+  | { status: 'import'; importer: 'freemind' | 'thinkwise'; bytes: Uint8Array; title: string }
   | { status: Exclude<MindmapOpenStatus, 'ok'> }
 
 // ---- save ----

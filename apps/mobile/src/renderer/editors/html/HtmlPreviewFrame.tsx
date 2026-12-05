@@ -11,6 +11,7 @@ import { IconWebDragGrip } from '../../components/icons/web'
 import { iconPx, useFloatingReporter, useFloatingRow } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { attachPinchZoom } from '../pinchZoom'
+import mobileFontCss from '../../assets/fonts/fonts.css?inline'
 import { readElementSnapshot, type ComputedSnapshot } from './htmlComputedStyle'
 import {
   DRAG_START_PX,
@@ -552,6 +553,10 @@ export function HtmlPreviewFrame({
     detachRef.current?.()
     detachRef.current = null
     attachedDocRef.current = frameDocument
+    // The preview has its own font set. The authored HTML keeps only the font family.
+    const fontStyle = frameDocument.createElement('style')
+    fontStyle.textContent = mobileFontCss
+    frameDocument.head?.prepend(fontStyle)
     setFrameDoc(frameDocument)
     setNeedsParentHitLayer(!frameDocumentFiresEvents(frameDocument))
     frameDocument.documentElement.style.touchAction = 'pan-x pan-y'
@@ -577,6 +582,7 @@ export function HtmlPreviewFrame({
     frameDocument.addEventListener('scroll', measure, true)
     frameWindow?.addEventListener('resize', measure)
     detachRef.current = () => {
+      fontStyle.remove()
       detachPinch()
       detachGuards()
       frameDocument.removeEventListener('scroll', measure, true)
