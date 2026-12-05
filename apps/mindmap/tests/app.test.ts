@@ -462,6 +462,51 @@ describe('the link of a topic', () => {
     expect(hint()).toBe('Enter a web address (http, https) or an email address (mailto)')
   })
 
+  it.each([
+    ['xmind:#another-topic', 'https://example.com/replacement'],
+    ['xap:attachments/file.pdf', null],
+  ] as const)('asks before changing the hidden link %s', async (href, replacement) => {
+    const { fake, first, field } = await openLinkDialog(href)
+    expect(field.value).toBe('')
+    const submit = async () => {
+      if (replacement !== null) {
+        await type(
+          document.querySelector<HTMLInputElement>('[data-dialog="topic-link"] input')!,
+          replacement,
+        )
+        await click('[data-action="field-ok"]')
+      } else {
+        await click('[data-action="field-remove"]')
+      }
+    }
+
+    await submit()
+    expect(document.querySelector('[data-dialog="change-hidden-link"]')?.textContent).toContain(
+      'the hidden link to another topic or attachment will be lost',
+    )
+    await click('[data-action="confirm-cancel"]')
+    expect(fake.dirty.at(-1)).toBe(false)
+
+    await click('[data-action="link"]')
+    await submit()
+    await click('[data-action="confirm-ok"]')
+    await click('[data-action="save"]')
+    await savesReach(fake)
+    const saved = await openXmind(fake.saves[0]!.bytes)
+    if (saved.status !== 'ok') throw new Error('did not open')
+    expect(saved.document.sheets[0]!.rootTopic.children!.attached![0]!.href).toBe(
+      replacement ?? undefined,
+    )
+
+    await click('[data-action="undo"]')
+    await selectOnMap(first.id)
+    await click('[data-action="link"]')
+    expect(
+      document.querySelector<HTMLInputElement>('[data-dialog="topic-link"] input')?.value,
+    ).toBe('')
+    expect(document.querySelector('[data-action="field-remove"]')).not.toBeNull()
+  })
+
   it('a typed address that will not be opened is stored and shown as text', async () => {
     const { fake, first, field } = await openLinkDialog('https://example.com/a')
     await type(field, 'javascript:alert(1)')

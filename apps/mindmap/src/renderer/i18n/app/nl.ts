@@ -112,6 +112,8 @@ export const nl = {
   openUnreadable: 'Dit bestand kan niet worden gelezen',
   openRejected: 'Dit bestand kan vanwege de grootte of structuur niet worden geopend',
   labelHint: "Scheid meerdere labels met komma's",
+  hiddenLinkChangeBody:
+    'Als je doorgaat, gaat de verborgen link naar een ander onderwerp of een bijlage verloren. Doorgaan?',
   linkHint: 'Voer een webadres (http, https) of een e-mailadres (mailto) in',
   linkPreviewOption: 'Voorbeeldafbeelding en titel ophalen',
   linkPreviewNote:
