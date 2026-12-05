@@ -23,6 +23,7 @@ import {
   type DriveAttachPicked,
   McpPermissionCard,
   McpServerButton,
+  NO_SKILL_USE,
   useMcpWindow,
   SentSkillChips,
   SkillUsedNotes,
@@ -72,6 +73,8 @@ import type { ChangePlan } from '@genoffice/xlsx-gateway/domain/workbook.types'
 import { ATTACHMENT_IMAGE_EXTS, type AttachmentMeta } from '../../shared/desktop-api'
 import { useI18n, type TFunc } from '../i18n/locale'
 import { createFileNav, Markdown } from '@genoffice/ui'
+import { DeleteSheetConfirmCard } from './DeleteSheetConfirmCard'
+import type { DeleteSheetConfirmRequest } from './sheet-delete-guard'
 import { SHEET_NAV_SCHEME } from './sheet-nav'
 import filePdfIcon from '../assets/file-pdf.png'
 import fileWordIcon from '../assets/file-word.png'
@@ -251,6 +254,8 @@ export interface AiToolChip {
   readonly output?: string
   /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
   readonly input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  readonly hiddenFromSteps?: boolean | undefined
 }
 
 /** what a queued message carries until it runs */
@@ -279,6 +284,8 @@ export interface AiChatMessage {
   readonly scope?: AiScopeQuoteData | undefined
   /** skill chips this user message carried */
   readonly skills?: readonly SkillChipRef[] | undefined
+  /** full skill instructions sent with this user message, kept so Retry can resend them */
+  readonly skillText?: string | undefined
   /** skill cards the model proposed in this turn (keys the app's useSkillProposals renders) */
   readonly skillProposals?: readonly string[] | undefined
   /** tokens the provider billed for this reply, summed across its turns (absent when unreported) */
@@ -389,6 +396,8 @@ export function AiChatPanel({
   project,
   filePath,
   inlineQuestions: givenQuestions,
+  pendingDeleteConfirm,
+  onResolveDeleteConfirm,
 }: {
   readonly isOpen: boolean
   /** An explicit AI action focuses the composer, including when already open. */
@@ -469,6 +478,10 @@ export function AiChatPanel({
   readonly filePath?: string | null | undefined
   /** the run's question card, owned by App.tsx whose loop has its skill; absent: the panel's own */
   readonly inlineQuestions?: AiInlineQuestions | undefined
+  /** pending non-empty sheet deletion confirmation, independent of ask_questions */
+  readonly pendingDeleteConfirm?: DeleteSheetConfirmRequest | null | undefined
+  /** resolve the pending non-empty sheet deletion confirmation (true = allow, false = cancel) */
+  readonly onResolveDeleteConfirm?: ((approved: boolean) => void) | undefined
 }): React.JSX.Element {
   const { t, lang } = useI18n()
   // A reply that stopped because its connection cannot go on: the queue is paused, so the next
@@ -477,6 +490,10 @@ export function AiChatPanel({
   const msgQueueRef = useRef<ChatRunQueue<QueuedMeta> | null>(null)
   /** the chat index whose changes card is taking its run back */
   const [reverting, setReverting] = useState<number | null>(null)
+  /** chat index whose Retry click is waiting behind a gate (first-use notice or status check) */
+  const [retryingIndex, setRetryingIndex] = useState<number | null>(null)
+  /** skill payloads recently sent from this panel, keyed by chip ids, for Retry */
+  const sentSkillUsesRef = useRef<Map<string, SkillUse>>(new Map())
   const ownQuestions = useAiInlineQuestions()
   const inlineQuestions = givenQuestions ?? ownQuestions
   const lastEntry = chat.at(-1)
@@ -621,12 +638,19 @@ export function AiChatPanel({
     return () => window.removeEventListener('resize', onResize)
   }, [isOpen])
 
+  useEffect(() => {
+    if (aiBusy) setRetryingIndex(null)
+  }, [aiBusy])
+  useEffect(() => {
+    setRetryingIndex(null)
+  }, [chat])
+
   // follow the stream, but stop yanking once the user scrolls up to read
   useEffect(() => {
     if (stickToBottomRef.current) {
       chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight })
     }
-  }, [chat, preview])
+  }, [chat, preview, pendingDeleteConfirm])
 
   const resizeCleanupRef = useRef<(() => void) | null>(null)
   useEffect(() => () => resizeCleanupRef.current?.(), [])
@@ -704,14 +728,63 @@ export function AiChatPanel({
     void window.desktopApi.openSourcePath(path)
   })
 
+  const rememberSkillUse = (skillUse: SkillUse): void => {
+    if (skillUse.chips.length === 0) return
+    const key = skillUse.chips.map((chip) => chip.id).join('\0')
+    sentSkillUsesRef.current.set(key, skillUse)
+  }
+
+  const retrySkillUseFor = (entry: AiChatMessage): SkillUse => {
+    if (!entry.skills || entry.skills.length === 0) return NO_SKILL_USE
+    if (entry.skillText !== undefined) {
+      return { text: entry.skillText, chips: [...entry.skills] }
+    }
+    const key = entry.skills.map((chip) => chip.id).join('\0')
+    const cached = sentSkillUsesRef.current.get(key)
+    if (cached) return cached
+    return { text: '', chips: [...entry.skills] }
+  }
+
+  const retryMessage = (entry: AiChatMessage, index: number): void => {
+    if (aiBusy) return
+    stickToBottomRef.current = true
+    let admitted = false
+    const skillUse = retrySkillUseFor(entry)
+    onSend(entry.text, entry.attachments ?? [], index, skillUse, () => {
+      admitted = true
+      setRetryingIndex(null)
+    })
+    if (admitted) return
+    // The retry was blocked or held by the send gate (connect prompt, first-use
+    // notice, or an in-flight status check). Surface the blocking UI rather than
+    // appearing silently unresponsive.
+    chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight })
+    const promptEl = asideRef.current?.querySelector<HTMLElement>('.ai-sub-prompt')
+    if (promptEl) {
+      promptEl.scrollIntoView?.({ block: 'nearest' })
+      return
+    }
+    const noticeBtn = asideRef.current?.querySelector<HTMLButtonElement>('.ai-sub-first button')
+    if (noticeBtn) {
+      noticeBtn.scrollIntoView?.({ block: 'nearest' })
+      noticeBtn.focus()
+      setRetryingIndex(index)
+      return
+    }
+    if (subscriptionRef.current.busy || subscriptionRef.current.noticeDue) {
+      setRetryingIndex(index)
+    }
+  }
+
   const send = (): void => {
     if (!canSend) return
     stickToBottomRef.current = true
     // while nothing can run the send is answered by the connect prompt or the first-use
     // notice instead (see the send gate in App.tsx); the draft stays in the composer
-    skills.withSkills(prompt.trim(), (skillUse) =>
-      onSend(undefined, undefined, undefined, skillUse, () => skillsRef.current.consume(skillUse)),
-    )
+    skills.withSkills(prompt.trim(), (skillUse) => {
+      rememberSkillUse(skillUse)
+      onSend(undefined, undefined, undefined, skillUse, () => skillsRef.current.consume(skillUse))
+    })
   }
 
   /** Enter while a reply runs: the draft joins the queue above the composer */
@@ -721,6 +794,7 @@ export function AiChatPanel({
     skills.withSkills(text, (skillUse) => enqueueWith(text, skillUse))
   }
   const enqueueWith = (text: string, skillUse: SkillUse): void => {
+    rememberSkillUse(skillUse)
     skillsRef.current.consume(skillUse)
     // the queued message owns the composer attachments; the pump hands them to onSend
     const atts = attachments
@@ -836,7 +910,7 @@ export function AiChatPanel({
                 {entry.role === 'user' && entry.attachments && entry.attachments.length > 0 && (
                   <SentAttachments atts={entry.attachments} previews={attachmentPreviews} />
                 )}
-                <ReplyToolSteps lang={lang} tools={entry.tools} restored />
+                <ReplyToolSteps lang={lang} tools={entry.tools} restored isError={entry.isError} />
                 <SkillUsedNotes tools={entry.tools} />
                 {project?.messageParts(entry)}
                 {entry.skillProposals?.map((key) => renderSkillCard?.(key))}
@@ -909,8 +983,11 @@ export function AiChatPanel({
                       {t('aiUndelivered')}
                       {!aiBusy && (
                         <button
+                          type="button"
                           className="ai-retry-btn"
-                          onClick={() => onSend(entry.text, entry.attachments ?? [], index)}
+                          aria-busy={retryingIndex === index ? true : undefined}
+                          data-retry-pending={retryingIndex === index ? 'true' : undefined}
+                          onClick={() => retryMessage(entry, index)}
                         >
                           {t('aiRetry')}
                         </button>
@@ -920,7 +997,12 @@ export function AiChatPanel({
                 </>
               ) : (
                 <>
-                  <ReplyToolSteps lang={lang} tools={entry.tools} restored={entry.restored} />
+                  <ReplyToolSteps
+                    lang={lang}
+                    tools={entry.tools}
+                    restored={entry.restored}
+                    isError={entry.isError}
+                  />
                   <SkillUsedNotes tools={entry.tools} />
                   {project?.messageParts(entry)}
                   {entry.skillProposals?.map((key) => renderSkillCard?.(key))}
@@ -985,7 +1067,7 @@ export function AiChatPanel({
                     reply={entry}
                     thinking={t('aiThinking')}
                     working={t('aiWorking')}
-                    paused={inlineQuestions.waitingForPerson}
+                    paused={inlineQuestions.waitingForPerson || Boolean(pendingDeleteConfirm)}
                   />
                   {(showCopy || entry.usage) && (
                     <AiReplyFooter
@@ -1027,6 +1109,13 @@ export function AiChatPanel({
             answer={inlineQuestions.activeToolCard.answer}
             onSubmit={inlineQuestions.submitToolCard}
             onSkip={inlineQuestions.skipToolCard}
+          />
+        )}
+        {pendingDeleteConfirm && onResolveDeleteConfirm && (
+          <DeleteSheetConfirmCard
+            lang={lang}
+            request={pendingDeleteConfirm}
+            onResolve={onResolveDeleteConfirm}
           />
         )}
         {skillNotes}
@@ -1352,13 +1441,15 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   readonly lang: Lang
   readonly tools: readonly AiToolChip[]
   readonly restored: boolean | undefined
+  readonly isError?: boolean | undefined
 }): React.JSX.Element | null {
   if (tools.length === 0) return null
-  if (!restored) return <AiWorkSteps lang={lang} steps={toWorkSteps(tools)} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={toWorkSteps(tools)} isError={isError} />
   return (
     <>
       <AiWorkSteps
@@ -1366,6 +1457,7 @@ function ReplyToolSteps({
         steps={toWorkSteps(
           tools.filter((tool) => !isQuestionToolActivity({ name: tool.name ?? '' })),
         )}
+        isError={isError}
       />
       {questionToolActivities(tools.map((tool) => ({ ...tool, name: tool.name ?? '' }))).map(
         (activity, k) => (
@@ -1383,5 +1475,6 @@ function toWorkSteps(tools: readonly AiToolChip[]): AiWorkStep[] {
     running: tool.running,
     isError: tool.isError,
     output: tool.output,
+    hiddenFromSteps: tool.hiddenFromSteps,
   }))
 }
