@@ -110,6 +110,7 @@ export interface MarkdownMobileEditorProps {
   readonly onErrorNotice?: (messageKey: 'imageTooLargeError' | 'imageUnsupportedTypeError') => void
   readonly maxInlineImageBytes?: number
   readonly zoomScale?: number
+  readonly displayFontFamily?: string
   readonly onZoomChange?: (next: number) => void
   /** Edit mode: the selection of the source moved (caret moves, selecting, typing). */
   readonly onSelectionChange?: (start: number, end: number) => void
@@ -140,6 +141,7 @@ export const MarkdownMobileEditor = forwardRef<
     onErrorNotice,
     maxInlineImageBytes = MAX_MOBILE_INLINE_IMAGE_BYTES,
     zoomScale = 1,
+    displayFontFamily,
     onZoomChange,
     onSelectionChange,
     editorLabel = 'Markdown document editor',
@@ -438,6 +440,9 @@ export const MarkdownMobileEditor = forwardRef<
     }),
     [zoomScale],
   )
+  const previewStyle = displayFontFamily
+    ? { ...contentStyle, fontFamily: displayFontFamily }
+    : contentStyle
 
   return (
     <div
@@ -456,13 +461,13 @@ export const MarkdownMobileEditor = forwardRef<
         aria-label={imageInputLabel}
       />
       {mode === 'view' ? (
-        <article ref={previewRef} className="mobile-markdown-preview" style={contentStyle}>
+        <article ref={previewRef} className="mobile-markdown-preview" style={previewStyle}>
           {emptyText !== undefined && previewText.trim() === '' ? (
             <p className="mobile-md-empty" data-testid="markdown-empty">
               {emptyText}
             </p>
           ) : isPlainText ? (
-            <pre className="mobile-plain-text-view" style={contentStyle}>
+            <pre className="mobile-plain-text-view" style={previewStyle}>
               {previewText}
             </pre>
           ) : (

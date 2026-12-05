@@ -61,6 +61,7 @@ import { nextChapter } from './book'
 import { BLOCK_ATTR, VIEW_STYLE_ID } from './chapterView'
 import { EpubFloating, EpubPositionLine } from './EpubFloating'
 import { EpubOpening } from './EpubOpening'
+import { epubDisplayFontCss, loadEpubDisplayFont } from './epubDisplayFont'
 import { createEpubReader, type EpubReader, type LoadedChapter } from './epubReader'
 import { EpubLinkSheet, EpubSearchSheet, EpubSettingsSheet, EpubTocSheet } from './EpubSheets'
 import {
@@ -312,6 +313,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const stageRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const docRef = useRef<Document | null>(null)
+  const displayFaceRef = useRef<{ doc: Document; face: FontFace } | null>(null)
   const pinchDisposeRef = useRef<(() => void) | null>(null)
   const floatingRef = useRef<FloatingReporter | null>(null)
   const wideRef = useRef(isTablet)
@@ -368,8 +370,12 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const cssFor = (fixed: Size | null, g: PageGeometry): string => {
     const mode = modeFor(fixed)
     if (fixed) return fixedPageCss(fixed)
-    if (mode === 'scroll') return scrollCss(settingsRef.current, themeRef.current, frameColors())
-    return pagedCss(g, settingsRef.current, themeRef.current, frameColors())
+    const css =
+      mode === 'scroll'
+        ? scrollCss(settingsRef.current, themeRef.current, frameColors())
+        : pagedCss(g, settingsRef.current, themeRef.current, frameColors())
+    const display = displayFaceRef.current
+    return display && display.doc === docRef.current ? css + epubDisplayFontCss(display.face) : css
   }
 
   const spineNow = (): number =>
@@ -492,6 +498,22 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     const anchor = blockInView()
     applyViewCss(doc, cssFor(current.chapter.fixed, currentGeometry()))
     lay(anchor ? { kind: 'block', id: anchor } : { kind: 'view', view: layoutRef.current.view })
+  }
+
+  const applyDisplayFace = (doc: Document, face: FontFace | null) => {
+    if (
+      doc !== docRef.current ||
+      !doc.fonts ||
+      loadingRef.current ||
+      shownRef.current?.chapter.fixed
+    )
+      return
+    const previous = displayFaceRef.current
+    if (!face && !previous) return
+    if (face) doc.fonts.add(face)
+    displayFaceRef.current = face ? { doc, face } : null
+    relayout()
+    previous?.doc.fonts.delete(previous.face)
   }
 
   // ---- chapters ----
@@ -852,6 +874,11 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     const doc = frameEl?.contentDocument
     // the first, empty document of a new frame carries no view style
     if (!doc || !current || !doc.getElementById(VIEW_STYLE_ID) || docRef.current === doc) return
+    const previousFace = displayFaceRef.current
+    if (previousFace) {
+      previousFace.doc.fonts.delete(previousFace.face)
+      displayFaceRef.current = null
+    }
     docRef.current = doc
     wire(doc)
     const style = doc.body ? doc.defaultView?.getComputedStyle(doc.body) : null
@@ -873,6 +900,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   }
 
   const apiRef = useRef({
+    applyDisplayFace,
     relayout,
     relayoutSoon,
     onLink,
@@ -884,6 +912,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     onFrameLoad,
   })
   apiRef.current = {
+    applyDisplayFace,
     relayout,
     relayoutSoon,
     onLink,
@@ -969,6 +998,28 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   useEffect(() => {
     if (docRef.current && laidModeRef.current === 'scroll') apiRef.current.relayout()
   }, [endRoomPx])
+
+  useEffect(() => {
+    if (!chapterDoc || shown?.chapter.fixed || loadingRef.current) return
+    let current = true
+    const token = tokenRef.current
+    const family = settings.epubFontFamily
+    if (family) {
+      void loadEpubDisplayFont(family)
+        .catch(() => null)
+        .then((face) => {
+          if (
+            current &&
+            token === tokenRef.current &&
+            family === settingsRef.current.epubFontFamily
+          )
+            apiRef.current.applyDisplayFace(chapterDoc, face)
+        })
+    } else apiRef.current.applyDisplayFace(chapterDoc, null)
+    return () => {
+      current = false
+    }
+  }, [chapterDoc, shown?.chapter.fixed, settings.epubFontFamily])
 
   // settings and the screen size lay the chapter out again, keeping the block on screen
   useEffect(() => {
@@ -1139,6 +1190,7 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
       <EpubSettingsSheet
         open={sheet === 'settings'}
         settings={settings}
+        lang={lang}
         fixedLayout={facts.fixedLayout || fixed !== null}
         onChange={(patch) => reader.updateSettings(patch)}
         onClose={closeSheet}
