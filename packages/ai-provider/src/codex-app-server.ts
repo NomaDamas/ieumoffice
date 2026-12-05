@@ -884,7 +884,7 @@ const CODEX_PERMISSION_PROFILE = 'genoffice'
  * Codex keeps its own shell tool even when told not to use it, and the plain
  * read-only sandbox still lets that tool read the whole disk. A permission
  * profile confines reads to platform paths plus our temp dir. An explicit
- * `sandbox` would disable the profile, so it is only used in the fallback.
+ * `sandbox` would disable the profile, so only the image fallback uses it.
  */
 export function codexThreadStartParams(
   config: AiProviderConfig,
@@ -1035,21 +1035,32 @@ async function startThreadWithPermissions(
     if (activePermissionProfileId(profileResult) === CODEX_PERMISSION_PROFILE) {
       return threadIdFrom(profileResult)
     }
-  } catch {
-    // Older Codex builds reject the profile keys; fall through to the sandbox.
-    profileResult = undefined
+  } catch (error) {
+    if (purpose === 'chat') {
+      if (error instanceof AiRunError) throw error
+      throw codexPermissionProfileRequired()
+    }
+    // Older Codex builds can reject the profile keys. Image threads keep their fallback.
   }
-  // A user config.toml sandbox_mode or an older Codex ignored the profile. Discard
-  // that thread before falling back so it does not linger under looser permissions.
+  // Discard a thread whose permissions could not be confirmed before it receives any input.
   const abandoned = optionalThreadId(profileResult)
   if (abandoned) {
     await client.request('thread/delete', { threadId: abandoned }).catch(() => undefined)
   }
+  if (purpose === 'chat') throw codexPermissionProfileRequired()
   return threadIdFrom(
     await client.request(
       'thread/start',
       codexThreadStartParams(config, tempDir, 'read-only', mcpServers, purpose),
     ),
+  )
+}
+
+function codexPermissionProfileRequired(): AiRunError {
+  return new AiRunError(
+    'needs-update',
+    'Codex did not confirm the required permission profile. Update Codex and try again.',
+    { provider: 'codex' },
   )
 }
 

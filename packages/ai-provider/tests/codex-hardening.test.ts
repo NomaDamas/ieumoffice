@@ -946,14 +946,38 @@ describe('Codex default model', () => {
     )
   })
 
-  it('names it in the read-only fallback thread too', async () => {
-    const h = harness({
-      'model/list': () => MODELS,
-      // the permission profile was not applied, so the thread is started again
-      'thread/start': () => ({ thread: { id: 'th-1' } }),
+  it.each([
+    { thread: { id: 'th-1' } },
+    { thread: { id: 'th-1' }, activePermissionProfile: null },
+    { thread: { id: 'th-1' }, activePermissionProfile: { id: ':read-only' } },
+  ])('blocks a chat when Codex does not confirm the requested profile (%j)', async (result) => {
+    const h = harness({ 'model/list': () => MODELS, 'thread/start': () => result })
+    await expect(stream(NO_MODEL, callbacks().cb)).rejects.toMatchObject({
+      kind: 'needs-update',
+      provider: 'codex',
     })
-    await stream(NO_MODEL, callbacks().cb)
-    expect(models(h.child(), 'thread/start')).toEqual(['gpt-default', 'gpt-default'])
+    const child = h.child()
+    expect(models(child, 'thread/start')).toEqual(['gpt-default'])
+    expect(child.paramsOf('thread/delete')).toEqual({ threadId: 'th-1' })
+    expect(child.methods()).not.toContain('turn/start')
+  })
+
+  it('blocks a chat when Codex rejects the permission profile request', async () => {
+    const h = harness({
+      'thread/start': (params) => {
+        if (!(params as { sandbox?: string }).sandbox) {
+          throw { code: -32602, message: 'Invalid permission profile configuration' }
+        }
+        return { thread: { id: 'th-1' } }
+      },
+    })
+    await expect(run(callbacks().cb)).rejects.toMatchObject({
+      kind: 'needs-update',
+      provider: 'codex',
+    })
+    const child = h.child()
+    expect(sent(child, 'thread/start')).toHaveLength(1)
+    expect(child.methods()).not.toContain('turn/start')
   })
 
   it('names it for a one-shot chat', async () => {
