@@ -72,6 +72,7 @@ Alat gambar: **Gambar, Persegi, Elips, Garis lurus, Panah, Catatan**, ditambah *
 
 - **Putar / Hapus halaman / Ubah urutan**: seret gambar mini untuk mengubah urutan; penghapusan meminta konfirmasi.
 - **Beberapa halaman sekaligus**: klik gambar mini sambil menahan Ctrl atau Shift untuk memilih beberapa halaman. Delete menghapusnya; Ctrl+C, Ctrl+X, dan Ctrl+V menyalin, memotong, dan menempelkannya. Halaman yang disalin juga dapat ditempel ke tab PDF lain, dan hasil tempel langsung disimpan ke file. Jika gambar mini ditutup, tombol di tepi kiri area halaman membukanya kembali.
+- **Gambar sebagai halaman**: seret file gambar (JPG, PNG, WebP, GIF, BMP) dari pengelola file. Dijatuhkan di antara gambar mini, gambar masuk di tempat itu; dijatuhkan pada halaman di tampilan utama, gambar masuk sebelum halaman itu dari separuh atas atau sesudahnya dari separuh bawah. Setiap gambar menjadi satu halaman seukuran halaman di sebelahnya, mendatar untuk gambar lebar. Hasilnya langsung disimpan ke file.
 - **Impor halaman**: tarik halaman dari PDF lain ke dalam dokumen. **Sisipkan halaman kosong** menambahkan satu halaman kosong.
 - **Ganti halaman** menukar sebuah rentang dengan halaman dari tempat lain; **Pangkas halaman** memotong tepinya, dengan opsi menerapkannya ke semua halaman.
 - **Ukuran halaman** menskalakan ulang setiap halaman ke satu ukuran kertas; **Balik urutan** membalik dokumen dari ujung ke ujung.

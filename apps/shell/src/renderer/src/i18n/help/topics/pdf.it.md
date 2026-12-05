@@ -72,6 +72,7 @@ Strumenti di disegno: **inchiostro, rettangolo, ellisse, linea, freccia, nota**,
 
 - **Ruota / elimina / riordina**: trascina le miniature per riordinarle; l'eliminazione chiede conferma.
 - **Più pagine insieme**: fai clic sulle miniature tenendo premuto Ctrl o Maiusc per selezionare più pagine. Canc le elimina; Ctrl+C, Ctrl+X e Ctrl+V le copiano, le tagliano e le incollano. Le pagine copiate si possono incollare anche in un’altra scheda PDF, e l’incolla viene salvato subito nel file. Se le miniature sono chiuse, il pulsante sul bordo sinistro dell’area delle pagine le riapre.
+- **Immagini come pagine**: trascina file immagine (JPG, PNG, WebP, GIF, BMP) dal gestore file. Rilasciati tra le miniature, entrano in quel punto; rilasciati su una pagina della vista principale, entrano prima di essa dalla metà superiore o dopo dalla metà inferiore. Ogni immagine diventa una pagina grande quanto quella accanto, orizzontale se l’immagine è larga. Il risultato viene salvato subito nel file.
 - **Importa pagine**: porta pagine da un altro PDF nel documento. **Inserisci pagina vuota** aggiunge una pagina vuota.
 - **Sostituisci pagine** scambia un intervallo con pagine provenienti da altrove; **Ritaglia pagine** ritaglia i bordi, con l'opzione di applicarlo a tutte le pagine.
 - **Dimensioni pagina** ridimensiona ogni pagina a un unico formato carta; **Inverti ordine** capovolge il documento da fine a inizio.

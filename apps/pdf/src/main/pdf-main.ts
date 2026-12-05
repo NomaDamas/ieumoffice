@@ -73,6 +73,8 @@ import type {
   ExtractPagesResult,
   InsertBlankPageRequest,
   InsertBlankPageResult,
+  InsertImagePagesRequest,
+  InsertImagePagesResult,
   InsertPdfRequest,
   InsertPdfResult,
   CopyPagesRequest,
@@ -113,7 +115,7 @@ import type {
   SignaturePosition,
 } from '../shared/ipc'
 import { writePdfAtomically } from './atomic-write'
-import { imagesToPdfBytes } from './images-to-pdf'
+import { imagesToPdfBytes, readImageInfo } from './images-to-pdf'
 import { watchDiskFile, type DiskWatch, type DiskWatchDeps } from './disk-watch'
 import {
   copyPdfToPath,
@@ -2470,6 +2472,50 @@ function registerPdfIpc(): void {
         const { merged, count } = await insertPdfBytes(
           target,
           copied.bytes,
+          typeof afterPageIndex === 'number' ? afterPageIndex : -1,
+        )
+        await writeOwnFile(e.sender.id, path, () => writePdfAtomically(path, merged))
+        return { ok: true, insertedCount: count }
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    },
+  )
+
+  // Pictures dropped on the view: the bytes come from the view, so no picked path
+  // is granted; each must be a JPEG or PNG the page builder can read.
+  ipcMain.handle(
+    PDF_CHANNELS.insertImagePages,
+    async (e, request: InsertImagePagesRequest): Promise<InsertImagePagesResult> => {
+      const { path, afterPageIndex, images, paper } = request ?? {}
+      if (!pdfPathGranted(e.sender.id, path)) {
+        return { ok: false, error: 'pdf: path not granted to this view' }
+      }
+      if (
+        !Array.isArray(images) ||
+        images.length === 0 ||
+        !images.every((b) => b instanceof Uint8Array && readImageInfo(b) !== null)
+      ) {
+        return { ok: false, error: 'pdf: not a JPEG or PNG picture' }
+      }
+      const w = Number(paper?.w)
+      const h = Number(paper?.h)
+      const paperPt =
+        Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0
+          ? { w: Math.min(w, h), h: Math.max(w, h) }
+          : null
+      try {
+        const target = new Uint8Array(await readFile(path))
+        if (pdfLooksEncrypted(target))
+          return { ok: false, error: 'pdf: protected', protected: true }
+        const pictures = await imagesToPdfBytes(images, {
+          paper: paperPt,
+          marginPt: 0,
+          orientation: 'auto',
+        })
+        const { merged, count } = await insertPdfBytes(
+          target,
+          pictures,
           typeof afterPageIndex === 'number' ? afterPageIndex : -1,
         )
         await writeOwnFile(e.sender.id, path, () => writePdfAtomically(path, merged))

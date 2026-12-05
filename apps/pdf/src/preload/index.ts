@@ -196,6 +196,7 @@ const api: PdfApi = {
   insertPdf: (request) => ipcRenderer.invoke(PDF_CHANNELS.insertPdf, request),
   copyPages: (request) => ipcRenderer.invoke(PDF_CHANNELS.copyPages, request),
   pastePages: (request) => ipcRenderer.invoke(PDF_CHANNELS.pastePages, request),
+  insertImagePages: (request) => ipcRenderer.invoke(PDF_CHANNELS.insertImagePages, request),
   copiedPageCount: () =>
     (ipcRenderer.invoke(PDF_CHANNELS.copiedPageCount) as Promise<number>).catch(() => 0),
   compareReadPdf: () => ipcRenderer.invoke(PDF_CHANNELS.compareReadPdf),

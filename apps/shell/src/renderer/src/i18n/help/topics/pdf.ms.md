@@ -74,6 +74,7 @@ Alat lukis yang disediakan: **dakwat, segi empat, elips, garis lurus, anak panah
 
 - **Putar, padam, atau susun semula**: seret lakaran kenit untuk menyusun semula, dan pemadaman memerlukan pengesahan.
 - **Beberapa halaman serentak**: klik imej kecil sambil menahan Ctrl atau Shift untuk memilih beberapa halaman. Delete memadamnya; Ctrl+C, Ctrl+X dan Ctrl+V menyalin, memotong dan menampalnya. Halaman yang disalin juga boleh ditampal ke tab PDF lain, dan tampalan disimpan ke fail serta-merta. Jika imej kecil ditutup, butang di tepi kiri kawasan halaman membukanya semula.
+- **Gambar sebagai halaman**: seret fail gambar (JPG, PNG, WebP, GIF, BMP) dari pengurus fail. Dilepaskan di antara gambar kecil, ia masuk di tempat itu; dilepaskan pada halaman dalam paparan utama, ia masuk sebelum halaman itu dari separuh atas atau selepasnya dari separuh bawah. Setiap gambar menjadi satu halaman sebesar halaman di sebelahnya, melintang bagi gambar lebar. Hasilnya terus disimpan ke fail.
 - **Import halaman**: seret halaman daripada PDF lain ke dalam dokumen. **Sisipkan halaman kosong** menambah satu halaman kosong.
 - **Ganti halaman** menukar satu julat dengan halaman dari tempat lain, manakala **Pangkas halaman** memotong tepinya, dengan pilihan untuk menerapkannya kepada semua halaman.
 - **Saiz halaman** menskalakan semula setiap halaman kepada satu saiz kertas yang sama, dan **Terbalikkan susunan** membalikkan dokumen dari hujung ke hujung.
