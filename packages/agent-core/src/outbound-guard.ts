@@ -157,7 +157,11 @@ export function guardOutbound(
         ? skill.tools
         : skill.tools.filter((t) => !isOutboundToolName(t.name, isLocalOnlyTool))
     },
+    get hideValidationFailureTools() {
+      return skill.hideValidationFailureTools
+    },
     buildContext: () => skill.buildContext?.() ?? '',
+    ...(skill.prepareToolInput ? { prepareToolInput: skill.prepareToolInput.bind(skill) } : {}),
     executeTool: (call, signal) => {
       const addresses = fetchedAddresses(call.input)
       // calls that stay on the PC run exactly as before, synchronously if they were

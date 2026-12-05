@@ -225,7 +225,11 @@ export function guardDriveContent(
     get tools() {
       return skill.tools
     },
+    get hideValidationFailureTools() {
+      return skill.hideValidationFailureTools
+    },
     buildContext: () => skill.buildContext?.() ?? '',
+    ...(skill.prepareToolInput ? { prepareToolInput: skill.prepareToolInput.bind(skill) } : {}),
     executeTool: (call, signal) => {
       if (drive.driveContentSeen && isOutboundCall(call, options?.isLocalOnlyTool)) {
         return { output: DRIVE_OUTBOUND_BLOCKED, isError: true, summary: call.name }

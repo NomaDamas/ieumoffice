@@ -30,6 +30,18 @@ export interface AgentSkill {
    */
   buildContext?(): string
   /**
+   * Pre-validation input normalizer invoked right before `missingRequiredFields`
+   * and `invalidArgumentFields`. Return a replacement input object to normalize
+   * model quirks before schema validation, or undefined to leave `call.input` as is.
+   */
+  prepareToolInput?(call: AgentToolCall): Record<string, unknown> | undefined
+  /**
+   * Tool names whose loop-level schema/argument validation failures should be
+   * marked `hiddenFromSteps: true` when firing `onToolExecuted`, keeping silent
+   * self-correcting retries out of the user-facing step list.
+   */
+  readonly hideValidationFailureTools?: ReadonlySet<string> | undefined
+  /**
    * signal: aborted when the user hits stop. Long-running tools (e.g.
    * generate_deck with internal LLM calls) should check signal.aborted in
    * their loops and stop promptly.
@@ -82,11 +94,20 @@ export function composeSkills(id: string, intro: string, skills: AgentSkill[]): 
       }
       return all
     },
+    get hideValidationFailureTools() {
+      const hidden = new Set<string>()
+      for (const skill of skills) {
+        if (!skill.hideValidationFailureTools) continue
+        for (const name of skill.hideValidationFailureTools) hidden.add(name)
+      }
+      return hidden.size > 0 ? hidden : undefined
+    },
     buildContext: () =>
       skills
         .map((s) => s.buildContext?.() ?? '')
         .filter(Boolean)
         .join('\n\n'),
+    prepareToolInput: (call) => ownerOf(call.name)?.prepareToolInput?.(call),
     executeTool: (call, signal) => {
       const skill = ownerOf(call.name)
       if (!skill) {
