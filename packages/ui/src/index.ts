@@ -808,3 +808,17 @@ export {
   type TextQuestionCardState,
 } from './useAiInlineQuestions'
 export { AiAssistantBody, type AiAssistantBodyProps } from './AiAssistantBody'
+export {
+  isAiEscapeHandled,
+  markAiEscapeHandled,
+  shouldAiEscapeStop,
+  useAiEscapeStop,
+  type UseAiEscapeStopOptions,
+} from './use-ai-escape-stop'
+export {
+  MAX_STALLED_SUMMARY_ITEMS,
+  STALLED_RUN_SUMMARY_LABELS,
+  formatStalledRunSummary,
+  type StalledRunSummaryLabels,
+  type StalledRunSummaryTool,
+} from './strings-stalled-summary'
