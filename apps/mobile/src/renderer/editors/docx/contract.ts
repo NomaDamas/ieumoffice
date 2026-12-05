@@ -33,6 +33,9 @@ export interface DocxSelectionState {
   /** 1..6 for headings, null for body text. */
   readonly heading: number | null
   readonly fontSizePt: number | null
+  readonly fontFamily: string | null
+  readonly fontFamilyState: 'specified' | 'mixed' | 'inherited' | 'unavailable'
+  readonly selectionRevision: number
   /** CSS colour of the text, null when mixed or automatic. */
   readonly color: string | null
   readonly inTable: boolean
@@ -51,6 +54,7 @@ export interface DocxEditorCommands {
   toggleList(kind: 'bullet' | 'ordered'): void
   indent(): void
   outdent(): void
+  setFontFamily(family: string): void
   setFontSize(pt: number | null): void
   setColor(css: string | null): void
   clearFormatting(): void

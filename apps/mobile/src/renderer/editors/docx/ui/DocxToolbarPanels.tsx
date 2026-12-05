@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { documentFontChoices, fontChoiceStrings } from '../../../assets/fonts/fontChoices'
 import { IconImage, IconTable } from '../../../components/MobileIcons'
 import { ActionList, Button, ChoiceGroup, Stepper, Swatch, iconPx } from '../../../ds'
+import { FontChoices } from '../../../ds/FontChoices'
 import { useMobileLocale } from '../../../i18n'
 import type { DocxEditorCommands, DocxSelectionState } from '../contract'
 import { IconTableDelete, IconTableInsert } from './DocxTableIcons'
 
-type Run = (action: () => void) => void
+type Run = (action: () => void, allowed?: (state: DocxSelectionState) => boolean) => void
 
 interface PanelProps {
   readonly commands: DocxEditorCommands
@@ -48,6 +50,14 @@ export function FormatPanel({
 }: PanelProps & { readonly selection: DocxSelectionState }) {
   const { t, lang } = useMobileLocale()
   const number = new Intl.NumberFormat(lang)
+  const fontLabels = fontChoiceStrings(lang)
+  const fontListId = useId()
+  const [fontTarget, setFontTarget] = useState<number | null>(null)
+  const fontAvailable = selection.fontFamilyState !== 'unavailable'
+  const fontOpen = fontAvailable && fontTarget === selection.selectionRevision
+  const fontLabel =
+    selection.fontFamily ??
+    (selection.fontFamilyState === 'mixed' ? fontLabels.mixed : fontLabels.defaultFont)
   const currentSize = selection.fontSizePt
   const sizes =
     currentSize !== null && !fontSizes.includes(currentSize)
@@ -99,6 +109,35 @@ export function FormatPanel({
             {t('docxUiClearFormatting')}
           </Button>
         </div>
+      </Group>
+      <Group label={fontLabels.font}>
+        <Button
+          aria-label={fontAvailable ? `${fontLabels.font}: ${fontLabel}` : fontLabels.font}
+          aria-expanded={fontOpen}
+          aria-controls={fontOpen ? fontListId : undefined}
+          disabled={!fontAvailable}
+          onClick={() => setFontTarget(fontOpen ? null : selection.selectionRevision)}
+        >
+          <bdi>{fontAvailable ? fontLabel : fontLabels.font}</bdi>
+        </Button>
+        {fontOpen && (
+          <div id={fontListId}>
+            <FontChoices
+              label={fontLabels.font}
+              options={documentFontChoices(selection.fontFamily)}
+              value={selection.fontFamily}
+              onChange={(family) => {
+                setFontTarget(null)
+                run(
+                  () => commands.setFontFamily(family),
+                  (state) =>
+                    state.fontFamilyState !== 'unavailable' &&
+                    state.selectionRevision === fontTarget,
+                )
+              }}
+            />
+          </div>
+        )}
       </Group>
       <Group label={t('docxUiFontSize')}>
         <div className="docx-actions">
