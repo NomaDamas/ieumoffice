@@ -4,7 +4,8 @@
 // keyboard stays up; color and font swap the row in place instead of opening a sheet.
 // The main row fits a 390px phone without scrolling: seven hit-sized controls, the
 // font shown as a sample in its face; delete and confirm never scroll away.
-import { ChoiceGroup, IconButton, Stepper, Swatch, iconPx } from '../../../../ds'
+import { IconButton, Stepper, Swatch, iconPx } from '../../../../ds'
+import { FontChoices } from '../../../../ds/FontChoices'
 import { useState, type ReactNode } from 'react'
 import type { Params } from '@genoffice/i18n'
 import { COLOR_PRESETS } from '../../../../../../../pdf/src/renderer/color-presets'
@@ -23,6 +24,7 @@ export interface TextStyleState {
   readonly documentStyle: boolean
   /** Shown on the document-color swatch. */
   readonly documentInk?: string
+  readonly documentFontNames?: readonly string[]
 }
 
 export interface TextStyleBarProps {
@@ -77,7 +79,12 @@ function BarButton({
 
 export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
   const [panel, setPanel] = useState<Panel>('main')
-  const fontLabel = TEXT_FONTS.find((f) => f.id === state.font)?.label ?? t('pdfTextFontDocument')
+  const documentLabel = t('pdfTextFontDocument')
+  const documentNames = state.documentFontNames?.join(' / ')
+  const documentFontLabel = documentNames
+    ? documentLabel + ' (' + documentNames + ')'
+    : documentLabel
+  const fontLabel = TEXT_FONTS.find((font) => font.id === state.font)?.label ?? documentFontLabel
   const back = (
     <BarButton label={t('pdfTextBack')} onPress={() => setPanel('main')} testId="pdf-text-back">
       <IconTextBack size={iconPx('m')} />
@@ -213,18 +220,24 @@ export function TextStyleBar({ state, busy, t, ...on }: TextStyleBarProps) {
         <>
           {back}
           <div className="m-pdf-text-bar-scroll" onPointerDown={keepFocus}>
-            <ChoiceGroup<TextFontId | 'document'>
+            <FontChoices<TextFontId | 'document'>
               label={t('pdfTextFont')}
               layout="row"
-              activation="manual"
               value={state.font ?? (state.documentStyle ? 'document' : null)}
               options={[
                 ...(state.documentStyle
-                  ? [{ value: 'document' as const, label: t('pdfTextFontDocument') }]
+                  ? [
+                      {
+                        value: 'document' as const,
+                        label: documentFontLabel,
+                        testId: 'pdf-text-font-document',
+                      },
+                    ]
                   : []),
                 ...TEXT_FONTS.map((f) => ({
                   value: f.id,
-                  label: <span style={{ fontFamily: f.css }}>{f.label}</span>,
+                  label: f.label,
+                  previewFamily: f.css,
                   testId: `pdf-text-font-${f.id}`,
                 })),
               ]}

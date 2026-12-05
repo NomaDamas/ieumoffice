@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { Lang } from '@genoffice/i18n'
+import { fontChoiceStrings } from '../../../assets/fonts/fontChoices'
 import { Sheet } from '../../../components/Sheet'
 import { IconChevronNext, IconChevronPrevious } from '../../../components/icons/sheets'
 import {
@@ -32,6 +33,7 @@ import {
   SwitchRow,
   type ChoiceOption,
 } from '../../../ds'
+import { FontChoices } from '../../../ds/FontChoices'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { EditorHost } from '../../editorKind'
 import { tFor, type StringKey } from '../../../../../../sheets/src/renderer/i18n/locale'
@@ -338,7 +340,8 @@ function pickerValue(
   lang: Lang,
   pcT: PcT,
 ): string {
-  if (picker === 'fontFamily') return format?.fontFamily ?? 'Aptos'
+  if (picker === 'fontFamily')
+    return format ? (format.fontFamily ?? fontChoiceStrings(lang).defaultFont) : ''
   if (picker === 'fontSize') return String(format?.fontSize ?? 11)
   if (picker === 'numberFormat') {
     const current = categoryOptionForPattern(format?.numberFormat ?? '')
@@ -399,6 +402,7 @@ function SectionView({
             </>
           }
           onPress={() => onPicker(picker)}
+          disabled={picker === 'fontFamily' && !format}
           testId={`sheets-tb-picker-${picker}`}
         />
       ))}
@@ -494,16 +498,14 @@ function PickerList({
   readonly onBack: () => void
   readonly onPick: (command: string) => void
 }) {
-  let choices: { key: string; label: string; detail?: string; checked: boolean; command: string }[]
-  if (picker === 'fontFamily') {
-    const current = format?.fontFamily ?? 'Aptos'
-    choices = fontFamilyChoices(format?.fontFamily ?? null).map((family) => ({
-      key: family,
-      label: family,
-      checked: family === current,
-      command: fontFamilyCommand(family),
-    }))
-  } else if (picker === 'fontSize') {
+  let choices: {
+    key: string
+    label: string
+    detail?: string
+    checked: boolean
+    command: string
+  }[] = []
+  if (picker === 'fontSize') {
     const current = format?.fontSize ?? 11
     const sizes = RIBBON_FONT_SIZES.includes(current)
       ? RIBBON_FONT_SIZES
@@ -514,7 +516,7 @@ function PickerList({
       checked: size === current,
       command: fontSizeCommand(size),
     }))
-  } else {
+  } else if (picker === 'numberFormat') {
     const current = categoryOptionForPattern(format?.numberFormat ?? '')
     choices = numberFormatChoices(lang).map((choice) => {
       const key = NUMBER_FORMAT_LABEL[choice.label]
@@ -541,29 +543,38 @@ function PickerList({
         <span className="m-sheets-tb-back-title">{title}</span>
       </div>
       <div className="m-sheets-tb-choices" data-picker={picker}>
-        <ChoiceGroup
-          label={title}
-          activation="manual"
-          tiles={picker === 'fontSize' ? 'compact' : 'list'}
-          value={choices.find((choice) => choice.checked)?.key ?? null}
-          options={choices.map((choice): ChoiceOption<string> => ({
-            value: choice.key,
-            label: (
-              <>
-                <span style={picker === 'fontFamily' ? { fontFamily: choice.label } : undefined}>
-                  {choice.label}
-                </span>
-                {choice.detail !== undefined && (
-                  <span className="m-sheets-tb-choice-detail">{choice.detail}</span>
-                )}
-              </>
-            ),
-          }))}
-          onChange={(key) => {
-            const choice = choices.find((candidate) => candidate.key === key)
-            if (choice) onPick(choice.command)
-          }}
-        />
+        {picker === 'fontFamily' ? (
+          format && (
+            <FontChoices
+              label={title}
+              options={fontFamilyChoices(format.fontFamily)}
+              value={format.fontFamily}
+              onChange={(family) => onPick(fontFamilyCommand(family))}
+            />
+          )
+        ) : (
+          <ChoiceGroup
+            label={title}
+            activation="manual"
+            tiles={picker === 'fontSize' ? 'compact' : 'list'}
+            value={choices.find((choice) => choice.checked)?.key ?? null}
+            options={choices.map((choice): ChoiceOption<string> => ({
+              value: choice.key,
+              label: (
+                <>
+                  <span>{choice.label}</span>
+                  {choice.detail !== undefined && (
+                    <span className="m-sheets-tb-choice-detail">{choice.detail}</span>
+                  )}
+                </>
+              ),
+            }))}
+            onChange={(key) => {
+              const choice = choices.find((candidate) => candidate.key === key)
+              if (choice) onPick(choice.command)
+            }}
+          />
+        )}
       </div>
     </div>
   )
