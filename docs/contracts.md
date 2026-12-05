@@ -591,7 +591,7 @@ metadata:
 
 앱이 MCP 클라이언트로 붙는 바깥 서버다. 사람이 설정 → 연동의 "MCP 서버" 카드에 등록한다. 터미널 명령어와 그 MCP 서버, 앱 안 MCP 서버는 이것을 쓰지 않는다.
 
-**`mcp-servers.json`.** 데이터 폴더(`ai-settings.json`과 같은 곳)에 있다. 앱만 읽고 쓴다. 터미널 명령어는 읽지 않는다. 쓰기는 원자적 쓰기(`atomicWriteFile`)이고, JSON으로 읽을 수 없는 파일은 다음 저장 때 `mcp-servers.json.damaged`로 옮겨 둔다. 사람이 손으로 고치는 것을 약속하지 않는다(비밀값은 봉인돼 있다).
+**`mcp-servers.json`.** 데이터 폴더(`ai-settings.json`과 같은 곳)에 있다. 앱만 읽고 쓴다. 터미널 명령어는 읽지 않는다. 쓰기는 원자적 쓰기(`atomicWriteFile`)이고, JSON으로 읽을 수 없는 파일은 다음 저장 때 `mcp-servers.json.damaged`로 옮겨 둔다. 사람이 손으로 고치는 것을 약속하지 않는다(비밀값은 봉인돼 있다). 주소 쿼리의 비밀값은 해당 매개변수 이름과 등장 순서를 키로 삼아 `urlQuerySecrets`에 봉인한다. 화면에 건네는 `url`은 자리표시가 든 주소다(결정 0214).
 
 ```jsonc
 {
@@ -613,7 +613,8 @@ metadata:
       // vault only (kind === "vault", built-in Obsidian vault connector)
       "vaults": [{ "id": "…", "name": "Notes", "path": "…", "enabled": true }],
       // remote only
-      "url": "https://law.example.com/mcp",
+      "url": "https://law.example.com/mcp?token=__IEUM_MCP_SECRET_0__",
+      "urlQuerySecrets": { "[\"token\",0]": "sealed:v1:…" }, // present when the URL has query secrets
       "transport": "auto", // "auto" (Streamable HTTP, then SSE) | "sse"
       "headers": { "Authorization": "sealed:v1:…" },
       "oauth": { "clientId": "…", "clientSecret": "sealed:v1:…", "tokens": "sealed:v1:…" }, // or null
