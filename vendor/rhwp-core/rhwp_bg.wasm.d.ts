@@ -306,6 +306,7 @@ export const hwpdocument_getParaShapeSet: (a: number, b: number, c: number) => [
 export const hwpdocument_getParagraphCount: (a: number, b: number) => [number, number, number];
 export const hwpdocument_getParagraphHeadText: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
 export const hwpdocument_getParagraphLength: (a: number, b: number, c: number) => [number, number, number];
+export const hwpdocument_getParagraphLineSegs: (a: number, b: number, c: number) => [number, number, number, number];
 export const hwpdocument_getPdfImportDiagnostics: (a: number) => [number, number];
 export const hwpdocument_getPdfImportPolicy: () => [number, number];
 export const hwpdocument_getPdfImportPolicyWithOptions: (a: any) => [number, number, number, number];
@@ -583,6 +584,7 @@ export const hwpdocument_setShapeProperties: (a: number, b: number, c: number, d
 export const hwpdocument_setShowControlCodes: (a: number, b: number) => void;
 export const hwpdocument_setShowParagraphMarks: (a: number, b: number) => void;
 export const hwpdocument_setShowTransparentBorders: (a: number, b: number) => void;
+export const hwpdocument_setTabWidthsFilledAfterSave: (a: number, b: number) => void;
 export const hwpdocument_setTableCellExtents: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
 export const hwpdocument_setTableCellExtentsByPath: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
 export const hwpdocument_setTableCellFormula: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];

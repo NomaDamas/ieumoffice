@@ -5341,7 +5341,7 @@ describe('what a call gives before its handler sees it', () => {
     expect(border.output).toContain('unknown argument "border.side"; did you mean "sides"?')
     expect(border.output).toContain('unknown argument "border.style"; did you mean "line"?')
     expect(border.output).toContain('unknown argument "border.thickness"; did you mean "width"?')
-    expect(border.output).toContain('Usage: border takes sides, line, width, color.')
+    expect(border.output).toContain('Usage: border takes sides, line, width, color, gap_mm.')
     expect(bridge.formatParagraph).not.toHaveBeenCalled()
 
     const cell = await call('format_cells', {

@@ -72,9 +72,12 @@
       "0072-head-band-line-spacing.patch",
       "0073-column-zone-rewrap.patch",
       "0074-restyle-keeps-ladder.patch",
-      "0075-column-starts-on-save.patch"
+      "0075-column-starts-on-save.patch",
+      "0076-zone-under-self-spaced-band.patch",
+      "0077-tab-rows-kept-when-widths-filled.patch",
+      "0078-column-table-not-above-paragraph.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "862643fa5ec48da8c1b5d77fac44d6c8da1ada14c486a263a580df49e594005a"
+    "wasmSha256": "3afceb0d2de36f9c9841788ca0035b7da6a5e5247df03947c02298d07e61039f"
   }
 }

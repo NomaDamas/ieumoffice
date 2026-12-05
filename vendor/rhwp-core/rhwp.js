@@ -6859,6 +6859,31 @@ export class HwpDocument {
         return ret[0] >>> 0;
     }
     /**
+     * 본문 문단의 저장 줄(LINE_SEG)을 JSON 배열로 반환한다 — 읽기 전용 진단.
+     * `[{"textStart","vpos","lineHeight","lineSpacing","segmentWidth"}]`. 저장 줄이 없으면 `[]`.
+     * @param {number} section_idx
+     * @param {number} para_idx
+     * @returns {string}
+     */
+    getParagraphLineSegs(section_idx, para_idx) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.hwpdocument_getParagraphLineSegs(this.__wbg_ptr, section_idx, para_idx);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * 가져온 PDF의 원본 쪽/출력 구역 대응·경고·임시 문단 정책을 JSON으로 반환한다.
      * 편집 후 현재 쪽수가 아닌 가져오기 시점의 진단이다. 다른 형식은 `null`이다.
      * @returns {string}
@@ -13729,6 +13754,14 @@ export class HwpDocument {
      */
     setShowTransparentBorders(enabled) {
         wasm.hwpdocument_setShowTransparentBorders(this.__wbg_ptr, enabled);
+    }
+    /**
+     * 저장한 바이트의 너비 없는 탭에 편집기가 잰 너비를 써 넣는 소비자라고 알린다.
+     * 켜면 너비 없는 탭이 든 문단도 저장할 때 줄 캐시(LINE_SEG)를 남긴다. 파일에는 실리지 않는다.
+     * @param {boolean} on
+     */
+    setTabWidthsFilledAfterSave(on) {
+        wasm.hwpdocument_setTabWidthsFilledAfterSave(this.__wbg_ptr, on);
     }
     /**
      * 칸들의 가로(세로) 시작·끝 좌표를 정하고 격자를 다시 매긴다 — 셀 너비·높이를 같게.

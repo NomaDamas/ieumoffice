@@ -8289,9 +8289,17 @@ export const agentPlugin = {
     // the key of what they were drawn from (headTablesOf), and the revision they are of
     let headsKnown = new Map()
     let headsRevision = -1
+    // a save writes the widths the editor measures into the tabs the engine wrote without
+    // them (decision 0026, measureTabs below), so the engine may keep the lines of the
+    // paragraphs those tabs are in: a reopened page then starts its columns where they were
+    const fillsTabWidths = () =>
+      tryOr(() => host.read((doc) => doc.setTabWidthsFilledAfterSave?.(true)), undefined)
+    fillsTabWidths()
+    onDocumentEdit(host, fillsTabWidths)
     host.events.on('document-swapped', () => {
       revision += 1
       contentsMade.length = 0
+      fillsTabWidths()
     })
     // the text is read for every request; it only changes when the document does
     let text = null

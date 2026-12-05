@@ -53,6 +53,16 @@ function places(doc: HwpDocument): string[] {
   })
 }
 
+type Seg = { textStart: number; vpos: number; lineHeight: number; lineSpacing: number }
+
+/** Stored lines (LINE_SEG) of every body paragraph. */
+function ladder(doc: HwpDocument): Seg[][] {
+  return Array.from(
+    { length: doc.getParagraphCount(0) },
+    (_, para) => JSON.parse(doc.getParagraphLineSegs(0, para)) as Seg[],
+  )
+}
+
 const QUESTIONS = Array.from({ length: 6 }, (_, n) => [
   `${n + 1}. 저항이 일정한 도체에서 전압과 전류의 관계로 옳은 것을 고르시오.`,
   '① 전압이 커지면 전류는 작아진다.',
@@ -201,6 +211,51 @@ describe('columns from the first question on', () => {
       const end = JSON.parse(again.getCursorRect(0, para, length)) as { y: number; height: number }
       expect(end.y + end.height).toBeLessThanOrEqual(foot + 1)
     }
+  })
+
+  it('restyles paragraphs without dropping their lines back to the top of the column', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    plugin.styleParagraphs({
+      styles: [{ name: '선지', format: { size: 10.5, marginLeft: 5 } }],
+      apply: [{ style: '선지', numbered: '①' }],
+    })
+    expect(plugin.editStyle('선지', { format: { marginLeft: 6 } })).toMatchObject({ ok: true })
+    const live = places(doc())
+    const segs = ladder(doc())
+    // within the left column every paragraph starts below the one before it
+    for (let para = 2; para < segs.length && live[para] === '0L'; para++) {
+      const before = segs[para - 1]!.at(-1)!
+      expect(segs[para]![0]!.vpos).toBeGreaterThan(before.vpos)
+    }
+  })
+
+  it('saves the first line of the right column at the top of that column', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    const live = places(doc())
+    const right = live.indexOf('0R')
+    expect(right).toBeGreaterThan(1)
+    const segs = ladder(new HwpDocument(doc().exportHwp()))
+    // the stored ladder starts again where the column does, as Hangul writes it
+    expect(segs[right]![0]!.vpos).toBeLessThan(segs[right - 1]![0]!.vpos)
+  })
+
+  it('keeps the lines of a paragraph with a tab, whose width the save writes', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    plugin.insertParagraphs('- 끝 -', null, 'before', ['답:	'])
+    const para = Array.from({ length: doc().getParagraphCount(0) }, (_, p) => p).find(
+      (p) => doc().getTextRange(0, p, 0, 2) === '답:',
+    )!
+    const lines = (d: HwpDocument) => ladder(d)[para]!.length
+    expect(lines(new HwpDocument(doc().exportHwp()))).toBe(1)
+    // a document no save measures keeps the engine's rule: such a tab has no width, so its
+    // paragraph is written without lines, and Hangul lays it out again
+    const bare = new HwpDocument(doc().exportHwp())
+    bare.insertText(0, para, 2, '	')
+    bare.setTabWidthsFilledAfterSave(false)
+    expect(lines(new HwpDocument(bare.exportHwp()))).toBe(0)
   })
 
   it('puts the answers on a page of their own in one column', () => {
