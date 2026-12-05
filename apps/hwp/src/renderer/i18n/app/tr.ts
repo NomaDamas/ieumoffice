@@ -172,6 +172,7 @@ export const tr = {
   aiToolColumnsSet: '{count} sütun ayarlandı',
   aiBreakPage: 'Sayfa sonu',
   aiBreakColumn: 'Sütun sonu',
+  aiBreakSection: 'Bölüm sonu',
   aiToolBreakInsert: 'Bir sonlandırma eklendi',
   aiPageBorder: 'Sayfa kenarlığı',
   aiToolPageBorderSet: 'Sayfa kenarlığı ayarlandı',

@@ -1953,13 +1953,13 @@ const TOOLS: HwpToolDef[] = [
     name: 'insert_break',
     edits: true,
     description:
-      'Start a paragraph of the body text on a new page (쪽 나누기) or in the next column (단 나누기). The paragraph is the one that contains find.',
+      'Start a paragraph of the body text on a new page (쪽 나누기), in the next column (단 나누기), or in a new section (구역 나누기: on a new page, with columns that set_columns from that paragraph changes for that section alone, e.g. the answers of a quiz in one column after questions in two). The paragraph is the one that contains find.',
     inputSchema: {
       type: 'object',
       properties: {
         find: { type: 'string', description: 'text of the paragraph that is to start anew' },
         occurrence: { type: 'integer' },
-        kind: { type: 'string', enum: ['page', 'column'] },
+        kind: { type: 'string', enum: ['page', 'column', 'section'] },
       },
       required: ['find', 'kind'],
     },
@@ -7162,8 +7162,8 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (!find) return bad(call, 'find must be text of the paragraph that is to start anew')
         if (hasLineBreak(find)) return bad(call, ONE_LINE_FIND_HELP('find'))
         const kind = call.input.kind
-        if (kind !== 'page' && kind !== 'column') {
-          return bad(call, 'kind must be "page" or "column"')
+        if (kind !== 'page' && kind !== 'column' && kind !== 'section') {
+          return bad(call, 'kind must be "page", "column" or "section"')
         }
         const occurrence = typeof call.input.occurrence === 'number' ? call.input.occurrence : null
         const outcome = await changeWithMemoApproval(
@@ -7210,7 +7210,13 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         deps.onChange({
           kind: 'format',
           from: changeText(find),
-          to: label(kind === 'page' ? 'aiBreakPage' : 'aiBreakColumn'),
+          to: label(
+            kind === 'page'
+              ? 'aiBreakPage'
+              : kind === 'section'
+                ? 'aiBreakSection'
+                : 'aiBreakColumn',
+          ),
           count: 1,
           place: result.place,
         })
@@ -7218,9 +7224,11 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           output:
             kind === 'page'
               ? 'That paragraph now starts a new page.'
-              : result.columns > 1
-                ? 'That paragraph now starts the next column.'
-                : 'The break was added, but the text runs in one column, so the paragraph starts a new page. Call set_columns when columns are meant.',
+              : kind === 'section'
+                ? `That paragraph now starts a new section on a new page, in ${result.columns} column${result.columns === 1 ? '' : 's'} as the part before it. To lay this section out in other columns, call set_columns with from set to text of that paragraph.`
+                : result.columns > 1
+                  ? 'That paragraph now starts the next column.'
+                  : 'The break was added, but the text runs in one column, so the paragraph starts a new page. Call set_columns when columns are meant.',
           mutated: true,
           summary: label('aiToolBreakInsert'),
         }

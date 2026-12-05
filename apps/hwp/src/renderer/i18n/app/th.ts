@@ -172,6 +172,7 @@ export const th = {
   aiToolColumnsSet: 'ตั้งเป็น {count} คอลัมน์',
   aiBreakPage: 'ตัวแบ่งหน้า',
   aiBreakColumn: 'ตัวแบ่งคอลัมน์',
+  aiBreakSection: 'ตัวแบ่งส่วน',
   aiToolBreakInsert: 'แทรกตัวแบ่งแล้ว',
   aiPageBorder: 'เส้นขอบหน้า',
   aiToolPageBorderSet: 'ตั้งเส้นขอบหน้าแล้ว',

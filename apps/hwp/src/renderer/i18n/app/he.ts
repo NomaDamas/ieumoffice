@@ -170,6 +170,7 @@ export const he = {
   aiToolColumnsSet: 'הוגדרו {count} טורים',
   aiBreakPage: 'מעבר עמוד',
   aiBreakColumn: 'מעבר טור',
+  aiBreakSection: 'מעבר מקטע',
   aiToolBreakInsert: 'נוסף מעבר',
   aiPageBorder: 'גבול עמוד',
   aiToolPageBorderSet: 'גבול העמוד הוגדר',

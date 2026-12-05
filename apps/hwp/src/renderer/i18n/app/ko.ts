@@ -172,6 +172,7 @@ export const ko = {
   aiToolColumnsSet: '{count}단으로 나눔',
   aiBreakPage: '쪽 나누기',
   aiBreakColumn: '단 나누기',
+  aiBreakSection: '구역 나누기',
   aiToolBreakInsert: '나누기 넣음',
   aiPageBorder: '쪽 테두리',
   aiToolPageBorderSet: '쪽 테두리 설정',

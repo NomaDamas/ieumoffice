@@ -173,6 +173,7 @@ export const ms = {
   aiToolColumnsSet: 'Ditetapkan kepada {count} lajur',
   aiBreakPage: 'Pemisah halaman',
   aiBreakColumn: 'Pemisah lajur',
+  aiBreakSection: 'Pemisah bahagian',
   aiToolBreakInsert: 'Pemisah ditambah',
   aiPageBorder: 'Sempadan halaman',
   aiToolPageBorderSet: 'Sempadan halaman ditetapkan',

@@ -606,8 +606,9 @@ export const MAX_COLUMNS = 4
 /** The gap between columns when a call names none, and the widest one, in millimetres. */
 export const DEFAULT_COLUMN_GAP_MM = 8
 export const MAX_COLUMN_GAP_MM = 30
-/** What a break starts in front of a paragraph. */
-export const BREAK_KINDS = ['page', 'column']
+/** What a break starts in front of a paragraph: a page, a column, or a section (구역) on a new
+ * page, whose columns are its own. */
+export const BREAK_KINDS = ['page', 'column', 'section']
 
 /**
  * The sides a paragraph's border may be drawn on, by name: a box all round, a line under a

@@ -641,7 +641,7 @@ export type AgentPictureResizeResult =
   | { ok: false; reason: 'no_such_picture' | 'unsupported_place'; count: number }
   | AgentMemoRemovalRefusal
 
-export type AgentBreakKind = 'page' | 'column'
+export type AgentBreakKind = 'page' | 'column' | 'section'
 
 export type AgentBreakResult =
   | { ok: true; kind: AgentBreakKind; columns: number; place: AgentPlace }

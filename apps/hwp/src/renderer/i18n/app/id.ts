@@ -173,6 +173,7 @@ export const id = {
   aiToolColumnsSet: 'Diatur menjadi {count} kolom',
   aiBreakPage: 'Pemisah halaman',
   aiBreakColumn: 'Pemisah kolom',
+  aiBreakSection: 'Pemisah bagian',
   aiToolBreakInsert: 'Pemisah ditambahkan',
   aiPageBorder: 'Bingkai halaman',
   aiToolPageBorderSet: 'Bingkai halaman diatur',

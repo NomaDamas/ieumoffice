@@ -173,6 +173,7 @@ export const nl = {
   aiToolColumnsSet: '{count} kolom(men) ingesteld',
   aiBreakPage: 'Pagina-einde',
   aiBreakColumn: 'Kolomeinde',
+  aiBreakSection: 'Sectie-einde',
   aiToolBreakInsert: 'Einde ingevoegd',
   aiPageBorder: 'Paginarand',
   aiToolPageBorderSet: 'Paginarand ingesteld',

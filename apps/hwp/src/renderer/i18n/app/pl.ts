@@ -173,6 +173,7 @@ export const pl = {
   aiToolColumnsSet: 'Ustawiono kolumny: {count}',
   aiBreakPage: 'Podział strony',
   aiBreakColumn: 'Podział kolumny',
+  aiBreakSection: 'Podział sekcji',
   aiToolBreakInsert: 'Wstawiono podział',
   aiPageBorder: 'Obramowanie strony',
   aiToolPageBorderSet: 'Ustawiono obramowanie strony',

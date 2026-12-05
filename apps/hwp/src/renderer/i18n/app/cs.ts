@@ -174,6 +174,7 @@ export const cs = {
   aiToolColumnsSet: 'Nastaveno sloupců: {count}',
   aiBreakPage: 'Konec stránky',
   aiBreakColumn: 'Konec sloupce',
+  aiBreakSection: 'Konec oddílu',
   aiToolBreakInsert: 'Vložen konec',
   aiPageBorder: 'Ohraničení stránky',
   aiToolPageBorderSet: 'Ohraničení stránky nastaveno',

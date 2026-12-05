@@ -159,6 +159,76 @@ describe('columns from the first question on', () => {
     expect(atMm).toBeLessThan(82)
   })
 
+  it('keeps the lines of restyled paragraphs in one ladder, so a reopen runs no column past its foot', () => {
+    const { plugin, doc } = open()
+    plugin.setPageSetup({ paper: 'A4', margins: { left: 20, right: 20 } })
+    const lines = Array.from({ length: 7 }, (_, n) => [
+      `${n + 1}. 저항이 ${n + 1}0 Ω인 니크롬선에 6 V의 전압을 걸었을 때 흐르는 전류의 세기는?`,
+      '① 0.3 A	② 3.3 A	③ 14 A',
+      '④ 26 A	⑤ 120 A',
+      '답:	',
+    ]).flat()
+    plugin.insertParagraphs('', null, 'end', [...lines, '- 끝 -'])
+    plugin.insertTable('1. 저항이', null, 'before', [['형성평가'], ['이름']])
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    plugin.styleParagraphs({
+      styles: [
+        { name: '문항', format: { size: 10.5, spacingBefore: 12 } },
+        {
+          name: '선지',
+          format: {
+            size: 10.5,
+            marginLeft: 5,
+            tabs: [
+              { atMm: 30, align: 'left' },
+              { atMm: 55, align: 'left' },
+            ],
+          },
+        },
+      ],
+      apply: [
+        { style: '문항', numbered: '1.' },
+        { style: '선지', numbered: '①' },
+      ],
+    })
+    // as the AI did: a style changed after it was given, which lays all its paragraphs again
+    expect(plugin.editStyle('선지', { format: { marginLeft: 6 } })).toMatchObject({ ok: true })
+    const again = new HwpDocument(doc().exportHwp())
+    // the foot of the text: A4 less the bottom margin and the footer, in px
+    const foot = ((297 - 15 - 15) / 25.4) * 96
+    for (let para = 0; para < again.getParagraphCount(0); para++) {
+      const length = again.getParagraphLength(0, para)
+      const end = JSON.parse(again.getCursorRect(0, para, length)) as { y: number; height: number }
+      expect(end.y + end.height).toBeLessThanOrEqual(foot + 1)
+    }
+  })
+
+  it('puts the answers on a page of their own in one column', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    plugin.insertParagraphs('- 끝 -', null, 'after', ['정답 및 해설'])
+    expect(plugin.insertBreak('정답 및 해설', null, 'section')).toMatchObject({
+      ok: true,
+      kind: 'section',
+      columns: 2,
+      place: { sec: 1, para: 0 },
+    })
+    expect(plugin.setColumns({ count: 1, from: '정답 및 해설' })).toMatchObject({
+      ok: true,
+      count: 1,
+      from: { sec: 1, para: 0 },
+    })
+    const check = (d: HwpDocument) => {
+      expect(d.getSectionCount()).toBe(2)
+      expect(JSON.parse(d.getColumnDefAt(1, 0))).toMatchObject({ columnCount: 1 })
+      // the questions keep their two columns
+      expect(JSON.parse(d.getColumnDefAt(0, 2))).toMatchObject({ columnCount: 2 })
+      expect(JSON.parse(d.getCursorRect(1, 0, 0))).toMatchObject({ pageIndex: 1 })
+    }
+    check(doc())
+    check(new HwpDocument(doc().exportHwp()))
+  })
+
   it('refuses the first paragraph and text it cannot find', () => {
     const { plugin } = quiz()
     expect(plugin.setColumns({ count: 2, from: '없는 글' })).toMatchObject({

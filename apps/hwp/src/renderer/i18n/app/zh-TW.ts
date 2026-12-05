@@ -168,6 +168,7 @@ export const zhTW = {
   aiToolColumnsSet: '設為 {count} 欄',
   aiBreakPage: '分頁符號',
   aiBreakColumn: '分欄符號',
+  aiBreakSection: '分節符號',
   aiToolBreakInsert: '已插入分隔符號',
   aiPageBorder: '頁面框線',
   aiToolPageBorderSet: '已設定頁面框線',

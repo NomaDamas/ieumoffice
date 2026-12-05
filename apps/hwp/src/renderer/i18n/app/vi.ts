@@ -172,6 +172,7 @@ export const vi = {
   aiToolColumnsSet: 'Đã đặt {count} cột',
   aiBreakPage: 'Ngắt trang',
   aiBreakColumn: 'Ngắt cột',
+  aiBreakSection: 'Ngắt phần',
   aiToolBreakInsert: 'Đã chèn ngắt',
   aiPageBorder: 'Viền trang',
   aiToolPageBorderSet: 'Đã đặt viền trang',

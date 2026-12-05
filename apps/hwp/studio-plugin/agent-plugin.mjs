@@ -12023,8 +12023,10 @@ export const agentPlugin = {
             if (typeof doc.setColumnDefAt !== 'function') return refuse('unsupported_engine')
             if (!picked.hit) return refuse(picked.reason)
             if (!isReplaceable(picked.hit) || cellPathOf(picked.hit)) return refuse('in_table')
-            // the first paragraph holds the columns of the whole section: count without from
-            if (picked.hit.para === 0) return refuse('at_start')
+            // the first paragraph of the document holds the columns of its first section:
+            // count without from. That of a later section (insert_break kind section) holds
+            // the columns of that section, and they are set there.
+            if (picked.hit.para === 0 && picked.hit.sec === 0) return refuse('at_start')
             return { hit: picked.hit }
           }
           const refusal = host.read((doc) => plan(doc).refusal ?? null)
@@ -12291,6 +12293,7 @@ export const agentPlugin = {
                 const { hit } = plan(doc)
                 if (!hit) throw fail('CHANGED', 'the document changed mid-call')
                 const before = objectsOf(doc)
+                if (kind === 'section') return startSection(doc, hit, before, mustKeep)
                 // the join below lays the paragraph in front out again, and the line of a
                 // table's paragraph then takes the height the table has now. The engine keeps
                 // that line when a cell is emptied later, and moves the table to the next
@@ -12359,6 +12362,39 @@ export const agentPlugin = {
         } catch (thrown) {
           if (thrown?.code !== 'BREAK_NOT_MADE') throw thrown
           return thrown.answer
+        }
+
+        /**
+         * Hangul's 구역 나누기 in front of the paragraph: a new section from it on, on a new
+         * page, with the paper, the page number and the columns of the part before it, which
+         * can then be set apart (set_columns from it: the answers of a quiz in one column
+         * after questions in two). The engine moves the paragraph whole into the new section.
+         */
+        function startSection(doc, hit, before, mustKeep) {
+          if (typeof doc.splitSection !== 'function') {
+            throw fail('ENGINE', 'this editor cannot start a section')
+          }
+          const definitions = () =>
+            parse(doc.getControls()).filter(
+              (control) => control.ctrlId === 'secd' || control.ctrlId === 'cold',
+            ).length
+          const definitionsBefore = definitions()
+          const made = parse(doc.splitSection(hit.sec, hit.para, 0))
+          if (!made || made.ok !== true) throw fail('ENGINE', 'the section could not be started')
+          const sec = Number.isInteger(made.section) ? made.section : hit.sec + 1
+          const para = Number.isInteger(made.para) ? made.para : 0
+          // the new section's first paragraph holds its section and column definitions: the
+          // only objects that may come; none may go
+          mustKeep(
+            { ...before, controls: before.controls + definitions() - definitionsBefore },
+            objectsOf(doc),
+          )
+          return {
+            ok: true,
+            kind,
+            columns: columnsOf(doc, sec, para).count,
+            place: { sec, para, offset: 0, length: doc.getParagraphLength(sec, para) },
+          }
         }
       }),
 
