@@ -123,6 +123,11 @@ export const tr = {
   hwpLostNotice:
     'Düzenleyici yeniden başladı; bu belge artık burada düzenlenemez veya kaydedilemez. Lütfen yeniden açın. Kaydedilmemiş değişikliklerin kurtarma kopyası varsa ana ekrandan geri yükleyebilirsiniz.',
   hwpLostReopen: 'Yeniden aç',
+  hwpFlowAiBusy: 'Yapay zekâ belge üzerinde çalışıyor. İşlem bitince yazmaya devam edebilirsiniz.',
+  hwpFlowRecoveryFailed:
+    'Kurtarma kopyası kaydedilemedi. Okuma görünümündeki düzenlemeler bellekte. Kapatmadan önce tekrar deneyin veya kopyayı paylaşın.',
+  homeInterruptedSafWrite:
+    'Android’de kaydetme işlemi kesintiye uğradı. Orijinal dosyanın bir kopyası kurtarma için duruyor.',
   imageTooLargeError: 'Resim 5 MiB sınırını aşıyor.',
   imageUnsupportedTypeError: 'Yalnızca PNG, JPG, GIF ve WebP resimleri desteklenir.',
   aiTitle: 'Yapay Zeka Asistanı',

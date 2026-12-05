@@ -607,7 +607,7 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
       if (activeRunCancelRef.current === ownCancel) activeRunCancelRef.current = null
       outbound.endRun()
       try {
-        run?.finish?.()
+        await run?.finish?.()
       } catch {
         // the editor's clean-up failing must not wedge the panel
       }

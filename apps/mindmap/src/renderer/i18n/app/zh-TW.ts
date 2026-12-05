@@ -108,6 +108,7 @@ export const zhTW = {
   openUnreadable: '無法讀取此檔案',
   openRejected: '由於檔案大小或結構問題，無法開啟',
   labelHint: '多個標籤請以逗號分隔',
+  hiddenLinkChangeBody: '繼續後，指向其他主題或附件的隱藏連結將遺失。要繼續嗎？',
   linkHint: '請輸入網址（http、https）或電子郵件地址（mailto）',
   linkPreviewOption: '取得預覽圖片和標題',
   linkPreviewNote: '按下「確定」會連線到此網站一次。圖片會儲存在心智圖檔案中',

@@ -38,6 +38,8 @@ export interface ReconcileOptions {
    * picture is not taken as a change.
    */
   removedPictures?: readonly string[]
+  /** Ids of topics whose internal link the user explicitly removed. */
+  removedHiddenLinks?: readonly string[]
   /**
    * Ids of topics whose text format the user changed in the editor: the style
    * values for the whole topic or the format of a part of its title. Only for
@@ -127,6 +129,7 @@ export function reconcileSheet(
     idsInUse: () => idsInUse(document.sheets),
     reshaped: options.reshapedRelationships,
     removedPictures: options.removedPictures,
+    removedHiddenLinks: options.removedHiddenLinks,
     restyledTopics: options.restyledTopics,
     restyledTopicLines: options.restyledTopicLines,
     refilledTopics: options.refilledTopics,

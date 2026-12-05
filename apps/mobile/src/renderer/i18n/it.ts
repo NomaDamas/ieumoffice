@@ -127,6 +127,12 @@ export const it = {
   hwpLostNotice:
     'L’editor è stato riavviato e questo documento non può più essere modificato o salvato qui. Riaprilo. Se esiste una copia di ripristino delle modifiche non salvate, puoi ripristinarla dalla schermata iniziale.',
   hwpLostReopen: 'Riapri',
+  hwpFlowAiBusy:
+    'L’IA sta lavorando al documento. Potrai riprendere a scrivere quando avrà finito.',
+  hwpFlowRecoveryFailed:
+    'Impossibile salvare la copia di recupero. Le modifiche della vista di lettura sono in memoria. Riprova o condividi la copia prima di chiudere.',
+  homeInterruptedSafWrite:
+    'Un salvataggio su Android è stato interrotto. Una copia del file originale resta disponibile per il recupero.',
   imageTooLargeError: 'L’immagine supera il limite di 5 MiB.',
   imageUnsupportedTypeError: 'Sono supportate solo immagini PNG, JPG, GIF e WebP.',
   aiTitle: 'Assistente IA',

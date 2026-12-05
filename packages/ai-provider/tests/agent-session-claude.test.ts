@@ -482,6 +482,48 @@ describe('a session', () => {
     session.stop()
   })
 
+  it('checks tabs again if the editor opens a document while a write is waiting', async () => {
+    const path = 'C:\\Users\\me\\Project\\later.md'
+    let open: string[] = []
+    const { session, harness } = await start((child) => child.send(INIT), {
+      mode: 'ask-writes',
+      openDocuments: [],
+      getOpenDocuments: () => open,
+    })
+    await session.send('edit')
+    await tick()
+    const write = (id: string, filePath: string) =>
+      harness.child.send({
+        type: 'control_request',
+        request_id: id,
+        request: { subtype: 'can_use_tool', tool_name: 'Write', input: { file_path: filePath } },
+      })
+    write('pending', path)
+    await tick()
+    expect(harness.events).toContainEqual(
+      expect.objectContaining({
+        type: 'permission',
+        request: expect.objectContaining({ id: 'pending' }),
+      }),
+    )
+    open = [path]
+    session.answer('pending', { allow: true })
+    write('already-open', path)
+    write('project-metadata', 'nested/.ieumoffice/memory.md')
+    await tick()
+    expect(harness.child.lines.filter((line) => line.type === 'control_response')).toEqual(
+      ['pending', 'already-open', 'project-metadata'].map((id) =>
+        expect.objectContaining({
+          response: expect.objectContaining({
+            request_id: id,
+            response: expect.objectContaining({ behavior: 'deny' }),
+          }),
+        }),
+      ),
+    )
+    session.stop()
+  })
+
   it('asks the person about a command and passes the answer back', async () => {
     const { session, harness } = await start((child) => {
       child.send(INIT, {

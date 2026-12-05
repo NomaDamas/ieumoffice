@@ -195,13 +195,16 @@ function savePortOf(editor: RhwpEditor): SaveEditorPort {
         path: memo.path,
       }))
     },
-    setMemoLock: (locked) => agent.setMemoLock(locked),
+    documentRevision: () => agent.documentRevision(),
     measureTabs: async (spots) => (await agent.measureTabs(spots)).tabs,
     savePreview: async () => {
       const made = await agent.savePreview()
       return { text: made.text, image: made.png === null ? null : bytesOfBase64(made.png) }
     },
-    notifySaved: (fileName) => editor.notifySaved(fileName),
+    notifySaved: (fileName, expectedRevision) =>
+      expectedRevision === undefined
+        ? editor.notifySaved(fileName)
+        : agent.notifySavedAtRevision(fileName, expectedRevision),
   }
 }
 
@@ -1475,15 +1478,16 @@ export default function App() {
         // an autosave already running may be exactly what the close prompt is about
         const running = savingDoneRef.current
         if (savingRef.current && running) await running
-        const dirty = await editorRef.current?.commands
-          .context()
-          .then((context) => context.isDirty !== false || restoredRef.current)
-          .catch(() => true)
-        const applyPassword = (await window.hwpApi.passwordStatus?.())?.pending === true
-        const saved = dirty || applyPassword ? await save('save') : true
-        window.hwpApi.sendCloseSaveResult(
-          saved && (await window.hwpApi.passwordStatus?.())?.pending !== true,
-        )
+        const isClean = async () => {
+          const context = await editorRef.current?.commands.context().catch(() => null)
+          return context?.isDirty === false && !restoredRef.current && !memoBlockedRef.current
+        }
+        const passwordPending = async () =>
+          (await window.hwpApi.passwordStatus?.())?.pending === true
+        const clean =
+          ((await isClean()) && !(await passwordPending())) ||
+          ((await save('save')) && (await isClean()))
+        window.hwpApi.sendCloseSaveResult(clean && !(await passwordPending()))
       })()
     })
     return () => {

@@ -361,6 +361,31 @@ describe('computeFormulaClosure', () => {
     )
     expect(named.ok).toBe(false)
   })
+
+  it('includes the range of a name reached through another name in the cell budget', () => {
+    const sheets = [
+      sheet('data', 'Data', [{ row: 0, column: 0, formula: 'SUM(적용범위)' }]),
+      sheet('rates', '세율 기준', []),
+    ]
+    const names = new Map([
+      ['적용범위', '원본범위'],
+      ['원본범위', "'세율 기준'!$B$2:$B$3"],
+    ])
+    const result = computeFormulaClosure(sheets, 3, names)
+    expect(result.ok && result.cellsBySheet.get('rates')).toEqual(
+      new Set([cellKey(1, 1), cellKey(2, 1)]),
+    )
+    expect(computeFormulaClosure(sheets, 2, names).ok).toBe(false)
+  })
+
+  it.each([
+    ['OFFSET inside a name', '세율', 'OFFSET(Data!$A$1,5,0)'],
+    ['INDIRECT around a name', 'INDIRECT(세율)', '"A50"'],
+    ['a range made from names', 'SUM(세율:Data!A10)', 'Data!$A$1'],
+  ])('falls back for %s', (_scenario, formula, body) => {
+    const sheets = [sheet('data', 'Data', [{ row: 0, column: 1, formula }])]
+    expect(computeFormulaClosure(sheets, 100, new Map([['세율', body]])).ok).toBe(false)
+  })
 })
 
 describe('closureFetchRanges', () => {

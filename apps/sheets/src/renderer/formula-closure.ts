@@ -8,6 +8,7 @@ import {
   qualifierMatches,
 } from '@genoffice/xlsx-gateway/gateway/xlsx-structure'
 import { swapPosition, toSwapSpans } from './edit-journal'
+import { extractFunctionNames } from './formula-functions'
 
 export interface ClosureSheetInput {
   readonly id: string
@@ -306,6 +307,25 @@ function namesInSegment(
   return names
 }
 
+function hasUntrackedReference(formula: string): boolean {
+  // OFFSET/INDIRECT and range endpoints built from names can read cells
+  // outside every A1 reference written in the formula or its name bodies.
+  if (extractFunctionNames(formula).some((name) => name === 'OFFSET' || name === 'INDIRECT')) {
+    return true
+  }
+  return formula
+    .split('"')
+    .some(
+      (segment, index) =>
+        index % 2 === 0 &&
+        /[:!$#]/.test(
+          segment
+            .replace(FORMULA_REFERENCE_PATTERN, (_full, lead: string) => lead)
+            .replace(EXCEL_ERROR_LITERAL_PATTERN, ''),
+        ),
+    )
+}
+
 /// True when the formula uses an identifier that is not a function call —
 /// a defined name or an external reference the closure cannot resolve.
 /// Names in `resolvedNames` (lowercase) and tables in `resolvedTables`
@@ -444,11 +464,14 @@ export function recalculableDefinedNames(
 export function computeFormulaClosure(
   sheets: readonly ClosureSheetInput[],
   maxCells: number,
+  definedNames: ReadonlyMap<string, string> = new Map(),
 ): ClosureResult {
   const byName = new Map(sheets.map((sheet) => [sheet.name.toLowerCase(), sheet]))
   const cellsBySheet = new Map<string, Set<number>>()
   let totalCells = 0
   let formulaCount = 0
+  let usesDefinedNames = false
+  let hasUntrackedReferences = false
   const add = (sheetId: string, key: number): boolean => {
     let cells = cellsBySheet.get(sheetId)
     if (!cells) {
@@ -471,37 +494,56 @@ export function computeFormulaClosure(
     }
   }
   for (const sheet of sheets) {
+    const visitedNames = new Set<string>()
     for (const cell of sheet.formulas) {
-      if (containsUnresolvedNames(cell.formula)) {
-        return { ok: false, reason: 'formula uses a defined name or external reference' }
-      }
-      for (const reference of parseFormulaReferences(cell.formula)) {
-        const target =
-          reference.qualifier === undefined
-            ? sheet
-            : (sheets.find((candidate) =>
-                qualifierMatches(reference.qualifier ?? '', candidate.name),
-              ) ?? byName.get(unquote(reference.qualifier).toLowerCase()))
-        if (!target) {
-          return {
-            ok: false,
-            reason: `formula references an unknown sheet (${reference.qualifier ?? ''})`,
+      const formulas = [cell.formula]
+      for (const formula of formulas) {
+        if (containsUnresolvedNames(formula, definedNames)) {
+          return { ok: false, reason: 'formula uses an unresolved name or external reference' }
+        }
+        const names = definedNames.size > 0 ? usedDefinedNames(formula) : []
+        usesDefinedNames ||= names.length > 0
+        if (definedNames.size > 0) hasUntrackedReferences ||= hasUntrackedReference(formula)
+        if (usesDefinedNames && hasUntrackedReferences) {
+          return { ok: false, reason: 'defined-name formula uses a reference outside the closure' }
+        }
+        for (const name of names) {
+          const body = definedNames.get(name)
+          if (body === undefined || visitedNames.has(name)) continue
+          visitedNames.add(name)
+          formulas.push(body)
+        }
+        for (const reference of parseFormulaReferences(formula)) {
+          const target =
+            reference.qualifier === undefined
+              ? sheet
+              : (sheets.find((candidate) =>
+                  qualifierMatches(reference.qualifier ?? '', candidate.name),
+                ) ?? byName.get(unquote(reference.qualifier).toLowerCase()))
+          if (!target) {
+            return {
+              ok: false,
+              reason: `formula references an unknown sheet (${reference.qualifier ?? ''})`,
+            }
           }
-        }
-        const startRow = Math.max(reference.token.startRow ?? 0, 0)
-        const endRow = Math.min(reference.token.endRow ?? target.rowCount - 1, target.rowCount - 1)
-        const startColumn = Math.max(reference.token.startColumn ?? 0, 0)
-        const endColumn = Math.min(
-          reference.token.endColumn ?? target.columnCount - 1,
-          target.columnCount - 1,
-        )
-        if ((endRow - startRow + 1) * (endColumn - startColumn + 1) > maxCells) {
-          return { ok: false, reason: `closure exceeds ${maxCells} cells` }
-        }
-        for (let row = startRow; row <= endRow; row += 1) {
-          for (let column = startColumn; column <= endColumn; column += 1) {
-            if (!add(target.id, cellKey(row, column))) {
-              return { ok: false, reason: `closure exceeds ${maxCells} cells` }
+          const startRow = Math.max(reference.token.startRow ?? 0, 0)
+          const endRow = Math.min(
+            reference.token.endRow ?? target.rowCount - 1,
+            target.rowCount - 1,
+          )
+          const startColumn = Math.max(reference.token.startColumn ?? 0, 0)
+          const endColumn = Math.min(
+            reference.token.endColumn ?? target.columnCount - 1,
+            target.columnCount - 1,
+          )
+          if ((endRow - startRow + 1) * (endColumn - startColumn + 1) > maxCells) {
+            return { ok: false, reason: `closure exceeds ${maxCells} cells` }
+          }
+          for (let row = startRow; row <= endRow; row += 1) {
+            for (let column = startColumn; column <= endColumn; column += 1) {
+              if (!add(target.id, cellKey(row, column))) {
+                return { ok: false, reason: `closure exceeds ${maxCells} cells` }
+              }
             }
           }
         }

@@ -129,6 +129,12 @@ export const fr = {
   hwpLostNotice:
     'L’éditeur a redémarré : ce document ne peut plus être modifié ni enregistré ici. Veuillez le rouvrir. S’il existe une copie de récupération des modifications non enregistrées, vous pouvez la restaurer depuis l’accueil.',
   hwpLostReopen: 'Rouvrir',
+  hwpFlowAiBusy:
+    'L’IA travaille sur le document. Vous pourrez reprendre la saisie quand elle aura terminé.',
+  hwpFlowRecoveryFailed:
+    'La copie de récupération n’a pas pu être enregistrée. Vos modifications en mode lecture sont en mémoire. Réessayez ou partagez la copie avant de fermer.',
+  homeInterruptedSafWrite:
+    'Un enregistrement a été interrompu sur Android. Une copie du fichier d’origine reste disponible pour la récupération.',
   imageTooLargeError: 'L’image dépasse la limite de 5 MiB.',
   imageUnsupportedTypeError: 'Seuls les formats PNG, JPG, GIF et WebP sont pris en charge.',
   aiTitle: 'Assistant IA',

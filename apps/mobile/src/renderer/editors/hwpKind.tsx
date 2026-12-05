@@ -101,6 +101,8 @@ interface HwpKeptState {
   readonly studioMounted: boolean
   /** The page editor's frame was lost; the document can only be opened again. */
   readonly lost: boolean
+  readonly flowAiBusy: boolean
+  readonly lostRecovery: 'saving' | 'failed' | null
   readonly flowZoom: number
 }
 
@@ -153,7 +155,7 @@ export const hwpEditorKind: EditorKind = {
       distribution: opened.distribution,
       trackingDropped: opened.trackingDropped,
       noticeKey: opened.trackingDropped ? 'hwpTrackingDroppedNotice' : null,
-      start: (host) => startHwpDocument(host, session, opened.bytes),
+      start: (host) => startHwpDocument(host, session, opened.bytes, opened),
     }
   },
 }
@@ -165,6 +167,7 @@ function startHwpDocument(
   host: EditorHost,
   openedSession: MobileDocSession,
   openedBytes: Uint8Array,
+  protection: { readonly encrypted: boolean; readonly distribution: boolean },
 ): EditorDocument {
   const tNow = host.translate
   let tableDeleteUndoToken = 0
@@ -257,6 +260,8 @@ function startHwpDocument(
     // Mount studio immediately for page view or blank untitled documents; defer in flow view.
     studioMounted: initialLayout === 'page' || openedBytes.byteLength === 0,
     lost: false,
+    flowAiBusy: false,
+    lostRecovery: null,
     flowZoom: lastFlowZoom,
   })
   const setFlowZoom = (next: (zoom: number) => number) => {
@@ -270,6 +275,7 @@ function startHwpDocument(
   let studioReady = false
   /** An AI run has asked the page editor for a change. */
   let aiTouched = false
+  let aiOperation = false
   /** Counts the hidden page editors that were lost. */
   let studioDrops = 0
   let studioWaiters: Array<{
@@ -413,19 +419,21 @@ function startHwpDocument(
    * after the document was changed, opened for editing or shown otherwise are not the latest any
    * more and are dropped; the page editor has the changes and is asked again.
    */
-  const refreshFlowFromStudio = async (closed?: ClosedInput): Promise<boolean> => {
+  const refreshFlowFromStudio = async (closed?: ClosedInput | null): Promise<boolean> => {
     const doc = activeDocRef.current
     const port = hwpEditorRef.current?.getSavePort()
     if (!doc || !port || (doc.session.format !== 'hwp' && doc.session.format !== 'hwpx')) {
       return false
     }
     const asked = { changes, editStarts, layout: hwpLayoutRef.current }
+    const superseded = () =>
+      changingWhole !== null || (aiOperation && closed === undefined) || asked.changes !== changes
     let input = closed ?? null
     let built = false
     try {
       const bytes = doc.session.format === 'hwpx' ? await port.exportHwpx() : await port.exportHwp()
       // another holder has the view closed and will fill it
-      if (changingWhole || asked.changes !== changes) return false
+      if (superseded()) return false
       if (!input && flowRef.current) {
         // what is being composed there is taken for a change
         input = await flowRef.current.closeInput()
@@ -434,10 +442,9 @@ function startHwpDocument(
       if (
         disposed ||
         lost ||
-        changingWhole ||
+        superseded() ||
         (input && !input.held()) ||
-        asked.changes !== changes ||
-        asked.editStarts !== editStarts ||
+        (closed === undefined && asked.editStarts !== editStarts) ||
         // typed in the flow view before they were asked for
         flowRef.current?.hasPendingEdits() ||
         asked.layout !== hwpLayoutRef.current
@@ -535,7 +542,7 @@ function startHwpDocument(
   }
 
   const switchHwpLayout = async (next: 'page' | 'flow') => {
-    if (refuseLost()) return
+    if (refuseLost() || aiOperation) return
     const doc = activeDocRef.current
     layoutAsked += 1
     leavingInput?.release()
@@ -677,7 +684,7 @@ function startHwpDocument(
     studioEditedRef.current = true
     noteChange()
     // the page editor changed while the flow is on screen (e.g. AI): follow it
-    if (hwpLayoutRef.current === 'flow') {
+    if (hwpLayoutRef.current === 'flow' && !aiOperation) {
       if (flowRefreshTimerRef.current) clearTimeout(flowRefreshTimerRef.current)
       flowRefreshTimerRef.current = setTimeout(() => void refreshFlowFromStudio(), 500)
     }
@@ -685,6 +692,46 @@ function startHwpDocument(
 
   const handleFlowEdit = () => {
     noteChange()
+  }
+
+  const startAiOperation = async () => {
+    if (aiOperation) throw new Error('an AI edit is in progress')
+    aiOperation = true
+    let input: ClosedInput | null = null
+    const finish = (reloading = false) => {
+      if (!reloading) input?.release()
+      aiOperation = false
+      kept.set({ flowAiBusy: false })
+    }
+    try {
+      layoutAsked += 1
+      leavingInput?.release()
+      leavingInput = null
+      while (changingWhole) await changingWhole.catch(() => {})
+      const flow = flowRef.current
+      if (flow) {
+        input = await flow.closeInput()
+        if (!input) throw new Error('something is still being composed')
+      }
+      stillHere()
+      if (disposed) throw new Error('HWP document closed')
+      kept.set({ flowAiBusy: hwpLayoutRef.current === 'flow' })
+      return {
+        finish,
+        async publish() {
+          if (lost || disposed || hwpLayoutRef.current !== 'flow') return false
+          const refreshed = await refreshFlowFromStudio(input)
+          if (!refreshed && !lost && !disposed) {
+            // Studio still has the AI changes. Leave the stale reading view before reopening input.
+            kept.set({ hwpLayout: 'page', studioMounted: true })
+          }
+          return refreshed
+        },
+      }
+    } catch (err) {
+      finish()
+      throw err
+    }
   }
 
   const handleStudioDocumentEdited = () => {
@@ -712,34 +759,60 @@ function startHwpDocument(
     return true
   }
 
-  /** What the flow view has that the lost page editor had not becomes the recovery copy. */
+  let lostFlowCopy: { session: MobileDocSession; port: MobileHwpEditorPort; round: number } | null =
+    null
+  const lostFlowFlags = { encrypted: false, distribution: false }
+  const lostFlowApi = createMobileHwpApi({
+    ...host.client,
+    recoveryWrite: async (params) => {
+      if (disposed || lostFlowCopy?.round !== copiesDropped) {
+        throw new Error('the copy is out of date')
+      }
+      return host.client.recoveryWrite(params)
+    },
+  })
+  const saveLostFlowCopy = () => {
+    const copy = lostFlowCopy
+    if (!copy || kept.get().lostRecovery === 'saving') return
+    kept.set({ lostRecovery: 'saving' })
+    const write = lostFlowApi.writeRecovery(copy.session, copy.port, lostFlowFlags)
+    const settle = (ok: boolean) => {
+      if (disposed || lostFlowCopy !== copy) return
+      if (ok) lostFlowCopy = null
+      kept.set({ lostRecovery: ok ? null : 'failed' })
+    }
+    void tracked(
+      write.then(
+        ({ ok }) => settle(ok),
+        () => settle(false),
+      ),
+    )
+  }
+
+  /** Keep this snapshot until the recovery store confirms it has the bytes. */
   const keepFlowEdits = () => {
     const flow = flowRef.current
-    const { session } = activeDocRef.current ?? {}
-    if (!flow || !session) return
+    if (!flow || protection.encrypted || protection.distribution) return
+    const session = currentSession
     const format = session.format === 'hwpx' ? 'hwpx' : 'hwp'
     const bytes = flow.hasPendingEdits() ? flow.takeBytes(format) : loadingStudio ? flowTaken : null
     if (!bytes) return
-    const round = copiesDropped
-    const api = createMobileHwpApi({
-      ...host.client,
-      recoveryWrite: async (params) => {
-        if (disposed || round !== copiesDropped) throw new Error('the copy is out of date')
-        return host.client.recoveryWrite(params)
+    lostFlowCopy = {
+      session,
+      round: copiesDropped,
+      port: {
+        ...flowOnlyPort(lostFlowFlags),
+        exportHwp: async () => bytes,
+        exportHwpx: async () => bytes,
       },
-    })
-    const flags = { encrypted: false, distribution: false }
-    const port = {
-      ...flowOnlyPort(flags),
-      exportHwp: async () => bytes,
-      exportHwpx: async () => bytes,
     }
-    tracked(api.writeRecovery(session, port, flags)).catch(() => {})
+    noteChange()
+    saveLostFlowCopy()
   }
 
   /**
-   * The page editor is empty, and this document stays lost: nothing more is saved, shared, exported
-   * or copied for recovery. The person opens it again.
+   * The page editor is empty and stays unavailable. Only the known reading-view bytes can be
+   * saved for recovery or shared as a copy.
    */
   const handleFrameLost = () => {
     if (lost || disposed) return
@@ -765,6 +838,7 @@ function startHwpDocument(
    */
   const changeWholeDocument = async (change: (doc: WholeDocument) => void) => {
     while (changingWhole) await changingWhole.catch(() => {})
+    if (aiOperation) throw new Error('an AI edit is in progress')
     // a view that is being left stays
     layoutAsked += 1
     leavingInput?.release()
@@ -907,11 +981,17 @@ function startHwpDocument(
   }
 
   function HwpWorkspace({ frame, mode, canEdit, lang, theme }: EditorWorkspaceProps) {
-    const { hwpBytes, flowBytes, hwpLayout, studioMounted, lost, flowZoom } = useSyncExternalStore(
-      kept.subscribe,
-      kept.get,
-    )
-    const canEditActive = canEdit
+    const {
+      hwpBytes,
+      flowBytes,
+      hwpLayout,
+      studioMounted,
+      lost,
+      flowZoom,
+      flowAiBusy,
+      lostRecovery,
+    } = useSyncExternalStore(kept.subscribe, kept.get)
+    const canEditActive = canEdit && !flowAiBusy
     // under the settings: as under the flow view, no keyboard and no selection handles
     const studioHidden = useEditorCovered() || hwpLayout === 'flow'
     const tNow = useCallback(
@@ -1437,23 +1517,59 @@ function startHwpDocument(
       <>
         <EditorShell
           {...frame}
+          {...(flowAiBusy && !lost
+            ? {
+                mode: 'view' as const,
+                noticeBanner: tNow('hwpFlowAiBusy'),
+                canEdit: false,
+                onDismissNotice: undefined,
+              }
+            : {})}
           {...(lost
             ? {
                 mode: 'view' as const,
                 canEdit: false,
-                noticeBanner: tNow('hwpLostNotice'),
-                noticeAction: (
-                  <Button
-                    busy={reopening}
-                    onClick={() => {
-                      setReopening(true)
-                      void host.reopen?.().finally(() => setReopening(false))
-                    }}
-                    data-testid="hwp-lost-reopen"
-                  >
-                    {tNow('hwpLostReopen')}
-                  </Button>
+                onDismissNotice: undefined,
+                noticeBanner: tNow(
+                  lostRecovery === 'saving'
+                    ? 'saveStateSaving'
+                    : lostRecovery === 'failed'
+                      ? 'hwpFlowRecoveryFailed'
+                      : 'hwpLostNotice',
                 ),
+                noticeAction:
+                  lostRecovery === 'failed' ? (
+                    <div className="mobile-row-actions">
+                      <Button onClick={saveLostFlowCopy} data-testid="hwp-lost-retry-recovery">
+                        {tNow('aiRetry')}
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          const copy = lostFlowCopy
+                          if (!copy) return
+                          void lostFlowApi
+                            .shareDocument(copy.session, copy.port, lostFlowFlags)
+                            .catch(() =>
+                              showToast({ message: tNow('hwpFlowRecoveryFailed'), tone: 'error' }),
+                            )
+                        }}
+                        data-testid="hwp-lost-share-recovery"
+                      >
+                        {tNow('share')}
+                      </Button>
+                    </div>
+                  ) : lostRecovery === 'saving' ? null : (
+                    <Button
+                      busy={reopening}
+                      onClick={() => {
+                        setReopening(true)
+                        void host.reopen?.().finally(() => setReopening(false))
+                      }}
+                      data-testid="hwp-lost-reopen"
+                    >
+                      {tNow('hwpLostReopen')}
+                    </Button>
+                  ),
               }
             : {})}
           onBack={() => afterDirtyCheck('onBack')}
@@ -1668,6 +1784,7 @@ function startHwpDocument(
 
   return {
     lost: () => lost,
+    hasVolatileRecovery: () => lostFlowCopy !== null,
 
     async settled() {
       while (running.size > 0) await Promise.allSettled([...running])
@@ -1784,63 +1901,100 @@ function startHwpDocument(
     },
 
     async createAiRun(ctx) {
-      // the PC editor's tools over the page editor's plugin (ai/hwpAgent.ts), after the
-      // flow view's edits have been handed to the page editor
-      await ensureStudioMounted()
-      await flushFlowToStudio()
-      const { createMobileHwpAgent } = await import('../ai/hwpAgent')
-      const agent = createMobileHwpAgent(
-        async (method, ...args) => {
-          while (loadingStudio) await loadingStudio.catch(() => {})
-          const studio = hwpEditorRef.current
-          if (!studio) throw new Error('the page editor is not ready')
-          if (!isPluginRead(method)) aiTouched = true
-          return studio.callPlugin(method, ...args)
-        },
-        () => ctx.getLang(),
-      )
-      await agent.begin()
-      // what is asked from here on may be a change
-      aiTouched = false
-      const hwpAgent = agent
-      const skill = wrapSkillWithViewEditGate(agent.skill, {
-        isMutatingTool: (name) => agent.editTools.has(name),
-        getMode: () => ctx.getMode(),
-        getCapabilities: () => ctx.getCapabilities(),
-        switchToEdit: () => ctx.switchToEdit(),
-      })
-      return {
-        skill,
-        finish() {
-          const changed = hwpAgent.finish()
-          aiTouched = false
-          if (changed && !lost) {
-            // the page editor changed: the flow view follows, and the change can be taken back
-            studioEditedRef.current = true
-            noteChange()
-            if (hwpLayoutRef.current === 'flow') void refreshFlowFromStudio()
-            ctx.setUndo({
-              summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', { count: changed.places }),
-              undo: () => {
-                ctx.setUndo(null)
-                aiTouched = true
-                const undone = changed.undo().finally(() => {
-                  aiTouched = false
-                })
-                void undone.then((outcome) => {
-                  if (outcome !== 'refused') studioEditedRef.current = true
-                  if (hwpLayoutRef.current === 'flow') void refreshFlowFromStudio()
-                  if (outcome !== 'reverted') {
-                    showToast({
-                      message: translateMobile(ctx.getLang(), 'aiUndoRefused'),
-                      tone: 'error',
-                    })
-                  }
-                })
-              },
-            })
-          }
-        },
+      const operation = await startAiOperation()
+      let accepting = true
+      const calls = new Set<Promise<unknown>>()
+      const checkToolCall = () => {
+        if (!accepting || lost || disposed || changingWhole) {
+          throw new Error('the AI tool can no longer change this document')
+        }
+      }
+      const undoRefused = () =>
+        showToast({ message: translateMobile(ctx.getLang(), 'aiUndoRefused'), tone: 'error' })
+      try {
+        await ensureStudioMounted()
+        await flushFlowToStudio()
+        const { createMobileHwpAgent } = await import('../ai/hwpAgent')
+        const agent = createMobileHwpAgent(
+          async (method, ...args) => {
+            checkToolCall()
+            while (loadingStudio) await loadingStudio.catch(() => {})
+            checkToolCall()
+            const studio = hwpEditorRef.current
+            if (!studio) throw new Error('the page editor is not ready')
+            if (!isPluginRead(method)) aiTouched = true
+            const call = studio.callPlugin(method, ...args)
+            calls.add(call)
+            try {
+              return await call
+            } finally {
+              calls.delete(call)
+            }
+          },
+          () => ctx.getLang(),
+        )
+        await agent.begin()
+        aiTouched = false
+        const skill = wrapSkillWithViewEditGate(agent.skill, {
+          isMutatingTool: (name) => agent.editTools.has(name),
+          getMode: () => ctx.getMode(),
+          getCapabilities: () => ctx.getCapabilities(),
+          switchToEdit: () => ctx.switchToEdit(),
+        })
+        return {
+          skill,
+          async finish() {
+            if (!accepting) return
+            accepting = false
+            let reloading = false
+            try {
+              if (calls.size > 0) await Promise.allSettled(calls)
+              const changed = agent.finish()
+              if (disposed || lost) return
+              if (changed || aiTouched) {
+                studioEditedRef.current = true
+                noteChange()
+              }
+              if (studioEditedRef.current) reloading = await operation.publish()
+              if (!changed || disposed || lost) return
+              ctx.setUndo({
+                summary: translateMobile(ctx.getLang(), 'aiChangedPlaces', {
+                  count: changed.places,
+                }),
+                undo: () => {
+                  void (async () => {
+                    const undo = await startAiOperation()
+                    let rebuilt = false
+                    try {
+                      ctx.setUndo(null)
+                      await flushFlowToStudio()
+                      accepting = true
+                      aiTouched = true
+                      const outcome = await changed.undo()
+                      if (outcome !== 'refused') {
+                        studioEditedRef.current = true
+                        rebuilt = await undo.publish()
+                      }
+                      if (outcome !== 'reverted') undoRefused()
+                    } finally {
+                      accepting = false
+                      aiTouched = false
+                      undo.finish(rebuilt)
+                    }
+                  })().catch(undoRefused)
+                },
+              })
+            } finally {
+              aiTouched = false
+              operation.finish(reloading)
+            }
+          },
+        }
+      } catch (err) {
+        accepting = false
+        aiTouched = false
+        operation.finish()
+        throw err
       }
     },
 
@@ -1852,6 +2006,7 @@ function startHwpDocument(
 
     dispose() {
       disposed = true
+      lostFlowCopy = null
       dismissTableDeleteUndo()
       hwpEditorRef.current?.openInput()
       flowRef.current?.openInput()

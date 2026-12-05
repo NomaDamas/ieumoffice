@@ -110,6 +110,8 @@ export const pt = {
   openUnreadable: 'Não é possível ler este arquivo',
   openRejected: 'Este arquivo não pode ser aberto por causa do tamanho ou da estrutura',
   labelHint: 'Separe vários rótulos com vírgulas',
+  hiddenLinkChangeBody:
+    'Se continuar, o link oculto para outro tópico ou anexo será perdido. Deseja continuar?',
   linkHint: 'Digite um endereço web (http, https) ou um endereço de e-mail (mailto)',
   linkPreviewOption: 'Obter a imagem e o título de pré-visualização',
   linkPreviewNote:

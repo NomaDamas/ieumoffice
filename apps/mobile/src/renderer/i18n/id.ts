@@ -124,6 +124,12 @@ export const id = {
   hwpLostNotice:
     'Editor dimulai ulang, sehingga dokumen ini tidak dapat lagi diedit atau disimpan di sini. Silakan buka kembali. Jika ada salinan pemulihan perubahan yang belum disimpan, Anda dapat memulihkannya di layar beranda.',
   hwpLostReopen: 'Buka kembali',
+  hwpFlowAiBusy:
+    'AI sedang menangani dokumen ini. Anda dapat melanjutkan mengetik setelah selesai.',
+  hwpFlowRecoveryFailed:
+    'Salinan pemulihan tidak dapat disimpan. Perubahan di tampilan baca masih ada di memori. Coba lagi atau bagikan salinan sebelum menutup.',
+  homeInterruptedSafWrite:
+    'Penyimpanan di Android terhenti. Salinan file asli masih tersedia untuk pemulihan.',
   imageTooLargeError: 'Ukuran gambar melebihi batas 5 MiB.',
   imageUnsupportedTypeError: 'Hanya gambar PNG, JPG, GIF, dan WebP yang didukung.',
   aiTitle: 'Asisten AI',

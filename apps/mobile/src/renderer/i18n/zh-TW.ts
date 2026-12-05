@@ -122,6 +122,10 @@ export const zhTW = {
   hwpLostNotice:
     '編輯器已重新啟動，此文件無法在這裡繼續編輯或儲存。請重新開啟。未儲存的變更若有復原副本，可在主畫面復原。',
   hwpLostReopen: '重新開啟',
+  hwpFlowAiBusy: 'AI 正在處理文件，完成後即可繼續輸入。',
+  hwpFlowRecoveryFailed:
+    '無法儲存復原副本。閱讀檢視中的編輯仍在記憶體中。請在關閉前重試或分享副本。',
+  homeInterruptedSafWrite: 'Android 上的儲存已中斷。原始檔案的副本仍可用於復原。',
   imageTooLargeError: '圖片大小超過 5 MiB 上限。',
   imageUnsupportedTypeError: '僅支援 PNG、JPG、GIF 與 WebP 圖片。',
   aiTitle: 'AI 助理',

@@ -112,6 +112,8 @@ export const fr = {
   openUnreadable: 'Ce fichier est illisible',
   openRejected: 'Ce fichier ne peut pas être ouvert en raison de sa taille ou de sa structure',
   labelHint: 'Séparez plusieurs étiquettes par des virgules',
+  hiddenLinkChangeBody:
+    'Si vous continuez, le lien masqué vers un autre sujet ou une pièce jointe sera perdu. Voulez-vous continuer ?',
   linkHint: 'Saisissez une adresse web (http, https) ou une adresse e-mail (mailto)',
   linkPreviewOption: 'Récupérer l’image d’aperçu et le titre',
   linkPreviewNote:

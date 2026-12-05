@@ -124,6 +124,11 @@ export const ja = {
   hwpLostNotice:
     '編集画面が再起動したため、この文書はこれ以上編集・保存できません。開き直してください。保存していない変更は、復元用コピーがあればホーム画面で復元できます。',
   hwpLostReopen: '開き直す',
+  hwpFlowAiBusy: 'AIが文書を処理しています。完了すると入力を再開できます。',
+  hwpFlowRecoveryFailed:
+    '復元用のコピーを保存できませんでした。閲覧画面での変更はメモリにあります。閉じる前に再試行するか、コピーを共有してください。',
+  homeInterruptedSafWrite:
+    'Android での保存が中断されました。元のファイルのコピーが復元用に残っています。',
   imageTooLargeError: '画像サイズが 5 MiB の上限を超えています。',
   imageUnsupportedTypeError: 'PNG・JPG・GIF・WebP 画像のみ対応しています。',
   aiTitle: 'AI アシスタント',

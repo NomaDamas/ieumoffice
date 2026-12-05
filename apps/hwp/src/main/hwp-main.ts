@@ -163,6 +163,7 @@ const savePathByWc = new Map<number, string>()
 const untitledCopyByWc = new Map<number, { name: string; format: HwpFormat }>()
 /** Unsaved-changes flags mirrored from the renderer; drives the save prompt before closing a tab/window */
 const dirtyByWc = new Set<number>()
+const recoveryAwaitingClean = new Map<number, ReturnType<typeof hwpRecoveryBeforeSave>>()
 /**
  * Views whose memo editor is open. The renderer owns the editor; this copy is what main
  * checks before a save, close or quit, including a clean tab that would otherwise not ask.
@@ -1278,9 +1279,14 @@ function registerHwpIpc(): void {
         const allowed = allowedByWc.get(wcId) ?? new Set<string>()
         allowed.add(target)
         allowedByWc.set(wcId, allowed)
-        dirtyByWc.delete(wcId)
+        if (pending.format === 'hwpx' && saveOptions.memos !== undefined && dirtyByWc.has(wcId)) {
+          if (!recoveryAwaitingClean.has(wcId)) recoveryAwaitingClean.set(wcId, recoveryBefore)
+        } else {
+          dirtyByWc.delete(wcId)
+          hwpRecoverySaved(wcId, recoveryAwaitingClean.get(wcId) ?? recoveryBefore)
+          recoveryAwaitingClean.delete(wcId)
+        }
         passwordUnsupportedByWc.delete(wcId)
-        hwpRecoverySaved(wcId, recoveryBefore)
         if (isNewPath) fileSavedHook?.(e.sender, target)
         return done({
           ok: true,
@@ -1465,8 +1471,16 @@ function registerHwpIpc(): void {
   })
 
   ipcMain.on(HWP_CHANNELS.dirtyChanged, (e, dirty: unknown) => {
-    if (dirty === true) dirtyByWc.add(e.sender.id)
-    else dirtyByWc.delete(e.sender.id)
+    const wcId = e.sender.id
+    if (dirty === true) {
+      dirtyByWc.add(wcId)
+      return
+    }
+    dirtyByWc.delete(wcId)
+    if (recoveryAwaitingClean.has(wcId)) {
+      hwpRecoverySaved(wcId, recoveryAwaitingClean.get(wcId) ?? null)
+      recoveryAwaitingClean.delete(wcId)
+    }
   })
 
   ipcMain.on(HWP_CHANNELS.closeSaveResult, (e, ok: unknown) => {
@@ -1704,6 +1718,7 @@ function grantAndTrack(
     savePathByWc.delete(wcId)
     untitledCopyByWc.delete(wcId)
     dirtyByWc.delete(wcId)
+    recoveryAwaitingClean.delete(wcId)
     memoModalByWc.delete(wcId)
     hwpViews.delete(wcId)
     pendingSaveByWc.delete(wcId)

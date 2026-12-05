@@ -109,6 +109,8 @@ export const hi = {
   openUnreadable: 'यह फ़ाइल पढ़ी नहीं जा सकती',
   openRejected: 'आकार या संरचना के कारण यह फ़ाइल खोली नहीं जा सकती',
   labelHint: 'कई लेबल अल्पविराम से अलग करें',
+  hiddenLinkChangeBody:
+    'आगे बढ़ने पर किसी अन्य विषय या संलग्नक का छिपा लिंक हट जाएगा। क्या आप आगे बढ़ना चाहते हैं?',
   linkHint: 'वेब पता (http, https) या ईमेल पता (mailto) दर्ज करें',
   linkPreviewOption: 'पूर्वावलोकन चित्र और शीर्षक लाएँ',
   linkPreviewNote:

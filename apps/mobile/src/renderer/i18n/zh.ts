@@ -120,6 +120,9 @@ export const zh = {
   hwpLostNotice:
     '编辑器已重新启动，此文档无法在这里继续编辑或保存。请重新打开。未保存的更改如有恢复副本，可在主屏幕恢复。',
   hwpLostReopen: '重新打开',
+  hwpFlowAiBusy: 'AI 正在处理文档，完成后即可继续输入。',
+  hwpFlowRecoveryFailed: '无法保存恢复副本。阅读视图中的编辑仍在内存中。请在关闭前重试或分享副本。',
+  homeInterruptedSafWrite: 'Android 上的保存已中断。原始文件的副本仍可用于恢复。',
   imageTooLargeError: '图片大小超过 5 MiB 限制。',
   imageUnsupportedTypeError: '仅支持 PNG、JPG、GIF 和 WebP 图片。',
   aiTitle: 'AI 助手',
