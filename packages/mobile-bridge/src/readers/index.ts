@@ -34,6 +34,8 @@ export type ReaderLayout = 'paged' | 'scroll'
 export interface ReaderSettings {
   /** Text size multiplier, finite and above 0. */
   readonly fontScale: number
+  /** Optional device-wide EPUB display family. Missing or null uses the book's font. */
+  readonly epubFontFamily?: string | null
   /** Line height multiplier, or `null` to use the book's own. */
   readonly lineHeight: number | null
   readonly theme: ReaderTheme

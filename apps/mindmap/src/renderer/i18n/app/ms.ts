@@ -102,6 +102,8 @@ export const ms = {
   noticePreserved:
     'Fail ini mengandungi {count} elemen yang tidak dipaparkan di sini. Menyimpan tidak memadamnya. Hanya yang terlekat pada topik yang anda padam sendiri akan turut dipadam.',
   noticeTheme: 'Peta ini dipaparkan di sini dengan rupa lalai. Tema fail tidak diubah.',
+  noticeThinkWiseImport:
+    'Tajuk topik dan susunan cabangnya diimport daripada fail ThinkWise (.twd). Peta disimpan sebagai {ext}.',
   noticeImported:
     'Ini peta baharu yang diimport daripada fail FreeMind atau Freeplane (.mm). Menyimpan akan membuat fail baharu, dan fail .mm kekal seperti sedia ada. Gambar, ikon, warna dan fon tidak diimport.',
   importedPicture: '(gambar)',

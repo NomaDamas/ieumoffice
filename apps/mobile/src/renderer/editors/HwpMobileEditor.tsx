@@ -24,7 +24,7 @@ import { registerMobileKoreanFonts } from '../assets/fonts'
 import { resolveMobileTheme, useNativeSystemDark } from '../theme'
 import { isPluginRead } from './hwpPluginReads'
 import { createInputGate, type ClosedInput } from './inputGate'
-import { attachPinchZoom } from './pinchZoom'
+import { attachPinchZoom, focusScrollShift, type PinchFocus } from './pinchZoom'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { HwpPageSelection } from './HwpPageSelection'
 import { PAGE_DOCUMENT_EDITED_EVENT, PAGE_MENU_EVENT } from './hwpPageSelectionModel'
@@ -307,6 +307,14 @@ function applyMobileStudioCanvasStyle(editor: RhwpEditor): void {
   }
 }
 
+/** Scrolls the studio view after a centered zoom by `ratio` so `focus` shows what it did before. */
+function keepStudioFocus(surface: HTMLElement, ratio: number, focus: PinchFocus): void {
+  if (!Number.isFinite(ratio) || Math.abs(ratio - 1) < 0.001) return
+  const box = surface.getBoundingClientRect()
+  surface.scrollLeft += focusScrollShift(ratio, focus.x, box.left + surface.clientWidth / 2)
+  surface.scrollTop += focusScrollShift(ratio, focus.y, box.top + surface.clientHeight / 2)
+}
+
 /** Attaches document-only two-finger pinch-zoom to the same-origin rhwp-studio iframe. */
 function attachStudioPinchZoom(
   editor: RhwpEditor,
@@ -316,6 +324,9 @@ function attachStudioPinchZoom(
     const doc = editor.element?.contentDocument
     if (!doc) return null
     const content = doc.getElementById('scroll-content')
+    const surface = doc.getElementById('scroll-container')
+    // The finger midpoint in scroll-content's own coordinates, so the preview grows from it.
+    let origin = ''
     return attachPinchZoom(doc, {
       getScale: () => readStudioZoom(doc),
       min: STUDIO_PINCH_MIN,
@@ -326,18 +337,28 @@ function attachStudioPinchZoom(
           content.style.transform = ''
           content.style.transformOrigin = ''
         } else {
-          content.style.transformOrigin = 'top left'
+          content.style.transformOrigin = origin || 'top left'
           content.style.transform = `scale(${ratio})`
         }
       },
-      onCommit: (nextScale) => {
+      onCommit: (nextScale, focus) => {
         if (content) {
           content.style.transform = ''
           content.style.transformOrigin = ''
         }
+        const before = readStudioZoom(doc)
         applyStudioZoom(doc, editor, nextScale)
+        // rhwp-studio keeps the middle of the view still when the zoom changes; move the
+        // view so the part that was between the fingers stays there instead.
+        if (surface) keepStudioFocus(surface, readStudioZoom(doc) / before, focus)
       },
-      onGestureStart: () => onGesture(true),
+      onGestureStart: (focus) => {
+        if (content) {
+          const box = content.getBoundingClientRect()
+          origin = `${focus.x - box.left}px ${focus.y - box.top}px`
+        }
+        onGesture(true)
+      },
       onGestureEnd: () => onGesture(false),
     })
   } catch {

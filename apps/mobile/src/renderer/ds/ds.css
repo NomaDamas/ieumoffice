@@ -124,6 +124,31 @@ button.ds-btn {
   overflow-wrap: anywhere;
 }
 
+.ds-font-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--m-space-2);
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+
+.ds-font-choice-sample {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.ds-font-choices-row .ds-choice-group-row {
+  flex-wrap: nowrap;
+  width: max-content;
+}
+
+.ds-font-choices-row .ds-font-choice {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .ds-choice[aria-checked='true'],
 .ds-choice[aria-pressed='true'] {
   border-color: var(--m-selected-ring);

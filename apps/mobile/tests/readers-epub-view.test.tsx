@@ -413,6 +413,13 @@ async function loadFrame(
   return doc
 }
 
+function withFonts(doc: Document): void {
+  const fonts = new Set<FontFace>()
+  Object.defineProperty(doc, 'fonts', {
+    value: Object.assign(fonts, { ready: Promise.resolve(fonts) }),
+  })
+}
+
 const where = (el: HTMLElement) => el.querySelector('[data-testid="epub-where"]')?.textContent
 /** On phones the pill only speaks the chapter: "Chapter One, 1 / 3". */
 const chapterName = (el: HTMLElement) =>
@@ -831,6 +838,110 @@ describe('reading a book', () => {
     doc.dispose?.()
   })
 
+  it('keeps the reading position, saves and restores an EPUB display font', async () => {
+    const source = new ArrayBuffer(6)
+    const fetchFont = vi.fn(async () => ({ ok: true, arrayBuffer: async () => source }))
+    vi.stubGlobal('fetch', fetchFont)
+    vi.stubGlobal(
+      'FontFace',
+      class TestFontFace {
+        constructor(
+          readonly family: string,
+          readonly bytes: ArrayBuffer,
+        ) {}
+        async load() {
+          expect(this.bytes).toBe(source)
+          return this
+        }
+      },
+    )
+    const store = newStore()
+    const env = makeEnv(await buildBook(), store)
+    try {
+      const { view, doc } = await openDocument(env)
+      const chapter = await loadFrame(view.el, { before: withFonts })
+      tap(chapter, 380)
+      const position = where(view.el)
+      click(byTestId('view-tool-epubSettings'))
+      const choices = () => Array.from(byTestId('epub-display-font')!.querySelectorAll('button'))
+      click(choices().find((choice) => choice.getAttribute('aria-label') === '바탕')!)
+      await waitFor(() => chapter.fonts.size)
+      expect(store.settings?.epubFontFamily).toBe('바탕')
+      expect(chapter.getElementById(VIEW_STYLE_ID)?.textContent).toContain(
+        'Ieum EPUB GenOffice Serif KR',
+      )
+      expect(where(view.el)).toBe(position)
+      expect(env.host.markDirty).not.toHaveBeenCalled()
+      expect(fetchFont).toHaveBeenCalledTimes(1)
+      unmount(view)
+      doc.dispose?.()
+
+      const reopened = await openDocument(env)
+      const restored = await loadFrame(reopened.view.el, { before: withFonts })
+      await waitFor(() => restored.fonts.size)
+      click(byTestId('view-tool-epubSettings'))
+      const previous = choices().find((choice) => choice.getAttribute('aria-checked') === 'true')
+      expect(previous?.getAttribute('aria-label')).toBe('바탕')
+      click(choices()[0]!)
+      expect(restored.fonts.size).toBe(0)
+      expect(store.settings?.epubFontFamily).toBeUndefined()
+      expect(fetchFont).toHaveBeenCalledTimes(1)
+      reopened.doc.dispose?.()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('ignores pending display faces after reset or a chapter change', async () => {
+    const pending: (() => void)[] = []
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(6) }))
+    vi.stubGlobal(
+      'FontFace',
+      class SlowFontFace {
+        constructor(readonly family: string) {}
+        load(): Promise<this> {
+          return new Promise((resolve) => pending.push(() => resolve(this)))
+        }
+      },
+    )
+    const releaseFaces = () => act(async () => pending.splice(0).forEach((release) => release()))
+    const env = makeEnv(await buildBook(), newStore())
+    try {
+      const { view, doc } = await openDocument(env)
+      const chapter = await loadFrame(view.el, { before: withFonts })
+      click(byTestId('view-tool-epubSettings'))
+      const choices = () => Array.from(byTestId('epub-display-font')!.querySelectorAll('button'))
+      const choose = (family: string) =>
+        click(choices().find((choice) => choice.getAttribute('aria-label') === family)!)
+      choose('맑은 고딕')
+      await waitFor(() => pending.length === 1)
+      choose('나눔고딕')
+      await waitFor(() => pending.length === 2)
+      click(choices()[0]!)
+      await releaseFaces()
+      expect(chapter.fonts.size).toBe(0)
+
+      choose('맑은 고딕')
+      await waitFor(() => pending.length === 1)
+      click(document.querySelector('[data-testid="epub-settings-sheet"] .mobile-icon-btn'))
+      const previous = frameEl(view.el)
+      tap(chapter, 380)
+      tap(chapter, 380)
+      tap(chapter, 380)
+      await releaseFaces()
+      expect(chapter.fonts.size).toBe(0)
+
+      const next = await loadFrame(view.el, { previous, before: withFonts })
+      await waitFor(() => pending.length === 1)
+      await releaseFaces()
+      expect(next.fonts.size).toBe(1)
+      expect(chapterName(view.el)).toBe('Chapter Three')
+      doc.dispose?.()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('snaps stored settings and applies a background at once', async () => {
     const store = newStore()
     store.settings = {
@@ -1000,6 +1111,7 @@ describe('reading a book', () => {
     expect(frameEl(view.el)?.getAttribute('data-fixed')).toBe('true')
     click(byTestId('view-tool-epubSettings'))
     expect(byTestId('epub-fixed-note')?.textContent).toBe(en('readersEpubFixedLayoutNote'))
+    expect(byTestId('epub-display-font')).toBeNull()
     expect((byTestId('epub-font-larger') as HTMLButtonElement).disabled).toBe(true)
     expect((byTestId('epub-font-smaller') as HTMLButtonElement).disabled).toBe(true)
     const disabled = (group: string) =>

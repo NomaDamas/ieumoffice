@@ -21,13 +21,16 @@ import {
 } from '@genoffice/mobile-bridge/transport'
 import { wrapSkillWithViewEditGate } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { DocumentProfile, Place } from '@genoffice/doc-rules'
+import { documentFontChoices, fontChoiceStrings } from '../assets/fonts/fontChoices'
 import { DocCheckSheet } from '../components/DocCheckSheet'
 import { HwpPageThumbSheet, type HwpPagePreviewData } from '../components/HwpPageThumbSheet'
 import { HomePageGridIcon } from '../components/icons/home'
 import { MemoSheet } from '../components/MemoSheet'
 import { IconFlowView, IconPageView, IconTable } from '../components/MobileIcons'
 import { PageNumberSheet } from '../components/PageNumberSheet'
+import { Sheet } from '../components/Sheet'
 import { Button, Icon, iconPx, PageIndicator } from '../ds'
+import { FontChoices } from '../ds/FontChoices'
 import { translateMobile } from '../i18n'
 import { translateHwpTable } from '../i18n/hwpTable'
 import type { MobileStringKey } from '../i18n/strings'
@@ -40,7 +43,7 @@ import {
   type EditorQuickActionItem,
 } from '../shell/EditorShell'
 import type { EditorDocument, EditorHost, EditorKind, EditorWorkspaceProps } from './editorKind'
-import type { FlowFormatAction, FlowMemo } from './flowEditing'
+import type { FlowFormatAction, FlowMemo, HwpFontSelection } from './flowEditing'
 import { createFlowSyncedPort } from './flowSyncedPort'
 import { HwpCellSplitSheet } from './HwpCellSplitSheet'
 import { HwpFlowView, type HwpFlowViewHandle } from './HwpFlowView'
@@ -998,7 +1001,8 @@ function startHwpDocument(
     } = useSyncExternalStore(kept.subscribe, kept.get)
     const canEditActive = canEdit && !flowAiBusy
     // under the settings: as under the flow view, no keyboard and no selection handles
-    const studioHidden = useEditorCovered() || hwpLayout === 'flow'
+    const covered = useEditorCovered()
+    const studioHidden = covered || hwpLayout === 'flow'
     const tNow = useCallback(
       (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),
       [lang],
@@ -1089,6 +1093,80 @@ function startHwpDocument(
     const [cellSplitOpen, setCellSplitOpen] = useState(false)
     /** The shell's format sheet ([Aa]); the block menu of the page view opens it too. */
     const [formatSheetOpen, setFormatSheetOpen] = useState(false)
+    const [fontSelection, setFontSelection] = useState<HwpFontSelection | null>(null)
+    const [fontPickerOpen, setFontPickerOpen] = useState(false)
+    const choosingFont = useRef(false)
+    const fontLabels = fontChoiceStrings(lang)
+    const selectedFont = fontSelection?.families.length === 1 ? fontSelection.families[0] : null
+    const fontStatus =
+      selectedFont ??
+      ((fontSelection?.families.length ?? 0) > 1 ? fontLabels.mixed : fontLabels.defaultFont)
+
+    useEffect(() => {
+      if (mode === 'edit' && canEditActive && !lost && !covered) return
+      setFontPickerOpen(false)
+      setFontSelection(null)
+    }, [canEditActive, covered, lost, mode])
+
+    useEffect(() => {
+      if (!formatSheetOpen || mode !== 'edit' || !canEditActive || lost || covered) return
+      setFontSelection(null)
+      if (hwpLayout === 'flow') {
+        setFontSelection(flowRef.current?.fontSelection?.() ?? null)
+        return
+      }
+      const studio = hwpEditorRef.current
+      if (!studio) return
+      let cancelled = false
+      void studio
+        .callPlugin('readMobileSelectionFonts')
+        .then((answer) => {
+          const target = answer as {
+            revision: number
+            selected: string
+            families: readonly string[]
+          } | null
+          if (cancelled || !target || !Array.isArray(target.families)) return
+          setFontSelection({
+            families: target.families,
+            async apply(family) {
+              if (hwpEditorRef.current !== studio || hwpLayoutRef.current !== 'page') return false
+              const result = (await studio.callPlugin(
+                'setMobileSelectionFont',
+                target,
+                family,
+              )) as {
+                ok?: boolean
+              } | null
+              if (result?.ok) handleHwpDirty()
+              return result?.ok === true
+            },
+          })
+        })
+        .catch(() => {})
+      return () => {
+        cancelled = true
+      }
+    }, [canEditActive, covered, formatSheetOpen, hwpLayout, lost, mode])
+
+    const openFontPicker = useCallback(() => {
+      setFormatSheetOpen(false)
+      setFontPickerOpen(true)
+    }, [])
+    const chooseFont = (family: string) => {
+      if (choosingFont.current) return
+      const now = nowRef.current
+      if (!fontSelection || disposed || kept.get().lost || now?.mode !== 'edit' || !now.canEdit)
+        return
+      choosingFont.current = true
+      void Promise.resolve()
+        .then(() => fontSelection.apply(family))
+        .catch(() => {})
+        .finally(() => {
+          choosingFont.current = false
+          setFontPickerOpen(false)
+        })
+    }
     const { isTablet: isWideTableDock } = useViewportLayout()
 
     const exitTableCellSelection = useCallback(() => {
@@ -1298,6 +1376,12 @@ function startHwpDocument(
       quickActions: EditorQuickActionItem[]
       formatGroups: EditorFormatGroup[]
     } => {
+      const fontAction: EditorQuickActionItem = {
+        id: 'hwpFont',
+        label: fontSelection ? `${fontLabels.font} · ${fontStatus}` : fontLabels.font,
+        disabled: !fontSelection,
+        onPress: openFontPicker,
+      }
       if (hwpLayout === 'flow') {
         // editing in the flow view: character and paragraph formats; tables and pictures need the page view
         const flow = (
@@ -1331,6 +1415,7 @@ function startHwpDocument(
               id: 'text',
               title: tNow('fmtGroupText'),
               items: [
+                fontAction,
                 flow('bold', 'bold'),
                 flow('italic', 'italic'),
                 flow('underline', 'underline'),
@@ -1416,6 +1501,7 @@ function startHwpDocument(
             id: 'text',
             title: tNow('fmtGroupText'),
             items: [
+              fontAction,
               hwp('bold', 'bold'),
               hwp('italic', 'italic'),
               hwp('underline', 'underline'),
@@ -1455,9 +1541,13 @@ function startHwpDocument(
       }
     }, [
       canEditActive,
+      fontLabels.font,
+      fontSelection,
+      fontStatus,
       hwpLayout,
       lang,
       mode,
+      openFontPicker,
       openMemos,
       openPageNumbers,
       tNow,
@@ -1699,7 +1789,7 @@ function startHwpDocument(
                   onOpenTableSheet={() => setTableSheetOpen(true)}
                   onOpenCellSplit={() => setCellSplitOpen(true)}
                   onExitCellSelect={exitTableCellSelection}
-                  formatSheetOpen={formatSheetOpen}
+                  formatSheetOpen={formatSheetOpen || fontPickerOpen}
                   onOpenFormatSheet={() => setFormatSheetOpen(true)}
                 />
               </div>
@@ -1729,6 +1819,25 @@ function startHwpDocument(
             />
           )}
         </EditorShell>
+        <Sheet
+          open={
+            fontPickerOpen && fontSelection !== null && mode === 'edit' && canEditActive && !covered
+          }
+          title={fontLabels.font}
+          closeLabel={tNow('cancel')}
+          onClose={() => setFontPickerOpen(false)}
+          testId="hwp-font-sheet"
+          modal={false}
+        >
+          <div className="mobile-format-panel" onPointerDown={(event) => event.preventDefault()}>
+            <FontChoices
+              label={fontLabels.font}
+              options={documentFontChoices(selectedFont, fontSelection?.families)}
+              value={selectedFont}
+              onChange={chooseFont}
+            />
+          </div>
+        </Sheet>
         <MemoSheet
           open={memoOpen && hwpLayout === 'flow'}
           onClose={() => setMemoOpen(false)}

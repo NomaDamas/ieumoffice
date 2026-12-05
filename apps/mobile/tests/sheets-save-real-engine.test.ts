@@ -212,6 +212,36 @@ describe.skipIf(!available)('the phone save path on the real engine', () => {
     await callSheetsEngine(client, 'close', { sessionId: second.file.sessionId })
   })
 
+  it('writes the selected public font name as a style-only edit in XLSX', async () => {
+    originals.set('doc-1', new Uint8Array(await buildEditFixture()))
+    const sessions = new MobileWorkbookSessions()
+    const file = await openMobileWorkbook(client, sessions, {
+      session: document('xlsx'),
+      locale: 'en',
+    })
+    const request = valueEdit(file.sessionId, file.sheets[0]!.id, 0, 0, 'not written')
+    const result = await saveMobileWorkbook(
+      { client, sessions, locale: 'en' },
+      {
+        ...request,
+        edits: request.edits.map((edit) => ({
+          ...edit,
+          writeValue: false,
+          style: { fontFamily: '나눔고딕' },
+        })),
+      },
+    )
+    try {
+      const saved = await JSZip.loadAsync(originals.get('doc-1')!)
+      expect(await saved.file('xl/styles.xml')!.async('text')).toContain('val="나눔고딕"')
+      const sheet = await saved.file('xl/worksheets/sheet1.xml')!.async('text')
+      expect(sheet).toMatch(/<c\b[^>]*\br="A1"[^>]*\bs="[1-9]\d*"/)
+      expect(sheet).not.toContain('not written')
+    } finally {
+      await callSheetsEngine(client, 'close', { sessionId: result.file.sessionId })
+    }
+  })
+
   it('an unchanged save gives the original back byte for byte', async () => {
     const original = new Uint8Array(await buildEditFixture())
     originals.set('doc-1', original)

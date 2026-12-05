@@ -3,6 +3,7 @@ import '../../../assets/fonts/fonts.css'
 import JSZip from 'jszip'
 import { Editor } from '@tiptap/core'
 import { undoDepth, redoDepth } from '@tiptap/pm/history'
+import type { Mark } from '@tiptap/pm/model'
 import { isInTable } from '@tiptap/pm/tables'
 import { createI18n, htmlLang } from '@genoffice/i18n'
 import {
@@ -85,7 +86,44 @@ function textColor(editor: Editor): string | null {
   return mixed ? null : (common ?? null)
 }
 
-function selectionState(editor: Editor, parsed: DocxParsed): DocxSelectionState {
+function selectedFontFamily(
+  editor: Editor,
+): Pick<DocxSelectionState, 'fontFamily' | 'fontFamilyState'> {
+  const { doc, selection, storedMarks } = editor.state
+  let current: string | null | undefined
+  let mixed = false
+  const add = (marks: readonly Mark[]) => {
+    const attrs = marks.find((mark) => mark.type.name === 'docTextStyle')?.attrs
+    const latin = typeof attrs?.fontAscii === 'string' ? attrs.fontAscii : null
+    const eastAsia = attrs?.eaSlotEmpty ? null : (attrs?.eastAsiaFont ?? attrs?.font)
+    const eastAsianName = typeof eastAsia === 'string' ? eastAsia : null
+    const family = eastAsianName || latin
+    if (latin && eastAsianName && latin !== eastAsianName) mixed = true
+    if (current === undefined) current = family
+    else if (current !== family) mixed = true
+  }
+
+  if (selection.empty && selection.$from.parent.isTextblock) {
+    add(storedMarks ?? selection.$from.marks())
+  } else {
+    for (const { $from, $to } of selection.ranges) {
+      doc.nodesBetween($from.pos, $to.pos, (node) => {
+        if (mixed) return false
+        if (node.isText) add(node.marks)
+      })
+    }
+  }
+
+  if (mixed) return { fontFamily: null, fontFamilyState: 'mixed' }
+  if (current === undefined) return { fontFamily: null, fontFamilyState: 'unavailable' }
+  return { fontFamily: current, fontFamilyState: current ? 'specified' : 'inherited' }
+}
+
+function selectionState(
+  editor: Editor,
+  parsed: DocxParsed,
+  selectionRevision: number,
+): DocxSelectionState {
   const attrs = activeParaAttrs(editor)
   const align = attrs.align
   const heading = editor.isActive('docHeading') ? editor.getAttributes('docHeading').level : null
@@ -109,6 +147,8 @@ function selectionState(editor: Editor, parsed: DocxParsed): DocxSelectionState 
         : null,
     heading: typeof heading === 'number' ? heading : null,
     fontSizePt: size,
+    ...selectedFontFamily(editor),
+    selectionRevision,
     color: textColor(editor),
     inTable: isInTable(editor.state),
     canUndo: editor.isEditable && undoDepth(editor.state) > 0,
@@ -300,8 +340,10 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
   const changeListeners = new Set<() => void>()
   let saved = editor.state.doc
   let observed = saved
+  let observedSelection = editor.state.selection
+  let selectionRevision = 0
   let submitted: typeof saved | null = null
-  let state = selectionState(editor, parsed)
+  let state = selectionState(editor, parsed, selectionRevision)
   let notifiedState = state
   let editedAt = new Date().toISOString()
   let composing = false
@@ -336,7 +378,7 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
       for (const listener of changeListeners) listener()
     }
     if (!editor.isDestroyed && selectionListeners.size) {
-      const next = selectionState(editor, parsed)
+      const next = selectionState(editor, parsed, selectionRevision)
       state = next
       if (
         (Object.keys(next) as (keyof DocxSelectionState)[]).some(
@@ -356,7 +398,11 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
     if (!frame && !imeActive() && !editor.isDestroyed) frame = win.requestAnimationFrame(publish)
   }
   const changed = () => {
-    const current = editor.state.doc
+    const { doc: current, selection } = editor.state
+    if (current !== observed || !observedSelection.eq(selection)) {
+      selectionRevision++
+      observedSelection = selection
+    }
     if (current !== observed) {
       observed = current
       editedAt = new Date().toISOString()
@@ -413,7 +459,8 @@ export const mountDocxEditor: MountDocxEditor = async (options) => {
       () => new Error(t('docxEditorImageInvalid')),
     ),
     getSelectionState() {
-      if (!editor.isDestroyed && !imeActive()) state = selectionState(editor, parsed)
+      if (!editor.isDestroyed && !imeActive())
+        state = selectionState(editor, parsed, selectionRevision)
       return state
     },
     onSelectionChange(listener) {

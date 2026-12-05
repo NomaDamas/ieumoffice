@@ -14,7 +14,7 @@ import type { MobileGrid } from '../src/renderer/editors/sheets/grid/mobileGrid'
 import type { OpenedSheetsWorkbook } from '../src/renderer/editors/sheets/session'
 import type { SheetsGridAccess } from '../src/renderer/editors/sheets/workspace/slots'
 import { useToolbarWorkspaceItems } from '../src/renderer/editors/sheets/toolbar/workspaceSlot'
-import { boot, seed, settle } from './helpers/sheetsToolbarBoot'
+import { boot, saveRequest, seed, settle } from './helpers/sheetsToolbarBoot'
 
 const mounts: Array<{ div: HTMLElement; root: Root }> = []
 
@@ -342,6 +342,60 @@ describe('the sheets edit toolbar on screen', () => {
     await settle()
     expect(cellSize()).toBe(before)
     phone.uninstall()
+  }, 180_000)
+
+  it('keeps existing font names and saves the bundled font name on every selected cell', async () => {
+    const phone = boot()
+    seed(phone.sheet)
+    const currentFont = 'Document Font'
+    phone.sheet.getRange('B1').setFontFamily(currentFont)
+    phone.workbook.setActiveRange(phone.sheet.getRange('B1:B2'))
+    const el = render({
+      host: fakeHost(),
+      grid: gridOf(phone),
+      mode: 'edit',
+      aiEnabled: false,
+      onGridPress() {},
+    })
+    const clickTestId = (id: string) =>
+      act(() => el.querySelector<HTMLButtonElement>('[data-testid="' + id + '"]')!.click())
+
+    try {
+      clickTestId('sheets-toolbar-format')
+      const picker = await waitFor(() =>
+        el.querySelector<HTMLButtonElement>('[data-testid="sheets-tb-picker-fontFamily"]'),
+      )
+      expect(picker.textContent).toContain(currentFont)
+      act(() => picker.click())
+      const list = await waitFor(() =>
+        el.querySelector('[data-testid="sheets-tb-list-fontFamily"]'),
+      )
+      const option = (label: string) =>
+        [...list.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+          (button) => button.getAttribute('aria-label') === label,
+        )
+      expect(option(currentFont)?.getAttribute('aria-checked')).toBe('true')
+      expect(option('Arial')).toBeDefined()
+      const font = option('나눔고딕')!
+      expect(font.querySelector('[aria-hidden="true"]')?.textContent).toContain('가나다 Aa')
+      act(() => font.click())
+      await settle()
+
+      const request = await saveRequest(phone.runtime, phone.lazyWorkbookRef)
+      for (const row of [0, 1]) {
+        expect(request.edits).toContainEqual(
+          expect.objectContaining({
+            row,
+            column: 1,
+            style: expect.objectContaining({ fontFamily: '나눔고딕' }),
+          }),
+        )
+      }
+      expect(phone.sheet.getRange('B1').getFontFamily()).toBe('나눔고딕')
+      expect(phone.sheet.getRange('B2').getFontFamily()).toBe('나눔고딕')
+    } finally {
+      phone.uninstall()
+    }
   }, 180_000)
 
   it('offers no edit command for charts, pivots or conditional formatting in any sheet', async () => {

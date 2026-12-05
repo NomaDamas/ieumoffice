@@ -8,6 +8,7 @@ import {
   SUMMARY_SHAPES,
   themeLook,
 } from '@genoffice/xmind-engine'
+import type { MapNode } from '../../../../../mindmap/src/renderer/document/convert'
 import type { MapController } from '../../../../../mindmap/src/renderer/map/controller'
 import { FONT_SIZE_POINTS } from '../../../../../mindmap/src/renderer/map/text-format'
 import type {
@@ -20,7 +21,9 @@ import type {
   TextAlign,
   TextTransform,
 } from '../../../../../mindmap/src/renderer/map/style-values'
+import { safeFontFamily } from '../../../../../mindmap/src/renderer/map/style-values'
 import { formatModel } from '../../../../../mindmap/src/renderer/components/format-model'
+import { documentFontChoices, fontChoiceStrings } from '../../assets/fonts/fontChoices'
 import { IconBold, IconClose, IconItalic, IconUnderline } from '../../components/MobileIcons'
 import {
   IconMindmapAlignCenter,
@@ -31,6 +34,7 @@ import {
 } from '../../components/icons/mindmap'
 import { Sheet } from '../../components/Sheet'
 import { Button, ChoiceGroup, IconButton, Stepper, Swatch, iconPx } from '../../ds'
+import { FontChoices } from '../../ds/FontChoices'
 import { useMobileLocale } from '../../i18n'
 import type { MobileStringKey } from '../../i18n/strings'
 
@@ -150,6 +154,69 @@ function currentTopicFill(controller: MapController): string | null {
   return typeof fill === 'string' ? fill.toLowerCase() : null
 }
 
+function MindmapFontField({
+  controller,
+  topicIds,
+  onChanged,
+}: {
+  readonly controller: MapController
+  readonly topicIds: readonly string[]
+  readonly onChanged: () => void
+}) {
+  const { lang } = useMobileLocale()
+  const labels = fontChoiceStrings(lang)
+  const [open, setOpen] = useState(false)
+  const families = topicIds.map((id) => {
+    const topic = controller.mind.getObjById(id, controller.mind.nodeData) as MapNode | null
+    return safeFontFamily(topic?.metadata?.style?.fontFamily)
+  })
+  const family = families[0] ?? null
+  const mixed = families.some((name) => name !== family)
+  const currentLabel = mixed ? labels.mixed : (family ?? labels.defaultFont)
+
+  return (
+    <div className="mindmap-section">
+      <h3 className="mindmap-section-label">{labels.font}</h3>
+      <Button
+        aria-label={`${labels.font}: ${currentLabel}`}
+        aria-expanded={open}
+        disabled={topicIds.length === 0}
+        onClick={() => setOpen((previous) => !previous)}
+        data-testid="mindmap-font-current"
+      >
+        {currentLabel}
+      </Button>
+      {open && (
+        <FontChoices
+          label={labels.font}
+          options={[
+            { value: '', label: labels.defaultFont },
+            ...documentFontChoices(
+              mixed ? null : family,
+              families.filter((name): name is string => name !== null),
+            ),
+          ]}
+          value={mixed ? null : (family ?? '')}
+          testId="mindmap-font-choices"
+          onChange={(next) => {
+            setOpen(false)
+            if (controller.composing) return
+            const selected = controller.selectedTopicIds()
+            if (
+              selected.length !== topicIds.length ||
+              selected.some((id) => !topicIds.includes(id))
+            ) {
+              return
+            }
+            if (!mixed && next === (family ?? '')) return
+            if (controller.formatText({ fontFamily: next || null })) onChanged()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
 /**
  * Non-modal mind map format panel: adapts to topics (`text | line`), summary bracket, boundary,
  * or existing relationship selection. Renders as a bottom Sheet on <840px and a 360px side panel
@@ -170,6 +237,7 @@ export function FormatSheet({
 
   const model = formatModel(controller)
   const textFmt = model.kind === 'topics' ? controller.textFormat() : null
+  const topicIds = textFmt ? controller.selectedTopicIds() : []
   const painter = controller.formatPainter
   const nothing = model.kind === 'none'
   const showLineTab = model.kind === 'topics' && model.line !== null
@@ -249,6 +317,13 @@ export function FormatSheet({
           {controller.editingText && (
             <p className="mindmap-field-hint">{t('mindmapFormatEditingNote')}</p>
           )}
+
+          <MindmapFontField
+            key={JSON.stringify(topicIds)}
+            controller={controller}
+            topicIds={topicIds}
+            onChanged={onChanged}
+          />
 
           <div className="mindmap-section">
             <h3 className="mindmap-section-label">{t('mindmapFormatSize')}</h3>

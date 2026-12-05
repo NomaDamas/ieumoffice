@@ -971,6 +971,7 @@ export function startHtmlDocument(
               isTablet
               tag={activeTag}
               tagLabel={activeTagLabel}
+              selectionId={selectedSid}
               snapshot={snapshot ?? EMPTY_SNAPSHOT}
               inlineStyle={activeInlineStyle}
               onStyle={applyStyleEdit}
@@ -985,6 +986,7 @@ export function startHtmlDocument(
             isTablet={false}
             tag={activeTag}
             tagLabel={activeTagLabel}
+            selectionId={selectedSid}
             snapshot={snapshot ?? EMPTY_SNAPSHOT}
             inlineStyle={activeInlineStyle}
             onStyle={applyStyleEdit}

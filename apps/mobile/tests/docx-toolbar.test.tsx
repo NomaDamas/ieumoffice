@@ -218,6 +218,32 @@ describe('DOCX toolbar', () => {
     expect(sheet()).toBeNull()
   })
 
+  it('shows the selected font and refuses a stale font choice after composition', () => {
+    vi.useFakeTimers()
+    const fake = createDocxFakeHandle({
+      fontFamily: 'Fixture Serif',
+      fontFamilyState: 'specified',
+    })
+    const editor = render(fake)
+    click('Format')
+    click('Font: Fixture Serif')
+    expect(button('Font: Fixture Serif').getAttribute('aria-expanded')).toBe('true')
+
+    composition(editor, 'compositionstart')
+    click('맑은 고딕')
+    expect(fake.commands.setFontFamily).not.toHaveBeenCalled()
+
+    act(() => fake.setSelection({ selectionRevision: 1 }))
+    composition(editor, 'compositionend', '한글')
+    act(() => vi.runAllTimers())
+    expect(fake.commands.setFontFamily).not.toHaveBeenCalled()
+    expect(button('Font: Fixture Serif').getAttribute('aria-expanded')).toBe('false')
+
+    click('Font: Fixture Serif')
+    click('맑은 고딕')
+    expect(fake.commands.setFontFamily).toHaveBeenCalledExactlyOnceWith('맑은 고딕')
+  })
+
   it('passes the chosen table dimensions and closes table tools when the caret leaves the table', () => {
     const fake = createDocxFakeHandle()
     render(fake)

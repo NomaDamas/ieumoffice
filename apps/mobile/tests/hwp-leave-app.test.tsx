@@ -57,6 +57,10 @@ let root: Root
 let div: HTMLElement
 const settle = () =>
   act(async () => {
+    if (vi.isFakeTimers()) {
+      await vi.advanceTimersByTimeAsync(25)
+      return
+    }
     for (let i = 0; i < 25; i++) await new Promise((r) => setTimeout(r, 0))
   })
 const byId = (id: string) => div.querySelector<HTMLElement>(`[data-testid="${id}"]`)
@@ -184,7 +188,11 @@ const holdAnswer = () => {
     await settle()
   }
 }
-const tooLate = () => act(() => new Promise((r) => setTimeout(r, 1100)))
+const tooLate = () =>
+  act(async () => {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(1100)
+    else await new Promise((r) => setTimeout(r, 1100))
+  })
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -200,12 +208,14 @@ afterEach(async () => {
   studio.dirty = false
   resetIncomingForTest()
   window.localStorage.clear()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
 describe('going back twice right after typing', () => {
   it.each(['system back', 'the button'])('asks before it leaves (%s)', async (how) => {
     await start()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     type('TYPED')
     const answer = holdAnswer()
     await systemBack()
@@ -221,6 +231,7 @@ describe('going back twice right after typing', () => {
 
   it('asks also when the page editor does not tell', async () => {
     await start()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     type('TYPED')
     holdAnswer()
     await systemBack()

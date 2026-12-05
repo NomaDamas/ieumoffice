@@ -2138,6 +2138,11 @@ export interface AgentPluginSurface {
   watchMissingFonts(labels: AgentMissingFontLabels): { ok: boolean }
   reveal(place: AgentPlace): { ok: boolean }
   selection(): AgentSelectionResult
+  readMobileSelectionFonts(): { revision: number; selected: string; families: string[] } | null
+  setMobileSelectionFont(
+    shown: { revision: number; selected: string },
+    font: string,
+  ): AgentFormatSelectionResult
   replaceSelection(
     segments: AgentSegment[],
     texts: string[],
