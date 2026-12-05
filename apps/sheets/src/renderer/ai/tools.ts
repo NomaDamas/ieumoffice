@@ -22,6 +22,12 @@ import type {
 import { t } from '../i18n/locale'
 import { formatRangeAggregate, type RangeAggregate } from './aggregate'
 import { guideCatalogSummary, loadGuides } from './guides'
+import {
+  confirmNonEmptySheetDeletes,
+  findNonEmptyDeleteTargets,
+  type NonEmptySheetDeleteTarget,
+  type SheetDeleteInspection,
+} from './sheet-delete-guard'
 
 /**
  * The workbook DSL as an AgentSkill tool set: read-only context/reader tools
@@ -253,6 +259,13 @@ export interface SheetsSkillDeps {
    * worksheet; docx/pdf/md from content) into the default save folder and
    * open it in a new tab (ai/create-document.ts). */
   createDocument?(request: CreateDocumentToolRequest): Promise<CreateDocumentToolOutcome>
+  /** Inspect a sheet's content counts before confirming a `delete_sheet` operation. */
+  inspectSheetForDelete?(sheetId: string): SheetDeleteInspection | null
+  /** Ask the user to confirm deleting non-empty sheet(s) before applying a batch. */
+  confirmSheetDelete?(
+    targets: readonly NonEmptySheetDeleteTarget[],
+    signal?: AbortSignal,
+  ): Promise<boolean>
 }
 
 const MAX_READ_ADDRESSES = 100
@@ -570,7 +583,24 @@ export interface ToolExecution {
   isError?: boolean
   /** true when propose_operations auto-applied a batch of changes */
   mutated: boolean
+  /** false for formatting-only mutations so repeated styling does not reset stall detection */
+  substantive?: boolean
+  /** true when the UI should hide this tool call from its normal step timeline */
+  hiddenFromSteps?: boolean
   summary: string
+}
+
+const FORMATTING_ONLY_OPS: ReadonlySet<WorkbookOperation['op']> = new Set([
+  'format_range',
+  'set_col_width',
+  'set_row_height',
+  'set_freeze',
+  'set_page_setup',
+])
+
+/** True when a batch only polishes appearance/layout without changing data, formulas, structure, or charts. */
+export function isFormattingOnlyBatch(operations: readonly WorkbookOperation[]): boolean {
+  return operations.length > 0 && operations.every((op) => FORMATTING_ONLY_OPS.has(op.op))
 }
 
 const fail = (summary: string, output: string): ToolExecution => ({
@@ -849,6 +879,7 @@ export function resolveAttachmentImageOps(
 export function executeWorkbookTool(
   call: AgentToolCall,
   deps: SheetsSkillDeps,
+  signal?: AbortSignal,
 ): ToolExecution | Promise<ToolExecution> {
   switch (call.name) {
     case 'get_workbook_context':
@@ -1176,8 +1207,8 @@ export function executeWorkbookTool(
         const header =
           result.matches.length === 0
             ? result.truncated
-              ? 'No matching cells found in the scanned region, but the search stopped at the scan budget before covering the whole workbook — do NOT conclude there are no matches; narrow the query or scope with sheetId and retry.'
-              : 'No matching cells found.'
+              ? 'No matching cells found in the scanned region, but the search stopped at the scan budget before covering the whole workbook — do NOT conclude there are no matches; narrow the query or scope with sheetId and retry. Do NOT fabricate placeholder or assumed data — check other sheets with get_workbook_context or ask the user via ask_questions.'
+              : 'No matching cells found. Do NOT fabricate placeholder or assumed data — check other sheets with get_workbook_context or ask the user via ask_questions.'
             : `${result.matches.length} matching cell(s)` +
               (result.truncated
                 ? ' (search stopped at the cap — more may exist; narrow the query or scope with sheetId):'
@@ -1329,102 +1360,130 @@ export function executeWorkbookTool(
         )
       }
       const operations: WorkbookOperation[] = parsedOps.data
-      const outcome = deps.proposeOperations(operations, summaryInput.trim())
-      if (!outcome.ok) {
-        return fail(
-          t('aiToolPropose'),
-          `Rejected — none of the ${operations.length} operation(s) were applied (a batch is all-or-nothing): ${outcome.error}`,
-        )
-      }
       const summary = summaryInput.trim()
-      const finish = (
-        appliedNotices: readonly string[] = [],
-      ): ToolExecution | Promise<ToolExecution> => {
-        const notes = [...outcome.plan.warnings, ...appliedNotices]
-        const warnings = notes.length > 0 ? `\nNote: ${notes.join('; ')}` : ''
-        const opCount =
-          outcome.plan.cellChanges.length +
-          outcome.plan.formatChanges.length +
-          outcome.plan.sheetRenames.length +
-          outcome.plan.structuralChanges.length
-        const base = `Auto-applied ${opCount} change(s) (undo via the side panel [Undo] button or ⌘Z): ${formatPlanSummary(outcome.plan)}${warnings}`
-        // Read-back after write (write → verify): formula cells fetch their
-        // computed values after the async recalc, so the AI sees real results and
-        // errors like #REF!/#DIV/0! instead of just what it wrote.
-        const formulaCells: { sheetId: string; address: string }[] = outcome.plan.cellChanges
-          .filter((c) => c.after.formula)
-          .map((c) => ({ sheetId: c.sheetId, address: c.address }))
-        // fill_range / copy_range apply as range-level bulk writes (no
-        // per-cell plan entries), so read back each target's corners to
-        // confirm the write actually landed and its shifted formulas compute.
-        for (const op of operations) {
-          if (op.op !== 'fill_range' && op.op !== 'copy_range') continue
-          const bounds = op.op === 'fill_range' ? parseRange(op.target) : copyTargetBounds(op)
-          const first = formatAddress(bounds.startRow, bounds.startColumn)
-          formulaCells.push({ sheetId: op.sheetId, address: first })
-          // A filtered copy's real extent is smaller than the worst-case
-          // bounds (and it writes no formulas) — read back only the anchor.
-          if (op.op === 'copy_range' && op.filterColumn !== undefined) continue
-          const last = formatAddress(bounds.endRow, bounds.endColumn)
-          if (last !== first) formulaCells.push({ sheetId: op.sheetId, address: last })
-        }
-        if (formulaCells.length === 0) {
-          return { output: base, mutated: true, summary }
-        }
-        return (async (): Promise<ToolExecution> => {
-          await new Promise((resolve) => setTimeout(resolve, FORMULA_RECALC_DELAY_MS))
-          const shown = formulaCells.slice(0, MAX_READBACK_FORMULAS)
-          // Cells are read per target sheet (operations may span sheets);
-          // addresses are prefixed with the sheet name only when they do.
-          const bySheet = new Map<string, string[]>()
-          for (const cell of shown) {
-            bySheet.set(cell.sheetId, [...(bySheet.get(cell.sheetId) ?? []), cell.address])
-          }
-          const sheetNames = new Map(
-            deps.getActiveSheetInfo().sheets.map((sheet) => [sheet.id, sheet.name]),
+      const substantive = !isFormattingOnlyBatch(operations)
+      const applyBatch = (): ToolExecution | Promise<ToolExecution> => {
+        const outcome = deps.proposeOperations(operations, summary)
+        if (!outcome.ok) {
+          return fail(
+            t('aiToolPropose'),
+            `Rejected — none of the ${operations.length} operation(s) were applied (a batch is all-or-nothing): ${outcome.error}`,
           )
-          const lines: string[] = []
-          for (const [cellSheetId, addresses] of bySheet) {
-            const cells = deps.readCells(addresses, cellSheetId)
-            const prefix = bySheet.size > 1 ? `${sheetNames.get(cellSheetId) ?? cellSheetId}!` : ''
-            for (const addr of addresses) {
-              const v = cells[addr]?.value
-              lines.push(
-                `${prefix}${addr} = ${v === null || v === undefined ? '(still computing; verify with read_cells)' : String(v)}`,
-              )
+        }
+        const finish = (
+          appliedNotices: readonly string[] = [],
+        ): ToolExecution | Promise<ToolExecution> => {
+          const notes = [...outcome.plan.warnings, ...appliedNotices]
+          const warnings = notes.length > 0 ? `\nNote: ${notes.join('; ')}` : ''
+          const opCount =
+            outcome.plan.cellChanges.length +
+            outcome.plan.formatChanges.length +
+            outcome.plan.sheetRenames.length +
+            outcome.plan.structuralChanges.length
+          const base = `Auto-applied ${opCount} change(s) (undo via the side panel [Undo] button or ⌘Z): ${formatPlanSummary(outcome.plan)}${warnings}`
+          // Read-back after write (write → verify): formula cells fetch their
+          // computed values after the async recalc, so the AI sees real results and
+          // errors like #REF!/#DIV/0! instead of just what it wrote.
+          const formulaCells: { sheetId: string; address: string }[] = outcome.plan.cellChanges
+            .filter((c) => c.after.formula)
+            .map((c) => ({ sheetId: c.sheetId, address: c.address }))
+          // fill_range / copy_range apply as range-level bulk writes (no
+          // per-cell plan entries), so read back each target's corners to
+          // confirm the write actually landed and its shifted formulas compute.
+          for (const op of operations) {
+            if (op.op !== 'fill_range' && op.op !== 'copy_range') continue
+            const bounds = op.op === 'fill_range' ? parseRange(op.target) : copyTargetBounds(op)
+            const first = formatAddress(bounds.startRow, bounds.startColumn)
+            formulaCells.push({ sheetId: op.sheetId, address: first })
+            // A filtered copy's real extent is smaller than the worst-case
+            // bounds (and it writes no formulas) — read back only the anchor.
+            if (op.op === 'copy_range' && op.filterColumn !== undefined) continue
+            const last = formatAddress(bounds.endRow, bounds.endColumn)
+            if (last !== first) formulaCells.push({ sheetId: op.sheetId, address: last })
+          }
+          if (formulaCells.length === 0) {
+            return { output: base, mutated: true, substantive, summary }
+          }
+          return (async (): Promise<ToolExecution> => {
+            await new Promise((resolve) => setTimeout(resolve, FORMULA_RECALC_DELAY_MS))
+            const shown = formulaCells.slice(0, MAX_READBACK_FORMULAS)
+            // Cells are read per target sheet (operations may span sheets);
+            // addresses are prefixed with the sheet name only when they do.
+            const bySheet = new Map<string, string[]>()
+            for (const cell of shown) {
+              bySheet.set(cell.sheetId, [...(bySheet.get(cell.sheetId) ?? []), cell.address])
             }
-          }
-          const rest = formulaCells.length - shown.length
-          const hasError = lines.some((l) =>
-            /#(REF!|DIV\/0!|VALUE!|NAME\?|N\/A|NUM!|NULL!)/.test(l),
+            const sheetNames = new Map(
+              deps.getActiveSheetInfo().sheets.map((sheet) => [sheet.id, sheet.name]),
+            )
+            const lines: string[] = []
+            for (const [cellSheetId, addresses] of bySheet) {
+              const cells = deps.readCells(addresses, cellSheetId)
+              const prefix =
+                bySheet.size > 1 ? `${sheetNames.get(cellSheetId) ?? cellSheetId}!` : ''
+              for (const addr of addresses) {
+                const v = cells[addr]?.value
+                lines.push(
+                  `${prefix}${addr} = ${v === null || v === undefined ? '(still computing; verify with read_cells)' : String(v)}`,
+                )
+              }
+            }
+            const rest = formulaCells.length - shown.length
+            const hasError = lines.some((l) =>
+              /#(REF!|DIV\/0!|VALUE!|NAME\?|N\/A|NUM!|NULL!)/.test(l),
+            )
+            return {
+              output:
+                `${base}\nFormula results: ${lines.join('; ')}${rest > 0 ? `; …${rest} more formula cells` : ''}` +
+                (hasError
+                  ? '\n⚠️ Formula error values present — check references/divisors and fix them.'
+                  : ''),
+              mutated: true,
+              substantive,
+              summary,
+            }
+          })()
+        }
+        if (!outcome.applied) return finish()
+        return outcome.applied.then((applied) => {
+          if (applied.ok) return finish(applied.notices)
+          const reason = applied.reason ?? 'unknown reason'
+          return fail(
+            t('aiToolPropose'),
+            applied.partiallyApplied
+              ? `Apply failed MID-BATCH — operations before the failing one were already committed: ${reason}. ` +
+                  'Read the affected ranges to see the current state before continuing; ' +
+                  (applied.undoDropped
+                    ? 'the committed part is too large for the undo history — ⌘Z will NOT revert it.'
+                    : 'the whole partial batch is one undo step (⌘Z / [Undo]).')
+              : `Apply failed — the workbook is UNCHANGED: ${reason}. ` +
+                  'Do not tell the user the changes were made; adjust the operations and retry, or explain the failure.',
           )
-          return {
-            output:
-              `${base}\nFormula results: ${lines.join('; ')}${rest > 0 ? `; …${rest} more formula cells` : ''}` +
-              (hasError
-                ? '\n⚠️ Formula error values present — check references/divisors and fix them.'
-                : ''),
-            mutated: true,
-            summary,
-          }
-        })()
+        })
       }
-      if (!outcome.applied) return finish()
-      return outcome.applied.then((applied) => {
-        if (applied.ok) return finish(applied.notices)
-        const reason = applied.reason ?? 'unknown reason'
-        return fail(
-          t('aiToolPropose'),
-          applied.partiallyApplied
-            ? `Apply failed MID-BATCH — operations before the failing one were already committed: ${reason}. ` +
-                'Read the affected ranges to see the current state before continuing; ' +
-                (applied.undoDropped
-                  ? 'the committed part is too large for the undo history — ⌘Z will NOT revert it.'
-                  : 'the whole partial batch is one undo step (⌘Z / [Undo]).')
-            : `Apply failed — the workbook is UNCHANGED: ${reason}. ` +
-                'Do not tell the user the changes were made; adjust the operations and retry, or explain the failure.',
-        )
-      })
+
+      const deleteTargets =
+        deps.inspectSheetForDelete && deps.confirmSheetDelete
+          ? findNonEmptyDeleteTargets(operations, deps.inspectSheetForDelete)
+          : []
+      if (deleteTargets.length > 0 && deps.confirmSheetDelete) {
+        const askConfirm = deps.confirmSheetDelete
+        return confirmNonEmptySheetDeletes(
+          deleteTargets,
+          (request, abortSignal) => askConfirm(request.targets, abortSignal),
+          signal,
+        ).then((approved) => {
+          if (!approved) {
+            const names = deleteTargets.map((target) => target.sheetName).join(', ')
+            return fail(
+              t('aiToolPropose'),
+              `User declined deleting non-empty sheet '${names}'. Batch rejected; keep the sheet and re-plan without deleting it.`,
+            )
+          }
+          return applyBatch()
+        })
+      }
+      return applyBatch()
     }
 
     case 'create_document': {
