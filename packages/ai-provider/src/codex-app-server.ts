@@ -286,10 +286,18 @@ export const CODEX_CONFIG_OVERRIDES: readonly string[] = [
  */
 const CODEX_IMAGE_TOOL_OFF = 'features.image_generation=false'
 
-export function codexAppServerLaunchArgs(): string[] {
+/**
+ * Windows' default (elevated) sandbox rejects a profile without `:root` read access, so the
+ * restricted profile never applied there; the MXC sandbox takes it (engineering notes).
+ */
+const CODEX_WINDOWS_SANDBOX = 'windows.sandbox="mxc"'
+
+export function codexAppServerLaunchArgs(platform: NodeJS.Platform = process.platform): string[] {
+  const overrides = [...CODEX_CONFIG_OVERRIDES, CODEX_IMAGE_TOOL_OFF]
+  if (platform === 'win32') overrides.push(CODEX_WINDOWS_SANDBOX)
   return [
     'app-server',
-    ...[...CODEX_CONFIG_OVERRIDES, CODEX_IMAGE_TOOL_OFF].flatMap((override) => ['-c', override]),
+    ...overrides.flatMap((override) => ['-c', override]),
     '--listen',
     'stdio://',
   ]
@@ -1036,10 +1044,8 @@ async function startThreadWithPermissions(
       return threadIdFrom(profileResult)
     }
   } catch (error) {
-    if (purpose === 'chat') {
-      if (error instanceof AiRunError) throw error
-      throw codexPermissionProfileRequired()
-    }
+    if (purpose === 'chat' && error instanceof AiRunError) throw error
+    if (refusesWithoutProfile(purpose)) throw codexPermissionProfileRequired()
     // Older Codex builds can reject the profile keys. Image threads keep their fallback.
   }
   // Discard a thread whose permissions could not be confirmed before it receives any input.
@@ -1047,13 +1053,22 @@ async function startThreadWithPermissions(
   if (abandoned) {
     await client.request('thread/delete', { threadId: abandoned }).catch(() => undefined)
   }
-  if (purpose === 'chat') throw codexPermissionProfileRequired()
+  if (refusesWithoutProfile(purpose)) throw codexPermissionProfileRequired()
   return threadIdFrom(
     await client.request(
       'thread/start',
       codexThreadStartParams(config, tempDir, 'read-only', mcpServers, purpose),
     ),
   )
+}
+
+/**
+ * A chat turn needs the confirmed profile (decision 0216). On Windows a PC without the MXC
+ * sandbox cannot confirm it whatever its Codex version, so a chat there still falls back
+ * to the read-only sandbox rather than leaving Codex unusable.
+ */
+function refusesWithoutProfile(purpose: CodexThreadPurpose): boolean {
+  return purpose === 'chat' && process.platform !== 'win32'
 }
 
 function codexPermissionProfileRequired(): AiRunError {

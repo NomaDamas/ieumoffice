@@ -199,4 +199,4 @@
 | [0211](0211-mobile-first-run-access-guide.md)                 | 모바일 첫 실행과 도움말에서 접근 범위를 안내하고 첫 실행에서 폴더를 연결할 수 있게 한다                           | 2026-12-04 |
 | [0212](0212-mobile-startup-splash.md)                         | 모바일 시작 화면을 띄우고 설정과 최근 문서를 읽은 뒤 첫 홈을 그린다                                               | 2026-12-04 |
 | [0213](0213-mobile-markdown-document-mode.md)                 | 모바일 마크다운 보기는 문서 모드를 켜서 인용·할 일·링크·취소선·가로줄을 그린다                                    | 2026-12-04 |
-| [0216](0216-codex-chat-requires-permission-profile.md)         | 기본 AI의 Codex는 읽기 범위를 제한하는 권한 프로필을 확인한 뒤에만 모델에 입력을 보낸다                             | 2026-12-05 |
+| [0216](0216-codex-chat-requires-permission-profile.md)        | 기본 AI의 Codex는 Windows에서 MXC로 띄워 권한 프로필을 확인한 뒤 입력을 보낸다(MXC 없는 Windows는 예전대로)       | 2026-12-05 |
