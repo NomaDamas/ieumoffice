@@ -43,6 +43,8 @@ import {
   AI_QUEUE_LABELS,
   AiSubscriptionUsageLine,
   AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   IconArrowUp,
   IconStop,
   AiEmptyHints,
@@ -327,6 +329,8 @@ interface ToolActivity {
   /** the call's input as JSON: kept for a question card call only, so a reopened chat can draw it */
   input?: string
   output?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** a question card call keeps its input and output up to the store's own cut (spec 5.1) */
@@ -352,6 +356,7 @@ function keptToolActivity(tool: {
   name: string
   summary: string
   isError?: boolean
+  hiddenFromSteps?: boolean
   input?: unknown
   output?: string
 }): ToolActivity {
@@ -362,6 +367,7 @@ function keptToolActivity(tool: {
     name: tool.name,
     summary: tool.summary,
     isError: tool.isError,
+    ...(tool.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
     ...(input !== undefined ? { input } : {}),
     output: tool.output ? tool.output.slice(0, max) : undefined,
   }
@@ -375,17 +381,21 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   lang: Lang
   tools: ToolActivity[]
   restored: boolean
+  isError?: boolean | undefined
 }): ReactNode {
-  if (!restored) return <AiWorkSteps lang={lang} steps={tools} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
   const parts: ReactNode[] = []
   let steps: ToolActivity[] = []
   const flush = () => {
     if (steps.length === 0) return
-    parts.push(<AiWorkSteps key={`s-${parts.length}`} lang={lang} steps={steps} />)
+    parts.push(
+      <AiWorkSteps key={`s-${parts.length}`} lang={lang} steps={steps} isError={isError} />,
+    )
     steps = []
   }
   for (const tool of tools) {
@@ -1106,6 +1116,7 @@ export function AiPanel({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            hiddenFromSteps: execution.hiddenFromSteps,
             input: call.input,
             output: execution.output,
           })
@@ -1126,10 +1137,12 @@ export function AiPanel({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           const final = truncated
             ? [base, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : base
@@ -1480,6 +1493,14 @@ export function AiPanel({
     if (loop?.busy) loop.cancel()
     else cancelPendingSend()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () =>
+      document.fullscreenElement !== null ||
+      document.querySelector('.mindmap-node-editor, .topic-editor') !== null,
+  })
 
   const retry = (): void => {
     send(runInstructionRef.current, [], lastSkillUseRef.current)
@@ -2091,7 +2112,12 @@ export function AiPanel({
               className={`ai-msg ai-msg-assistant${entry.isError ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
               {hasTools && (
-                <ReplyToolSteps lang={lang} tools={entry.tools!} restored={!!entry.restored} />
+                <ReplyToolSteps
+                  lang={lang}
+                  tools={entry.tools!}
+                  restored={!!entry.restored}
+                  isError={entry.isError}
+                />
               )}
               {entry.blocked ? (
                 <AiBlockedNotice

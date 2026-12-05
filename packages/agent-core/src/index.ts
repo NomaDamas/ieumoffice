@@ -34,6 +34,7 @@ export {
   emptyAnswerOf,
   fitAnswer,
   questionAnswerAction,
+  repairQuestionSurfaceInput,
   skipAction,
   submitAction,
   validateQuestionSurface,
@@ -182,7 +183,9 @@ export type {
 export {
   AgentLoop,
   COMPLETED_VIA_TOOLS_TEXT,
+  DEFAULT_MAX_STALL_TURNS,
   DEFAULT_MAX_TURNS,
+  DEFAULT_TOOL_TIMEOUTS_MS,
   MATERIAL_NOT_INSTRUCTIONS,
   TOOL_ABORTED_OUTPUT,
   TOOLS_UNAVAILABLE_NOTE,

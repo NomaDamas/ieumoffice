@@ -14,6 +14,8 @@ import {
   AiScrollToBottom,
   AiModelPicker,
   AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   IconArrowUp,
   IconSlash,
   IconStop,
@@ -195,6 +197,8 @@ interface ToolActivity {
    * Takes priority over name-based inference.
    */
   display?: ToolDisplay
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** Max stored chars of tool output (UI-side truncation, doesn't affect what the LLM receives) */
@@ -359,6 +363,7 @@ function HistoricToolSteps({
             steps={g.steps}
             hasDetail={hasDetail}
             renderDetail={renderDetail}
+            isError={false}
           />
         ),
       )}
@@ -941,7 +946,14 @@ export function AiPanel({
   const lastTurnToolsRef = useRef<ToolActivity[]>([])
   /** Tool activity of the whole run (with args/output, accumulated across turns) — for full transcript persistence */
   const runToolsRef = useRef<
-    Array<{ name: string; summary: string; isError?: boolean; input?: string; output?: string }>
+    Array<{
+      name: string
+      summary: string
+      isError?: boolean
+      input?: string
+      output?: string
+      hiddenFromSteps?: boolean
+    }>
   >([])
   /** Last streamed text of the current turn: the only copy left when a run dies before onDone */
   const streamedTextRef = useRef('')
@@ -1905,6 +1917,7 @@ export function AiPanel({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             output: execution.output ? execution.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
             // Side channel: display comes from tools, not into LLM context, UI only
             display: execution.display,
@@ -1915,6 +1928,7 @@ export function AiPanel({
               name: call.name,
               summary: execution.summary,
               isError: execution.isError,
+              ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
               input: safeJsonInput(call.input),
               output: execution.output
                 ? execution.output.slice(0, PERSIST_TOOL_FIELD_MAX)
@@ -1938,10 +1952,12 @@ export function AiPanel({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLastAssistant({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const baseText = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStoppedNote') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const baseText = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStoppedNote') : '')
           const finalText = truncated
             ? [baseText, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : baseText
@@ -2592,6 +2608,14 @@ export function AiPanel({
     loopRef.current?.cancel()
   }
 
+  useAiEscapeStop({
+    busy,
+    onStop: cancel,
+    isBlocked: () =>
+      document.fullscreenElement !== null ||
+      document.querySelector('.slideshow, .presenter') !== null,
+  })
+
   // Abort a QC pass still running when the panel unmounts (new file / panel remount by key)
   useEffect(() => () => qcAbortRef.current?.abort(), [])
 
@@ -2943,6 +2967,7 @@ export function AiPanel({
                   steps={entry.tools}
                   hasDetail={hasToolDetail}
                   renderDetail={renderToolDetail}
+                  isError={Boolean(entry.error)}
                 />
               )}
               {entry.role === 'assistant' ? (

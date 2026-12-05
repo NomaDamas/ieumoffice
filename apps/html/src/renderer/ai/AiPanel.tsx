@@ -23,6 +23,8 @@ import {
   AiToolsUnsupportedNotice,
   AiSubscriptionUsageLine,
   AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   IconArrowUp,
   IconStop,
   AiEmptyHints,
@@ -341,6 +343,8 @@ interface ToolActivity {
   /** the call's input as JSON: kept for the question card only, so a reopened chat can draw it */
   input?: string
   output?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** Cap on a question card's stored input and output (the store cuts each field at the same length) */
@@ -355,6 +359,7 @@ function toolActivityOf(tool: {
   name: string
   summary: string
   isError?: boolean | undefined
+  hiddenFromSteps?: boolean | undefined
   input?: unknown
   output?: string | undefined
 }): ToolActivity {
@@ -364,6 +369,7 @@ function toolActivityOf(tool: {
     name: tool.name,
     summary: tool.summary,
     isError: tool.isError,
+    ...(tool.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
     ...(input ? { input } : {}),
     output: tool.output
       ? tool.output.slice(0, question ? QUESTION_TOOL_FIELD_MAX : TOOL_OUTPUT_MAX_CHARS)
@@ -1407,6 +1413,7 @@ export function AiPanel({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            hiddenFromSteps: execution.hiddenFromSteps,
             input: call.input,
             output: execution.output,
           })
@@ -1427,7 +1434,7 @@ export function AiPanel({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
           const blocked = cancelled ? blockedStopRef.current : null
           blockedStopRef.current = null
           // a stopped run keeps what it already changed: that gets its card too
@@ -1449,9 +1456,11 @@ export function AiPanel({
             setBusy(false)
             return
           }
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           // A reasoning model can spend the entire output budget on thinking and close the
           // turn with finish_reason=length and no prose at all — the bare "(no reply)" read
           // as the assistant ignoring the user. Name the truncation, as docs already does.
@@ -1876,6 +1885,13 @@ export function AiPanel({
     if (loop?.busy) loop.cancel()
     else cancelPendingSend()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () =>
+      document.fullscreenElement !== null || document.activeElement?.tagName === 'IFRAME',
+  })
 
   const retry = (): void => {
     send(
@@ -2550,13 +2566,19 @@ export function AiPanel({
                     segment.kind === 'question' ? (
                       <AiQuestionReceipt key={k} lang={lang} activity={segment.activity} />
                     ) : (
-                      <AiWorkSteps key={k} lang={lang} steps={segment.steps} />
+                      <AiWorkSteps
+                        key={k}
+                        lang={lang}
+                        steps={segment.steps}
+                        isError={entry.isError}
+                      />
                     ),
                   )
                 ) : (
                   <AiWorkSteps
                     lang={lang}
                     steps={entry.tools!}
+                    isError={entry.isError}
                     summaryLabel={(() => {
                       const wait = stepsWaitOf(entry.tools!)
                       return wait ? t(WAIT_LABEL[wait]) : undefined

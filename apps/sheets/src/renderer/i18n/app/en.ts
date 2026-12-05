@@ -1559,4 +1559,11 @@ export const en = {
   // ── ODS import ──
   appOdsImportNotice: 'Opened the ODS as an xlsx copy. Saving writes an xlsx file.',
   appOdsFormulasDropped: '{count} formulas were kept as values only.',
+  appWorkbookLoadFailedTitle: 'Could not open new workbook',
+  appWorkbookLoadFailedBody:
+    'Creating or loading the workbook file failed. Editing is paused to prevent data loss.',
+  appWorkbookLoadRetry: 'Retry',
+  appChartFilterApplied: 'Filter applied: {value}',
+  appChartFilterCleared: 'Filter cleared: {value}',
+  appChartFilterBroken: 'Linked filter cell not found; click filter was cleared.',
 } satisfies Record<keyof typeof zh, string>

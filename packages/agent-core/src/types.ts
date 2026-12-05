@@ -87,6 +87,18 @@ export interface ToolExecution {
   isError?: boolean
   /** true when the tool changed the underlying artifact (document / sheet / deck) */
   mutated?: boolean
+  /**
+   * Whether this execution made substantive content progress (new data, text,
+   * slides, or blocks). Defaults to `mutated === true` when omitted; formatting-only
+   * or preview adjustments can set `{ mutated: true, substantive: false }` so
+   * repeated polishing does not reset the stall counter.
+   */
+  substantive?: boolean
+  /**
+   * Hide this execution from the chat UI's visible tool-step list (e.g. silent
+   * validation retries that the model corrects on the next turn).
+   */
+  hiddenFromSteps?: boolean
   /** short human-readable label for activity UI */
   summary: string
   /**

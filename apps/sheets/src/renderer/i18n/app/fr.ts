@@ -1659,4 +1659,11 @@ export const fr = {
   appOdsImportNotice:
     "L'ODS a été ouvert en tant que copie xlsx. L'enregistrement écrira un fichier xlsx.",
   appOdsFormulasDropped: 'Seules les valeurs de {count} formules ont été conservées.',
+  appWorkbookLoadFailedTitle: 'Impossible d’ouvrir un nouveau classeur',
+  appWorkbookLoadFailedBody:
+    'La création ou le chargement du fichier du classeur a échoué. L’édition est suspendue pour éviter toute perte de données.',
+  appWorkbookLoadRetry: 'Réessayer',
+  appChartFilterApplied: 'Filtre appliqué : {value}',
+  appChartFilterCleared: 'Filtre effacé : {value}',
+  appChartFilterBroken: 'Cellule de filtre liée introuvable ; le filtre au clic a été effacé.',
 } satisfies Record<keyof typeof zh, string>

@@ -70,6 +70,7 @@ import type {
   CellFormatState,
   CellScalar,
   CellState,
+  ChangePlan,
   WorkbookSnapshot,
 } from '@genoffice/xlsx-gateway/domain/workbook.types'
 import type {
@@ -166,6 +167,7 @@ import {
   installWorkbookVisuals,
   isChartEditorOpen,
   isVisualDragActive,
+  type ChartClickFilterController,
   type ChartEditData,
   type ChartVectorRead,
   type ShapeEditChanges,
@@ -225,18 +227,185 @@ function focusCreatedUnit(runtime: UniverRuntime, unitId: string): void {
 
 export const MINIMUM_SHEET_COLUMN_COUNT = 26
 
-export function syncUniver(runtime: UniverRuntime | null, snapshot: WorkbookSnapshot): void {
+const pendingRepaints = new WeakMap<UniverRuntime, () => void>()
+
+/**
+ * Forces Univer's render engine to dirty-mark and repaint the active sheet on
+ * the next animation frame. Prevents stale-frame canvas ghosting immediately
+ * after sheet switches (`ActiveSheetChanged`) or full workbook rebuilds
+ * (`loadSnapshotIntoUniver`). Rapid calls on the same runtime coalesce into a
+ * single frame.
+ */
+export function forceRepaintActiveSheet(runtime: UniverRuntime | null): () => void {
+  if (!runtime) return () => {}
+  pendingRepaints.get(runtime)?.()
+
+  let cancelled = false
+  const execute = (): void => {
+    pendingRepaints.delete(runtime)
+    if (cancelled) return
+    const workbook = runtime.univerAPI.getActiveWorkbook()
+    if (!workbook) return
+    try {
+      const render = runtime.univer
+        .__getInjector()
+        .get(IRenderManagerService)
+        .getRenderById(workbook.getId())
+      if (!render) return
+      const skeletons = render.with(SheetSkeletonManagerService)
+      const activeSheetId = workbook.getActiveSheet()?.getSheetId()
+      const skeleton =
+        (activeSheetId ? skeletons?.getSkeleton(activeSheetId) : undefined) ??
+        skeletons?.getCurrentSkeleton()
+      skeleton?.makeDirty(true)
+      skeletons?.reCalculate()
+      render.mainComponent?.makeDirty(true)
+      render.scene?.makeDirty(true)
+      render.scene?.render()
+    } catch {
+      // Render modules may be unmounted or not yet initialized; skip cleanly.
+    }
+  }
+
+  let cancel: () => void
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    const frameId = globalThis.requestAnimationFrame(() => execute())
+    cancel = () => {
+      if (cancelled) return
+      cancelled = true
+      pendingRepaints.delete(runtime)
+      if (typeof globalThis.cancelAnimationFrame === 'function') {
+        globalThis.cancelAnimationFrame(frameId)
+      }
+    }
+  } else {
+    const timer = setTimeout(() => execute(), 0)
+    cancel = () => {
+      if (cancelled) return
+      cancelled = true
+      pendingRepaints.delete(runtime)
+      clearTimeout(timer)
+    }
+  }
+
+  pendingRepaints.set(runtime, cancel)
+  return cancel
+}
+
+export interface SyncUniverOptions {
+  /** Only synchronize sheets whose ids are listed here. */
+  readonly changedSheets?: ReadonlySet<string> | readonly string[] | undefined
+  /**
+   * Only write cells at the listed addresses per sheetId; untouched cells and
+   * sheets omitted from this map keep their live Univer values.
+   */
+  readonly changedAddresses?:
+    | ReadonlyMap<string, ReadonlySet<string> | readonly string[]>
+    | Readonly<Record<string, ReadonlySet<string> | readonly string[]>>
+    | undefined
+  /** Only rename sheets whose ids are listed here. */
+  readonly renamedSheets?: ReadonlySet<string> | readonly string[] | undefined
+}
+
+function toStringSet(
+  input: ReadonlySet<string> | readonly string[] | undefined,
+): Set<string> | null {
+  if (input === undefined) return null
+  return input instanceof Set ? new Set(input) : new Set(input)
+}
+
+function addressesForSheet(
+  changedAddresses: NonNullable<SyncUniverOptions['changedAddresses']>,
+  sheetId: string,
+): Iterable<string> | null {
+  if (changedAddresses instanceof Map) {
+    return changedAddresses.get(sheetId) ?? null
+  }
+  const record = changedAddresses as Readonly<
+    Record<string, ReadonlySet<string> | readonly string[] | undefined>
+  >
+  return record[sheetId] ?? null
+}
+
+export function syncUniver(
+  runtime: UniverRuntime | null,
+  snapshot: WorkbookSnapshot,
+  options?: SyncUniverOptions,
+): void {
   const workbook = runtime?.univerAPI.getActiveWorkbook()
   if (!workbook) return
+
+  const changedSheets = toStringSet(options?.changedSheets)
+  const renamedSheets = toStringSet(options?.renamedSheets)
+  const changedAddresses = options?.changedAddresses
+
   for (const sheet of snapshot.sheets) {
+    if (changedSheets !== null && !changedSheets.has(sheet.id) && !renamedSheets?.has(sheet.id)) {
+      continue
+    }
     const worksheet = workbook.getSheetBySheetId(sheet.id)
     if (!worksheet) continue
-    worksheet.setName(sheet.name)
+
+    const shouldRename =
+      renamedSheets !== null
+        ? renamedSheets.has(sheet.id)
+        : changedAddresses === undefined
+          ? changedSheets === null || changedSheets.has(sheet.id)
+          : changedSheets !== null && changedSheets.has(sheet.id)
+    if (shouldRename && worksheet.getSheetName() !== sheet.name) {
+      worksheet.setName(sheet.name)
+    }
+
+    if (changedAddresses !== undefined) {
+      const addresses = addressesForSheet(changedAddresses, sheet.id)
+      if (!addresses) continue
+      for (const address of addresses) {
+        const cell = sheet.cells[address] ?? { value: null }
+        const range = worksheet.getRange(address)
+        if (cell.formula) range.setFormula(cell.formula)
+        else if (cell.value === null) range.clearContent()
+        else range.setValue(cell.value)
+      }
+      continue
+    }
+
     for (const [address, cell] of Object.entries(sheet.cells)) {
       const range = worksheet.getRange(address)
       if (cell.formula) range.setFormula(cell.formula)
       else if (cell.value === null) range.clearContent()
       else range.setValue(cell.value)
+    }
+  }
+}
+
+/**
+ * Non-destructive demo-mode apply helper: patches only the cells, sheet
+ * renames, and format ranges touched by `plan`, so user edits in other cells
+ * are never overwritten by a stale snapshot.
+ */
+export function patchUniverFromPlan(
+  runtime: UniverRuntime | null,
+  snapshot: WorkbookSnapshot,
+  plan: ChangePlan,
+): void {
+  const changedAddresses = new Map<string, Set<string>>()
+  for (const change of plan.cellChanges) {
+    let addresses = changedAddresses.get(change.sheetId)
+    if (!addresses) {
+      addresses = new Set<string>()
+      changedAddresses.set(change.sheetId, addresses)
+    }
+    addresses.add(change.address)
+  }
+  const renamedSheets = new Set(plan.sheetRenames.map((rename) => rename.sheetId))
+  syncUniver(runtime, snapshot, { changedAddresses, renamedSheets })
+
+  const workbook = runtime?.univerAPI.getActiveWorkbook()
+  if (!workbook) return
+  for (const formatChange of plan.formatChanges) {
+    const worksheet = workbook.getSheetBySheetId(formatChange.sheetId)
+    if (worksheet) {
+      applyFormatPatchToRange(worksheet.getRange(formatChange.range), formatChange.format)
     }
   }
 }
@@ -337,6 +506,7 @@ function loadSnapshotIntoUniverInner(
       worksheet.setColumnWidths(columnIndex(column), 1, Math.round(widthPx))
     }
   }
+  forceRepaintActiveSheet(runtime)
 }
 
 /// Excel's data-field caption prefixes for the baked pivot header row.
@@ -8476,6 +8646,7 @@ export function queueVisualInstall(
   chartEditRef?: { current: (chartPath: string, edit: ChartEditData) => void },
   chartVectorRef?: { current: (chartPath: string, range: string) => Promise<ChartVectorRead> },
   shapeEditRef?: { current: (visualId: string, changes: ShapeEditChanges) => void },
+  chartClickFilter?: ChartClickFilterController,
 ): void {
   const state = lazyWorkbookRef.current
   if (!state) return
@@ -8537,6 +8708,7 @@ export function queueVisualInstall(
       shapeEditRef
         ? { onEdit: (visualId, changes) => shapeEditRef.current(visualId, changes) }
         : undefined,
+      chartClickFilter,
     )
   }, 100)
 }

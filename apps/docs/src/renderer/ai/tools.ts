@@ -935,6 +935,28 @@ function imageSizeOf(dataUrl: string): Promise<{ width: number; height: number }
   })
 }
 
+function resolveToolCallId(callId: string): string {
+  return callId.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+async function runWithToolCancel<T>(
+  callId: string,
+  signal: AbortSignal | undefined,
+  invoke: (id?: string) => Promise<T>,
+): Promise<T> {
+  if (!signal) return invoke()
+  const id = resolveToolCallId(callId)
+  const onAbort = () => {
+    void Promise.resolve(window.desktop.cancelToolCall?.(id)).catch(() => undefined)
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
+  try {
+    return await invoke(id)
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
 /** Async tools: web search / image search / insert web image. */
 async function executeAsyncTool(
   editor: Editor,
@@ -946,7 +968,13 @@ async function executeAsyncTool(
     case 'web_search': {
       const query = String(call.input.query ?? '').trim()
       if (!query) return fail(t('aiSumWebSearch'), 'query must not be empty')
-      const r = await window.desktop.webSearch(query, Number(call.input.maxResults) || 6)
+      if (signal?.aborted) return fail(t('aiSumWebSearch'), 'The search was cancelled.')
+      const maxResults = Number(call.input.maxResults) || 6
+      const r = await runWithToolCancel(call.id, signal, (id) =>
+        id !== undefined
+          ? window.desktop.webSearch(query, maxResults, id)
+          : window.desktop.webSearch(query, maxResults),
+      )
       // a backend failure must not read as "no results" — the model would fabricate conclusions
       if (r.method === 'error') {
         return fail(
@@ -966,9 +994,14 @@ async function executeAsyncTool(
       }
     }
     case 'read_url': {
-      const r = await window.desktop.readUrl(
-        String(call.input.url),
-        typeof call.input.offset === 'number' ? Math.max(0, Math.floor(call.input.offset)) : 0,
+      if (signal?.aborted) return fail(t('aiSumReadUrl'), 'The read was cancelled.')
+      const url = String(call.input.url)
+      const offset =
+        typeof call.input.offset === 'number' ? Math.max(0, Math.floor(call.input.offset)) : 0
+      const r = await runWithToolCancel(call.id, signal, (id) =>
+        id !== undefined
+          ? window.desktop.readUrl(url, offset, id)
+          : window.desktop.readUrl(url, offset),
       )
       if (!r.ok) return fail(t('aiSumReadUrl'), r.error || 'reading the page failed')
       return {

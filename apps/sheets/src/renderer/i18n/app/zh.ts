@@ -1513,4 +1513,10 @@ export const zh = {
   // ── ODS import ──
   appOdsImportNotice: '已将 ODS 作为 xlsx 副本打开。保存时将保存为 xlsx 文件。',
   appOdsFormulasDropped: '有 {count} 个公式仅保留了值。',
+  appWorkbookLoadFailedTitle: '无法打开新工作簿',
+  appWorkbookLoadFailedBody: '创建或加载工作簿文件失败。为防止数据丢失，已暂停编辑。',
+  appWorkbookLoadRetry: '重试',
+  appChartFilterApplied: '已应用筛选：{value}',
+  appChartFilterCleared: '已清除筛选：{value}',
+  appChartFilterBroken: '未找到关联的筛选单元格，已解除点击筛选。',
 }

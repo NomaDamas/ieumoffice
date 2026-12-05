@@ -213,4 +213,5 @@
 | [0217](0217-drive-materials-ai-send-guard.md)                 | 만들기 자료의 드라이브 출처를 새 탭에서 기억하고 무료 AI 전송을 거절한다                                          | 2026-12-05 |
 | [0218](0218-mobile-onboarding-device-documents.md)            | 모바일 첫 실행을 다섯 장 소개로 바꾸고, Android에서 기기 문서 찾기(모든 파일 접근)를 선택 권한으로 둔다           | 2026-12-05 |
 | [0219](0219-school-documents-and-worksheet-skills.md)         | 학교 공문서·형성평가지 기본 스킬을 더하고, 공문 표기 점검에 요일·금액·예산표·붙임·○○ 규칙을 더한다                | 2026-12-04 |
+| [0220](0220-sheets-native-interactive-dashboard.md)           | 엑셀 시트 네이티브 차트 클릭 필터·통합 슬라이서와 `_ieum_*` 정의된 이름 영속화, 정체 자동 마무리·삭제 보호를 둔다 | 2026-12-06 |
 | [0221](0221-hwp-tab-paragraph-lines-scope.md)                 | 탭 문단의 줄 정보는 `.hwpx` 본문·표 칸에도 남기고, 머리말·글상자 같은 글로는 넓히지 않는다                        | 2026-12-05 |

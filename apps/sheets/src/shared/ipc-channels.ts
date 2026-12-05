@@ -118,6 +118,7 @@ export const IPC_CHANNELS = {
   aiChat: 'ai:chat',
   aiStream: 'ai:stream',
   aiStreamCancel: 'ai:stream-cancel',
+  aiToolCancel: 'ai:tool-cancel',
   aiStreamChunk: 'ai:stream-chunk',
   aiImageSearch: 'ai:image-search',
   aiFetchImage: 'ai:fetch-image',
@@ -139,4 +140,8 @@ export const IPC_CHANNELS = {
   filesAddPastedImage: 'sheets:files-add-pasted-image',
   filesRead: 'sheets:files-read',
   filesReadImage: 'sheets:files-read-image',
+  // File-backed new-workbook load error banner & retry (sheets-main.ts)
+  workbookLoadFailed: 'sheets:workbook-load-failed',
+  consumeWorkbookLoadError: 'sheets:consume-workbook-load-error',
+  retryWorkbookLoad: 'sheets:retry-workbook-load',
 } as const

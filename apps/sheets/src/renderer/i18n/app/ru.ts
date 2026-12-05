@@ -1602,4 +1602,11 @@ export const ru = {
   // ── ODS import ──
   appOdsImportNotice: 'Файл ODS открыт как копия xlsx. При сохранении будет записан файл xlsx.',
   appOdsFormulasDropped: 'В {count} формулах остались только значения.',
+  appWorkbookLoadFailedTitle: 'Не удалось открыть новую книгу',
+  appWorkbookLoadFailedBody:
+    'Не удалось создать или загрузить файл книги. Редактирование приостановлено для предотвращения потери данных.',
+  appWorkbookLoadRetry: 'Повторить',
+  appChartFilterApplied: 'Фильтр применён: {value}',
+  appChartFilterCleared: 'Фильтр сброшен: {value}',
+  appChartFilterBroken: 'Связанная ячейка фильтра не найдена; фильтр по клику сброшен.',
 } satisfies Record<keyof typeof zh, string>

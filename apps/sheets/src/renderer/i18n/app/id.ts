@@ -1589,4 +1589,11 @@ export const id = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS dibuka sebagai salinan xlsx. Menyimpan akan menulis file xlsx.',
   appOdsFormulasDropped: 'Pada {count} rumus, hanya nilainya yang dipertahankan.',
+  appWorkbookLoadFailedTitle: 'Tidak dapat membuka buku kerja baru',
+  appWorkbookLoadFailedBody:
+    'Pembuatan atau pemuatan file buku kerja gagal. Pengeditan dijeda untuk mencegah kehilangan data.',
+  appWorkbookLoadRetry: 'Coba lagi',
+  appChartFilterApplied: 'Filter diterapkan: {value}',
+  appChartFilterCleared: 'Filter dihapus: {value}',
+  appChartFilterBroken: 'Sel filter tertaut tidak ditemukan; filter klik telah dihapus.',
 } satisfies Record<keyof typeof zh, string>

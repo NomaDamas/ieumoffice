@@ -1585,4 +1585,11 @@ export const ms = {
   // ── ODS import ──
   appOdsImportNotice: 'ODS dibuka sebagai salinan xlsx. Menyimpan akan menulis fail xlsx.',
   appOdsFormulasDropped: 'Pada {count} formula, hanya nilainya dikekalkan.',
+  appWorkbookLoadFailedTitle: 'Tidak dapat membuka buku kerja baharu',
+  appWorkbookLoadFailedBody:
+    'Gagal mencipta atau memuatkan fail buku kerja. Penyuntingan dijeda untuk mengelakkan kehilangan data.',
+  appWorkbookLoadRetry: 'Cuba lagi',
+  appChartFilterApplied: 'Penapis digunakan: {value}',
+  appChartFilterCleared: 'Penapis dikosongkan: {value}',
+  appChartFilterBroken: 'Sel penapis terpaut tidak ditemui; penapis klik telah dikosongkan.',
 } satisfies Record<keyof typeof zh, string>

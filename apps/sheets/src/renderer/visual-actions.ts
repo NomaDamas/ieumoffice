@@ -24,6 +24,11 @@ import { IRenderManagerService, Vector2 } from '@univerjs/engine-render'
 import { SheetSkeletonManagerService } from '@univerjs/preset-sheets-core'
 import type { WorkbookVisualObject } from '../shared/desktop-api'
 import {
+  readLiveRangeValues,
+  reconcileAdapterFromUniver,
+  syncLiveRangeValuesToAdapter,
+} from './demo-sync'
+import {
   isSheetRemoved,
   journalSize,
   recordVisualAdd,
@@ -53,6 +58,7 @@ import {
 import type { LazyWorkbookState, UniverRuntime } from './univer-state'
 import {
   clearVisualSelection,
+  type ChartClickFilterController,
   type ChartEditData,
   type ChartVectorRead,
   type ShapeEditChanges,
@@ -68,6 +74,7 @@ export interface VisualActionContext {
   chartEditRef: { current: (chartPath: string, edit: ChartEditData) => void }
   chartVectorRef: { current: (chartPath: string, range: string) => Promise<ChartVectorRead> }
   shapeEditRef: { current: (visualId: string, changes: ShapeEditChanges) => void }
+  chartClickFilter?: ChartClickFilterController | undefined
   setMessage: (message: string) => void
   setRevision: (revision: number) => void
   setPreview: (plan: ChangePlan | null) => void
@@ -89,6 +96,7 @@ function queueCtxVisualInstall(ctx: VisualActionContext, runtime: UniverRuntime)
     ctx.chartEditRef,
     ctx.chartVectorRef,
     ctx.shapeEditRef,
+    ctx.chartClickFilter,
   )
 }
 
@@ -112,10 +120,10 @@ function pushVisualAddUndo(
   })
 }
 
-/// Ribbon Insert Chart in demo mode: routes the selection through the same
-/// adapter add_chart op as the AI path, so the chart lives in the snapshot
-/// (undo/rebuild replay it). Values come from the snapshot — formula cells
-/// carry no cached value there and read as empty.
+/// Ribbon Insert Chart in demo mode: reconciles live Univer grid values
+/// (including evaluated formula results and user-added sheets) into the
+/// adapter before routing through the same `add_chart` op as the AI path, so
+/// the chart lives in the snapshot and plots computed numbers.
 function insertDemoChartFromSelection(
   ctx: VisualActionContext,
   runtime: UniverRuntime,
@@ -148,6 +156,8 @@ function insertDemoChartFromSelection(
     `${columnLabel(startColumn)}${startRow + 1}` +
     `:${columnLabel(startColumn + range.getWidth() - 1)}${startRow + range.getHeight()}`
   try {
+    reconcileAdapterFromUniver(runtime, ctx.adapterRef.current)
+    syncLiveRangeValuesToAdapter(worksheet, dataRange, ctx.adapterRef.current)
     const plan = ctx.adapterRef.current.plan({
       dslVersion: 1,
       transactionId: `ribbon-chart-${crypto.randomUUID()}`,
@@ -170,6 +180,32 @@ function insertDemoChartFromSelection(
   } catch (error: unknown) {
     ctx.setMessage(error instanceof Error ? error.message : t('appChartInsertFailed'))
   }
+}
+
+/// Demo-mode counterpart of `insertAiChartVisual`: syncs live Univer grid
+/// values (including computed formula results and user-added sheets) into the
+/// in-memory adapter before committing the `add_chart` operation.
+export function insertDemoAiChartVisual(
+  ctx: VisualActionContext,
+  runtime: UniverRuntime,
+  op: AddChartOperation,
+): void {
+  const workbook = runtime.univerAPI.getActiveWorkbook()
+  const target = workbook?.getSheetBySheetId(op.sheetId)
+  if (!workbook || !target) throw new Error(`Unknown sheet: ${op.sheetId}`)
+  reconcileAdapterFromUniver(runtime, ctx.adapterRef.current)
+  syncLiveRangeValuesToAdapter(target, op.dataRange, ctx.adapterRef.current)
+  const plan = ctx.adapterRef.current.plan({
+    dslVersion: 1,
+    transactionId: `ai-demo-chart-${crypto.randomUUID()}`,
+    baseRevision: ctx.adapterRef.current.getSnapshot().revision,
+    summary: `Insert ${op.chartType} chart`,
+    operations: [op],
+  })
+  const receipt = ctx.adapterRef.current.apply(plan)
+  ctx.setRevision(receipt.revision)
+  ctx.setPreview(null)
+  ctx.queueDemoVisualInstall(runtime)
 }
 
 export async function handleInsertChart(
@@ -773,7 +809,7 @@ export async function handleRecommendedCharts(
 ): Promise<ChartRecommendations | null> {
   const runtime = ctx.univerRef.current
   const state = ctx.lazyWorkbookRef.current
-  if (!runtime || !state) {
+  if (!runtime) {
     ctx.setMessage(t('appSelectDataRangeFirst'))
     return null
   }
@@ -788,14 +824,12 @@ export async function handleRecommendedCharts(
   const startColumn = range.getColumn()
   const endColumn = startColumn + range.getWidth() - 1
   const endRow = startRow + range.getHeight() - 1
+  const rangeText = `${columnLabel(startColumn)}${startRow + 1}:${columnLabel(endColumn)}${endRow + 1}`
   let values: (string | number | boolean | null | undefined)[][]
   try {
-    values = await readChartGridValues(
-      state,
-      runtime,
-      worksheet.getSheetId(),
-      `${columnLabel(startColumn)}${startRow + 1}:${columnLabel(endColumn)}${endRow + 1}`,
-    )
+    values = state
+      ? await readChartGridValues(state, runtime, worksheet.getSheetId(), rangeText)
+      : readLiveRangeValues(worksheet, rangeText)
   } catch (error) {
     ctx.setMessage(error instanceof Error ? error.message : t('appChartNeedsNumericColumn'))
     return null

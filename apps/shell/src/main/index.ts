@@ -167,6 +167,11 @@ import { writeDocumentFileOnly } from './document-file-only'
 import { setEditorEntranceAsker } from '@genoffice/electron-utils/editor-entrance'
 import { aiFeaturesOn, appChoice } from '@genoffice/electron-utils/app-choice'
 import {
+  installProxyRoutingDispatcher,
+  redactProxyUrl,
+  resolveProxyUrlFromEnv,
+} from '@genoffice/electron-utils/proxy-dispatcher'
+import {
   editorItemOfTabKind,
   hiddenNewDocumentKinds,
   type EditorItemId,
@@ -259,16 +264,21 @@ import { createFileViaCli } from './mcp/headless-cli'
 import {
   configureSheetsRuntime,
   exportSheetsPdfHeadless,
+  getActiveSheetsWebContents,
   hasActiveQueuedWorkbook,
+  hasQueuedWorkbookForView,
   installSheetsMenu,
   markSheetsShuttingDown,
+  notifyQueuedWorkbookLoadFailed,
+  nudgeQueuedWorkbook,
+  queueWorkbookForView,
   resolveSheetsSessionPath,
   markSheetsUnsavedNew,
   markSheetsUntitledPath,
   unmarkSheetsUnsavedNew,
   sheetsSuggestedPathTaken,
   authorizeMcpSheetWrite,
-  sendSheetsMenuAction,
+  setSheetsRetryNewBlankHook,
   sheetsFileRenamed,
   setSheetsCloseTabHook,
   setSheetsExtraFileMenuItems,
@@ -610,7 +620,12 @@ import {
   runHeadlessExport,
   type HeadlessExporters,
 } from './headless-export'
-import { TabManager, canonicalPath, type DetachedTab } from './tab-manager'
+import {
+  TabManager,
+  canonicalPath,
+  createTargetedWorkbookNudger,
+  type DetachedTab,
+} from './tab-manager'
 import { shellWindowTitle } from './window-title'
 import { tabMenuTemplate, type TabMenuActions, isProgramFile } from './tab-menu'
 import { runTabDocumentAction, type TabDocumentAction } from './tab-document-actions'
@@ -682,6 +697,7 @@ import { normalizeAgentPrefs } from '../shared/agent-api'
 import {
   droppedSkillSourceOf,
   normalizeAiSettings,
+  setAiProxyRouteResolver,
   setAiSecretCodec,
   type AiSettings,
 } from '@genoffice/ai-provider'
@@ -5942,6 +5958,18 @@ function createShellWindow(): void {
   )
   tabManager = manager
   manager.setClosedListener((closed) => recentlyClosed.push(closed))
+  manager.setOrphanRecoveryHooks({
+    fileExists: (filePath) => existsSync(filePath),
+    onSheetsRecreated: (contents) => startQueuedWorkbookNudge(contents),
+    onMissingSheetsFile: ({ filePath }) => {
+      const importsRoot = join(app.getPath('temp'), 'genoffice-imports')
+      if (!filePath || filePath.startsWith(importsRoot)) {
+        void newSheetTab()
+      } else {
+        showErrorDialog(shellWindow, tm('errNewTabFailed'), new Error(filePath))
+      }
+    },
+  })
   // the file panel beside editor views: applied before any view is shown so a
   // panel left open does not shift the first document after launch
   installFilePanel({
@@ -6545,8 +6573,8 @@ function routeDocumentPath(filePath: string): boolean {
     if (existing) {
       tabManager.activateTab(existing)
     } else {
-      tabManager.openSheetsTab(filePath)
-      startQueuedWorkbookNudge()
+      const tabId = tabManager.openSheetsTab(filePath)
+      startQueuedWorkbookNudge(tabManager.webContentsForTab(tabId))
     }
     return true
   }
@@ -6723,15 +6751,51 @@ async function openLegacyCopyTab(filePath: string): Promise<void> {
 }
 
 /**
- * "New spreadsheet" no longer drops a file in the default folder up front: the
- * blank workbook is created in a temp directory and its first Save goes through
- * Save As (the same path an .xls/.tsv import takes), so a new tab that is
- * closed without saving leaves nothing behind to delete by hand — the temp
- * directory is discarded with the session. The save pipeline still needs a real
- * file to edit, hence the backing workbook rather than the in-memory blank grid.
- * Falls back to a file in the default folder, then to the in-memory blank tab.
+ * Create a file-backed blank .xlsx for a new spreadsheet tab: temp directory
+ * first (first Save goes through Save As so closing without saving leaves
+ * nothing behind), falling back to the default save folder. Never falls back
+ * silently to the in-memory demo grid; when both writes fail, opens the tab in
+ * load-error state so the user can retry without losing edits.
  */
+async function retryBlankSheetsWorkbookFor(targetContents: WebContents): Promise<void> {
+  if (targetContents.isDestroyed()) return
+  const dir = newFileDir('sheet')
+  let suggestedPath = uniquePathIn(dir, `${tm('untitledSheet')}.xlsx`)
+  for (let i = 2; sheetsSuggestedPathTaken(suggestedPath); i++)
+    suggestedPath = uniquePathIn(dir, `${tm('untitledSheet')} ${i}.xlsx`)
+  try {
+    const tempDir = join(app.getPath('temp'), 'genoffice-imports', randomUUID())
+    mkdirSync(tempDir, { recursive: true })
+    const backingPath = join(tempDir, basename(suggestedPath))
+    markSheetsUnsavedNew(backingPath, suggestedPath, tempDir)
+    try {
+      await atomicWriteFile(backingPath, await blankXlsxBuffer())
+    } catch (err) {
+      unmarkSheetsUnsavedNew(backingPath)
+      throw err
+    }
+    markSheetsUntitledPath(backingPath)
+    queueWorkbookForView(targetContents, backingPath)
+    tabManager?.setTabFileFor(targetContents.id, backingPath)
+    startQueuedWorkbookNudge(targetContents)
+    return
+  } catch (err) {
+    console.warn('[shell] retry temp workbook create failed, trying default folder:', err)
+    try {
+      await atomicWriteFile(suggestedPath, await blankXlsxBuffer())
+      markSheetsUntitledPath(suggestedPath)
+      queueWorkbookForView(targetContents, suggestedPath)
+      tabManager?.setTabFileFor(targetContents.id, suggestedPath)
+      startQueuedWorkbookNudge(targetContents)
+    } catch (fallbackErr) {
+      const reason = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)
+      notifyQueuedWorkbookLoadFailed(targetContents, reason)
+    }
+  }
+}
+
 async function newSheetTab(recoverAs?: string): Promise<void> {
+  setSheetsRetryNewBlankHook(retryBlankSheetsWorkbookFor)
   // recoverAs: the would-be path of a new workbook whose recovery copy
   // survived a crash; the sheets module offers it under that name
   const dir = newFileDir('sheet')
@@ -6755,8 +6819,8 @@ async function newSheetTab(recoverAs?: string): Promise<void> {
     }
     // eligible for content-derived auto-rename after the first AI generation
     markSheetsUntitledPath(backingPath)
-    tabManager?.openSheetsTab(backingPath)
-    startQueuedWorkbookNudge()
+    const tabId = tabManager?.openSheetsTab(backingPath)
+    startQueuedWorkbookNudge(tabId ? tabManager?.webContentsForTab(tabId) : undefined)
     // no recent-file entry yet: there is no user-visible file until it is saved
   } catch (err) {
     console.warn('[shell] temp workbook create failed, writing to the default folder:', err)
@@ -6766,11 +6830,18 @@ async function newSheetTab(recoverAs?: string): Promise<void> {
       routeDocumentPath(suggestedPath)
     } catch (fallbackErr) {
       console.warn(
-        '[shell] blank workbook create failed, opening in-memory blank tab:',
+        '[shell] blank workbook create failed; opening load-error state instead of in-memory demo mode:',
         fallbackErr,
       )
+      const reason = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)
       try {
-        tabManager?.openSheetsTab(undefined, { newBlank: true })
+        const tabId = tabManager?.openSheetsTab(undefined, { loadError: reason })
+        const targetContents = tabId ? tabManager?.webContentsForTab(tabId) : undefined
+        if (targetContents) {
+          notifyQueuedWorkbookLoadFailed(targetContents, reason)
+        } else {
+          surfaceNewTabError(fallbackErr)
+        }
       } catch (finalErr) {
         surfaceNewTabError(finalErr)
       }
@@ -6834,7 +6905,7 @@ async function openBlankSheetsTabForMcp(): Promise<number> {
   // Same nudge the interactive path uses: the renderer subscribes to the open
   // action only after Univer mounts, so a single push can land in the void on a
   // cold start and leave the tab sitting on a blank in-memory workbook.
-  startQueuedWorkbookNudge()
+  startQueuedWorkbookNudge(view.webContents)
   return view.webContents.id
 }
 
@@ -6966,30 +7037,19 @@ async function newPdfTab(): Promise<void> {
 /**
  * The sheets renderer subscribes to menu actions only after Univer finishes
  * mounting (seconds on cold start), so a single 'open' can fire into the
- * void. Re-send until the queued workbook is consumed; consumption clears the
- * queue entry main-side (sheets-main), which stops the loop. The nudge only
- * reaches the active tab, so it gates on that tab's own queue entry —
- * background tabs from a multi-select Open pull their path themselves via the
- * renderer's has-queued-workbook poll.
+ * void. Re-send directly to that tab's webContents until its queued workbook
+ * is consumed; consumption clears the queue entry main-side (sheets-main),
+ * which stops that tab's loop without leaking nudges into sibling tabs.
  */
-let workbookNudgeTimer: ReturnType<typeof setInterval> | null = null
+const queuedWorkbookNudger = createTargetedWorkbookNudger({
+  getActiveWebContents: () => getActiveSheetsWebContents(),
+  hasQueuedWorkbook: (wc) => hasQueuedWorkbookForView(wc),
+  nudge: (wc) => nudgeQueuedWorkbook(wc),
+  hasSheetsTab: () => Boolean(tabManager?.findSheetsTab()),
+})
 
-function startQueuedWorkbookNudge(): void {
-  if (workbookNudgeTimer) clearInterval(workbookNudgeTimer)
-  const startedAt = Date.now()
-  sendSheetsMenuAction('open')
-  workbookNudgeTimer = setInterval(() => {
-    if (
-      !hasActiveQueuedWorkbook() ||
-      Date.now() - startedAt > 30_000 ||
-      !tabManager?.findSheetsTab()
-    ) {
-      if (workbookNudgeTimer) clearInterval(workbookNudgeTimer)
-      workbookNudgeTimer = null
-      return
-    }
-    sendSheetsMenuAction('open')
-  }, 700)
+function startQueuedWorkbookNudge(targetContents?: WebContents): void {
+  queuedWorkbookNudger.start(targetContents)
 }
 
 // ---- project folders (decision 0088) ----
@@ -10712,14 +10772,7 @@ function installDockMenu(): void {
 // env vars, so fall back to the system HTTP proxy. The renderer uses Chromium's system proxy and
 // is unaffected. Same bootstrap as slides-main startSlidesStandalone.
 async function installMainProcessProxy(): Promise<void> {
-  let proxyUrl = [
-    process.env.HTTPS_PROXY,
-    process.env.https_proxy,
-    process.env.HTTP_PROXY,
-    process.env.http_proxy,
-    process.env.ALL_PROXY,
-    process.env.all_proxy,
-  ].find((v) => v && /^https?:\/\//.test(v))
+  let proxyUrl = resolveProxyUrlFromEnv(process.env)
   if (!proxyUrl) {
     try {
       // PAC/rule proxies answer per-host; one dispatcher serves every main-process
@@ -10734,12 +10787,12 @@ async function installMainProcessProxy(): Promise<void> {
   }
   if (!proxyUrl) return
   try {
-    const { ProxyAgent, setGlobalDispatcher } = await import('undici')
-    setGlobalDispatcher(new ProxyAgent(proxyUrl))
+    const dispatcher = await installProxyRoutingDispatcher({ proxyUrl })
+    setAiProxyRouteResolver((url) => dispatcher.routeFor(url))
     // strip user:pass credentials before logging
-    console.log('[proxy] main-process fetch via', proxyUrl.replace(/\/\/[^@/]*@/, '//***@'))
+    console.log('[proxy] main-process fetch via', redactProxyUrl(proxyUrl))
   } catch (e) {
-    console.warn('[proxy] failed to set ProxyAgent:', e)
+    console.warn('[proxy] failed to set proxy dispatcher:', e)
   }
 }
 
@@ -11050,8 +11103,8 @@ async function openTemplateCopyTab(copy: TemplateCopy): Promise<OpenedCopyTab | 
     throw err
   }
   const tabId = manager.openSheetsTab(backingPath)
-  startQueuedWorkbookNudge()
   const contents = manager.webContentsForTab(tabId)
+  startQueuedWorkbookNudge(contents)
   return contents ? { tabId, contents } : null
 }
 

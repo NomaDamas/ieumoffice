@@ -1586,4 +1586,11 @@ export const tr = {
   appSpellChangedAll: '"{word}" içeren {count} hücre düzeltildi.',
   appOdsImportNotice: 'ODS bir xlsx kopyası olarak açıldı. Kaydetmek bir xlsx dosyası yazar.',
   appOdsFormulasDropped: '{count} formül yalnızca değer olarak tutuldu.',
+  appWorkbookLoadFailedTitle: 'Yeni çalışma kitabı açılamadı',
+  appWorkbookLoadFailedBody:
+    'Çalışma kitabı dosyası oluşturulamadı veya yüklenemedi. Veri kaybını önlemek için düzenleme duraklatıldı.',
+  appWorkbookLoadRetry: 'Yeniden dene',
+  appChartFilterApplied: 'Filtre uygulandı: {value}',
+  appChartFilterCleared: 'Filtre temizlendi: {value}',
+  appChartFilterBroken: 'Bağlı filtre hücresi bulunamadı; tıklama filtresi temizlendi.',
 } satisfies Record<keyof typeof zh, string>

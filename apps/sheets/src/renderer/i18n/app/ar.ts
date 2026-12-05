@@ -1542,4 +1542,11 @@ export const ar = {
   // ── ODS import ──
   appOdsImportNotice: 'تم فتح ملف ODS كنسخة xlsx. سيؤدي الحفظ إلى حفظ ملف xlsx.',
   appOdsFormulasDropped: 'تم الاحتفاظ بقيم {count} من الصيغ فقط دون صيغها.',
+  appWorkbookLoadFailedTitle: 'تعذر فتح مصنف جديد',
+  appWorkbookLoadFailedBody:
+    'فشل إنشاء ملف المصنف أو تحميله. تم إيقاف التحرير مؤقتًا لمنع فقدان البيانات.',
+  appWorkbookLoadRetry: 'إعادة المحاولة',
+  appChartFilterApplied: 'تم تطبيق عامل التصفية: {value}',
+  appChartFilterCleared: 'تم مسح عامل التصفية: {value}',
+  appChartFilterBroken: 'لم يتم العثور على خلية التصفية المرتبطة؛ تم مسح عامل تصفية النقر.',
 } satisfies Record<keyof typeof zh, string>

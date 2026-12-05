@@ -42,6 +42,7 @@
     "./print-layout-bridge": "./src/print-layout-bridge.ts",
     "./print-layout-channels": "./src/print-layout-channels.ts",
     "./print-window": "./src/print-window.ts",
+    "./proxy-dispatcher": "./src/proxy-dispatcher.ts",
     "./remote-image": "./src/remote-image.ts",
     "./fetch-image-bytes": "./src/fetch-image-bytes.ts",
     "./renderer-protocol": "./src/renderer-protocol.ts",

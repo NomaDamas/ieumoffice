@@ -1443,8 +1443,18 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
     void handleInsertPivotChart(ctx.visualContext(), command.slice('insert-pivot-chart:'.length))
     return
   }
-  if (command === 'slicer-open') {
-    handleOpenSlicerPicker(ctx.pivotContext())
+  if (
+    command === 'slicer-open' ||
+    command === 'slicer-open:pivot' ||
+    command === 'slicer-open:cell'
+  ) {
+    const mode =
+      command === 'slicer-open:pivot'
+        ? 'pivot'
+        : command === 'slicer-open:cell'
+          ? 'cell'
+          : undefined
+    handleOpenSlicerPicker(ctx.pivotContext(), mode)
     return
   }
   if (command === 'timeline-open') {

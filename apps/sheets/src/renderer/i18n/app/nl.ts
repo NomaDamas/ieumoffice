@@ -1626,4 +1626,11 @@ export const nl = {
   appOdsImportNotice:
     'Het ODS-bestand is geopend als een xlsx-kopie. Opslaan schrijft een xlsx-bestand.',
   appOdsFormulasDropped: 'Van {count} formules zijn alleen de waarden behouden.',
+  appWorkbookLoadFailedTitle: 'Kan geen nieuwe werkmap openen',
+  appWorkbookLoadFailedBody:
+    'Het maken of laden van het werkmapbestand is mislukt. Bewerken is gepauzeerd om gegevensverlies te voorkomen.',
+  appWorkbookLoadRetry: 'Opnieuw proberen',
+  appChartFilterApplied: 'Filter toegepast: {value}',
+  appChartFilterCleared: 'Filter gewist: {value}',
+  appChartFilterBroken: 'Gekoppelde filtercel niet gevonden; het klikfilter is gewist.',
 } satisfies Record<keyof typeof zh, string>

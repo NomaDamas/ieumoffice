@@ -3371,6 +3371,12 @@ export interface DesktopApi {
   /// Returns true once when this tab was opened via "New Spreadsheet" from the
   /// shell home.
   consumeNewBlankWorkbook(): Promise<boolean>
+  /// Main -> renderer notification when creating or loading a new file-backed workbook fails.
+  onWorkbookLoadFailed?(callback: (payload: { reason: string }) => void): () => void
+  /// Pulls a pending workbook load error emitted before the renderer mounted.
+  consumeWorkbookLoadError?(): Promise<{ reason: string } | null>
+  /// Retries creating/loading the file-backed new workbook for this tab.
+  retryWorkbookLoad?(): Promise<{ ok: boolean }>
   /// MCP visible-grid bridge (see renderer/mcp-bridge.ts): the shell pushes one
   /// command at a time; the renderer executes it and reports the correlated
   /// result. onMcpCommand returns unsubscribe.
@@ -3404,9 +3410,11 @@ export interface DesktopApi {
   /// What the image and search tools can do right now (sheets-owned channel)
   aiToolCapabilities(): Promise<AiToolCapabilities>
   /// Web search (main-process Serper/DuckDuckGo, shared with docs/slides)
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /// Read one web page as text (shared ai:read-url handler), paged by character offset
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /// Cancel a single in-flight read_url / web_search call without aborting the AI stream
+  cancelToolCall?(callId: string): Promise<void>
   /// Image search (same shared main-process channel as docs/slides)
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResponse>
   /// AI image generation (sheets-owned channel)

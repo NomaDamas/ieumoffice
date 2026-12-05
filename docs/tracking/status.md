@@ -64,6 +64,13 @@ Windows에서 Rust `xlsx-engine` 458개, 엔진 10개(`docx-engine`·`doc2docx`�
 
 ## 된 것
 
+- **엑셀 시트 네이티브 대화형 대시보드 및 1~5단계 안정화(결정 0220).**
+  - **새 스프레드시트 파일 기반 모드 강제·비상 양방향 동기화:** 새 빈 시트 생성 알림을 해당 탭 `webContents`에 직접 전달하고 생성·로드 실패 시 인메모리 폴백 대신 오류 배너와 다시 시도를 제공한다. 파일 기반 빈 시트에 붙여넣은 칸을 `effectiveLazySheetExtent`와 `ensureRangeLoaded` 범위 클램프로 AI가 즉시 읽도록 보강했고, 인메모리 비상 경로에도 Univer 라이브 그리드 단일 진실 원천·역동기화·비파괴 패치·라이브 `Sheet1` 검사 안전망을 두었다.
+  - **프록시 루프백·`NO_PROXY` 우회 및 진단 로그:** 공용 라우팅 디스패처(`ProxyRoutingDispatcher`)와 `setAiProxyRouteResolver`를 껍데기·엑셀·슬라이드·CLI 4개 진입점에 적용해 루프백(`localhost`, `*.localhost`, `127.0.0.0/8`, `::1`, `0.0.0.0`)과 `NO_PROXY`(와일드카드·접미사·포트·IPv4 CIDR·`*`) 요청이 외부 프록시를 우회하도록 하고, 네트워크·타임아웃 실패 시 비밀 값 없이 호스트·라우팅 경로(`direct` | `proxy`)·원인 코드를 1줄 경고로 남긴다.
+  - **에이전트 폭주·도구 정지·질문 카드·시트 삭제 가드레일:** 실질 변경 뒤 연속 읽기·서식 다듬기 정체(기본 6턴)를 추가 LLM 호출 없이 로컬 22개 언어 요약으로 마무리하며 대화 이력과 적용 변경을 보존한다. `read_url`(35초)·`web_search`(20초) 클라이언트 하드 타임아웃과 호출별 `ai:tool-cancel` IPC 취소를 전 편집기에 연결했다. A2UI v1.0 질문 카드 규격을 유지한 채 검증 전 관대 자동 보정과 내부 재시도 실패 줄 숨김을 적용했고, 비어 있지 않은 시트 `delete_sheet`는 질문 카드 1회 제한과 독립된 인라인 확인 카드로 승인·거절(배치 전체 취소)을 받으며 `find_cells` 0건 날조 방지 경고를 더했다.
+  - **편집·복구·조작성 수정:** 11개 전체 편집기에 편집·모달·드롭다운·발표 모드를 존중하는 창 전역 `Esc` AI 중지 훅을 연결하고, 엑셀 HTTP 502 이후 `aiBusy` 즉시 해제·재시도 정상화, 시트 전환·스냅숏 로드 직후 rAF 캔버스 리페인트, 저메모리 크래시 뒤 고아 복구 탭 클릭 복구, 22개 언어 `aiToolPropose` 즉시 적용 문구 정비, 날짜 수식 서식·열 너비 가이드를 반영했다.
+  - **시트 네이티브 차트 클릭 필터·통합 슬라이서·동적 간트 가이드:** 원본 엑셀 문서 엔진(`packages/xlsx-gateway`, `apps/sheets/native/xlsx-engine`) 변경 0줄을 유지한 채, 범주형 네이티브 차트 클릭 교차 필터링(재클릭 시 `allValue` 복원, 편집·서식 창 열림 시 기존 서식 선택 유지), `.slicer-stack` 피벗(다중 선택)·일반 필터 셀(단일 선택 + 전체 해제) 통합 슬라이서, 리본·차트 우클릭·서식 창 수동 UI, AI 도구 4종(`bind_chart_filter`, `unbind_chart_filter`, `add_slicer`, `remove_slicer`), `_ieum_cf_*`/`_ieum_cs_*`/`_ieum_ps_*` 표준 정의된 이름 영속화·재열기 자동 복원·시트명 변경 추적·이음오피스 UI 숨김, 조건부 서식 기반 동적 간트 차트 가이드를 구현했다.
+  - **검증 결과:** 전체 47개 작업 공간 `typecheck`, `eslint` 오류 0건, 변경 196파일 Prettier 검사, `licenses`, `check:theme-colors`, `check:english-comments`, `check:lang-count`, `check:help-langs`, `check:skill-version`, `check:no-genspark`, 영향 단위 테스트(2,763건 + `xlsx-gateway` 462건 + 기존 회귀 104건) 통과, `sheets`·`docs`·`slides`·`cli`·`shell` 빌드 통과, `E2E_NO_VIDEO=1` Playwright E2E(`e2e/sheets-interactive-dashboard.spec.ts`, `stubAiReady`) 통과.
 - 한글 메모 창이 열려 있으면 AI 편집을 거절해 메모를 달 위치를 지킨다. HWPX 저장 중에도 본문 입력을 받고, 내보낸 뒤에 고친 내용은 미저장 상태로 남긴다(결정 0203).
 - **PPT 가리기 저장.** 서식 속성이 없던 글자 구간도 통째로 가려 저장하면 다시 열었을 때 표시가 남고, 다른 파일로 읽을 때 이름표로 나온다.
 - 마크다운의 한 목록 항목 안에서 코드 블록 뒤에 이어지는 글을 열고 저장할 수 있다.

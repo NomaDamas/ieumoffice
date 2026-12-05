@@ -118,6 +118,11 @@ import { DocumentPassword } from '@genoffice/electron-utils/document-password'
 import { documentPasswordText } from '@genoffice/ui/document-password-strings'
 import { atomicWriteVia, withDocumentWriteLock } from '@genoffice/electron-utils/atomic-write'
 import {
+  installProxyRoutingDispatcher,
+  redactProxyUrl,
+  resolveProxyUrlFromEnv,
+} from '@genoffice/electron-utils/proxy-dispatcher'
+import {
   brandText,
   createI18n,
   getUiLang,
@@ -137,6 +142,7 @@ import {
   isAiOverloadedError,
   chatForProvider,
   maxOutputTokensOf,
+  setAiProxyRouteResolver,
   setAiUserAgent,
   setRescueFetch,
   streamForProvider,
@@ -160,6 +166,7 @@ import {
 } from '@genoffice/xlsx-gateway/gateway/csv-import'
 import {
   abortMediaCalls,
+  abortToolCall,
   aiToolCapabilities,
   readAiSettingsFile,
   webSearchTool,
@@ -168,7 +175,7 @@ import {
   generateImageTool,
   localMediaRoots,
   isLocalMediaPathAllowed,
-  withMediaCallSignal,
+  withToolCallSignal,
   type AiToolCapabilities,
 } from '@genoffice/ai-search'
 import {
@@ -3013,9 +3020,44 @@ export function sendSheetsMenuAction(
   activeSheetsWebContents?.send(IPC_CHANNELS.menuAction, action)
 }
 
-/** An already-mounted renderer polled for its queued workbook before one existed. */
-export function nudgeQueuedWorkbook(contents: WebContents): void {
+/** An already-mounted renderer polled for its queued workbook before one existed,
+ *  or the shell nudges a specific tab without touching the global active target. */
+export function nudgeQueuedWorkbook(contents: WebContents): boolean {
+  if (contents.isDestroyed()) return false
+  if (typeof contents.isCrashed === 'function' && contents.isCrashed()) return false
   contents.send(IPC_CHANNELS.menuAction, 'open')
+  return true
+}
+
+/** Main -> renderer notification when creating or loading a new file-backed workbook fails. */
+export const SHEETS_WORKBOOK_LOAD_FAILED_CHANNEL = 'sheets:workbook-load-failed'
+/** Renderer -> main pull of a pending load-failure notice emitted before mount. */
+export const SHEETS_CONSUME_WORKBOOK_LOAD_ERROR_CHANNEL = 'sheets:consume-workbook-load-error'
+/** Renderer -> main retry request when the user clicks Retry on the error banner. */
+export const SHEETS_RETRY_WORKBOOK_LOAD_CHANNEL = 'sheets:retry-workbook-load'
+
+const queuedWorkbookLoadErrors = new Map<number, string>()
+let retryNewBlankHook: ((contents: WebContents) => Promise<void> | void) | null = null
+
+/** Shell registers how a failed new-workbook tab retries file-backed creation. */
+export function setSheetsRetryNewBlankHook(
+  fn: ((contents: WebContents) => Promise<void> | void) | null,
+): void {
+  retryNewBlankHook = fn
+}
+
+/** Deliver a file-backed workbook load failure to a specific tab so it pauses
+ *  editing with a retry banner instead of silently entering in-memory demo mode. */
+export function notifyQueuedWorkbookLoadFailed(contents: WebContents, reason: string): boolean {
+  if (contents.isDestroyed()) return false
+  if (typeof contents.isCrashed === 'function' && contents.isCrashed()) return false
+  const normalized = reason.trim() || 'Unknown error'
+  queuedWorkbookLoadErrors.set(contents.id, normalized)
+  contents.once('destroyed', () => {
+    queuedWorkbookLoadErrors.delete(contents.id)
+  })
+  contents.send(SHEETS_WORKBOOK_LOAD_FAILED_CHANNEL, { reason: normalized })
+  return true
 }
 
 // ---- AI settings persistence (main process avoids renderer CORS for the chat/stream proxy) ----
@@ -3577,15 +3619,23 @@ const queuedWorkbookPaths = new Map<number, string>()
 
 /** queue a workbook this tab's first selectWorkbook call opens without a dialog (shell routing) */
 export function queueWorkbookForView(contents: WebContents, path: string): void {
+  queuedWorkbookLoadErrors.delete(contents.id)
   queuedWorkbookPaths.set(contents.id, path)
   contents.once('destroyed', () => {
     queuedWorkbookPaths.delete(contents.id)
   })
 }
 
+/** is a specific tab still waiting for its renderer to consume a shell-queued workbook? */
+export function hasQueuedWorkbookForView(contents: WebContents | null | undefined): boolean {
+  if (!contents || contents.isDestroyed()) return false
+  if (typeof contents.isCrashed === 'function' && contents.isCrashed()) return false
+  return queuedWorkbookPaths.has(contents.id)
+}
+
 /** is the active tab still waiting for the renderer to consume a shell-queued workbook? */
 export function hasActiveQueuedWorkbook(): boolean {
-  return activeSheetsWebContents !== null && queuedWorkbookPaths.has(activeSheetsWebContents.id)
+  return hasQueuedWorkbookForView(activeSheetsWebContents)
 }
 
 /** set by shell for home:new-sheet: renderer opens blank workbook instead of demo */
@@ -4142,6 +4192,22 @@ export function registerSheetsIpc(): void {
    * this once it is ready and triggers the open itself.
    */
   ipcMain.handle('sheets:has-queued-workbook', (event) => queuedWorkbookPaths.has(event.sender.id))
+
+  ipcMain.handle(SHEETS_CONSUME_WORKBOOK_LOAD_ERROR_CHANNEL, (event): { reason: string } | null => {
+    sessionFor(event)
+    const reason = queuedWorkbookLoadErrors.get(event.sender.id)
+    if (reason === undefined) return null
+    queuedWorkbookLoadErrors.delete(event.sender.id)
+    return { reason }
+  })
+
+  ipcMain.handle(SHEETS_RETRY_WORKBOOK_LOAD_CHANNEL, async (event): Promise<{ ok: boolean }> => {
+    sessionFor(event)
+    queuedWorkbookLoadErrors.delete(event.sender.id)
+    if (!retryNewBlankHook) return { ok: false }
+    await retryNewBlankHook(event.sender)
+    return { ok: true }
+  })
 
   // ---- headless export mode (--headless-export) ----
 
@@ -5818,20 +5884,33 @@ export function registerSheetsAiIpc(): void {
     abortMediaCalls(event.sender.id)
   })
 
+  ipcMain.handle(IPC_CHANNELS.aiToolCancel, (event, callId: unknown) => {
+    sessionFor(event)
+    const parsedCallId = z.string().trim().min(1).max(256).parse(callId)
+    abortToolCall(event.sender.id, parsedCallId)
+  })
+
   // Shared search tools (content + images): Serper with DuckDuckGo fallback
   // (same source as slides/docs)
-  ipcMain.handle('ai:web-search', async (event, query: unknown, maxResults?: unknown) => {
-    sessionFor(event)
-    try {
-      return await webSearchTool(
-        SETTINGS_PATH(),
-        z.string().parse(query),
-        typeof maxResults === 'number' ? maxResults : 6,
-      )
-    } catch (err) {
-      return { results: [], method: 'error', error: String(err) }
-    }
-  })
+  ipcMain.handle(
+    'ai:web-search',
+    async (event, query: unknown, maxResults?: unknown, callId?: unknown) => {
+      sessionFor(event)
+      try {
+        const parsedCallId = z.string().max(256).optional().parse(callId)?.trim() || undefined
+        return await withToolCallSignal(event.sender, parsedCallId, (signal) =>
+          webSearchTool(
+            SETTINGS_PATH(),
+            z.string().parse(query),
+            typeof maxResults === 'number' ? maxResults : 6,
+            { signal },
+          ),
+        )
+      } catch (err) {
+        return { results: [], method: 'error', error: String(err) }
+      }
+    },
+  )
   ipcMain.handle('ai:image-search', async (event, query: unknown, maxResults?: unknown) => {
     sessionFor(event)
     try {
@@ -5845,11 +5924,12 @@ export function registerSheetsAiIpc(): void {
     }
   })
   // Read one web page as text (the read_url tool), paged by character offset.
-  // A long download ends with the tab or when the tab's AI run is stopped.
-  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown) => {
+  // A long download ends with the tab, per-call cancel (ai:tool-cancel), or Stop.
+  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown, callId?: unknown) => {
     sessionFor(event)
     try {
-      return await withMediaCallSignal(event.sender, (signal) =>
+      const parsedCallId = z.string().max(256).optional().parse(callId)?.trim() || undefined
+      return await withToolCallSignal(event.sender, parsedCallId, (signal) =>
         readUrlTool(
           SETTINGS_PATH(),
           z.string().parse(url),
@@ -7005,21 +7085,15 @@ export {
 async function applyMainProcessProxy(): Promise<void> {
   const setDispatcher = async (proxyUrl: string) => {
     try {
-      const { ProxyAgent, setGlobalDispatcher } = await import('undici')
-      setGlobalDispatcher(new ProxyAgent(proxyUrl))
+      const dispatcher = await installProxyRoutingDispatcher({ proxyUrl })
+      setAiProxyRouteResolver((url) => dispatcher.routeFor(url))
       // strip user:pass credentials before logging
-      console.log('[proxy] main-process fetch via', proxyUrl.replace(/\/\/[^@/]*@/, '//***@'))
+      console.log('[proxy] main-process fetch via', redactProxyUrl(proxyUrl))
     } catch (e) {
-      console.warn('[proxy] failed to set ProxyAgent:', e)
+      console.warn('[proxy] failed to set proxy dispatcher:', e)
     }
   }
-  const envProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy ||
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.ALL_PROXY ||
-    process.env.all_proxy
+  const envProxy = resolveProxyUrlFromEnv(process.env)
   if (envProxy) {
     await setDispatcher(envProxy)
     return
