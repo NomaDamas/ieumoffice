@@ -3371,6 +3371,12 @@ export interface DesktopApi {
   /// Returns true once when this tab was opened via "New Spreadsheet" from the
   /// shell home.
   consumeNewBlankWorkbook(): Promise<boolean>
+  /// Main -> renderer notification when creating or loading a new file-backed workbook fails.
+  onWorkbookLoadFailed?(callback: (payload: { reason: string }) => void): () => void
+  /// Pulls a pending workbook load error emitted before the renderer mounted.
+  consumeWorkbookLoadError?(): Promise<{ reason: string } | null>
+  /// Retries creating/loading the file-backed new workbook for this tab.
+  retryWorkbookLoad?(): Promise<{ ok: boolean }>
   /// MCP visible-grid bridge (see renderer/mcp-bridge.ts): the shell pushes one
   /// command at a time; the renderer executes it and reports the correlated
   /// result. onMcpCommand returns unsubscribe.

@@ -58,6 +58,7 @@ import {
 import type { LazyWorkbookState, UniverRuntime } from './univer-state'
 import {
   clearVisualSelection,
+  type ChartClickFilterController,
   type ChartEditData,
   type ChartVectorRead,
   type ShapeEditChanges,
@@ -73,6 +74,7 @@ export interface VisualActionContext {
   chartEditRef: { current: (chartPath: string, edit: ChartEditData) => void }
   chartVectorRef: { current: (chartPath: string, range: string) => Promise<ChartVectorRead> }
   shapeEditRef: { current: (visualId: string, changes: ShapeEditChanges) => void }
+  chartClickFilter?: ChartClickFilterController | undefined
   setMessage: (message: string) => void
   setRevision: (revision: number) => void
   setPreview: (plan: ChangePlan | null) => void
@@ -94,6 +96,7 @@ function queueCtxVisualInstall(ctx: VisualActionContext, runtime: UniverRuntime)
     ctx.chartEditRef,
     ctx.chartVectorRef,
     ctx.shapeEditRef,
+    ctx.chartClickFilter,
   )
 }
 

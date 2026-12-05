@@ -24,6 +24,8 @@ import {
   AiToolsUnsupportedNotice,
   AiSubscriptionUsageLine,
   AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   IconArrowUp,
   IconStop,
   AiEmptyHints,
@@ -161,6 +163,8 @@ interface ToolActivity {
   output?: string
   /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
   input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** A question tool's input as JSON for the transcript; undefined when it cannot be written. */
@@ -206,16 +210,22 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   lang: Lang
   tools: ToolActivity[] | undefined
   restored: boolean | undefined
+  isError?: boolean | undefined
 }): ReactElement | null {
   if (!tools || tools.length === 0) return null
-  if (!restored) return <AiWorkSteps lang={lang} steps={tools} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
   return (
     <>
-      <AiWorkSteps lang={lang} steps={tools.filter((tool) => !isQuestionToolActivity(tool))} />
+      <AiWorkSteps
+        lang={lang}
+        steps={tools.filter((tool) => !isQuestionToolActivity(tool))}
+        isError={isError}
+      />
       {questionToolActivities(tools).map((activity, k) => (
         <AiQuestionReceipt key={`q${k}`} lang={lang} activity={activity} />
       ))}
@@ -963,6 +973,7 @@ export function AiPanel({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             output: execution.output?.slice(0, TOOL_OUTPUT_MAX_CHARS),
           }
           // a question card is kept whole (input and output) so a reopened chat redraws it
@@ -994,10 +1005,12 @@ export function AiPanel({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           // A reasoning model can spend the entire output budget on thinking and close the
           // turn with finish_reason=length and no prose at all — the bare "(no reply)" read
           // as the assistant ignoring the user. Name the truncation, as docs already does.
@@ -1317,6 +1330,12 @@ export function AiPanel({
     msgQueue.hold()
     loopRef.current?.cancel()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () => document.fullscreenElement !== null,
+  })
 
   /** the composer's typed text: the chosen skills ride along */
   const sendTyped = () => {
@@ -1689,7 +1708,12 @@ export function AiPanel({
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError && !blocked ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
-              <ReplyToolSteps lang={lang} tools={entry.tools} restored={entry.restored} />
+              <ReplyToolSteps
+                lang={lang}
+                tools={entry.tools}
+                restored={entry.restored}
+                isError={entry.isError}
+              />
               {blocked ? (
                 <AiBlockedNotice
                   kind={blocked.kind}

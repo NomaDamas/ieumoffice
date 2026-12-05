@@ -81,11 +81,11 @@ Selection principle: one chart answers one question; for multiple comparison dim
 - Build interactive dashboards with a **calculation/summary sheet (live formulas)** + a **filter dropdown cell** (`set_data_validation` with `kind:"list"` or `"listRef"`) + **native `add_chart`** + **`bind_chart_filter`** + **`add_slicer` (`kind:"cell"`)**.
 - Do **not** draw fake text-art bars with `REPT("█", ...)` for dashboard charts — use native `add_chart` visuals backed by summary formulas (`SUMIFS` / `COUNTIFS` / `AVERAGEIFS` referencing the filter cell).
 - **Two-batch ordering (mandatory)**: apply the aggregation formula batch first and confirm the computed read-back values have finished calculating before calling `add_chart`, because `add_chart` reads current values from the grid.
-- Wire chart-to-filter and slicer interactivity once the chart and filter dropdown cell are in place:
-  - `{op:"bind_chart_filter", chartPath, filterSheetId, filterCell, clearValue?}` — binds clicks on chart bars/slices/points to write the clicked category into `filterCell` (clicking the active category again resets it to `clearValue`, e.g. `"All"`).
-  - `{op:"unbind_chart_filter", chartPath}` — removes the click-filter binding from a chart.
-  - `{op:"add_slicer", kind:"cell", sheetId, filterSheetId, filterCell, anchorCell?, title?}` — inserts a floating slicer widget bound to a dropdown-validated filter cell (`kind:"pivot"` binds to a PivotTable field).
-  - `{op:"remove_slicer", slicerId}` — removes an existing slicer.
+- Wire chart-to-filter and slicer interactivity with the dedicated tools once the chart and filter dropdown cell are in place:
+  - `bind_chart_filter({ chartPath, targetCell, targetSheetId?, allValue? })` — binds clicks on chart bars/slices/points to write the clicked category into `targetCell` (clicking the active category again resets it to `allValue`, e.g. `"All"` or `"전체"`).
+  - `unbind_chart_filter({ chartPath })` — removes the click-filter binding from a chart.
+  - `add_slicer({ kind:"cell", targetCell, targetSheetId?, title?, optionsRange?, allValue? })` — inserts a floating slicer widget bound to a dropdown-validated filter cell (`kind:"pivot"` takes `{ kind:"pivot", pivotPath, fieldName, title? }`).
+  - `remove_slicer({ slicerId })` — removes an existing slicer.
 
 ## Dynamic Gantt chart standard pattern
 

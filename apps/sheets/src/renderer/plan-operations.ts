@@ -42,6 +42,7 @@ import {
   StructuralShiftError,
 } from '@genoffice/xlsx-gateway/gateway/xlsx-structure'
 import { MAX_PATCH_ENTRY_BYTES } from '../shared/desktop-api'
+import { reconcileAdapterFromUniver } from './demo-sync'
 import { isSheetRemoved } from './edit-journal'
 import { cellKey, parseFormulaReferences } from './formula-closure'
 import { fillFormulaCostError, quadraticFormulaError, type FormulaCostSheet } from './formula-cost'
@@ -799,6 +800,9 @@ export function proposeOperations(
     }
   }
   try {
+    // Reconcile any live user edits (typed/pasted values, sheet additions/renames)
+    // from Univer into the emergency in-memory adapter before planning.
+    reconcileAdapterFromUniver(ctx.univerRef.current, ctx.adapterRef.current)
     const snapshot = ctx.adapterRef.current.getSnapshot()
     const demoSheets = demoFormulaCostSheets(snapshot.sheets)
     // convert_to_values freezes each formula cell to its COMPUTED value,
@@ -962,6 +966,9 @@ export function runDeterministicPlan(
     }
   }
   try {
+    // Reconcile any live user edits (typed/pasted values, sheet additions/renames)
+    // from Univer into the emergency in-memory adapter before planning.
+    reconcileAdapterFromUniver(ctx.univerRef.current, ctx.adapterRef.current)
     const snapshot = ctx.adapterRef.current.getSnapshot()
     const activeId = ctx.univerRef.current?.univerAPI
       .getActiveWorkbook()

@@ -799,6 +799,28 @@ const desktopApi: DesktopApi = {
     const result: unknown = await ipcRenderer.invoke('sheets:consume-new-blank')
     return result === true
   },
+  onWorkbookLoadFailed(callback) {
+    const listener = (_event: unknown, payload: unknown): void => {
+      const reason =
+        isRecord(payload) && typeof payload.reason === 'string' && payload.reason.trim().length > 0
+          ? payload.reason.trim()
+          : 'Unknown error'
+      callback({ reason })
+    }
+    ipcRenderer.on(IPC_CHANNELS.workbookLoadFailed, listener)
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.workbookLoadFailed, listener)
+  },
+  async consumeWorkbookLoadError() {
+    const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.consumeWorkbookLoadError)
+    if (isRecord(result) && typeof result.reason === 'string' && result.reason.trim().length > 0) {
+      return { reason: result.reason.trim() }
+    }
+    return null
+  },
+  async retryWorkbookLoad() {
+    const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.retryWorkbookLoad)
+    return { ok: isRecord(result) && result.ok === true }
+  },
   onMcpCommand(callback) {
     const listener = (_event: unknown, message: unknown): void => {
       if (

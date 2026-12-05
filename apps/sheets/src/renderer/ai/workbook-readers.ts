@@ -11,7 +11,11 @@ import type { InMemoryWorkbookAdapter } from '@genoffice/xlsx-gateway/domain/in-
 import type { CellFormatState, CellScalar } from '@genoffice/xlsx-gateway/domain/workbook.types'
 import { readLiveCell, readLiveWorksheetCells } from '../demo-sync'
 import { planFileTableRegistrations } from '../file-tables'
-import { isInternalBindingDefinedName } from '../interactive-bindings'
+import {
+  isInternalBindingDefinedName,
+  parseInteractiveBindings,
+  type InteractiveBindings,
+} from '../interactive-bindings'
 import { toSelectionFormat } from '../selection-format'
 import { lazyCellReader } from '../univer-sync'
 import { lazySheetScreenExtent, type LazyWorkbookState, type UniverRuntime } from '../univer-state'
@@ -333,6 +337,16 @@ export function getActiveSheetInfo(
         ...(frozen?.columns?.length ? { selectionColumns: frozen.columns } : {}),
       }
     : {}
+  const interactiveBindings: InteractiveBindings | undefined = (() => {
+    try {
+      if (workbook && typeof workbook.getDefinedNames === 'function') {
+        return parseInteractiveBindings(workbook.getDefinedNames())
+      }
+    } catch {
+      // Defined names facade unavailable on minimal mocks.
+    }
+    return undefined
+  })()
   const state = ctx.lazyWorkbookRef.current
   if (state) {
     const worksheet = workbook?.getActiveSheet()
@@ -375,6 +389,7 @@ export function getActiveSheetInfo(
           types: visual.chart?.chartTypes.join('+') ?? '',
           sheetId: visual.sheetId,
         })),
+      ...(interactiveBindings ? { interactiveBindings } : {}),
     }
   }
   const snapshot = ctx.adapterRef.current.getSnapshot()
@@ -449,6 +464,7 @@ export function getActiveSheetInfo(
             sheetId: visual.sheetId,
           })),
         ),
+      ...(interactiveBindings ? { interactiveBindings } : {}),
     }
   }
   // Fallback for unit-test environments with no mounted Univer runtime.

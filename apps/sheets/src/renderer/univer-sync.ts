@@ -167,6 +167,7 @@ import {
   installWorkbookVisuals,
   isChartEditorOpen,
   isVisualDragActive,
+  type ChartClickFilterController,
   type ChartEditData,
   type ChartVectorRead,
   type ShapeEditChanges,
@@ -8645,6 +8646,7 @@ export function queueVisualInstall(
   chartEditRef?: { current: (chartPath: string, edit: ChartEditData) => void },
   chartVectorRef?: { current: (chartPath: string, range: string) => Promise<ChartVectorRead> },
   shapeEditRef?: { current: (visualId: string, changes: ShapeEditChanges) => void },
+  chartClickFilter?: ChartClickFilterController,
 ): void {
   const state = lazyWorkbookRef.current
   if (!state) return
@@ -8706,6 +8708,7 @@ export function queueVisualInstall(
       shapeEditRef
         ? { onEdit: (visualId, changes) => shapeEditRef.current(visualId, changes) }
         : undefined,
+      chartClickFilter,
     )
   }, 100)
 }
