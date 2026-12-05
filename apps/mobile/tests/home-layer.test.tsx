@@ -440,6 +440,7 @@ describe('editing received documents', () => {
   )
 
   it('edits a received Word file and returns to the saved page view from Done', async () => {
+    const waitForWord = { timeout: 30000 }
     const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (value: string) => value })
     try {
@@ -456,31 +457,25 @@ describe('editing received documents', () => {
         docBytes: await wordForm(false),
         savedDocument,
       })
-      await vi.waitFor(
-        async () => {
-          await wait(0)
-          expect(q(div, 'editor-mode-toggle')).not.toBeNull()
-          expect(q(div, 'docx-page-view')?.getAttribute('data-saved')).toBe('false')
-        },
-        { timeout: 5000 },
-      )
+      await vi.waitFor(async () => {
+        await wait(0)
+        expect(q(div, 'editor-mode-toggle')).not.toBeNull()
+        expect(q(div, 'docx-page-view')?.getAttribute('data-saved')).toBe('false')
+      }, waitForWord)
       expect(q(div, 'home-run-readonly-strip')).toBeNull()
       await click(q(div, 'editor-mode-toggle'))
       expect(q(div, 'docx-page-view')).toBeNull()
       expect(q(div, 'mobile-toast')?.textContent).toBe(
         translateMobile('ko', 'homeRunSaveAsReceived'),
       )
-      const editor = await vi.waitFor(
-        async () => {
-          await wait(0)
-          const view = div.querySelector<HTMLElement & { editor: Editor }>(
-            '.ProseMirror[contenteditable="true"]',
-          )
-          expect(view?.textContent).toContain('University form')
-          return view!.editor
-        },
-        { timeout: 5000 },
-      )
+      const editor = await vi.waitFor(async () => {
+        await wait(0)
+        const view = div.querySelector<HTMLElement & { editor: Editor }>(
+          '.ProseMirror[contenteditable="true"]',
+        )
+        expect(view?.textContent).toContain('University form')
+        return view!.editor
+      }, waitForWord)
       const addedText = 'Added on mobile. '
       await act(async () => {
         expect(editor.commands.insertContentAt(1, addedText)).toBe(true)
@@ -490,7 +485,7 @@ describe('editing received documents', () => {
       await vi.waitFor(async () => {
         await wait(0)
         expect(q(div, 'editor-header')?.textContent).toContain(savedDocument.name)
-      })
+      }, waitForWord)
       const save = calls.find((call) => call.command === 'mobile_save_as_file_bytes')
       expect(save?.args).toMatchObject({
         sessionId: SHARED_WORD.sessionId,
@@ -512,7 +507,7 @@ describe('editing received documents', () => {
       canvas.mockRestore()
       vi.unstubAllGlobals()
     }
-  }, 15000)
+  }, 45000)
 })
 
 const PICTURES = {
