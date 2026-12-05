@@ -15,6 +15,7 @@ import { executeOps, opNames } from './ops'
 import { odtGuardRefusalText, odtToolRefusal, startOdtToolCall } from './odt-tools'
 import { clipExcerpt, repliesOf, resolveCommentAnchor } from './comment-ops'
 import { readBlocks, rewriteBlocks, rewriteSelection } from './rewrite'
+import { hasParagraphAnchors, isProtectedInlineObject } from './inherit-formatting'
 import {
   PAGE_SETUP_TOOL,
   SECTION_BREAK_TOOL,
@@ -74,6 +75,7 @@ import {
   buildRevisionsContext,
   insertBlocksAfter,
   isBlankDocument,
+  isProtectedRewriteBlock,
   parseHtmlFragment,
   replaceBlockRange,
   type AiHfState,
@@ -117,7 +119,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   {
     name: 'insert_content',
     description:
-      'Insert new content at a given position (restricted HTML, may contain multiple blocks). For writing/continuing/generating new content; to rewrite existing content use replace_blocks.',
+      'Insert new content at a given position (restricted HTML, may contain multiple blocks). For writing/continuing/generating new content. Existing-object tokens (<keep id>, <span id>, <a id>) must stay in their original range; use replace_blocks to rewrite it.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -134,7 +136,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   {
     name: 'write_document',
     description:
-      '[For long new content: a whole document, a chapter, a full report, article or translation] Hands the writing to the system writer, which streams restricted HTML straight into the document while the user watches; you never write the text yourself. Give a concrete plan (title, section outline with the key points of each, tone, target length) and put every fact, figure, name and quote the text must use into context — the writer sees only the plan and context, not the conversation. Omit afterBlockIndex on a blank document; on a document with content, pass afterBlockIndex to insert after that block, or replaceDocument=true when the user asked to rewrite everything. Short additions (a paragraph or two) use insert_content instead.',
+      '[For long new content: a whole document, a chapter, a full report, article or translation] Hands the writing to the system writer, which streams restricted HTML straight into the document while the user watches; you never write the text yourself. Give a concrete plan (title, section outline with the key points of each, tone, target length) and put every fact, figure, name and quote the text must use into context — the writer sees only the plan and context, not the conversation. Omit afterBlockIndex on a blank document; on a document with content, pass afterBlockIndex to insert after that block. Use replaceDocument=true only for a requested full rewrite of a document without protected objects or anchors. For documents with such objects or anchors, use replace_blocks on separate ranges. Short additions (a paragraph or two) use insert_content instead.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1448,6 +1450,21 @@ function executeToolUnguarded(
   )
 }
 
+function hasProtectedDocumentContent(doc: ProseMirrorNode): boolean {
+  let found = false
+  doc.descendants((node, _pos, parent) => {
+    if (found) return false
+    found = hasParagraphAnchors(node) || isProtectedInlineObject(node) ||
+      node.type.name === 'docTable' || node.type.name === 'docProtected' ||
+      (parent === doc && isProtectedRewriteBlock(node))
+    return !found
+  })
+  return found
+}
+
+const WHOLE_WRITE_OBJECT_ERROR =
+  'This document contains protected objects or anchors. Use read_blocks and rewrite separate ranges with replace_blocks to preserve them.'
+
 async function writeDocument(
   editor: Editor,
   call: AgentToolCall,
@@ -1474,6 +1491,9 @@ async function writeDocument(
       summary,
       'the document is not blank: pass afterBlockIndex to insert the new content after a block, or replaceDocument=true when the user asked to rewrite the whole document',
     )
+  }
+  if (position.kind === 'whole' && hasProtectedDocumentContent(editor.state.doc)) {
+    return fail(summary, WHOLE_WRITE_OBJECT_ERROR)
   }
   const str = (v: unknown) => (v === undefined || v === null ? undefined : String(v))
   const draft = new DraftLanding(editor, numIds, position)
@@ -1520,6 +1540,7 @@ async function writeDocument(
     position.kind === 'whole' &&
     (isBlankDocument(editor) || call.input.replaceDocument === true)
   ) {
+    if (hasProtectedDocumentContent(editor.state.doc)) return fail(summary, WHOLE_WRITE_OBJECT_ERROR)
     replaceBlockRange(editor, 0, editor.state.doc.childCount - 1, nodes, track)
   } else {
     insertBlocksAfter(editor, draft.indexBefore(), nodes, track)
@@ -1600,14 +1621,14 @@ function executeSyncTool(
       if (echo) return fail(t('aiSumInsertContent'), echo)
       let nodes: ReturnType<typeof parseHtmlFragment>
       try {
-        nodes = parseHtmlFragment(html, numIds)
+        nodes = parseHtmlFragment(html, numIds, 'insert')
       } catch (e) {
         return fail(t('aiSumInsertContent'), e instanceof Error ? e.message : String(e))
       }
       if (nodes.length === 0)
         return fail(t('aiSumInsertContent'), 'html did not parse into any content blocks')
       const count = editor.state.doc.childCount
-      if (isBlankDocument(editor)) {
+      if (isBlankDocument(editor) && !hasProtectedDocumentContent(editor.state.doc)) {
         // the blank template's single empty paragraph gets replaced
         replaceBlockRange(editor, 0, count - 1, nodes, track)
         return {
@@ -2218,6 +2239,7 @@ function executeSyncTool(
         selection: scope,
         dryRun,
         styles: extras?.styles,
+        anchorCleanup: { notes, comments },
       })
       if (!outcome.ok) return fail(t('aiSumApplyCommands'), outcome.error ?? 'op execution failed')
       if (dryRun) {

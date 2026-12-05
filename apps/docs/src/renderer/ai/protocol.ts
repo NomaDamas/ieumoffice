@@ -13,8 +13,11 @@ import { pmTableToModel, tableModelToPmNode, type PmMark, type PmNode } from '..
 import { equationBlockJson, inlineEquationNodeJson } from '../editor/equation'
 import {
   baseTextStyle,
+  guardTableRewrite,
   inheritFrom,
   inheritTableFormatting,
+  isProtectedInlineObject,
+  PARAGRAPH_ANCHOR_ATTRS,
   sameBlockRole,
 } from './inherit-formatting'
 import {
@@ -128,6 +131,8 @@ export const HTML_RULES = [
 
 export const KEEP_RULES = [
   'read_blocks and the selection HTML mark, inside the text, what the tags above cannot write. replace_blocks and replace_selection must carry these tokens:',
+  '- [Protected content: …] and [Protected formula: …] are notices. Leave those blocks in place and call replace_blocks separately on either side; never write the notices into the document.',
+  '- A table cell or code paragraph with protected objects must keep its original text. If a rewrite is refused, keep the table grid or code paragraph in place, or split the rewrite around it.',
   '- <keep id="k…" what="footnote 1"/> is an object you cannot edit: a footnote or endnote mark, a picture, a field or cross-reference result, a symbol, a checkbox, an index entry, ruby text or an imported formula. Copy it unchanged and move it with the words it belongs to.',
   '- <span id="k…">…</span> carries formatting or a comment range the tags cannot express (color, highlight, font, a comment). Reword the text inside freely; keep the span around the words that carry it.',
   '- <a href="…" id="k…"> keeps a link (you may change the href); an <a> without an id is a new link.',
@@ -1252,13 +1257,19 @@ function parseBlockquote(el: Element, tokens: boolean): PmNode | null {
   )
 }
 
+function rejectProtectedReadNotice(text: string): void {
+  if (/\[protected\s+(?:content|formula)\s*:/i.test(text)) {
+    throw new Error('Remove the [Protected content: …] or [Protected formula: …] notice from html and split replace_blocks around the protected block.')
+  }
+}
+
 /**
  * Parse a restricted HTML fragment returned by the model into top-level PmNodes.
  * Tolerates markdown code fences and plain-text responses. `keep: 'tokens'`
  * reads keep tokens as pseudo nodes for restoreBlocks (rewrites only).
  */
-export function parseHtmlFragment(raw: string, numIds: NumIds, keep?: 'tokens'): PmNode[] {
-  const tokens = keep === 'tokens'
+export function parseHtmlFragment(raw: string, numIds: NumIds, mode?: 'tokens' | 'insert'): PmNode[] {
+  const tokens = mode === 'tokens'
   let text = raw.trim()
   const fence = /```(?:html)?\s*([\s\S]*?)```/.exec(text)
   if (fence) text = fence[1].trim()
@@ -1267,6 +1278,7 @@ export function parseHtmlFragment(raw: string, numIds: NumIds, keep?: 'tokens'):
 
   // plain text response (no tags): one paragraph per blank-line-separated chunk
   if (!/<[a-z][\s\S]*>/i.test(text)) {
+    rejectProtectedReadNotice(text)
     return text
       .split(/\n{2,}/)
       .map((para) =>
@@ -1276,6 +1288,13 @@ export function parseHtmlFragment(raw: string, numIds: NumIds, keep?: 'tokens'):
   }
 
   const parsed = new DOMParser().parseFromString(text, 'text/html')
+  rejectProtectedReadNotice(parsed.body.textContent ?? '')
+  if (mode === 'insert' && (
+    parsed.body.querySelector('keep[id], span[id]') ||
+    Array.from(parsed.body.querySelectorAll('a[id]')).some(tokenIdOf)
+  )) {
+    throw new Error('insert_content takes new content only. Remove existing-object tokens, or use replace_blocks in the original range to keep them.')
+  }
   const out: PmNode[] = []
   const pushFormula = (el: Element) => {
     const latex = (el.textContent ?? '').trim()
@@ -1350,6 +1369,7 @@ export function parseInlineFragment(raw: string, keep?: 'tokens'): PmNode[] {
     )
   }
   const parsed = new DOMParser().parseFromString(`<p>${text}</p>`, 'text/html')
+  rejectProtectedReadNotice(parsed.body.textContent ?? '')
   const p = parsed.body.firstElementChild
   return p ? parseInline(p, [], keep === 'tokens') : []
 }
@@ -1367,6 +1387,84 @@ function revisionDate(): string {
 
 /** blocks whose content ins/del marks can fully represent (tracked replace) */
 const TRACKABLE_TYPES = new Set(['docParagraph', 'docHeading', 'docListItem'])
+
+export function isProtectedRewriteBlock(node: ProseMirrorNode): boolean {
+  if (node.attrs.sdtShell) return true
+  if (TRACKABLE_TYPES.has(node.type.name) || node.type.name === 'docTable') return false
+  return !node.attrs.formulaDisplay?.latex
+}
+
+export function guardPlainTextRewrite(
+  doc: ProseMirrorNode,
+  start: number,
+  end: number,
+  parsed: PmNode[],
+  tracked: boolean,
+): Map<number, PmNode> {
+  const tables: Array<{ block: ProseMirrorNode; index: number }> = []
+  const code = new Map<number, PmNode>()
+  for (let i = start; i <= end; i++) {
+    const block = doc.child(i)
+    if (block.type.name === 'docTable') {
+      if (isTrackedDeleted(block)) guardTableRewrite(block, undefined, i, tracked)
+      else tables.push({ block, index: i })
+      continue
+    }
+    if (block.type.name !== 'docParagraph') continue
+    const old = block.toJSON() as PmNode
+    if (!isCodeParagraph(old)) continue
+    let hasObject = false
+    block.forEach((child) => { if (isProtectedInlineObject(child)) hasObject = true })
+    if (!hasObject) continue
+    const replacement = parsed[i - start]
+    if (tracked || !replacement || !isCodeParagraph(replacement) ||
+        inlineToPlainText(old.content) !== inlineToPlainText(replacement.content)) {
+      throw new Error(`Cannot rewrite code block ${i}: it contains protected objects. Keep its text and position unchanged, or split the rewrite around this block. With Track Changes on, rewrite only ranges outside this block.`)
+    }
+    code.set(i - start, old)
+  }
+  const replacements = parsed.filter((node) => node.type === 'docTable')
+  tables.forEach(({ block, index }, i) =>
+    guardTableRewrite(block, replacements.length === tables.length ? replacements[i] : undefined, index, tracked),
+  )
+  return code
+}
+
+export function restoreUnchangedCode(nodes: PmNode[], code: Map<number, PmNode>, start: number): void {
+  for (const [index, original] of code) {
+    if ((nodes[index].attrs?.docxIndex ?? null) !== (original.attrs?.docxIndex ?? null)) {
+      throw new Error(`Split the rewrite around code block ${start + index} to keep its protected objects in place.`)
+    }
+    const attrs = { ...original.attrs }
+    for (const key of PARAGRAPH_ANCHOR_ATTRS) delete attrs[key]
+    nodes[index] = { ...original, attrs }
+  }
+}
+
+/** Range anchors must move once, independently of which blocks lent their formatting. */
+export function carryParagraphAnchors(
+  doc: ProseMirrorNode,
+  start: number,
+  end: number,
+  nodes: PmNode[],
+): void {
+  const paragraphs = nodes.filter((node) => TRACKABLE_TYPES.has(node.type))
+  const first = paragraphs[0]
+  const last = paragraphs.at(-1)
+  for (const key of PARAGRAPH_ANCHOR_ATTRS) {
+    const values = new Set<string>()
+    for (let i = start; i <= end; i++) {
+      const anchors = doc.child(i).attrs[key]
+      if (Array.isArray(anchors)) for (const value of anchors) values.add(value)
+    }
+    if (values.size === 0) continue
+    const target = key === 'commentEnds' ? last : first
+    if (!target) {
+      throw new Error('The range contains bookmarks or comment endpoints. Include a paragraph, heading or list item to keep those anchors.')
+    }
+    target.attrs = { ...target.attrs, [key]: [...values] }
+  }
+}
 
 // ---- formatting inheritance for rewrites ----
 

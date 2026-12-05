@@ -1,8 +1,15 @@
 import type { Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import type { Transaction } from '@tiptap/pm/state'
 import type { PmMark, PmNode } from '../editor/convert'
-import { commentAnchors } from '../editor/comments'
+import {
+  collectAnchor,
+  COMMENT_ENDPOINTS,
+  emptyAnchors,
+  renumberNotes,
+  settleAnchors,
+  type Anchored,
+  type AnchorCleanupAccess,
+} from './anchor-cleanup'
 import { isTrackedDeleted } from './doc-utils'
 import { baseTextStyle } from './inherit-formatting'
 import {
@@ -21,16 +28,18 @@ import {
   type KeepInventory,
   type TextItem,
 } from './keep-tokens'
-import { noteAnchors, renumber, type AiNotesAccess, type NoteKind } from './note-ops'
 import {
   blockRangePositions,
   blockReplacementTr,
+  carryParagraphAnchors,
+  guardPlainTextRewrite,
   inheritBlockFormatting,
   inlineReplacementTr,
+  isProtectedRewriteBlock,
   modelViewOfRange,
   parseHtmlFragment,
   parseInlineFragment,
-  replaceBlockRange,
+  restoreUnchangedCode,
   type AiTrack,
   type NumIds,
 } from './protocol'
@@ -43,10 +52,8 @@ export interface RewriteRequest {
   drop?: unknown
 }
 
-export interface RewriteEnv {
+export interface RewriteEnv extends AnchorCleanupAccess {
   track?: AiTrack
-  notes?: AiNotesAccess
-  comments?: { remove?(id: string): boolean }
 }
 
 export interface RewriteOutcome {
@@ -108,59 +115,22 @@ function whereIsIn(editor: Editor): (key: string) => number | null {
   }
 }
 
-interface Anchored {
-  notes: Array<{ kind: NoteKind; id: string }>
-  comments: Set<string>
-}
-
 function anchoredIn(doc: ProseMirrorNode, from: number, to: number): Anchored {
-  const notes: Anchored['notes'] = []
-  const comments = new Set<string>()
-  doc.nodesBetween(from, to, (node) => {
-    if (node.type.name === 'docNoteRef')
-      notes.push({ kind: node.attrs.kind as NoteKind, id: String(node.attrs.id) })
-    if (node.isInline) {
-      const mark = node.marks.find((m) => m.type.name === 'comment')
-      for (const id of String(mark?.attrs.ids ?? '').split(' ')) if (id) comments.add(id)
-    }
-    return true
-  })
+  const anchors = emptyAnchors()
+  doc.nodesBetween(from, to, (node) => collectAnchor(node, anchors))
   doc.forEach((block) => {
-    for (const key of ['commentStarts', 'commentEnds']) {
+    for (const key of COMMENT_ENDPOINTS) {
       const ids = block.attrs?.[key]
-      if (Array.isArray(ids)) for (const id of ids) comments.delete(String(id))
+      if (Array.isArray(ids)) for (const id of ids) anchors.comments.delete(String(id))
     }
   })
-  return { notes, comments }
+  return anchors
 }
 
 function trackedCommentNote(env: RewriteEnv, before: Anchored): string {
   return env.track && before.comments.size > 0
     ? ' As a tracked change, the comments stay on the original (struck-through) text, not on the new text; accepting the change removes them, as in Word.'
     : ''
-}
-
-function renumberNotes(tr: Transaction): void {
-  renumber(tr, 'footnote')
-  renumber(tr, 'endnote')
-}
-
-function settleAnchors(editor: Editor, before: Anchored, env: RewriteEnv): void {
-  if (env.track) return
-  const notes = env.notes
-  if (notes) {
-    const live = noteAnchors(editor.state.doc)
-    for (const { kind, id } of before.notes) {
-      if (live.has(`${kind}:${id}`)) continue
-      if ((notes.protectedMarkBlock?.(kind, id) ?? null) !== null) continue
-      if (notes.list(kind).some((n) => n.id === id)) notes.remove(kind, id)
-    }
-  }
-  const remove = env.comments?.remove
-  if (remove && before.comments.size > 0) {
-    const live = new Set(commentAnchors(editor.state.doc).map((a) => a.id))
-    for (const id of before.comments) if (!live.has(id)) remove.call(env.comments, id)
-  }
 }
 
 function blocksBetween(doc: ProseMirrorNode, from: number, to: number): ProseMirrorNode[] {
@@ -178,22 +148,34 @@ export function rewriteBlocks(
   env: RewriteEnv & { numIds: NumIds; format?: 'literal-html' },
 ): RewriteOutcome {
   const label = `blocks ${range.start}-${range.end}`
+  const doc = editor.state.doc
+  const protectedIndexes: number[] = []
+  for (let i = range.start; i <= range.end; i++) {
+    if (isProtectedRewriteBlock(doc.child(i))) protectedIndexes.push(i)
+  }
+  if (protectedIndexes.length > 0) {
+    return fail(`Not applied: protected block(s) ${protectedIndexes.join(', ')} in ${label}. Split the rewrite into separate replace_blocks calls that exclude those blocks.`)
+  }
   if (env.format === 'literal-html') {
-    let nodes: PmNode[]
     try {
-      nodes = parseHtmlFragment(req.html, env.numIds)
+      const parsed = parseHtmlFragment(req.html, env.numIds)
+      if (parsed.length === 0) return fail('html did not parse into any content blocks')
+      const code = guardPlainTextRewrite(doc, range.start, range.end, parsed, !!env.track)
+      const nodes = inheritBlockFormatting(editor, range.start, range.end, parsed, !env.track)
+      restoreUnchangedCode(nodes, code, range.start)
+      if (!env.track) carryParagraphAnchors(doc, range.start, range.end, nodes)
+      const built = blockReplacementTr(editor, range.start, range.end, nodes, env.track)
+      if ('error' in built) return fail(built.error)
+      editor.view.dispatch(built.tr)
+      return {
+        ok: true,
+        output: `Replaced ${label} with ${nodes.length} block(s); the new blocks kept the replaced blocks' formatting. Block indexes have changed; use get_document_context if needed.`,
+      }
     } catch (e) {
       return fail(errorText(e))
     }
-    if (nodes.length === 0) return fail('html did not parse into any content blocks')
-    replaceBlockRange(editor, range.start, range.end, nodes, env.track)
-    return {
-      ok: true,
-      output: `Replaced ${label} with ${nodes.length} block(s); the new blocks kept the replaced blocks' formatting. Block indexes have changed; use get_document_context if needed.`,
-    }
   }
   const view = modelViewOfRange(editor, range.start, range.end)
-  const doc = editor.state.doc
   const unread = view.formatted.filter((i) => !wasShown(editor, doc.child(i)))
   if (unread.length > 0) {
     const read = readBlocks(editor, range, 0)
@@ -206,12 +188,14 @@ export function rewriteBlocks(
   const drop = parseDrop(req.drop, inv)
   if (Array.isArray(drop)) return fail(keepIssuesMessage(drop, inv, label))
   let parsed: PmNode[]
+  let code: ReturnType<typeof guardPlainTextRewrite>
   try {
     parsed = parseHtmlFragment(req.html, env.numIds, 'tokens')
+    if (parsed.length === 0) return fail('html did not parse into any content blocks')
+    code = guardPlainTextRewrite(doc, range.start, range.end, parsed, !!env.track)
   } catch (e) {
     return fail(errorText(e))
   }
-  if (parsed.length === 0) return fail('html did not parse into any content blocks')
   const inherited = inheritBlockFormatting(editor, range.start, range.end, parsed, !env.track)
   const restored = restoreBlocks(inherited, inv, drop)
   if (!restored.ok) return fail(keepIssuesMessage(restored.issues, inv, label, whereIsIn(editor)))
@@ -220,6 +204,8 @@ export function rewriteBlocks(
   const before = anchoredIn(doc, from, to)
   let built: ReturnType<typeof blockReplacementTr>
   try {
+    restoreUnchangedCode(restored.nodes, code, range.start)
+    if (!env.track) carryParagraphAnchors(doc, range.start, range.end, restored.nodes)
     built = blockReplacementTr(
       editor,
       range.start,
@@ -232,9 +218,9 @@ export function rewriteBlocks(
     return fail(errorText(e))
   }
   if ('error' in built) return fail(built.error)
-  if (before.notes.length > 0) renumberNotes(built.tr)
+  if (before.notes.size > 0) renumberNotes(built.tr)
   editor.view.dispatch(built.tr)
-  settleAnchors(editor, before, env)
+  if (!env.track) settleAnchors(editor, before, env)
   recordShown(editor, blocksBetween(editor.state.doc, built.inserted.from, built.inserted.to))
   const tally = keepTallyText(inv, restored.used, drop)
   return {
@@ -311,9 +297,9 @@ export function rewriteSelection(
   const oldText = redactTextBetween(editor.getJSON(), from, to, ' ')
   const before = anchoredIn(doc, from, to)
   const tr = inlineReplacementTr(editor, from, to, nodes, env.track, restored.once)
-  if (before.notes.length > 0) renumberNotes(tr)
+  if (before.notes.size > 0) renumberNotes(tr)
   editor.view.dispatch(tr)
-  settleAnchors(editor, before, env)
+  if (!env.track) settleAnchors(editor, before, env)
   const { from: newFrom, to: newTo } = editor.state.selection
   const newText = redactTextBetween(editor.getJSON(), newFrom, newTo, ' ')
   const tally = keepTallyText(inv, restored.used, drop)

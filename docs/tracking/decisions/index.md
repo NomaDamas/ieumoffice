@@ -197,6 +197,7 @@
 | [0199](0199-design-diversity-original-slides.md)              | Design Diversity 스타일 견본을 원본 팩 슬라이드로 바꾸고 50종으로 줄인다(0178을 고침)                             | 2026-12-04 |
 | [0200](0200-middle-button-autoscroll.md)                      | 가운데 버튼 자동 스크롤을 문서 편집기 모두에 같게 둔다(PDF는 누른 채 끌기를 지킨다)                               | 2026-12-04 |
 | [0201](0201-docx-redaction-in-cross-file-reads.md)             | 첨부·묻기·색인·만들기에서 워드의 가리기를 적용한다                                                                | 2026-12-04 |
+| [0202](0202-docs-ai-rewrite-guards.md)                        | 워드 AI 다시 쓰기에서 책갈피와 여러 문단 메모의 양 끝을 승계한다                                                 | 2026-12-04 |
 | [0203](0203-hwp-memo-edit-lock.md)                            | 한글 메모 창이 앵커를 읽기 전에 편집을 잠그고 HWPX 저장 중 본문 입력을 받는다                                     | 2026-12-04 |
 | [0204](0204-confirm-hidden-mindmap-link-changes.md)           | 마인드맵의 숨은 링크를 바꾸거나 지우기 전에 묻는다                                                                | 2026-12-04 |
 | [0205](0205-xlsx-save-keeps-existing-file.md)                 | 엑셀 저장에서 rename이 거절되면 기존 파일을 보존하고 쓰기 실패 시 복구한다                                        | 2026-12-04 |
