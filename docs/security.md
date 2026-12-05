@@ -264,6 +264,8 @@
 
 **보호 폴더**: `~/.claude`(로그인 저장소 포함), `~/.codex`, `~/.gemini`, `~/.genoffice`, `~/.ieumoffice`, 앱 데이터 폴더(키가 든 `ai-settings.json` 포함). 앱의 판단은 이 경로를 읽거나 쓰는 요청과 이 경로를 적은 명령을 어느 허락 방식에서든 거절한다. Claude에는 같은 경로의 읽기·쓰기 거부 규칙을, Codex에는 권한 프로필의 거부(`deny`) 경로로 함께 준다.
 
+세션 루트와 그 아래에 등록된 프로젝트의 `.ieumoffice/`도 세션 시작 시 보호 폴더에 넣는다(결정 0215). 앱에 오는 쓰기 요청은 현재 열린 탭과 떼어 낸 창을 조회해 판정하며, 승인 카드에서 허락을 눌렀을 때 다시 판정한다. Codex·Claude의 프로그램 규칙은 시작 시점의 경로를 사용한다. Antigravity는 ACP 승인 요청에서 앱 정책을 적용한다. 프로그램이 앱에 묻지 않는 쓰기에 관한 한계는 결정 0215에 적었다.
+
 **Claude Code**
 
 - 고정된 인자로 띄운다. `--restricted`, `--setting-sources ""`, `--strict-mcp-config`(사용자 설정·훅·플러그인·MCP 없음), `--tools`로 정한 10개 도구(Read, Edit, Write, Glob, Grep, Bash, PowerShell, Skill, WebSearch, WebFetch), `--permission-prompts host --permission-prompt-tool stdio`(권한 요청이 앱으로 온다). `bypassPermissions`와 `--dangerously-skip-permissions`는 쓰지 않는다.

@@ -137,6 +137,10 @@ function extractPaths(
       'target_file',
       'FilePath',
       'file_path',
+      'SourcePath',
+      'sourcePath',
+      'DestinationPath',
+      'destinationPath',
       'DirectoryPath',
       'SearchPath',
       'Cwd',
@@ -205,6 +209,7 @@ export function antigravityAgentAction(
     lower.includes('write') ||
     lower.includes('edit') ||
     lower.includes('replace') ||
+    lower.includes('rename') ||
     lower.includes('delete')
   ) {
     return { kind: 'write', tool: name || 'write_file', paths }
@@ -353,6 +358,16 @@ export async function startAntigravityAgentSession(
   // the session's server tokens are in there: no tool of the program reads it, in any mode
   const protectedPaths = [...options.protectedPaths, antigravityMcpConfigDir(geminiDir)]
   const openDocuments = new Set(options.openDocuments)
+  const policyFor = (action: AgentAction) =>
+    agentPolicyVerdict(action, {
+      mode: options.mode,
+      projectRoot: options.projectRoot,
+      openDocuments: options.getOpenDocuments?.() ?? [...openDocuments],
+      protectedPaths,
+      skillBundleDir: options.skillBundleDir,
+      allowances,
+      platform,
+    })
   const allowances: AgentSessionAllowances & { webHosts: Set<string> } = {
     webSearch: false,
     webHosts: new Set<string>(),
@@ -415,15 +430,7 @@ export async function startAntigravityAgentSession(
           client.respond(rpcId, { outcome: selectOptionId(rec?.options, false) })
           return
         }
-        const verdict = agentPolicyVerdict(action, {
-          mode: options.mode,
-          projectRoot: options.projectRoot,
-          openDocuments: [...openDocuments],
-          protectedPaths,
-          skillBundleDir: options.skillBundleDir,
-          allowances,
-          platform,
-        })
+        const verdict = policyFor(action)
         if (verdict.decision === 'allow') {
           client.respond(rpcId, { outcome: selectOptionId(rec?.options, true) })
           return
@@ -665,17 +672,18 @@ export async function startAntigravityAgentSession(
       const pending = pendingPermissions.get(id)
       if (!pending || stopped || !client) return
       pendingPermissions.delete(id)
-      if (answer.allow && answer.scope === 'session') {
+      const allow = answer.allow && policyFor(pending.action).decision !== 'deny'
+      if (allow && answer.scope === 'session') {
         if (pending.action.kind === 'web-search') allowances.webSearch = true
         if (pending.action.kind === 'web-fetch' && pending.action.host) {
           allowances.webHosts.add(pending.action.host)
         }
       }
-      if (!answer.allow) {
+      if (!allow) {
         onEvent({ type: 'tool', action: pending.action, status: 'denied' })
       }
       client.respond(pending.rpcId, {
-        outcome: selectOptionId(pending.optionsRaw, answer.allow),
+        outcome: selectOptionId(pending.optionsRaw, allow),
       })
     },
     setOpenDocuments(paths: string[]): void {
