@@ -45,6 +45,7 @@ pub const INCOMING_RELATIVE_DIR: &str = "ieum-tmp/home/incoming";
 /// Where documents are copied while being read or written, relative to the app cache directory.
 /// A copy of the original stays here only when a failed write could not be undone.
 pub const WRITE_WORK_RELATIVE_DIR: &str = "ieum-tmp/home/write";
+pub const SAF_RECOVERY_DIR: &str = "recovery";
 
 /// Where PDF print jobs are staged before being handed to the OS print spooler.
 pub const PRINT_WORK_RELATIVE_DIR: &str = "ieum-tmp/print";
@@ -1439,20 +1440,42 @@ pub fn write_uri_from_file(
     work_dir: &Path,
 ) -> Result<(), NativeFsError> {
     std::fs::create_dir_all(work_dir).map_err(io_error)?;
-    let rollback = unique_work_path(work_dir, "rollback");
+    let saf = uri.starts_with("content://");
+    let recovery_dir = work_dir.join(SAF_RECOVERY_DIR);
+    if saf {
+        std::fs::create_dir_all(&recovery_dir).map_err(io_error)?;
+    }
+    let rollback = unique_work_path(if saf { &recovery_dir } else { work_dir }, "rollback");
+    let pending = rollback.with_extension("pending");
     if let Err(err) = bridge.copy_uri_to_file(uri, &rollback) {
         let _ = std::fs::remove_file(&rollback);
         return Err(err);
     }
-    match stream_and_verify(bridge, uri, src, work_dir) {
-        Ok(()) => {
+    if saf {
+        if let Err(err) = mark_saf_write_started(&rollback, &pending, uri) {
+            let _ = std::fs::remove_file(&pending);
             let _ = std::fs::remove_file(&rollback);
-            Ok(())
+            return Err(err);
         }
+    }
+    let complete = || {
+        if saf {
+            let done = pending.with_extension("complete");
+            std::fs::rename(&pending, &done).map_err(io_error)?;
+            sync_directory(&recovery_dir)?;
+            let _ = std::fs::remove_file(&rollback);
+            let _ = std::fs::remove_file(done);
+        } else {
+            let _ = std::fs::remove_file(&rollback);
+        }
+        Ok(())
+    };
+    match stream_and_verify(bridge, uri, src, work_dir) {
+        Ok(()) => complete(),
         Err(err) => {
             let restored = stream_and_verify(bridge, uri, &rollback, work_dir).is_ok();
             let note = if restored {
-                let _ = std::fs::remove_file(&rollback);
+                complete()?;
                 "original restored".to_string()
             } else {
                 format!(
@@ -1463,6 +1486,52 @@ pub fn write_uri_from_file(
             Err(NativeFsError::new(err.kind, format!("{}; {note}", err.detail)))
         }
     }
+}
+
+fn mark_saf_write_started(backup: &Path, marker: &Path, uri: &str) -> Result<(), NativeFsError> {
+    use std::io::Write;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(backup)
+        .and_then(|file| file.sync_all())
+        .map_err(io_error)?;
+    let mut record = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(marker)
+        .map_err(io_error)?;
+    record.write_all(uri.as_bytes()).map_err(io_error)?;
+    record.sync_all().map_err(io_error)?;
+    let dir = marker.parent().expect("a rollback marker has a parent");
+    sync_directory(dir)?;
+    sync_directory(dir.parent().expect("the recovery directory has a parent"))
+}
+
+fn sync_directory(path: &Path) -> Result<(), NativeFsError> {
+    #[cfg(unix)]
+    std::fs::File::open(path)
+        .and_then(|dir| dir.sync_all())
+        .map_err(io_error)?;
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+/// SAF writes from an earlier process for which the original bytes are still available.
+pub fn has_interrupted_saf_write(work_dir: &Path, started_at: std::time::SystemTime) -> bool {
+    let Ok(entries) = std::fs::read_dir(work_dir.join(SAF_RECOVERY_DIR)) else {
+        return false;
+    };
+    entries.filter_map(Result::ok).any(|entry| {
+        let path = entry.path();
+        path.extension().is_some_and(|ext| ext == "pending")
+            && !path.with_extension("complete").is_file()
+            && path.with_extension("").is_file()
+            && entry
+                .metadata()
+                .and_then(|meta| meta.modified())
+                .is_ok_and(|time| time < started_at)
+    })
 }
 
 /// Writes the local file `src` into a newly created document at `uri` (from `create_save_file`)

@@ -72,6 +72,7 @@ interface MockOptions {
   readonly pickedDocument?: MobileDocSession
   readonly savedDocument?: MobileDocSession
   readonly docBytes?: Uint8Array
+  readonly interruptedSafWrite?: boolean
 }
 
 function makeMockTransport(options: MockOptions = {}): {
@@ -103,6 +104,8 @@ function makeMockTransport(options: MockOptions = {}): {
       switch (command) {
         case 'mobile_get_app_prefs':
           return prefs as T
+        case 'mobile_home_interrupted_saf_write':
+          return (options.interruptedSafWrite ?? false) as T
         case 'mobile_set_app_prefs':
           prefs = { ...prefs, ...(args as Partial<MobileAppPrefs>) }
           return prefs as T
@@ -222,6 +225,15 @@ async function click(el: Element | null) {
 function q(div: ParentNode, testId: string): HTMLElement | null {
   return div.querySelector(`[data-testid="${testId}"]`)
 }
+
+it.each([true, false])(
+  'shows the SAF backup notice only when the native check reports one (%s)',
+  async (interruptedSafWrite) => {
+    const { div, calls } = await renderApp({ interruptedSafWrite })
+    expect(calls.filter(({ command }) => command === 'mobile_home_interrupted_saf_write')).toHaveLength(1)
+    expect(Boolean(q(div, 'home-saf-recovery'))).toBe(interruptedSafWrite)
+  },
+)
 
 function prefWrites(calls: Call[], key: string): unknown[] {
   return calls

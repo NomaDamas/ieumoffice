@@ -68,6 +68,7 @@ export interface HomeSettingsTab {
 export interface HomeScreenProps {
   readonly recentDocs: readonly RecentDocEntry[]
   readonly recoveryEntries: readonly RecoveryEntry[]
+  readonly interruptedSafWrite?: boolean
   readonly permissionDeniedRecentId: string | null
   readonly defaultHwpFormat: 'hwp' | 'hwpx'
   /** Creates an untitled document of a card's format (the HWP card follows `defaultHwpFormat`). */
@@ -95,6 +96,7 @@ export interface HomeScreenProps {
 export function HomeScreen({
   recentDocs,
   recoveryEntries,
+  interruptedSafWrite,
   permissionDeniedRecentId,
   defaultHwpFormat,
   onCreateNew,
@@ -294,6 +296,11 @@ export function HomeScreen({
 
   const recentBody = (
     <main key="recent" className="mobile-page-body home-frame-body" onScroll={handleBodyScroll}>
+      {interruptedSafWrite && (
+        <p className="mobile-card mobile-recovery-banner" role="status" data-testid="home-saf-recovery">
+          {t('homeInterruptedSafWrite')}
+        </p>
+      )}
       {recoveryEntries.length > 0 && (
         <section
           className="mobile-card mobile-recovery-banner"

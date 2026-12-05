@@ -112,7 +112,9 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   },
   ref,
 ) {
-  const [body, setBody] = useState<string | null>(null)
+  const [body, setBody] = useState<{ html: string; version: number } | null>(null)
+  // A new engine document needs a frame load even when its rendered HTML is identical.
+  const bodyVersion = useRef(0)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const docRef = useRef<EngineDocument | null>(null)
   const editorRef = useRef<FlowEditor | null>(null)
@@ -148,7 +150,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
 
   useEffect(() => {
     if (!bytes || bytes.byteLength === 0) {
-      setBody('')
+      setBody({ html: '', version: ++bodyVersion.current })
       return
     }
     let cancelled = false
@@ -164,7 +166,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         opened = doc
         docRef.current = doc
         pendingRef.current = false
-        setBody(buildFlowHtml(doc))
+        setBody({ html: buildFlowHtml(doc), version: ++bodyVersion.current })
         builtFromRef.current = bytes
       } catch (err) {
         if (!cancelled) onUnavailable?.(err instanceof Error ? err.message : String(err))
@@ -193,11 +195,11 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       body === null
         ? ''
         : buildFlowDocument(
-            body,
+            body.html,
             zoomRef.current,
             langRef.current,
             flowBottomPadPx(reservedRef.current),
-          ),
+          ) + `<!-- ${body.version} -->`,
     [body],
   )
 
