@@ -27,7 +27,7 @@ Android 1판 알파 대응과 워드 트랙을 모바일 통합 가지(`c871219a
   - 무료 연결(OpenRouter `freeOnly: true` `:free` 전용, Gemini API 키), HTTPS 클라우드 BYOK, AI 켜기 스위치(**기본 꺼짐**, 결정 0180).
   - 한글 문서의 AI는 PC 한글 편집기의 도구를 그대로 쓰고(웹·그림·첨부 도구는 뺌), 묻는 것은 공용 A2UI 질문 카드(결정 0164)로 한다.
 - **22개 화면 언어 및 토큰 전용 테마**: `LANGS` 전체 번역과 `packages/ui/src/tokens.css` 토큰 전용 스타일.
-- **CI 검증**: `.github/workflows/mobile-build.yml`에서 Rust 라이선스/테스트, 모바일 TS 테스트, 스튜디오+웹 번들, Android(`aarch64`) 및 iOS(`aarch64-apple-ios`) 미서명 빌드를 검증한다.
+- **CI 검증**: `.github/workflows/mobile-build.yml`에서 Rust 라이선스/테스트, 모바일 TS 테스트, 스튜디오+웹 번들, Android(`aarch64`) 미서명 빌드를 검증한다. iOS 빌드는 GitHub의 macOS 실행기가 자주 배정되지 않아 Codemagic(`codemagic.yaml`의 `ios-testflight`)이 기본이고, GitHub의 iOS 미서명 빌드는 수동 실행에서 `run_ios_build`를 켤 때만 돈다(2026-12-04).
 
 ## 외부 사이트(`ieumoffice.com`) 선행 계약
 

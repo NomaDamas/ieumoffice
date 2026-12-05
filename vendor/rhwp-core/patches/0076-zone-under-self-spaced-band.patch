@@ -1,4 +1,4 @@
-From 8e8dfaf0d125baf0daad5afd79b996952f209398 Mon Sep 17 00:00:00 2001
+From 59a6e77777c6698d43833535e28ffe36ebffe4df Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 14:09:29 +0900
 Subject: [PATCH] fix(columns): start a zone under a self-spaced head band as
@@ -22,7 +22,7 @@ Adds getParagraphLineSegs, a read-only query of a body paragraph's stored lines.
  4 files changed, 96 insertions(+), 3 deletions(-)
 
 diff --git a/src/renderer/layout.rs b/src/renderer/layout.rs
-index c4c6260bf7..3bf5dcd1b1 100644
+index 7ea4d0fe71..bf2fe87fad 100644
 --- a/src/renderer/layout.rs
 +++ b/src/renderer/layout.rs
 @@ -7388,8 +7388,13 @@ impl LayoutEngine {

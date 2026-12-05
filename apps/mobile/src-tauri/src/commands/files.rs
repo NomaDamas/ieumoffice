@@ -77,6 +77,17 @@ pub async fn mobile_read_file_bytes(
     run_blocking_file_op(move || svc.read_file_bytes(&session_id)).await
 }
 
+/// Opens the active protected HWP/HWPX document with a password (see `hwp_unlock`).
+#[tauri::command]
+pub async fn mobile_hwp_unlock(
+    state: State<'_, Arc<MobileFileService>>,
+    session_id: String,
+    password: String,
+) -> MobileResult<ReadFileBytesResult> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || svc.hwp_unlock(&session_id, password)).await
+}
+
 #[tauri::command]
 pub async fn mobile_hwp_new_tabs(
     state: State<'_, Arc<MobileFileService>>,

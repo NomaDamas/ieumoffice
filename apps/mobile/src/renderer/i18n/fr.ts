@@ -32,6 +32,7 @@ export const fr = {
   insertImage: 'Insérer une image',
   insertImageNeedsCaret: 'Touchez d’abord l’endroit du texte où placer l’image.',
   insertImageFailed: 'Impossible de lire ce fichier image.',
+  markdownEmptyDocument: 'Ce document est vide.',
   flowEditRefused: 'Cette modification est impossible ici ; elle a été annulée.',
   aiChangedPlaces: "L'IA a modifié {count} endroits.",
   aiUndoRefused:
@@ -121,6 +122,8 @@ export const fr = {
     'Document ouvert avec le texte actuel. Le suivi des modifications ne sera pas conservé.',
   hwpProtectedSaveError:
     'Les documents HWP protégés par mot de passe ou de distribution ne peuvent pas être enregistrés.',
+  hwpPasswordTitle: 'Ce document HWP est protégé par un mot de passe',
+  hwpPasswordUnsupported: 'Ce type de protection de document HWP ne peut pas encore être ouvert.',
   hwpProtectedShareError:
     'Les documents HWP protégés ne peuvent être partagés qu’en version originale.',
   hwpVerifyFailedPrompt: 'La vérification HWP a échoué. Enregistrez en HWPX.',
@@ -128,6 +131,12 @@ export const fr = {
   hwpLostNotice:
     'L’éditeur a redémarré : ce document ne peut plus être modifié ni enregistré ici. Veuillez le rouvrir. S’il existe une copie de récupération des modifications non enregistrées, vous pouvez la restaurer depuis l’accueil.',
   hwpLostReopen: 'Rouvrir',
+  hwpFlowAiBusy:
+    'L’IA travaille sur le document. Vous pourrez reprendre la saisie quand elle aura terminé.',
+  hwpFlowRecoveryFailed:
+    'La copie de récupération n’a pas pu être enregistrée. Vos modifications en mode lecture sont en mémoire. Réessayez ou partagez la copie avant de fermer.',
+  homeInterruptedSafWrite:
+    'Un enregistrement a été interrompu sur Android. Une copie du fichier d’origine reste disponible pour la récupération.',
   imageTooLargeError: 'L’image dépasse la limite de 5 MiB.',
   imageUnsupportedTypeError: 'Seuls les formats PNG, JPG, GIF et WebP sont pris en charge.',
   aiTitle: 'Assistant IA',

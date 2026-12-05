@@ -31,6 +31,7 @@ export const ko = {
   insertImage: '그림 넣기',
   insertImageNeedsCaret: '그림을 넣을 자리를 글 안에서 먼저 눌러 주세요.',
   insertImageFailed: '이 그림 파일을 읽지 못했습니다.',
+  markdownEmptyDocument: '빈 문서입니다.',
   flowEditRefused: '이 자리에서는 할 수 없는 편집이라 되돌렸습니다.',
   aiChangedPlaces: 'AI가 {count}곳을 고쳤습니다.',
   aiUndoRefused: 'AI가 고친 뒤 문서가 바뀌어 모두 되돌리지 못했습니다.',
@@ -116,12 +117,18 @@ export const ko = {
   hwpTrackingDroppedNotice:
     '변경 추적 문서를 현재 본문으로 열었습니다. 저장 시 추적 기록은 유지되지 않습니다.',
   hwpProtectedSaveError: '암호가 걸렸거나 배포용인 한글 문서는 저장할 수 없습니다.',
+  hwpPasswordTitle: '이 한글 문서는 암호가 걸려 있습니다',
+  hwpPasswordUnsupported: '이 한글 문서의 보호 방식은 아직 열 수 없습니다.',
   hwpProtectedShareError: '암호·배포용 한글 문서는 원본 파일 그대로만 공유할 수 있습니다.',
   hwpVerifyFailedPrompt: 'HWP 저장 검증에 실패했습니다. HWPX로 다른 이름으로 저장해 주세요.',
   hwpBackupFailedError: '덮어쓰기 전 원본 백업에 실패해 저장을 중단했습니다.',
   hwpLostNotice:
     '편집 화면이 다시 시작되어 이 문서를 더 고치거나 저장할 수 없습니다. 다시 열어 주세요. 저장하지 않은 변경은 복구 사본이 있으면 홈에서 되살릴 수 있습니다.',
   hwpLostReopen: '다시 열기',
+  hwpFlowAiBusy: 'AI가 문서를 작업 중이에요. 작업이 끝나면 다시 입력할 수 있어요.',
+  hwpFlowRecoveryFailed:
+    '복구 사본을 저장하지 못했어요. 읽기 화면에서 고친 내용은 메모리에 있어요. 닫기 전에 다시 시도하거나 사본을 공유해 주세요.',
+  homeInterruptedSafWrite: 'Android에서 저장이 중단됐어요. 원본 파일의 복구 사본이 남아 있어요.',
   imageTooLargeError: '그림 크기가 5 MiB 제한을 넘습니다.',
   imageUnsupportedTypeError: 'PNG, JPG, GIF, WebP 그림만 넣을 수 있습니다.',
   aiTitle: 'AI 도우미',

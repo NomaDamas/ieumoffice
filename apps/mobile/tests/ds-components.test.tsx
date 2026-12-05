@@ -56,6 +56,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 function draw(node: React.ReactNode): void {
@@ -118,10 +119,14 @@ describe('buttons', () => {
   it('an icon button needs a name and shows its toggle state', () => {
     draw(<IconButton label="Bold" icon={<Icon>{dot}</Icon>} pressed />)
     const button = host.querySelector('button')
-    expect(button?.getAttribute('aria-label')).toBe('Bold')
+    expect(button?.hasAttribute('aria-label')).toBe(false)
     expect(button?.getAttribute('aria-pressed')).toBe('true')
+    expect(button?.querySelector('.mobile-sr-only')?.textContent).toBe('Bold')
     draw(<IconButton label="Share" icon={<Icon>{dot}</Icon>} />)
     expect(host.querySelector('button')?.hasAttribute('aria-pressed')).toBe(false)
+    // a plain icon button keeps aria-label and adds no text (notices read their text alone)
+    expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Share')
+    expect(host.querySelector('button')?.querySelector('.mobile-sr-only')).toBeNull()
   })
 
   it('a chip draws the home chip look with its pressed state', () => {
@@ -576,16 +581,122 @@ describe('edit bar', () => {
     const named = (name: string) => bar.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)
     expect(named('Undo')?.disabled).toBe(true)
     expect(named('Undo')?.hasAttribute('aria-pressed')).toBe(false)
-    expect(named('Bold')?.getAttribute('aria-pressed')).toBe('true')
+    const bold = bar.querySelector<HTMLButtonElement>('[data-item="bold"]')
+    expect(bold?.hasAttribute('aria-label')).toBe(false)
+    expect(bold?.getAttribute('aria-pressed')).toBe('true')
+    expect(bold?.querySelector('.mobile-sr-only')?.textContent).toBe('Bold')
     expect(named('Format')?.getAttribute('aria-expanded')).toBe('false')
     expect(named('Format')?.hasAttribute('aria-pressed')).toBe(false)
     expect(bar.querySelector('[role="separator"]')).not.toBeNull()
     expect(host.querySelector('[data-testid="plain"]')?.textContent).toBe('Plain')
     // the moving part holds the items, the end keeps its place
-    expect(named('Bold')?.closest('.ds-edit-bar-scroll')).not.toBeNull()
+    expect(bold?.closest('.ds-edit-bar-scroll')).not.toBeNull()
     expect(named('Format')?.closest('.ds-edit-bar-scroll')).toBeNull()
-    act(() => named('Bold')?.click())
+    act(() => bold?.click())
     expect(onPress).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses the visible label once when an edit bar toggle shows text', () => {
+    draw(
+      <EditBar
+        label="Editing tools"
+        items={[
+          {
+            id: 'bold',
+            kind: 'toggle',
+            label: 'Bold',
+            text: 'B',
+            icon: barIcon,
+            showLabel: true,
+            pressed: false,
+            onPress: () => {},
+          },
+        ]}
+      />,
+    )
+    const button = host.querySelector('button')
+    expect(button?.getAttribute('aria-label')).toBe('Bold')
+    expect(button?.getAttribute('aria-pressed')).toBe('false')
+    expect(button?.querySelector('.ds-edit-bar-label')?.textContent).toBe('B')
+    expect(button?.querySelector('.mobile-sr-only')).toBeNull()
+  })
+
+  it.each([
+    ['ltr', 1, 'right'],
+    ['rtl', -1, 'left'],
+  ] as const)('fades only with more content toward the fixed buttons in %s', (dir, sign, edge) => {
+    const items = [{ id: 'bold', label: 'Bold', icon: barIcon, onPress: () => {} }]
+    const fixed = [{ id: 'format', label: 'Format', icon: barIcon, onPress: () => {} }]
+    draw(<EditBar label="Editing tools" items={items} trailing={fixed} />)
+    const scroll = host.querySelector<HTMLDivElement>('.ds-edit-bar-scroll')!
+    scroll.style.direction = dir
+    Object.defineProperties(scroll, {
+      scrollWidth: { value: 200, writable: true },
+      clientWidth: { value: 100 },
+    })
+
+    const scrollTo = (offset: number) => {
+      scroll.scrollLeft = sign * offset
+      scroll.dispatchEvent(new Event('scroll'))
+    }
+    scrollTo(0)
+    expect(scroll.dataset.scrollFade).toBe(edge)
+    scrollTo(99.5)
+    expect(scroll.dataset.scrollFade).toBeUndefined()
+    scrollTo(50)
+    expect(scroll.dataset.scrollFade).toBe(edge)
+    Object.defineProperty(scroll, 'scrollWidth', { value: 100 })
+    scrollTo(0)
+    expect(scroll.dataset.scrollFade).toBeUndefined()
+    Object.defineProperty(scroll, 'scrollWidth', { value: 200 })
+    scrollTo(0)
+    draw(<EditBar label="Editing tools" items={items} />)
+    expect(scroll.dataset.scrollFade).toBeUndefined()
+  })
+
+  it('keeps its scroll observers across renders and tracks added and removed items', async () => {
+    const observe = vi.fn()
+    const unobserve = vi.fn()
+    const disconnect = vi.fn()
+    const resizeObserver = vi.fn(
+      class {
+        observe = observe
+        unobserve = unobserve
+        disconnect = disconnect
+      },
+    )
+    vi.stubGlobal('ResizeObserver', resizeObserver)
+
+    const bold = { id: 'bold', label: 'Bold', icon: barIcon, onPress: () => {} }
+    const italic = { id: 'italic', label: 'Italic', icon: barIcon, onPress: () => {} }
+    const fixed = [{ id: 'format', label: 'Format', icon: barIcon, onPress: () => {} }]
+    const bar = (...items: (typeof bold)[]) => (
+      <EditBar label="Editing tools" items={items} trailing={fixed} />
+    )
+
+    draw(bar(bold))
+    const scroll = host.querySelector<HTMLDivElement>('.ds-edit-bar-scroll')!
+    Object.defineProperties(scroll, {
+      scrollWidth: { get: () => scroll.children.length * 60 },
+      clientWidth: { value: 100 },
+    })
+    expect(observe.mock.calls).toEqual([[scroll], [scroll.firstElementChild]])
+    expect(scroll.dataset.scrollFade).toBeUndefined()
+
+    draw(bar({ ...bold, label: 'Bolder' }))
+    expect(resizeObserver).toHaveBeenCalledTimes(1)
+    expect(disconnect).not.toHaveBeenCalled()
+    expect(observe).toHaveBeenCalledTimes(2)
+
+    await act(async () => root.render(bar(bold, italic)))
+    const added = scroll.lastElementChild!
+    expect(observe).toHaveBeenLastCalledWith(added)
+    expect(scroll.dataset.scrollFade).toBe('right')
+
+    await act(async () => root.render(bar(bold)))
+    expect(unobserve).toHaveBeenCalledWith(added)
+    expect(scroll.dataset.scrollFade).toBeUndefined()
+    expect(resizeObserver).toHaveBeenCalledTimes(1)
   })
 
   it('pressing a button keeps the text focus, pressing an input in a slot does not block it', () => {

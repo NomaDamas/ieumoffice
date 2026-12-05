@@ -31,6 +31,7 @@ export const vi = {
   insertImage: 'Chèn ảnh',
   insertImageNeedsCaret: 'Hãy chạm vào vị trí trong văn bản để đặt ảnh trước.',
   insertImageFailed: 'Không đọc được tệp ảnh này.',
+  markdownEmptyDocument: 'Tài liệu này trống.',
   flowEditRefused: 'Không thể sửa như vậy ở đây nên thay đổi đã được hoàn tác.',
   aiChangedPlaces: 'AI đã sửa {count} chỗ.',
   aiUndoRefused: 'Tài liệu đã thay đổi sau khi AI sửa nên không thể hoàn tác tất cả.',
@@ -116,12 +117,19 @@ export const vi = {
   readonlyShareNotice: 'Không thể ghi đè tệp chia sẻ tạm thời. Hãy dùng Lưu thành.',
   hwpTrackingDroppedNotice: 'Đã mở theo văn bản hiện tại; lịch sử thay đổi sẽ không giữ khi lưu.',
   hwpProtectedSaveError: 'Không thể lưu tài liệu HWP có mật khẩu hoặc bản phân phối.',
+  hwpPasswordTitle: 'Tài liệu HWP này được bảo vệ bằng mật khẩu',
+  hwpPasswordUnsupported: 'Chưa thể mở kiểu bảo vệ tài liệu HWP này.',
   hwpProtectedShareError: 'Tài liệu HWP được bảo vệ chỉ có thể chia sẻ bản gốc.',
   hwpVerifyFailedPrompt: 'Xác minh lưu HWP thất bại. Hãy lưu dưới dạng HWPX.',
   hwpBackupFailedError: 'Sao lưu trước khi ghi đè thất bại; đã hủy lưu để bảo vệ tệp gốc.',
   hwpLostNotice:
     'Trình chỉnh sửa đã khởi động lại nên không thể sửa hoặc lưu tài liệu này ở đây nữa. Vui lòng mở lại. Nếu có bản khôi phục cho các thay đổi chưa lưu, bạn có thể khôi phục ở màn hình chính.',
   hwpLostReopen: 'Mở lại',
+  hwpFlowAiBusy: 'AI đang xử lý tài liệu. Bạn có thể tiếp tục nhập khi AI hoàn tất.',
+  hwpFlowRecoveryFailed:
+    'Không thể lưu bản sao khôi phục. Các chỉnh sửa trong chế độ đọc vẫn nằm trong bộ nhớ. Hãy thử lại hoặc chia sẻ bản sao trước khi đóng.',
+  homeInterruptedSafWrite:
+    'Quá trình lưu trên Android bị gián đoạn. Bản sao của tệp gốc vẫn còn để khôi phục.',
   imageTooLargeError: 'Kích thước ảnh vượt quá giới hạn 5 MiB.',
   imageUnsupportedTypeError: 'Chỉ hỗ trợ ảnh PNG, JPG, GIF và WebP.',
   aiTitle: 'Trợ lý AI',

@@ -31,6 +31,7 @@ export const pl = {
   insertImage: 'Wstaw obraz',
   insertImageNeedsCaret: 'Najpierw stuknij w tekście miejsce, w którym ma być obraz.',
   insertImageFailed: 'Nie udało się odczytać tego pliku obrazu.',
+  markdownEmptyDocument: 'Ten dokument jest pusty.',
   flowEditRefused: 'Tej zmiany nie można tu wprowadzić, więc została cofnięta.',
   aiChangedPlaces: 'AI zmieniła {count} miejsc.',
   aiUndoRefused: 'Dokument zmienił się po zmianach AI, więc nie udało się cofnąć wszystkich.',
@@ -118,12 +119,19 @@ export const pl = {
   hwpTrackingDroppedNotice:
     'Otwarto bieżącą treść; historia zmian nie zostanie zachowana przy zapisie.',
   hwpProtectedSaveError: 'Dokumentów HWP chronionych hasłem lub dystrybucyjnych nie można zapisać.',
+  hwpPasswordTitle: 'Ten dokument HWP jest chroniony hasłem',
+  hwpPasswordUnsupported: 'Tego rodzaju ochrony dokumentu HWP nie można jeszcze otworzyć.',
   hwpProtectedShareError: 'Chronione dokumenty HWP można udostępniać tylko jako oryginały.',
   hwpVerifyFailedPrompt: 'Weryfikacja zapisu HWP nie powiodła się. Zapisz jako HWPX.',
   hwpBackupFailedError: 'Kopia zapasowa przed nadpisaniem nie powiodła się; zapis przerwany.',
   hwpLostNotice:
     'Edytor został uruchomiony ponownie i tego dokumentu nie można już tu edytować ani zapisać. Otwórz go ponownie. Jeśli istnieje kopia odzyskiwania niezapisanych zmian, możesz ją przywrócić na ekranie głównym.',
   hwpLostReopen: 'Otwórz ponownie',
+  hwpFlowAiBusy: 'AI pracuje nad dokumentem. Gdy skończy, możesz wrócić do pisania.',
+  hwpFlowRecoveryFailed:
+    'Nie udało się zapisać kopii do odzyskania. Zmiany z widoku czytania są w pamięci. Przed zamknięciem spróbuj ponownie lub udostępnij kopię.',
+  homeInterruptedSafWrite:
+    'Zapisywanie na Androidzie zostało przerwane. Kopia oryginalnego pliku jest dostępna do odzyskania.',
   imageTooLargeError: 'Obraz przekracza limit 5 MiB.',
   imageUnsupportedTypeError: 'Obsługiwane są tylko obrazy PNG, JPG, GIF i WebP.',
   aiTitle: 'Asystent AI',

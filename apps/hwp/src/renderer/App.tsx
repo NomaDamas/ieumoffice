@@ -3,6 +3,10 @@ import { createEditor } from '@rhwp/editor'
 import type { ChromeVisibility, RhwpEditor } from '@rhwp/editor'
 import type { Params } from '@genoffice/i18n'
 import { IconClose } from '@genoffice/ui/icons'
+import { DocumentPasswordDialog, documentPasswordText } from '@genoffice/ui'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
+import '@genoffice/ui/image-dialogs.css'
+import '@genoffice/ui/document-password.css'
 import {
   aiPanelInitiallyOpen,
   aiVisible,
@@ -191,13 +195,16 @@ function savePortOf(editor: RhwpEditor): SaveEditorPort {
         path: memo.path,
       }))
     },
-    setMemoLock: (locked) => agent.setMemoLock(locked),
+    documentRevision: () => agent.documentRevision(),
     measureTabs: async (spots) => (await agent.measureTabs(spots)).tabs,
     savePreview: async () => {
       const made = await agent.savePreview()
       return { text: made.text, image: made.png === null ? null : bytesOfBase64(made.png) }
     },
-    notifySaved: (fileName) => editor.notifySaved(fileName),
+    notifySaved: (fileName, expectedRevision) =>
+      expectedRevision === undefined
+        ? editor.notifySaved(fileName)
+        : agent.notifySavedAtRevision(fileName, expectedRevision),
   }
 }
 
@@ -205,6 +212,8 @@ function submissionPortOf(editor: RhwpEditor): SubmissionSaveEditorPort {
   const agent = createAgentBridge(() => editor)
   return {
     isPasswordProtected: async () => {
+      const password = await window.hwpApi.passwordStatus?.()
+      if (password?.protected || password?.willProtect) return true
       const flag = (await editor.commands.context())[PASSWORD_FLAG]
       if (typeof flag !== 'boolean')
         throw new Error('the editor did not report password protection')
@@ -257,6 +266,7 @@ export default function App() {
   const [printSignal, setPrintSignal] = useState(0)
   const prePresentChromeRef = useRef<ChromeVisibility | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [passwordDialog, setPasswordDialog] = useState<DocumentPasswordStatus | null>(null)
   const [aiOpen, setAiOpen] = useState(() => aiPanelInitiallyOpen(AI_OPEN_KEY))
   /**
    * AI turned off in Settings takes every AI entrance away: the dock and its rail, the
@@ -445,6 +455,7 @@ export default function App() {
         if (disposed) return
         if (editor && isBridgeTimeout(error)) return
         setPhase('failed')
+        if (detailOf(error).includes('HWP_PASSWORD_CANCELLED')) return
         if (editor && isPdfImportCancelled(error)) {
           setNotice({ tone: 'info', key: 'pdfImportCancelled', sticky: true })
           return
@@ -1211,6 +1222,7 @@ export default function App() {
         open: t('fileOpen'),
         save: t('fileSave'),
         saveAs: t('fileSaveAs'),
+        password: documentPasswordText(lang).title,
         saveSubmission: translateSubmission(lang, 'submissionMenuLabel'),
         importPdf: t('fileImportPdf'),
         pdf: t('fileExportPdf'),
@@ -1220,6 +1232,13 @@ export default function App() {
       .catch(() => {})
     const onCommand = (event: Event) => {
       const command = (event as CustomEvent<unknown>).detail
+      if (command === 'password') {
+        void window.hwpApi.passwordStatus().then((status) => {
+          if (status) setPasswordDialog(status)
+          else setNotice({ tone: 'error', text: documentPasswordText(lang).failed })
+        })
+        return
+      }
       if (
         command === 'open' ||
         command === 'save' ||
@@ -1422,6 +1441,7 @@ export default function App() {
         // rather than trust the polled flag, which may not have seen the last key
         const dirty =
           mode === 'saveAs' ||
+          (await window.hwpApi.passwordStatus?.())?.pending ||
           (await editorRef.current?.commands
             .context()
             .then((context) => context.isDirty !== false || restoredRef.current)
@@ -1458,11 +1478,16 @@ export default function App() {
         // an autosave already running may be exactly what the close prompt is about
         const running = savingDoneRef.current
         if (savingRef.current && running) await running
-        const dirty = await editorRef.current?.commands
-          .context()
-          .then((context) => context.isDirty !== false || restoredRef.current)
-          .catch(() => true)
-        window.hwpApi.sendCloseSaveResult(dirty ? await save('save') : true)
+        const isClean = async () => {
+          const context = await editorRef.current?.commands.context().catch(() => null)
+          return context?.isDirty === false && !restoredRef.current && !memoBlockedRef.current
+        }
+        const passwordPending = async () =>
+          (await window.hwpApi.passwordStatus?.())?.pending === true
+        const clean =
+          ((await isClean()) && !(await passwordPending())) ||
+          ((await save('save')) && (await isClean()))
+        window.hwpApi.sendCloseSaveResult(clean && !(await passwordPending()))
       })()
     })
     return () => {
@@ -2046,6 +2071,19 @@ export default function App() {
 
   return (
     <div className={`hwp-app${presenting ? ' hwp-presenting' : ''}`} data-phase={phase}>
+      {phase === 'ready' && passwordDialog && (
+        <DocumentPasswordDialog
+          lang={lang}
+          protected={passwordDialog.protected}
+          canRemove={passwordDialog.willProtect}
+          onClose={() => setPasswordDialog(null)}
+          onRequest={async (value) => {
+            const state = await window.hwpApi.requestPassword(value)
+            if (state) setNotice({ tone: 'info', text: documentPasswordText(lang).hint })
+            return state !== null
+          }}
+        />
+      )}
       {phase === 'ready' && (
         <div className="hwp-topbar">
           <WorkpaneToggle open={workpaneOpen} onToggle={() => setWorkpaneOpen((open) => !open)} />

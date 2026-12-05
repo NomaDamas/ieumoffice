@@ -31,6 +31,7 @@ export const cs = {
   insertImage: 'Vložit obrázek',
   insertImageNeedsCaret: 'Nejprve klepněte v textu na místo, kam má obrázek přijít.',
   insertImageFailed: 'Tento soubor obrázku se nepodařilo přečíst.',
+  markdownEmptyDocument: 'Tento dokument je prázdný.',
   flowEditRefused: 'Tuto úpravu zde nelze provést, proto byla vrácena.',
   aiChangedPlaces: 'AI změnila {count} míst.',
   aiUndoRefused: 'Dokument se po úpravách AI změnil, proto je nešlo vrátit všechny.',
@@ -115,12 +116,19 @@ export const cs = {
   readonlyShareNotice: 'Dočasné sdílené soubory nelze přepsat. Použijte Uložit jako.',
   hwpTrackingDroppedNotice: 'Otevřen aktuální text; historie revizí se při uložení nezachová.',
   hwpProtectedSaveError: 'Heslem chráněné nebo distribuční dokumenty HWP nelze uložit.',
+  hwpPasswordTitle: 'Tento dokument HWP je chráněn heslem',
+  hwpPasswordUnsupported: 'Tento druh ochrany dokumentu HWP zatím nelze otevřít.',
   hwpProtectedShareError: 'Chráněné dokumenty HWP lze sdílet pouze jako neupravené originály.',
   hwpVerifyFailedPrompt: 'Ověření uložení HWP selhalo. Uložte jako HWPX.',
   hwpBackupFailedError: 'Záloha před přepsáním selhala; uložení zrušeno.',
   hwpLostNotice:
     'Editor se restartoval, tento dokument zde už nelze upravovat ani uložit. Otevřete jej znovu. Pokud existuje kopie pro obnovení neuložených změn, obnovíte ji na domovské obrazovce.',
   hwpLostReopen: 'Otevřít znovu',
+  hwpFlowAiBusy: 'AI upravuje dokument. Až skončí, můžete pokračovat v psaní.',
+  hwpFlowRecoveryFailed:
+    'Kopii pro obnovení se nepodařilo uložit. Úpravy z režimu čtení jsou v paměti. Před zavřením to zkuste znovu nebo kopii sdílejte.',
+  homeInterruptedSafWrite:
+    'Ukládání v Androidu se přerušilo. Kopie původního souboru zůstala k dispozici pro obnovení.',
   imageTooLargeError: 'Obrázek překračuje limit 5 MiB.',
   imageUnsupportedTypeError: 'Podporovány jsou pouze obrázky PNG, JPG, GIF a WebP.',
   aiTitle: 'AI asistent',

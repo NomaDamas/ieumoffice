@@ -1,4 +1,4 @@
-From c778535aa15f568dfb5da816c7d4f8125c536bee Mon Sep 17 00:00:00 2001
+From cd0ffc4a1970576262696fe6be36d3b1a0e906b1 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 09:36:44 +0900
 Subject: [PATCH] fix(columns): wrap a column zone at its own width and keep

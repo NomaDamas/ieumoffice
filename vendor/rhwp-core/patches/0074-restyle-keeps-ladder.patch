@@ -1,4 +1,4 @@
-From 4369274c6134e6ce87384f63d1ea39badbc86a5b Mon Sep 17 00:00:00 2001
+From 0d7b36acbdc487dd094aec225a41a3972434f382 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 11:17:08 +0900
 Subject: [PATCH] fix(styles): keep a restyled paragraph's place in the line

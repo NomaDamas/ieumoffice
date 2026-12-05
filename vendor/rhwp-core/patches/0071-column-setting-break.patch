@@ -1,7 +1,7 @@
-From 2e4a942169a34bbe0ab148394c418f1db7b80aab Mon Sep 17 00:00:00 2001
+From 66fabbb04df5604cdb905ba2cd4f2df526e06a85 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 21:35:38 +0900
-Subject: [PATCH] feat(columns): set the columns from a paragraph on (0071)
+Subject: [PATCH] feat(columns): set the columns from a paragraph on (0069)
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -180,7 +180,7 @@ index 0000000000..2dd7439d0e
 +    }
 +}
 diff --git a/src/document_core/commands/mod.rs b/src/document_core/commands/mod.rs
-index d8064ec88e..00be5530a1 100644
+index ab5755bf72..afb32219fa 100644
 --- a/src/document_core/commands/mod.rs
 +++ b/src/document_core/commands/mod.rs
 @@ -7,6 +7,7 @@ mod border_paint_structure;

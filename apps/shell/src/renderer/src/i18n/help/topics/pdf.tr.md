@@ -72,6 +72,7 @@ Başvuru:
 
 - **Döndür / sil / yeniden sırala**: sıralamak için küçük resimleri sürükleyin; silme onay ister.
 - **Birkaç sayfa birden**: birkaç sayfa seçmek için küçük resimlere Ctrl ile veya Shift ile tıklayın. Delete onları kaldırır; Ctrl+C, Ctrl+X ve Ctrl+V onları kopyalar, keser ve yapıştırır. Kopyalanan sayfalar başka bir PDF sekmesine de yapıştırılabilir ve bir yapıştırma hemen dosyaya kaydedilir. Küçük resimler kapalıysa sayfa alanının sol kenarındaki düğme onları geri getirir.
+- **Resimleri sayfa olarak ekleme**: dosya yöneticisinden resim dosyalarını (JPG, PNG, WebP, GIF, BMP) sürükleyin. Küçük resimlerin arasına bırakılırsa o yere girer; ana görünümdeki bir sayfaya bırakılırsa üst yarıdan önüne, alt yarıdan arkasına girer. Her resim, yanındaki sayfa boyutunda bir sayfa olur; geniş bir resimse yatay olur. Sonuç hemen dosyaya kaydedilir.
 - **Sayfa içe aktar**: başka bir PDF'ten sayfalar alın. **Boş sayfa ekle** boş bir sayfa ekler.
 - **Sayfaları değiştir** bir aralığı başka yerden gelen sayfalarla değiştirir; **Sayfaları kırp** kırpar, tümüne uygulama seçeneğiyle.
 - **Sayfa boyutu** her sayfayı tek bir kâğıt boyutuna ölçekler; **Sırayı ters çevir** belgeyi baştan sona tersine çevirir.

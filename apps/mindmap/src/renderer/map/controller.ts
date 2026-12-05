@@ -328,6 +328,7 @@ export class MapController {
   readonly #removedRelationships = new Set<string>()
   /** topics whose picture the user took off since the last reconcile (the engine deletes only these) */
   readonly #removedPictures = new Set<string>()
+  readonly #removedHiddenLinks = new Set<string>()
   /** topics whose text format the user changed since the last reconcile (the engine writes it only for these) */
   readonly #restyled = new Set<string>()
   /** the same for the line format of topics, their fill, and the format of relationships, summaries and boundaries */
@@ -694,18 +695,20 @@ export class MapController {
     return this.#patchMeta(topicId, { note: note && note.trim() !== '' ? note : null })
   }
 
-  /**
-   * Sets or removes a topic's link. Any address is taken and shown as text,
-   * also one nothing will ever open: taking it is not opening it. False only
-   * for an address in the form of a reference into the file (a link to
-   * another topic or to an attachment), which would become a link the editor
-   * no longer shows.
-   */
-  setLink(topicId: string, link: string | null): boolean {
-    const address = link?.trim() ?? ''
-    if (address === '') return this.#patchMeta(topicId, { link: null })
-    if (!isShownLink(address)) return false
-    return this.#patchMeta(topicId, { link: address })
+  hasHiddenLink(topicId: string): boolean {
+    return !this.#destroyed && this.#session.hasHiddenLink(this.#key, topicId)
+  }
+
+  /** Internal links can only be replaced or removed after the user confirms. */
+  setLink(topicId: string, link: string | null, confirmedHiddenLink = false): boolean {
+    const address = link?.trim() || null
+    if (this.#destroyed || (address !== null && !isShownLink(address))) return false
+    const hidden = this.hasHiddenLink(topicId)
+    if (hidden && !confirmedHiddenLink) return false
+    if (hidden && address === null) this.#removedHiddenLinks.add(topicId)
+    if (this.#patchMeta(topicId, { link: address })) return true
+    this.#removedHiddenLinks.delete(topicId)
+    return false
   }
 
   // ---- text format ----
@@ -2546,6 +2549,7 @@ export class MapController {
     const result = this.#session.apply(this.#key, state, {
       step: options.step,
       removedPictures: [...this.#removedPictures],
+      removedHiddenLinks: [...this.#removedHiddenLinks],
       restyledTopics: [...this.#restyled],
       restyledTopicLines: [...this.#relined],
       refilledTopics: [...this.#refilled],
@@ -2604,6 +2608,7 @@ export class MapController {
       this.#removedSummaries,
       this.#removedRelationships,
       this.#removedPictures,
+      this.#removedHiddenLinks,
       this.#restyled,
       this.#relined,
       this.#refilled,

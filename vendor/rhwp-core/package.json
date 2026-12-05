@@ -68,6 +68,8 @@
       "0066-cell-format-syncs-tac-host-row.patch",
       "0067-edited-table-follows-text-and-size-down.patch",
       "0068-edited-hwp-layout-matches-reopened.patch",
+      "0069-save-first-level-numbering-restarts.patch",
+      "0070-preserve-reopened-header-footer-page-fields.patch",
       "0071-column-setting-break.patch",
       "0072-head-band-line-spacing.patch",
       "0073-column-zone-rewrap.patch",
@@ -78,6 +80,6 @@
       "0078-column-table-not-above-paragraph.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "d62bfa34b9b3bab817bc71b05ac2ab3946fe76a311fe334a7aa9a6b46b9ba94f"
+    "wasmSha256": "1f43be99f0bb68147339d83c18770f4ffdefbc7ce3a4d455f6925bcf3bf33201"
   }
 }

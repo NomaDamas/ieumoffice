@@ -13,14 +13,74 @@ export const de = {
   homeRunReceiveOpen: 'Öffnen',
   homeRunReceivePdfOff: 'Die PDF-Werkzeuge sind ausgeschaltet',
   homeRunReceivePdfOn: 'Einschalten und weiter',
+  homeRunNext: 'Weiter',
+  homeRunSkip: 'Überspringen',
+  homeHelpAccessTitle: 'Berechtigungen und Zugriff',
+  homeAccessFiles: 'Dateien',
+  homeAccessFilesBody:
+    'Die App öffnet nur Dateien, die du auswählst, mit ihr teilst oder in einem verknüpften Ordner aufrufst.',
+  homeAccessFolders: 'Ordner',
+  homeAccessFoldersBody: 'Unter „Ordner“ erscheinen nur Ordner, die du verknüpfst.',
+  homeAccessCamera: 'Kamera',
+  homeAccessCameraAndroid:
+    'Unter Android verwendet der Dokumentenscanner von Google die Kamera in seiner eigenen Ansicht. GenOffice fragt nicht nach Kamerazugriff.',
+  homeAccessCameraIos:
+    'Unter iOS verwendet der Dokumentenscanner von Apple die Kamera. Beim ersten Scan kann iOS nach deiner Erlaubnis fragen.',
+  homeAccessCameraBody: 'Beim Scannen eines Dokuments wird die Kamera verwendet.',
+  homeAccessInternetBody:
+    'Die App verbindet sich, wenn du KI nutzt oder HTML mit Onlineinhalten öffnest. Updates findest du im App-Store deines Geräts.',
+  homeAccessInternetAndroid:
+    'Unter Android kann Google Komponenten zum Scannen und zur Texterkennung herunterladen und erhält Nutzungs- und Diagnosedaten. Gescannte Inhalte bleiben auf deinem Gerät.',
+  homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Einführung',
-  homeRunWelcomeTitle: 'Willkommen',
-  homeRunWelcomeBody:
-    'Mit GenOffice öffnen und bearbeiten Sie HWP, PDF, Markdown und mehr. Ohne Konto, ohne Werbung, und Ihre Dokumente bleiben auf diesem Gerät.',
   homeRunStart: 'Los geht’s',
   homeRunTipEditButton: 'Zum Ändern auf [Bearbeiten] tippen',
   homeRunTipFlowView: 'Zum Lesen in Bildschirmbreite auf [{view}] tippen',
   homeRunTipFirstEdit:
     'Eine Wiederherstellungskopie wird automatisch angelegt. Das Original wird gespeichert, wenn Sie auf [Fertig] tippen',
   homeRunTipFirstKeyboard: 'Mit [Aa] ändern Sie das Textformat',
+  homeRunIntroTitle: 'GenOffice',
+  homeRunIntroBody:
+    'HWP, Word, Excel, PowerPoint, PDF, Markdown und mehr in einer App öffnen und bearbeiten.',
+  homeRunDocsTitle: 'Diese Dokumente öffnen',
+  homeRunDocsOfficeTitle: 'HWP, Word, Excel, PowerPoint',
+  homeRunDocsOfficeBody: 'Direkt auf dem Handy lesen und bearbeiten.',
+  homeRunDocsPdfTitle: 'PDF ansehen, bearbeiten, scannen',
+  homeRunDocsPdfBody: 'Notizen und Unterschriften einfügen oder Papier als PDF scannen.',
+  homeRunDocsMoreTitle: 'Markdown, Mindmaps und mehr',
+  homeRunDocsMoreBody: 'Auch Text, HTML und E-Books (EPUB) lassen sich öffnen.',
+  homeRunEditTitle: 'Bearbeiten und speichern',
+  homeRunEditTextTitle: 'Text und Format',
+  homeRunEditTextBody: 'Mit [Bearbeiten] ändern Sie den Text, mit [Aa] das Textformat.',
+  homeRunEditTableTitle: 'Tabellen',
+  homeRunEditTableBody: 'Zeilen und Spalten einfügen oder löschen, Zellen verbinden oder teilen.',
+  homeRunEditSaveTitle: 'Speichern',
+  homeRunEditSaveBody:
+    'Mit [Fertig] wird in die Originaldatei gespeichert. Während Sie bearbeiten, bleibt eine Wiederherstellungskopie erhalten.',
+  homeRunFreeTitle: 'Kostenlos',
+  homeRunFreeAccount: 'Kein Konto',
+  homeRunFreeAds: 'Keine Werbung',
+  homeRunFreePayment: 'Keine Zahlung',
+  homeRunFreeBody:
+    'In der App gibt es nichts zu kaufen. KI ist anfangs aus; wenn Sie sie einschalten, läuft sie über Ihr eigenes Abo oder Ihren Schlüssel.',
+  homeRunProgress: '{current} / {total}',
+  homeAccessDevice: 'Alle Dokumente auf dem Gerät',
+  homeAccessDeviceBody:
+    'Wenn Sie es erlauben, findet die App Dokumente auf Ihrem Handy und zeigt sie im Tab „Ordner“ unter „{section}“. Dateien werden erst beim Öffnen gelesen, und die Liste bleibt auf Ihrem Handy.',
+  homeAccessDeviceNote:
+    '[Erlauben] öffnet eine Seite der Android-Einstellungen. Die App funktioniert auch ohne.',
+  homeAccessDeviceAllow: 'Erlauben',
+  homeAccessDeviceGranted: 'Erlaubt',
+  homeAccessFilesBodyDevice:
+    'Die App öffnet Dateien, die Sie auswählen, mit ihr teilen oder in einem verknüpften Ordner haben. Mit Zugriff auf alle Dokumente findet sie auch Dokumente auf Ihrem Handy.',
+  homeAccessFoldersBodyDevice:
+    'Unter „Ordner“ erscheinen verknüpfte Ordner und, wenn Sie es erlauben, „{section}“.',
+  homeRunPermTitle: 'Dokumente finden lassen',
+  homeRunPermSub: 'Die App funktioniert auch ohne diese Erlaubnis.',
+  homeRunPermOptional: 'Optional',
+  homeRunPermDeviceBody:
+    'Sammelt HWP-, Word-, Excel- und PDF-Dateien des Handys unter „{section}“ im Tab „Ordner“. Nichts verlässt das Handy.',
+  homeRunPermFolderBody: 'Einen häufig genutzten Ordner im Tab „Ordner“ griffbereit haben.',
+  homeRunPermMore:
+    'Wann Kamera und Internet genutzt werden, sehen Sie unter {settings} > {help} > [{access}].',
 } as const satisfies Record<keyof typeof zh, string>

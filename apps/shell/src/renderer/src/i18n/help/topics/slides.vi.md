@@ -2,6 +2,8 @@
 
 Slides là trình soạn thảo trình chiếu: mở và lưu tập tin .pptx.
 
+**Xem lại → Mật khẩu mở tài liệu** (`.pptx`). Thay đổi có hiệu lực khi lưu. Các bản sao đã lưu giữ nguyên mật khẩu.
+
 ## Giao diện
 
 - **Dải ruy-bâng**: thẻ Trang chủ mang phần chèn và định dạng (hộp văn bản/hình dạng/hình ảnh/bảng/biểu đồ), phông chữ và đoạn văn, căn chỉnh và sắp xếp (thứ tự z, căn chỉnh, phân phối).

@@ -10,6 +10,7 @@ import type {
 } from '@genoffice/mobile-bridge/transport'
 import { EDITOR_KINDS } from '../editors/registry'
 import { DEFAULT_PREFS, detectSystemLang } from '../settings/defaultPrefs'
+import { readStartupValue } from '../startup'
 import { getHomeRuntime } from './homeRuntime'
 
 /** The editors-off id of the PDF tools (not an editor kind, so the all-off rule leaves it alone). */
@@ -162,8 +163,12 @@ export function isEditorOn(id: string): boolean {
  * Reads the stored settings once. Calls during a read wait for it. Without a client (none passed,
  * none seen before, no runtime host) it resolves at once and the missing-field values stay. A
  * failed read also leaves them and resolves; a later call tries again.
+ * The app can share its initial read with the home instead of invoking the backend twice.
  */
-export function ensureLoaded(client?: MobileClient | null): Promise<void> {
+export function ensureLoaded(
+  client?: MobileClient | null,
+  initialRead?: Promise<MobileAppPrefs | null>,
+): Promise<void> {
   if (client) knownClient = client
   if (snapshot.loaded) return Promise.resolve()
   if (loading) return loading
@@ -172,8 +177,8 @@ export function ensureLoaded(client?: MobileClient | null): Promise<void> {
   const started = generation
   const run = enqueue(async () => {
     try {
-      const raw = await source.getAppPrefs()
-      if (started !== generation) return
+      const raw = await (initialRead ?? readStartupValue(source.getAppPrefs()))
+      if (raw === null || started !== generation) return
       publish({ prefs: normalizeHomePrefs(raw), loaded: true })
     } catch {
       // keep the missing-field values (all editors on); the next call reads again

@@ -68,10 +68,14 @@ interface MockOptions {
   readonly batch?: unknown
   readonly appInfo?: unknown
   readonly linkFolder?: () => unknown
+  /** Whole-device documents: the state read on mount, and the one after the settings page. */
+  readonly deviceDocs?: { readonly supported: boolean; readonly granted: boolean }
+  readonly deviceDocsAfterRequest?: { readonly supported: boolean; readonly granted: boolean }
   readonly incomingSessions?: Record<string, MobileDocSession>
   readonly pickedDocument?: MobileDocSession
   readonly savedDocument?: MobileDocSession
   readonly docBytes?: Uint8Array
+  readonly interruptedSafWrite?: boolean
 }
 
 function makeMockTransport(options: MockOptions = {}): {
@@ -103,6 +107,8 @@ function makeMockTransport(options: MockOptions = {}): {
       switch (command) {
         case 'mobile_get_app_prefs':
           return prefs as T
+        case 'mobile_home_interrupted_saf_write':
+          return (options.interruptedSafWrite ?? false) as T
         case 'mobile_set_app_prefs':
           prefs = { ...prefs, ...(args as Partial<MobileAppPrefs>) }
           return prefs as T
@@ -136,6 +142,10 @@ function makeMockTransport(options: MockOptions = {}): {
         }
         case 'mobile_home_app_info':
           return (options.appInfo ?? { ok: true }) as T
+        case 'mobile_home_device_docs_access':
+          return (options.deviceDocs ?? { ok: true }) as T
+        case 'mobile_home_request_device_docs_access':
+          return (options.deviceDocsAfterRequest ?? options.deviceDocs ?? { ok: true }) as T
         case 'mobile_home_link_folder':
           if (!options.linkFolder) throw { code: 'USER_CANCELLED', messageKey: 'cancelled' }
           return options.linkFolder() as T
@@ -222,6 +232,17 @@ async function click(el: Element | null) {
 function q(div: ParentNode, testId: string): HTMLElement | null {
   return div.querySelector(`[data-testid="${testId}"]`)
 }
+
+it.each([true, false])(
+  'shows the SAF backup notice only when the native check reports one (%s)',
+  async (interruptedSafWrite) => {
+    const { div, calls } = await renderApp({ interruptedSafWrite })
+    expect(
+      calls.filter(({ command }) => command === 'mobile_home_interrupted_saf_write'),
+    ).toHaveLength(1)
+    expect(Boolean(q(div, 'home-saf-recovery'))).toBe(interruptedSafWrite)
+  },
+)
 
 function prefWrites(calls: Call[], key: string): unknown[] {
   return calls
@@ -635,23 +656,229 @@ describe('the first-run guide', () => {
     expect(q(div, 'home-run-first')).toBeNull()
   })
 
-  it('shows a single welcome screen over the home with no folder-picker step, and [Get started] records it', async () => {
+  async function toAccessPage(div: HTMLElement) {
+    for (let i = 0; i < 4; i += 1) await click(q(div, 'home-run-first-next'))
+  }
+
+  function currentPage(div: HTMLElement): HTMLElement | null {
+    return div.querySelector('.home-run-first-page:not([inert])')
+  }
+
+  it('turns through five pages and records completion only when the guide is dismissed', async () => {
     const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })
     const overlay = q(div, 'home-run-first')
     expect(overlay).not.toBeNull()
     expect(overlay?.getAttribute('data-step')).toBe('welcome')
     expect(q(div, 'mobile-home-screen')).not.toBeNull()
-    expect(overlay?.textContent).toContain('반가워요')
-    // Folder linking moved to the home [Folders] tab: no step 2 or folder picker in first run.
-    expect(q(div, 'home-run-first-next')).toBeNull()
-    expect(q(div, 'home-run-first-pick')).toBeNull()
-    expect(q(div, 'home-run-first-later')).toBeNull()
-    expect(q(div, 'home-run-first-skip')).toBeNull()
+    expect(currentPage(div)?.textContent).toContain(translateMobile('ko', 'homeRunIntroBody'))
+    expect(document.activeElement).toBe(currentPage(div)?.querySelector('h2'))
+    expect(q(div, 'home-run-first-progress')?.textContent).toBe('1 / 5')
+    expect(q(div, 'home-run-first-start')).toBeNull()
+    // the later pages are drawn beside it but cannot be reached
+    expect(q(div, 'home-run-first-pick')?.closest('[inert]')).not.toBeNull()
+    expect(overlay?.querySelectorAll('.home-run-first-page[inert]')).toHaveLength(4)
 
+    const steps: (string | null | undefined)[] = []
+    for (let i = 0; i < 4; i += 1) {
+      await click(q(div, 'home-run-first-next'))
+      steps.push(overlay?.getAttribute('data-step'))
+      expect(document.activeElement).toBe(currentPage(div)?.querySelector('h2'))
+      expect(overlay?.getAttribute('aria-labelledby')).toBe(
+        currentPage(div)?.querySelector('h2')?.id,
+      )
+    }
+    expect(steps).toEqual(['documents', 'editing', 'free', 'access'])
+    expect(q(div, 'home-run-first-progress')?.textContent).toBe('5 / 5')
+    expect(q(div, 'home-run-first-next')).toBeNull()
+    expect(q(div, 'home-run-first-skip')).toBeNull()
+    expect(q(div, 'home-run-first-pick')?.closest('[inert]')).toBeNull()
+    // a short permission page: not the full access list, which stays in Help
+    expect(q(div, 'home-access-guide')).toBeNull()
+    expect(q(div, 'home-run-first-device')).toBeNull()
+    expect(q(div, 'home-run-first-folder')?.getAttribute('data-main')).toBe('true')
+    expect(currentPage(div)?.textContent).toContain(
+      translateMobile('ko', 'homeRunPermMore', {
+        settings: translateMobile('ko', 'homeTabSettings'),
+        help: translateMobile('ko', 'homeHelpSection'),
+        access: translateMobile('ko', 'homeHelpAccessTitle'),
+      }),
+    )
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([])
     await click(q(div, 'home-run-first-start'))
     expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
     expect(calls.some((c) => c.command === 'mobile_home_link_folder')).toBe(false)
+    expect(calls.some((c) => c.command === 'mobile_home_request_device_docs_access')).toBe(false)
     expect(q(div, 'home-run-first')).toBeNull()
+  })
+
+  it.each(['success', 'cancelled'] as const)(
+    'keeps the access step after folder selection is %s',
+    async (result) => {
+      const { div, calls } = await renderApp({
+        prefs: { firstRunDone: false },
+        appInfo: { version: '0.1.0', platform: 'android' },
+        linkFolder: result === 'success' ? () => ({ id: 'folder-1', name: 'Class' }) : undefined,
+      })
+      await toAccessPage(div)
+      expect(q(div, 'home-run-first-folder')?.textContent).toContain(
+        translateMobile('ko', 'homeRunPermFolderBody'),
+      )
+      await click(q(div, 'home-run-first-pick'))
+      expect(calls.filter((call) => call.command === 'mobile_home_link_folder')).toHaveLength(1)
+      expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('access')
+      expect((q(div, 'home-run-first-pick') as HTMLButtonElement).disabled).toBe(false)
+      expect(prefWrites(calls, 'firstRunDone')).toEqual([])
+      expect(div.textContent).not.toContain(translateMobile('ko', 'homeSetFailed'))
+      await click(q(div, 'home-run-first-start'))
+      expect(q(div, 'home-run-first')).toBeNull()
+    },
+  )
+
+  it('offers whole-device access on the last page where Android supports it', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: false },
+      appInfo: { version: '0.1.0', platform: 'android' },
+      deviceDocs: { supported: true, granted: false },
+      deviceDocsAfterRequest: { supported: true, granted: true },
+    })
+    await toAccessPage(div)
+    const card = q(div, 'home-run-first-device')
+    const section = { section: translateMobile('ko', 'homeDeviceDocsTitle') }
+    expect(card?.textContent).toContain(translateMobile('ko', 'homeRunPermDeviceBody', section))
+    expect(card?.textContent).toContain('이 기기의 문서')
+    expect(card?.textContent).toContain(translateMobile('ko', 'homeRunPermOptional'))
+    // the device card leads; the folder card is the smaller second one
+    expect(q(div, 'home-run-first-folder')?.getAttribute('data-compact')).toBe('true')
+    // optional: starting works without it
+    expect((q(div, 'home-run-first-start') as HTMLButtonElement).disabled).toBe(false)
+    await click(q(div, 'home-run-first-device-allow'))
+    expect(
+      calls.filter((c) => c.command === 'mobile_home_request_device_docs_access'),
+    ).toHaveLength(1)
+    expect(q(div, 'home-run-first-device-allow')).toBeNull()
+    expect(q(div, 'home-run-first-device-granted')?.textContent).toContain(
+      translateMobile('ko', 'homeAccessDeviceGranted'),
+    )
+    expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('access')
+    await click(q(div, 'home-run-first-start'))
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
+  })
+
+  it('shows whole-device access as done when it was already allowed', async () => {
+    const { div } = await renderApp({
+      prefs: { firstRunDone: false },
+      appInfo: { version: '0.1.0', platform: 'android' },
+      deviceDocs: { supported: true, granted: true },
+    })
+    await toAccessPage(div)
+    expect(q(div, 'home-run-first-device-granted')).not.toBeNull()
+    expect(q(div, 'home-run-first-device-allow')).toBeNull()
+  })
+
+  it('skips the guide and saves completion from the welcome step', async () => {
+    const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })
+    await click(q(div, 'home-run-first-skip'))
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
+    expect(q(div, 'home-run-first')).toBeNull()
+  })
+
+  async function systemBack() {
+    await act(async () => {
+      window.history.back()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    await wait()
+  }
+
+  it('goes back a page with Back and finishes from the first page', async () => {
+    const { div, calls } = await renderApp({ prefs: { firstRunDone: false } })
+    await click(q(div, 'home-run-first-next'))
+    await click(q(div, 'home-run-first-next'))
+    expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('editing')
+    await systemBack()
+    expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('documents')
+    expect(document.activeElement).toBe(currentPage(div)?.querySelector('h2'))
+    await systemBack()
+    expect(q(div, 'home-run-first')?.getAttribute('data-step')).toBe('welcome')
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([])
+    await systemBack()
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([true])
+    expect(q(div, 'home-run-first')).toBeNull()
+  })
+
+  it('turns the page with a sideways swipe and keeps it for a short one', async () => {
+    const { div } = await renderApp({ prefs: { firstRunDone: false } })
+    const viewport = div.querySelector<HTMLElement>('.home-run-first-viewport')!
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 400 })
+    const swipe = async (dx: number, dy = 0) => {
+      await act(async () => {
+        const at = (x: number, y: number) => ({
+          pointerId: 7,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+        })
+        viewport.dispatchEvent(new PointerEvent('pointerdown', at(300, 300)))
+        viewport.dispatchEvent(new PointerEvent('pointermove', at(300 + dx / 2, 300 + dy / 2)))
+        viewport.dispatchEvent(new PointerEvent('pointermove', at(300 + dx, 300 + dy)))
+        viewport.dispatchEvent(new PointerEvent('pointerup', at(300 + dx, 300 + dy)))
+      })
+      await wait()
+    }
+    const step = () => q(div, 'home-run-first')?.getAttribute('data-step')
+    await swipe(-200)
+    expect(step()).toBe('documents')
+    await swipe(-40)
+    expect(step()).toBe('documents')
+    await swipe(-30, -200)
+    expect(step()).toBe('documents')
+    await swipe(200)
+    expect(step()).toBe('welcome')
+    await swipe(200)
+    expect(step()).toBe('welcome')
+    expect(q(div, 'home-run-first')).not.toBeNull()
+  })
+
+  it('shows access information in Help for users who already completed the guide', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: true },
+      appInfo: { version: '0.1.0', platform: 'ios', osVersion: '18' },
+    })
+    expect(q(div, 'home-run-first')).toBeNull()
+    await click(q(div, 'home-tab-settings'))
+    expect(q(div, 'home-help-access')?.getAttribute('aria-haspopup')).toBe('dialog')
+    await click(q(div, 'home-help-access'))
+
+    const sheet = q(div, 'home-help-access-sheet')
+    expect(sheet?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      translateMobile('ko', 'homeHelpAccessTitle'),
+    )
+    expect(sheet?.querySelectorAll('dt')).toHaveLength(4)
+    expect(sheet?.textContent).toContain(translateMobile('ko', 'homeAccessCameraIos'))
+    expect(sheet?.textContent).not.toContain(translateMobile('ko', 'homeAccessInternetAndroid'))
+    await click(sheet?.querySelector('.mobile-sheet-header button') ?? null)
+    expect(q(div, 'home-help-access-sheet')).toBeNull()
+    expect(q(div, 'home-run-first')).toBeNull()
+    expect(prefWrites(calls, 'firstRunDone')).toEqual([])
+  })
+
+  it('lets Help allow whole-device access on Android', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: true },
+      appInfo: { version: '0.1.0', platform: 'android', osVersion: '14' },
+      deviceDocs: { supported: true, granted: false },
+      deviceDocsAfterRequest: { supported: true, granted: true },
+    })
+    await click(q(div, 'home-tab-settings'))
+    expect(calls.some((c) => c.command === 'mobile_home_device_docs_access')).toBe(false)
+    await click(q(div, 'home-help-access'))
+    const sheet = q(div, 'home-help-access-sheet')
+    expect(sheet?.querySelectorAll('dt')).toHaveLength(5)
+    await click(q(div, 'home-access-device-allow'))
+    expect(
+      calls.filter((c) => c.command === 'mobile_home_request_device_docs_access'),
+    ).toHaveLength(1)
+    expect(q(div, 'home-access-device-granted')).not.toBeNull()
   })
 })
 

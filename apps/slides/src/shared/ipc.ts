@@ -1,4 +1,5 @@
 import type { AiPanelPrefs, FontFamilyInfo } from '@genoffice/ui'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
 import type { PrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
 /**
@@ -1764,6 +1765,7 @@ export interface SlidesApi {
     path?: string
     error?: string
     reason?: 'external-modified'
+    passwordPending?: boolean
     slides?: RenderSlide[]
   }>
   /**
@@ -1777,6 +1779,7 @@ export interface SlidesApi {
     error?: string
     slides?: RenderSlide[]
     exportAs?: 'pdf' | 'png'
+    passwordPending?: boolean
   }>
   /**
    * Project folders (spec 6): an untitled deck whose handed-over run ended well
@@ -1800,7 +1803,9 @@ export interface SlidesApi {
   reportCloseSaveResult: (ok: boolean) => void
   /** Mirror the autosave toggle state to the main process: files with it on save silently on close, no dialog */
   setAutoSavePref: (on: boolean) => void
-  isDirty: () => Promise<boolean>
+  isDirty: (contentOnly?: boolean) => Promise<boolean>
+  passwordStatus: () => Promise<DocumentPasswordStatus | null>
+  requestPassword: (value: string | null) => Promise<DocumentPasswordStatus | null>
   getRecentFiles: () => Promise<string[]>
   onMenuCommand: (handler: (command: MenuCommand) => void) => () => void
   onOpened: (handler: (result: OpenResult) => void) => () => void

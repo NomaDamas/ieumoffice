@@ -20,6 +20,8 @@ import type {
   ClearStorageResult,
   CountFolderEntriesResult,
   DeleteFilesResult,
+  DeviceDoc,
+  DeviceDocsAccess,
   FavoriteEntry,
   FavoriteGroup,
   FileRef,
@@ -110,6 +112,39 @@ export function openFolderEntry(
   entryId: string,
 ): Promise<MobileDocSession> {
   return call(client, 'mobile_home_open_folder_entry', { folderId, entryId })
+}
+
+// Whole-device documents (decision 0218)
+
+const NO_DEVICE_DOCS: DeviceDocsAccess = { supported: false, granted: false }
+
+function asDeviceDocsAccess(res: unknown): DeviceDocsAccess {
+  if (!res || typeof res !== 'object') return NO_DEVICE_DOCS
+  const r = res as Partial<DeviceDocsAccess>
+  return { supported: r.supported === true, granted: r.supported === true && r.granted === true }
+}
+
+/** Whether this device can grant whole-device document access, and whether it has. */
+export async function deviceDocsAccess(client: MobileClient): Promise<DeviceDocsAccess> {
+  return asDeviceDocsAccess(await call<unknown>(client, 'mobile_home_device_docs_access'))
+}
+
+/**
+ * Opens the system "All files access" page for this app and answers with the state after the
+ * person comes back. Never throws for a refusal: `granted` is simply false.
+ */
+export async function requestDeviceDocsAccess(client: MobileClient): Promise<DeviceDocsAccess> {
+  return asDeviceDocsAccess(await call<unknown>(client, 'mobile_home_request_device_docs_access'))
+}
+
+/** Every openable document on this device, newest first. Rejects `PERMISSION_DENIED` when off. */
+export function listDeviceDocs(client: MobileClient): Promise<DeviceDoc[]> {
+  return callList<DeviceDoc>(client, 'mobile_home_list_device_docs')
+}
+
+/** Opens a document from the last `listDeviceDocs` answer the way a folder file opens. */
+export function openDeviceDoc(client: MobileClient, id: string): Promise<MobileDocSession> {
+  return call(client, 'mobile_home_open_device_doc', { id })
 }
 
 // Favorites and groups

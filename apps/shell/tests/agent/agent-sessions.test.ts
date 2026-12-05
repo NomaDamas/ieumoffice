@@ -299,6 +299,7 @@ function manager(
     statuses?: Record<string, AiSubscriptionStatus>
     settings?: Partial<AiSettings>
     openDocuments?: () => string[]
+    projectRoots?: () => string[]
   } = {},
 ) {
   const home = temp()
@@ -337,6 +338,7 @@ function manager(
       },
     aiSettings: () => ({ ...normalizeAiSettings({ providers: {} }), ...overrides.settings }),
     openDocuments: overrides.openDocuments ?? (() => [join(project, 'open.docx')]),
+    projectRoots: overrides.projectRoots,
     userData: join(home, 'AppData', 'IeumOffice'),
     homeDir: home,
     language: () => 'ko',
@@ -364,6 +366,33 @@ function manager(
 }
 
 describe('starting a session', () => {
+  it.each(['claude-code', 'codex', 'antigravity'] as const)(
+    'protects project metadata and supplies live open tabs to %s',
+    async (provider) => {
+      let roots: string[] = []
+      let open: string[] = []
+      const { m, project, home, claude, codex, antigravity } = manager({
+        projectRoots: () => roots,
+        openDocuments: () => open,
+      })
+      const nested = join(project, 'nested', 'registered')
+      const unrelated = project + '-other'
+      roots = [project, nested, unrelated]
+      const result = await m.start(1, { provider, projectRoot: project, mode: 'ask-commands' })
+      expect(result.ok).toBe(true)
+      const runner = { 'claude-code': claude, codex, antigravity }[provider]
+      const options = runner.mock.calls[0]![0]
+      expect(options.protectedPaths).toEqual([
+        ...agentProtectedPaths(home, join(home, 'AppData', 'IeumOffice')),
+        join(project, '.ieumoffice'),
+        join(nested, '.ieumoffice'),
+      ])
+      open = [join(project, 'opened-during-turn.docx')]
+      expect(options.openDocuments).toEqual([])
+      expect(options.getOpenDocuments?.()).toEqual(open)
+    },
+  )
+
   it('starts Antigravity in the project with isolated ACP runner, skills in instructions, and ~/.gemini protected', async () => {
     const { m, project, home, antigravity } = manager()
     const result = await m.start(1, {
@@ -606,7 +635,6 @@ describe('driving a session', () => {
     expect(session.stopped).toBe(0)
     await m.send(1, result.sessionId, 'hi')
     expect(session.sent).toEqual(['hi'])
-    expect(session.setOpenDocuments).toHaveBeenCalled()
   })
 
   it('warns once about documents opened after the session started', async () => {
@@ -617,7 +645,7 @@ describe('driving a session', () => {
     mkdirSync(project, { recursive: true })
     const later = join(project, 'opened-later.docx')
     open = [atStart]
-    const { m, session, emitted } = manager({ openDocuments: () => open })
+    const { m, claude, emitted } = manager({ openDocuments: () => open })
     const result = await m.start(1, {
       provider: 'claude-code',
       projectRoot: join(home, 'Project'),
@@ -633,7 +661,7 @@ describe('driving a session', () => {
     expect(warnings).toHaveLength(1)
     expect(warnings[0]![2]).toEqual({ type: 'documents-unprotected', paths: [later] })
     // the app-level policy still learns about it for the permission requests
-    expect(session.setOpenDocuments).toHaveBeenLastCalledWith([atStart, later])
+    expect(claude.mock.calls[0]![0].getOpenDocuments?.()).toEqual([atStart, later])
   })
 
   it('keeps the skills the session got, for its window only', async () => {

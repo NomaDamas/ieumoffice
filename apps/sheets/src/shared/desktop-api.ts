@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
 
 import {
   HEADER_FOOTER_PICTURE_POSITION,
@@ -2180,6 +2181,7 @@ export const workbookSaveRequestSchema = z
     /// change is the workbook bytes themselves, so the request is valid with
     /// an otherwise empty payload (like an explicit Save As).
     restoreWriteBack: z.boolean().optional(),
+    applyOpenPassword: z.literal(true).optional(),
     /// Background save (AutoSave, AI-run autosave): an unsaved new workbook
     /// then writes its backing file in place instead of asking where to save.
     quiet: z.boolean().optional(),
@@ -2372,6 +2374,7 @@ export const workbookSaveRequestSchema = z
       // with nothing to apply: they write the unchanged workbook to a path.
       request.mode === 'save-as' ||
       request.restoreWriteBack === true ||
+      request.applyOpenPassword === true ||
       request.editsTransferId !== undefined ||
       request.edits.length > 0 ||
       (request.bulkConstantFills?.length ?? 0) > 0 ||
@@ -2443,6 +2446,7 @@ export const workbookSaveResultSchema = z.union([
       canceled: z.literal(false),
       file: workbookFileSchema,
       touchedEntries: z.array(z.string()).max(MAX_SAVE_EDITS),
+      passwordPending: z.boolean().optional(),
     })
     .strict(),
 ])
@@ -3305,6 +3309,11 @@ export interface DesktopApi {
   /// null when the source vanished between listing and capture.
   captureScreenSource(request: ScreenCaptureRequest): Promise<ScreenCaptureResult | null>
   saveWorkbookEdits(request: WorkbookSaveRequest): Promise<WorkbookSaveResult>
+  openPasswordStatus(sessionId: string): Promise<DocumentPasswordStatus | null>
+  requestOpenPassword(
+    sessionId: string,
+    value: string | null,
+  ): Promise<DocumentPasswordStatus | null>
   /// Chunked upload of a large save's cell edits (above MAX_SAVE_EDITS):
   /// begin a transfer, send ordered slices, then reference the transfer via
   /// editsTransferId in the following save/recovery request.

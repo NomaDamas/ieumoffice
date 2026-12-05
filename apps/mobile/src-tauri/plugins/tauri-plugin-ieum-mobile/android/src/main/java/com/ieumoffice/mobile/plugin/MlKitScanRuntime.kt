@@ -87,14 +87,14 @@ internal object MlKitScanRuntime {
     ) {
         val componentActivity = activity as? ComponentActivity
         if (componentActivity == null) {
-            invoke.reject("INTERNAL_ERROR: host activity is not a ComponentActivity")
+            invoke.rejectLogged("INTERNAL_ERROR: host activity is not a ComponentActivity")
             return
         }
 
         try {
             ensureMlKitInitialized(activity.applicationContext)
         } catch (err: Exception) {
-            invoke.reject(classifyMlKitError(err, "failed to initialize ML Kit"))
+            invoke.rejectLogged(classifyMlKitError(err, "failed to initialize ML Kit"))
             return
         }
 
@@ -118,14 +118,14 @@ internal object MlKitScanRuntime {
                     ) { result ->
                         launcher?.unregister()
                         if (result.resultCode != Activity.RESULT_OK || result.data == null) {
-                            invoke.reject("USER_CANCELLED: document scanner cancelled")
+                            invoke.rejectLogged("USER_CANCELLED: document scanner cancelled")
                             return@register
                         }
                         val scanResult =
                             GmsDocumentScanningResult.fromActivityResultIntent(result.data)
                         val pages = scanResult?.pages
                         if (pages.isNullOrEmpty()) {
-                            invoke.reject("USER_CANCELLED: no pages scanned")
+                            invoke.rejectLogged("USER_CANCELLED: no pages scanned")
                             return@register
                         }
                         ioExecutor.execute {
@@ -160,7 +160,7 @@ internal object MlKitScanRuntime {
                                 }
                                 invoke.resolve(JSObject().apply { put("pages", jsPages) })
                             } catch (err: Exception) {
-                                invoke.reject("IO_ERROR: ${err.message ?: "failed to save scan pages"}")
+                                invoke.rejectLogged("IO_ERROR: ${err.message ?: "failed to save scan pages"}")
                             } finally {
                                 ScanTempUriGuard.deleteIfOwnedTempUri(
                                     scanResult.pdf?.uri,
@@ -174,12 +174,12 @@ internal object MlKitScanRuntime {
                         launcher.launch(IntentSenderRequest.Builder(intentSender).build())
                     } catch (err: Exception) {
                         launcher.unregister()
-                        invoke.reject("INTERNAL_ERROR: ${err.message ?: "failed to start scanner"}")
+                        invoke.rejectLogged("INTERNAL_ERROR: ${err.message ?: "failed to start scanner"}")
                     }
                 }
             }
             .addOnFailureListener { err ->
-                invoke.reject(classifyMlKitError(err, "failed to launch document scanner"))
+                invoke.rejectLogged(classifyMlKitError(err, "failed to launch document scanner"))
             }
     }
 
@@ -193,7 +193,7 @@ internal object MlKitScanRuntime {
             try {
                 val file = File(imagePath)
                 if (!file.isFile) {
-                    invoke.reject("IO_ERROR: scan image file not found")
+                    invoke.rejectLogged("IO_ERROR: scan image file not found")
                     return@execute
                 }
                 ensureMlKitInitialized(context.applicationContext)
@@ -239,15 +239,17 @@ internal object MlKitScanRuntime {
                         invoke.resolve(JSObject().apply { put("lines", lines) })
                     }
                     .addOnFailureListener { err ->
-                        invoke.reject(classifyMlKitError(err, "text recognition failed"))
+                        invoke.rejectLogged(classifyMlKitError(err, "text recognition failed"))
                     }
             } catch (err: Exception) {
-                invoke.reject(classifyMlKitError(err, "text recognition failed"))
+                invoke.rejectLogged(classifyMlKitError(err, "text recognition failed"))
             }
         }
     }
 
     private fun classifyMlKitError(err: Throwable, fallback: String): String {
+        // the message alone loses the stack; keep it in logcat for field reports
+        android.util.Log.w(SCAN_LOG_TAG, fallback, err)
         val msg = err.message ?: fallback
         val lower = msg.lowercase(Locale.US)
         if (err is MlKitException && err.errorCode == MlKitException.UNAVAILABLE) {

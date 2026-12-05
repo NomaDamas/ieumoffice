@@ -112,6 +112,8 @@ export const de = {
   openUnreadable: 'Diese Datei kann nicht gelesen werden',
   openRejected: 'Diese Datei kann wegen ihrer Größe oder Struktur nicht geöffnet werden',
   labelHint: 'Mehrere Etiketten durch Kommas trennen',
+  hiddenLinkChangeBody:
+    'Wenn Sie fortfahren, geht der ausgeblendete Link dieses Themas zu einem anderen Thema oder Anhang verloren. Möchten Sie fortfahren?',
   linkHint: 'Webadresse (http, https) oder E-Mail-Adresse (mailto) eingeben',
   linkPreviewOption: 'Vorschaubild und Titel abrufen',
   linkPreviewNote:

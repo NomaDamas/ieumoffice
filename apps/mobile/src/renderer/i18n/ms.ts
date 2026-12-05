@@ -31,6 +31,7 @@ export const ms = {
   insertImage: 'Sisipkan imej',
   insertImageNeedsCaret: 'Ketik dahulu tempat dalam teks untuk meletakkan gambar.',
   insertImageFailed: 'Fail gambar ini tidak dapat dibaca.',
+  markdownEmptyDocument: 'Dokumen ini kosong.',
   flowEditRefused: 'Suntingan ini tidak boleh dibuat di sini, jadi ia dibatalkan.',
   aiChangedPlaces: 'AI mengubah {count} tempat.',
   aiUndoRefused: 'Dokumen berubah selepas suntingan AI, jadi tidak semuanya dapat dibatalkan.',
@@ -116,12 +117,19 @@ export const ms = {
   readonlyShareNotice: 'Fail kongsi sementara tidak boleh ditulis ganti. Gunakan Simpan Sebagai.',
   hwpTrackingDroppedNotice: 'Dokumen dibuka sebagai teks semasa. Sejarah semakan tidak dikekalkan.',
   hwpProtectedSaveError: 'Dokumen HWP dilindungi kata laluan atau edaran tidak boleh disimpan.',
+  hwpPasswordTitle: 'Dokumen HWP ini dilindungi kata laluan',
+  hwpPasswordUnsupported: 'Jenis perlindungan dokumen HWP ini belum boleh dibuka.',
   hwpProtectedShareError: 'Dokumen HWP dilindungi hanya boleh dikongsi sebagai fail asal.',
   hwpVerifyFailedPrompt: 'Pengesahan simpan HWP gagal. Simpan sebagai HWPX.',
   hwpBackupFailedError: 'Sandaran sebelum tulis ganti gagal; simpanan dibatalkan.',
   hwpLostNotice:
     'Editor dimulakan semula, jadi dokumen ini tidak boleh lagi diedit atau disimpan di sini. Sila buka semula. Jika ada salinan pemulihan bagi perubahan yang belum disimpan, anda boleh memulihkannya di skrin utama.',
   hwpLostReopen: 'Buka semula',
+  hwpFlowAiBusy: 'AI sedang memproses dokumen ini. Anda boleh menyambung menaip setelah selesai.',
+  hwpFlowRecoveryFailed:
+    'Salinan pemulihan tidak dapat disimpan. Suntingan dalam paparan bacaan masih dalam memori. Cuba lagi atau kongsi salinan sebelum menutup.',
+  homeInterruptedSafWrite:
+    'Simpanan pada Android terganggu. Salinan fail asal masih tersedia untuk pemulihan.',
   imageTooLargeError: 'Saiz imej melebihi had 5 MiB.',
   imageUnsupportedTypeError: 'Hanya imej PNG, JPG, GIF dan WebP disokong.',
   aiTitle: 'Pembantu AI',

@@ -115,6 +115,13 @@ export interface MarkdownMobileEditorProps {
   readonly onSelectionChange?: (start: number, end: number) => void
   /** Localized accessible name for the edit textarea. */
   readonly editorLabel?: string
+  /** Localized accessible name of the hidden picture-file field. */
+  readonly imageInputLabel?: string
+  /**
+   * View mode, nothing to show: this line instead. Without it an empty file was a bare
+   * page, in the dark theme a black screen (findings: Android MD·TXT "black screen").
+   */
+  readonly emptyText?: string
 }
 
 const HISTORY_LIMIT = 50
@@ -136,6 +143,8 @@ export const MarkdownMobileEditor = forwardRef<
     onZoomChange,
     onSelectionChange,
     editorLabel = 'Markdown document editor',
+    imageInputLabel = 'Insert image',
+    emptyText,
   },
   ref,
 ) {
@@ -444,16 +453,20 @@ export const MarkdownMobileEditor = forwardRef<
         accept="image/png,image/jpeg,image/gif,image/webp"
         className="mobile-sr-only"
         onChange={handleImagePicked}
-        aria-label="Insert image"
+        aria-label={imageInputLabel}
       />
       {mode === 'view' ? (
         <article ref={previewRef} className="mobile-markdown-preview" style={contentStyle}>
-          {isPlainText ? (
+          {emptyText !== undefined && previewText.trim() === '' ? (
+            <p className="mobile-md-empty" data-testid="markdown-empty">
+              {emptyText}
+            </p>
+          ) : isPlainText ? (
             <pre className="mobile-plain-text-view" style={contentStyle}>
               {previewText}
             </pre>
           ) : (
-            <Markdown text={previewText} />
+            <Markdown text={previewText} mode="document" />
           )}
         </article>
       ) : (

@@ -81,6 +81,10 @@ import { CustomShowDialog } from './components/CustomShowDialog'
 import { createDefaultOptions } from '@genoffice/print-layout/plan'
 import { renderSlidesToPngBase64 } from './export-render'
 import { PrintDialog } from './components/PrintDialog'
+import { DocumentPasswordDialog, documentPasswordText } from '@genoffice/ui'
+import type { DocumentPasswordStatus } from '@genoffice/electron-utils/document-password'
+import '@genoffice/ui/image-dialogs.css'
+import '@genoffice/ui/document-password.css'
 import { FindReplaceDialog } from './components/FindReplaceDialog'
 import { formatClock, type CustomShow } from './slideshow-utils'
 import { ContextMenu } from './components/ContextMenu'
@@ -459,6 +463,7 @@ export function App() {
   const zoomBoxRef = useRef<HTMLDivElement | null>(null)
   const [scaleBox, setScaleBox] = useState<{ w: number; h: number } | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [passwordDialog, setPasswordDialog] = useState<DocumentPasswordStatus | null>(null)
   const [status, setStatus] = useState('')
   // Status messages auto-dismiss after 4s: operation feedback needs only a brief showing; persistent info (page number/file name) lives on the left and in the title bar
   useEffect(() => {
@@ -1179,7 +1184,7 @@ export function App() {
     let saving = false
     const tick = () => {
       if (saving || editing || editingCell || mouseDownRef.current) return
-      void window.slidesApi.isDirty().then((d) => {
+      void window.slidesApi.isDirty(true).then((d) => {
         // notes typed into the pane reach the deck only when flushed, which save() does first
         if ((!d && !notesDraftRef.current) || saving) return
         saving = true
@@ -3700,6 +3705,7 @@ export function App() {
         onUndo={() => void undo()}
         onRedo={() => void redo()}
         onSaveAs={() => void saveAs()}
+        onOpenPassword={() => void window.slidesApi.passwordStatus().then(setPasswordDialog)}
         onExportPdf={() => void exportPdf()}
         onPrint={(dest) => {
           setPrintDlgInitialDest(dest)
@@ -5239,6 +5245,23 @@ export function App() {
           onChange={updateCustomShows}
           onPlay={playCustomShow}
           onClose={() => setCustomShowDlgOpen(false)}
+        />
+      )}
+
+      {passwordDialog && (
+        <DocumentPasswordDialog
+          lang={lang}
+          protected={passwordDialog.protected}
+          canRemove={passwordDialog.willProtect}
+          onClose={() => setPasswordDialog(null)}
+          onRequest={async (value) => {
+            const result = await window.slidesApi.requestPassword(value)
+            if (result) {
+              setDirty(true)
+              setStatus(documentPasswordText(lang).hint)
+            }
+            return result !== null
+          }}
         />
       )}
 

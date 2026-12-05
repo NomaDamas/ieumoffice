@@ -2,6 +2,8 @@
 
 Slides ist der Präsentations-Editor: Er öffnet und speichert .pptx-Dateien.
 
+**Überprüfen → Kennwort zum Öffnen** (`.pptx`). Änderungen gelten beim Speichern. Bereits gespeicherte Kopien behalten ihr Passwort.
+
 ## Die Oberfläche
 
 - **Menüband**: Der Tab „Start“ bündelt Einfügen und Formatieren (Textfeld/Form/Bild/Tabelle/Diagramm), Schriftart und Absatz, Ausrichten und Anordnen (Z-Reihenfolge, Ausrichten, Verteilen).

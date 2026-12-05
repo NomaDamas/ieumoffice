@@ -30,6 +30,7 @@ const studio = vi.hoisted(() => ({
   loads: 0,
   /** The methods of the page editor's plugin that were called. */
   invoked: [] as string[],
+  onInvoke: null as ((method: string) => Promise<void>) | null,
 }))
 const ai = vi.hoisted(() => ({
   call: null as ((method: string) => Promise<unknown>) | null,
@@ -97,6 +98,7 @@ vi.mock('@rhwp/editor', () => ({
         load: async () => {},
         invoke: async (_id: string, method: string) => {
           studio.invoked.push(method)
+          if (studio.onInvoke) await studio.onInvoke(method)
           if (method === 'replaceFont') studio.text += ' font'
           return null
         },
@@ -186,6 +188,7 @@ async function open(
   }
   const files: string[] = []
   const recovered: string[] = []
+  const sharedRecovery: string[] = []
   let nextSession: Partial<MobileDocSession> = {}
   /** Runs while the app writes, before the file has the bytes. */
   let whileWriting: (() => void) | null = null
@@ -208,11 +211,14 @@ async function open(
       write(params.bytesBase64)
       return { ...session, ...nextSession, writable: true }
     },
-    shareFile: async () => ({ ok: true }),
-    recoveryWrite: async (entry: { bytesBase64: string }) => {
-      recovered.push(atob(entry.bytesBase64))
+    shareFile: async ({ mode, bytesBase64 }: { mode: string; bytesBase64?: string }) => {
+      if (mode === 'edited' && bytesBase64) sharedRecovery.push(atob(bytesBase64))
       return { ok: true }
     },
+    recoveryWrite: vi.fn(async (entry: { bytesBase64: string }) => {
+      recovered.push(atob(entry.bytesBase64))
+      return { ok: true }
+    }),
     recoveryDiscard: async () => ({ ok: true }),
   } as unknown as MobileClient
   const opened = await hwpEditorKind.open({
@@ -301,9 +307,25 @@ async function open(
     act(() => void host.querySelector('iframe')!.dispatchEvent(new Event('load')))
     await settle()
   }
+  const createAiRun = () =>
+    doc.createAiRun!({
+      getMode: () => mode,
+      getCapabilities: () => ({
+        writable: true,
+        encrypted: false,
+        distribution: false,
+        isUntitled: false,
+      }),
+      switchToEdit: noop,
+      setUndo: noop,
+      getLang: () => 'en',
+    })
   return {
     files,
     recovered,
+    sharedRecovery,
+    failRecovery: () =>
+      vi.mocked(client.recoveryWrite).mockRejectedValueOnce(new Error('disk full')),
     saves,
     calls,
     doc,
@@ -333,21 +355,8 @@ async function open(
       act(() => item!.click())
       await settle()
     },
-    startAi: () =>
-      act(() =>
-        doc.createAiRun!({
-          getMode: () => mode,
-          getCapabilities: () => ({
-            writable: true,
-            encrypted: false,
-            distribution: false,
-            isUntitled: false,
-          }),
-          switchToEdit: noop,
-          setUndo: noop,
-          getLang: () => 'en',
-        }),
-      ),
+    createAiRun,
+    startAi: () => act(createAiRun),
     toPageView: async () => {
       act(() => byId('editor-more-btn')!.click())
       await settle()
@@ -392,6 +401,7 @@ afterEach(() => {
   studio.dirty = false
   studio.afterNotified = null
   studio.deaf = false
+  studio.onInvoke = null
   studio.context = null
   studio.loading = null
   window.localStorage.clear()
@@ -995,6 +1005,10 @@ const compose = (name: string, frame = studio.frame!) =>
 
 const flowFrame = () => host.querySelector<HTMLIFrameElement>('.mobile-hwp-flow-frame')!
 const inFlow = (text: string) => tryTyping(flowFrame(), () => typeInFlow(text))
+const loaded = async () => {
+  act(() => void flowFrame().dispatchEvent(new Event('load')))
+  await settle()
+}
 /** The reading view with the page editor beside it. */
 const beside = async (format: 'hwp' | 'hwpx' = 'hwpx') => {
   const app = await open({ flow: true, format })
@@ -1095,19 +1109,17 @@ describe('going to the reading view', () => {
     expect(onPage('TWO')).toBe(true)
   })
 
-  it('lets the AI read, not change', async () => {
+  it('keeps the page layout while an AI run is using it', async () => {
     const app = await open()
-    await app.startAi()
-    type('ONE')
-    await poll()
-    const { held, go } = hold()
-    studio.exporting = held
-    await app.toReadingView()
+    ai.changed = false
+    const run = await app.startAi()
     studio.invoked = []
+    await app.toReadingView()
+    expect(inReadingView()).toBe(false)
     await ai.call!('readText')
-    await expect(ai.call!('replaceText')).rejects.toThrow()
     expect(studio.invoked).toEqual(['readText'])
-    await go()
+    await act(async () => run.finish!())
+    await app.toReadingView()
     expect(inReadingView()).toBe(true)
   })
 
@@ -1254,7 +1266,6 @@ describe('going to the reading view', () => {
       /** The recovery copy has them handed over; the page editor still loads them. */
       const handingOver = async () => {
         const app = await beside()
-        await app.startAi()
         inFlow('ONE')
         const { held, go, fail } = hold()
         studio.loading = held
@@ -1329,16 +1340,18 @@ describe('going to the reading view', () => {
         let saved: Promise<boolean> | null = null
         act(() => {
           saved = app.doc.save!(app.state(), false)
-          void ai.call!('readText')
         })
         await settle()
         expect(app.files).toEqual([])
         expect(studio.invoked).toEqual([])
         await go()
         await act(async () => void (await saved))
+        const run = await app.startAi()
+        await ai.call!('readText')
         expect(app.files).toEqual(['ONE'])
         expect(studio.invoked).toEqual(['readText'])
         expect(studio.loads).toBe(1)
+        await act(async () => run.finish!())
       })
 
       it('keeps them when they are not taken', async () => {
@@ -1355,40 +1368,72 @@ describe('going to the reading view', () => {
       })
     })
 
-    it('is not built anew by the AI over what was typed', async () => {
+    it('keeps reading-view input closed until the AI result is published', async () => {
+      const app = await beside()
+      inFlow('ONE')
+      const run = await app.startAi()
+      expect(studio.text).toBe('ONE')
+      expect(inFlow('RACE')).toBe(false)
+      const refresh = hold()
+      studio.exporting = refresh.held
+      studio.text = 'ONE AI'
+      act(() => void run.finish!())
+      await settle()
+      expect(inFlow('RACE')).toBe(false)
+      await refresh.go()
+      expect(inFlow('RACE')).toBe(false)
+      await loaded()
+      expect(flow.text).toBe('ONE AI')
+      expect(inFlow('ONE AI USER')).toBe(true)
+      await app.save()
+      expect(app.files).toEqual(['ONE AI USER'])
+    })
+
+    it('keeps input closed while a stopped run still has a tool writing', async () => {
       const app = await beside()
       const run = await app.startAi()
-      inFlow('ONE')
-      const { opened } = flow
-      act(() => run.finish!())
+      const tool = hold()
+      studio.onInvoke = async (method) => {
+        if (method !== 'replaceText') return
+        await tool.held
+        studio.text = 'AI EDIT'
+      }
+      const writing = ai.call!('replaceText')
       await settle()
-      expect(flow.opened).toBe(opened)
-      await app.save()
-      expect(app.files).toEqual(['ONE'])
+      let finishing: void | Promise<void> = undefined
+      act(() => {
+        finishing = run.finish!()
+      })
+      await settle()
+      expect(inFlow('RACE')).toBe(false)
+      await expect(ai.call!('replaceText')).rejects.toThrow()
+      await tool.go()
+      await writing
+      await act(async () => finishing)
+      await loaded()
+      expect(flow.text).toBe('AI EDIT')
+      expect(inFlow('AI EDIT USER')).toBe(true)
     })
   })
 })
 
 describe('a change to the whole document', () => {
-  /** [+] > page numbers > apply */
-  const applyPageNumbers = async () => {
+  const openPageNumberSheet = async () => {
     act(() => byId('insert-panel-btn')!.click())
     await settle()
     act(() => byId('editor-insert-pageNumber')!.click())
     await settle()
+  }
+
+  /** [+] > page numbers > apply */
+  const applyPageNumbers = async () => {
+    await openPageNumberSheet()
     const { held, go, fail } = hold()
     flow.opening = held
     studio.loads = 0
-    const apply = [...byId('hwp-page-number-sheet')!.querySelectorAll('button')].find(
-      (el) => el.textContent?.trim() === translateMobile('en', 'pageNumberApply'),
-    )
-    act(() => apply!.click())
+    act(() => byId('hwp-page-number-apply')!.click())
     await settle()
     return { go, fail }
-  }
-  const loaded = async () => {
-    act(() => void flowFrame().dispatchEvent(new Event('load')))
-    await settle()
   }
 
   it.each(['hwp', 'hwpx'] as const)(
@@ -1517,43 +1562,74 @@ describe('a change to the whole document', () => {
     expect(flow.text).toBe('ONE #')
   })
 
-  it('keeps the AI from changing the page editor beside it', async () => {
+  it('refuses a page-number command from an open sheet during AI publication', async () => {
     const app = await beside()
-    await app.startAi()
+    await openPageNumberSheet()
+    const run = await app.startAi()
+    expect(byId('insert-panel-btn')).toBeNull()
+    const publication = hold()
+    studio.exporting = publication.held
+    studio.text = 'AI'
+    act(() => void run.finish!())
+    await settle()
+    const { loads } = studio
+    await app.press('hwp-page-number-apply')
+    expect(studio.loads).toBe(loads)
+    expect(inFlow('LOST')).toBe(false)
+    await publication.go()
+    await loaded()
+    expect(flow.text).toBe('AI')
+    expect(byId('insert-panel-btn')).not.toBeNull()
     const { go } = await applyPageNumbers()
-    await expect(ai.call!('replaceText')).rejects.toThrow()
     await go()
-    await expect(ai.call!('replaceText')).resolves.toBeNull()
+    await loaded()
+    expect(flow.text).toBe('AI #')
   })
 
-  it('keeps input closed when the reading view was to be built anew before', async () => {
+  it('refuses stale replaceText and waits for page numbers before exposing a new AI run', async () => {
     const app = await beside()
-    const run = await app.startAi()
-    const { held, go: arrive } = hold()
-    studio.exporting = held
-    act(() => run.finish!())
+    ai.changed = false
+    const previousRun = await app.startAi()
+    const staleCall = ai.call!
+    await act(async () => previousRun.finish!())
+    const pageNumbers = await applyPageNumbers()
+    const load = hold()
+    studio.loading = load.held
+    studio.invoked = []
+    let starting: ReturnType<typeof app.createAiRun> | undefined
+    const ready = vi.fn()
+    act(() => {
+      starting = app.createAiRun()
+      void starting.then(ready)
+    })
     await settle()
-    studio.exporting = null
-    const { go } = await applyPageNumbers()
-    expect(inFlow('LOST')).toBe(false)
-    const { opened } = flow
-    await arrive()
-    expect(inFlow('LOST')).toBe(false)
-    expect(flow.opened).toBe(opened)
-    const loading = hold()
-    studio.loading = loading.held
-    await go()
-    expect(inFlow('LOST')).toBe(false)
-    await loading.go()
-    await loaded()
-    expect(flow.text).toBe('DISK #')
-    expect(inFlow('TWO')).toBe(true)
+    expect(ready).not.toHaveBeenCalled()
+    await expect(staleCall('replaceText')).rejects.toThrow()
+    expect(studio.invoked).toEqual([])
+    await pageNumbers.go()
+    expect(ready).not.toHaveBeenCalled()
+    expect(studio.loads).toBe(1)
+    const rejected = vi.fn()
+    const staleWhileLoading = staleCall('replaceText')
+    void staleWhileLoading.catch(rejected)
+    await settle()
+    const rejectedBeforeLoad = rejected.mock.calls.length
+    expect(studio.invoked).toEqual([])
+    await load.go()
+    await expect(staleWhileLoading).rejects.toThrow()
+    expect(rejectedBeforeLoad).toBe(1)
+    const run = await act(async () => starting!)
+    expect(ready).toHaveBeenCalledOnce()
+    expect(studio.text).toBe('DISK #')
+    await expect(ai.call!('replaceText')).resolves.toBeNull()
+    expect(studio.invoked).toEqual(['replaceText'])
+    await act(async () => run.finish!())
   })
 
   it('keeps input closed when the reading view is ready again meanwhile', async () => {
     const app = await beside()
     const run = await app.startAi()
-    act(() => run.finish!())
+    await act(async () => run.finish!())
     await settle()
     // built anew, its frame not yet loaded
     const { go } = await applyPageNumbers()
@@ -1567,17 +1643,52 @@ describe('a change to the whole document', () => {
 })
 
 describe('the reading view built anew from the page editor', () => {
-  it('waits for what is being composed', async () => {
+  it('drops an older refresh that was waiting for composition when AI took over', async () => {
     const app = await beside()
-    const run = await app.startAi()
-    compose('compositionstart', flowFrame())
-    const { opened } = flow
-    act(() => run.finish!())
+    ai.changed = false
+    const fontRefresh = hold()
+    studio.exporting = fontRefresh.held
+    let replaced = Promise.resolve()
+    act(() => {
+      replaced = check.replaceFont!('a', 'b')
+    })
     await settle()
-    typeInFlow('ONE')
-    compose('compositionend', flowFrame())
+    expect(studio.text).toBe('DISK font')
+    await fontRefresh.fail()
+    await act(async () => replaced)
+    expect(app.isDirty()).toBe(true)
+    const { opened } = flow
+    const frame = flowFrame()
+    compose('compositionstart', frame)
+    const exported = vi.fn()
+    studio.afterExport = exported
+    await app.setMode('view')
+    await settle()
+    expect(exported).toHaveBeenCalledOnce()
+    expect(flow.opened).toBe(opened)
+    let starting: ReturnType<typeof app.createAiRun> | undefined
+    act(() => {
+      starting = app.createAiRun()
+    })
+    compose('compositionend', frame)
+    const run = await act(async () => starting!)
     await settle()
     expect(flow.opened).toBe(opened)
+    await act(async () => run.finish!())
+    await loaded()
+    expect(flow.text).toBe('DISK font')
+  })
+
+  it('waits for what is being composed', async () => {
+    const app = await beside()
+    compose('compositionstart', flowFrame())
+    ai.changed = false
+    const starting = app.startAi()
+    typeInFlow('ONE')
+    compose('compositionend', flowFrame())
+    const run = await starting
+    expect(studio.text).toBe('ONE')
+    await act(async () => run.finish!())
     await app.save()
     expect(app.files).toEqual(['ONE'])
   })
@@ -1742,8 +1853,9 @@ describe('the reading view whose hidden page editor is lost', () => {
       const { held } = hold()
       await ai.call!('replaceText')
       studio.exporting = held
-      if (how === 'after a change') act(() => run.finish!())
-      inFlow('TYPED')
+      if (how === 'after a change') act(() => void run.finish!())
+      // Inject a divergent edit to exercise recovery independently of the input gate.
+      typeInFlow('TYPED')
       lose()
       await settle()
       expect(app.recovered).toEqual(['TYPED'])
@@ -1761,8 +1873,8 @@ describe('the reading view whose hidden page editor is lost', () => {
     const run = await app.startAi()
     const refresh = hold()
     studio.exporting = refresh.held
-    act(() => run.finish!())
-    inFlow('TYPED')
+    act(() => void run.finish!())
+    typeInFlow('TYPED')
     const { held, go } = hold()
     studio.loading = held
     act(() => void app.doc.writeRecovery!(app.state()))
@@ -1777,9 +1889,9 @@ describe('the reading view whose hidden page editor is lost', () => {
   it('keeps all of it once the page editor had taken what was typed', async () => {
     const app = await beside()
     const run = await app.startAi()
-    inFlow('TYPED')
-    act(() => run.finish!())
-    await settle()
+    await act(async () => run.finish!())
+    await loaded()
+    expect(inFlow('TYPED')).toBe(true)
     await act(async () => app.doc.writeRecovery!(app.state()))
     expect(studio.text).toBe('TYPED')
     lose()
@@ -1794,11 +1906,33 @@ describe('the reading view whose hidden page editor is lost', () => {
     const run = await app.startAi()
     const { held } = hold()
     studio.exporting = held
-    act(() => run.finish!())
+    act(() => void run.finish!())
     lose()
     await settle()
     expect(app.doc.lost!()).toBe(true)
     expect(app.recovered).toEqual([])
+  })
+
+  it('retains the reading-view bytes after recovery fails and retries the same bytes', async () => {
+    const app = await beside()
+    const run = await app.startAi()
+    await ai.call!('replaceText')
+    typeInFlow('TYPED')
+    app.failRecovery()
+    lose()
+    await act(async () => app.doc.settled!())
+    expect(app.doc.lost!()).toBe(true)
+    expect(app.recovered).toEqual([])
+    expect(byId('hwp-lost-reopen')).toBeNull()
+    await app.press('hwp-lost-share-recovery')
+    expect(app.sharedRecovery).toEqual(['TYPED'])
+    expect(app.files).toEqual([])
+    expect(app.doc.hasVolatileRecovery!()).toBe(true)
+    await app.press('hwp-lost-retry-recovery')
+    expect(app.recovered).toEqual(['TYPED'])
+    expect(app.doc.hasVolatileRecovery!()).toBe(false)
+    expect(byId('hwp-lost-reopen')).not.toBeNull()
+    await act(async () => run.finish!())
   })
 
   it('has nothing to keep when the AI changed nothing in the end', async () => {
@@ -1806,7 +1940,8 @@ describe('the reading view whose hidden page editor is lost', () => {
     const run = await app.startAi()
     ai.changed = false
     await ai.call!('replaceText')
-    act(() => run.finish!())
+    await act(async () => run.finish!())
+    await loaded()
     inFlow('ONE')
     lose()
     await settle()

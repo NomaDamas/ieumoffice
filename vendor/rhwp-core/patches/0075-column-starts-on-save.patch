@@ -1,4 +1,4 @@
-From 4d7032140f2908effa275bf9aaa1ab6afd37abf0 Mon Sep 17 00:00:00 2001
+From b53886654e6a6d4e7a5041c626b266c668949823 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 12:01:21 +0900
 Subject: [PATCH] fix(columns): save the column starts of an edited page as
@@ -197,7 +197,7 @@ index 0000000000..244361fe24
 +        .map(|l| l.vertical_pos)
 +}
 diff --git a/src/document_core/commands/document.rs b/src/document_core/commands/document.rs
-index 6e891272f1..b722103cf7 100644
+index 487d179e49..bc57ee449b 100644
 --- a/src/document_core/commands/document.rs
 +++ b/src/document_core/commands/document.rs
 @@ -3000,8 +3000,10 @@ impl DocumentCore {
@@ -210,16 +210,16 @@ index 6e891272f1..b722103cf7 100644
 +            && column_starts.is_empty()
              && self.render_normalization.text_reflowed_tables.is_empty()
              && cache_updates.is_empty()
-         {
-@@ -3012,6 +3014,7 @@ impl DocumentCore {
-         Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
+             && !super::numbering_export::has_numbering_restarts(&self.document)
+@@ -3014,6 +3016,7 @@ impl DocumentCore {
          grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
+         super::numbering_export::lower_numbering_restarts(&mut snapshot);
          self.write_page_starts(&mut snapshot, &page_starts);
 +        Self::write_column_starts(&mut snapshot, &column_starts);
          self.writeback_reflowed_table_frames(&mut snapshot);
          crate::serializer::serialize_document(&snapshot)
              .map_err(|e| HwpError::RenderError(e.to_string()))
-@@ -3417,6 +3420,7 @@ impl DocumentCore {
+@@ -3419,6 +3422,7 @@ impl DocumentCore {
          Self::apply_managed_line_cache_updates(&mut snapshot, cache_updates);
          grown_table_heights::apply_grown_table_heights(&mut snapshot, &grown_tables);
          self.write_page_starts(&mut snapshot, &self.shifted_page_starts());

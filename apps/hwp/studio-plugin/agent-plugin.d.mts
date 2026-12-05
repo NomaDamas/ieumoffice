@@ -1273,7 +1273,15 @@ export type AgentDeleteTableResult =
 
 /** What a File menu item of the editor asks the app to do. */
 export type AgentFileCommand =
-  'open' | 'save' | 'saveAs' | 'saveSubmission' | 'importPdf' | 'pdf' | 'preview' | 'print'
+  | 'open'
+  | 'save'
+  | 'saveAs'
+  | 'saveSubmission'
+  | 'importPdf'
+  | 'pdf'
+  | 'preview'
+  | 'print'
+  | 'password'
 
 /** The event those items fire on the editor's window; `detail` is the AgentFileCommand. */
 export declare const FILE_COMMAND_EVENT: 'ieum:file-command'
@@ -2011,6 +2019,10 @@ export interface AgentPluginSurface {
   foreignChanges(): number
   /** moves with every edit of the document and every document swapped in */
   documentRevision(): number
+  notifySavedAtRevision(
+    fileName: string | undefined,
+    expectedRevision: number,
+  ): Promise<{ ok: true; wasDirty: boolean }> | undefined
   readText(): string
   listPictures(): AgentPictureList
   readPicture(picture: number): AgentReadPictureResult
@@ -2117,7 +2129,9 @@ export interface AgentPluginSurface {
     options?: AgentChangeOptions,
   ): AgentRemoveLinesResult
   deleteTable(table: number, options?: AgentChangeOptions): AgentDeleteTableResult
-  installFileMenu(labels: Record<AgentFileCommand, string>): { ok: boolean }
+  installFileMenu(
+    labels: Record<Exclude<AgentFileCommand, 'password'>, string> & { password?: string },
+  ): { ok: boolean }
   installEasyWords(label: string): { ok: boolean }
   removeEasyWords(): { ok: boolean }
   showCharCount(labels: AgentCharCountLabels): { ok: boolean }
@@ -2319,10 +2333,14 @@ export interface AgentPluginSurface {
     anchor: AgentMemoAnchor,
     author: string,
     text: string,
-    options?: AgentChangeOptions,
+    options?: AgentChangeOptions & { memoLockOwner?: string },
   ): AgentInsertMemoResult
   /** replace the text of a memo, keeping its author and date; one undo step */
-  setMemo(id: number, text: string, options?: AgentChangeOptions): AgentSetMemoResult
+  setMemo(
+    id: number,
+    text: string,
+    options?: AgentChangeOptions & { memoLockOwner?: string },
+  ): AgentSetMemoResult
   /** remove a memo and keep the text it was put on; one undo step */
   removeMemo(id: number, options?: AgentChangeOptions): AgentRemoveMemoResult
   /** show the memo anchors on the pages while the panel is open, or take them off */
@@ -2330,7 +2348,7 @@ export interface AgentPluginSurface {
   /** make one memo's anchor stronger on the pages, or none */
   selectMemo(id: number | null): { ok: true; id: number | null }
   /** take the editor's input away while the app's memo modal is open */
-  setMemoLock(locked: boolean): { ok: true; locked: boolean }
+  setMemoLock(locked: boolean, owner?: string): { ok: true; locked: boolean }
   /** register View menu items for the left workpane (Outline / Find / optional Bibliography) */
   installWorkpaneMenu(labels: WorkpaneMenuLabels): { ok: boolean }
   /** register Tool menu items for citation & bibliography commands */

@@ -65,6 +65,7 @@ import {
 } from './paste-special'
 import { COLOR_SCHEMES, FONT_SCHEMES, THEME_PRESETS } from './themes'
 import { getLang, useI18n, type StringKey } from './i18n/locale'
+import { documentPasswordText } from '@genoffice/ui'
 import { NameManagerDialog, type DefinedNameAction, type DefinedNameRow } from './NameManagerDialog'
 import {
   NUMBER_FORMAT_LABEL,
@@ -403,6 +404,7 @@ interface ExcelShellProps {
   readonly onGetSortColumns: () => { label: string; colIndex: number }[]
   /// Effective protection of the active sheet (null = unknown / demo).
   readonly onGetSheetProtection: () => { protected: boolean; hasPassword: boolean } | null
+  readonly onOpenPassword?: () => void
   /// Protect Sheet dialog result; resolve to an error message or null.
   readonly onProtectSheet: (request: {
     password: string | null
@@ -578,6 +580,7 @@ export function ExcelShell({
   onGetSortColumns,
   onGetSheetProtection,
   onProtectSheet,
+  onOpenPassword,
   onUnprotectSheet,
   sheetTabActions,
   onGetWorkbookProtection,
@@ -1142,6 +1145,7 @@ export function ExcelShell({
           sheetHasContent={sheetHasContent}
           sheetProtected={onGetSheetProtection()?.protected ?? null}
           workbookProtected={onGetWorkbookProtection()}
+          onOpenPassword={onOpenPassword}
           spellcheckOn={spellcheckOn}
           formulaBarVisible={formulaBarVisible}
           crossHighlightVisible={crossHighlightVisible}
@@ -2164,6 +2168,7 @@ export function Ribbon({
   sheetHasContent,
   sheetProtected,
   workbookProtected,
+  onOpenPassword,
   spellcheckOn,
   formulaBarVisible,
   crossHighlightVisible,
@@ -2189,6 +2194,7 @@ export function Ribbon({
   readonly sheetHasContent: boolean
   readonly sheetProtected: boolean | null
   readonly workbookProtected: boolean | null
+  readonly onOpenPassword?: (() => void) | undefined
   /// Spelling preference echo for the Review ▸ Proofing toggle.
   readonly spellcheckOn: boolean
   /// View > Show echo for the formula bar toggle (app-level, not per sheet).
@@ -3648,6 +3654,15 @@ export function Ribbon({
           ])}
         </RibbonGroup>
         <RibbonGroup label={t('appGroupProtection')}>
+          {onOpenPassword && (
+            <RibbonButton
+              large
+              label={documentPasswordText(lang).title}
+              detail={documentPasswordText(lang).hint}
+              symbol="🔒"
+              onClick={onOpenPassword}
+            />
+          )}
           <RibbonButton
             large
             label={t(sheetProtected ? 'appUnprotectSheet' : 'appProtectSheet')}

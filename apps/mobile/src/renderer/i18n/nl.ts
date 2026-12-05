@@ -32,6 +32,7 @@ export const nl = {
   insertImage: 'Afbeelding invoegen',
   insertImageNeedsCaret: 'Tik eerst in de tekst op de plek waar de afbeelding moet komen.',
   insertImageFailed: 'Dit afbeeldingsbestand kon niet worden gelezen.',
+  markdownEmptyDocument: 'Dit document is leeg.',
   flowEditRefused: 'Deze bewerking kan hier niet, dus is ze ongedaan gemaakt.',
   aiChangedPlaces: 'De AI heeft {count} plekken gewijzigd.',
   aiUndoRefused:
@@ -122,6 +123,8 @@ export const nl = {
     'Document geopend met huidige tekst; wijzigingsgeschiedenis wordt niet bewaard.',
   hwpProtectedSaveError:
     'Met wachtwoord beveiligde of distributie-HWP-documenten kunnen niet worden opgeslagen.',
+  hwpPasswordTitle: 'Dit HWP-document is beveiligd met een wachtwoord',
+  hwpPasswordUnsupported: 'Dit soort beveiliging van HWP-documenten kan nog niet worden geopend.',
   hwpProtectedShareError:
     'Beveiligde HWP-documenten kunnen alleen als ongewijzigd origineel worden gedeeld.',
   hwpVerifyFailedPrompt: 'HWP-verificatie mislukt. Sla op als HWPX.',
@@ -129,6 +132,11 @@ export const nl = {
   hwpLostNotice:
     'De editor is opnieuw gestart; dit document kan hier niet meer worden bewerkt of opgeslagen. Open het opnieuw. Is er een herstelkopie van niet-opgeslagen wijzigingen, dan kunt u die op het startscherm herstellen.',
   hwpLostReopen: 'Opnieuw openen',
+  hwpFlowAiBusy: 'AI werkt aan het document. Zodra AI klaar is, kun je verder typen.',
+  hwpFlowRecoveryFailed:
+    'De herstelkopie kon niet worden opgeslagen. Bewerkingen in de leesweergave staan in het geheugen. Probeer opnieuw of deel de kopie voordat je sluit.',
+  homeInterruptedSafWrite:
+    'Het opslaan op Android is onderbroken. Er is een kopie van het oorspronkelijke bestand beschikbaar voor herstel.',
   imageTooLargeError: 'Afbeelding overschrijdt de limiet van 5 MiB.',
   imageUnsupportedTypeError: 'Alleen PNG-, JPG-, GIF- en WebP-afbeeldingen worden ondersteund.',
   aiTitle: 'AI-assistent',

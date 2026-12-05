@@ -1,4 +1,4 @@
-From 67c5bd312ee4bec6e63ea65c7a188ddf904644a6 Mon Sep 17 00:00:00 2001
+From 368e04d18dea9c685bd7bf6a3499770f65f62abb Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 16:19:49 +0900
 Subject: [PATCH] fix(columns): keep a character-placed table at or below its
@@ -20,7 +20,7 @@ question 9 table and the lines after it move 5.9px down, as Hangul places them.
  1 file changed, 23 insertions(+), 4 deletions(-)
 
 diff --git a/src/renderer/layout.rs b/src/renderer/layout.rs
-index 3bf5dcd1b1..2fbc3df5d2 100644
+index bf2fe87fad..0d970a14c5 100644
 --- a/src/renderer/layout.rs
 +++ b/src/renderer/layout.rs
 @@ -13378,14 +13378,26 @@ impl LayoutEngine {

@@ -71,3 +71,30 @@
   flex-direction: column;
   background: var(--bg-content);
 }
+
+/* "Documents on this device" (decision 0218): the offer card, the list's wait and more rows. */
+.home-device-docs-offer .mobile-section-title {
+  margin: 0;
+}
+
+.home-device-docs-offer-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.home-device-docs-hint {
+  font-size: var(--m-text-caption);
+}
+
+.home-device-docs-wait {
+  display: flex;
+  justify-content: center;
+  padding: var(--m-space-6) 0;
+}
+
+.home-device-docs-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--m-space-2) 0;
+  list-style: none;
+}

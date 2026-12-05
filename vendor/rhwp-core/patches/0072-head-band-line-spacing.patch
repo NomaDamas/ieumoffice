@@ -1,4 +1,4 @@
-From 66893acf86c2b9290a7512c41066c8454d035a15 Mon Sep 17 00:00:00 2001
+From ca540f401115d06a4a176cb3bf39d0d21a298343 Mon Sep 17 00:00:00 2001
 From: pblsketch <239486537+pblsketch@users.noreply.github.com>
 Date: Fri, 4 Dec 2026 21:56:51 +0900
 Subject: [PATCH] fix(columns): leave no table-high gap under a head table
@@ -22,7 +22,7 @@ shortcut.hwp renders the same on all 7 pages.
  3 files changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/src/renderer/layout.rs b/src/renderer/layout.rs
-index a24f5b2331..c4c6260bf7 100644
+index 4bd6f01e43..7ea4d0fe71 100644
 --- a/src/renderer/layout.rs
 +++ b/src/renderer/layout.rs
 @@ -7495,7 +7495,9 @@ impl LayoutEngine {

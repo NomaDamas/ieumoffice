@@ -59,7 +59,7 @@ export const zh = {
   errHeadlessLimit: '自动调用已达到每小时上限。',
   errHeadlessLimitReset: '自动调用已达到每小时上限，{time} 后可再次使用。',
   connectFreeHint: '没有订阅？在设置中大约一分钟就能连接免费 AI。',
-  actionConnectFree: '连接免费 AI',
+  actionConnectFree: '使用 API 密钥连接',
   errFreeLimit: '今日免费额度已用完。请明天再试，或在设置中选择其他 AI。',
   errFreeLimitReset: '今日免费额度已用完。{time} 后可再次使用。',
   errFreeTierModel:

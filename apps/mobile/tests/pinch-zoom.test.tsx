@@ -190,6 +190,8 @@ describe('reading view / page view naming and folder button across all languages
     // the tip names the button as it is written on this screen
     const koView = translateMobile('ko', 'flowViewShort')
     expect(translateMobile('ko', 'homeRunTipFlowView', { view: koView })).toContain('[읽기]')
+    // the name is '읽기' or '읽기 화면', so no fixed 을/를 fits after it (phone check 12-04)
+    expect(translateMobile('ko', 'homeRunTipFlowView', { view: koView })).not.toMatch(/\][을를]/)
     expect(translateMobile('ko', 'homeFolderLink')).toBe('폴더 추가')
 
     expect(translateMobile('en', 'flowView')).toBe('Reading view')

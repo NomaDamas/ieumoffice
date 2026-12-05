@@ -72,6 +72,7 @@ Tekengereedschappen: **inkt, rechthoek, ellips, lijn, pijl, notitie**, plus de *
 
 - **Draaien / verwijderen / herschikken**: sleep miniaturen om te herschikken; verwijderen vraagt bevestiging.
 - **Meerdere pagina’s tegelijk**: klik met Ctrl of Shift ingedrukt op miniaturen om meerdere pagina’s te selecteren. Delete verwijdert ze; Ctrl+C, Ctrl+X en Ctrl+V kopiëren, knippen en plakken ze. Gekopieerde pagina’s kunt u ook in een ander pdf-tabblad plakken, en het plakken wordt meteen in het bestand opgeslagen. Zijn de miniaturen gesloten, dan opent de knop aan de linkerrand van het paginagebied ze weer.
+- **Afbeeldingen als pagina’s**: sleep afbeeldingsbestanden (JPG, PNG, WebP, GIF, BMP) vanuit uw bestandsbeheer. Tussen miniaturen neergezet komen ze op die plek; op een pagina in de hoofdweergave neergezet komen ze vanaf de bovenste helft ervoor en vanaf de onderste helft erna. Elke afbeelding wordt een pagina zo groot als de pagina ernaast, liggend bij een brede afbeelding. Het resultaat wordt meteen in het bestand opgeslagen.
 - **Pagina's importeren**: haal pagina's op uit een andere pdf. **Lege pagina invoegen** voegt een lege pagina toe.
 - **Pagina's vervangen** wisselt een bereik in voor pagina's uit een ander bestand; **Pagina's bijsnijden** snijdt de randen bij, met een optie om dit op alle pagina's toe te passen.
 - **Paginaformaat** schaalt elke pagina naar één en hetzelfde papierformaat; **Volgorde omkeren** draait het document van einde tot begin.

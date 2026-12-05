@@ -68,7 +68,7 @@ export const en = {
     'The hourly limit for automatic requests has been reached. Requests are possible again at {time}.',
   connectFreeHint:
     'Without a subscription, you can connect a free AI in Settings in about a minute.',
-  actionConnectFree: 'Connect a free AI',
+  actionConnectFree: 'Connect with an API key',
   errFreeLimit:
     "Today's free allowance is used up. Try again tomorrow, or choose another AI in Settings.",
   errFreeLimitReset: "Today's free allowance is used up. You can use it again at {time}.",

@@ -31,6 +31,7 @@ export const id = {
   insertImage: 'Sisipkan gambar',
   insertImageNeedsCaret: 'Ketuk dulu tempat di teks untuk meletakkan gambar.',
   insertImageFailed: 'File gambar ini tidak dapat dibaca.',
+  markdownEmptyDocument: 'Dokumen ini kosong.',
   flowEditRefused: 'Suntingan ini tidak bisa dilakukan di sini, jadi dibatalkan.',
   aiChangedPlaces: 'AI mengubah {count} tempat.',
   aiUndoRefused: 'Dokumen berubah setelah suntingan AI, jadi tidak semuanya bisa dibatalkan.',
@@ -117,12 +118,20 @@ export const id = {
   hwpTrackingDroppedNotice:
     'Dokumen pelacakan dibuka sebagai teks saat ini. Riwayat perubahan tidak disimpan.',
   hwpProtectedSaveError: 'Dokumen HWP berproteksi sandi atau distribusi tidak dapat disimpan.',
+  hwpPasswordTitle: 'Dokumen HWP ini dilindungi kata sandi',
+  hwpPasswordUnsupported: 'Jenis perlindungan dokumen HWP ini belum bisa dibuka.',
   hwpProtectedShareError: 'Dokumen HWP terlindungi hanya dapat dibagikan sebagai file asli.',
   hwpVerifyFailedPrompt: 'Verifikasi simpan HWP gagal. Simpan sebagai HWPX.',
   hwpBackupFailedError: 'Cadangan sebelum menimpa gagal; penyimpanan dibatalkan.',
   hwpLostNotice:
     'Editor dimulai ulang, sehingga dokumen ini tidak dapat lagi diedit atau disimpan di sini. Silakan buka kembali. Jika ada salinan pemulihan perubahan yang belum disimpan, Anda dapat memulihkannya di layar beranda.',
   hwpLostReopen: 'Buka kembali',
+  hwpFlowAiBusy:
+    'AI sedang menangani dokumen ini. Anda dapat melanjutkan mengetik setelah selesai.',
+  hwpFlowRecoveryFailed:
+    'Salinan pemulihan tidak dapat disimpan. Perubahan di tampilan baca masih ada di memori. Coba lagi atau bagikan salinan sebelum menutup.',
+  homeInterruptedSafWrite:
+    'Penyimpanan di Android terhenti. Salinan file asli masih tersedia untuk pemulihan.',
   imageTooLargeError: 'Ukuran gambar melebihi batas 5 MiB.',
   imageUnsupportedTypeError: 'Hanya gambar PNG, JPG, GIF, dan WebP yang didukung.',
   aiTitle: 'Asisten AI',

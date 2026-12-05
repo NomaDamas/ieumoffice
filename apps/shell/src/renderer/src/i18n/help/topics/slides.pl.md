@@ -2,6 +2,8 @@
 
 Slides to edytor prezentacji: otwiera i zapisuje pliki .pptx.
 
+**Recenzja → Hasło otwarcia** (`.pptx`). Zmiany zostaną zastosowane po zapisaniu. Zapisane wcześniej kopie zachowają dotychczasowe hasła.
+
 ## Interfejs
 
 - **Wstążka**: karta Narzędzia główne mieści wstawianie i formatowanie (ramka tekstowa/kształt/obraz/tabela/wykres), czcionkę i akapit, wyrównanie i rozmieszczenie (kolejność, wyrównanie, rozkład).

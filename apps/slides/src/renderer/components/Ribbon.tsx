@@ -23,6 +23,7 @@ import {
   STANDARD_COLORS,
   canPickScreenColor,
   pickScreenColor,
+  documentPasswordText,
 } from '@genoffice/ui'
 import { getRecentColors, pushRecentColor } from '../recent-colors'
 import { ICON_COLORS } from '../insert-presets'
@@ -56,6 +57,7 @@ import {
   IconRedo,
   IconRehearse,
   IconSave,
+  IconLock,
   IconSetupShow,
   IconSparkle,
   IconAnimPainter,
@@ -1134,6 +1136,7 @@ export function Ribbon({
   onUndo,
   onRedo,
   onSaveAs,
+  onOpenPassword,
   onExportPdf,
   onPrint,
   onQuickPrint,
@@ -2673,6 +2676,15 @@ export function Ribbon({
           </>
         ) : tab === 'review' ? (
           <>
+            <Group label={documentPasswordText(lang).title}>
+              <button className="rb-big" disabled={!hasDoc} onClick={onOpenPassword}>
+                <span className="rb-big-icon">
+                  <IconLock size={BIG} />
+                </span>
+                <span>{documentPasswordText(lang).title}</span>
+              </button>
+            </Group>
+            <div className="ribbon-sep" />
             {/* both proofing tools are AI runs: gone while AI is turned off */}
             {aiOn && (
               <>

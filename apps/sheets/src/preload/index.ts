@@ -359,6 +359,9 @@ const desktopApi: DesktopApi = {
     }
     return result as WorkbookQueriesResult
   },
+  openPasswordStatus: (sessionId) => ipcRenderer.invoke(IPC_CHANNELS.openPasswordStatus, sessionId),
+  requestOpenPassword: (sessionId, value) =>
+    ipcRenderer.invoke(IPC_CHANNELS.requestOpenPassword, sessionId, value),
   async saveWorkbookEdits(request) {
     const validatedRequest = parseSaveRequest(request)
     const result: unknown = await ipcRenderer.invoke(IPC_CHANNELS.saveWorkbook, validatedRequest)
@@ -2291,6 +2294,8 @@ function parseSaveRequest(input: WorkbookSaveRequest): WorkbookSaveRequest {
   if (input.mode !== 'save' && input.mode !== 'save-as') invalid('mode')
   if (input.restoreWriteBack !== undefined && typeof input.restoreWriteBack !== 'boolean')
     invalid('restore flag')
+  if (input.applyOpenPassword !== undefined && input.applyOpenPassword !== true)
+    invalid('password flag')
   if (
     input.targetPath !== undefined &&
     (typeof input.targetPath !== 'string' ||
@@ -2390,6 +2395,7 @@ function parseSaveRequest(input: WorkbookSaveRequest): WorkbookSaveRequest {
   if (
     input.mode !== 'save-as' &&
     input.restoreWriteBack !== true &&
+    input.applyOpenPassword !== true &&
     input.editsTransferId === undefined &&
     input.edits.length === 0 &&
     (input.bulkConstantFills?.length ?? 0) === 0 &&
@@ -3240,6 +3246,9 @@ function parseSaveResult(input: unknown): WorkbookSaveResult {
     canceled: false,
     file: parseWorkbookFile(input.file),
     touchedEntries: input.touchedEntries as string[],
+    ...(typeof input.passwordPending === 'boolean'
+      ? { passwordPending: input.passwordPending }
+      : {}),
   }
 }
 

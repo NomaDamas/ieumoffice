@@ -2,6 +2,8 @@
 
 GenOffice membuka dan menyunting dokumen Hangul `.hwp` dan `.hwpx` dalam tab, dengan pintasan papan kekunci, gaya, jadual, memo, pencetakan dan panel AI. Semuanya berjalan secara setempat pada PC anda.
 
+**Fail → Kata laluan untuk membuka** (`.hwp`, `.hwpx`). Perubahan digunakan apabila disimpan. Salinan yang disimpan sebelum ini mengekalkan kata laluannya.
+
 ## Membuka, menyimpan dan mencetak
 
 - Membuka fail `.hwp` dan `.hwpx` daripada Laman Utama, **Fail > Buka**, dengan menyeret ke tetingkap, atau daripada Google Drive; menukar fail PDF kepada tab Hangul baharu melalui **Fail > Import PDF**.

@@ -283,7 +283,8 @@ describe('AI panel: failed runs', () => {
     expect(harness.composerText()).toBe('summarize this')
     // which AI the user has comes first; each answer leads to its own card
     expect(container.querySelector('.ai-sub-guide-question')).not.toBeNull()
-    expect(container.querySelectorAll('.ai-sub-guide-path')).toHaveLength(4)
+    expect(container.querySelectorAll('.ai-sub-guide-path')).toHaveLength(3)
+    expect(container.querySelector('[data-action="connect-api-key"]')).toBeTruthy()
     // the refused send points at the prompt
     expect(scrolled).toContain(container.querySelector('.ai-sub-prompt'))
   })

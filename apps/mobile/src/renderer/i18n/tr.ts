@@ -31,6 +31,7 @@ export const tr = {
   insertImage: 'Resim ekle',
   insertImageNeedsCaret: 'Önce metinde resmin gideceği yere dokunun.',
   insertImageFailed: 'Bu resim dosyası okunamadı.',
+  markdownEmptyDocument: 'Bu belge boş.',
   flowEditRefused: 'Bu düzenleme burada yapılamıyor, bu yüzden geri alındı.',
   aiChangedPlaces: 'Yapay zekâ {count} yeri değiştirdi.',
   aiUndoRefused:
@@ -116,12 +117,19 @@ export const tr = {
   readonlyShareNotice: 'Geçici paylaşılan dosyaların üzerine yazılamaz. Farklı kaydet kullanın.',
   hwpTrackingDroppedNotice: 'Belge geçerli metinle açıldı; değişiklik geçmişi kaydedilmeyecek.',
   hwpProtectedSaveError: 'Parola korumalı veya dağıtım HWP belgeleri kaydedilemez.',
+  hwpPasswordTitle: 'Bu HWP belgesi parola korumalı',
+  hwpPasswordUnsupported: 'Bu tür HWP belge koruması henüz açılamıyor.',
   hwpProtectedShareError: 'Korumalı HWP belgeleri yalnızca orijinal dosya olarak paylaşılabilir.',
   hwpVerifyFailedPrompt: 'HWP kaydetme doğrulaması başarısız. HWPX olarak kaydedin.',
   hwpBackupFailedError: 'Üzerine yazma öncesi yedekleme başarısız; kaydetme iptal edildi.',
   hwpLostNotice:
     'Düzenleyici yeniden başladı; bu belge artık burada düzenlenemez veya kaydedilemez. Lütfen yeniden açın. Kaydedilmemiş değişikliklerin kurtarma kopyası varsa ana ekrandan geri yükleyebilirsiniz.',
   hwpLostReopen: 'Yeniden aç',
+  hwpFlowAiBusy: 'Yapay zekâ belge üzerinde çalışıyor. İşlem bitince yazmaya devam edebilirsiniz.',
+  hwpFlowRecoveryFailed:
+    'Kurtarma kopyası kaydedilemedi. Okuma görünümündeki düzenlemeler bellekte. Kapatmadan önce tekrar deneyin veya kopyayı paylaşın.',
+  homeInterruptedSafWrite:
+    'Android’de kaydetme işlemi kesintiye uğradı. Orijinal dosyanın bir kopyası kurtarma için duruyor.',
   imageTooLargeError: 'Resim 5 MiB sınırını aşıyor.',
   imageUnsupportedTypeError: 'Yalnızca PNG, JPG, GIF ve WebP resimleri desteklenir.',
   aiTitle: 'Yapay Zeka Asistanı',

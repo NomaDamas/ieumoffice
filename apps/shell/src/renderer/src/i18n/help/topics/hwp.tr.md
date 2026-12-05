@@ -2,6 +2,8 @@
 
 GenOffice, `.hwp` ve `.hwpx` Hangul belgelerini bir sekmede açar ve düzenler; klavye kısayollarını, stilleri, tabloları, notları, yazdırmayı ve bir AI panelini bir arada sunar. Her şey bilgisayarınızda yerel olarak çalışır.
 
+**Dosya → Açma parolası** (`.hwp`, `.hwpx`). Değişiklikler kaydedince uygulanır. Önceden kaydedilen kopyaların parolası değişmez.
+
 ## Açma, kaydetme ve yazdırma
 
 - `.hwp` ve `.hwpx` dosyalarını Giriş ekranından, **Dosya > Aç** menüsünden, pencereye sürükleyerek veya Google Drive üzerinden açar; **Dosya > PDF İçe Aktar** ile PDF dosyalarını yeni Hangul sekmelerine dönüştürür.

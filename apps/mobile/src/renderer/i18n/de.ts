@@ -32,6 +32,7 @@ export const de = {
   insertImage: 'Bild einfügen',
   insertImageNeedsCaret: 'Tippe zuerst im Text an die Stelle, an der das Bild hin soll.',
   insertImageFailed: 'Diese Bilddatei konnte nicht gelesen werden.',
+  markdownEmptyDocument: 'Dieses Dokument ist leer.',
   flowEditRefused: 'Diese Änderung ist hier nicht möglich und wurde rückgängig gemacht.',
   aiChangedPlaces: 'Die KI hat {count} Stellen geändert.',
   aiUndoRefused:
@@ -121,6 +122,8 @@ export const de = {
     'Dokument mit aktuellem Text geöffnet. Änderungsverfolgung wird beim Speichern nicht erhalten.',
   hwpProtectedSaveError:
     'Passwortgeschützte oder Distributions-HWP-Dokumente können nicht gespeichert werden.',
+  hwpPasswordTitle: 'Dieses HWP-Dokument ist kennwortgeschützt',
+  hwpPasswordUnsupported: 'Diese Art von HWP-Dokumentschutz kann noch nicht geöffnet werden.',
   hwpProtectedShareError:
     'Geschützte HWP-Dokumente können nur unverändert im Original geteilt werden.',
   hwpVerifyFailedPrompt: 'HWP-Prüfung fehlgeschlagen. Bitte als HWPX speichern.',
@@ -128,6 +131,12 @@ export const de = {
   hwpLostNotice:
     'Der Editor wurde neu gestartet. Dieses Dokument kann hier nicht mehr bearbeitet oder gespeichert werden. Bitte öffnen Sie es erneut. Gibt es eine Wiederherstellungskopie nicht gespeicherter Änderungen, können Sie sie auf der Startseite wiederherstellen.',
   hwpLostReopen: 'Erneut öffnen',
+  hwpFlowAiBusy:
+    'Die KI bearbeitet das Dokument. Sobald sie fertig ist, können Sie weiterschreiben.',
+  hwpFlowRecoveryFailed:
+    'Die Wiederherstellungskopie konnte nicht gespeichert werden. Änderungen aus der Leseansicht sind im Speicher. Versuchen Sie es erneut oder teilen Sie die Kopie vor dem Schließen.',
+  homeInterruptedSafWrite:
+    'Der Speichervorgang unter Android wurde unterbrochen. Eine Kopie der ursprünglichen Datei steht zur Wiederherstellung bereit.',
   imageTooLargeError: 'Das Bild überschreitet das Limit von 5 MiB.',
   imageUnsupportedTypeError: 'Nur PNG-, JPG-, GIF- und WebP-Bilder werden unterstützt.',
   aiTitle: 'KI-Assistent',

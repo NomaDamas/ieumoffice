@@ -23,4 +23,33 @@ export const vi = {
   homeFolderPath: 'Thư mục hiện tại',
   homeFolderSubfolder: 'Thư mục',
   homeFolderInsideEmpty: 'Thư mục này không có tài liệu hay hình ảnh nào để mở.',
+  homeDeviceDocsTitle: 'Tài liệu trên thiết bị này',
+  homeDeviceDocsRowMeta: 'Mọi tài liệu trong điện thoại trong một danh sách',
+  homeDeviceDocsAskBody:
+    'Tự động tìm các tài liệu HWP, Word, Excel, PDF và các loại khác trên điện thoại này rồi gom về đây.',
+  homeDeviceDocsAskPrivacy:
+    'Tài liệu chỉ được đọc khi bạn mở và không được gửi đi đâu cả. Nếu không cho phép, mọi thứ vẫn hoạt động như cũ.',
+  homeDeviceDocsAllow: 'Cho phép',
+  homeDeviceDocsAllowHint:
+    'Trên trang cài đặt vừa mở, hãy bật quyền truy cập mọi tệp cho ứng dụng này rồi quay lại.',
+  homeDeviceDocsNotGranted: 'Chưa được cho phép. Khi cần, hãy chạm lại.',
+  homeDeviceDocsBack: 'Quay lại danh sách thư mục',
+  homeDeviceDocsLoading: 'Đang tìm tài liệu',
+  homeDeviceDocsFailed: 'Không lấy được danh sách tài liệu.',
+  homeDeviceDocsRetry: 'Tìm lại',
+  homeDeviceDocsEmpty: 'Không tìm thấy tài liệu nào có thể mở trên thiết bị này.',
+  homeDeviceDocsSearch: 'Tìm theo tên tài liệu',
+  homeDeviceDocsKinds: 'Loại tài liệu',
+  homeDeviceDocsKindAll: 'Tất cả',
+  homeDeviceDocsKindHwp: 'HWP',
+  homeDeviceDocsKindWord: 'Word',
+  homeDeviceDocsKindExcel: 'Excel',
+  homeDeviceDocsKindPdf: 'PDF',
+  homeDeviceDocsKindPpt: 'PowerPoint',
+  homeDeviceDocsKindOther: 'Khác',
+  homeDeviceDocsCount: '{count} tài liệu',
+  homeDeviceDocsNoMatch: 'Không có tài liệu phù hợp.',
+  homeDeviceDocsMore: 'Hiện thêm {count}',
+  homeDeviceDocsOpenFailed:
+    'Không mở được tài liệu. Có thể tài liệu đã bị xóa hoặc quyền truy cập mọi tệp đã tắt.',
 } as const satisfies Record<keyof typeof zh, string>

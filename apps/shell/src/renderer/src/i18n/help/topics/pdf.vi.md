@@ -72,6 +72,7 @@ Công cụ vẽ: **Vẽ, Hình chữ nhật, Hình elip, Đường thẳng, Mũi
 
 - **Xoay / xóa / sắp xếp lại**: kéo hình thu nhỏ để đổi thứ tự; xóa sẽ hỏi xác nhận.
 - **Nhiều trang cùng lúc**: giữ Ctrl hoặc Shift và bấm vào hình thu nhỏ để chọn nhiều trang. Delete xóa các trang đó; Ctrl+C, Ctrl+X và Ctrl+V sao chép, cắt và dán. Trang đã sao chép cũng dán được vào tab PDF khác, và thao tác dán được lưu vào tệp ngay. Nếu đã đóng hình thu nhỏ, nút ở mép trái vùng trang sẽ mở lại.
+- **Thêm hình ảnh làm trang**: kéo tệp hình ảnh (JPG, PNG, WebP, GIF, BMP) từ trình quản lý tệp. Thả giữa các hình thu nhỏ thì chèn vào đúng chỗ đó; thả lên một trang ở vùng chính thì chèn trước trang đó nếu ở nửa trên, sau trang đó nếu ở nửa dưới. Mỗi hình thành một trang có kích thước như trang bên cạnh, nằm ngang nếu hình rộng. Kết quả được lưu vào tệp ngay.
 - **Nhập trang**: kéo các trang từ một tệp PDF khác vào tài liệu. **Chèn trang trắng** thêm một trang trắng.
 - **Thay thế trang** thay cả một đoạn bằng các trang từ nơi khác; **Cắt xén trang** cắt bỏ phần thừa, với tùy chọn áp dụng cho tất cả các trang.
 - **Kích thước trang** đưa mọi trang về cùng một khổ giấy; **Đảo thứ tự** lật ngược tài liệu từ cuối về đầu.

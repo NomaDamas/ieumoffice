@@ -31,6 +31,7 @@ export const en = {
   insertImage: 'Insert image',
   insertImageNeedsCaret: 'Tap in the text where the picture should go first.',
   insertImageFailed: 'This picture file could not be read.',
+  markdownEmptyDocument: 'This document is empty.',
   flowEditRefused: "This edit can't be made here, so it was undone.",
   aiChangedPlaces: 'AI changed {count} places.',
   aiUndoRefused: "The document changed after the AI's edits, so they could not all be undone.",
@@ -117,6 +118,8 @@ export const en = {
   hwpTrackingDroppedNotice:
     'Opened tracked-changes document as current text. Tracked history will not be preserved on save.',
   hwpProtectedSaveError: 'Password-protected or distribution HWP documents cannot be saved.',
+  hwpPasswordTitle: 'This HWP document is password protected',
+  hwpPasswordUnsupported: 'This kind of HWP document protection cannot be opened yet.',
   hwpProtectedShareError:
     'Password-protected or distribution HWP documents can only be shared as unmodified originals.',
   hwpVerifyFailedPrompt: 'HWP save verification failed. Save as HWPX instead.',
@@ -125,6 +128,11 @@ export const en = {
   hwpLostNotice:
     'The editor restarted, so this document can no longer be edited or saved here. Please open it again. If there is a recovery copy of unsaved changes, you can restore it on the home screen.',
   hwpLostReopen: 'Open again',
+  hwpFlowAiBusy: 'AI is working on this document. You can resume typing when it finishes.',
+  hwpFlowRecoveryFailed:
+    'The recovery copy could not be saved. Your reading-view edits are in memory. Retry or share the copy before closing.',
+  homeInterruptedSafWrite:
+    'An Android save was interrupted. A copy of the original file remains available for recovery.',
   imageTooLargeError: 'Image exceeds the 5 MiB size limit.',
   imageUnsupportedTypeError: 'Only PNG, JPG, GIF, and WebP images are supported.',
   aiTitle: 'AI Assistant',

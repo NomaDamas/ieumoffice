@@ -114,6 +114,8 @@ export interface EditorDocument {
   dropRecovery?(): void
   /** true, for good: what is on screen is not the document any more. Nothing of it is saved. */
   lost?(): boolean
+  /** A lost document still has a recovery copy in memory. */
+  hasVolatileRecovery?(): boolean
   /** Waits for the saves and recovery copies under way. */
   settled?(): Promise<void>
   /** Throws when the tools cannot be prepared (shown as a connection error). */
@@ -186,5 +188,5 @@ export interface EditorAiContext {
 export interface EditorAiRun {
   readonly skill: AgentSkill
   /** After the run ends (done, error or stop). */
-  finish?(): void
+  finish?(): void | Promise<void>
 }

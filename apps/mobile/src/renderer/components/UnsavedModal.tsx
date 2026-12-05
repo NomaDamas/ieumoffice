@@ -6,9 +6,10 @@ export interface UnsavedModalProps {
   readonly open: boolean
   readonly docTitle: string
   readonly onChoice: (choice: UnsavedSwitchChoice) => void
+  readonly canSave?: boolean
 }
 
-export function UnsavedModal({ open, docTitle, onChoice }: UnsavedModalProps) {
+export function UnsavedModal({ open, docTitle, onChoice, canSave = true }: UnsavedModalProps) {
   const { t } = useMobileLocale()
   useBackLayer(open, () => onChoice('cancel'))
   if (!open) return null
@@ -26,13 +27,15 @@ export function UnsavedModal({ open, docTitle, onChoice }: UnsavedModalProps) {
           {docTitle} — {t('unsavedPrompt')}
         </p>
         <div className="mobile-row-actions">
-          <button
-            type="button"
-            className="mobile-touch-btn mobile-btn-primary"
-            onClick={() => onChoice('save')}
-          >
-            {t('unsavedSave')}
-          </button>
+          {canSave && (
+            <button
+              type="button"
+              className="mobile-touch-btn mobile-btn-primary"
+              onClick={() => onChoice('save')}
+            >
+              {t('unsavedSave')}
+            </button>
+          )}
           <button
             type="button"
             className="mobile-touch-btn mobile-btn-secondary"

@@ -31,6 +31,7 @@ export const pt = {
   insertImage: 'Inserir imagem',
   insertImageNeedsCaret: 'Toque primeiro no texto onde a imagem deve ficar.',
   insertImageFailed: 'Não foi possível ler este arquivo de imagem.',
+  markdownEmptyDocument: 'Este documento está vazio.',
   flowEditRefused: 'Esta edição não pode ser feita aqui, por isso foi desfeita.',
   aiChangedPlaces: 'A IA alterou {count} locais.',
   aiUndoRefused:
@@ -120,6 +121,8 @@ export const pt = {
     'Documento aberto com o texto atual. O controle de alterações não será mantido.',
   hwpProtectedSaveError:
     'Documentos HWP protegidos por senha ou de distribuição não podem ser salvos.',
+  hwpPasswordTitle: 'Este documento HWP está protegido por senha',
+  hwpPasswordUnsupported: 'Este tipo de proteção de documento HWP ainda não pode ser aberto.',
   hwpProtectedShareError:
     'Documentos HWP protegidos só podem ser compartilhados no formato original.',
   hwpVerifyFailedPrompt: 'Falha na verificação HWP. Salve como HWPX.',
@@ -127,6 +130,12 @@ export const pt = {
   hwpLostNotice:
     'O editor foi reiniciado e este documento já não pode ser editado nem guardado aqui. Abra-o novamente. Se existir uma cópia de recuperação das alterações não guardadas, pode restaurá-la no ecrã inicial.',
   hwpLostReopen: 'Abrir novamente',
+  hwpFlowAiBusy:
+    'A IA está trabalhando no documento. Você poderá voltar a digitar quando ela terminar.',
+  hwpFlowRecoveryFailed:
+    'Não foi possível salvar a cópia de recuperação. As alterações da visualização de leitura estão na memória. Tente novamente ou compartilhe a cópia antes de fechar.',
+  homeInterruptedSafWrite:
+    'Um salvamento no Android foi interrompido. Uma cópia do arquivo original continua disponível para recuperação.',
   imageTooLargeError: 'A imagem excede o limite de 5 MiB.',
   imageUnsupportedTypeError: 'Apenas imagens PNG, JPG, GIF e WebP são suportadas.',
   aiTitle: 'Assistente de IA',

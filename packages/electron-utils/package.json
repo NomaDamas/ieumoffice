@@ -33,6 +33,8 @@
     "./numbered-export-paths": "./src/numbered-export-paths.ts",
     "./font-store": "./src/font-store.ts",
     "./office-encryption": "./src/office-encryption.ts",
+    "./ole2-padding": "./src/ole2-padding.ts",
+    "./document-password": "./src/document-password.ts",
     "./headless-export": "./src/headless-export.ts",
     "./print-cups": "./src/print-cups.ts",
     "./print-arranged": "./src/print-arranged.ts",

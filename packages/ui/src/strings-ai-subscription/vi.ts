@@ -71,7 +71,7 @@ export const vi = {
     'Đã đạt giới hạn mỗi giờ cho các yêu cầu tự động. Có thể gửi lại yêu cầu lúc {time}.',
   connectFreeHint:
     'Chưa có gói đăng ký? Bạn có thể kết nối AI miễn phí trong Cài đặt chỉ trong khoảng một phút.',
-  actionConnectFree: 'Kết nối AI miễn phí',
+  actionConnectFree: 'Kết nối bằng khóa API',
   errFreeLimit:
     'Đã dùng hết lượt miễn phí hôm nay. Hãy thử lại vào ngày mai hoặc chọn AI khác trong Cài đặt.',
   errFreeLimitReset: 'Đã dùng hết lượt miễn phí hôm nay. Bạn có thể dùng lại lúc {time}.',

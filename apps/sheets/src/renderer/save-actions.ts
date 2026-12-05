@@ -331,13 +331,19 @@ export async function handleSave(
   // An unsaved new workbook's Save is its first Save As, journal or not: a
   // quiet AutoSave may already have moved the work into the backing file.
   const firstSaveAs = mode === 'save' && state.file.unsavedNew === true && !quiet
+  const passwordOnlySave =
+    mode === 'save' &&
+    !quiet &&
+    total === 0 &&
+    (await window.desktopApi.openPasswordStatus?.(state.file.sessionId))?.pending === true
   if (
     total === 0 &&
     mode !== 'save-as' &&
     mode !== 'template' &&
     mode !== 'ods' &&
     !restoreWriteBack &&
-    !firstSaveAs
+    !firstSaveAs &&
+    !passwordOnlySave
   ) {
     if (mode !== 'recovery') ctx.setMessage(t('appNoEditsToSave'))
     return { ok: false }
@@ -484,6 +490,7 @@ export async function handleSave(
       sessionId: state.file.sessionId,
       mode,
       ...(restoreWriteBack ? { restoreWriteBack: true } : {}),
+      ...(passwordOnlySave ? { applyOpenPassword: true } : {}),
       ...(quiet ? { quiet: true } : {}),
       ...(csvContent === undefined ? {} : { csvContent }),
       // MCP explicit-path save: main skips the Save-As dialog for these

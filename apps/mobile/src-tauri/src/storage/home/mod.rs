@@ -24,9 +24,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 use stores::StoredFavorite;
+pub use tauri_plugin_ieum_mobile::fs::DeviceDocsAccess;
 use tauri_plugin_ieum_mobile::fs::{
-    FolderGrantState, INCOMING_RELATIVE_DIR, NativeDirs, NativeFsError, NativeFsErrorKind,
+    DEVICE_DOC_URI_PREFIX, FolderGrantState, INCOMING_RELATIVE_DIR, NativeDirs, NativeFsError, NativeFsErrorKind,
     NativeHomeError, NativeHomeErrorKind, is_openable_external_url, is_valid_document_name,
+    SAF_RECOVERY_DIR, WRITE_WORK_RELATIVE_DIR, has_interrupted_saf_write,
 };
 use uuid::Uuid;
 
@@ -254,6 +256,23 @@ pub struct HomeOkResult {
     pub ok: bool,
 }
 
+/// One document on the device's shared storage (decision 0218). The location stays in Rust;
+/// `id` opens it through `mobile_home_open_device_doc` for this app run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceDoc {
+    pub id: String,
+    pub name: String,
+    pub format: MobileDocFormat,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modified_at: Option<i64>,
+    /// Folder below the storage root, without the trailing slash (`Download`, `Documents/Work`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+}
+
 // --- Names, formats, errors ---
 
 /// Lower-case extension after the last dot (none for `.hidden` or `name.`).
@@ -413,6 +432,31 @@ fn saf_download_path<'a>((provider, id): (&str, &'a str)) -> Option<&'a str> {
     relative.starts_with("Download%2F").then_some(relative)
 }
 
+/// Whether a device document may be opened: a media index location whose name is a known
+/// document type. Anything else is refused before it reaches the native side.
+pub fn is_openable_device_doc(uri: &str, name: &str) -> bool {
+    let Some(rest) = uri.strip_prefix(DEVICE_DOC_URI_PREFIX) else {
+        return false;
+    };
+    !rest.is_empty()
+        && !rest.contains(['?', '#'])
+        && !rest.split('/').any(|seg| seg.is_empty() || seg == "." || seg == "..")
+        && known_format(name).is_some()
+}
+
+/// A media index folder path as the screen shows it (`Documents/Work/` → `Documents/Work`).
+fn device_location(relative_path: Option<&str>) -> Option<String> {
+    let trimmed = relative_path?.trim().trim_matches('/');
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// A device document the WebView may refer to by its opaque id.
+#[derive(Debug, Clone)]
+struct DeviceEntry {
+    uri: String,
+    name: String,
+}
+
 // --- Service ---
 
 /// A folder listing row the WebView may refer to by its opaque id.
@@ -462,6 +506,7 @@ pub struct HomeService {
     dirs: Mutex<Option<NativeDirs>>,
     entries: Mutex<HashMap<String, EntryInfo>>,
     incoming: Mutex<HashMap<String, Vec<ReceivedFile>>>,
+    device: Mutex<HashMap<String, DeviceEntry>>,
     os_version: OnceLock<String>,
 }
 
@@ -478,6 +523,7 @@ impl HomeService {
             dirs: Mutex::new(None),
             entries: Mutex::new(HashMap::new()),
             incoming: Mutex::new(HashMap::new()),
+            device: Mutex::new(HashMap::new()),
             os_version: OnceLock::new(),
         };
         if let Some(dirs) = service.dirs() {
@@ -824,6 +870,87 @@ impl HomeService {
             return Err(not_openable(&info.name));
         }
         self.files.open_document_uri(&info.uri, Some(folder_id))
+    }
+
+    // --- Whole-device documents (decision 0218) ---
+
+    pub fn device_docs_access(&self) -> DeviceDocsAccess {
+        self.files.bridge().device_docs_access()
+    }
+
+    /// Opens the system "All files access" page; answers with the state after the person returns.
+    pub fn request_device_docs_access(&self) -> DeviceDocsAccess {
+        self.files.bridge().request_device_docs_access()
+    }
+
+    /// Every openable document on shared storage, newest first. Each listing replaces the ids of
+    /// the one before. Access turned off is `PERMISSION_DENIED`.
+    pub fn list_device_docs(&self) -> MobileResult<Vec<DeviceDoc>> {
+        let exts: Vec<String> = DOCUMENT_EXTENSIONS
+            .iter()
+            .filter(|ext| {
+                known_format(&format!("x.{ext}")).is_some_and(|f| self.files.is_openable_format(f))
+            })
+            .map(|ext| ext.to_string())
+            .collect();
+        let raw = self
+            .files
+            .bridge()
+            .list_device_docs(&exts)
+            .map_err(|e| map_home_error(e, false, KEY_NOT_FOUND))?;
+        let mut entries = HashMap::new();
+        let mut out = Vec::new();
+        for item in raw {
+            if !is_openable_device_doc(&item.uri, &item.name) {
+                continue;
+            }
+            let Some(format) = known_format(&item.name).filter(|f| self.files.is_openable_format(*f))
+            else {
+                continue;
+            };
+            let id = persistent_doc_key(&format!("device\n{}", item.uri));
+            if entries.contains_key(&id) {
+                continue;
+            }
+            entries.insert(
+                id.clone(),
+                DeviceEntry {
+                    uri: item.uri,
+                    name: item.name.clone(),
+                },
+            );
+            out.push(DeviceDoc {
+                id,
+                name: item.name,
+                format,
+                size_bytes: item.size_bytes,
+                modified_at: item.modified_ms,
+                location: device_location(item.relative_path.as_deref()),
+            });
+        }
+        *self.device.lock().unwrap() = entries;
+        out.sort_by(|a, b| {
+            b.modified_at
+                .cmp(&a.modified_at)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+        Ok(out)
+    }
+
+    /// Opens a device document from the last listing the same way a folder file opens, and
+    /// adds it to the recent list.
+    pub fn open_device_doc(&self, id: &str) -> MobileResult<MobileDocSession> {
+        let entry = self
+            .device
+            .lock()
+            .unwrap()
+            .get(id)
+            .cloned()
+            .ok_or_else(|| not_found("unknown device document"))?;
+        if !is_openable_device_doc(&entry.uri, &entry.name) {
+            return Err(not_openable(&entry.name));
+        }
+        self.files.open_document_uri(&entry.uri, None)
     }
 
     /// Opens a favorite through its stored grant (its folder's when it has one).
@@ -1454,14 +1581,11 @@ impl HomeService {
 
     // --- Storage ---
 
-    fn temp_roots(&self) -> Vec<PathBuf> {
-        let Some(dirs) = self.dirs() else {
-            return Vec::new();
-        };
+    fn temp_roots(dirs: &NativeDirs) -> Vec<PathBuf> {
         let tmp = dirs.cache_dir.join("ieum-tmp");
         let mut roots = vec![tmp.clone()];
         if !dirs.share_temp_dir.starts_with(&tmp) {
-            roots.push(dirs.share_temp_dir);
+            roots.push(dirs.share_temp_dir.clone());
         }
         roots
     }
@@ -1471,8 +1595,19 @@ impl HomeService {
     pub fn storage_usage(&self) -> MobileResult<StorageUsage> {
         Ok(StorageUsage {
             recovery_bytes: disk::tree_size(self.files.recovery_store().dir()),
-            temp_bytes: self.temp_roots().iter().map(|p| disk::tree_size(p)).sum(),
+            temp_bytes: self.dirs().map_or(0, |dirs| {
+                Self::temp_roots(&dirs).iter().map(|p| disk::tree_size(p)).sum()
+            }),
             backup_bytes: disk::tree_size(self.files.backup_store().dir()),
+        })
+    }
+
+    pub fn interrupted_saf_write(&self) -> bool {
+        self.dirs().is_some_and(|dirs| {
+            has_interrupted_saf_write(
+                &dirs.cache_dir.join(WRITE_WORK_RELATIVE_DIR),
+                self.started_at,
+            )
         })
     }
 
@@ -1484,11 +1619,13 @@ impl HomeService {
         keep_doc_key: Option<&str>,
     ) -> MobileResult<ClearStorageResult> {
         let freed_bytes = match kind {
-            ClearStorageKind::Temp => self
-                .temp_roots()
-                .iter()
-                .map(|p| disk::clear_tree_older_than(p, self.started_at))
-                .sum(),
+            ClearStorageKind::Temp => self.dirs().map_or(0, |dirs| {
+                let keep = dirs.cache_dir.join(WRITE_WORK_RELATIVE_DIR).join(SAF_RECOVERY_DIR);
+                Self::temp_roots(&dirs)
+                    .iter()
+                    .map(|p| disk::clear_tree_older_than_except(p, self.started_at, Some(&keep)))
+                    .sum()
+            }),
             ClearStorageKind::Recovery => self
                 .files
                 .recovery_store()
@@ -1555,5 +1692,36 @@ fn os_version() -> String {
     #[cfg(not(target_os = "android"))]
     {
         String::new()
+    }
+}
+
+#[cfg(test)]
+mod device_doc_tests {
+    use super::*;
+
+    #[test]
+    fn only_media_index_locations_with_a_document_name_open() {
+        assert!(is_openable_device_doc("content://media/external/file/42", "보고서.hwp"));
+        assert!(is_openable_device_doc("content://media/external_primary/file/7", "a.PDF"));
+        assert!(!is_openable_device_doc("content://media/external/file/42", "photo.jpg"));
+        assert!(!is_openable_device_doc("content://media/external/file/42", "noext"));
+        assert!(!is_openable_device_doc(
+            "content://com.android.externalstorage.documents/document/primary%3Aa.hwp",
+            "a.hwp"
+        ));
+        assert!(!is_openable_device_doc("file:///sdcard/a.hwp", "a.hwp"));
+        assert!(!is_openable_device_doc("content://media/", "a.hwp"));
+        assert!(!is_openable_device_doc("content://media/external/../x", "a.hwp"));
+        assert!(!is_openable_device_doc("content://media/external//file", "a.hwp"));
+        assert!(!is_openable_device_doc("content://media/external/file/1?x=1", "a.hwp"));
+        assert!(!is_openable_device_doc("CONTENT://media/external/file/1", "a.hwp"));
+    }
+
+    #[test]
+    fn device_location_drops_slashes_and_blanks() {
+        assert_eq!(device_location(Some("Documents/Work/")), Some("Documents/Work".into()));
+        assert_eq!(device_location(Some("/")), None);
+        assert_eq!(device_location(Some("  ")), None);
+        assert_eq!(device_location(None), None);
     }
 }

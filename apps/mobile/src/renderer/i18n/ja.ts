@@ -31,6 +31,7 @@ export const ja = {
   insertImage: '画像を挿入',
   insertImageNeedsCaret: '先に、画像を入れたい位置の文字をタップしてください。',
   insertImageFailed: 'この画像ファイルを読み込めませんでした。',
+  markdownEmptyDocument: 'この文書は空です。',
   flowEditRefused: 'ここではこの編集はできないため、元に戻しました。',
   aiChangedPlaces: 'AIが{count}か所を直しました。',
   aiUndoRefused: 'AIの編集の後に文書が変わったため、すべては元に戻せませんでした。',
@@ -117,12 +118,19 @@ export const ja = {
   hwpTrackingDroppedNotice:
     '変更履歴付き文書を現在の本文で開きました。保存時に履歴は保持されません。',
   hwpProtectedSaveError: 'パスワード保護または配布用の HWP 文書は保存できません。',
+  hwpPasswordTitle: 'この HWP 文書はパスワードで保護されています',
+  hwpPasswordUnsupported: 'この種類の HWP 文書の保護はまだ開けません。',
   hwpProtectedShareError: '保護された HWP 文書は元のファイルのままのみ共有できます。',
   hwpVerifyFailedPrompt: 'HWP の保存検証に失敗しました。HWPX で保存してください。',
   hwpBackupFailedError: '上書き前バックアップに失敗したため保存を中止しました。',
   hwpLostNotice:
     '編集画面が再起動したため、この文書はこれ以上編集・保存できません。開き直してください。保存していない変更は、復元用コピーがあればホーム画面で復元できます。',
   hwpLostReopen: '開き直す',
+  hwpFlowAiBusy: 'AIが文書を処理しています。完了すると入力を再開できます。',
+  hwpFlowRecoveryFailed:
+    '復元用のコピーを保存できませんでした。閲覧画面での変更はメモリにあります。閉じる前に再試行するか、コピーを共有してください。',
+  homeInterruptedSafWrite:
+    'Android での保存が中断されました。元のファイルのコピーが復元用に残っています。',
   imageTooLargeError: '画像サイズが 5 MiB の上限を超えています。',
   imageUnsupportedTypeError: 'PNG・JPG・GIF・WebP 画像のみ対応しています。',
   aiTitle: 'AI アシスタント',

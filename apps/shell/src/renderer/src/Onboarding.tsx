@@ -5,11 +5,10 @@ import {
   aiSubscriptionProviderName,
   aiSubscriptionText,
 } from '@genoffice/ui'
-import { FREE_AI_PROVIDERS, freeAiConnected } from '@genoffice/ai-provider/browser'
+import { AI_PROVIDERS, isKeyProviderConfigured } from '@genoffice/ai-provider/browser'
 import appIcon from './assets/app-icon.png'
 import { FirstConnectionDialog } from './FirstConnectionNotice'
-import { FreeAiCards, useAiSettings as useFreeAiSettings } from './FreeAiCards'
-import { FREE_AI_PROVIDER_NAMES } from './free-ai-cards'
+import { useAiSettings } from './FreeAiCards'
 import { useI18n } from './locale'
 import {
   leavesPickStep,
@@ -108,15 +107,13 @@ export function Onboarding({
   // the notice waits for the step that is about the connection (none with AI off)
   const connectStep = onboardingConnectStep(aiOn)
   const noticeOpen = noticeDue && connectStep >= 0 && index >= connectStep
-  const freeSettings = useFreeAiSettings()
-  const freeConnected = FREE_AI_PROVIDERS.some(
-    (provider) => freeSettings !== null && freeAiConnected(freeSettings, provider),
-  )
+  const aiSettings = useAiSettings()
+  const keyConnections = aiSettings
+    ? AI_PROVIDERS.filter(({ id }) => isKeyProviderConfigured(aiSettings, id))
+    : []
   const connected = [
     ...usableSubscriptionProviders(connection.statuses).map(aiSubscriptionProviderName),
-    ...FREE_AI_PROVIDERS.filter(
-      (provider) => freeSettings && freeAiConnected(freeSettings, provider),
-    ).map((provider) => FREE_AI_PROVIDER_NAMES[provider]),
+    ...keyConnections.map(({ label }) => label),
   ]
 
   const titles: Record<OnboardingStepId, string> = {
@@ -276,9 +273,8 @@ export function Onboarding({
               onAcceptMetered={(id) => void connection.acceptMetered(id)}
               onOpenInstallHelp={connection.openInstallHelp}
               onOpenConnectHelp={connection.openConnectHelp}
-              // no subscription: the free connections open right here
-              freeContent={<FreeAiCards t={t} compact />}
-              freeConnected={freeConnected}
+              onChooseFree={() => void window.aiOffice.openAiModelSettings()}
+              freeConnected={keyConnections.length > 0}
               codexNotice
               renderAfterCard={(provider) =>
                 connection.failed[provider] && (

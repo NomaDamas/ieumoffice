@@ -120,7 +120,7 @@ function editor(overrides: Partial<SaveEditorPort> = {}): SaveEditorPort {
       recovered: true,
     })),
     listMemos: vi.fn(async () => []),
-    setMemoLock: vi.fn(async () => ({ ok: true })),
+    documentRevision: vi.fn(async () => 12),
     measureTabs: vi.fn(async (spots: TabSpot[]) =>
       spots.map((spot) => (spot.tab === 0 ? { width: 4000, type: 0, fill: 0 } : null)),
     ),
@@ -302,38 +302,38 @@ describe('runSave', () => {
     expect(ed.exportHwpx).toHaveBeenCalledOnce()
     expect(ed.exportHwp).not.toHaveBeenCalled()
     expect(ed.exportHwpVerify).not.toHaveBeenCalled()
-    expect(ed.notifySaved).toHaveBeenCalledWith('a.hwpx')
+    expect(ed.notifySaved).toHaveBeenCalledWith('a.hwpx', 12)
   })
 
   it('does not ask for memos when saving HWP', async () => {
     const ed = editor()
     const host = api({ ok: true, path: 'C:/d/a.hwp', format: 'hwp' })
     await runSave(ed, host, 'save')
-    expect(ed.setMemoLock).not.toHaveBeenCalled()
+    expect(ed.documentRevision).not.toHaveBeenCalled()
     expect(ed.listMemos).not.toHaveBeenCalled()
     expect(host.commitSave).toHaveBeenCalledWith(HWP, [], { auto: false, preview: PREVIEW })
   })
 
-  it('lists HWPX memos under the lock and releases it before measuring tabs', async () => {
+  it('saves the HWPX memo list when the export sees the same revision', async () => {
     const ed = editor({ listMemos: vi.fn(async () => MEMOS) })
-    const host = api({ ok: true, path: 'C:/d/a.hwpx', format: 'hwpx' })
+    const host = api(
+      { ok: true, path: 'C:/d/a.hwpx', format: 'hwpx' },
+      { ok: true, path: 'C:/d/a.hwpx' },
+    )
     await runSave(ed, host, 'save')
-    expect(ed.setMemoLock).toHaveBeenNthCalledWith(1, true)
-    expect(ed.setMemoLock).toHaveBeenNthCalledWith(2, false)
+    expect(ed.documentRevision).toHaveBeenCalledTimes(2)
     expect(ed.listMemos).toHaveBeenCalledOnce()
     expect(host.commitSave).toHaveBeenCalledWith(HWPX, [], {
       auto: false,
       memos: MEMOS,
       preview: PREVIEW,
     })
-    // the document is unlocked before the host works on the bytes
-    const lock = vi.mocked(ed.setMemoLock)
-    expect(lock.mock.invocationCallOrder[1]).toBeLessThan(host.newTabs.mock.invocationCallOrder[0])
+    expect(ed.notifySaved).toHaveBeenCalledWith('a.hwpx', 12)
   })
 
-  it('saves HWPX without a trusted memo list when the lock cannot be taken', async () => {
+  it('saves HWPX without a trusted memo list when the revision is unavailable', async () => {
     const ed = editor({
-      setMemoLock: vi.fn(async () => {
+      documentRevision: vi.fn(async () => {
         throw new Error('the editor is not ready')
       }),
     })
@@ -362,7 +362,7 @@ describe('runSave', () => {
       { ok: true, path: 'C:/d/a.hwpx' },
     )
     expect(await runSave(ed, host, 'save')).toEqual({ kind: 'saved', path: 'C:/d/a.hwpx' })
-    expect(ed.setMemoLock).toHaveBeenNthCalledWith(2, false)
+    expect(ed.notifySaved).toHaveBeenCalledWith('a.hwpx', 12)
     expect(host.commitSave).toHaveBeenCalledWith(HWPX, [], {
       auto: false,
       memos: null,
@@ -370,7 +370,7 @@ describe('runSave', () => {
     })
   })
 
-  it('releases the memo lock when the HWPX export throws', async () => {
+  it('aborts the save when the HWPX export throws', async () => {
     const ed = editor({
       exportHwpx: vi.fn(async () => {
         throw new Error('serializer failed')
@@ -382,25 +382,26 @@ describe('runSave', () => {
       reason: 'export',
       detail: 'serializer failed',
     })
-    expect(ed.setMemoLock).toHaveBeenNthCalledWith(1, true)
-    expect(ed.setMemoLock).toHaveBeenNthCalledWith(2, false)
     expect(host.abortSave).toHaveBeenCalledOnce()
     expect(host.commitSave).not.toHaveBeenCalled()
   })
 
-  it('still saves when the lock will not be released', async () => {
+  it('writes the HWPX bytes without a stale memo list and keeps concurrent edits dirty', async () => {
     const ed = editor({
-      setMemoLock: vi
-        .fn()
-        .mockResolvedValueOnce({ ok: true })
-        .mockRejectedValueOnce(new Error('bridge closed')),
+      documentRevision: vi.fn().mockResolvedValueOnce(12).mockResolvedValueOnce(13),
+      listMemos: vi.fn(async () => MEMOS),
     })
     const host = api(
       { ok: true, path: 'C:/d/a.hwpx', format: 'hwpx' },
       { ok: true, path: 'C:/d/a.hwpx' },
     )
     expect(await runSave(ed, host, 'save')).toEqual({ kind: 'saved', path: 'C:/d/a.hwpx' })
-    expect(host.commitSave).toHaveBeenCalledOnce()
+    expect(host.commitSave).toHaveBeenCalledWith(HWPX, [], {
+      auto: false,
+      memos: null,
+      preview: PREVIEW,
+    })
+    expect(ed.notifySaved).not.toHaveBeenCalled()
   })
 
   it('stops quietly when the main process refuses because a memo editor is open', async () => {
@@ -520,7 +521,7 @@ describe('runSave', () => {
     expect(host.beginSave).toHaveBeenCalledWith('saveAsHwpx')
     expect(ed.exportHwpVerify).not.toHaveBeenCalled()
     expect(ed.exportHwpx).toHaveBeenCalledOnce()
-    expect(ed.notifySaved).toHaveBeenCalledWith('report.hwpx')
+    expect(ed.notifySaved).toHaveBeenCalledWith('report.hwpx', 12)
   })
 
   it('releases the pending save when the export throws', async () => {

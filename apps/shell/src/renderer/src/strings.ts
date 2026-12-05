@@ -466,7 +466,7 @@ export const strings = {
     onbTitle1: '欢迎使用 GenOffice',
     onbWelcomeSubtitle: '开源办公套件',
     onbWelcomeBody:
-      '打开并编辑 Word、Excel、PowerPoint、PDF、Markdown 和 HTML 文档。AI 通过你已有的 Claude 或 ChatGPT 订阅运行，也可以通过免费 AI 连接运行。',
+      '打开并编辑 Word、Excel、PowerPoint、PDF、Markdown 和 HTML 文档。连接 Claude、ChatGPT、Codex 或 Antigravity 帐号，也可以使用 API 密钥。',
     onbSkip: '跳过',
     onbNext: '下一步',
     onbStart: '开始使用',
@@ -501,11 +501,12 @@ export const strings = {
     freeFailedNetwork: '无法连接。请检查网络连接后重试。',
     freePrivacy:
       '免费使用期间，你发送的内容可能会被该公司用于改进其 AI。处理含有个人信息的文档时请注意。',
+    openRouterModelBilling: '名称以 :free 结尾的模型可免费使用，其他模型按 OpenRouter 的价格计费。',
     freeGeminiBilling: '在已开启结算的 Google 项目中创建的密钥可能会产生费用。',
     onbFreeTitle: '没有订阅？免费开始',
     onbDoneTitle: '一切就绪',
     onbDoneConnected: 'AI 已连接：{provider}。',
-    onbDoneNotConnected: 'AI 尚未连接。你可以随时在“设置 → AI”中连接订阅或免费 AI。',
+    onbDoneNotConnected: '可以跳过这一步，之后在“设置 → AI”中连接。',
     helpSearchPlaceholder: '搜索手册…（按 / 聚焦）',
     helpSearchLabel: '搜索手册',
     helpContentsLabel: '手册目录',
@@ -1063,7 +1064,7 @@ export const strings = {
     onbTitle1: 'Welcome to GenOffice',
     onbWelcomeSubtitle: 'An open-source office suite',
     onbWelcomeBody:
-      'Open and edit Word, Excel, PowerPoint, PDF, Markdown and HTML documents. AI works through the Claude or ChatGPT subscription you already have, or through a free AI connection.',
+      'Open and edit Word, Excel, PowerPoint, PDF, Markdown and HTML documents. Connect Claude, ChatGPT, Codex, or Antigravity, or use an API key.',
     onbSkip: 'Skip',
     onbNext: 'Next',
     onbStart: 'Get started',
@@ -1102,12 +1103,13 @@ export const strings = {
     freeFailedNetwork: 'Could not connect. Check your internet connection and try again.',
     freePrivacy:
       "While you use it for free, what you send may be used to improve that company's AI. Take care with documents that hold personal information.",
+    openRouterModelBilling:
+      'Models ending in :free are free. Other models follow OpenRouter pricing.',
     freeGeminiBilling: 'A key made in a Google project with billing turned on can be charged.',
     onbFreeTitle: 'Start for free without a subscription',
     onbDoneTitle: 'You’re all set',
     onbDoneConnected: 'AI is connected: {provider}.',
-    onbDoneNotConnected:
-      'AI is not connected yet. You can connect a subscription or a free AI anytime in Settings → AI.',
+    onbDoneNotConnected: 'You can skip this step and connect later in Settings → AI.',
     helpSearchPlaceholder: 'Search help… (press /)',
     helpSearchLabel: 'Search help',
     helpContentsLabel: 'Help contents',
@@ -1670,7 +1672,7 @@ export const strings = {
     onbTitle1: 'Chào mừng đến với GenOffice',
     onbWelcomeSubtitle: 'Bộ ứng dụng văn phòng mã nguồn mở',
     onbWelcomeBody:
-      'Mở và chỉnh sửa tài liệu Word, Excel, PowerPoint, PDF, Markdown và HTML. AI hoạt động qua gói đăng ký Claude hoặc ChatGPT mà bạn đã có, hoặc qua kết nối AI miễn phí.',
+      'Mở và chỉnh sửa tài liệu Word, Excel, PowerPoint, PDF, Markdown và HTML. Kết nối Claude, ChatGPT, Codex hoặc Antigravity, hoặc dùng khóa API.',
     onbSkip: 'Bỏ qua',
     onbNext: 'Tiếp theo',
     onbStart: 'Bắt đầu',
@@ -1709,12 +1711,13 @@ export const strings = {
     freeFailedNetwork: 'Không thể kết nối. Hãy kiểm tra kết nối internet rồi thử lại.',
     freePrivacy:
       'Khi dùng miễn phí, nội dung bạn gửi có thể được dùng để cải thiện AI của công ty đó. Hãy cẩn thận với tài liệu chứa thông tin cá nhân.',
+    openRouterModelBilling:
+      'Mô hình có tên kết thúc bằng :free được dùng miễn phí. Các mô hình khác tính phí theo giá của OpenRouter.',
     freeGeminiBilling: 'Khóa được tạo trong dự án Google đã bật thanh toán có thể bị tính phí.',
     onbFreeTitle: 'Chưa có gói đăng ký? Bắt đầu miễn phí',
     onbDoneTitle: 'Mọi thứ đã sẵn sàng',
     onbDoneConnected: 'AI đã được kết nối: {provider}.',
-    onbDoneNotConnected:
-      'AI chưa được kết nối. Bạn có thể kết nối gói đăng ký hoặc AI miễn phí bất cứ lúc nào trong Cài đặt → AI.',
+    onbDoneNotConnected: 'Bạn có thể bỏ qua bước này và kết nối sau trong Cài đặt → AI.',
     helpSearchPlaceholder: 'Tìm kiếm trong sổ tay… (nhấn /)',
     helpSearchLabel: 'Tìm kiếm trong sổ tay',
     helpContentsLabel: 'Mục lục sổ tay',
@@ -2282,7 +2285,7 @@ export const strings = {
     onbTitle1: "GenOffice'e hoş geldiniz",
     onbWelcomeSubtitle: 'Açık kaynaklı bir ofis paketi',
     onbWelcomeBody:
-      'Word, Excel, PowerPoint, PDF, Markdown ve HTML belgelerini açıp düzenleyin. Yapay zekâ, zaten sahip olduğunuz Claude veya ChatGPT aboneliğiyle ya da ücretsiz bir AI bağlantısıyla çalışır.',
+      'Word, Excel, PowerPoint, PDF, Markdown ve HTML belgelerini açıp düzenleyin. Claude, ChatGPT, Codex veya Antigravity’yi bağlayın ya da API anahtarı kullanın.',
     onbSkip: 'Atla',
     onbNext: 'İleri',
     onbStart: 'Başla',
@@ -2321,13 +2324,14 @@ export const strings = {
     freeFailedNetwork: 'Bağlanılamadı. İnternet bağlantınızı denetleyip tekrar deneyin.',
     freePrivacy:
       'Ücretsiz kullanırken gönderdikleriniz o şirketin yapay zekâsını geliştirmek için kullanılabilir. Kişisel bilgi içeren belgelerde dikkatli olun.',
+    openRouterModelBilling:
+      ':free ile biten modeller ücretsizdir. Diğer modeller için OpenRouter ücretleri geçerlidir.',
     freeGeminiBilling:
       'Faturalandırma açık bir Google projesinde oluşturulan anahtar ücretlendirilebilir.',
     onbFreeTitle: 'Aboneliğiniz yok mu? Ücretsiz başlayın',
     onbDoneTitle: 'Her şey hazır',
     onbDoneConnected: 'Yapay zekâ bağlandı: {provider}.',
-    onbDoneNotConnected:
-      'Yapay zekâ henüz bağlı değil. Bir aboneliği veya ücretsiz bir AI bağlantısını istediğiniz zaman Ayarlar → AI bölümünden kurabilirsiniz.',
+    onbDoneNotConnected: 'Bu adımı atlayıp daha sonra Ayarlar → AI bölümünden bağlayabilirsiniz.',
     helpSearchPlaceholder: 'Kılavuzda ara… (/ tuşuna basın)',
     helpSearchLabel: 'Kılavuzda ara',
     helpContentsLabel: 'Kılavuz içeriği',
@@ -2904,7 +2908,7 @@ export const strings = {
     onbTitle1: 'GenOffice へようこそ',
     onbWelcomeSubtitle: 'オープンソースのオフィススイート',
     onbWelcomeBody:
-      'Word、Excel、PowerPoint、PDF、Markdown、HTML の文書を開いて編集できます。AI は、すでにお持ちの Claude または ChatGPT のサブスクリプション、または無料の AI 接続で動作します。',
+      'Word、Excel、PowerPoint、PDF、Markdown、HTML の文書を開いて編集できます。Claude、ChatGPT、Codex、Antigravity を接続するか、API キーを使えます。',
     onbSkip: 'スキップ',
     onbNext: '次へ',
     onbStart: 'はじめる',
@@ -2945,13 +2949,14 @@ export const strings = {
       '接続できませんでした。インターネット接続を確認して、もう一度お試しください。',
     freePrivacy:
       '無料で使っている間、送信した内容がその会社の AI の改善に使われることがあります。個人情報を含む文書には注意してください。',
+    openRouterModelBilling:
+      ':free で終わるモデルは無料です。それ以外は OpenRouter の料金が適用されます。',
     freeGeminiBilling:
       '課金が有効な Google プロジェクトで作成したキーは、料金が発生することがあります。',
     onbFreeTitle: 'サブスクリプションがなくても無料で始められます',
     onbDoneTitle: '準備が整いました',
     onbDoneConnected: 'AI に接続済み：{provider}',
-    onbDoneNotConnected:
-      'AI はまだ接続されていません。「設定 → AI」からいつでもサブスクリプションまたは無料の AI を接続できます。',
+    onbDoneNotConnected: 'この手順はスキップして、あとで「設定 → AI」から接続できます。',
     helpSearchPlaceholder: 'マニュアル内を検索…（/ キーでフォーカス）',
     helpSearchLabel: 'マニュアル内を検索',
     helpContentsLabel: 'マニュアル目次',
@@ -3512,7 +3517,7 @@ export const strings = {
     onbTitle1: 'GenOffice에 오신 것을 환영합니다',
     onbWelcomeSubtitle: '오픈소스 오피스 프로그램',
     onbWelcomeBody:
-      'Word, Excel, PowerPoint, PDF, Markdown, HTML 문서를 열고 편집합니다. AI는 이미 쓰고 있는 Claude·ChatGPT 구독이나 무료 AI 연결로 동작합니다.',
+      'Word, Excel, PowerPoint, PDF, Markdown, HTML 문서를 열고 편집합니다. Claude, ChatGPT, Codex, Antigravity 계정을 연결하거나 API 키로 AI를 쓸 수 있습니다.',
     onbSkip: '건너뛰기',
     onbNext: '다음',
     onbStart: '시작하기',
@@ -3550,12 +3555,13 @@ export const strings = {
     freeFailedNetwork: '연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.',
     freePrivacy:
       '무료로 쓰는 동안 보낸 내용은 그 회사의 AI 개선에 쓰일 수 있습니다. 개인정보가 담긴 문서는 주의하세요.',
+    openRouterModelBilling:
+      '모델 이름이 :free로 끝나면 무료입니다. 그 밖의 모델에는 OpenRouter 요금이 적용됩니다.',
     freeGeminiBilling: '결제가 연결된 Google 프로젝트에서 만든 키는 요금이 나갈 수 있습니다.',
     onbFreeTitle: '구독 없이 무료로 시작하기',
     onbDoneTitle: '준비가 끝났습니다',
     onbDoneConnected: 'AI가 연결되었습니다: {provider}',
-    onbDoneNotConnected:
-      '아직 AI가 연결되지 않았습니다. 설정 → AI에서 언제든지 구독이나 무료 AI를 연결할 수 있습니다.',
+    onbDoneNotConnected: '이 단계는 건너뛰고 나중에 설정 → AI에서 연결해도 됩니다.',
     helpSearchPlaceholder: '도움말 검색…(/ 키)',
     helpSearchLabel: '도움말 검색',
     helpContentsLabel: '도움말 목차',
@@ -4137,7 +4143,7 @@ export const strings = {
     onbTitle1: 'Bienvenue dans GenOffice',
     onbWelcomeSubtitle: 'Une suite bureautique open source',
     onbWelcomeBody:
-      'Ouvrez et modifiez des documents Word, Excel, PowerPoint, PDF, Markdown et HTML. L’IA fonctionne avec l’abonnement Claude ou ChatGPT que vous avez déjà, ou avec une connexion à une IA gratuite.',
+      'Ouvrez et modifiez des documents Word, Excel, PowerPoint, PDF, Markdown et HTML. Connectez Claude, ChatGPT, Codex ou Antigravity, ou utilisez une clé API.',
     onbSkip: 'Passer',
     onbNext: 'Suivant',
     onbStart: 'Commencer',
@@ -4177,13 +4183,15 @@ export const strings = {
     freeFailedNetwork: 'Connexion impossible. Vérifiez votre connexion Internet et réessayez.',
     freePrivacy:
       'Pendant l’utilisation gratuite, ce que vous envoyez peut servir à améliorer l’IA de cette entreprise. Soyez prudent avec les documents qui contiennent des informations personnelles.',
+    openRouterModelBilling:
+      'Les modèles qui se terminent par :free sont gratuits. Les autres suivent les tarifs d’OpenRouter.',
     freeGeminiBilling:
       'Une clé créée dans un projet Google dont la facturation est activée peut entraîner des frais.',
     onbFreeTitle: 'Pas d’abonnement ? Commencez gratuitement',
     onbDoneTitle: 'Tout est prêt',
     onbDoneConnected: 'L’IA est connectée : {provider}.',
     onbDoneNotConnected:
-      'L’IA n’est pas encore connectée. Vous pouvez connecter un abonnement ou une IA gratuite à tout moment dans Paramètres → IA.',
+      'Vous pouvez passer cette étape et vous connecter plus tard dans Paramètres → IA.',
     helpSearchPlaceholder: 'Rechercher dans le manuel… (appuyez sur /)',
     helpSearchLabel: 'Rechercher dans le manuel',
     helpContentsLabel: 'Sommaire du manuel',
@@ -4769,7 +4777,7 @@ export const strings = {
     onbTitle1: 'Willkommen bei GenOffice',
     onbWelcomeSubtitle: 'Eine quelloffene Office-Suite',
     onbWelcomeBody:
-      'Öffnen und bearbeiten Sie Word-, Excel-, PowerPoint-, PDF-, Markdown- und HTML-Dokumente. Die KI läuft über das Claude- oder ChatGPT-Abonnement, das Sie bereits haben, oder über eine kostenlose KI-Verbindung.',
+      'Öffnen und bearbeiten Sie Word-, Excel-, PowerPoint-, PDF-, Markdown- und HTML-Dokumente. Verbinden Sie Claude, ChatGPT, Codex oder Antigravity oder verwenden Sie einen API-Schlüssel.',
     onbSkip: 'Überspringen',
     onbNext: 'Weiter',
     onbStart: 'Loslegen',
@@ -4813,13 +4821,15 @@ export const strings = {
       'Verbindung nicht möglich. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.',
     freePrivacy:
       'Während der kostenlosen Nutzung können Ihre gesendeten Inhalte zur Verbesserung der KI dieses Unternehmens verwendet werden. Seien Sie vorsichtig mit Dokumenten, die personenbezogene Daten enthalten.',
+    openRouterModelBilling:
+      'Modelle mit :free sind kostenlos. Für andere Modelle gelten die Preise von OpenRouter.',
     freeGeminiBilling:
       'Für einen Schlüssel aus einem Google-Projekt mit aktivierter Abrechnung können Kosten anfallen.',
     onbFreeTitle: 'Kein Abonnement? Kostenlos starten',
     onbDoneTitle: 'Alles ist bereit',
     onbDoneConnected: 'Die KI ist verbunden: {provider}.',
     onbDoneNotConnected:
-      'Die KI ist noch nicht verbunden. Sie können jederzeit unter Einstellungen → KI ein Abonnement oder eine kostenlose KI verbinden.',
+      'Sie können diesen Schritt überspringen und die Verbindung später unter Einstellungen → KI herstellen.',
     helpSearchPlaceholder: 'Handbuch durchsuchen… (/) drücken',
     helpSearchLabel: 'Handbuch durchsuchen',
     helpContentsLabel: 'Handbuchinhalt',
@@ -5401,7 +5411,7 @@ export const strings = {
     onbTitle1: 'Bienvenido a GenOffice',
     onbWelcomeSubtitle: 'Una suite ofimática de código abierto',
     onbWelcomeBody:
-      'Abre y edita documentos de Word, Excel, PowerPoint, PDF, Markdown y HTML. La IA funciona con la suscripción de Claude o ChatGPT que ya tienes, o con una conexión a una IA gratuita.',
+      'Abre y edita documentos de Word, Excel, PowerPoint, PDF, Markdown y HTML. Conecta Claude, ChatGPT, Codex o Antigravity, o usa una clave de API.',
     onbSkip: 'Omitir',
     onbNext: 'Siguiente',
     onbStart: 'Empezar',
@@ -5441,13 +5451,14 @@ export const strings = {
       'No se pudo conectar. Comprueba tu conexión a internet y vuelve a intentarlo.',
     freePrivacy:
       'Mientras la uses gratis, lo que envíes puede usarse para mejorar la IA de esa empresa. Ten cuidado con los documentos que contengan datos personales.',
+    openRouterModelBilling:
+      'Los modelos que terminan en :free son gratuitos. Los demás se cobran según los precios de OpenRouter.',
     freeGeminiBilling:
       'Una clave creada en un proyecto de Google con la facturación activada puede generar cargos.',
     onbFreeTitle: '¿No tienes suscripción? Empieza gratis',
     onbDoneTitle: 'Todo listo',
     onbDoneConnected: 'La IA está conectada: {provider}.',
-    onbDoneNotConnected:
-      'La IA aún no está conectada. Puedes conectar una suscripción o una IA gratuita cuando quieras en Configuración → IA.',
+    onbDoneNotConnected: 'Puedes omitir este paso y conectarla más tarde en Configuración → IA.',
     helpSearchPlaceholder: 'Buscar en el manual… (pulsa /)',
     helpSearchLabel: 'Buscar en el manual',
     helpContentsLabel: 'Contenido del manual',
@@ -6009,7 +6020,7 @@ export const strings = {
     onbTitle1: 'ยินดีต้อนรับสู่ GenOffice',
     onbWelcomeSubtitle: 'ชุดโปรแกรมออฟฟิศโอเพนซอร์ส',
     onbWelcomeBody:
-      'เปิดและแก้ไขเอกสาร Word, Excel, PowerPoint, PDF, Markdown และ HTML โดย AI ทำงานผ่านการสมัครสมาชิก Claude หรือ ChatGPT ที่คุณมีอยู่แล้ว หรือผ่านการเชื่อมต่อ AI ฟรี',
+      'เปิดและแก้ไขเอกสาร Word, Excel, PowerPoint, PDF, Markdown และ HTML เชื่อมต่อ Claude, ChatGPT, Codex หรือ Antigravity หรือใช้คีย์ API',
     onbSkip: 'ข้าม',
     onbNext: 'ถัดไป',
     onbStart: 'เริ่มใช้งาน',
@@ -6048,12 +6059,13 @@ export const strings = {
     freeFailedNetwork: 'ไม่สามารถเชื่อมต่อได้ โปรดตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง',
     freePrivacy:
       'ระหว่างที่ใช้ฟรี ข้อมูลที่คุณส่งอาจถูกนำไปใช้ปรับปรุง AI ของบริษัทนั้น โปรดระวังเอกสารที่มีข้อมูลส่วนบุคคล',
+    openRouterModelBilling:
+      'โมเดลที่ลงท้ายด้วย :free ใช้ได้ฟรี ส่วนโมเดลอื่นคิดค่าบริการตามอัตราของ OpenRouter',
     freeGeminiBilling: 'คีย์ที่สร้างในโปรเจกต์ Google ที่เปิดการเรียกเก็บเงินไว้อาจมีค่าใช้จ่าย',
     onbFreeTitle: 'ไม่มีการสมัครสมาชิกใช่ไหม เริ่มใช้ฟรีได้เลย',
     onbDoneTitle: 'พร้อมใช้งานแล้ว',
     onbDoneConnected: 'เชื่อมต่อ AI แล้ว: {provider}',
-    onbDoneNotConnected:
-      'ยังไม่ได้เชื่อมต่อ AI คุณสามารถเชื่อมต่อการสมัครสมาชิกหรือ AI ฟรีได้ทุกเมื่อที่ การตั้งค่า → AI',
+    onbDoneNotConnected: 'คุณสามารถข้ามขั้นตอนนี้แล้วเชื่อมต่อภายหลังได้ที่ การตั้งค่า → AI',
     helpSearchPlaceholder: 'ค้นหาในคู่มือ… (กด /)',
     helpSearchLabel: 'ค้นหาในคู่มือ',
     helpContentsLabel: 'สารบัญคู่มือ',
@@ -6627,7 +6639,7 @@ export const strings = {
     onbTitle1: 'Selamat datang di GenOffice',
     onbWelcomeSubtitle: 'Suite office open source',
     onbWelcomeBody:
-      'Buka dan edit dokumen Word, Excel, PowerPoint, PDF, Markdown, dan HTML. AI berjalan melalui langganan Claude atau ChatGPT yang sudah Anda miliki, atau melalui koneksi AI gratis.',
+      'Buka dan edit dokumen Word, Excel, PowerPoint, PDF, Markdown, dan HTML. Hubungkan Claude, ChatGPT, Codex, atau Antigravity, atau gunakan kunci API.',
     onbSkip: 'Lewati',
     onbNext: 'Berikutnya',
     onbStart: 'Mulai',
@@ -6667,13 +6679,15 @@ export const strings = {
     freeFailedNetwork: 'Tidak dapat terhubung. Periksa koneksi internet Anda, lalu coba lagi.',
     freePrivacy:
       'Selama Anda memakainya secara gratis, apa yang Anda kirim dapat digunakan untuk meningkatkan AI perusahaan tersebut. Berhati-hatilah dengan dokumen yang berisi informasi pribadi.',
+    openRouterModelBilling:
+      'Model yang berakhiran :free gratis. Model lainnya mengikuti tarif OpenRouter.',
     freeGeminiBilling:
       'Kunci yang dibuat di proyek Google dengan penagihan aktif dapat dikenai biaya.',
     onbFreeTitle: 'Tidak punya langganan? Mulai gratis',
     onbDoneTitle: 'Semuanya sudah siap',
     onbDoneConnected: 'AI terhubung: {provider}.',
     onbDoneNotConnected:
-      'AI belum terhubung. Anda dapat menghubungkan langganan atau AI gratis kapan saja di Pengaturan → AI.',
+      'Anda dapat melewati langkah ini dan menghubungkannya nanti di Pengaturan → AI.',
     helpSearchPlaceholder: 'Cari di manual… (tekan /)',
     helpSearchLabel: 'Cari di manual',
     helpContentsLabel: 'Isi manual',
@@ -7250,7 +7264,7 @@ export const strings = {
     onbTitle1: 'Добро пожаловать в GenOffice',
     onbWelcomeSubtitle: 'Офисный пакет с открытым исходным кодом',
     onbWelcomeBody:
-      'Открывайте и редактируйте документы Word, Excel, PowerPoint, PDF, Markdown и HTML. ИИ работает через уже имеющуюся у вас подписку Claude или ChatGPT либо через бесплатное подключение к ИИ.',
+      'Открывайте и редактируйте документы Word, Excel, PowerPoint, PDF, Markdown и HTML. Подключите Claude, ChatGPT, Codex или Antigravity либо используйте ключ API.',
     onbSkip: 'Пропустить',
     onbNext: 'Далее',
     onbStart: 'Начать',
@@ -7291,13 +7305,15 @@ export const strings = {
       'Не удалось подключиться. Проверьте подключение к интернету и повторите попытку.',
     freePrivacy:
       'При бесплатном использовании отправленные вами данные могут использоваться для улучшения ИИ этой компании. Будьте осторожны с документами, содержащими персональные данные.',
+    openRouterModelBilling:
+      'Модели с суффиксом :free бесплатны. Для остальных действуют тарифы OpenRouter.',
     freeGeminiBilling:
       'За ключ, созданный в проекте Google с включённой оплатой, может взиматься плата.',
     onbFreeTitle: 'Нет подписки? Начните бесплатно',
     onbDoneTitle: 'Всё готово',
     onbDoneConnected: 'ИИ подключён: {provider}.',
     onbDoneNotConnected:
-      'ИИ пока не подключён. Подписку или бесплатный ИИ можно подключить в любой момент в разделе «Настройки → ИИ».',
+      'Этот шаг можно пропустить и подключить подписку позже в разделе «Настройки → ИИ».',
     helpSearchPlaceholder: 'Поиск по руководству… (нажмите /)',
     helpSearchLabel: 'Поиск по руководству',
     helpContentsLabel: 'Содержание руководства',
@@ -7860,7 +7876,7 @@ export const strings = {
     onbTitle1: 'مرحبًا بك في GenOffice',
     onbWelcomeSubtitle: 'حزمة مكتبية مفتوحة المصدر',
     onbWelcomeBody:
-      'افتح مستندات Word وExcel وPowerPoint وPDF وMarkdown وHTML وحرّرها. يعمل الذكاء الاصطناعي عبر اشتراك Claude أو ChatGPT الذي لديك بالفعل، أو عبر اتصال مجاني بذكاء اصطناعي.',
+      'افتح مستندات Word وExcel وPowerPoint وPDF وMarkdown وHTML وحرّرها. وصّل Claude أو ChatGPT أو Codex أو Antigravity، أو استخدم مفتاح API.',
     onbSkip: 'تخطي',
     onbNext: 'التالي',
     onbStart: 'ابدأ الآن',
@@ -7899,12 +7915,13 @@ export const strings = {
     freeFailedNetwork: 'تعذّر الاتصال. تحقّق من اتصالك بالإنترنت ثم حاول مجددًا.',
     freePrivacy:
       'أثناء الاستخدام المجاني، قد يُستخدم ما ترسله لتحسين الذكاء الاصطناعي لدى تلك الشركة. توخَّ الحذر مع المستندات التي تحتوي على معلومات شخصية.',
+    openRouterModelBilling:
+      'النماذج التي تنتهي بـ :free مجانية. تُحتسب تكلفة النماذج الأخرى وفق أسعار OpenRouter.',
     freeGeminiBilling: 'قد تُفرض رسوم على المفتاح الذي أُنشئ في مشروع Google مفعَّلة فيه الفوترة.',
     onbFreeTitle: 'ليس لديك اشتراك؟ ابدأ مجانًا',
     onbDoneTitle: 'كل شيء جاهز',
     onbDoneConnected: 'تم ربط الذكاء الاصطناعي: {provider}.',
-    onbDoneNotConnected:
-      'لم يتم ربط الذكاء الاصطناعي بعد. يمكنك ربط اشتراك أو ذكاء اصطناعي مجاني في أي وقت من الإعدادات ← الذكاء الاصطناعي.',
+    onbDoneNotConnected: 'يمكنك تخطي هذه الخطوة والربط لاحقًا من الإعدادات ← الذكاء الاصطناعي.',
     helpSearchPlaceholder: 'البحث في الدليل… (اضغط /)',
     helpSearchLabel: 'البحث في الدليل',
     helpContentsLabel: 'فهرس الدليل',
@@ -8475,7 +8492,7 @@ export const strings = {
     onbTitle1: 'Bem-vindo ao GenOffice',
     onbWelcomeSubtitle: 'Uma suíte de escritório de código aberto',
     onbWelcomeBody:
-      'Abra e edite documentos do Word, Excel, PowerPoint, PDF, Markdown e HTML. A IA funciona com a assinatura do Claude ou do ChatGPT que você já tem, ou com uma conexão de IA gratuita.',
+      'Abra e edite documentos do Word, Excel, PowerPoint, PDF, Markdown e HTML. Conecte Claude, ChatGPT, Codex ou Antigravity, ou use uma chave de API.',
     onbSkip: 'Pular',
     onbNext: 'Avançar',
     onbStart: 'Começar',
@@ -8515,13 +8532,14 @@ export const strings = {
       'Não foi possível conectar. Verifique sua conexão com a internet e tente novamente.',
     freePrivacy:
       'Enquanto você usa de graça, o que você envia pode ser usado para melhorar a IA dessa empresa. Tenha cuidado com documentos que contêm dados pessoais.',
+    openRouterModelBilling:
+      'Os modelos terminados em :free são gratuitos. Para os demais, valem os preços do OpenRouter.',
     freeGeminiBilling:
       'Uma chave criada em um projeto do Google com faturamento ativado pode gerar cobranças.',
     onbFreeTitle: 'Não tem assinatura? Comece de graça',
     onbDoneTitle: 'Tudo pronto',
     onbDoneConnected: 'A IA está conectada: {provider}.',
-    onbDoneNotConnected:
-      'A IA ainda não está conectada. Você pode conectar uma assinatura ou uma IA gratuita a qualquer momento em Configurações → IA.',
+    onbDoneNotConnected: 'Você pode pular esta etapa e conectar depois em Configurações → IA.',
     helpSearchPlaceholder: 'Pesquisar no manual… (pressione /)',
     helpSearchLabel: 'Pesquisar no manual',
     helpContentsLabel: 'Conteúdo do manual',
@@ -9091,7 +9109,7 @@ export const strings = {
     onbTitle1: 'Benvenuto in GenOffice',
     onbWelcomeSubtitle: 'Una suite per ufficio open source',
     onbWelcomeBody:
-      'Apri e modifica documenti Word, Excel, PowerPoint, PDF, Markdown e HTML. L’IA funziona con l’abbonamento Claude o ChatGPT che hai già, oppure con un collegamento a un’IA gratuita.',
+      'Apri e modifica documenti Word, Excel, PowerPoint, PDF, Markdown e HTML. Collega Claude, ChatGPT, Codex o Antigravity oppure usa una chiave API.',
     onbSkip: 'Salta',
     onbNext: 'Avanti',
     onbStart: 'Inizia',
@@ -9131,13 +9149,15 @@ export const strings = {
     freeFailedNetwork: 'Impossibile connettersi. Controlla la connessione a Internet e riprova.',
     freePrivacy:
       'Durante l’uso gratuito, ciò che invii può essere usato per migliorare l’IA di quell’azienda. Fai attenzione ai documenti che contengono dati personali.',
+    openRouterModelBilling:
+      'I modelli con suffisso :free sono gratuiti. Per gli altri si applicano le tariffe di OpenRouter.',
     freeGeminiBilling:
       'Una chiave creata in un progetto Google con la fatturazione attiva può generare addebiti.',
     onbFreeTitle: 'Non hai un abbonamento? Inizia gratis',
     onbDoneTitle: 'È tutto pronto',
     onbDoneConnected: 'L’IA è collegata: {provider}.',
     onbDoneNotConnected:
-      'L’IA non è ancora collegata. Puoi collegare un abbonamento o un’IA gratuita in qualsiasi momento in Impostazioni → IA.',
+      'Puoi saltare questo passaggio e collegarlo più tardi in Impostazioni → IA.',
     helpSearchPlaceholder: 'Cerca nel manuale… (premi /)',
     helpSearchLabel: 'Cerca nel manuale',
     helpContentsLabel: 'Indice del manuale',
@@ -9705,7 +9725,7 @@ export const strings = {
     onbTitle1: 'Witamy w GenOffice',
     onbWelcomeSubtitle: 'Otwartoźródłowy pakiet biurowy',
     onbWelcomeBody:
-      'Otwieraj i edytuj dokumenty Word, Excel, PowerPoint, PDF, Markdown i HTML. AI działa w ramach subskrypcji Claude lub ChatGPT, którą już masz, albo przez darmowe połączenie z AI.',
+      'Otwieraj i edytuj dokumenty Word, Excel, PowerPoint, PDF, Markdown i HTML. Połącz Claude, ChatGPT, Codex lub Antigravity albo użyj klucza API.',
     onbSkip: 'Pomiń',
     onbNext: 'Dalej',
     onbStart: 'Rozpocznij',
@@ -9746,13 +9766,15 @@ export const strings = {
       'Nie udało się połączyć. Sprawdź połączenie z internetem i spróbuj ponownie.',
     freePrivacy:
       'Podczas darmowego korzystania wysyłane treści mogą zostać użyte do ulepszania AI tej firmy. Uważaj na dokumenty zawierające dane osobowe.',
+    openRouterModelBilling:
+      'Modele z końcówką :free są bezpłatne. Za pozostałe obowiązują stawki OpenRouter.',
     freeGeminiBilling:
       'Klucz utworzony w projekcie Google z włączonymi płatnościami może generować opłaty.',
     onbFreeTitle: 'Nie masz subskrypcji? Zacznij za darmo',
     onbDoneTitle: 'Wszystko gotowe',
     onbDoneConnected: 'AI jest połączone: {provider}.',
     onbDoneNotConnected:
-      'AI nie jest jeszcze połączone. Subskrypcję lub darmowe AI możesz połączyć w dowolnej chwili w sekcji Ustawienia → AI.',
+      'Możesz pominąć ten krok i połączyć subskrypcję później w sekcji Ustawienia → AI.',
     helpSearchPlaceholder: 'Szukaj w podręczniku… (naciśnij /)',
     helpSearchLabel: 'Szukaj w podręczniku',
     helpContentsLabel: 'Spis podręcznika',
@@ -10263,7 +10285,7 @@ export const strings = {
     onbTitle1: 'Vítejte v GenOffice',
     onbWelcomeSubtitle: 'Kancelářský balík s otevřeným zdrojovým kódem',
     onbWelcomeBody:
-      'Otevírejte a upravujte dokumenty Word, Excel, PowerPoint, PDF, Markdown a HTML. AI funguje přes předplatné Claude nebo ChatGPT, které už máte, nebo přes bezplatné připojení k AI.',
+      'Otevírejte a upravujte dokumenty Word, Excel, PowerPoint, PDF, Markdown a HTML. Připojte Claude, ChatGPT, Codex nebo Antigravity nebo použijte klíč API.',
     onbSkip: 'Přeskočit',
     onbNext: 'Další',
     onbStart: 'Začít',
@@ -10303,13 +10325,14 @@ export const strings = {
       'Nepodařilo se připojit. Zkontrolujte připojení k internetu a zkuste to znovu.',
     freePrivacy:
       'Při bezplatném používání může být to, co odešlete, použito ke zlepšování AI dané společnosti. Dávejte pozor na dokumenty s osobními údaji.',
+    openRouterModelBilling:
+      'Modely s příponou :free jsou zdarma. Ostatní se účtují podle ceníku OpenRouter.',
     freeGeminiBilling:
       'Klíč vytvořený v projektu Google se zapnutou fakturací může být zpoplatněn.',
     onbFreeTitle: 'Nemáte předplatné? Začněte zdarma',
     onbDoneTitle: 'Vše je připraveno',
     onbDoneConnected: 'AI je připojena: {provider}.',
-    onbDoneNotConnected:
-      'AI zatím není připojena. Předplatné nebo bezplatnou AI můžete kdykoli připojit v Nastavení → AI.',
+    onbDoneNotConnected: 'Tento krok můžete přeskočit a připojit se později v Nastavení → AI.',
     setAutoSave: 'Automaticky ukládat všechny dokumenty',
     setAutoSaveDesc:
       'Zapne automatické ukládání ve všech editorech jako výchozí. Pro jednotlivé okno ho lze stále vypnout.',
@@ -10924,7 +10947,7 @@ export const strings = {
     onbTitle1: 'Welkom bij GenOffice',
     onbWelcomeSubtitle: 'Een opensource-officesuite',
     onbWelcomeBody:
-      'Open en bewerk Word-, Excel-, PowerPoint-, PDF-, Markdown- en HTML-documenten. AI werkt via het Claude- of ChatGPT-abonnement dat je al hebt, of via een gratis AI-verbinding.',
+      'Open en bewerk Word-, Excel-, PowerPoint-, PDF-, Markdown- en HTML-documenten. Koppel Claude, ChatGPT, Codex of Antigravity, of gebruik een API-sleutel.',
     onbSkip: 'Overslaan',
     onbNext: 'Volgende',
     onbStart: 'Aan de slag',
@@ -10965,13 +10988,14 @@ export const strings = {
       'Kan geen verbinding maken. Controleer je internetverbinding en probeer het opnieuw.',
     freePrivacy:
       'Zolang je het gratis gebruikt, kan wat je verstuurt worden gebruikt om de AI van dat bedrijf te verbeteren. Wees voorzichtig met documenten die persoonsgegevens bevatten.',
+    openRouterModelBilling:
+      'Modellen die eindigen op :free zijn gratis. Voor andere modellen gelden de tarieven van OpenRouter.',
     freeGeminiBilling:
       'Voor een sleutel uit een Google-project waarin facturering aanstaat, kunnen kosten in rekening worden gebracht.',
     onbFreeTitle: 'Geen abonnement? Begin gratis',
     onbDoneTitle: 'Alles is klaar',
     onbDoneConnected: 'AI is verbonden: {provider}.',
-    onbDoneNotConnected:
-      'AI is nog niet verbonden. Je kunt op elk moment een abonnement of een gratis AI verbinden via Instellingen → AI.',
+    onbDoneNotConnected: 'Je kunt deze stap overslaan en later verbinden via Instellingen → AI.',
     helpSearchPlaceholder: 'Zoek in de handleiding… (druk op /)',
     helpSearchLabel: 'Zoek in de handleiding',
     helpContentsLabel: 'Inhoud van de handleiding',
@@ -11541,7 +11565,7 @@ export const strings = {
     onbTitle1: 'Selamat datang ke GenOffice',
     onbWelcomeSubtitle: 'Suite pejabat sumber terbuka',
     onbWelcomeBody:
-      'Buka dan sunting dokumen Word, Excel, PowerPoint, PDF, Markdown dan HTML. AI berfungsi melalui langganan Claude atau ChatGPT yang sudah anda miliki, atau melalui sambungan AI percuma.',
+      'Buka dan sunting dokumen Word, Excel, PowerPoint, PDF, Markdown dan HTML. Sambungkan Claude, ChatGPT, Codex atau Antigravity, atau gunakan kunci API.',
     onbSkip: 'Langkau',
     onbNext: 'Seterusnya',
     onbStart: 'Mula',
@@ -11580,13 +11604,14 @@ export const strings = {
     freeFailedNetwork: 'Tidak dapat menyambung. Semak sambungan internet anda dan cuba lagi.',
     freePrivacy:
       'Semasa anda menggunakannya secara percuma, apa yang anda hantar mungkin digunakan untuk menambah baik AI syarikat tersebut. Berhati-hati dengan dokumen yang mengandungi maklumat peribadi.',
+    openRouterModelBilling:
+      'Model yang berakhir dengan :free adalah percuma. Model lain mengikut kadar OpenRouter.',
     freeGeminiBilling:
       'Kunci yang dibuat dalam projek Google yang pengebilannya dihidupkan boleh dikenakan caj.',
     onbFreeTitle: 'Tiada langganan? Mula secara percuma',
     onbDoneTitle: 'Semuanya sudah sedia',
     onbDoneConnected: 'AI telah disambungkan: {provider}.',
-    onbDoneNotConnected:
-      'AI belum disambungkan. Anda boleh menyambungkan langganan atau AI percuma pada bila-bila masa di Tetapan → AI.',
+    onbDoneNotConnected: 'Anda boleh langkau langkah ini dan menyambung kemudian di Tetapan → AI.',
     helpSearchPlaceholder: 'Cari dalam manual… (tekan /)',
     helpSearchLabel: 'Cari dalam manual',
     helpContentsLabel: 'Kandungan manual',
@@ -12137,7 +12162,7 @@ export const strings = {
     onbTitle1: 'ברוכים הבאים ל-GenOffice',
     onbWelcomeSubtitle: 'חבילת משרד בקוד פתוח',
     onbWelcomeBody:
-      'פתחו וערכו מסמכי Word, Excel, PowerPoint, PDF, Markdown ו-HTML. ה-AI פועל דרך מינוי Claude או ChatGPT שכבר יש לכם, או דרך חיבור ל-AI בחינם.',
+      'פתחו וערכו מסמכי Word, Excel, PowerPoint, PDF, Markdown ו-HTML. אפשר לחבר את Claude, ChatGPT, Codex או Antigravity או להשתמש במפתח API.',
     onbSkip: 'דילוג',
     onbNext: 'הבא',
     onbStart: 'להתחיל',
@@ -12172,11 +12197,13 @@ export const strings = {
     freeFailedNetwork: 'לא ניתן היה להתחבר. בדקו את החיבור לאינטרנט ונסו שוב.',
     freePrivacy:
       'בזמן השימוש בחינם, מה שאתם שולחים עשוי לשמש לשיפור ה-AI של אותה חברה. היזהרו עם מסמכים שמכילים מידע אישי.',
+    openRouterModelBilling:
+      'דגמים שמסתיימים ב־:free זמינים בחינם. החיוב על דגמים אחרים הוא לפי תעריפי OpenRouter.',
     freeGeminiBilling: 'מפתח שנוצר בפרויקט Google שהחיוב בו מופעל עלול לגרום לחיובים.',
     onbFreeTitle: 'אין לכם מינוי? התחילו בחינם',
     onbDoneTitle: 'הכול מוכן',
     onbDoneConnected: 'ה-AI מחובר: {provider}.',
-    onbDoneNotConnected: 'ה-AI עדיין לא מחובר. אפשר לחבר מינוי או AI בחינם בכל עת דרך הגדרות ← AI.',
+    onbDoneNotConnected: 'אפשר לדלג על השלב הזה ולהתחבר מאוחר יותר דרך הגדרות ← AI.',
     helpSearchPlaceholder: 'חיפוש במדריך… (הקש /)',
     helpSearchLabel: 'חיפוש במדריך',
     helpContentsLabel: 'תוכן המדריך',
@@ -12738,7 +12765,7 @@ export const strings = {
     onbTitle1: 'GenOffice में आपका स्वागत है',
     onbWelcomeSubtitle: 'ओपन-सोर्स ऑफ़िस सुइट',
     onbWelcomeBody:
-      'Word, Excel, PowerPoint, PDF, Markdown और HTML दस्तावेज़ खोलें और संपादित करें। AI आपकी मौजूदा Claude या ChatGPT सदस्यता के ज़रिए, या मुफ़्त AI कनेक्शन के ज़रिए काम करता है।',
+      'Word, Excel, PowerPoint, PDF, Markdown और HTML दस्तावेज़ खोलें और संपादित करें। Claude, ChatGPT, Codex या Antigravity कनेक्ट करें, या API कुंजी इस्तेमाल करें।',
     onbSkip: 'छोड़ें',
     onbNext: 'आगे',
     onbStart: 'शुरू करें',
@@ -12777,12 +12804,13 @@ export const strings = {
     freeFailedNetwork: 'कनेक्ट नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें और दोबारा कोशिश करें।',
     freePrivacy:
       'मुफ़्त उपयोग के दौरान, आप जो भेजते हैं उसका उपयोग उस कंपनी के AI को बेहतर बनाने के लिए किया जा सकता है। निजी जानकारी वाले दस्तावेज़ों के साथ सावधानी बरतें।',
+    openRouterModelBilling:
+      ':free पर समाप्त होने वाले मॉडल मुफ़्त हैं। अन्य मॉडलों पर OpenRouter की दरें लागू होती हैं।',
     freeGeminiBilling: 'बिलिंग चालू वाले Google प्रोजेक्ट में बनाई गई कुंजी पर शुल्क लग सकता है।',
     onbFreeTitle: 'सदस्यता नहीं है? मुफ़्त में शुरू करें',
     onbDoneTitle: 'सब कुछ तैयार है',
     onbDoneConnected: 'AI कनेक्ट हो गया है: {provider}।',
-    onbDoneNotConnected:
-      'AI अभी कनेक्ट नहीं है। आप किसी भी समय सेटिंग्स → AI में सदस्यता या मुफ़्त AI कनेक्ट कर सकते हैं।',
+    onbDoneNotConnected: 'आप इस चरण को छोड़कर बाद में सेटिंग्स → AI में कनेक्ट कर सकते हैं।',
     helpSearchPlaceholder: 'मैनुअल में खोजें… (/) दबाएँ',
     helpSearchLabel: 'मैनुअल में खोजें',
     helpContentsLabel: 'मैनुअल की सामग्री',
@@ -13319,7 +13347,7 @@ export const strings = {
     onbTitle1: '歡迎使用 GenOffice',
     onbWelcomeSubtitle: '開源辦公套件',
     onbWelcomeBody:
-      '開啟並編輯 Word、Excel、PowerPoint、PDF、Markdown 和 HTML 文件。AI 透過你已有的 Claude 或 ChatGPT 訂閱運作，也可以透過免費 AI 連線運作。',
+      '開啟並編輯 Word、Excel、PowerPoint、PDF、Markdown 和 HTML 文件。連結 Claude、ChatGPT、Codex 或 Antigravity 帳號，也可以使用 API 金鑰。',
     onbSkip: '略過',
     onbNext: '下一步',
     onbStart: '開始使用',
@@ -13354,11 +13382,12 @@ export const strings = {
     freeFailedNetwork: '無法連線。請檢查網路連線後再試一次。',
     freePrivacy:
       '免費使用期間，你傳送的內容可能會被該公司用於改進其 AI。處理含有個人資料的文件時請留意。',
+    openRouterModelBilling: '名稱以 :free 結尾的模型可免費使用，其他模型依 OpenRouter 定價計費。',
     freeGeminiBilling: '在已啟用計費的 Google 專案中建立的金鑰可能會產生費用。',
     onbFreeTitle: '沒有訂閱？免費開始',
     onbDoneTitle: '一切就緒',
     onbDoneConnected: 'AI 已連接：{provider}。',
-    onbDoneNotConnected: 'AI 尚未連接。你可以隨時在「設定 → AI」中連接訂閱或免費 AI。',
+    onbDoneNotConnected: '可以略過這個步驟，之後在「設定 → AI」中連接。',
     helpSearchPlaceholder: '搜尋手冊…（按 / 聚焦）',
     helpSearchLabel: '搜尋手冊',
     helpContentsLabel: '手冊目錄',

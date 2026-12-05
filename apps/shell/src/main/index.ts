@@ -126,6 +126,7 @@ import {
   agentSkillNoticeDue,
   markAgentSkillNoticeSeen,
   readAppSettings,
+  readProjectsSettings,
   writeAgentPrefs,
   writeAppSetting,
   writeAppSettings,
@@ -359,6 +360,7 @@ import {
   requestHwpSave,
   requestHwpSubmissionSave,
   setHwpFileSavedHook,
+  setHwpPasswordPrompt,
 } from '../../../hwp/src/main/hwp-main'
 import {
   HWP_DEFAULT_FORMAT_KEY,
@@ -6095,6 +6097,7 @@ function createShellWindow(): void {
     )
   setSheetsPasswordPrompt(documentPasswordPrompt)
   setSlidesPasswordPrompt(documentPasswordPrompt)
+  setHwpPasswordPrompt(documentPasswordPrompt)
   // docs' save-as / silent first save lands on a new path → sync the tab title too
   setDocsFileSavedHook((wc, path) => {
     manager.setTabFileFor(wc.id, path)
@@ -10797,7 +10800,7 @@ function openHomeSettings(target: { section: string; field?: string }): void {
   tabManager?.openHomeTab()
   win.webContents.send(HOME_CHANNELS.openSettings, target)
 }
-ipcMain.handle('ai:open-model-settings', () => openHomeSettings({ section: 'aiModel' }))
+ipcMain.handle('ai:open-model-settings', () => openHomeSettings({ section: 'aiApiKey' }))
 // the slides template gallery's "Change" beside the default fonts (decision 0115)
 ipcMain.handle('slides:open-font-settings', () =>
   openHomeSettings({ section: 'general', field: 'slidesAiFonts' }),
@@ -11242,7 +11245,8 @@ app.whenReady().then(async () => {
       ),
     parse: (path) => parseFileToText(path),
     freeAi: () => freeAiInUse(readStoredAiSettings()),
-    documentOf: (id) => tabManager?.describeWebContents(id)?.filePath ?? null,
+    documentOf: (id) =>
+      (tabManager?.describeWebContents(id) ?? detachedDocumentFor(id))?.filePath ?? null,
   })
   // The person's own MCP servers: one connection per server for every window;
   // Settings changes them through a channel only the shell window may use.
@@ -11459,7 +11463,13 @@ app.whenReady().then(async () => {
       revealShellWindow()
       const manager = ensureTabManager()
       const contents = manager.webContentsForTab(manager.openGenerateTargetTab(handoff))
-      if (contents) followOpenerProject(contents, opener)
+      if (contents) {
+        driveService?.trackMaterials(
+          contents,
+          handoff.materials.map((material) => material.path),
+        )
+        followOpenerProject(contents, opener)
+      }
     },
     askEditor: (item, withFileOnly, source) =>
       withFileOnly
@@ -11475,7 +11485,10 @@ app.whenReady().then(async () => {
       revealShellWindow()
       const manager = ensureTabManager()
       const contents = manager.webContentsForTab(manager.openConversionResult(doc))
-      if (contents) followOpenerProject(contents, opener)
+      if (contents) {
+        driveService?.trackMaterials(contents, doc.sources)
+        followOpenerProject(contents, opener)
+      }
     },
     starredGroupPaths: (group) => {
       const groupOf = readStarredGroupMap()
@@ -11655,6 +11668,7 @@ app.whenReady().then(async () => {
       openGate.check(path, 'user', (picked) => routeDocumentPath(picked)) ??
       routeDocumentPath(path),
     openDocuments: () => [...(tabManager?.openFilePaths() ?? []), ...detachedFilePaths()],
+    projectRoots: () => readProjectsSettings(APP_SETTINGS_PATH()).list.map(({ path }) => path),
     userData: app.getPath('userData'),
     runners: {
       claude: (options, onEvent) => startClaudeAgentSession(options, onEvent),

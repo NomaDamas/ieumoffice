@@ -147,6 +147,12 @@ export type MobileHwpSaveOutcome =
 
 export interface MobileHwpApi {
   readDocument(session: MobileDocSession): Promise<MobileHwpOpenResult>
+  /**
+   * The plain document of a protected one, opened with `password`. Saves of the session then
+   * lock the file with that password again. Rejects with `PASSWORD_PROTECTED` (message key
+   * `mobile.hwp.wrongPassword` for a wrong password).
+   */
+  unlockDocument(session: MobileDocSession, password: string): Promise<MobileHwpOpenResult>
   saveDocument(
     session: MobileDocSession,
     editor: MobileHwpEditorPort,
@@ -239,16 +245,28 @@ function unanswered(err: unknown): MobileHwpSaveOutcome {
   }
 }
 
+function openResultOf(res: {
+  readonly bytesBase64: string
+  readonly trackingDropped?: boolean
+  readonly encrypted?: boolean
+  readonly distribution?: boolean
+}): MobileHwpOpenResult {
+  return {
+    bytes: base64ToBytes(res.bytesBase64),
+    trackingDropped: res.trackingDropped === true,
+    encrypted: res.encrypted === true,
+    distribution: res.distribution === true,
+  }
+}
+
 export function createMobileHwpApi(client: MobileClient): MobileHwpApi {
   return {
     async readDocument(session) {
-      const res = await client.readFileBytes(session.sessionId)
-      return {
-        bytes: base64ToBytes(res.bytesBase64),
-        trackingDropped: res.trackingDropped === true,
-        encrypted: res.encrypted === true,
-        distribution: res.distribution === true,
-      }
+      return openResultOf(await client.readFileBytes(session.sessionId))
+    },
+
+    async unlockDocument(session, password) {
+      return openResultOf(await client.hwpUnlock(session.sessionId, password))
     },
 
     async saveDocument(session, editor, flags) {

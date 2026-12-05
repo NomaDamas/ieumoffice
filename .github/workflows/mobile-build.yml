@@ -46,6 +46,11 @@ on:
         options:
           - draft
           - completed
+      run_ios_build:
+        description: 'Also run the unsigned iOS build on GitHub (off by default: iOS builds run on Codemagic, codemagic.yaml ios-testflight)'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: mobile-build-${{ github.ref }}
@@ -317,6 +322,10 @@ jobs:
           status: ${{ inputs.release_status }}
 
   ios-build:
+    # GitHub's hosted macOS runners often go unassigned until the job is cancelled
+    # (12-04: twice in a row on a PR, no runner, no steps). iOS builds run on Codemagic
+    # by default (codemagic.yaml ios-testflight); this job runs only when asked.
+    if: github.event_name == 'workflow_dispatch' && inputs.run_ios_build
     needs: mobile-checks
     runs-on: macos-latest
     timeout-minutes: 45

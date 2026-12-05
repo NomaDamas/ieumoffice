@@ -71,7 +71,7 @@ export const ms = {
     'Had sejam bagi permintaan automatik telah dicapai. Permintaan boleh dibuat semula pada {time}.',
   connectFreeHint:
     'Tiada langganan? Anda boleh menyambungkan AI percuma dalam Tetapan dalam masa kira-kira seminit.',
-  actionConnectFree: 'Sambungkan AI percuma',
+  actionConnectFree: 'Sambung dengan kunci API',
   errFreeLimit:
     'Peruntukan percuma hari ini telah habis. Cuba lagi esok, atau pilih AI lain dalam Tetapan.',
   errFreeLimitReset:
