@@ -14,6 +14,7 @@ import {
   createFlowEditor,
   type FlowEditDocument,
   type FlowEditor,
+  type HwpFontSelection,
   type FlowFormatAction,
   type BlockAddress,
   type FlowMemo,
@@ -26,6 +27,7 @@ import type { FlowEngineDocument } from './rhwpEngine'
 
 export interface HwpFlowViewHandle {
   runFormat(action: FlowFormatAction): void
+  fontSelection(): HwpFontSelection | null
   /** Puts a picture in line at the caret; false when there is no caret in text. */
   insertPicture(picture: FlowPicture): boolean
   memos(): FlowMemo[]
@@ -314,6 +316,17 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     ref,
     () => ({
       runFormat: (action) => changeable()?.runFormat(action),
+      fontSelection: () => {
+        if (!changeable()) return null
+        const editor = editorRef.current
+        const selection = editor?.fontSelection()
+        return selection
+          ? {
+              families: selection.families,
+              apply: (family) => (changeable() === editor ? selection.apply(family) : false),
+            }
+          : null
+      },
       insertPicture: (picture) => changeable()?.insertPicture(picture) ?? false,
       memos: () => editorRef.current?.memos() ?? [],
       addMemo: (text, author) => changeable()?.addMemo(text, author) ?? false,
