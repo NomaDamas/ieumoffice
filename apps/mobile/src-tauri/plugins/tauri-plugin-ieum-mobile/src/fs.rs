@@ -1465,6 +1465,8 @@ pub fn write_uri_from_file(
             sync_directory(&recovery_dir)?;
             let _ = std::fs::remove_file(&rollback);
             let _ = std::fs::remove_file(done);
+            // Leave no empty folder behind; this fails while another write keeps a record.
+            let _ = std::fs::remove_dir(&recovery_dir);
         } else {
             let _ = std::fs::remove_file(&rollback);
         }

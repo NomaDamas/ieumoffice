@@ -74,11 +74,10 @@ fn writes_a_large_file_exactly_and_leaves_no_temp_files() {
     write_uri_from_file(&bridge, "content://docs/big.xlsx", &src, &scratch).unwrap();
 
     assert!(bridge.read_uri_bytes("content://docs/big.xlsx").unwrap() == payload);
-    let recovery = scratch.join(SAF_RECOVERY_DIR);
     assert!(
-        left_over_files(&recovery).is_empty(),
+        left_over_files(&scratch).is_empty(),
         "{:?}",
-        left_over_files(&recovery)
+        left_over_files(&scratch)
     );
 }
 
@@ -101,7 +100,7 @@ fn a_write_that_breaks_halfway_puts_the_original_back() {
         bridge.read_uri_bytes("content://docs/a.hwp").unwrap(),
         original
     );
-    assert!(left_over_files(&dir.join("work").join(SAF_RECOVERY_DIR)).is_empty());
+    assert!(left_over_files(&dir.join("work")).is_empty());
     assert!(!has_interrupted_saf_write(&dir.join("work"), next_launch()));
 }
 
