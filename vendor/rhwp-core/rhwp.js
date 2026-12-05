@@ -13757,7 +13757,8 @@ export class HwpDocument {
     }
     /**
      * 저장한 바이트의 너비 없는 탭에 편집기가 잰 너비를 써 넣는 소비자라고 알린다.
-     * 켜면 너비 없는 탭이 든 문단도 저장할 때 줄 캐시(LINE_SEG)를 남긴다. 파일에는 실리지 않는다.
+     * 켜면 본문과 표 칸에서 너비 없는 탭이 든 문단도 저장할 때 줄 캐시(HWP LINE_SEG,
+     * HWPX linesegarray)를 남긴다. 파일에는 실리지 않는다.
      * @param {boolean} on
      */
     setTabWidthsFilledAfterSave(on) {
