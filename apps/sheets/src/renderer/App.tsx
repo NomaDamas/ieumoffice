@@ -2,19 +2,20 @@ import { focusWorksheet } from './sheet-focus'
 import {
   activateFormulaClosure,
   applyDefinedNames,
-  applyFormatPatchToRange,
   applyWorkbookNotes,
   cellValueBounds,
   clearLazyState,
   columnLetter,
   disposeVisuals,
   ensureLazyRangeLoaded,
+  forceRepaintActiveSheet,
   journalRangeSnapshot,
   lazyWorkbookCellReader,
   loadSnapshotIntoUniver,
   loadVisibleRange,
   getScrollAnchor,
   loadWorkbookSkeleton,
+  patchUniverFromPlan,
   showJournalBeyondData,
   matrixBounds,
   modelCellValue,
@@ -27,7 +28,6 @@ import {
   RECALC_MAX_FAILURES,
   queueVisualInstall,
   sheetOutline,
-  syncUniver,
   univerDefinedNames,
   installFindRevealFix,
   installInjectorResolutionGuard,
@@ -143,6 +143,8 @@ import {
   isQuestionToolActivity,
   printLayoutText,
   useAiInlineQuestions,
+  useAiEscapeStop,
+  formatStalledRunSummary,
   installMiddleAutoscroll,
 } from '@genoffice/ui'
 
@@ -437,11 +439,15 @@ import {
 } from './ai/workbook-readers'
 import {
   getSourceRange as getSourceRangeImpl,
+  handleCellSlicerClear as handleCellSlicerClearImpl,
+  handleCellSlicerSelect as handleCellSlicerSelectImpl,
+  handleCreateCellSlicer as handleCreateCellSlicerImpl,
   handleCreatePivot as handleCreatePivotImpl,
   handleCreateSlicer as handleCreateSlicerImpl,
   handleEditPivotApply as handleEditPivotApplyImpl,
   handleRefreshPivot as handleRefreshPivotImpl,
   handleCreateTimeline as handleCreateTimelineImpl,
+  handleRemoveCellSlicer as handleRemoveCellSlicerImpl,
   handleRemoveSlicer as handleRemoveSlicerImpl,
   handleRemoveTimeline as handleRemoveTimelineImpl,
   handleSlicerSelectAll as handleSlicerSelectAllImpl,
@@ -454,6 +460,7 @@ import {
   pivotSelectionKey as pivotSelectionKeyImpl,
   type PivotActionContext,
   type PivotEditContext,
+  type SlicerBindingSyncAction,
   type SlicerPickerState,
   type TimelinePickerState,
 } from './pivot-actions'
@@ -718,7 +725,23 @@ import {
   hasUncomputedFormulaCells,
   rememberFormulaValue,
 } from './formula-values'
-import { SlicerFieldPicker, SlicerPanels, type SlicerUiState } from './SlicerPanel'
+import {
+  SlicerFieldPicker,
+  SlicerPanels,
+  type CellSlicerUiState,
+  type SlicerUiState,
+} from './SlicerPanel'
+import { isLiveSheetEmpty, readLiveWorksheetCells } from './demo-sync'
+import { isInternalBindingDefinedName, type ChartFilterBinding } from './interactive-bindings'
+import {
+  createInteractiveDashboardHandlers,
+  type InteractiveWorkbookLike,
+} from './interactive-dashboard'
+import type {
+  DeleteSheetConfirmRequest,
+  NonEmptySheetDeleteTarget,
+  SheetDeleteInspection,
+} from './ai/sheet-delete-guard'
 import { WatchWindowPanel, watchKey, type WatchCell, type WatchRowValue } from './WatchWindowPanel'
 import { TimelineFieldPicker, TimelinePanels, type TimelineUiState } from './TimelinePanel'
 import type { DefinedNameAction, DefinedNameRow } from './NameManagerDialog'
@@ -732,6 +755,7 @@ import {
   setVisualCommandListener,
   setVisualSelectionListener,
   subscribeChartElementSelection,
+  type ChartClickFilterController,
   type ChartDialogKind,
   type ChartEditData,
   type ChartVectorRead,
@@ -1104,6 +1128,8 @@ export function App({
   const [chartDialog, setChartDialog] = useState<{ kind: ChartDialogKind; editKey: string } | null>(
     null,
   )
+  const chartDialogRef = useRef<{ kind: ChartDialogKind; editKey: string } | null>(null)
+  chartDialogRef.current = chartDialog
   const chartElement = useSyncExternalStore(
     subscribeChartElementSelection,
     getChartElementSelection,
@@ -1112,9 +1138,26 @@ export function App({
   /// journal size (pendingEdits) alone misses same-target re-edits and the
   /// ribbon echo would go stale.
   const [, setVisualEditTick] = useState(0)
-  /// In-session slicers (OOXML slicer part persistence: see the TODO in
-  /// SlicerPanel).
+  /// File-backed new-workbook load error banner state (clears once a workbook opens).
+  const [workbookLoadError, setWorkbookLoadError] = useState<string | null>(null)
+  const [retryingWorkbookLoad, setRetryingWorkbookLoad] = useState(false)
+  /// Active interactive chart click-filter bindings (`_ieum_cf_*`) and cell slicers (`_ieum_cs_*`).
+  const [chartFilterBindings, setChartFilterBindings] = useState<readonly ChartFilterBinding[]>([])
+  const chartFilterBindingsRef = useRef<readonly ChartFilterBinding[]>([])
+  chartFilterBindingsRef.current = chartFilterBindings
+  const chartFilterVersionRef = useRef(0)
+  const chartFilterSubscribersRef = useRef(new Set<() => void>())
+  const [cellSlicers, setCellSlicers] = useState<readonly CellSlicerUiState[]>([])
+  const cellSlicersRef = useRef<readonly CellSlicerUiState[]>([])
+  cellSlicersRef.current = cellSlicers
+  /// Dedicated inline confirmation card before AI deletes non-empty sheet(s).
+  const [pendingDeleteConfirm, setPendingDeleteConfirm] =
+    useState<DeleteSheetConfirmRequest | null>(null)
+  const deleteConfirmResolverRef = useRef<((approved: boolean) => void) | null>(null)
+  /// In-session slicers (persisted via `_ieum_ps_*` defined names).
   const [slicers, setSlicers] = useState<readonly SlicerUiState[]>([])
+  const slicersRef = useRef<readonly SlicerUiState[]>([])
+  slicersRef.current = slicers
   const [watchOpen, setWatchOpen] = useState(false)
   const [watchCells, setWatchCells] = useState<readonly WatchCell[]>([])
   const [calcManual, setCalcManual] = useState(false)
@@ -1238,16 +1281,225 @@ export function App({
     return { adapterRef, univerRef, lazyWorkbookRef, lazyPreviewRef, setPreview, autoApplySafePlan }
   }
 
+  function notifyChartFilterChange(): void {
+    chartFilterVersionRef.current += 1
+    for (const listener of chartFilterSubscribersRef.current) listener()
+  }
+
+  async function syncBindingDefinedName(action: SlicerBindingSyncAction): Promise<void> {
+    const runtime = univerRef.current
+    const workbook = runtime?.univerAPI.getActiveWorkbook()
+    if (!runtime || !workbook) return
+    const existing = univerDefinedNames(runtime).find(
+      (defined) => defined.getName().toLowerCase() === action.name.toLowerCase(),
+    )
+    if (lazyWorkbookRef.current) {
+      if (action.kind === 'upsert') {
+        const ops: WorkbookOperation[] = existing
+          ? [
+              { op: 'delete_defined_name', name: existing.getName() },
+              { op: 'add_defined_name', name: action.name, ref: action.ref },
+            ]
+          : [{ op: 'add_defined_name', name: action.name, ref: action.ref }]
+        await runOpsUnlessSaving(ops, null)
+      } else if (existing) {
+        await runOpsUnlessSaving([{ op: 'delete_defined_name', name: existing.getName() }], null)
+      }
+      return
+    }
+    // Demo mode fallback: mutate Univer's workbook defined names directly.
+    if (action.kind === 'upsert') {
+      if (existing) workbook.deleteDefinedName(existing.getName())
+      workbook.insertDefinedName(action.name, action.ref)
+    } else if (existing) {
+      workbook.deleteDefinedName(existing.getName())
+    }
+  }
+
+  function dashboardHandlers() {
+    return createInteractiveDashboardHandlers({
+      getWorkbook: () =>
+        (univerRef.current?.univerAPI.getActiveWorkbook() ??
+          null) as InteractiveWorkbookLike | null,
+      getLazyState: () => lazyWorkbookRef.current,
+      getDemoSnapshot: () => adapterRef.current.getSnapshot(),
+      getChartFilterBindings: () => chartFilterBindingsRef.current,
+      setChartFilterBindings: (update) => {
+        const next = update(chartFilterBindingsRef.current)
+        chartFilterBindingsRef.current = next
+        setChartFilterBindings(next)
+      },
+      getSlicers: () => slicersRef.current,
+      setSlicers: (update) => {
+        const next = update(slicersRef.current)
+        slicersRef.current = next
+        setSlicers(next)
+      },
+      getCellSlicers: () => cellSlicersRef.current,
+      setCellSlicers: (update) => {
+        const next = update(cellSlicersRef.current)
+        cellSlicersRef.current = next
+        setCellSlicers(next)
+      },
+      syncDefinedName: syncBindingDefinedName,
+      onRemovePivotSlicer: (slicerId) => handleRemoveSlicerImpl(pivotContext(), slicerId),
+      onNotifyChartFilterChange: notifyChartFilterChange,
+      isFormatPaneOpen: () => chartDialogRef.current?.kind === 'format',
+      onOpenFormatPane: (editKey) => setChartDialog({ kind: 'format', editKey }),
+      setMessage,
+    })
+  }
+
+  const dashboardHandlersRef = useRef(dashboardHandlers)
+  dashboardHandlersRef.current = dashboardHandlers
+
+  const chartClickFilterControllerRef = useRef<ChartClickFilterController | null>(null)
+  if (!chartClickFilterControllerRef.current) {
+    const subscribe = (notify: () => void): (() => void) => {
+      chartFilterSubscribersRef.current.add(notify)
+      return () => {
+        chartFilterSubscribersRef.current.delete(notify)
+      }
+    }
+    const getVersion = (): number => chartFilterVersionRef.current
+    chartClickFilterControllerRef.current = {
+      resolve: (chart) =>
+        dashboardHandlersRef
+          .current()
+          .createChartClickFilterController(subscribe, getVersion)
+          .resolve(chart),
+      isFormatPaneOpen: () => chartDialogRef.current?.kind === 'format',
+      onApplyFilter: (binding, nextValue) =>
+        dashboardHandlersRef
+          .current()
+          .createChartClickFilterController(subscribe, getVersion)
+          .onApplyFilter(binding, nextValue),
+      onRequestBind: (editKey) => setChartDialog({ kind: 'format', editKey }),
+      onUnbindFilter: (binding) => {
+        void dashboardHandlersRef.current().unbindChartFilter(binding.chartKey)
+      },
+      subscribe,
+      getVersion,
+    }
+  }
+
+  function resolveDeleteConfirm(approved: boolean): void {
+    const resolve = deleteConfirmResolverRef.current
+    deleteConfirmResolverRef.current = null
+    setPendingDeleteConfirm(null)
+    resolve?.(approved)
+  }
+
+  function inspectSheetForDelete(sheetId: string): SheetDeleteInspection | null {
+    const workbook = univerRef.current?.univerAPI.getActiveWorkbook()
+    const worksheet = workbook?.getSheetBySheetId(sheetId)
+    const state = lazyWorkbookRef.current
+    const snapshotSheet = !state
+      ? adapterRef.current.getSnapshot().sheets.find((sheet) => sheet.id === sheetId)
+      : undefined
+    const fileSheet = state?.file.sheets.find((sheet) => sheet.id === sheetId)
+    const sheetName = worksheet?.getSheetName() ?? fileSheet?.name ?? snapshotSheet?.name ?? null
+    if (!sheetName) return null
+
+    let cellCount = 0
+    if (worksheet) {
+      const live = readLiveWorksheetCells(worksheet)
+      if (live.available) cellCount = Object.keys(live.cells).length
+    }
+    if (cellCount === 0 && fileSheet) {
+      cellCount = fileSheet.valueCellCount ?? fileSheet.storedCellCount ?? 0
+    } else if (cellCount === 0 && snapshotSheet) {
+      cellCount = Object.keys(snapshotSheet.cells).length
+    }
+
+    let visualCount = 0
+    if (state) {
+      const removedIds = new Set(
+        [...state.editJournal.visualEdits.entries()]
+          .filter(([, edit]) => edit.remove)
+          .map(([id]) => id),
+      )
+      const fileVisuals = state.file.visuals.filter(
+        (visual) => visual.sheetId === sheetId && !removedIds.has(visual.id),
+      ).length
+      const addedVisuals = state.editJournal.visualAdds.filter(
+        (visual) => visual.sheetId === sheetId,
+      ).length
+      const filePivots = fileSheet?.pivotTables.length ?? 0
+      const addedPivots = state.editJournal.pivotAdds.filter(
+        (pivot) => pivot.sheetId === sheetId,
+      ).length
+      visualCount = fileVisuals + addedVisuals + filePivots + addedPivots
+    } else if (snapshotSheet) {
+      visualCount = snapshotSheet.visuals?.length ?? 0
+    }
+
+    return { sheetName, cellCount, visualCount }
+  }
+
+  function confirmSheetDelete(
+    targets: readonly NonEmptySheetDeleteTarget[],
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    if (targets.length === 0) return Promise.resolve(true)
+    if (signal?.aborted) return Promise.resolve(false)
+    resolveDeleteConfirm(false)
+    return new Promise<boolean>((resolve) => {
+      let settled = false
+      const finish = (approved: boolean): void => {
+        if (settled) return
+        settled = true
+        signal?.removeEventListener('abort', onAbort)
+        if (deleteConfirmResolverRef.current === finish) {
+          deleteConfirmResolverRef.current = null
+          setPendingDeleteConfirm(null)
+        }
+        resolve(approved)
+      }
+      const onAbort = (): void => finish(false)
+      deleteConfirmResolverRef.current = finish
+      signal?.addEventListener('abort', onAbort, { once: true })
+      setPendingDeleteConfirm({ id: crypto.randomUUID(), targets })
+    })
+  }
+
+  function handleRetryWorkbookLoad(): void {
+    if (retryingWorkbookLoad) return
+    setRetryingWorkbookLoad(true)
+    void window.desktopApi
+      ?.retryWorkbookLoad?.()
+      .then((res) => {
+        if (!res?.ok) setRetryingWorkbookLoad(false)
+      })
+      .catch(() => setRetryingWorkbookLoad(false))
+  }
+
   /** App-scope refs/state bundle for the extracted pivot actions (pivot-actions.ts). */
   function pivotContext(): PivotActionContext {
     return {
       univerRef,
       lazyWorkbookRef,
       pivotEditContextRef,
-      slicers,
+      slicers: slicersRef.current,
       slicerPicker,
-      setSlicers,
+      setSlicers: (update) => {
+        const next = update(slicersRef.current)
+        slicersRef.current = next
+        setSlicers(next)
+      },
       setSlicerPicker,
+      cellSlicers: cellSlicersRef.current,
+      setCellSlicers: (update) => {
+        const next = update(cellSlicersRef.current)
+        cellSlicersRef.current = next
+        setCellSlicers(next)
+      },
+      onSyncBindingDefinedName: (action) => {
+        void syncBindingDefinedName(action)
+      },
+      existingDefinedNames: () =>
+        univerDefinedNames(univerRef.current).map((defined) => defined.getName()),
+      onWriteFilterCell: (target, value) => dashboardHandlers().writeFilterCell(target, value),
       timelines,
       timelinePicker,
       setTimelines,
@@ -1268,6 +1520,7 @@ export function App({
       chartEditRef,
       chartVectorRef,
       shapeEditRef,
+      chartClickFilter: chartClickFilterControllerRef.current ?? undefined,
       setMessage,
       setRevision,
       setPreview,
@@ -1314,6 +1567,7 @@ export function App({
           chartEditRef,
           chartVectorRef,
           shapeEditRef,
+          chartClickFilterControllerRef.current ?? undefined,
         )
       },
       runOps: runOpsUnlessSaving,
@@ -1886,7 +2140,14 @@ export function App({
   /** Tool activity for the whole run (args/output included, accumulated across
    * turns) — for full transcript persistence */
   const runToolsRef = useRef<
-    Array<{ name: string; summary: string; isError?: boolean; input?: string; output?: string }>
+    Array<{
+      name: string
+      summary: string
+      isError?: boolean
+      input?: string
+      output?: string
+      hiddenFromSteps?: boolean
+    }>
   >([])
   /** tokens billed so far in the in-flight run (summed across turns) */
   const runUsageRef = useRef<AiTokenUsageView | undefined>(undefined)
@@ -1953,7 +2214,13 @@ export function App({
       skill: composeWithDrive('sheets+files', '', () => agentLoopRef.current?.messages ?? [], [
         editsWaitForSave(
           createWorkbookSkill(sheetsSkillDeps()),
-          new Set(['propose_operations']),
+          new Set([
+            'propose_operations',
+            'bind_chart_filter',
+            'unbind_chart_filter',
+            'add_slicer',
+            'remove_slicer',
+          ]),
           saveHold,
         ),
         createFilesSkill(availableAttachments),
@@ -2028,6 +2295,7 @@ export function App({
             name: call.name,
             summary: execution.summary,
             isError: !!execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             ...(input !== undefined ? { input } : {}),
             ...(output !== undefined ? { output } : {}),
           })
@@ -2043,6 +2311,7 @@ export function App({
                   summary: execution.summary,
                   isError: !!execution.isError,
                   name: call.name,
+                  ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
                   ...(execution.output ? { output: execution.output.slice(0, 2000) } : {}),
                 },
               ],
@@ -2054,7 +2323,7 @@ export function App({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLastAssistant((entry) => ({ ...entry, usage: runUsageRef.current }))
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
           // Prefer tool summaries when the model finished via tools with no prose
           // (agent-core fills history with COMPLETED_VIA_TOOLS_TEXT so follow-ups
           // stay provider-safe; the UI can show the real work that ran).
@@ -2062,7 +2331,9 @@ export function App({
             const lines: string[] = []
             const seen = new Set<string>()
             for (const tool of runToolsRef.current) {
-              if (!tool.summary || tool.isError || seen.has(tool.summary)) continue
+              if (!tool.summary || tool.isError || tool.hiddenFromSteps || seen.has(tool.summary)) {
+                continue
+              }
               seen.add(tool.summary)
               lines.push(tool.summary)
               if (lines.length >= 8) break
@@ -2084,9 +2355,11 @@ export function App({
             : runLastTextRef.current ||
               toolSummaries ||
               (runMutatedRef.current ? t('appAiNoSummary') : t('appAiNoAction'))
-          const baseText = turnLimit
-            ? [prose, t('appAiTurnLimit')].filter(Boolean).join('\n\n')
-            : prose || fallback
+          const baseText = stalled
+            ? formatStalledRunSummary(getLang(), runToolsRef.current)
+            : turnLimit
+              ? [prose, t('appAiTurnLimit')].filter(Boolean).join('\n\n')
+              : prose || fallback
           const finalText = truncated
             ? [baseText, t('appAiTruncatedNote')].filter(Boolean).join('\n\n')
             : baseText
@@ -2138,7 +2411,10 @@ export function App({
           })
           setAiRunScope(undefined)
           projectRef.current?.finishSend()
-          void autoSaveCompletedAiRun().finally(() => setAiBusy(false))
+          // Release busy state immediately so Retry works right after HTTP 502 / transient
+          // errors without blocking on background auto-save completion.
+          setAiBusy(false)
+          void autoSaveCompletedAiRun()
         },
       },
     })
@@ -2269,8 +2545,15 @@ export function App({
   }
 
   function handleStopAgent(): void {
+    resolveDeleteConfirm(false)
     agentLoopRef.current?.cancel()
   }
+
+  useAiEscapeStop({
+    busy: aiBusy,
+    onStop: handleStopAgent,
+    isBlocked: () => editingCellRef.current || presenting,
+  })
 
   /// A citation link in an AI answer ([B12](sheetnav://B12)): jump the grid to
   /// the cited cell or range through the same path the Name Box uses.
@@ -2295,6 +2578,7 @@ export function App({
     skillTemplates.reset()
     // question cards belong to the chat: an open one answers skip, all states go
     inlineQuestions.resetConversation()
+    resolveDeleteConfirm(false)
     // Unsent composer attachments would otherwise ride into the next chat's
     // file context (availableAttachments merges sent + live) — same as docs
     // (#224) and slides. The typed draft itself is kept.
@@ -2383,8 +2667,30 @@ export function App({
       proposeOperations,
       attachmentPathOf: imageAttachmentPath,
       createDocument: (request) => createAiDocument({ univerRef, lazyWorkbookRef }, request),
+      inspectSheetForDelete,
+      confirmSheetDelete,
+      getInteractiveBindings: () => dashboardHandlers().readWorkbookBindings(),
+      bindChartFilter: (request) => dashboardHandlers().bindChartFilter(request),
+      unbindChartFilter: (chartPath) => dashboardHandlers().unbindChartFilter(chartPath),
+      addSlicer: (request) => dashboardHandlers().addSlicer(request),
+      removeSlicer: (slicerId) => dashboardHandlers().removeSlicer(slicerId),
     }
   }
+
+  useEffect(() => {
+    let active = true
+    void window.desktopApi?.consumeWorkbookLoadError?.().then((err) => {
+      if (active && err?.reason) setWorkbookLoadError(err.reason)
+    })
+    const off = window.desktopApi?.onWorkbookLoadFailed?.((payload) => {
+      setRetryingWorkbookLoad(false)
+      setWorkbookLoadError(payload.reason)
+    })
+    return () => {
+      active = false
+      off?.()
+    }
+  }, [])
 
   useEffect(() => {
     const loadSettings = () => void window.desktopApi.getAiSettings().then(setAiSettingsState)
@@ -2876,6 +3182,7 @@ export function App({
           chartEditRef,
           chartVectorRef,
           shapeEditRef,
+          chartClickFilterControllerRef.current ?? undefined,
         )
         queueSparklineInstall(runtime, lazyWorkbookRef, sparklineDisposablesRef, sparklineTimerRef)
       },
@@ -2919,6 +3226,7 @@ export function App({
       runtime.univerAPI.Event.ActiveSheetChanged,
       ({ activeSheet }) => {
         setActiveSheetId(activeSheet.getSheetId())
+        forceRepaintActiveSheet(runtime)
         void loadVisibleRange(runtime, lazyWorkbookRef, activeSheet, setMessage)
         // formula view is per-sheet (sheetView/@showFormulas)
         applyShowFormulasView(runtime, lazyWorkbookRef.current, activeSheet.getSheetId())
@@ -2937,6 +3245,7 @@ export function App({
           chartEditRef,
           chartVectorRef,
           shapeEditRef,
+          chartClickFilterControllerRef.current ?? undefined,
         )
         queueSparklineInstall(runtime, lazyWorkbookRef, sparklineDisposablesRef, sparklineTimerRef)
       },
@@ -3065,12 +3374,15 @@ export function App({
         }
         const state = lazyWorkbookRef.current
         if (!state) {
-          // Demo mode journals nothing, but chart↔data sync still applies.
+          // Demo mode journals nothing, but chart↔data and filter-cell sync still apply.
           if (event.id === SET_RANGE_VALUES_MUTATION) {
             const demoParams = event.params as
               { subUnitId?: string; cellValue?: unknown } | undefined
             const bounds = cellValueBounds(demoParams?.cellValue)
-            if (demoParams?.subUnitId && bounds) queueChartDataSync(demoParams.subUnitId, bounds)
+            if (demoParams?.subUnitId && bounds) {
+              queueChartDataSync(demoParams.subUnitId, bounds)
+              dashboardHandlersRef.current().syncCellValuesFromGrid(demoParams.subUnitId, bounds)
+            }
           }
           return
         }
@@ -3156,6 +3468,7 @@ export function App({
             recordSheetRename(state.editJournal, params.subUnitId, params.name, originalName)
             if (previousName !== undefined && previousName !== params.name) {
               renameChartRefsForSheet(state, previousName, params.name)
+              void dashboardHandlersRef.current().rewriteForSheetRename(previousName, params.name)
             }
           }
           setPendingEdits(journalSize(state.editJournal))
@@ -3579,12 +3892,14 @@ export function App({
           const valueEntries = recorded.filter(
             (entry) => entry.hasValue || entry.formula !== undefined,
           )
-          queueChartDataSync(params.subUnitId, {
+          const editBounds = {
             startRow: Math.min(...valueEntries.map((entry) => entry.row)),
             endRow: Math.max(...valueEntries.map((entry) => entry.row)),
             startColumn: Math.min(...valueEntries.map((entry) => entry.column)),
             endColumn: Math.max(...valueEntries.map((entry) => entry.column)),
-          })
+          }
+          queueChartDataSync(params.subUnitId, editBounds)
+          dashboardHandlersRef.current().syncCellValuesFromGrid(params.subUnitId, editBounds)
           // Sparkline values read live from the grid — re-render them too.
           if (
             state.editJournal.sparklineAdds.length > 0 ||
@@ -4298,8 +4613,7 @@ export function App({
     if (snapshot.sheets.length < 2) return null
     const defaultSheet = snapshot.sheets.find((sheet) => sheet.id === 'sheet-1')
     if (!defaultSheet || defaultSheet.name !== 'Sheet1') return null
-    if (Object.keys(defaultSheet.cells).length > 0) return null
-    if ((defaultSheet.visuals?.length ?? 0) > 0) return null
+    if (!isLiveSheetEmpty(univerRef.current, 'sheet-1', adapterRef.current)) return null
     const touched =
       plan.cellChanges.some((change) => change.sheetId === 'sheet-1') ||
       plan.formatChanges.some((change) => change.sheetId === 'sheet-1') ||
@@ -4356,6 +4670,7 @@ export function App({
                 readVector: (editKey, range) => chartVectorRef.current(editKey, range),
               },
               { onEdit: (visualId, changes) => shapeEditRef.current(visualId, changes) },
+              chartClickFilterControllerRef.current ?? undefined,
             )
     }, 100)
   }
@@ -4506,15 +4821,12 @@ export function App({
         // full-snapshot syncUniver would then resurrect the undone content.
         journalSuppression.active = true
         try {
-          syncUniver(univerRef.current, adapterRef.current.getSnapshot())
-          const workbook = univerRef.current?.univerAPI.getActiveWorkbook()
-          for (const formatChange of plan.formatChanges) {
-            const worksheet = workbook?.getSheetBySheetId(formatChange.sheetId)
-            if (worksheet)
-              applyFormatPatchToRange(worksheet.getRange(formatChange.range), formatChange.format)
-          }
+          patchUniverFromPlan(univerRef.current, adapterRef.current.getSnapshot(), plan)
         } finally {
           journalSuppression.active = false
+        }
+        for (const rename of plan.sheetRenames) {
+          void dashboardHandlersRef.current().rewriteForSheetRename(rename.before, rename.after)
         }
         // The CommandExecuted chart↔data sync listener is gated on
         // journalSuppression, so re-queue the sync for the cells this plan
@@ -5387,6 +5699,7 @@ export function App({
           .then((definition) => {
             if (lazyWorkbookRef.current === state) {
               state.pivotDefinitions.set(pivot.path, definition)
+              dashboardHandlersRef.current().restoreFromWorkbook({ onlyPivotPath: pivot.path })
             }
           })
           .catch(() => undefined)
@@ -5430,13 +5743,21 @@ export function App({
         },
       }
     }
+    setWorkbookLoadError(null)
+    setRetryingWorkbookLoad(false)
     setRevision(0)
     setPreview(null)
     lazyPreviewRef.current = null
     setPendingEdits(journalSize(state.editJournal))
-    // Slicers/timelines belong to the previous workbook's session only;
-    // switching files invalidates them.
+    // Slicers/timelines/chart filters belong to the previous workbook's session;
+    // switching files clears them before restoring the new workbook's `_ieum_*` bindings.
     setSlicers([])
+    slicersRef.current = []
+    setCellSlicers([])
+    cellSlicersRef.current = []
+    setChartFilterBindings([])
+    chartFilterBindingsRef.current = []
+    notifyChartFilterChange()
     setSlicerPicker(null)
     setTimelines([])
     setTimelinePicker(null)
@@ -5454,6 +5775,7 @@ export function App({
     // a save reopens the same workbook: the user goes on with the comment they were on
     if (!opts?.continueChat) threadPane.close()
     applyDefinedNames(univerRef.current, selected, state)
+    dashboardHandlersRef.current().restoreFromWorkbook()
     const runtime = univerRef.current
     if (runtime) {
       requestAnimationFrame(() => {
@@ -5539,6 +5861,7 @@ export function App({
           chartEditRef,
           chartVectorRef,
           shapeEditRef,
+          chartClickFilterControllerRef.current ?? undefined,
         )
         // A post-save reinstall lands back where the user was; anything else
         // (fresh opens) starts at the first sheet's origin. Falls back to the
@@ -5597,6 +5920,9 @@ export function App({
                   openingSheet,
                   viewportReady,
                 )
+              }
+              if (lazyWorkbookRef.current === state) {
+                dashboardHandlersRef.current().restoreFromWorkbook()
               }
               opts?.onInitialRangeLoaded?.()
             },
@@ -5949,6 +6275,7 @@ export function App({
       chartEditRef,
       chartVectorRef,
       shapeEditRef,
+      chartClickFilterControllerRef.current ?? undefined,
     )
   }
 
@@ -6088,6 +6415,8 @@ export function App({
       state && live.chartPath ? state.editJournal.chartEdits.get(live.chartPath) : undefined
     return {
       visualId: live.id,
+      chartPath: live.chartPath,
+      sheetId: live.sheetId,
       chart: applyChartStateEdit(live.chart, pending),
       supported: chartSupportsSeriesReplace(live.chart.chartTypes),
     }
@@ -6185,6 +6514,35 @@ export function App({
           }
           onEdit={(edit) => chartEditRef.current(chartDialog.editKey, edit)}
           onClose={() => setChartDialog(null)}
+          dropdownCells={dashboardHandlers().listDropdownCells()}
+          clickFilterBinding={dashboardHandlers().findChartBindingForVisual({
+            visualId: chartDialogTarget.visualId,
+            chartPath: chartDialogTarget.chartPath,
+            sheetId: chartDialogTarget.sheetId,
+            title: chartDialogTarget.chart.title,
+          })}
+          onBindClickFilter={(request) => {
+            if (refuseWhileSaving()) return t('appEditWhileSaving')
+            void dashboardHandlers()
+              .bindChartFilter({
+                chartPath: chartDialogTarget.chartPath ?? chartDialogTarget.visualId,
+                targetCell: request.target,
+                allValue: request.allValue,
+              })
+              .then((outcome) => {
+                if (!outcome.ok) setMessage(outcome.error)
+              })
+            return null
+          }}
+          onUnbindClickFilter={(binding) => {
+            if (refuseWhileSaving()) return t('appEditWhileSaving')
+            void dashboardHandlers()
+              .unbindChartFilter(binding.chartKey)
+              .then((outcome) => {
+                if (!outcome.ok) setMessage(outcome.error)
+              })
+            return null
+          }}
         />
       )}
       {chartDialog && chartDialogTarget && chartDialog.kind === 'select-data' && (
@@ -6327,6 +6685,11 @@ export function App({
         historicChat={historicChat}
         aiProject={project}
         aiQuestions={inlineQuestions}
+        pendingDeleteConfirm={pendingDeleteConfirm}
+        onResolveDeleteConfirm={resolveDeleteConfirm}
+        workbookLoadError={workbookLoadError}
+        retryingWorkbookLoad={retryingWorkbookLoad}
+        onRetryWorkbookLoad={handleRetryWorkbookLoad}
         renderSkillCard={skillCards.render}
         skillNotes={skillTemplates.notes}
         onTemplateSkill={(request) => skillTemplatesRef.current.onTemplateSkill(request)}
@@ -6595,11 +6958,19 @@ export function App({
               ? t('appEditWhileSaving')
               : handleCreateSlicerImpl(pivotContext(), field)
           }
+          cellTargets={slicerPicker.cellTargets}
+          initialMode={slicerPicker.mode}
+          onPickCell={(candidate) =>
+            refuseWhileSaving()
+              ? t('appEditWhileSaving')
+              : handleCreateCellSlicerImpl(pivotContext(), candidate)
+          }
           onClose={() => setSlicerPicker(null)}
         />
       )}
       <SlicerPanels
         slicers={slicers}
+        cellSlicers={cellSlicers}
         onToggle={(slicerId, member) =>
           unlessSaving(() => handleSlicerToggleImpl(pivotContext(), slicerId, member))
         }
@@ -6608,6 +6979,15 @@ export function App({
         }
         onRemove={(slicerId) =>
           unlessSaving(() => handleRemoveSlicerImpl(pivotContext(), slicerId))
+        }
+        onCellSelect={(slicerId, nextValue) =>
+          unlessSaving(() => handleCellSlicerSelectImpl(pivotContext(), slicerId, nextValue))
+        }
+        onCellClear={(slicerId) =>
+          unlessSaving(() => handleCellSlicerClearImpl(pivotContext(), slicerId))
+        }
+        onCellRemove={(slicerId) =>
+          unlessSaving(() => handleRemoveCellSlicerImpl(pivotContext(), slicerId))
         }
       />
       {timelinePicker !== null && (
@@ -6658,16 +7038,20 @@ export function App({
         name: sheet.getSheetName(),
       })) ?? []
     const sheetNames = new Map(sheets.map((sheet) => [sheet.id, sheet.name]))
-    const names = univerDefinedNames(univerRef.current).map((defined) => {
-      const localSheetId = defined.getLocalSheetId()
-      const scoped = localSheetId !== undefined && localSheetId !== 'AllDefaultWorkbook'
-      return {
-        name: defined.getName(),
-        ref: defined.getFormulaOrRefString(),
-        scopeSheetId: scoped ? localSheetId : null,
-        scopeLabel: scoped ? (sheetNames.get(localSheetId) ?? localSheetId) : t('appScopeWorkbook'),
-      }
-    })
+    const names = univerDefinedNames(univerRef.current)
+      .filter((defined) => !isInternalBindingDefinedName(defined.getName()))
+      .map((defined) => {
+        const localSheetId = defined.getLocalSheetId()
+        const scoped = localSheetId !== undefined && localSheetId !== 'AllDefaultWorkbook'
+        return {
+          name: defined.getName(),
+          ref: defined.getFormulaOrRefString(),
+          scopeSheetId: scoped ? localSheetId : null,
+          scopeLabel: scoped
+            ? (sheetNames.get(localSheetId) ?? localSheetId)
+            : t('appScopeWorkbook'),
+        }
+      })
     return { names, sheets, activeSheetId }
   }
 

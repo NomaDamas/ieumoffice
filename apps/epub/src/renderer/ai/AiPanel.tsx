@@ -41,6 +41,8 @@ import {
   AI_QUEUE_LABELS,
   AiSubscriptionUsageLine,
   AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   IconArrowUp,
   IconStop,
   AiEmptyHints,
@@ -255,6 +257,8 @@ interface ToolActivity {
   output?: string
   /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
   input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** A question tool's input as JSON for the transcript; undefined when it cannot be written. */
@@ -300,16 +304,22 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   lang: Lang
   tools: ToolActivity[] | undefined
   restored: boolean | undefined
+  isError?: boolean | undefined
 }): ReactElement | null {
   if (!tools || tools.length === 0) return null
-  if (!restored) return <AiWorkSteps lang={lang} steps={tools} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
   return (
     <>
-      <AiWorkSteps lang={lang} steps={tools.filter((tool) => !isQuestionToolActivity(tool))} />
+      <AiWorkSteps
+        lang={lang}
+        steps={tools.filter((tool) => !isQuestionToolActivity(tool))}
+        isError={isError}
+      />
       {questionToolActivities(tools).map((activity, k) => (
         <AiQuestionReceipt key={`q${k}`} lang={lang} activity={activity} />
       ))}
@@ -908,6 +918,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             output: execution.output?.slice(0, TOOL_OUTPUT_MAX_CHARS),
           }
           // a question card is kept whole (input and output) so a reopened chat redraws it
@@ -939,10 +950,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           const final = truncated
             ? [base, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : base
@@ -1266,6 +1279,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     if (loop?.busy) loop.cancel()
     else cancelPendingSend()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () => document.fullscreenElement !== null,
+  })
 
   const retry = (): void => {
     send(runInstructionRef.current, [], lastSkillUseRef.current)
@@ -1832,7 +1851,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
-              <ReplyToolSteps lang={lang} tools={entry.tools} restored={entry.restored} />
+              <ReplyToolSteps
+                lang={lang}
+                tools={entry.tools}
+                restored={entry.restored}
+                isError={entry.isError}
+              />
               {entry.blocked ? (
                 <AiBlockedNotice
                   kind={entry.blocked.kind}

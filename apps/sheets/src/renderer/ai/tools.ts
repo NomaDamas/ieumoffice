@@ -20,6 +20,11 @@ import type {
   ChangePlan,
 } from '@genoffice/xlsx-gateway/domain/workbook.types'
 import { t } from '../i18n/locale'
+import {
+  formatInteractiveBindingsContext,
+  parseTargetCellRef,
+  type InteractiveBindings,
+} from '../interactive-bindings'
 import { formatRangeAggregate, type RangeAggregate } from './aggregate'
 import { guideCatalogSummary, loadGuides } from './guides'
 import {
@@ -102,6 +107,8 @@ export interface ActiveSheetInfo {
   readonly merges?: readonly string[] | undefined
   /** charts in the workbook (imported files only) */
   readonly charts?: readonly ChartRef[] | undefined
+  /** active interactive dashboard bindings parsed from `_ieum_*` defined names */
+  readonly interactiveBindings?: InteractiveBindings | undefined
 }
 
 export interface FindCellsOptions {
@@ -206,6 +213,55 @@ export type CreateDocumentToolOutcome =
     }
   | { ok: false; error: string }
 
+export interface BindChartFilterRequest {
+  readonly chartPath: string
+  readonly targetCell: string
+  readonly targetSheetId?: string | undefined
+  readonly allValue?: string | undefined
+}
+
+export type BindChartFilterOutcome =
+  | {
+      readonly ok: true
+      readonly bindingName: string
+      readonly target: string
+      readonly allValue: string
+    }
+  | { readonly ok: false; readonly error: string }
+
+export type UnbindChartFilterOutcome =
+  | { readonly ok: true; readonly bindingName?: string | undefined }
+  | { readonly ok: false; readonly error: string }
+
+export type AddSlicerRequest =
+  | {
+      readonly kind: 'cell'
+      readonly title?: string | undefined
+      readonly targetCell: string
+      readonly targetSheetId?: string | undefined
+      readonly optionsRange?: string | undefined
+      readonly allValue?: string | undefined
+    }
+  | {
+      readonly kind: 'pivot'
+      readonly title?: string | undefined
+      readonly pivotPath: string
+      readonly fieldName: string
+    }
+
+export type AddSlicerOutcome =
+  | {
+      readonly ok: true
+      readonly slicerId: string
+      readonly bindingName?: string | undefined
+      readonly title: string
+    }
+  | { readonly ok: false; readonly error: string }
+
+export type RemoveSlicerOutcome =
+  | { readonly ok: true; readonly slicerId: string; readonly title?: string | undefined }
+  | { readonly ok: false; readonly error: string }
+
 export interface SheetsSkillDeps {
   getActiveSheetInfo(): ActiveSheetInfo
   /** Ensure a lazy workbook range is present in Univer before reading it. */
@@ -266,6 +322,20 @@ export interface SheetsSkillDeps {
     targets: readonly NonEmptySheetDeleteTarget[],
     signal?: AbortSignal,
   ): Promise<boolean>
+  /** Read current interactive dashboard bindings (`_ieum_*` defined names) for context. */
+  getInteractiveBindings?(): InteractiveBindings
+  /** Bind a chart's bar/slice/point clicks to write the clicked category into a filter cell. */
+  bindChartFilter?(
+    request: BindChartFilterRequest,
+  ): BindChartFilterOutcome | Promise<BindChartFilterOutcome>
+  /** Remove the click-filter binding from a chart. */
+  unbindChartFilter?(
+    chartPath: string,
+  ): UnbindChartFilterOutcome | Promise<UnbindChartFilterOutcome>
+  /** Insert a floating cell-filter or pivot-field slicer and persist its binding. */
+  addSlicer?(request: AddSlicerRequest): AddSlicerOutcome | Promise<AddSlicerOutcome>
+  /** Remove an existing slicer by id or binding name. */
+  removeSlicer?(slicerId: string): RemoveSlicerOutcome | Promise<RemoveSlicerOutcome>
 }
 
 const MAX_READ_ADDRESSES = 100
@@ -576,6 +646,109 @@ export const WORKBOOK_TOOLS: AgentToolDef[] = [
       required: [],
     },
   },
+  {
+    name: 'bind_chart_filter',
+    description:
+      'Bind a chart (column/bar/pie/doughnut/line/area/combo) so clicking a bar, slice, or data point writes that category to a filter cell; clicking the active category again resets the cell to allValue. Persists in the workbook via an internal defined name.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chartPath: {
+          type: 'string',
+          description: 'Chart path or visual id from get_workbook_context',
+        },
+        targetCell: {
+          type: 'string',
+          description: 'Single target filter cell address, e.g. "B2" or "Dashboard!$B$2"',
+        },
+        targetSheetId: {
+          type: 'string',
+          description:
+            'Target sheet id when targetCell is unqualified (defaults to the active sheet)',
+        },
+        allValue: {
+          type: 'string',
+          description: 'Value written when toggling/clearing the filter (defaults to "전체")',
+        },
+      },
+      required: ['chartPath', 'targetCell'],
+    },
+  },
+  {
+    name: 'unbind_chart_filter',
+    description: 'Remove the click-filter binding from a chart.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chartPath: {
+          type: 'string',
+          description: 'Chart path or visual id from get_workbook_context',
+        },
+      },
+      required: ['chartPath'],
+    },
+  },
+  {
+    name: 'add_slicer',
+    description:
+      'Insert a floating slicer panel into the worksheet overlay and persist it via an internal defined name. Use kind="cell" to bind a dropdown filter cell (works with formula-driven dashboards) or kind="pivot" to bind a PivotTable dimension field.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['cell', 'pivot'],
+          description: 'Slicer mode: "cell" for a filter cell, "pivot" for a PivotTable field',
+        },
+        title: {
+          type: 'string',
+          description: 'Optional slicer header title',
+        },
+        targetCell: {
+          type: 'string',
+          description: 'kind="cell": target filter cell address, e.g. "B2" or "Dashboard!$B$2"',
+        },
+        targetSheetId: {
+          type: 'string',
+          description: 'kind="cell": target sheet id when targetCell is unqualified',
+        },
+        optionsRange: {
+          type: 'string',
+          description:
+            'kind="cell": optional range or comma-separated list of options (overrides data validation list)',
+        },
+        allValue: {
+          type: 'string',
+          description: 'kind="cell": clear/all value (defaults to "전체")',
+        },
+        pivotPath: {
+          type: 'string',
+          description: 'kind="pivot": PivotTable part path (e.g. "xl/pivotTables/pivotTable1.xml")',
+        },
+        fieldName: {
+          type: 'string',
+          description: 'kind="pivot": PivotTable dimension field name to slice',
+        },
+      },
+      required: ['kind'],
+    },
+  },
+  {
+    name: 'remove_slicer',
+    description:
+      'Remove an existing cell or pivot slicer from the worksheet overlay and delete its persisted binding.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        slicerId: {
+          type: 'string',
+          description:
+            'Slicer id or defined-name binding (e.g. "cell-slicer-region" or "_ieum_cs_region")',
+        },
+      },
+      required: ['slicerId'],
+    },
+  },
 ]
 
 export interface ToolExecution {
@@ -755,6 +928,11 @@ export function buildWorkbookContext(deps: SheetsSkillDeps): string {
         `- ${chart.path} | title: ${chart.title || '(none)'} | type: ${chart.types} | sheetId: ${chart.sheetId}`,
       )
     }
+  }
+  const bindings = deps.getInteractiveBindings?.() ?? info.interactiveBindings
+  if (bindings) {
+    const bindingsBlock = formatInteractiveBindingsContext(bindings)
+    if (bindingsBlock) lines.push(bindingsBlock)
   }
   if (info.knownAddresses.length > 0) {
     lines.push(
@@ -1547,6 +1725,181 @@ export function executeWorkbookTool(
           summary: t('aiToolCreatedDocument', { name: outcome.name }),
         }
       })
+    }
+
+    case 'bind_chart_filter': {
+      const summary = t('aiToolBindChartFilter')
+      const bind = deps.bindChartFilter
+      if (!bind) return fail(summary, 'bind_chart_filter is not available in this context.')
+      const chartPath = typeof call.input.chartPath === 'string' ? call.input.chartPath.trim() : ''
+      if (!chartPath) return fail(summary, 'chartPath must be a non-empty string')
+      const rawCell = call.input.targetCell ?? call.input.filterCell
+      const targetCell = typeof rawCell === 'string' ? rawCell.trim() : ''
+      if (!targetCell) return fail(summary, 'targetCell must be a non-empty string')
+      const isSingleCell =
+        /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}$/.test(targetCell) ||
+        parseTargetCellRef(targetCell) !== null
+      if (!isSingleCell) {
+        return fail(
+          summary,
+          `Invalid targetCell "${targetCell}": expected a single cell like "B2" or "Dashboard!$B$2".`,
+        )
+      }
+      const rawSheetId = call.input.targetSheetId ?? call.input.filterSheetId
+      const info = deps.getActiveSheetInfo()
+      let targetSheetId: string | undefined
+      if (rawSheetId !== undefined && rawSheetId !== null) {
+        if (typeof rawSheetId !== 'string' || !rawSheetId.trim()) {
+          return fail(summary, 'targetSheetId must be a non-empty string when given')
+        }
+        targetSheetId = rawSheetId.trim()
+        if (!info.sheets.some((sheet) => sheet.id === targetSheetId)) {
+          return fail(
+            summary,
+            `Unknown targetSheetId: ${targetSheetId} (use an id from get_workbook_context)`,
+          )
+        }
+      }
+      const rawAll = call.input.allValue ?? call.input.clearValue
+      const allValue = typeof rawAll === 'string' && rawAll.trim() ? rawAll.trim() : undefined
+      const finish = (outcome: BindChartFilterOutcome): ToolExecution =>
+        outcome.ok
+          ? {
+              output: `Bound chart "${chartPath}" click filter to ${outcome.target} (clear value: "${outcome.allValue}", defined name: ${outcome.bindingName}).`,
+              mutated: true,
+              substantive: true,
+              summary,
+            }
+          : fail(summary, outcome.error)
+      const result = bind({
+        chartPath,
+        targetCell,
+        ...(targetSheetId !== undefined ? { targetSheetId } : {}),
+        ...(allValue !== undefined ? { allValue } : {}),
+      })
+      return result instanceof Promise ? result.then(finish) : finish(result)
+    }
+
+    case 'unbind_chart_filter': {
+      const summary = t('aiToolUnbindChartFilter')
+      const unbind = deps.unbindChartFilter
+      if (!unbind) return fail(summary, 'unbind_chart_filter is not available in this context.')
+      const chartPath = typeof call.input.chartPath === 'string' ? call.input.chartPath.trim() : ''
+      if (!chartPath) return fail(summary, 'chartPath must be a non-empty string')
+      const finish = (outcome: UnbindChartFilterOutcome): ToolExecution =>
+        outcome.ok
+          ? {
+              output: outcome.bindingName
+                ? `Removed click-filter binding ${outcome.bindingName} from chart "${chartPath}".`
+                : `Removed click-filter binding from chart "${chartPath}".`,
+              mutated: true,
+              substantive: true,
+              summary,
+            }
+          : fail(summary, outcome.error)
+      const result = unbind(chartPath)
+      return result instanceof Promise ? result.then(finish) : finish(result)
+    }
+
+    case 'add_slicer': {
+      const summary = t('aiToolAddSlicer')
+      const add = deps.addSlicer
+      if (!add) return fail(summary, 'add_slicer is not available in this context.')
+      const kind = call.input.kind
+      if (kind !== 'cell' && kind !== 'pivot') {
+        return fail(summary, 'kind must be "cell" or "pivot"')
+      }
+      const title =
+        typeof call.input.title === 'string' && call.input.title.trim()
+          ? call.input.title.trim()
+          : undefined
+      const finish = (outcome: AddSlicerOutcome): ToolExecution =>
+        outcome.ok
+          ? {
+              output: `Added ${kind} slicer "${outcome.title}" (id: ${outcome.slicerId}${outcome.bindingName ? `, defined name: ${outcome.bindingName}` : ''}).`,
+              mutated: true,
+              substantive: true,
+              summary,
+            }
+          : fail(summary, outcome.error)
+      if (kind === 'cell') {
+        const rawCell = call.input.targetCell ?? call.input.filterCell
+        const targetCell = typeof rawCell === 'string' ? rawCell.trim() : ''
+        if (!targetCell) {
+          return fail(summary, 'targetCell is required when kind="cell"')
+        }
+        const isSingleCell =
+          /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}$/.test(targetCell) ||
+          parseTargetCellRef(targetCell) !== null
+        if (!isSingleCell) {
+          return fail(
+            summary,
+            `Invalid targetCell "${targetCell}": expected a single cell like "B2" or "Dashboard!$B$2".`,
+          )
+        }
+        const rawSheetId = call.input.targetSheetId ?? call.input.filterSheetId
+        const info = deps.getActiveSheetInfo()
+        let targetSheetId: string | undefined
+        if (rawSheetId !== undefined && rawSheetId !== null) {
+          if (typeof rawSheetId !== 'string' || !rawSheetId.trim()) {
+            return fail(summary, 'targetSheetId must be a non-empty string when given')
+          }
+          targetSheetId = rawSheetId.trim()
+          if (!info.sheets.some((sheet) => sheet.id === targetSheetId)) {
+            return fail(
+              summary,
+              `Unknown targetSheetId: ${targetSheetId} (use an id from get_workbook_context)`,
+            )
+          }
+        }
+        const optionsRange =
+          typeof call.input.optionsRange === 'string' && call.input.optionsRange.trim()
+            ? call.input.optionsRange.trim()
+            : undefined
+        const rawAll = call.input.allValue ?? call.input.clearValue
+        const allValue = typeof rawAll === 'string' && rawAll.trim() ? rawAll.trim() : undefined
+        const result = add({
+          kind: 'cell',
+          ...(title !== undefined ? { title } : {}),
+          targetCell,
+          ...(targetSheetId !== undefined ? { targetSheetId } : {}),
+          ...(optionsRange !== undefined ? { optionsRange } : {}),
+          ...(allValue !== undefined ? { allValue } : {}),
+        })
+        return result instanceof Promise ? result.then(finish) : finish(result)
+      }
+      const pivotPath = typeof call.input.pivotPath === 'string' ? call.input.pivotPath.trim() : ''
+      const fieldName = typeof call.input.fieldName === 'string' ? call.input.fieldName.trim() : ''
+      if (!pivotPath) return fail(summary, 'pivotPath is required when kind="pivot"')
+      if (!fieldName) return fail(summary, 'fieldName is required when kind="pivot"')
+      const result = add({
+        kind: 'pivot',
+        ...(title !== undefined ? { title } : {}),
+        pivotPath,
+        fieldName,
+      })
+      return result instanceof Promise ? result.then(finish) : finish(result)
+    }
+
+    case 'remove_slicer': {
+      const summary = t('aiToolRemoveSlicer')
+      const remove = deps.removeSlicer
+      if (!remove) return fail(summary, 'remove_slicer is not available in this context.')
+      const slicerId = typeof call.input.slicerId === 'string' ? call.input.slicerId.trim() : ''
+      if (!slicerId) return fail(summary, 'slicerId must be a non-empty string')
+      const finish = (outcome: RemoveSlicerOutcome): ToolExecution =>
+        outcome.ok
+          ? {
+              output: outcome.title
+                ? `Removed slicer "${outcome.title}" (${outcome.slicerId}).`
+                : `Removed slicer ${outcome.slicerId}.`,
+              mutated: true,
+              substantive: true,
+              summary,
+            }
+          : fail(summary, outcome.error)
+      const result = remove(slicerId)
+      return result instanceof Promise ? result.then(finish) : finish(result)
     }
 
     default:

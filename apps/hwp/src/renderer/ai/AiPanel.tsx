@@ -27,6 +27,8 @@ import {
   AiReplyProgress,
   AiWorkSteps,
   AiEmptyHints,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   aiPanelWidthAtPointer,
   aiSubscriptionText,
   buildMemoBatchPromptSection,
@@ -161,6 +163,8 @@ interface ToolActivity {
   output?: string
   /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
   input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** A question tool's input as JSON for the transcript; undefined when it cannot be written. */
@@ -181,16 +185,22 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   lang: Lang
   tools: ToolActivity[] | undefined
   restored: boolean | undefined
+  isError?: boolean | undefined
 }): ReactElement | null {
   if (!tools || tools.length === 0) return null
-  if (!restored) return <AiWorkSteps lang={lang} steps={tools} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
   return (
     <>
-      <AiWorkSteps lang={lang} steps={tools.filter((tool) => !isQuestionToolActivity(tool))} />
+      <AiWorkSteps
+        lang={lang}
+        steps={tools.filter((tool) => !isQuestionToolActivity(tool))}
+        isError={isError}
+      />
       {questionToolActivities(tools).map((activity, k) => (
         <AiQuestionReceipt key={`q${k}`} lang={lang} activity={activity} />
       ))}
@@ -1027,6 +1037,7 @@ export function AiPanel({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             output: execution.output?.slice(0, TOOL_OUTPUT_MAX_CHARS),
           }
           // a question card is kept whole (input and output) so a reopened chat redraws it
@@ -1059,10 +1070,12 @@ export function AiPanel({
           patchLast({ streaming: false })
           setChat((prev) => [...prev, { role: 'assistant', text: '', streaming: true }])
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           const final = truncated
             ? [base, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : base
@@ -1305,6 +1318,14 @@ export function AiPanel({
     msgQueue.hold()
     loopRef.current?.cancel()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () =>
+      document.fullscreenElement !== null ||
+      document.querySelector('.hwp-presentation, [data-hwp-presentation="true"]') !== null,
+  })
 
   /** Enter while a reply runs: the draft joins the queue above the composer */
   const enqueueDraft = () => {
@@ -1717,7 +1738,12 @@ export function AiPanel({
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError && !blocked && !entry.stop ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
-              <ReplyToolSteps lang={lang} tools={entry.tools} restored={entry.restored} />
+              <ReplyToolSteps
+                lang={lang}
+                tools={entry.tools}
+                restored={entry.restored}
+                isError={entry.isError}
+              />
               {blocked ? (
                 <AiBlockedNotice
                   kind={blocked.kind}

@@ -101,6 +101,8 @@ import {
   type AiPanelProject,
   type AiPanelSubscription,
 } from './ai/AiChatPanel'
+import type { DeleteSheetConfirmRequest } from './ai/sheet-delete-guard'
+import { WorkbookLoadErrorBanner } from './WorkbookLoadErrorBanner'
 import {
   PivotDialog,
   type PivotCreateRequest,
@@ -507,6 +509,13 @@ interface ExcelShellProps {
   readonly onFillSeries: (options: FillSeriesOptions) => string | null
   /// Series dialog defaults (selection shape, workbook date system).
   readonly onGetFillSeriesContext: () => FillSeriesContext
+  /// Initial file-backed workbook load failure banner state.
+  readonly workbookLoadError?: string | null | undefined
+  readonly retryingWorkbookLoad?: boolean | undefined
+  readonly onRetryWorkbookLoad?: (() => void) | undefined
+  /// Dedicated inline confirmation card before AI deletes non-empty sheet(s).
+  readonly pendingDeleteConfirm?: DeleteSheetConfirmRequest | null | undefined
+  readonly onResolveDeleteConfirm?: ((approved: boolean) => void) | undefined
 }
 
 export interface PageLayoutEcho {
@@ -565,6 +574,11 @@ export function ExcelShell({
   historicChat,
   aiProject,
   aiQuestions,
+  pendingDeleteConfirm,
+  onResolveDeleteConfirm,
+  workbookLoadError,
+  retryingWorkbookLoad,
+  onRetryWorkbookLoad,
   renderSkillCard,
   skillNotes,
   onTemplateSkill,
@@ -1229,9 +1243,18 @@ export function ExcelShell({
             onCollapse={() => setIsCopilotOpen(false)}
             project={aiProject}
             inlineQuestions={aiQuestions}
+            pendingDeleteConfirm={pendingDeleteConfirm}
+            onResolveDeleteConfirm={onResolveDeleteConfirm}
           />
         )}
         <div className="sheet-main">
+          {workbookLoadError && onRetryWorkbookLoad && (
+            <WorkbookLoadErrorBanner
+              reason={workbookLoadError}
+              retrying={retryingWorkbookLoad === true}
+              onRetry={onRetryWorkbookLoad}
+            />
+          )}
           <section className="workbook-area">
             <div id="univer-container" className="spreadsheet" />
             {emptyCsvNotice && (

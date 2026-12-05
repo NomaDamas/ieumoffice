@@ -7,6 +7,8 @@ import {
   AiModelPicker,
   AiWorkSteps,
   AiEmptyHints,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   useScrollToBottom,
   type AiModelPickerBridge,
   useSubscriptionUsageUpdates,
@@ -142,6 +144,8 @@ interface ToolActivity {
   output?: string
   /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
   input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** Cap on a question tool's input and output kept in the transcript (the store cuts at 16,000 too) */
@@ -182,16 +186,22 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   lang: Lang
   tools: ToolActivity[] | undefined
   restored: boolean | undefined
+  isError?: boolean | undefined
 }): ReactElement | null {
   if (!tools || tools.length === 0) return null
-  if (!restored) return <AiWorkSteps lang={lang} steps={tools} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
   return (
     <>
-      <AiWorkSteps lang={lang} steps={tools.filter((tool) => !isQuestionToolActivity(tool))} />
+      <AiWorkSteps
+        lang={lang}
+        steps={tools.filter((tool) => !isQuestionToolActivity(tool))}
+        isError={isError}
+      />
       {questionToolActivities(tools).map((activity, k) => (
         <AiQuestionReceipt key={`q${k}`} lang={lang} activity={activity} />
       ))}
@@ -894,6 +904,7 @@ export function AiPanel({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             output: execution.output?.slice(0, question ? QUESTION_TOOL_FIELD_MAX : 2000),
             ...(questionInput !== undefined ? { input: questionInput } : {}),
           })
@@ -907,6 +918,7 @@ export function AiPanel({
                   name: call.name,
                   summary: execution.summary,
                   isError: execution.isError,
+                  ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
                   output: execution.output?.slice(0, 2000),
                 },
               ],
@@ -925,10 +937,12 @@ export function AiPanel({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           // finish_reason=length with no prose (a reasoning model that spent the whole
           // output budget thinking) must say so instead of showing the bare "(no reply)",
           // which reads like the assistant ignored the user — same handling as docs
@@ -1082,6 +1096,14 @@ export function AiPanel({
     msgQueue.hold()
     loopRef.current?.cancel()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () =>
+      document.fullscreenElement !== null ||
+      document.querySelector('.pdf-form-design-active, .pdf-redaction-active') !== null,
+  })
 
   /** the card's revert: the run's edits go back in one step, or the card says why not */
   const revertRun = (index: number, run: PdfAiRun): void => {
@@ -1414,7 +1436,12 @@ export function AiPanel({
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError && !entry.blocked ? ' ai-msg-error' : ''}`}
             >
-              <ReplyToolSteps lang={lang} tools={entry.tools} restored={entry.restored} />
+              <ReplyToolSteps
+                lang={lang}
+                tools={entry.tools}
+                restored={entry.restored}
+                isError={entry.isError}
+              />
               <SkillUsedNotes tools={entry.tools} />
               {projectPanel.messageParts(entry)}
               {entry.skillProposals?.map((key) => skillCards.render(key))}

@@ -19,6 +19,8 @@ import {
   AiToolsUnsupportedNotice,
   AiWorkSteps,
   AiEmptyHints,
+  formatStalledRunSummary,
+  useAiEscapeStop,
   useScrollToBottom,
   type AiModelPickerBridge,
   AiQueueStrip,
@@ -180,6 +182,8 @@ interface ToolActivity {
   output?: string
   /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
   input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
 }
 
 /** Max characters of tool output in the UI expansion panel */
@@ -193,16 +197,22 @@ function ReplyToolSteps({
   lang,
   tools,
   restored,
+  isError,
 }: {
   lang: Lang
   tools: ToolActivity[] | undefined
   restored: boolean | undefined
+  isError?: boolean | undefined
 }) {
   if (!tools || tools.length === 0) return null
-  if (!restored) return <AiWorkSteps lang={lang} steps={tools} />
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
   return (
     <>
-      <AiWorkSteps lang={lang} steps={tools.filter((t) => !isQuestionToolActivity(t))} />
+      <AiWorkSteps
+        lang={lang}
+        steps={tools.filter((t) => !isQuestionToolActivity(t))}
+        isError={isError}
+      />
       {questionToolActivities(tools).map((activity, k) => (
         <AiQuestionReceipt key={`q${k}`} lang={lang} activity={activity} />
       ))}
@@ -1071,7 +1081,14 @@ function AiPanelInner({
   /** Tool activity of the whole run (with args/output, accumulated across turns) — for full
       transcript persistence, and so persisting needn't do side effects inside a setState updater */
   const runToolsRef = useRef<
-    Array<{ name: string; summary: string; isError?: boolean; input?: string; output?: string }>
+    Array<{
+      name: string
+      summary: string
+      isError?: boolean
+      input?: string
+      output?: string
+      hiddenFromSteps?: boolean
+    }>
   >([])
   /** fallback change lines captured from mutating tool calls during the run */
   const runEditLinesRef = useRef<DocsChangeLine[]>([])
@@ -1417,6 +1434,7 @@ function AiPanelInner({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             input: safeJsonInput(call.input),
             output: execution.output
               ? execution.output.slice(0, PERSIST_TOOL_FIELD_MAX)
@@ -1433,6 +1451,7 @@ function AiPanelInner({
                   name: call.name,
                   summary: execution.summary,
                   isError: execution.isError,
+                  ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
                   output: execution.output
                     ? execution.output.slice(0, TOOL_OUTPUT_MAX_CHARS)
                     : undefined,
@@ -1453,11 +1472,13 @@ function AiPanelInner({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLastAssistant({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
           // module-level t: the loop instance is created only once; the component's t goes stale with the first-render closure
-          const baseText = turnLimit
-            ? [text, tModule('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tModule('aiStopped') : '')
+          const baseText = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tModule('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tModule('aiStopped') : '')
           const finalText = truncated
             ? [baseText, tModule('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : baseText
@@ -1780,6 +1801,12 @@ function AiPanelInner({
     if (pendingSendRef.current) pendingSendRef.current.aborted = true
     loopRef.current?.cancel()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: cancel,
+    isBlocked: () => document.fullscreenElement !== null,
+  })
 
   /** submit every still-anchored queued edit as one batch run */
   const sendQueue = () => {
@@ -2119,7 +2146,12 @@ function AiPanelInner({
                 {entry.role === 'user' && entry.attachments && entry.attachments.length > 0 && (
                   <SentAttachments atts={entry.attachments} previews={attachmentPreviews} />
                 )}
-                <ReplyToolSteps lang={lang} tools={entry.tools} restored />
+                <ReplyToolSteps
+                  lang={lang}
+                  tools={entry.tools}
+                  restored
+                  isError={Boolean(entry.error)}
+                />
                 <SkillUsedNotes tools={entry.tools} />
                 {project.messageParts(entry)}
                 {entry.skillProposals?.map((key) => skillCards.render(key))}
@@ -2204,7 +2236,12 @@ function AiPanelInner({
                 <SentAttachments atts={entry.attachments} previews={attachmentPreviews} />
               )}
               {entry.role === 'assistant' && (
-                <ReplyToolSteps lang={lang} tools={entry.tools} restored={entry.restored} />
+                <ReplyToolSteps
+                  lang={lang}
+                  tools={entry.tools}
+                  restored={entry.restored}
+                  isError={Boolean(entry.error)}
+                />
               )}
               {entry.role === 'assistant' ? (
                 entry.text && (
