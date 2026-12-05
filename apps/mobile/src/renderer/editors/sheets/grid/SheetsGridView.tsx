@@ -48,6 +48,8 @@ export interface SheetsGridViewProps {
   readonly lang: Lang
   readonly theme: MobileTheme
   readonly onEnterEdit: () => void
+  readonly editingCell: boolean
+  readonly onCellEditing: (editing: boolean) => void
   readonly access: SheetsGridAccess
 }
 
@@ -58,10 +60,12 @@ export default function SheetsGridView({
   lang,
   theme,
   onEnterEdit,
+  editingCell,
+  onCellEditing,
   access,
 }: SheetsGridViewProps) {
   const slotRef = useRef<HTMLDivElement | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [formulaOpen, setFormulaOpen] = useState(false)
   const [headerMenu, setHeaderMenu] = useState<HeaderAxis | null>(null)
   const [cellMenuOpen, setCellMenuOpen] = useState(false)
   const [fullLoadPrompt, setFullLoadPrompt] = useState<FullLoadPrompt | null>(null)
@@ -82,7 +86,7 @@ export default function SheetsGridView({
         darkMode: darkModeRef.current,
         onMessage: (message) => console.info('[sheets]', message),
         onEditRequestInView: () => onEnterEditRef.current(),
-        onCellEditing: (next) => setEditing(next),
+        onCellEditing,
         onEdited: () => {
           host.markDirty(true)
           host.contentChanged()
@@ -132,7 +136,7 @@ export default function SheetsGridView({
       // Detach only: the grid lives as long as the document (back from settings re-attaches it).
       live.element.remove()
     }
-  }, [opened, host, access, lang])
+  }, [opened, host, access, lang, onCellEditing])
 
   const reporter = useFloatingReporter()
   useEffect(() => (grid ? installFloatingReports(grid, reporter) : undefined), [grid, reporter])
@@ -160,10 +164,23 @@ export default function SheetsGridView({
   }, [access, mode])
 
   return (
-    <div className="m-sheets-stage" data-testid="sheets-stage">
+    <div
+      className="m-sheets-stage"
+      data-testid="sheets-stage"
+      data-formula-visible={formulaOpen || editingCell ? '' : undefined}
+      data-cell-editing={editingCell ? '' : undefined}
+    >
       <div ref={slotRef} className="m-sheets-slot" />
-      {grid && <SheetSwitcher runtime={grid.runtime} mode={mode} lang={lang} />}
-      {editing && grid && mode === 'edit' && <FormulaKeyboardBar grid={grid} lang={lang} />}
+      {grid && (
+        <SheetSwitcher
+          runtime={grid.runtime}
+          mode={mode}
+          lang={lang}
+          formulaOpen={formulaOpen}
+          onToggleFormula={() => setFormulaOpen((open) => !open)}
+        />
+      )}
+      {editingCell && grid && <FormulaKeyboardBar grid={grid} lang={lang} />}
       {grid && (
         <HeaderMenuSheet
           runtime={grid.runtime}

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type PointerEvent } from 'react'
 import type { Lang } from '@genoffice/i18n'
 import { IEditorBridgeService } from '@univerjs/sheets-ui'
-import { EditBarButton } from '../../../ds'
+import { IconKeyboardHide } from '../../../components/MobileIcons'
+import { EditBarButton, iconPx } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
+import { hideKeyboard } from '../../../shell/EditorShell'
+import { useViewportLayout } from '../../../shell/useViewportLayout'
 import { createCompositionTracker, type CompositionTracker } from './composition'
 import { emphasizeFormulaBar } from './formulaBarEmphasis'
 import {
@@ -52,6 +55,7 @@ export function FormulaKeyboardBar({
 }) {
   const t = (key: MobileStringKey) => translateMobile(lang, key)
   const [numeric, setNumeric] = useState(false)
+  const { keyboardInsetPx } = useViewportLayout()
   const composition = useMemo(
     () => givenComposition ?? createCompositionTracker(),
     [givenComposition],
@@ -61,7 +65,7 @@ export function FormulaKeyboardBar({
     [composition, givenComposition],
   )
 
-  // Mounted only while a cell is edited: the formula bar up top grows meanwhile (spec B4).
+  // The formula bar grows while a cell is edited (spec B4).
   useEffect(() => {
     const emphasis = emphasizeFormulaBar(grid)
     return () => emphasis.dispose()
@@ -146,6 +150,17 @@ export function FormulaKeyboardBar({
         />
       </div>
       <div className="m-sheets-kbbar-fixed">
+        {keyboardInsetPx > 0 && (
+          <EditBarButton
+            item={{
+              id: 'hideKeyboard',
+              label: t('hideKeyboard'),
+              icon: <IconKeyboardHide size={iconPx('m')} />,
+              onPress: () => composition.afterComposition(hideKeyboard),
+              testId: 'hide-keyboard-btn',
+            }}
+          />
+        )}
         <EditBarButton
           item={{
             id: 'cancel',

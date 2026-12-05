@@ -4,7 +4,7 @@
  * chunk with its own Suspense (App does not wrap editors in one).
  * Later tasks change their area's slot file, not this one.
  */
-import { Suspense, lazy, useCallback, type ComponentType } from 'react'
+import { Suspense, lazy, useCallback, useState, type ComponentType } from 'react'
 import { DocSkeleton } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import { EditorShell } from '../../../shell/EditorShell'
@@ -24,6 +24,8 @@ export function createSheetsWorkspace(
   grid: SheetsGridAccess,
 ): ComponentType<EditorWorkspaceProps> {
   return function SheetsWorkspace({ frame, mode, canEdit, lang, theme }: EditorWorkspaceProps) {
+    const [cellEditing, setCellEditing] = useState(false)
+    const editingCell = mode === 'edit' && cellEditing
     const t = useCallback((key: MobileStringKey) => translateMobile(lang, key), [lang])
     const context = { host, opened, grid, mode, canEdit, lang, theme, t }
     // The areas in the order their items appear (each slot is a hook).
@@ -36,6 +38,7 @@ export function createSheetsWorkspace(
     return (
       <EditorShell
         {...frame}
+        showDefaultEditToolbar={editingCell ? false : frame.showDefaultEditToolbar}
         quickActions={items.quickActions}
         formatGroups={items.formatGroups.length > 0 ? items.formatGroups : undefined}
         moreItems={items.moreItems}
@@ -50,6 +53,8 @@ export function createSheetsWorkspace(
             lang={lang}
             theme={theme}
             onEnterEdit={frame.onEnterEdit}
+            editingCell={editingCell}
+            onCellEditing={setCellEditing}
             access={grid}
           />
         </Suspense>

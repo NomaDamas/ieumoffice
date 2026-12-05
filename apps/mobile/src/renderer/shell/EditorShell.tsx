@@ -124,7 +124,7 @@ export interface EditorFormatGroup {
 }
 
 /** Hides the on-screen keyboard, including when the focus sits inside the HWP editor frame. */
-function hideKeyboard(): void {
+export function hideKeyboard(): void {
   if (typeof document === 'undefined') return
   const active = document.activeElement
   if (active instanceof HTMLIFrameElement) {

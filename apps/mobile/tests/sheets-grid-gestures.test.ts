@@ -3,6 +3,7 @@
 // freeze divider), scrolling the edited cell above the keyboard, and the
 // keyboard bar's input helpers (Σ, numeric keyboard, Korean composition).
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { UniverRuntime } from '../../sheets/src/renderer/univer-state'
 import {
   DOUBLE_TAP_DISTANCE_PX,
   DOUBLE_TAP_GAP_MS,
@@ -19,7 +20,8 @@ import {
   decideHandleGuard,
   reachPoints,
 } from '../src/renderer/editors/sheets/grid/handleGuard'
-import { revealScrollDelta, visibleBottom } from '../src/renderer/editors/sheets/grid/revealCell'
+import { revealScrollDelta } from '../src/renderer/editors/sheets/grid/revealCell'
+import { revealEditedCell } from '../src/renderer/editors/sheets/grid/editReveal'
 import {
   COMPOSITION_END_WAIT_MS,
   createCompositionTracker,
@@ -132,18 +134,12 @@ describe('the handle guard', () => {
 
 describe('scrolling the edited cell into view', () => {
   it('scrolls down just enough to lift a cell above the keyboard bar', () => {
-    const bottom = visibleBottom({
-      visualViewportBottom: 500,
-      keyboardInset: 0,
-      keyboardBarHeight: 48,
-    })
-    expect(bottom).toBe(452)
     expect(
       revealScrollDelta({
         cellTop: 600,
         cellBottom: 640,
         viewTop: 100,
-        viewBottom: bottom,
+        viewBottom: 452,
         margin: 8,
       }),
     ).toBe(640 - (452 - 8))
@@ -170,10 +166,36 @@ describe('scrolling the edited cell into view', () => {
     ).toBe(200)
   })
 
-  it('counts the keyboard inset the shell publishes', () => {
-    expect(
-      visibleBottom({ visualViewportBottom: 844, keyboardInset: 300, keyboardBarHeight: 48 }),
-    ).toBe(496)
+  it('uses the canvas edge when the formula and keyboard bars already took up space', () => {
+    const executeCommand = vi.fn()
+    const runtime = {
+      univer: {
+        __getInjector: () => ({
+          get: () => ({
+            getEditCellState: () => ({
+              position: { startY: 379, endY: 403 },
+              canvasOffset: { top: 49 },
+              scaleY: 1,
+            }),
+          }),
+        }),
+      },
+      univerAPI: { executeCommand },
+    } as unknown as UniverRuntime
+    const host = document.createElement('div')
+    const canvasArea = document.createElement('section')
+    canvasArea.setAttribute('data-range-selector', '')
+    canvasArea.getBoundingClientRect = () => new DOMRect(0, 49, 360, 381)
+    host.append(canvasArea)
+    vi.stubGlobal('visualViewport', { height: 540, offsetTop: 0 })
+    try {
+      expect(revealEditedCell(runtime, host)).toBe(30)
+      expect(executeCommand).toHaveBeenCalledWith('sheet.command.set-scroll-relative', {
+        offsetY: 30,
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

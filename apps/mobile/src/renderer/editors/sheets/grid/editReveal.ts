@@ -5,33 +5,26 @@
  */
 import { IEditorBridgeService } from '@univerjs/sheets-ui'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
-import { revealScrollDelta, visibleBottom } from './revealCell'
+import { revealScrollDelta } from './revealCell'
 
 /** Univer's relative scroll (adds to the current scroll offset, in unscaled sheet px). */
 const SCROLL_RELATIVE_COMMAND = 'sheet.command.set-scroll-relative'
 
-function cssPx(name: string): number {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name)
-  const number = Number.parseFloat(value)
-  return Number.isFinite(number) ? number : 0
-}
+const GRID_CANVAS_AREA = '[data-range-selector]'
 
 /** One reveal pass. Returns the client px it asked the grid to scroll (0 when none). */
 export function revealEditedCell(runtime: UniverRuntime, element: HTMLElement): number {
   const state = runtime.univer.__getInjector().get(IEditorBridgeService).getEditCellState()
-  if (!state) return 0
+  const gridArea = element.querySelector(GRID_CANVAS_AREA)?.getBoundingClientRect()
+  if (!state || !gridArea) return 0
   const { position, canvasOffset, scaleY } = state
   const viewport = window.visualViewport
   const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight
   const delta = revealScrollDelta({
     cellTop: canvasOffset.top + position.startY,
     cellBottom: canvasOffset.top + position.endY,
-    viewTop: element.getBoundingClientRect().top,
-    viewBottom: visibleBottom({
-      visualViewportBottom: viewportBottom,
-      keyboardInset: cssPx('--m-kb'),
-      keyboardBarHeight: cssPx('--m-kbbar-h'),
-    }),
+    viewTop: gridArea.top,
+    viewBottom: Math.min(gridArea.bottom, viewportBottom),
   })
   if (delta === 0) return 0
   void runtime.univerAPI.executeCommand(SCROLL_RELATIVE_COMMAND, {
@@ -56,12 +49,16 @@ export function installEditReveal(runtime: UniverRuntime, element: HTMLElement):
       }
     })
   }
+  const observer = new ResizeObserver(schedule)
   const started = api.addEvent(api.Event.SheetEditStarted, () => {
     editing = true
+    const gridArea = element.querySelector(GRID_CANVAS_AREA)
+    if (gridArea) observer.observe(gridArea)
     schedule()
   })
   const ended = api.addEvent(api.Event.SheetEditEnded, () => {
     editing = false
+    observer.disconnect()
   })
   window.visualViewport?.addEventListener('resize', schedule)
   window.addEventListener('resize', schedule)
@@ -69,6 +66,7 @@ export function installEditReveal(runtime: UniverRuntime, element: HTMLElement):
     if (frame) cancelAnimationFrame(frame)
     started.dispose()
     ended.dispose()
+    observer.disconnect()
     window.visualViewport?.removeEventListener('resize', schedule)
     window.removeEventListener('resize', schedule)
   }

@@ -13,6 +13,7 @@ import { Sheet } from '../../../components/Sheet'
 import { Button, Icon, IconButton } from '../../../ds'
 import { translateMobile, type MobileStringKey } from '../../../i18n'
 import type { UniverRuntime } from '../../../../../../sheets/src/renderer/univer-state'
+import { tFor } from '../../../../../../sheets/src/renderer/i18n/locale'
 import {
   activateSheet,
   addSheet,
@@ -63,9 +64,17 @@ export interface SheetSwitcherProps {
   readonly runtime: UniverRuntime
   readonly mode: DocumentMode
   readonly lang: Lang
+  readonly formulaOpen: boolean
+  readonly onToggleFormula: () => void
 }
 
-export function SheetSwitcher({ runtime, mode, lang }: SheetSwitcherProps) {
+export function SheetSwitcher({
+  runtime,
+  mode,
+  lang,
+  formulaOpen,
+  onToggleFormula,
+}: SheetSwitcherProps) {
   const t = (key: MobileStringKey) => translateMobile(lang, key)
   const { tabs, activeId } = useSheetTabs(runtime)
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
@@ -96,6 +105,14 @@ export function SheetSwitcher({ runtime, mode, lang }: SheetSwitcherProps) {
   if (tabs.length === 0) return null
   return (
     <div className="m-sheets-tabs" data-testid="sheets-switcher">
+      <IconButton
+        className="m-sheets-formula-toggle"
+        label={tFor(lang, 'appFormulaBar')}
+        icon={<span aria-hidden="true">ƒx</span>}
+        pressed={formulaOpen}
+        onClick={onToggleFormula}
+        data-testid="sheets-formula-toggle"
+      />
       <div className="m-sheets-tabs-scroll" role="tablist" aria-label={t('sheetsSheetsLabel')}>
         {tabs.map((tab) => {
           const active = tab.id === activeId
