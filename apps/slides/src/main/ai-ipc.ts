@@ -55,8 +55,9 @@ import {
   analyzeMediaTool,
   aiToolCapabilities,
   abortMediaCalls,
+  abortToolCall,
   documentMediaRoots,
-  withMediaCallSignal,
+  withToolCallSignal,
   type AiToolCallContext,
   type AiToolCapabilities,
 } from '@genoffice/ai-search'
@@ -291,24 +292,37 @@ export function registerAiIpc(): void {
     abortMediaCalls(event.sender.id)
   })
 
-  // Search tools (content + images), Serper with DuckDuckGo fallback
-  ipcMain.handle('ai:web-search', async (_event, query: string, maxResults?: number) => {
-    try {
-      return await webSearchTool(
-        AI_SETTINGS_PATH(),
-        String(query),
-        typeof maxResults === 'number' ? maxResults : 6,
-      )
-    } catch (err) {
-      return { results: [], method: 'error', error: String(err) }
-    }
+  ipcMain.handle('ai:tool-cancel', (event, callId: unknown) => {
+    if (typeof callId !== 'string' || callId.trim() === '') return
+    abortToolCall(event.sender.id, callId)
   })
 
+  // Search tools (content + images), Serper with DuckDuckGo fallback
+  ipcMain.handle(
+    'ai:web-search',
+    async (event, query: string, maxResults?: number, callId?: unknown) => {
+      const id = typeof callId === 'string' && callId.trim() !== '' ? callId.trim() : undefined
+      try {
+        return await withToolCallSignal(event.sender, id, (signal) =>
+          webSearchTool(
+            AI_SETTINGS_PATH(),
+            String(query),
+            typeof maxResults === 'number' ? maxResults : 6,
+            { signal },
+          ),
+        )
+      } catch (err) {
+        return { results: [], method: 'error', error: String(err) }
+      }
+    },
+  )
+
   // Read one web page as text (the read_url tool), paged by character offset.
-  // A long download ends with the window or when the window's AI run is stopped.
-  ipcMain.handle('ai:read-url', async (event, url: string, offset?: number) => {
+  // A long download ends with the window, per-call cancel (ai:tool-cancel), or Stop.
+  ipcMain.handle('ai:read-url', async (event, url: string, offset?: number, callId?: unknown) => {
+    const id = typeof callId === 'string' && callId.trim() !== '' ? callId.trim() : undefined
     try {
-      return await withMediaCallSignal(event.sender, (signal) =>
+      return await withToolCallSignal(event.sender, id, (signal) =>
         readUrlTool(AI_SETTINGS_PATH(), String(url), typeof offset === 'number' ? offset : 0, {
           signal,
         }),

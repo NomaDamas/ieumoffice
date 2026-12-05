@@ -170,6 +170,7 @@ import {
 } from '@genoffice/ai-provider/subscription'
 import {
   abortMediaCalls,
+  abortToolCall,
   aiToolCapabilities,
   createCodexImageGenerator,
   generateImageTool,
@@ -181,6 +182,7 @@ import {
   analyzeMediaTool,
   documentMediaRoots,
   withMediaCallSignal,
+  withToolCallSignal,
   type AiToolCallContext,
   type AiToolCapabilities,
 } from '@genoffice/ai-search'
@@ -4802,18 +4804,30 @@ export function registerAiIpc(): void {
     abortMediaCalls(event.sender.id)
   })
 
-  // shared search tools (content + images): Serper with DuckDuckGo fallback (same source as slides/sheets)
-  ipcMain.handle('ai:web-search', async (_event, query: string, maxResults?: number) => {
-    try {
-      return await webSearchTool(
-        SETTINGS_PATH(),
-        String(query),
-        typeof maxResults === 'number' ? maxResults : 6,
-      )
-    } catch (err) {
-      return { results: [], method: 'error', error: String(err) }
-    }
+  ipcMain.handle('ai:tool-cancel', (event, callId: unknown) => {
+    if (typeof callId !== 'string' || callId.trim() === '') return
+    abortToolCall(event.sender.id, callId)
   })
+
+  // shared search tools (content + images): Serper with DuckDuckGo fallback (same source as slides/sheets)
+  ipcMain.handle(
+    'ai:web-search',
+    async (event, query: string, maxResults?: number, callId?: unknown) => {
+      const id = typeof callId === 'string' && callId.trim() !== '' ? callId.trim() : undefined
+      try {
+        return await withToolCallSignal(event.sender, id, (signal) =>
+          webSearchTool(
+            SETTINGS_PATH(),
+            String(query),
+            typeof maxResults === 'number' ? maxResults : 6,
+            { signal },
+          ),
+        )
+      } catch (err) {
+        return { results: [], method: 'error', error: String(err) }
+      }
+    },
+  )
   ipcMain.handle('ai:image-search', async (_event, query: string, maxResults?: number) => {
     try {
       return await imageSearchTool(
@@ -4828,12 +4842,14 @@ export function registerAiIpc(): void {
 
   // reads one web page as text for the model (article, document, a skill's SKILL.md);
   // the settings file is only opened for its GitHub read token. The read counts as a
-  // media call, so Stop (ai:stream-cancel → abortMediaCalls) or a closed tab cuts the download.
-  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown) => {
+  // media call, so Stop (ai:stream-cancel → abortMediaCalls), a per-call cancel
+  // (ai:tool-cancel), or a closed tab cuts the download.
+  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown, callId?: unknown) => {
     const request = normalizeReadUrlRequest(url, offset)
     if (!request.ok) return request
+    const id = typeof callId === 'string' && callId.trim() !== '' ? callId.trim() : undefined
     try {
-      return await withMediaCallSignal(event.sender, (signal) =>
+      return await withToolCallSignal(event.sender, id, (signal) =>
         readUrlTool(SETTINGS_PATH(), request.url, request.offset, { signal }),
       )
     } catch {

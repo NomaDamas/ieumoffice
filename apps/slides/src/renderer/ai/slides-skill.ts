@@ -1753,7 +1753,24 @@ async function executeTool(
     case 'web_search': {
       const query = String(call.input.query ?? '').trim()
       if (!query) return fail(t('aiFailWebSearch'), 'query must not be empty')
-      const r = await window.slidesApi.webSearch(query, Number(call.input.maxResults) || 6)
+      if (signal?.aborted) return fail(t('aiFailWebSearch'), 'The search was cancelled.')
+      const maxResults = Number(call.input.maxResults) || 6
+      const callId = signal
+        ? call.id.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        : undefined
+      const onAbort = () => {
+        if (callId) void Promise.resolve(window.slidesApi.cancelToolCall?.(callId)).catch(() => {})
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      let r: Awaited<ReturnType<typeof window.slidesApi.webSearch>>
+      try {
+        r =
+          callId !== undefined
+            ? await window.slidesApi.webSearch(query, maxResults, callId)
+            : await window.slidesApi.webSearch(query, maxResults)
+      } finally {
+        signal?.removeEventListener('abort', onAbort)
+      }
       // a backend failure must not read as "no results" — the model would fabricate conclusions
       if (r.method === 'error') {
         return fail(
@@ -1785,12 +1802,29 @@ async function executeTool(
     }
 
     case 'read_url': {
+      if (signal?.aborted) return fail(t('aiFailReadUrl'), 'The read was cancelled.')
       const rawOffset = call.input.offset
       const offset =
         typeof rawOffset === 'number' && Number.isFinite(rawOffset)
           ? Math.max(0, Math.floor(rawOffset))
           : 0
-      const r = await window.slidesApi.readUrl(String(call.input.url ?? ''), offset)
+      const url = String(call.input.url ?? '')
+      const callId = signal
+        ? call.id.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        : undefined
+      const onAbort = () => {
+        if (callId) void Promise.resolve(window.slidesApi.cancelToolCall?.(callId)).catch(() => {})
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      let r: Awaited<ReturnType<typeof window.slidesApi.readUrl>>
+      try {
+        r =
+          callId !== undefined
+            ? await window.slidesApi.readUrl(url, offset, callId)
+            : await window.slidesApi.readUrl(url, offset)
+      } finally {
+        signal?.removeEventListener('abort', onAbort)
+      }
       // the page's own English failure sentence goes to the model; the summary line is the label
       if (!r.ok) return fail(t('aiFailReadUrl'), r.error)
       // a page read is source material: the figure gate accepts dataSource:'search' after it

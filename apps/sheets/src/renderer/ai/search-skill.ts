@@ -46,6 +46,28 @@ function readUrlModelText(result: {
   )
 }
 
+function resolveCallId(callId: string): string {
+  return callId.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+async function runWithToolCancel<T>(
+  callId: string,
+  signal: AbortSignal | undefined,
+  invoke: (id?: string) => Promise<T>,
+): Promise<T> {
+  if (!signal) return invoke()
+  const id = resolveCallId(callId)
+  const onAbort = () => {
+    void Promise.resolve(window.desktopApi.cancelToolCall?.(id)).catch(() => undefined)
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
+  try {
+    return await invoke(id)
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
 export function createSearchSkill(): AgentSkill {
   return {
     id: 'search',
@@ -81,14 +103,21 @@ export function createSearchSkill(): AgentSkill {
         },
       },
     ],
-    executeTool: async (call) => {
+    executeTool: async (call, signal) => {
       if (call.name === 'read_url') {
         const url = String(call.input.url ?? '').trim()
         if (!url) {
           return { output: 'url must not be empty', isError: true, summary: t('aiToolReadUrl') }
         }
+        if (signal?.aborted) {
+          return { output: 'The read was cancelled.', isError: true, summary: t('aiToolReadUrl') }
+        }
         const offset = Math.max(0, Math.floor(Number(call.input.offset) || 0))
-        const r = await window.desktopApi.readUrl(url, offset)
+        const r = await runWithToolCancel(call.id, signal, (id) =>
+          id !== undefined
+            ? window.desktopApi.readUrl(url, offset, id)
+            : window.desktopApi.readUrl(url, offset),
+        )
         if (!r.ok) {
           return { output: r.error, isError: true, summary: t('aiToolReadUrl') }
         }
@@ -105,7 +134,15 @@ export function createSearchSkill(): AgentSkill {
       if (!query) {
         return { output: 'query must not be empty', isError: true, summary: t('aiToolWebSearch') }
       }
-      const r = await window.desktopApi.webSearch(query, Number(call.input.maxResults) || 6)
+      if (signal?.aborted) {
+        return { output: 'The search was cancelled.', isError: true, summary: t('aiToolWebSearch') }
+      }
+      const maxResults = Number(call.input.maxResults) || 6
+      const r = await runWithToolCancel(call.id, signal, (id) =>
+        id !== undefined
+          ? window.desktopApi.webSearch(query, maxResults, id)
+          : window.desktopApi.webSearch(query, maxResults),
+      )
       // a backend failure must not read as "no results" — the model would fabricate conclusions
       if (r.method === 'error') {
         return {

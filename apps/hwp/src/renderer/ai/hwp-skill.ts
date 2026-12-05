@@ -4660,7 +4660,30 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
             summary: label('aiToolWebSearch'),
           }
         }
-        const r = await window.hwpApi.webSearch(query, Number(call.input.maxResults) || 6)
+        if (signal?.aborted) {
+          return {
+            output: 'The search was cancelled.',
+            isError: true,
+            summary: label('aiToolWebSearch'),
+          }
+        }
+        const maxResults = Number(call.input.maxResults) || 6
+        const callId = signal
+          ? call.id.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+          : undefined
+        const onAbort = () => {
+          if (callId) void Promise.resolve(window.hwpApi.cancelToolCall?.(callId)).catch(() => {})
+        }
+        signal?.addEventListener('abort', onAbort, { once: true })
+        let r: Awaited<ReturnType<typeof window.hwpApi.webSearch>>
+        try {
+          r =
+            callId !== undefined
+              ? await window.hwpApi.webSearch(query, maxResults, callId)
+              : await window.hwpApi.webSearch(query, maxResults)
+        } finally {
+          signal?.removeEventListener('abort', onAbort)
+        }
         // a backend failure must not read as "no results": the model would fabricate conclusions
         if (r.method === 'error') {
           return {
@@ -4690,10 +4713,32 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
             summary: label('aiToolReadUrlFail', { host }),
           }
         }
+        if (signal?.aborted) {
+          return {
+            output: 'The read was cancelled.',
+            isError: true,
+            summary: label('aiToolReadUrlFail', { host }),
+          }
+        }
         const badOffset = wholeNumberRefusal('offset', call.input.offset, 0)
         if (badOffset) return bad(call, badOffset)
         const offset = typeof call.input.offset === 'number' ? call.input.offset : 0
-        const result = await window.hwpApi.readUrl(url, offset)
+        const callId = signal
+          ? call.id.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+          : undefined
+        const onAbort = () => {
+          if (callId) void Promise.resolve(window.hwpApi.cancelToolCall?.(callId)).catch(() => {})
+        }
+        signal?.addEventListener('abort', onAbort, { once: true })
+        let result: Awaited<ReturnType<typeof window.hwpApi.readUrl>>
+        try {
+          result =
+            callId !== undefined
+              ? await window.hwpApi.readUrl(url, offset, callId)
+              : await window.hwpApi.readUrl(url, offset)
+        } finally {
+          signal?.removeEventListener('abort', onAbort)
+        }
         if (!result.ok) {
           return {
             output: result.error,
