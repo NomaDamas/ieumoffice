@@ -126,6 +126,7 @@ import {
   agentSkillNoticeDue,
   markAgentSkillNoticeSeen,
   readAppSettings,
+  readProjectsSettings,
   writeAgentPrefs,
   writeAppSetting,
   writeAppSettings,
@@ -11657,6 +11658,7 @@ app.whenReady().then(async () => {
       openGate.check(path, 'user', (picked) => routeDocumentPath(picked)) ??
       routeDocumentPath(path),
     openDocuments: () => [...(tabManager?.openFilePaths() ?? []), ...detachedFilePaths()],
+    projectRoots: () => readProjectsSettings(APP_SETTINGS_PATH()).list.map(({ path }) => path),
     userData: app.getPath('userData'),
     runners: {
       claude: (options, onEvent) => startClaudeAgentSession(options, onEvent),
