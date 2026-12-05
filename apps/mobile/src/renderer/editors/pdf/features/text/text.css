@@ -186,12 +186,19 @@
   outline-offset: 1px;
 }
 
-.m-pdf-text-font-sample {
-  font-size: var(--m-text-body);
-  line-height: 1;
+.m-pdf-text-font {
+  max-inline-size: calc(2 * var(--m-hit));
+  padding-inline: var(--m-space-2);
+  font-size: var(--m-text-body-s);
 }
 
-.m-pdf-text-font-sample[data-document] {
+.m-pdf-text-font > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-pdf-text-font[data-document] {
   /* the document's own face: marked like the document-color swatch */
   text-decoration: underline dashed var(--border-strong);
   text-underline-offset: 3px;

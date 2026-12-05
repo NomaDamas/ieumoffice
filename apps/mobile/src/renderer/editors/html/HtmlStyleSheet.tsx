@@ -493,7 +493,10 @@ function HtmlFontField({
       {open && (
         <FontChoices
           label={labels.font}
-          options={[{ value: '', label: labels.defaultFont }, ...documentFontChoices(family)]}
+          options={[
+            { value: '', label: labels.defaultFont },
+            ...documentFontChoices(family).filter(({ value: name }) => !name.includes(';')),
+          ]}
           value={value}
           testId="web-html-font-choices"
           onChange={(next) => {

@@ -18,6 +18,8 @@
  * table HTML drops empty paragraphs and so cannot be mapped back.
  */
 
+import mobileFontCss from '../assets/fonts/fonts.css?inline'
+
 /** One step of an engine cell path. */
 export interface CellStep {
   readonly controlIndex: number
@@ -2080,5 +2082,6 @@ export function buildFlowDocument(
   bottomPadPx = 100,
 ): string {
   const safeBottom = Number.isFinite(bottomPadPx) && bottomPadPx > 0 ? Math.round(bottomPadPx) : 100
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"><style>${FLOW_FRAME_CSS}</style><style>:root{--flow-zoom:${zoom};--flow-bottom-pad:${safeBottom}px}</style></head><body>${bodyHtml}</body></html>`
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no"><style>${mobileFontCss}
+${FLOW_FRAME_CSS}</style><style>:root{--flow-zoom:${zoom};--flow-bottom-pad:${safeBottom}px}</style></head><body>${bodyHtml}</body></html>`
 }

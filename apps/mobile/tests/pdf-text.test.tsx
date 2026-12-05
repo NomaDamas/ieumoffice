@@ -696,14 +696,10 @@ describe('Text box tool', () => {
     // the PC block editor: one logical paragraph, soft-wrapped at the block width
     expect(box.value).toBe('Second page line MORE TEXT HERE')
     expect(box.getAttribute('wrap')).toBe('soft')
-    // the font button is one hit wide: a sample in the face, the name in its label
+    // The current document font is visible even when the chooser is closed.
     const font = q(host, 'pdf-text-font')!
     expect(font.classList.contains('m-pdf-text-btn')).toBe(true)
-    expect(font.textContent).toBe('Aa')
-    await waitFor(
-      () => font.getAttribute('aria-label')?.includes('Helvetica'),
-      'the current font name',
-    )
+    await waitFor(() => font.textContent?.includes('Helvetica'), 'the current font name')
     click(host, 'pdf-text-font')
     const list = host.querySelector('[role="radiogroup"]')!
     expect(list.querySelectorAll('[role="radio"]')).toHaveLength(4)
