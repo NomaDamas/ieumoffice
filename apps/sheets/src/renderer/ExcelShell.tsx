@@ -2816,7 +2816,7 @@ export function Ribbon({
           <div className="row-stack">
             <button
               className="styles-row as-button"
-              data-tip={onIsSelectionInPivot() ? t('appSlicerHintIn') : t('appSlicerHintOut')}
+              data-tip={onIsSelectionInPivot() ? t('appSlicerHintIn') : t('dlgSlicerInsertTitle')}
               onClick={() => onCommand('slicer-open')}
             >
               <ToolSymbol symbol="▥" />

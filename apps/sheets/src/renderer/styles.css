@@ -2456,6 +2456,7 @@ textarea:focus {
 }
 
 .xlsx-chart {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2464,6 +2465,52 @@ textarea:focus {
   box-shadow: var(--sheets-shadow-chart);
   color: var(--sheets-chart-ink);
   font-family: Calibri, 'Segoe UI', sans-serif;
+}
+
+.chart-filter-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  max-width: calc(100% - 44px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+}
+
+.chart-filter-badge-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--sheets-on-accent);
+}
+
+.chart-filter-target {
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.chart-filter-dimmed {
+  opacity: 0.28;
+}
+
+.chart-filter-active {
+  opacity: 1;
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+
+.chart-filter-point {
+  stroke: var(--sheets-paper);
+  stroke-width: 1.5px;
 }
 
 .chart-edit-button {
@@ -3177,6 +3224,51 @@ textarea:focus {
 
 .chart-format-pane input[type='range'] {
   width: 110px;
+}
+
+.chart-click-filter-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.chart-click-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.chart-click-filter-bind,
+.chart-click-filter-unbind {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-click-filter-bind {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--sheets-on-accent);
+}
+
+.chart-click-filter-bind:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.chart-click-filter-unbind {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.chart-click-filter-unbind:hover {
+  background: var(--surface-hover);
 }
 
 /* Select Data dialog */
@@ -5516,6 +5608,40 @@ textarea:focus {
 }
 
 /* ─── Slicer ─────────────────────────────────────────────────────────── */
+
+.slicer-mode-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 18px 4px;
+}
+
+.slicer-mode-tab {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.slicer-mode-tab.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--sheets-on-accent);
+  font-weight: 600;
+}
+
+.slicer-mode-tab:hover:not(.active) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.slicer-picker-error {
+  padding: 0 18px 6px;
+}
 
 /* Field picker: grid of button tiles */
 .slicer-picker-fields {
