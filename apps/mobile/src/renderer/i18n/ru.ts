@@ -116,6 +116,8 @@ export const ru = {
   readonlyShareNotice: 'Временный общий файл нельзя перезаписать. Используйте «Сохранить как».',
   hwpTrackingDroppedNotice: 'Документ открыт с текущим текстом; история исправлений не сохранится.',
   hwpProtectedSaveError: 'Защищённые паролем или дистрибутивные документы HWP нельзя сохранить.',
+  hwpPasswordTitle: 'Этот документ HWP защищён паролем',
+  hwpPasswordUnsupported: 'Такую защиту документа HWP пока нельзя открыть.',
   hwpProtectedShareError: 'Защищённые документы HWP можно отправлять только в исходном виде.',
   hwpVerifyFailedPrompt: 'Проверка сохранения HWP не удалась. Сохраните как HWPX.',
   hwpBackupFailedError: 'Не удалось создать резервную копию перед записью; сохранение отменено.',

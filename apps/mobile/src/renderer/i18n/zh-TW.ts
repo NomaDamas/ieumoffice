@@ -116,6 +116,8 @@ export const zhTW = {
   readonlyShareNotice: '外部共享的暫存檔無法覆寫，請使用「另存新檔」。',
   hwpTrackingDroppedNotice: '已依目前內文開啟修訂文件，儲存時不保留修訂紀錄。',
   hwpProtectedSaveError: '受密碼保護或分發版 HWP 文件無法儲存。',
+  hwpPasswordTitle: '此 HWP 文件受密碼保護',
+  hwpPasswordUnsupported: '暫時無法開啟這種 HWP 文件保護方式。',
   hwpProtectedShareError: '受密碼保護或分發版 HWP 文件僅支援分享原始檔案。',
   hwpVerifyFailedPrompt: 'HWP 儲存驗證失敗，建議另存為 HWPX。',
   hwpBackupFailedError: '覆寫前備份失敗，已中止儲存以保護原檔。',

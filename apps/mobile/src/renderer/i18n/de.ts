@@ -122,6 +122,8 @@ export const de = {
     'Dokument mit aktuellem Text geöffnet. Änderungsverfolgung wird beim Speichern nicht erhalten.',
   hwpProtectedSaveError:
     'Passwortgeschützte oder Distributions-HWP-Dokumente können nicht gespeichert werden.',
+  hwpPasswordTitle: 'Dieses HWP-Dokument ist kennwortgeschützt',
+  hwpPasswordUnsupported: 'Diese Art von HWP-Dokumentschutz kann noch nicht geöffnet werden.',
   hwpProtectedShareError:
     'Geschützte HWP-Dokumente können nur unverändert im Original geteilt werden.',
   hwpVerifyFailedPrompt: 'HWP-Prüfung fehlgeschlagen. Bitte als HWPX speichern.',

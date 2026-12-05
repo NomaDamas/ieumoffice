@@ -118,6 +118,8 @@ export const ja = {
   hwpTrackingDroppedNotice:
     '変更履歴付き文書を現在の本文で開きました。保存時に履歴は保持されません。',
   hwpProtectedSaveError: 'パスワード保護または配布用の HWP 文書は保存できません。',
+  hwpPasswordTitle: 'この HWP 文書はパスワードで保護されています',
+  hwpPasswordUnsupported: 'この種類の HWP 文書の保護はまだ開けません。',
   hwpProtectedShareError: '保護された HWP 文書は元のファイルのままのみ共有できます。',
   hwpVerifyFailedPrompt: 'HWP の保存検証に失敗しました。HWPX で保存してください。',
   hwpBackupFailedError: '上書き前バックアップに失敗したため保存を中止しました。',

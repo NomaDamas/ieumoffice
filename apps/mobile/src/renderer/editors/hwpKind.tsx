@@ -46,6 +46,7 @@ import { HwpCellSplitSheet } from './HwpCellSplitSheet'
 import { HwpFlowView, type HwpFlowViewHandle } from './HwpFlowView'
 import { HwpMobileEditor, type HwpMobileEditorHandle, type HwpQuickAction } from './HwpMobileEditor'
 import { HwpTableSheet } from './HwpTableSheet'
+import { needsHwpPassword, openedWithPassword, unlockHwpWithPrompt } from './hwpPassword'
 import { isPluginRead } from './hwpPluginReads'
 import {
   hwpTableReasonKey,
@@ -133,7 +134,7 @@ export const hwpEditorKind: EditorKind = {
   recoveryFormat: (format: MobileDocFormat) => format,
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const hwpApi = createMobileHwpApi(client)
-    const opened = recoveryBytesBase64
+    const read = recoveryBytesBase64
       ? {
           bytes: Uint8Array.from(atob(recoveryBytesBase64), (c) => c.charCodeAt(0)),
           trackingDropped: false,
@@ -148,6 +149,10 @@ export const hwpEditorKind: EditorKind = {
             distribution: false,
           }
         : await hwpApi.readDocument(session)
+    // A document with an open password is shown once the right password opens it.
+    const opened = needsHwpPassword(read)
+      ? await unlockHwpWithPrompt({ session, client, hwpApi })
+      : read
     return {
       encrypted: opened.encrypted,
       distribution: opened.distribution,
@@ -1705,7 +1710,8 @@ function startHwpDocument(
 
     async exportPdf(doc, _target, options) {
       stillHere()
-      if (doc.encrypted || doc.distribution) {
+      // a document opened with its password does not leave as an unprotected PDF
+      if (doc.encrypted || doc.distribution || openedWithPassword(doc.session.sessionId)) {
         showToast({ message: tNow('homePrintProtected'), tone: 'error' })
         return null
       }

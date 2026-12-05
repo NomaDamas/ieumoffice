@@ -117,6 +117,8 @@ export const tr = {
   readonlyShareNotice: 'Geçici paylaşılan dosyaların üzerine yazılamaz. Farklı kaydet kullanın.',
   hwpTrackingDroppedNotice: 'Belge geçerli metinle açıldı; değişiklik geçmişi kaydedilmeyecek.',
   hwpProtectedSaveError: 'Parola korumalı veya dağıtım HWP belgeleri kaydedilemez.',
+  hwpPasswordTitle: 'Bu HWP belgesi parola korumalı',
+  hwpPasswordUnsupported: 'Bu tür HWP belge koruması henüz açılamıyor.',
   hwpProtectedShareError: 'Korumalı HWP belgeleri yalnızca orijinal dosya olarak paylaşılabilir.',
   hwpVerifyFailedPrompt: 'HWP kaydetme doğrulaması başarısız. HWPX olarak kaydedin.',
   hwpBackupFailedError: 'Üzerine yazma öncesi yedekleme başarısız; kaydetme iptal edildi.',

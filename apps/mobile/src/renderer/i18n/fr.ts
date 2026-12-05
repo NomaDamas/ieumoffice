@@ -122,6 +122,8 @@ export const fr = {
     'Document ouvert avec le texte actuel. Le suivi des modifications ne sera pas conservé.',
   hwpProtectedSaveError:
     'Les documents HWP protégés par mot de passe ou de distribution ne peuvent pas être enregistrés.',
+  hwpPasswordTitle: 'Ce document HWP est protégé par un mot de passe',
+  hwpPasswordUnsupported: 'Ce type de protection de document HWP ne peut pas encore être ouvert.',
   hwpProtectedShareError:
     'Les documents HWP protégés ne peuvent être partagés qu’en version originale.',
   hwpVerifyFailedPrompt: 'La vérification HWP a échoué. Enregistrez en HWPX.',

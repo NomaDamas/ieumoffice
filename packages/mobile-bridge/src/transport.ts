@@ -316,6 +316,12 @@ export interface MobileClient {
   openRecentDoc(id: string): Promise<MobileDocSession>
   consumePendingOpenIntent(): Promise<MobileDocSession | null>
   readFileBytes(sessionId: string): Promise<ReadFileBytesResult>
+  /**
+   * Opens the active protected HWP/HWPX document with `password`: the plain document comes back
+   * as from `readFileBytes`, and saves lock it with the same password. A wrong password is a
+   * `PASSWORD_PROTECTED` error with `mobile.hwp.wrongPassword`.
+   */
+  hwpUnlock(sessionId: string, password: string): Promise<ReadFileBytesResult>
   hwpNewTabs(sessionId: string, bytesBase64: string, format: 'hwp' | 'hwpx'): Promise<TabSpot[]>
   saveFileBytes(
     sessionId: string,
@@ -420,6 +426,8 @@ export function createMobileClient(transport: MobileTransport): MobileClient {
       invokeMobileCommand(transport, 'mobile_consume_pending_open_intent'),
     readFileBytes: (sessionId) =>
       invokeMobileCommand(transport, 'mobile_read_file_bytes', { sessionId }),
+    hwpUnlock: (sessionId, password) =>
+      invokeMobileCommand(transport, 'mobile_hwp_unlock', { sessionId, password }),
     hwpNewTabs: (sessionId, bytesBase64, format) =>
       invokeMobileCommand(transport, 'mobile_hwp_new_tabs', { sessionId, bytesBase64, format }),
     saveFileBytes: (sessionId, bytesBase64, hwpFix) =>

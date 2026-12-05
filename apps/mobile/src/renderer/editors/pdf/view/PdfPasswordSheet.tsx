@@ -14,6 +14,7 @@ import { IconPdfEye, IconPdfEyeOff } from './icons'
 export function PdfPasswordSheet({
   fileName,
   wrong,
+  titleKey = 'pdfViewPasswordTitle',
   t,
   onSubmit,
   onCancel,
@@ -21,6 +22,8 @@ export function PdfPasswordSheet({
   readonly fileName: string
   /** The previous password was not the right one. */
   readonly wrong: boolean
+  /** The sheet's title; the rest of the sheet fits any password-protected file. */
+  readonly titleKey?: MobileStringKey
   readonly t: (key: MobileStringKey, params?: Params) => string
   readonly onSubmit: (password: string) => void
   readonly onCancel: () => void
@@ -30,7 +33,7 @@ export function PdfPasswordSheet({
   return (
     <Sheet
       open
-      title={t('pdfViewPasswordTitle')}
+      title={t(titleKey)}
       closeLabel={t('cancel')}
       onClose={onCancel}
       testId="pdf-password-sheet"
@@ -96,8 +99,14 @@ export function PdfPasswordSheet({
   )
 }
 
-/** A password prompt that shows PdfPasswordSheet over the app in `lang`. */
-export function createSheetPasswordPrompt(lang: Lang): PdfPasswordPrompt {
+/**
+ * A password prompt that shows PdfPasswordSheet over the app in `lang`. Other protected files
+ * (HWP, HWPX) use it with their own title.
+ */
+export function createSheetPasswordPrompt(
+  lang: Lang,
+  titleKey: MobileStringKey = 'pdfViewPasswordTitle',
+): PdfPasswordPrompt {
   const t = (key: MobileStringKey, params?: Params) => translateMobile(lang, key, params)
   return ({ fileName, wrong }) =>
     new Promise<string | null>((resolve) => {
@@ -121,6 +130,7 @@ export function createSheetPasswordPrompt(lang: Lang): PdfPasswordPrompt {
           <PdfPasswordSheet
             fileName={fileName}
             wrong={wrong}
+            titleKey={titleKey}
             t={t}
             onSubmit={(password) => finish(password)}
             onCancel={() => finish(null)}

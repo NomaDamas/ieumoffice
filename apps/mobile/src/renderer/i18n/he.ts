@@ -116,6 +116,8 @@ export const he = {
   readonlyShareNotice: 'לא ניתן לדרוס קבצים משותפים זמניים. השתמש ב״שמור בשם״.',
   hwpTrackingDroppedNotice: 'המסמך נפתח בטקסט הנוכחי; מעקב שינויים לא יישמר.',
   hwpProtectedSaveError: 'לא ניתן לשמור מסמכי HWP מוגני סיסמה או להפצה.',
+  hwpPasswordTitle: 'מסמך HWP זה מוגן בסיסמה',
+  hwpPasswordUnsupported: 'עדיין לא ניתן לפתוח סוג הגנה זה של מסמך HWP.',
   hwpProtectedShareError: 'מסמכי HWP מוגנים ניתנים לשיתוף כקובץ מקורי בלבד.',
   hwpVerifyFailedPrompt: 'אימות שמירת HWP נכשל. שמור כ-HWPX.',
   hwpBackupFailedError: 'גיבוי לפני דריסה נכשל; השמירה בוטלה.',

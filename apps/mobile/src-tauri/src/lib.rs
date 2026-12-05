@@ -91,6 +91,7 @@ pub fn run() {
             commands::files::mobile_open_recent_doc,
             commands::files::mobile_consume_pending_open_intent,
             commands::files::mobile_read_file_bytes,
+            commands::files::mobile_hwp_unlock,
             commands::files::mobile_hwp_new_tabs,
             commands::files::mobile_save_file_bytes,
             commands::files::mobile_save_as_file_bytes,

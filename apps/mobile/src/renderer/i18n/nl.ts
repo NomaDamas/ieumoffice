@@ -123,6 +123,8 @@ export const nl = {
     'Document geopend met huidige tekst; wijzigingsgeschiedenis wordt niet bewaard.',
   hwpProtectedSaveError:
     'Met wachtwoord beveiligde of distributie-HWP-documenten kunnen niet worden opgeslagen.',
+  hwpPasswordTitle: 'Dit HWP-document is beveiligd met een wachtwoord',
+  hwpPasswordUnsupported: 'Dit soort beveiliging van HWP-documenten kan nog niet worden geopend.',
   hwpProtectedShareError:
     'Beveiligde HWP-documenten kunnen alleen als ongewijzigd origineel worden gedeeld.',
   hwpVerifyFailedPrompt: 'HWP-verificatie mislukt. Sla op als HWPX.',

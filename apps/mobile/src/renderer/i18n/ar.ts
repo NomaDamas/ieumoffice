@@ -116,6 +116,8 @@ export const ar = {
   readonlyShareNotice: 'لا يمكن الكتابة فوق الملفات المشتركة المؤقتة. استخدم «حفظ باسم».',
   hwpTrackingDroppedNotice: 'تم فتح المستند بالنص الحالي ولن يُحتفظ بسجل التغييرات عند الحفظ.',
   hwpProtectedSaveError: 'لا يمكن حفظ مستندات HWP المحمية بكلمة مرور أو المخصصة للتوزيع.',
+  hwpPasswordTitle: 'مستند HWP هذا محمي بكلمة مرور',
+  hwpPasswordUnsupported: 'لا يمكن فتح هذا النوع من حماية مستندات HWP بعد.',
   hwpProtectedShareError: 'لا يمكن مشاركة مستندات HWP المحمية إلا بنسختها الأصلية.',
   hwpVerifyFailedPrompt: 'فشل التحقق من حفظ HWP. احفظ الملف بصيغة HWPX.',
   hwpBackupFailedError: 'فشل النسخ الاحتياطي قبل الاستبدال؛ تم إيقاف الحفظ لحماية الملف الأصلي.',

@@ -114,6 +114,8 @@ export const zh = {
   readonlyShareNotice: '外部共享的临时文件无法覆盖保存，请使用“另存为”。',
   hwpTrackingDroppedNotice: '已按当前正文打开修订记录文档，保存时不会保留修订痕迹。',
   hwpProtectedSaveError: '受密码保护或分发版 HWP 文档无法保存。',
+  hwpPasswordTitle: '此 HWP 文档受密码保护',
+  hwpPasswordUnsupported: '暂时无法打开这种 HWP 文档保护方式。',
   hwpProtectedShareError: '受密码保护或分发版 HWP 文档仅支持按原文件分享。',
   hwpVerifyFailedPrompt: 'HWP 保存校验失败，建议另存为 HWPX。',
   hwpBackupFailedError: '覆盖前备份失败，已中止保存以保护原文件。',
