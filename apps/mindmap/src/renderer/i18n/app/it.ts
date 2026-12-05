@@ -112,6 +112,8 @@ export const it = {
   openUnreadable: 'Impossibile leggere questo file',
   openRejected: 'Questo file non può essere aperto a causa delle dimensioni o della struttura',
   labelHint: 'Separa più etichette con le virgole',
+  hiddenLinkChangeBody:
+    'Se continui, il collegamento nascosto a un altro argomento o a un allegato andrà perso. Vuoi continuare?',
   linkHint: 'Inserisci un indirizzo web (http, https) o un indirizzo e-mail (mailto)',
   linkPreviewOption: 'Recupera immagine e titolo di anteprima',
   linkPreviewNote:

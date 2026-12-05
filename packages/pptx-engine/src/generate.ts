@@ -445,15 +445,6 @@ function patchRunProps(runXml: string, run: TextRun): string {
     }
     runXml = patchRunHlink(runXml, run)
     if (run.highlightEdited) runXml = patchRunHighlight(runXml, run.highlight)
-    // "Withheld from the model" is not one of the attributes patched above, so an
-    // existing mark would be left alone here — which is right for an untouched
-    // run. Apply or clear it when the model disagrees, otherwise clearing a mark
-    // in the editor would silently keep withholding the words on disk.
-    if (run.redact) {
-      runXml = syncRedactExt(runXml, 'a:rPr', run.redact)
-    } else if (hasRedactExtIn(runXml)) {
-      runXml = syncRedactExt(runXml, 'a:rPr')
-    }
   } else {
     // No rPr: inject a minimal rPr after <a:r> (no font slots injected when the font is untouched,
     // so inheritance applies)
@@ -474,6 +465,9 @@ function patchRunProps(runXml: string, run: TextRun): string {
     const inner = color + highlight + font + hlinkXml(run)
     const rpr = inner ? `<a:rPr${attrs}>${inner}</a:rPr>` : `<a:rPr${attrs}/>`
     runXml = runXml.replace(/(<a:r(?:\s[^>]*)?>)/, `$1${rpr}`)
+  }
+  if (run.redact || (hasRPr && hasRedactExtIn(runXml))) {
+    runXml = syncRedactExt(runXml, 'a:rPr', run.redact)
   }
   return runXml
 }

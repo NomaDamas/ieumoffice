@@ -110,6 +110,8 @@ export const en = {
   openUnreadable: 'This file cannot be read',
   openRejected: 'This file cannot be opened because of its size or structure',
   labelHint: 'Separate several labels with commas',
+  hiddenLinkChangeBody:
+    'If you continue, the hidden link to another topic or attachment will be lost. Continue?',
   linkHint: 'Enter a web address (http, https) or an email address (mailto)',
   linkPreviewOption: 'Fetch the preview picture and title',
   linkPreviewNote: 'Pressing OK visits this site once. The picture is saved inside the map file',

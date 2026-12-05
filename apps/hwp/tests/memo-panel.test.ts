@@ -536,7 +536,7 @@ describe('the memo panel screen', () => {
     const bridge = panelBridge([])
     const { onModalOpenChange } = await mountPanel(bridge, true)
     expect(onModalOpenChange).toHaveBeenLastCalledWith(false)
-    expect(bridge.setMemoLock).toHaveBeenLastCalledWith(false)
+    expect(bridge.setMemoLock).toHaveBeenLastCalledWith(false, expect.any(String))
   })
 
   it('opens the modal on the selection, locks the editor, and saves with Ctrl+Enter', async () => {
@@ -574,7 +574,11 @@ describe('the memo panel screen', () => {
     // the author is the setting/PC name, read-only in the dialog
     expect(dialog?.querySelector('.memo-author-value')?.textContent).toBe('Mina')
     expect(setMemoModalOpen).toHaveBeenCalledWith(true)
-    expect(bridge.setMemoLock).toHaveBeenLastCalledWith(true)
+    expect(bridge.setMemoLock).toHaveBeenLastCalledWith(true, expect.any(String))
+    const owner = vi.mocked(bridge.setMemoLock).mock.lastCall?.[1]
+    expect(vi.mocked(bridge.setMemoLock).mock.invocationCallOrder.at(-1)).toBeLessThan(
+      vi.mocked(bridge.memoSelection).mock.invocationCallOrder[0],
+    )
     expect(onModalOpenChange).toHaveBeenLastCalledWith(true)
 
     const textarea = dialog!.querySelector<HTMLTextAreaElement>('.memo-textarea')!
@@ -588,10 +592,10 @@ describe('the memo panel screen', () => {
     })
     await settle()
 
-    expect(insertMemo).toHaveBeenCalledWith(at, 'Mina', 'a new memo')
+    expect(insertMemo).toHaveBeenCalledWith(at, 'Mina', 'a new memo', { memoLockOwner: owner })
     expect(document.querySelector('.memo-modal')).toBeNull()
     expect(setMemoModalOpen).toHaveBeenLastCalledWith(false)
-    expect(bridge.setMemoLock).toHaveBeenLastCalledWith(false)
+    expect(bridge.setMemoLock).toHaveBeenLastCalledWith(false, owner)
     expect(onModalOpenChange).toHaveBeenLastCalledWith(false)
   })
 

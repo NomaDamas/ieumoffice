@@ -128,6 +128,11 @@ export const en = {
   hwpLostNotice:
     'The editor restarted, so this document can no longer be edited or saved here. Please open it again. If there is a recovery copy of unsaved changes, you can restore it on the home screen.',
   hwpLostReopen: 'Open again',
+  hwpFlowAiBusy: 'AI is working on this document. You can resume typing when it finishes.',
+  hwpFlowRecoveryFailed:
+    'The recovery copy could not be saved. Your reading-view edits are in memory. Retry or share the copy before closing.',
+  homeInterruptedSafWrite:
+    'An Android save was interrupted. A copy of the original file remains available for recovery.',
   imageTooLargeError: 'Image exceeds the 5 MiB size limit.',
   imageUnsupportedTypeError: 'Only PNG, JPG, GIF, and WebP images are supported.',
   aiTitle: 'AI Assistant',

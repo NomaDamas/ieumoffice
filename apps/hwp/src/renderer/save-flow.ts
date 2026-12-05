@@ -31,14 +31,13 @@ export interface SaveEditorPort {
   savedCopiesAgree?(): Promise<boolean>
   /** the memos the editor holds; null when it cannot list them */
   listMemos(): Promise<MemoSnapshot[] | null>
-  /** hold off user input while memos are listed and the bytes are exported */
-  setMemoLock(locked: boolean): Promise<unknown>
+  documentRevision(): Promise<number>
   /** how the editor lays out the given tabs; null for one it cannot measure */
   measureTabs(spots: TabSpot[]): Promise<(TabMeasure | null)[]>
   /** the document's preview as it is now: its first lines and first page (decision 0146) */
   savePreview(): Promise<SavePreview>
   /** clear the editor's unsaved state after the host stored the bytes */
-  notifySaved(fileName?: string): Promise<unknown>
+  notifySaved(fileName?: string, expectedRevision?: number): Promise<unknown>
 }
 
 export type SaveOutcome =
@@ -104,30 +103,21 @@ async function measuredTabs(
 }
 
 /**
- * Export HWPX with the memo list the bytes correspond to. The editor is locked while both
- * happen, so no keystroke can add or remove a memo between the list and the export. If the
- * lock cannot be taken, the list is not trusted (only raw memo records are checked) but the
- * save still goes ahead; a save never fails over this.
+ * Trust the live memo list only if it and the HWPX export saw the same revision.
+ * When an edit slips in, the main process can still check the raw memo records.
  */
 async function exportHwpxWithMemos(editor: SaveEditorPort): Promise<{
   bytes: Uint8Array
   memos: MemoSnapshot[] | null
+  revision: number | null
 }> {
-  let locked = false
-  try {
-    await editor.setMemoLock(true)
-    locked = true
-  } catch {
-    // fall through: export without a list
-  }
-  if (!locked) return { bytes: await editor.exportHwpx(), memos: null }
-  try {
-    const memos = await editor.listMemos().catch(() => null)
-    const bytes = await editor.exportHwpx()
-    return { bytes, memos }
-  } finally {
-    await editor.setMemoLock(false).catch(() => {})
-  }
+  const before = await editor.documentRevision().catch(() => null)
+  const memos = before === null ? null : await editor.listMemos().catch(() => null)
+  const bytes = await editor.exportHwpx()
+  const after = before === null ? null : await editor.documentRevision().catch(() => null)
+  return before !== null && before === after
+    ? { bytes, memos, revision: before }
+    : { bytes, memos: null, revision: null }
 }
 
 export type StalenessAction = 'save' | 'saveAs' | 'print' | 'pdf' | 'submission'
@@ -292,6 +282,7 @@ export async function runSave(
 
   let bytes: Uint8Array
   let memos: MemoSnapshot[] | null | undefined
+  let hwpxRevision: number | null = null
   try {
     if (begin.format === 'hwp') {
       const verify = await editor.exportHwpVerify()
@@ -310,6 +301,7 @@ export async function runSave(
       const exported = await exportHwpxWithMemos(editor)
       bytes = exported.bytes
       memos = exported.memos
+      hwpxRevision = exported.revision
     }
   } catch (error) {
     api.abortSave()
@@ -332,7 +324,11 @@ export async function runSave(
     return { kind: 'failed', reason: 'write', detail: commit.error }
   }
   // the file is already written; a failed notification only leaves the editor's own dirty flag set
-  await editor.notifySaved(fileNameOf(commit.path)).catch(() => {})
+  if (begin.format === 'hwp') {
+    await editor.notifySaved(fileNameOf(commit.path)).catch(() => {})
+  } else if (hwpxRevision !== null) {
+    await editor.notifySaved(fileNameOf(commit.path), hwpxRevision).catch(() => {})
+  }
   return {
     kind: 'saved',
     path: commit.path,

@@ -194,7 +194,7 @@ describe('the launch and the thread', () => {
       'web_search="disabled"',
     ])
     // the chat process alone also starts with Codex's image tool off; agent mode does not inherit it
-    expect(codexAppServerLaunchArgs()).toEqual([
+    expect(codexAppServerLaunchArgs('linux')).toEqual([
       'app-server',
       ...CODEX_CONFIG_OVERRIDES.flatMap((override) => ['-c', override]),
       '-c',
@@ -841,6 +841,45 @@ describe('a running session', () => {
     await tick()
     expect(server().received.at(-1)).toEqual({ id: 'srv-2', result: { decision: 'decline' } })
     expect(events.some((event) => event.type === 'permission')).toBe(false)
+    session.stop()
+  })
+
+  it('rejects a pending write after the file opens and a move into project metadata', async () => {
+    const path = 'C:\\Users\\me\\Project\\later.md'
+    let open: string[] = []
+    const { run, events, server } = await start(
+      baseHandlers({ 'turn/start': () => ({ turn: { id: 'tu1' } }) }),
+      { mode: 'ask-writes', openDocuments: [], getOpenDocuments: () => open },
+    )
+    const session = await run
+    await session.send('edit')
+    const request = (id: string, change: { path: string; kind: unknown }) => {
+      server().send({
+        method: 'item/started',
+        params: { item: { type: 'fileChange', id, changes: [{ ...change, diff: '' }] } },
+      })
+      server().send({
+        id,
+        method: 'item/fileChange/requestApproval',
+        params: { itemId: id },
+      })
+    }
+    request('pending', { path, kind: 'update' })
+    await tick()
+    const asked = events.find((event) => event.type === 'permission')
+    if (asked?.type !== 'permission') throw new Error('Expected a pending write')
+    open = [path]
+    session.answer(asked.request.id, { allow: true })
+    request('already-open', { path, kind: 'update' })
+    request('project-metadata', {
+      path: 'ordinary.md',
+      kind: { type: 'update', movePath: 'nested/.ieumoffice/memory.md' },
+    })
+    await tick()
+    expect(events.filter((event) => event.type === 'permission')).toHaveLength(1)
+    for (const id of ['pending', 'already-open', 'project-metadata']) {
+      expect(server().received).toContainEqual({ id, result: { decision: 'decline' } })
+    }
     session.stop()
   })
 

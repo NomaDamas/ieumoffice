@@ -219,6 +219,7 @@ const READING_CALLS: ReadonlySet<string> = new Set([
   'showMemoAnchors',
   'selectMemo',
   'setMemoLock',
+  'notifySavedAtRevision',
   'installWorkpaneMenu',
   'findMatches',
   'revealFindMatch',

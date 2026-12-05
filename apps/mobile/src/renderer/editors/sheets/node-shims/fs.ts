@@ -55,11 +55,15 @@ export function closeSync(descriptor: number): void {
   mobileVfs.closeSync(descriptor)
 }
 
+/** The flags the save modules pass along; the in-memory layer does not read them. */
+export const constants = { COPYFILE_EXCL: 1, O_WRONLY: 1, O_TRUNC: 512 } as const
+
 export function existsSync(path: string): boolean {
   return mobileVfs.has(path)
 }
 
 export default {
+  constants,
   readFileSync,
   writeFileSync,
   openSync,

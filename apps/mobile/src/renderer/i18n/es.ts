@@ -130,6 +130,11 @@ export const es = {
   hwpLostNotice:
     'El editor se reinició y este documento ya no se puede editar ni guardar aquí. Ábrelo de nuevo. Si hay una copia de recuperación de los cambios sin guardar, puedes restaurarla en la pantalla de inicio.',
   hwpLostReopen: 'Abrir de nuevo',
+  hwpFlowAiBusy: 'La IA está trabajando en el documento. Podrás seguir escribiendo cuando termine.',
+  hwpFlowRecoveryFailed:
+    'No se pudo guardar la copia de recuperación. Los cambios de la vista de lectura están en memoria. Vuelve a intentarlo o comparte la copia antes de cerrar.',
+  homeInterruptedSafWrite:
+    'Se interrumpió un guardado en Android. Queda una copia del archivo original para su recuperación.',
   imageTooLargeError: 'La imagen supera el límite de 5 MiB.',
   imageUnsupportedTypeError: 'Solo se admiten imágenes PNG, JPG, GIF y WebP.',
   aiTitle: 'Asistente IA',

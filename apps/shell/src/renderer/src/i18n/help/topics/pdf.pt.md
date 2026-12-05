@@ -72,6 +72,7 @@ Ferramentas de desenho: **Desenho livre, Retângulo, Elipse, Linha, Seta, Nota**
 
 - **Girar / Excluir página / Reordenar**: arraste as miniaturas para reordenar; a exclusão pede confirmação.
 - **Várias páginas de uma vez**: clique nas miniaturas com Ctrl ou Shift pressionado para selecionar várias páginas. Delete as exclui; Ctrl+C, Ctrl+X e Ctrl+V copiam, recortam e colam. As páginas copiadas também podem ser coladas em outra guia de PDF, e a colagem é salva no arquivo na hora. Se as miniaturas estiverem fechadas, o botão na borda esquerda da área de páginas as reabre.
+- **Imagens como páginas**: arraste arquivos de imagem (JPG, PNG, WebP, GIF, BMP) do gerenciador de arquivos. Soltos entre as miniaturas, entram nesse ponto; soltos sobre uma página da vista principal, entram antes dela pela metade superior ou depois dela pela metade inferior. Cada imagem vira uma página do tamanho da página vizinha, em paisagem se a imagem for larga. O resultado é salvo no arquivo na hora.
 - **Importar páginas**: traga páginas de outro PDF para o documento. **Inserir página em branco** adiciona uma página vazia.
 - **Substituir páginas** troca um intervalo por páginas oriundas de outro documento; **Recortar páginas** apara as margens, com a opção de aplicar a todas as páginas.
 - **Tamanho da página** redimensiona todas as páginas para um único tamanho de papel; **Inverter ordem** inverte o documento de trás para a frente.

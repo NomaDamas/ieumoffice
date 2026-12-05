@@ -3,8 +3,10 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 use tauri_plugin_ieum_mobile::fs::{
-    HostFileBridge, MockPickedDoc, NativeFileBridge, NativeFsError, NativeFsErrorKind,
+    HostFileBridge, MockPickedDoc, NativeFileBridge, NativeFsError, NativeFsErrorKind, SAF_RECOVERY_DIR,
+    has_interrupted_saf_write,
     write_new_uri_from_file, write_uri_from_file,
 };
 
@@ -99,6 +101,7 @@ fn a_write_that_breaks_halfway_puts_the_original_back() {
         original
     );
     assert!(left_over_files(&dir.join("work")).is_empty());
+    assert!(!has_interrupted_saf_write(&dir.join("work"), next_launch()));
 }
 
 #[test]
@@ -135,12 +138,39 @@ fn keeps_the_rollback_copy_when_the_original_cannot_be_put_back() {
         write_uri_from_file(&bridge, "content://docs/c.md", &src, &dir.join("work")).unwrap_err();
 
     assert!(err.detail.contains("NOT restored"), "{}", err.detail);
-    let kept = left_over_files(&dir.join("work"));
-    assert_eq!(kept.len(), 1, "{kept:?}");
+    let work = dir.join("work");
+    let recovery = work.join(SAF_RECOVERY_DIR);
+    let kept = left_over_files(&recovery);
+    assert_eq!(kept.len(), 2, "{kept:?}");
+    let marker = kept.iter().find(|name| name.ends_with(".pending")).unwrap();
+    assert_eq!(std::fs::read_to_string(recovery.join(marker)).unwrap(), "content://docs/c.md");
     assert_eq!(
-        std::fs::read(dir.join("work").join(&kept[0])).unwrap(),
+        std::fs::read(recovery.join(marker).with_extension("")).unwrap(),
         original
     );
+    assert!(has_interrupted_saf_write(&work, next_launch()));
+}
+
+fn next_launch() -> SystemTime {
+    SystemTime::now() + Duration::from_secs(1)
+}
+
+#[test]
+fn only_an_earlier_unfinished_write_with_a_backup_is_reported() {
+    let work = work_dir();
+    let recovery = work.join(SAF_RECOVERY_DIR);
+    std::fs::create_dir(&recovery).unwrap();
+    let old_run_cutoff = SystemTime::UNIX_EPOCH;
+    std::fs::write(recovery.join("rollback-1"), b"original").unwrap();
+    std::fs::write(recovery.join("rollback-1.complete"), b"content://docs/valid").unwrap();
+    std::fs::write(recovery.join("rollback-2.pending"), b"content://docs/missing").unwrap();
+    std::fs::write(recovery.join("rollback-3"), b"copy interrupted before the marker").unwrap();
+    assert!(!has_interrupted_saf_write(&work, next_launch()));
+    std::fs::write(recovery.join("rollback-3.pending"), b"content://docs/interrupted").unwrap();
+    assert!(!has_interrupted_saf_write(&work, old_run_cutoff));
+    assert!(has_interrupted_saf_write(&work, next_launch()));
+    std::fs::rename(recovery.join("rollback-3.pending"), recovery.join("rollback-3.complete")).unwrap();
+    assert!(!has_interrupted_saf_write(&work, next_launch()));
 }
 
 #[test]

@@ -156,6 +156,8 @@ export interface AgentManagerDeps {
   aiSettings: () => AiSettings
   /** absolute paths of documents open in tabs */
   openDocuments: () => string[]
+  /** folders registered in the app's project list */
+  projectRoots?: (() => readonly string[]) | undefined
   /** the app's data folder; protected, and the skill copy lives under it */
   userData: string
   homeDir?: string | undefined
@@ -220,6 +222,8 @@ export function projectFolderProblem(
   }
   if (!info.isDirectory()) return 'not-a-folder'
   const root = comparablePath(folder, folder, platform)
+  const pathParts = root.split(platform === 'win32' ? '\\' : '/')
+  if (pathParts.some((part) => part.toLowerCase() === '.ieumoffice')) return 'protected'
   if (parse(root).root === root || comparablePath(parse(root).root, root, platform) === root) {
     return 'drive-root'
   }
@@ -533,7 +537,6 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
       if (!connection) return { ok: false, failure: { reason: 'not-connected' } }
 
       const id = randomUUID()
-      const openAtStart = deps.openDocuments()
       const entry: LiveSession = {
         id,
         ownerId,
@@ -541,9 +544,7 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
         session: undefined,
         sessionDir: undefined,
         projectRoot,
-        protectedDocuments: new Set(
-          openAtStart.map((path) => comparablePath(path, path, platform)),
-        ),
+        protectedDocuments: new Set(),
         warnedDocuments: new Set(),
         relayAsks: new Map(),
       }
@@ -611,6 +612,18 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           ),
         )
         if (stopped()) return STOPPED_WHILE_STARTING
+        const openDocuments = deps.openDocuments()
+        entry.protectedDocuments = new Set(
+          openDocuments.map((path) => comparablePath(path, path, platform)),
+        )
+        const root = comparablePath(projectRoot, projectRoot, platform)
+        const metadata = new Map([[root, join(projectRoot, '.ieumoffice')]])
+        for (const folder of deps.projectRoots?.() ?? []) {
+          const key = comparablePath(folder, root, platform)
+          if (isInsidePath(key, root, platform) && !metadata.has(key)) {
+            metadata.set(key, join(folder, '.ieumoffice'))
+          }
+        }
         const options: AgentSessionOptions = {
           projectRoot,
           mode: request.mode,
@@ -618,8 +631,9 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
           effort: config?.effort,
           cliPath: config?.cliPath,
           instructions: instructions.text,
-          openDocuments: openAtStart,
-          protectedPaths,
+          openDocuments,
+          getOpenDocuments: deps.openDocuments,
+          protectedPaths: [...protectedPaths, ...metadata.values()],
           skillBundleDir: skills?.dir,
           appMcp: appMcp ? { url: appMcp.url, token: appMcp.token } : undefined,
           userMcpRelays: relayList.length > 0 ? relayList : undefined,
@@ -703,7 +717,6 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
       for (const path of current) {
         const key = comparablePath(path, path, platform)
         if (entry.protectedDocuments.has(key)) continue
-        entry.protectedDocuments.add(key)
         if (!entry.warnedDocuments.has(key)) {
           entry.warnedDocuments.add(key)
           added.push(path)
@@ -712,8 +725,6 @@ export function createAgentManager(deps: AgentManagerDeps): AgentManager {
       if (added.length > 0) {
         deps.emit(ownerId, sessionId, { type: 'documents-unprotected', paths: added })
       }
-      // tabs opened or closed since the last message count from here on
-      entry.session.setOpenDocuments(current)
       await entry.session.send(text)
     },
 

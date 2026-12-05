@@ -3497,6 +3497,43 @@ button {
   background: var(--accent);
 }
 
+/* pictures dropped from the OS after the last thumbnail */
+.pdf-thumb-dropafter {
+  position: relative;
+}
+
+.pdf-thumb-dropafter::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* pictures dragged over a page in the main view: where the new pages go */
+.pdf-page-dropbefore::after,
+.pdf-page-dropafter::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--accent);
+  z-index: 50;
+  pointer-events: none;
+}
+
+.pdf-page-dropbefore::after {
+  top: 0;
+}
+
+.pdf-page-dropafter::after {
+  bottom: 0;
+}
+
 /* ── Signature dialog ── */
 
 .pdf-sign-tabs {

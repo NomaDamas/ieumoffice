@@ -828,14 +828,25 @@ export default function App() {
     const { field, topicId } = fieldRequest
     if (field === 'label') return map.setLabels(topicId, value.split(LABEL_SEPARATORS))
     if (field === 'note') return map.setNote(topicId, value)
-    // Any address is kept; the controller turns down only a reference into the file.
     const address = linkFromInput(value)
-    const taken = map.setLink(topicId, address)
-    if (taken && options) {
-      localStorage.setItem(LINK_PREVIEW_PREF, options.preview ? '1' : '0')
-      if (options.preview && address) fetchLinkPreview(topicId, address, map.mind.newTopicName)
+    const apply = (confirmedHiddenLink: boolean): boolean => {
+      const taken = map.setLink(topicId, address, confirmedHiddenLink)
+      if (taken && options) {
+        localStorage.setItem(LINK_PREVIEW_PREF, options.preview ? '1' : '0')
+        if (options.preview && address) fetchLinkPreview(topicId, address, map.mind.newTopicName)
+      }
+      return taken
     }
-    return taken
+    if (linkInputKind(value) === 'internal' || !map.hasHiddenLink(topicId)) return apply(false)
+    void ask({
+      kind: 'change-hidden-link',
+      title: translate('tbLink'),
+      body: translate('hiddenLinkChangeBody'),
+      confirmLabel: translate(address === null ? 'btnRemove' : 'btnOk'),
+    }).then((confirmed) => {
+      if (confirmed && map.hasHiddenLink(topicId)) apply(true)
+    })
+    return true
   }
 
   /** The page behind a link, read once because the person asked for it in the dialog (decision 0099). */
@@ -1126,6 +1137,9 @@ export default function App() {
           onSubmit={submitField}
           linkKind={linkInputKind}
           previewDefault={previewDefault(fieldRequest.topicId)}
+          hasHiddenLink={
+            fieldRequest.field === 'link' && controller?.hasHiddenLink(fieldRequest.topicId)
+          }
           onClose={() => setFieldRequest(null)}
         />
       )}

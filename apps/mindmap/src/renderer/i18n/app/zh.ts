@@ -105,6 +105,7 @@ export const zh = {
   openUnreadable: '无法读取此文件',
   openRejected: '由于文件大小或结构问题，无法打开',
   labelHint: '多个标签请用逗号分隔',
+  hiddenLinkChangeBody: '继续后，指向其他主题或附件的隐藏链接将丢失。要继续吗？',
   linkHint: '请输入网址（http、https）或邮箱地址（mailto）',
   linkPreviewOption: '获取预览图片和标题',
   linkPreviewNote: '点击“确定”会访问此网站一次。图片会保存在思维导图文件中',

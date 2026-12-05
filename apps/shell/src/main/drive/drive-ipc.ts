@@ -39,7 +39,7 @@ import { DriveFiles, type SyncAnswer, type SyncNotice, type SyncQuestion } from 
 import { createDrivePicker, type DriveAttachBlockReason } from './drive-picker-window'
 import { copyFileName, driveText } from './drive-strings'
 import { createDriveVault, driveTokenSeals } from './drive-vault'
-import { isFreeAi } from './drive-consent'
+import { createDriveRunGuard } from './drive-consent'
 import type { DrivePickerTheme } from '../../shared/drive-picker-api'
 import { setAiRunGuard } from '@genoffice/electron-utils/ai-run-guard'
 
@@ -77,6 +77,7 @@ export interface DriveIpcDeps {
 export interface DriveService {
   /** a local path is a copy of a Drive file: reopen through Drive so a stale copy is refreshed */
   reopen(path: string): Promise<boolean> | null
+  trackMaterials: ReturnType<typeof createDriveRunGuard>['trackMaterials']
   stop(): void
 }
 
@@ -207,13 +208,12 @@ export function registerDriveIpc(deps: DriveIpcDeps): DriveService {
   })
   const ai = new DriveAi({ api: () => connection.api, parse: deps.parse })
 
-  // a document opened from Drive goes out with every AI request of its tab:
-  // a free connection, which may train on it, does not get it (decision 0085)
-  setAiRunGuard('drive', ({ senderId, provider, model }) => {
-    if (!isFreeAi(provider, model)) return null
-    const path = deps.documentOf(senderId)
-    return path && files.entryFor(path) ? t('freeAiDocRefusal') : null
+  const runGuard = createDriveRunGuard({
+    documentOf: deps.documentOf,
+    isDrivePath: (path) => files.inCache(path),
+    refusal: () => t('freeAiDocRefusal'),
   })
+  setAiRunGuard('drive', runGuard.check)
 
   let wasConnected = false
   connection.onChange(() => {
@@ -429,6 +429,7 @@ export function registerDriveIpc(deps: DriveIpcDeps): DriveService {
   })
 
   return {
+    trackMaterials: runGuard.trackMaterials,
     reopen(path) {
       const entry = files.entryFor(path)
       if (!entry) return null

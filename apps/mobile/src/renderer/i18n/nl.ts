@@ -132,6 +132,11 @@ export const nl = {
   hwpLostNotice:
     'De editor is opnieuw gestart; dit document kan hier niet meer worden bewerkt of opgeslagen. Open het opnieuw. Is er een herstelkopie van niet-opgeslagen wijzigingen, dan kunt u die op het startscherm herstellen.',
   hwpLostReopen: 'Opnieuw openen',
+  hwpFlowAiBusy: 'AI werkt aan het document. Zodra AI klaar is, kun je verder typen.',
+  hwpFlowRecoveryFailed:
+    'De herstelkopie kon niet worden opgeslagen. Bewerkingen in de leesweergave staan in het geheugen. Probeer opnieuw of deel de kopie voordat je sluit.',
+  homeInterruptedSafWrite:
+    'Het opslaan op Android is onderbroken. Er is een kopie van het oorspronkelijke bestand beschikbaar voor herstel.',
   imageTooLargeError: 'Afbeelding overschrijdt de limiet van 5 MiB.',
   imageUnsupportedTypeError: 'Alleen PNG-, JPG-, GIF- en WebP-afbeeldingen worden ondersteund.',
   aiTitle: 'AI-assistent',

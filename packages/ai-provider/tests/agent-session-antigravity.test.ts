@@ -385,6 +385,8 @@ describe('startAntigravityAgentSession', () => {
     const sessionDir = await makeTempDir('agy-sess-')
     const protectedGemini = join(projectRoot, '..', '.gemini')
     const openDoc = join(projectRoot, 'open.docx')
+    const pendingDoc = join(projectRoot, 'pending.docx')
+    let open: string[] = []
 
     const { program, recordFile } = await makeFakeAgentAcp({
       tierId: 'g1-ultra-lite-tier',
@@ -407,7 +409,22 @@ describe('startAntigravityAgentSession', () => {
           toolCall: { name: 'write_file', kind: 'edit', rawInput: { Path: openDoc } },
           expectOutcome: 'deny',
         },
-        // 5. Command in ask-commands -> asks user, user allows
+        {
+          toolCall: { name: 'write_pending', kind: 'edit', rawInput: { Path: pendingDoc } },
+          expectOutcome: 'deny',
+        },
+        {
+          toolCall: {
+            name: 'rename_file',
+            kind: 'move',
+            rawInput: {
+              sourcePath: join(projectRoot, 'ordinary.md'),
+              destinationPath: join(projectRoot, 'nested', '.ieumoffice', 'memory.md'),
+            },
+          },
+          expectOutcome: 'deny',
+        },
+        // Command in ask-writes -> asks user, user allows
         {
           toolCall: {
             name: 'run_command',
@@ -425,17 +442,19 @@ describe('startAntigravityAgentSession', () => {
       {
         projectRoot,
         sessionDir,
-        mode: 'ask-commands',
+        mode: 'ask-writes',
         model: 'gemini-3.8-flash',
         effort: 'low',
         instructions: 'Use Korean.',
-        openDocuments: [openDoc],
+        openDocuments: [],
+        getOpenDocuments: () => open,
         protectedPaths: [protectedGemini],
         appMcp: { url: 'http://127.0.0.1:4242/mcp', token: 'app-secret' },
       },
       (event) => {
         events.push(event)
         if (event.type === 'permission') {
+          if (event.request.tool === 'write_pending') open = [...open, pendingDoc]
           holder.session?.answer(event.request.id, { allow: true })
         }
       },
@@ -453,6 +472,7 @@ describe('startAntigravityAgentSession', () => {
     expect(writtenSettings.toolPermission).toBe('request-review')
     expect(writtenSettings.enableTerminalSandbox).toBe(true)
 
+    open = [openDoc]
     await session.send('Check open documents')
     session.stop()
 
@@ -500,13 +520,13 @@ describe('startAntigravityAgentSession', () => {
       ['mcp_rogue_exec', 'deny'],
       ['read_file', 'deny'],
       ['write_file', 'deny'],
+      ['write_pending', 'deny'],
+      ['rename_file', 'deny'],
       ['run_command', 'allow'],
     ])
 
-    // Only run_command asked the user
     const prompted = events.filter((e) => e.type === 'permission')
-    expect(prompted).toHaveLength(1)
-    expect(prompted[0]!.type === 'permission' && prompted[0]!.request.tool).toBe('run_command')
+    expect(prompted.map((event) => event.request.tool)).toEqual(['write_pending', 'run_command'])
 
     // Text, tool updates, turn-done, and ended were emitted
     expect(events.some((e) => e.type === 'text' && e.text === 'Done via Antigravity ACP.')).toBe(

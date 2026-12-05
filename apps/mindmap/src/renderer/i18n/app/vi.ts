@@ -111,6 +111,8 @@ export const vi = {
   openUnreadable: 'Không thể đọc tệp này',
   openRejected: 'Không thể mở tệp này do kích thước hoặc cấu trúc của tệp',
   labelHint: 'Phân tách nhiều nhãn bằng dấu phẩy',
+  hiddenLinkChangeBody:
+    'Nếu tiếp tục, liên kết ẩn đến chủ đề khác hoặc tệp đính kèm sẽ bị mất. Bạn có muốn tiếp tục không?',
   linkHint: 'Nhập địa chỉ web (http, https) hoặc địa chỉ email (mailto)',
   linkPreviewOption: 'Lấy hình và tiêu đề xem trước',
   linkPreviewNote: 'Nhấn OK sẽ truy cập trang này một lần. Hình được lưu bên trong tệp bản đồ',

@@ -1884,7 +1884,7 @@ export async function activateFormulaClosure(
   }
   if (indexedCount > CLOSURE_MAX_CELLS) return giveUp()
   if (inputs.every((sheet) => sheet.formulas.length === 0)) return giveUp()
-  const closure = computeFormulaClosure(inputs, CLOSURE_MAX_CELLS)
+  const closure = computeFormulaClosure(inputs, CLOSURE_MAX_CELLS, recalculableNames)
   if (!closure.ok) return giveUp()
   // Structural edits made while analyzing would shift the coordinates the
   // closure was computed in.

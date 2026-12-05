@@ -109,6 +109,8 @@ export const ko = {
   openUnreadable: '읽을 수 없는 파일입니다',
   openRejected: '파일의 크기나 구조 때문에 열 수 없습니다',
   labelHint: '쉼표로 나누어 여러 개를 적을 수 있습니다',
+  hiddenLinkChangeBody:
+    '계속하면 다른 토픽이나 첨부 파일로 연결되는 숨은 링크가 사라집니다. 계속할까요?',
   linkHint: '웹 주소(http, https)나 메일 주소(mailto)를 적습니다',
   linkPreviewOption: '미리보기 그림과 제목 가져오기',
   linkPreviewNote:

@@ -9,7 +9,11 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { handlePdfControl, type ControlRequest } from './control'
-import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
+import type {
+  CSSProperties,
+  DragEvent as ReactDragEvent,
+  MouseEvent as ReactMouseEvent,
+} from 'react'
 // legacy build: the modern build relies on new APIs like Math.sumPrecise that the current
 // Electron V8 lacks, making embedded font parsing fail and whole pages render as garbled raw char codes
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -413,6 +417,13 @@ import { probePageGeometry } from './page-probe'
 import { loadPdfForView } from './open-document'
 import { PdfThumb, ThumbPendingOverlay } from './PdfThumb'
 import type { ThumbMenu } from './PdfThumb'
+import {
+  dragCarriesPictures,
+  dropSlotAt,
+  droppedFiles,
+  isPictureFile,
+  pageImageBytes,
+} from './image-drop'
 import { SignDropOverlay, signPlaceK, imagePlaceK, staticFormFillPlaceK } from './SignDropOverlay'
 import { SIGN_COLOR_KEY, parseSignColor } from './signature-colors'
 import {
@@ -8349,6 +8360,95 @@ export default function App() {
     })
   }
 
+  // ── Pictures dropped from the OS as new pages ──
+  /** Thumbnail slot an image drag would land in: the visible index the pages go before */
+  const [imageDropSlot, setImageDropSlot] = useState<number | null>(null)
+  /** Page in the main view an image drag is over, and which side of it the pages go */
+  const [imageDropPage, setImageDropPage] = useState<{ origIdx: number; after: boolean } | null>(
+    null,
+  )
+  /** The page under the pointer in the main view, and whether it is over its lower half */
+  const pageDropAt = (e: ReactDragEvent): { origIdx: number; after: boolean } | null => {
+    const page = (e.target as HTMLElement | null)?.closest<HTMLElement>('.pdf-page[data-page]')
+    if (!page) return null
+    const r = page.getBoundingClientRect()
+    return { origIdx: Number(page.dataset.page), after: e.clientY >= (r.top + r.bottom) / 2 }
+  }
+  const imageDropAllowed = (e: ReactDragEvent): boolean =>
+    !readOnly &&
+    !!filePath &&
+    !!window.pdfApi.insertImagePages &&
+    dragCarriesPictures(e.dataTransfer)
+
+  /** Thumbnail slot under the pointer: before the thumb whose upper half it is over */
+  const thumbSlotAt = (container: HTMLElement, y: number): number =>
+    dropSlotAt(
+      Array.from(container.querySelectorAll<HTMLElement>('.pdf-thumb')).map((el) =>
+        el.getBoundingClientRect(),
+      ),
+      y,
+    )
+
+  /** Insert the dropped pictures, one page each, after a page (original index); -1 = front */
+  const insertImagePages = async (afterOrigIdx: number, files: File[]): Promise<void> => {
+    const insert = window.pdfApi.insertImagePages
+    if (!filePath || !insert) return
+    if (readOnly) {
+      showNotice(readOnlyReason)
+      return
+    }
+    if (documentEncrypted || encryption !== null) {
+      showNotice(t('pageClipProtected'))
+      return
+    }
+    const pictures = files.filter(isPictureFile)
+    if (pictures.length === 0) {
+      showNotice(t('imagePagesNone'))
+      return
+    }
+    const read = await Promise.all(pictures.map(pageImageBytes))
+    const images = read.filter((b): b is Uint8Array => b !== null)
+    const skipped = read.length - images.length
+    if (images.length === 0) {
+      showNotice(t('imagePagesNone'))
+      return
+    }
+    // the new pages take the size of the page they follow (the first page for the front)
+    const order = visListOf(orderRef.current)
+    const neighbor = afterOrigIdx >= 0 ? afterOrigIdx : order[0]
+    const size =
+      neighbor !== undefined && (allSizes[neighbor] ?? blankSizeNow(neighbor))
+        ? geomDispSize(pageGeomRef.current(neighbor))
+        : { width: 595.28, height: 841.89 }
+    // the flush bakes the visible order into the file, so the anchor becomes its visible position
+    const afterPageIndex = afterOrigIdx >= 0 ? order.indexOf(afterOrigIdx) : -1
+    await flushThen(async () => {
+      const before = await window.pdfApi.readFile(filePath)
+      const result = await insert({
+        path: filePath,
+        afterPageIndex,
+        images,
+        paper: { w: size.width, h: size.height },
+      })
+      if (!result.ok) {
+        if (result.protected) showNotice(t('pageClipProtected'))
+        else opFailed(result.error)
+        return
+      }
+      await aiReadRef.current?.afterPageOperation().catch(() => null)
+      await reloadWritten(before)
+      // the reloaded file is in visible order: the new pages follow the anchor
+      const first = afterPageIndex + 1
+      setPageSel({
+        pages: Array.from({ length: result.insertedCount }, (_, i) => first + i),
+        anchor: first,
+      })
+      setPasteLanding(first)
+      const added = t('imagePagesAdded', { n: result.insertedCount })
+      showNotice(skipped > 0 ? `${added} · ${t('imagePagesSkipped', { n: skipped })}` : added)
+    })
+  }
+
   /** Pending edit like a new slide in Slides: shows up at once, drags, undoes, lands in the file on save. -1 / null = first page */
   const insertBlankPage = (
     afterOrigIdx: number | null,
@@ -12227,10 +12327,43 @@ export default function App() {
                   if (dragFrom !== null) thumbDragScroll.track(e.clientY)
                 }}
                 onDragOver={(e) => {
-                  if (dragFrom !== null) thumbDragScroll.track(e.clientY)
+                  if (dragFrom !== null) {
+                    thumbDragScroll.track(e.clientY)
+                    return
+                  }
+                  // pictures dragged in from the OS land between the thumbnails as new pages
+                  if (!imageDropAllowed(e)) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'copy'
+                  thumbDragScroll.track(e.clientY)
+                  setImageDropSlot(thumbSlotAt(e.currentTarget, e.clientY))
                 }}
-                onDragLeave={(e) => thumbDragScroll.leave(e.clientX, e.clientY)}
-                onDrop={thumbDragScroll.stop}
+                onDragLeave={(e) => {
+                  thumbDragScroll.leave(e.clientX, e.clientY)
+                  const r = e.currentTarget.getBoundingClientRect()
+                  if (
+                    e.clientX <= r.left ||
+                    e.clientX >= r.right ||
+                    e.clientY <= r.top ||
+                    e.clientY >= r.bottom
+                  )
+                    setImageDropSlot(null)
+                }}
+                onDrop={(e) => {
+                  thumbDragScroll.stop()
+                  if (dragFrom !== null || !imageDropAllowed(e)) {
+                    setImageDropSlot(null)
+                    return
+                  }
+                  // claimed here, so the open-dropped-files bridge stays out of it
+                  e.preventDefault()
+                  const slot = thumbSlotAt(e.currentTarget, e.clientY)
+                  setImageDropSlot(null)
+                  void insertImagePages(
+                    slot > 0 ? (visList[slot - 1] ?? -1) : -1,
+                    droppedFiles(e.dataTransfer),
+                  )
+                }}
                 onDragEnd={thumbDragScroll.stop}
                 onContextMenu={(e) => {
                   // .pdf-thumb's own padding-bottom is the inter-page gap; its handler lets that bubble up
@@ -12294,6 +12427,10 @@ export default function App() {
                         dragFrom !== null &&
                         !pageTargets(pickedPages, visList[dragFrom]!).includes(origIdx)
                           ? ' pdf-thumb-dropbefore'
+                          : ''
+                      }${imageDropSlot === v ? ' pdf-thumb-dropbefore' : ''}${
+                        imageDropSlot === visList.length && v === visList.length - 1
+                          ? ' pdf-thumb-dropafter'
                           : ''
                       }`}
                       draggable={!readOnly}
@@ -12446,6 +12583,41 @@ export default function App() {
             <div
               ref={scrollRef}
               className={`pdf-scroll${drawTool ? ' pdf-drawing' : ''}${handTool ? ' pdf-hand' : ''}${nightMode ? ' pdf-night' : ''}`}
+              // pictures dragged in from the OS land before or after the page they are over
+              onDragOver={(e) => {
+                if (!imageDropAllowed(e)) return
+                const at = pageDropAt(e)
+                if (!at) {
+                  setImageDropPage(null)
+                  return
+                }
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'copy'
+                setImageDropPage((o) =>
+                  o && o.origIdx === at.origIdx && o.after === at.after ? o : at,
+                )
+              }}
+              onDragLeave={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                if (
+                  e.clientX <= r.left ||
+                  e.clientX >= r.right ||
+                  e.clientY <= r.top ||
+                  e.clientY >= r.bottom
+                )
+                  setImageDropPage(null)
+              }}
+              onDrop={(e) => {
+                setImageDropPage(null)
+                if (!imageDropAllowed(e)) return
+                const at = pageDropAt(e)
+                if (!at) return
+                // claimed here, so the open-dropped-files bridge stays out of it
+                e.preventDefault()
+                const v = visList.indexOf(at.origIdx)
+                const anchor = at.after ? at.origIdx : v > 0 ? (visList[v - 1] ?? -1) : -1
+                void insertImagePages(anchor, droppedFiles(e.dataTransfer))
+              }}
               onScroll={() => {
                 handleScroll()
                 setSelPopup(null)
@@ -12536,6 +12708,12 @@ export default function App() {
                           data-page={origIdx}
                           className={`pdf-page${editTextMode && !readOnly ? ' pdf-editing-text' : ''}${
                             pendingTextInsert ? ' pdf-inserting-text' : ''
+                          }${
+                            imageDropPage?.origIdx === origIdx
+                              ? imageDropPage.after
+                                ? ' pdf-page-dropafter'
+                                : ' pdf-page-dropbefore'
+                              : ''
                           }`}
                           style={
                             {

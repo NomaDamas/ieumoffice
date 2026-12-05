@@ -125,6 +125,11 @@ export const ms = {
   hwpLostNotice:
     'Editor dimulakan semula, jadi dokumen ini tidak boleh lagi diedit atau disimpan di sini. Sila buka semula. Jika ada salinan pemulihan bagi perubahan yang belum disimpan, anda boleh memulihkannya di skrin utama.',
   hwpLostReopen: 'Buka semula',
+  hwpFlowAiBusy: 'AI sedang memproses dokumen ini. Anda boleh menyambung menaip setelah selesai.',
+  hwpFlowRecoveryFailed:
+    'Salinan pemulihan tidak dapat disimpan. Suntingan dalam paparan bacaan masih dalam memori. Cuba lagi atau kongsi salinan sebelum menutup.',
+  homeInterruptedSafWrite:
+    'Simpanan pada Android terganggu. Salinan fail asal masih tersedia untuk pemulihan.',
   imageTooLargeError: 'Saiz imej melebihi had 5 MiB.',
   imageUnsupportedTypeError: 'Hanya imej PNG, JPG, GIF dan WebP disokong.',
   aiTitle: 'Pembantu AI',

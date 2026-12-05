@@ -1210,13 +1210,15 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 return@execute
             }
             try {
-                val out = activity.contentResolver.openOutputStream(Uri.parse(args.uri), "wt")
-                    ?: throw SecurityException("Unable to open output stream")
-                val size = out.use { stream ->
-                    val written = src.inputStream().use { it.copyTo(stream) }
-                    stream.flush()
-                    if (stream is FileOutputStream) stream.fd.sync()
-                    written
+                val size = src.inputStream().use { input ->
+                    val out = activity.contentResolver.openOutputStream(Uri.parse(args.uri), "wt")
+                        ?: throw SecurityException("Unable to open output stream")
+                    out.use { stream ->
+                        val written = input.copyTo(stream)
+                        stream.flush()
+                        if (stream is FileOutputStream) stream.fd.sync()
+                        written
+                    }
                 }
                 invoke.resolve(JSObject().apply { put("size", size) })
             } catch (err: SecurityException) {

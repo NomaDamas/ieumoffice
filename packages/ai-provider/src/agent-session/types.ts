@@ -172,8 +172,10 @@ export interface AgentSessionOptions {
   cliPath?: string | undefined
   /** text the app adds to the program's own instructions (language, app tools, project notes) */
   instructions: string
-  /** absolute paths of documents open in tabs, at the start; kept current with `setOpenDocuments` */
+  /** absolute paths of documents open in tabs when the program's rules are built */
   openDocuments: string[]
+  /** current open tabs for app-side permission decisions, independent of the program's rules */
+  getOpenDocuments?: (() => readonly string[]) | undefined
   /** absolute paths the program must not read or write (sign-in stores, app data, …) */
   protectedPaths: string[]
   /**

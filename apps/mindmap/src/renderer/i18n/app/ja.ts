@@ -109,6 +109,8 @@ export const ja = {
   openUnreadable: '読み取れないファイルです',
   openRejected: 'ファイルのサイズまたは構造のため開けません',
   labelHint: '複数のラベルはカンマで区切ります',
+  hiddenLinkChangeBody:
+    '続行すると、別のトピックや添付ファイルへの非表示のリンクが失われます。続行しますか？',
   linkHint: 'Web アドレス（http、https）またはメールアドレス（mailto）を入力します',
   linkPreviewOption: 'プレビュー画像とタイトルを取得',
   linkPreviewNote:

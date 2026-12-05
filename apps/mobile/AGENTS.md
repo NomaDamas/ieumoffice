@@ -46,16 +46,19 @@
 
 증상과 까닭은 `docs/engineering-notes.md`의 "모바일 편집기의 글 잃음"에 있다.
 
-- **잃은 한글 문서는 되돌아오지 않는다.** 쪽 편집기의 틀이 새로 로드되면 `hwpKind.tsx`의 `lost`가 서고 다시 내려가지 않는다. 그 뒤로 저장·다른 이름으로 저장·공유·PDF·복구 사본·보기 바꾸기·편집을 막는다. 이미 시작한 파일 쓰기는 끝까지 간다. 저절로 다시 열지 않고 사람이 [다시 열기]를 누른다(`EditorHost.reopen` → `App.tsx`의 `reopenLostRef`). 바뀐 것이 있고 복구 사본이 있거나, 이름 없는 문서이면 홈으로 가고, 사본을 지우지 않으며 저장할지 묻지 않는다. 다시 연 문서는 닫을 때 돌아갈 곳(설정 탭)도 이어받는다. 읽기 화면 아래 숨은 쪽 편집기만 사라졌고 읽기 화면이 모두 갖고 있으면 잃은 것이 아니다(`dropHiddenStudio`).
+- **잃은 한글 문서는 되돌아오지 않는다.** 쪽 편집기의 틀이 새로 로드되면 `hwpKind.tsx`의 `lost`가 서고 다시 내려가지 않는다. 그 뒤로 쪽 편집기의 바이트를 저장·공유·PDF·복구에 쓰는 길과 보기 전환·편집을 막는다. 확보한 읽기 화면의 바이트는 복구 쓰기가 성공할 때까지 메모리에 둔다(결정 0208). 실패하면 재시도와 사본 공유를 보이며, 떠나면 메모리 사본이 사라지므로 확인한다. 이미 시작한 파일 쓰기는 끝까지 간다. 저절로 다시 열지 않고 사람이 [다시 열기]를 누른다(`EditorHost.reopen` → `App.tsx`의 `reopenLostRef`). 바뀐 것이 있고 복구 사본이 있거나, 이름 없는 문서이면 홈으로 가고, 디스크에 쓴 사본을 남긴다. 다시 연 문서는 닫을 때 돌아갈 곳(설정 탭)도 이어받는다. 읽기 화면 아래 숨은 쪽 편집기만 사라졌고 읽기 화면이 모두 갖고 있으면 잃은 것이 아니다(`dropHiddenStudio`).
 - **쪽 편집기에는 `askEditor`로 묻는다**(`HwpMobileEditor.tsx`). 문서가 들어간 뒤에 묻고, 틀이 바뀌었으면 답을 버린다. 플러그인은 `callPlugin`, 저장 직전은 `beginSave`, 떠나기 전의 바뀜 확인은 `settleDirty`다. 바이트나 문서 내용을 `editorRef.current`에 바로 묻지 않는다. 답이 없으면 바뀐 것으로 본다.
 - **바뀐 수는 `beginSave`부터 센다.** 저장이 끝났을 때 그 뒤의 변경이 있으면 문서는 저장 안 됨으로 남는다. 저장이 실패하면 전에 있던 변경도 저장 안 됨으로 남는다. 저장 성공을 이유로 `markDirty(false)`를 무조건 부르지 않는다(마크다운·HTML은 쓴 글과 지금 글을 비교한다).
 - **입력 문(`editors/inputGate.ts`)은 닫은 쪽이 자기 것만 연다.** `close()`가 준 `ClosedInput`의 `release()`나 `releaseOnLoad()`를 모든 나가는 길에서 부른다. 모두 놓았을 때 열린다. 조합이 끝나지 않으면 `close()`는 `null`이고, 그때는 하려던 일을 하지 않는다. 모두를 여는 `openInput()`은 문서를 닫을 때만 부른다(틀을 잃거나 새로 만들 때는 편집기가 스스로 연다).
+- **한글 AI 실행과 되돌리기는 읽기 화면의 입력을 잠근다**(결정 0208). 조합을 마치고 기존 입력을 쪽 편집기에 넘긴다. 실행에 들어간 도구가 끝나고 새 바이트로 읽기 화면을 다시 그리면 입력을 연다. 읽기 화면을 갱신할 수 없으면 변경을 가진 쪽 편집기로 전환한다.
 - **문서 전체를 바꾸는 일(쪽 번호 등)은 `changeWholeDocument`로 한다.** 바이트를 꺼내기 전부터 다시 로드할 때까지 흐름 화면과 쪽 편집기의 입력을 닫고, 그 사이 문서가 바뀌었으면 하지 않는다. 보기 바꾸기는 `leaveView`가 같은 방식으로 한다. 늦게 온 바이트는 부탁한 때와 변경 수·편집 시작·보기가 같을 때만 쓴다.
 - **편집 화면은 설정 아래에 그대로 있다**(위의 `EditorLayer`). 창 전체의 키를 듣는 읽기 화면(EPUB, PPT, 슬라이드 쇼)은 `useEditorKeys`가 참일 때만 키를 받는다. 새 창 단위 키 청취자도 같다.
 - **복구 사본은 순서를 지키는 길로만 쓴다.** 앱이 쓰는 client는 `recoveryOrder.ts`의 `orderRecovery`를 거친 것이고, 앱이 부르는 사본은 `copy`로 만든다. 원래 client나 transport로 `mobile_recovery_write`·`mobile_recovery_discard`를 부르지 않는다. 새 저장 명령이나 새 사본 명령을 더하면 그 파일의 `SAVES`·`SAVES_AS`·`WRITES`에 넣는다. 다른 이름으로 저장 명령이면 `documentClient.ts`의 `SAVE_AS`에도 넣는다.
 - **문서 하나의 말은 그 문서가 열려 있을 때만 듣는다.** `EditorHost`의 `markDirty`·`updateSession`·`setNotice`·`contentChanged`는 연 차례(`openSeqRef`)가 같을 때만 적용된다. 기다린 뒤에 문서를 닫거나 바꾸는 코드는 여전히 그 문서인지 다시 본다(`closeActive(stillOpen)`). 떠날 때는 다른 이름으로 저장을 `SAVE_AS_WAIT_MS`(10초)까지 기다린다(`settleWrites`).
 - **엑셀은 저장하는 동안 편집을 거절한다**(`editors/sheets/grid/editHold.ts`). 저장은 `grid.edits.hold()`로 시작하고, 입력 중인 칸이 확정되지 않으면 `null`이라 저장하지 않는다. 여러 걸음의 편집(AI 도구)은 `edits.run()`으로 한다. 저장 중에는 편집 기록이 듣는 변경, 확대, 틀 고정, 모든 되돌리기를 취소하고 알린다(`viewModeGuard.ts`).
 - 시험: `hwp-frame-lost`·`hwp-lost-app`·`hwp-dirty-after-save`·`hwp-leave-app`·`hwp-settings-app`·`editor-cover-keys`·`input-gate`·`recovery-order`·`document-client`·`text-save-while-typing`·`sheets-commit-cell`·`sheets-save-held`·`sheets-close-after-save`.
+
+- **Android SAF 원본 사본**(결정 0208): 덮어쓰기 전 사본과 시작 기록을 `ieum-tmp/home/write/recovery`에 둔다. 검증 성공 뒤 파일을 정리한다. 다음 실행의 홈에서 미완료 기록을 알리고 앱의 임시 파일 지우기는 이 폴더를 건너뛴다.
 
 ## 테스트와 빌드
 

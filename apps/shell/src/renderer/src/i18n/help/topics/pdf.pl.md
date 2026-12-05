@@ -72,6 +72,7 @@ Narzędzia do rysowania: **tusz, prostokąt, elipsa, linia, strzałka, notatka**
 
 - **Obróć / usuń / zmień kolejność**: przeciągaj miniatury, aby zmienić kolejność; usuwanie wymaga potwierdzenia.
 - **Wiele stron naraz**: klikaj miniatury z wciśniętym Ctrl lub Shift, aby zaznaczyć kilka stron. Delete je usuwa; Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają. Skopiowane strony można też wkleić na innej karcie PDF, a wklejenie jest od razu zapisywane w pliku. Jeśli miniatury są zamknięte, otwiera je przycisk przy lewej krawędzi obszaru stron.
+- **Obrazy jako strony**: przeciągnij pliki obrazów (JPG, PNG, WebP, GIF, BMP) z menedżera plików. Upuszczone między miniaturami trafiają w to miejsce; upuszczone na stronę w widoku głównym trafiają przed nią z górnej połowy lub za nią z dolnej. Każdy obraz staje się stroną wielkości sąsiedniej strony, poziomą dla szerokiego obrazu. Wynik jest od razu zapisywany w pliku.
 - **Importuj strony**: wciągnij strony z innego pliku PDF. **Wstaw pustą stronę** dodaje pustą stronę.
 - **Zamień strony** podmienia cały zakres na strony skąd indziej; **Przytnij strony** przycina krawędzie, z opcją zastosowania tego do wszystkich stron.
 - **Rozmiar strony** skaluje wszystkie strony do jednego rozmiaru papieru; **Odwróć kolejność** odwraca dokument od końca do początku.
