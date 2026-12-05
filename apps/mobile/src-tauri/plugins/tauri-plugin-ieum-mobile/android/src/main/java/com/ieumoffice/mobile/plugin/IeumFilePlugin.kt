@@ -25,12 +25,14 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -56,6 +58,11 @@ import org.json.JSONObject
 
 @InvokeArg
 class PickOpenArgs {
+    var exts: List<String> = emptyList()
+}
+
+@InvokeArg
+class DeviceDocsArgs {
     var exts: List<String> = emptyList()
 }
 
@@ -197,6 +204,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
     override fun load(webView: WebView) {
         super.load(webView)
         activeWebView = webView
+        paintLaunchSurface(webView)
         // Keep Android WebView from pinch-zooming app chrome (bars/sheets);
         // individual document viewports handle two-finger zoom in JS.
         // System font size scaling (settings.textZoom / rem) stays intact.
@@ -216,6 +224,22 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         // The page may not exist yet on the first push; repeat while it loads.
         for (delay in longArrayOf(0, 150, 400, 1500, 3000)) {
             webView.postDelayed({ announcePendingDocument(webView) }, delay)
+        }
+    }
+
+    /**
+     * Paints the WebView with the launch screen's surface colour so no black frame shows between
+     * the native launch screen and the first web paint. The colour lives in the app module
+     * (`native-config/android/res/values*/ieum_launch_colors.xml`, light and night), so it is
+     * looked up by name; without it the WebView keeps its default background.
+     */
+    private fun paintLaunchSurface(webView: WebView) {
+        try {
+            val res = activity.resources
+            val id = res.getIdentifier("ieum_launch_surface", "color", activity.packageName)
+            if (id != 0) webView.setBackgroundColor(ContextCompat.getColor(activity, id))
+        } catch (_: Exception) {
+            // A missing or broken colour only costs the brief frame; never fail the load.
         }
     }
 
@@ -686,6 +710,27 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve(payload)
             return
         }
+        // A media index location from the device document list opens through "All files
+        // access" (decision 0218); without it there is no grant to use.
+        if (DeviceDocs.isMediaUri(uri)) {
+            if (!DeviceDocs.granted()) {
+                invoke.reject("PERMISSION_DENIED: whole-device document access is off")
+                return
+            }
+            workExecutor.execute {
+                if (!DeviceDocs.exists(activity.contentResolver, uri)) {
+                    invoke.reject("PERMISSION_DENIED: document missing from the device")
+                    return@execute
+                }
+                invoke.resolve(JSObject().apply {
+                    put("uri", uri.toString())
+                    put("name", queryDisplayName(uri))
+                    put("writable", true)
+                    put("ephemeral", false)
+                })
+            }
+            return
+        }
         // A document under a linked folder opens through the folder's tree grant.
         val tree = treeGrantFor(uri)
         if (tree == null) {
@@ -708,6 +753,80 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
             put("ephemeral", false)
         }
         invoke.resolve(payload)
+    }
+
+    /** Whether "All files access" exists here (Android 11+) and is on (decision 0218). */
+    @Command
+    fun deviceDocsAccess(invoke: Invoke) {
+        invoke.resolve(DeviceDocs.accessState())
+    }
+
+    /**
+     * Opens the system page where the person turns "All files access" on for this app and
+     * answers with the state once they come back. Never rejects for a refusal.
+     */
+    @Command
+    fun requestDeviceDocsAccess(invoke: Invoke) {
+        if (!DeviceDocs.supported() || DeviceDocs.granted()) {
+            invoke.resolve(DeviceDocs.accessState())
+            return
+        }
+        val appPage = Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:${activity.packageName}"),
+        )
+        try {
+            startActivityForResult(invoke, appPage, "handleDeviceDocsAccessResult")
+        } catch (_: ActivityNotFoundException) {
+            // Some devices only have the general list of apps.
+            try {
+                startActivityForResult(
+                    invoke,
+                    Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+                    "handleDeviceDocsAccessResult",
+                )
+            } catch (_: ActivityNotFoundException) {
+                invoke.resolve(DeviceDocs.accessState())
+            }
+        }
+    }
+
+    /** The settings page always reports "cancelled"; the answer is the state now. */
+    @ActivityCallback
+    fun handleDeviceDocsAccessResult(invoke: Invoke, result: ActivityResult) {
+        invoke.resolve(DeviceDocs.accessState())
+    }
+
+    /** Every document on shared storage with one of `exts`, through the media index. */
+    @Command
+    fun listDeviceDocs(invoke: Invoke) {
+        val exts = try {
+            invoke.parseArgs(DeviceDocsArgs::class.java).exts
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            invoke.resolve(JSObject().apply { put("docs", JSArray()) })
+            return
+        }
+        if (!DeviceDocs.granted()) {
+            invoke.reject("PERMISSION_DENIED: whole-device document access is off")
+            return
+        }
+        workExecutor.execute {
+            try {
+                val docs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    DeviceDocs.list(activity.contentResolver, exts)
+                } else {
+                    JSArray()
+                }
+                invoke.resolve(JSObject().apply { put("docs", docs) })
+            } catch (err: SecurityException) {
+                invoke.reject("PERMISSION_DENIED: ${err.message}")
+            } catch (err: Exception) {
+                invoke.reject("INTERNAL_ERROR: ${err.message}")
+            }
+        }
     }
 
     @Command

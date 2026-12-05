@@ -23,4 +23,33 @@ export const es = {
   homeFolderPath: 'Carpeta actual',
   homeFolderSubfolder: 'Carpeta',
   homeFolderInsideEmpty: 'Esta carpeta no tiene documentos ni imágenes que abrir.',
+  homeDeviceDocsTitle: 'Documentos del dispositivo',
+  homeDeviceDocsRowMeta: 'Todos los documentos del teléfono en una lista',
+  homeDeviceDocsAskBody:
+    'Encuentra automáticamente los documentos HWP, Word, Excel, PDF y otros de este teléfono y los reúne aquí.',
+  homeDeviceDocsAskPrivacy:
+    'Un documento solo se lee cuando lo abres y no se envía a ningún sitio. Todo sigue funcionando aunque no lo permitas.',
+  homeDeviceDocsAllow: 'Permitir',
+  homeDeviceDocsAllowHint:
+    'En la página de ajustes que se abre, activa el acceso a todos los archivos para esta app y vuelve.',
+  homeDeviceDocsNotGranted: 'Aún no está permitido. Vuelve a tocar cuando lo necesites.',
+  homeDeviceDocsBack: 'Volver a las carpetas',
+  homeDeviceDocsLoading: 'Buscando documentos',
+  homeDeviceDocsFailed: 'No se pudo obtener la lista de documentos.',
+  homeDeviceDocsRetry: 'Buscar de nuevo',
+  homeDeviceDocsEmpty: 'No se encontraron documentos que se puedan abrir en este dispositivo.',
+  homeDeviceDocsSearch: 'Buscar por nombre de documento',
+  homeDeviceDocsKinds: 'Tipo de documento',
+  homeDeviceDocsKindAll: 'Todos',
+  homeDeviceDocsKindHwp: 'HWP',
+  homeDeviceDocsKindWord: 'Word',
+  homeDeviceDocsKindExcel: 'Excel',
+  homeDeviceDocsKindPdf: 'PDF',
+  homeDeviceDocsKindPpt: 'PowerPoint',
+  homeDeviceDocsKindOther: 'Otros',
+  homeDeviceDocsCount: '{count} documentos',
+  homeDeviceDocsNoMatch: 'Ningún documento coincide.',
+  homeDeviceDocsMore: 'Mostrar {count} más',
+  homeDeviceDocsOpenFailed:
+    'No se pudo abrir el documento. Puede que se haya eliminado o que el acceso a todos los archivos esté desactivado.',
 } as const satisfies Record<keyof typeof zh, string>

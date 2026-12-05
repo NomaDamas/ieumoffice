@@ -14,7 +14,6 @@ export const it = {
   homeRunReceivePdfOn: 'Attiva e continua',
   homeRunNext: 'Avanti',
   homeRunSkip: 'Salta',
-  homeRunAccessTitle: 'Cosa usa GenOffice',
   homeHelpAccessTitle: 'Autorizzazioni e accesso',
   homeAccessFiles: 'File',
   homeAccessFilesBody:
@@ -33,13 +32,55 @@ export const it = {
     'Su Android, Google può scaricare componenti per la scansione e il riconoscimento del testo e riceve dati di utilizzo e diagnostica. I contenuti scansionati rimangono sul dispositivo.',
   homeAccessInternet: 'Internet',
   homeRunGuideLabel: 'Guida di benvenuto',
-  homeRunWelcomeTitle: 'Benvenuto',
-  homeRunWelcomeBody:
-    'Apri e modifica documenti HWP, PDF, Markdown e altro con GenOffice. Nessun account, nessuna pubblicità, e i documenti restano su questo dispositivo.',
   homeRunStart: 'Inizia',
   homeRunTipEditButton: 'Per modificare, tocca [Modifica]',
   homeRunTipFlowView: 'Per adattare il testo allo schermo, tocca [{view}]',
   homeRunTipFirstEdit:
     'Una copia di recupero viene creata automaticamente. L’originale si salva quando tocchi [Fine]',
   homeRunTipFirstKeyboard: 'Cambia il formato del testo con [Aa]',
+  homeRunIntroTitle: 'GenOffice',
+  homeRunIntroBody:
+    'Apri e modifica documenti HWP, Word, Excel, PowerPoint, PDF, Markdown e altri in un’unica app.',
+  homeRunDocsTitle: 'Documenti che apre',
+  homeRunDocsOfficeTitle: 'HWP, Word, Excel, PowerPoint',
+  homeRunDocsOfficeBody: 'Leggili e modificali direttamente sul telefono.',
+  homeRunDocsPdfTitle: 'PDF: visualizza, modifica, scansiona',
+  homeRunDocsPdfBody: 'Aggiungi note e firme, o scansiona la carta in PDF.',
+  homeRunDocsMoreTitle: 'Markdown, mappe mentali e altro',
+  homeRunDocsMoreBody: 'Apre anche testo, HTML ed e-book (EPUB).',
+  homeRunEditTitle: 'Modifica e salva',
+  homeRunEditTextTitle: 'Testo e formato',
+  homeRunEditTextBody:
+    'Tocca [Modifica] per fare cambiamenti e [Aa] per cambiare il formato del testo.',
+  homeRunEditTableTitle: 'Tabelle',
+  homeRunEditTableBody: 'Inserisci o elimina righe e colonne, unisci o dividi celle.',
+  homeRunEditSaveTitle: 'Salvataggio',
+  homeRunEditSaveBody:
+    'Tocca [Fine] per salvare nel file originale. Mentre modifichi, viene conservata una copia di recupero.',
+  homeRunFreeTitle: 'Gratis',
+  homeRunFreeAccount: 'Nessun account',
+  homeRunFreeAds: 'Nessuna pubblicità',
+  homeRunFreePayment: 'Nessun pagamento',
+  homeRunFreeBody:
+    'Nell’app non c’è niente da comprare. L’IA all’inizio è spenta; se la attivi, usa il tuo abbonamento o la tua chiave.',
+  homeRunProgress: '{current} / {total}',
+  homeAccessDevice: 'Tutti i documenti del dispositivo',
+  homeAccessDeviceBody:
+    'Se lo consenti, l’app trova i documenti sul telefono e li mostra nella scheda Cartelle, in «{section}». I file vengono letti solo quando li apri, e l’elenco resta sul telefono.',
+  homeAccessDeviceNote:
+    '[Consenti] apre una pagina delle impostazioni di Android. Puoi usare l’app anche senza.',
+  homeAccessDeviceAllow: 'Consenti',
+  homeAccessDeviceGranted: 'Consentito',
+  homeAccessFilesBodyDevice:
+    'L’app apre i file che scegli, che condividi con lei o che si trovano in una cartella collegata. Con l’accesso a tutti i documenti, trova anche quelli sul telefono.',
+  homeAccessFoldersBodyDevice:
+    'La scheda Cartelle mostra le cartelle che colleghi e, se lo consenti, «{section}».',
+  homeRunPermTitle: 'Lascia che l’app trovi i tuoi documenti',
+  homeRunPermSub: 'Puoi usare l’app anche senza consentirlo.',
+  homeRunPermOptional: 'Facoltativo',
+  homeRunPermDeviceBody:
+    'Raccoglie HWP, Word, Excel e PDF del telefono in «{section}», nella scheda Cartelle. Nulla lascia il telefono.',
+  homeRunPermFolderBody: 'Tieni a portata di mano una cartella che usi spesso.',
+  homeRunPermMore:
+    'Per sapere quando vengono usati la fotocamera e Internet, vai in {settings} > {help} > [{access}].',
 } as const satisfies Record<keyof typeof zh, string>

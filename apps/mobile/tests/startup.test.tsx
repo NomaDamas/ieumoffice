@@ -57,12 +57,18 @@ describe('mobile startup', () => {
     await act(async () => root.unmount())
     container.remove()
     splash.remove()
-    for (const attr of ['data-launching', 'data-launch-theme', 'data-theme']) {
+    for (const attr of [
+      'data-launching',
+      'data-launch-theme',
+      'data-launch-min-ms',
+      'data-theme',
+    ]) {
       document.documentElement.removeAttribute(attr)
     }
     localStorage.removeItem(STARTUP_THEME_KEY)
     localStorage.removeItem(STARTUP_LANG_KEY)
     vi.useRealTimers()
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     resetHomePrefsForTest()
   })
@@ -161,6 +167,32 @@ describe('mobile startup', () => {
       recents.resolve([recent])
     })
     expect(container.textContent).not.toContain(recent.name)
+  })
+
+  it('keeps the splash up to its minimum time when the home is ready early', async () => {
+    document.documentElement.dataset.launchMinMs = '1500'
+    vi.spyOn(performance, 'now').mockReturnValue(400)
+    await mount(Promise.resolve(storedPrefs), Promise.resolve([recent]))
+    expect(container.textContent).toContain(recent.name)
+    expect(splash.classList.contains('is-leaving')).toBe(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1099)
+    })
+    expect(splash.classList.contains('is-leaving')).toBe(false)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1)
+    })
+    expect(splash.classList.contains('is-leaving')).toBe(true)
+    splash.dispatchEvent(new Event('transitionend'))
+    expect(document.getElementById('launch-splash')).toBeNull()
+    expect(document.documentElement.hasAttribute('data-launch-min-ms')).toBe(false)
+  })
+
+  it('does not wait longer when the home is ready after the minimum', async () => {
+    document.documentElement.dataset.launchMinMs = '1000'
+    vi.spyOn(performance, 'now').mockReturnValue(1800)
+    await mount(Promise.resolve(storedPrefs), Promise.resolve([recent]))
+    expect(splash.classList.contains('is-leaving')).toBe(true)
   })
 
   it('remembers the language after the user saves a different language in Settings', async () => {

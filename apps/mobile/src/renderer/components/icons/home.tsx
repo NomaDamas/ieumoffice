@@ -227,3 +227,15 @@ export function HomePageGridIcon(props: IconProps) {
     </SvgIcon>
   )
 }
+
+// HOME first run: whole-device documents (a page with a lens over it)
+export function HomeRunDeviceDocsIcon(props: IconProps) {
+  return (
+    <SvgIcon {...props}>
+      <path d="M13 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l4 4v4" />
+      <polyline points="14 3 14 7 18 7" />
+      <circle cx="16.5" cy="16.5" r="3.5" />
+      <line x1="19" y1="19" x2="21.5" y2="21.5" />
+    </SvgIcon>
+  )
+}

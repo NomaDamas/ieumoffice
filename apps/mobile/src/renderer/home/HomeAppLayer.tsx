@@ -235,9 +235,7 @@ export function HomeAppLayer({
       {screen === 'home' && <OpeningOverlay />}
       <TipLayer active={tipsActive} mode={mode} client={client} />
       {batch && <ReceiveScreen key={batch.id} batch={batch} host={host} onClose={closeBatch} />}
-      {showFirstRun && (
-        <FirstRunOverlay host={host} platform={info?.platform} onFinish={finishFirstRun} />
-      )}
+      {showFirstRun && <FirstRunOverlay host={host} onFinish={finishFirstRun} />}
       <WhatsNewSheet
         open={whatsNew !== null && homeShown}
         entries={whatsNew ?? []}

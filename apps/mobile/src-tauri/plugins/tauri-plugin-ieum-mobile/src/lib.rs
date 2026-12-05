@@ -15,6 +15,8 @@ use tauri::{
 #[cfg(mobile)]
 mod mobile_bridge {
     use crate::auth::NativeAuthBridge;
+    #[cfg(target_os = "android")]
+    use crate::fs::{DeviceDocsAccess, NativeDeviceDoc};
     use crate::fs::{
         FolderGrantState, NativeDirs, NativeFileBridge, NativeFolderEntry, NativeFsError,
         NativeFsErrorKind, NativeHomeError, NativeHomeErrorKind, NativeIncomingBatch, PickedFile,
@@ -578,6 +580,42 @@ mod mobile_bridge {
                 .map_err(map_invoke_err)?;
             Ok(resp.rendered)
         }
+
+        // Whole-device document access (decision 0218) exists on Android only; iOS keeps the
+        // trait defaults (unsupported, empty list).
+        #[cfg(target_os = "android")]
+        fn device_docs_access(&self) -> DeviceDocsAccess {
+            self.handle
+                .run_mobile_plugin("deviceDocsAccess", ())
+                .unwrap_or(DeviceDocsAccess::UNSUPPORTED)
+        }
+
+        #[cfg(target_os = "android")]
+        fn request_device_docs_access(&self) -> DeviceDocsAccess {
+            self.handle
+                .run_mobile_plugin("requestDeviceDocsAccess", ())
+                .unwrap_or_else(|_| self.device_docs_access())
+        }
+
+        #[cfg(target_os = "android")]
+        fn list_device_docs(
+            &self,
+            exts: &[String],
+        ) -> Result<Vec<NativeDeviceDoc>, NativeHomeError> {
+            let resp: DeviceDocsResp = self
+                .handle
+                .run_mobile_plugin("listDeviceDocs", PickArgs { exts })
+                .map_err(map_home_invoke_err)?;
+            Ok(resp.docs)
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct DeviceDocsResp {
+        #[serde(default)]
+        docs: Vec<NativeDeviceDoc>,
     }
 
     pub struct MobilePluginAuthBridge<R: Runtime> {

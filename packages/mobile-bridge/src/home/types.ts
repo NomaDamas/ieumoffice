@@ -15,6 +15,31 @@ export interface LinkedFolder {
   readonly addedAt: number
 }
 
+/**
+ * Whole-device document access (Android "All files access", decision 0218).
+ * `supported` is false on iOS and on Android before 11, where the app keeps to picked files
+ * and linked folders.
+ */
+export interface DeviceDocsAccess {
+  readonly supported: boolean
+  readonly granted: boolean
+}
+
+/**
+ * One document on the device's shared storage (decision 0218). `id` is valid until the next
+ * `listDeviceDocs`; the document's location never leaves the native side.
+ */
+export interface DeviceDoc {
+  readonly id: string
+  readonly name: string
+  readonly format: MobileDocFormat
+  readonly sizeBytes?: number
+  /** Last modification time (ms). */
+  readonly modifiedAt?: number
+  /** Folder below the storage root (`Download`, `Documents/Work`). */
+  readonly location?: string
+}
+
 /** `id` is a key that is only valid inside the listing it came from. */
 export interface FolderEntry {
   readonly id: string

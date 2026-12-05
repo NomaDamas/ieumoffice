@@ -35,3 +35,12 @@
   max-inline-size: 100%;
   white-space: normal;
 }
+
+.home-access-granted {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--m-space-2);
+  min-block-size: var(--m-hit);
+  color: var(--text-primary);
+  font-weight: 700;
+}

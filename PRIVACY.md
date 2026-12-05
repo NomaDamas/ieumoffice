@@ -627,7 +627,17 @@ Scan uses Apple's built-in VisionKit and Vision frameworks and sends nothing.
   select through the operating system picker (Android Storage Access Framework
   or iOS Files document picker), folders you link in the Folders tab (kept as an
   OS folder grant or security-scoped bookmark), and files you share into the app
-  from other apps. It does not scan the rest of your device storage.
+  from other apps. On **Android 11 or later** you may also turn on the
+  optional **All files access** permission (during first run, in Settings →
+  Help → Permissions and access, or in the Folders tab). Only then does the app
+  look through your shared storage for supported documents (by file name, type,
+  size, and modification date from the Android media index) to list them under
+  **Documents on this device** in the Folders tab. That list is built on the
+  device each time and never leaves it; a document's contents are read only
+  when you open it. You can turn the permission off at any time in Android
+  Settings, and the app then goes back to picked files and linked folders.
+  Without that permission, and always on iOS, the app does not scan the rest of
+  your device storage.
 - **AI is off by default.** On a fresh installation, AI is switched off
   (**Settings → Use AI**) and all AI controls are hidden. Turning it on first
   shows what is sent and to whom, and asks you to agree. While AI is off, the

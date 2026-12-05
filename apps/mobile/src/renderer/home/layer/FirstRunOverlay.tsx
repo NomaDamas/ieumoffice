@@ -1,35 +1,151 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { linkFolder, type AppPlatform } from '@genoffice/mobile-bridge/home'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react'
+import { htmlDir } from '@genoffice/i18n'
+import { linkFolder } from '@genoffice/mobile-bridge/home'
 import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
-import { Button } from '../../ds'
-import { useMobileLocale } from '../../i18n'
+import { HomeRunDeviceDocsIcon } from '../../components/icons/home'
+import {
+  DocTypeIcon,
+  IconCheck,
+  IconFolderOpen,
+  IconSave,
+  IconTable,
+  IconTextFormat,
+  IeumAppIcon,
+} from '../../components/MobileIcons'
+import { Button, iconPx } from '../../ds'
+import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import type { HomeHost } from '../homeHost'
-import { AccessGuide } from '../help/AccessGuide'
+import { useDeviceDocsAccess } from '../help/deviceDocs'
 import './layer.css'
 
 export interface FirstRunOverlayProps {
   readonly host: HomeHost
-  readonly platform?: AppPlatform
   /** Finished or closed with Back: the guide does not show again. */
   readonly onFinish: () => void
 }
 
-export function FirstRunOverlay({ host, platform, onFinish }: FirstRunOverlayProps) {
-  const { t } = useMobileLocale()
-  const [step, setStep] = useState<'welcome' | 'access'>('welcome')
-  const [linking, setLinking] = useState(false)
-  const headingId = useId()
-  const headingRef = useRef<HTMLHeadingElement | null>(null)
+export const FIRST_RUN_PAGES = ['welcome', 'documents', 'editing', 'free', 'access'] as const
+export type FirstRunPage = (typeof FIRST_RUN_PAGES)[number]
 
-  // The system picker handles Back while it is open.
+const LAST = FIRST_RUN_PAGES.length - 1
+/** A horizontal move this far (px) decides a swipe before the page scrolls up and down. */
+const SWIPE_SLOP = 10
+/** Share of the page width a swipe has to travel to turn the page. */
+const SWIPE_TURN = 0.18
+/** Pull past the first or last page moves this much of the finger's way. */
+const EDGE_PULL = 1 / 3
+
+interface Feature {
+  readonly icon: ReactNode
+  readonly title: MobileStringKey
+  readonly body: MobileStringKey
+}
+
+const FEATURE_ICON = iconPx('xl')
+
+const DOCUMENTS: readonly Feature[] = [
+  {
+    icon: <DocTypeIcon format="hwpx" size={FEATURE_ICON} />,
+    title: 'homeRunDocsOfficeTitle',
+    body: 'homeRunDocsOfficeBody',
+  },
+  {
+    icon: <DocTypeIcon format="pdf" size={FEATURE_ICON} />,
+    title: 'homeRunDocsPdfTitle',
+    body: 'homeRunDocsPdfBody',
+  },
+  {
+    icon: <DocTypeIcon format="md" size={FEATURE_ICON} />,
+    title: 'homeRunDocsMoreTitle',
+    body: 'homeRunDocsMoreBody',
+  },
+]
+
+const EDITING: readonly Feature[] = [
+  {
+    icon: <IconTextFormat size={FEATURE_ICON} />,
+    title: 'homeRunEditTextTitle',
+    body: 'homeRunEditTextBody',
+  },
+  {
+    icon: <IconTable size={FEATURE_ICON} />,
+    title: 'homeRunEditTableTitle',
+    body: 'homeRunEditTableBody',
+  },
+  {
+    icon: <IconSave size={FEATURE_ICON} />,
+    title: 'homeRunEditSaveTitle',
+    body: 'homeRunEditSaveBody',
+  },
+]
+
+const FREE: readonly MobileStringKey[] = [
+  'homeRunFreeAccount',
+  'homeRunFreeAds',
+  'homeRunFreePayment',
+]
+
+const TITLE: Record<FirstRunPage, MobileStringKey> = {
+  welcome: 'homeRunIntroTitle',
+  documents: 'homeRunDocsTitle',
+  editing: 'homeRunEditTitle',
+  free: 'homeRunFreeTitle',
+  access: 'homeRunPermTitle',
+}
+
+interface Drag {
+  readonly pointerId: number
+  readonly x: number
+  readonly y: number
+  moving: boolean
+  dx: number
+}
+
+/** Five full-screen pages: what the app is, what it opens, editing, free, access (decision 0211). */
+export function FirstRunOverlay({ host, onFinish }: FirstRunOverlayProps) {
+  const { t, lang } = useMobileLocale()
+  const [index, setIndex] = useState(0)
+  const [dragDx, setDragDx] = useState(0)
+  const [linking, setLinking] = useState(false)
+  const baseId = useId()
+  const headingRefs = useRef<(HTMLHeadingElement | null)[]>([])
+  const dragRef = useRef<Drag | null>(null)
+  const draggedRef = useRef(false)
+  const rtl = htmlDir(lang) === 'rtl'
+  const page = FIRST_RUN_PAGES[index]
+
+  const deviceDocs = useDeviceDocsAccess(host.client, {
+    onGranted: () => void host.refreshHome(),
+    onError: () => host.showToast({ message: t('homeSetFailed'), tone: 'error' }),
+  })
+  // A system screen (folder picker, settings page) is open and answers Back itself.
+  const away = linking || deviceDocs.busy
+
+  const go = useCallback((next: number) => {
+    setIndex(Math.max(0, Math.min(LAST, next)))
+  }, [])
+
   useBackLayer(true, () => {
-    if (!linking) onFinish()
+    if (away) return
+    if (index > 0) go(index - 1)
+    else onFinish()
   })
 
   useEffect(() => {
-    headingRef.current?.focus()
-  }, [step])
+    headingRefs.current[index]?.focus({ preventScroll: true })
+  }, [index])
 
   const connect = async () => {
     setLinking(true)
@@ -45,61 +161,329 @@ export function FirstRunOverlay({ host, platform, onFinish }: FirstRunOverlayPro
     }
   }
 
+  // --- swipe between pages; up and down stays the page's own scroll (touch-action: pan-y) ---
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    draggedRef.current = false
+    dragRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moving: false,
+      dx: 0,
+    }
+  }
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    if (!drag.moving) {
+      if (Math.abs(dx) < SWIPE_SLOP) return
+      if (Math.abs(dx) <= Math.abs(dy)) {
+        dragRef.current = null
+        return
+      }
+      drag.moving = true
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    }
+    const forward = rtl ? dx > 0 : dx < 0
+    const pastEdge = (index === 0 && !forward) || (index === LAST && forward)
+    drag.dx = pastEdge ? dx * EDGE_PULL : dx
+    setDragDx(drag.dx)
+  }
+
+  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    dragRef.current = null
+    if (!drag.moving) return
+    draggedRef.current = true
+    setDragDx(0)
+    const width = event.currentTarget.clientWidth
+    if (event.type === 'pointercancel' || Math.abs(drag.dx) < width * SWIPE_TURN) return
+    const forward = rtl ? drag.dx > 0 : drag.dx < 0
+    go(forward ? index + 1 : index - 1)
+  }
+
+  // the press that ends a swipe is not a tap on what lies under the finger
+  const onClickCapture = (event: MouseEvent) => {
+    if (!draggedRef.current) return
+    draggedRef.current = false
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    if ((event.target as HTMLElement).closest('input, textarea, select')) return
+    const forward = (event.key === 'ArrowRight') !== rtl
+    event.preventDefault()
+    go(forward ? index + 1 : index - 1)
+  }
+
+  const headingId = (i: number) => `${baseId}-title-${i}`
+  const heading = (i: number, className = 'home-run-first-title') => (
+    <h2
+      id={headingId(i)}
+      ref={(el) => {
+        headingRefs.current[i] = el
+      }}
+      tabIndex={-1}
+      className={className}
+    >
+      {t(TITLE[FIRST_RUN_PAGES[i]])}
+    </h2>
+  )
+
+  const features = (items: readonly Feature[]) => (
+    <ul className="home-run-first-features">
+      {items.map((item) => (
+        <li key={item.title} className="home-run-first-feature">
+          <span className="home-run-first-feature-icon" aria-hidden="true">
+            {item.icon}
+          </span>
+          <span className="home-run-first-feature-text">
+            <span className="home-run-first-feature-title">{t(item.title)}</span>
+            <span className="home-run-first-feature-body">{t(item.body)}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  // Page 5: what to allow, kept to one screen; the full list of what the app uses is in Help.
+  const accessPage = (i: number): ReactNode => {
+    const device = deviceDocs.supported
+    const optional = <span className="home-run-first-badge">{t('homeRunPermOptional')}</span>
+    const folderButton = (
+      <Button
+        wide={!device}
+        busy={linking}
+        onClick={() => void connect()}
+        data-testid="home-run-first-pick"
+      >
+        {t('homeSetFolderLink')}
+      </Button>
+    )
+    return (
+      <>
+        <div className="home-run-first-heading">
+          {heading(i)}
+          <p className="home-run-first-body">{t('homeRunPermSub')}</p>
+        </div>
+        {device && (
+          <section
+            className="home-run-first-perm"
+            data-main="true"
+            data-granted={deviceDocs.granted || undefined}
+            aria-labelledby={`${baseId}-device`}
+            data-testid="home-run-first-device"
+          >
+            <div className="home-run-first-perm-head">
+              <span className="home-run-first-perm-icon" aria-hidden="true">
+                <HomeRunDeviceDocsIcon size={iconPx('xl')} />
+              </span>
+              <h3 id={`${baseId}-device`} className="home-run-first-perm-title">
+                {t('homeAccessDevice')}
+              </h3>
+              {optional}
+            </div>
+            <p className="home-run-first-perm-body">
+              {t('homeRunPermDeviceBody', { section: t('homeDeviceDocsTitle') })}
+            </p>
+            {deviceDocs.granted ? (
+              <p className="home-run-first-perm-done" data-testid="home-run-first-device-granted">
+                <IconCheck size={iconPx('l')} aria-hidden="true" />
+                {t('homeAccessDeviceGranted')}
+              </p>
+            ) : (
+              <Button
+                variant="primary"
+                wide
+                busy={deviceDocs.busy}
+                onClick={deviceDocs.allow}
+                data-testid="home-run-first-device-allow"
+              >
+                {t('homeAccessDeviceAllow')}
+              </Button>
+            )}
+          </section>
+        )}
+        {device ? (
+          // a smaller second card: the name and its button on one line, one line under them
+          <section
+            className="home-run-first-perm"
+            data-compact="true"
+            aria-labelledby={`${baseId}-folder`}
+            data-testid="home-run-first-folder"
+          >
+            <span className="home-run-first-perm-icon" aria-hidden="true">
+              <IconFolderOpen size={iconPx('l')} />
+            </span>
+            <h3 id={`${baseId}-folder`} className="home-run-first-perm-title">
+              {t('homeAccessFolders')}
+            </h3>
+            {folderButton}
+            <p className="home-run-first-perm-body">{t('homeRunPermFolderBody')}</p>
+          </section>
+        ) : (
+          <section
+            className="home-run-first-perm"
+            data-main="true"
+            aria-labelledby={`${baseId}-folder`}
+            data-testid="home-run-first-folder"
+          >
+            <div className="home-run-first-perm-head">
+              <span className="home-run-first-perm-icon" aria-hidden="true">
+                <IconFolderOpen size={iconPx('xl')} />
+              </span>
+              <h3 id={`${baseId}-folder`} className="home-run-first-perm-title">
+                {t('homeAccessFolders')}
+              </h3>
+              {optional}
+            </div>
+            <p className="home-run-first-perm-body">{t('homeRunPermFolderBody')}</p>
+            {folderButton}
+          </section>
+        )}
+        <p className="home-run-first-note">
+          {t('homeRunPermMore', {
+            settings: t('homeTabSettings'),
+            help: t('homeHelpSection'),
+            access: t('homeHelpAccessTitle'),
+          })}
+        </p>
+      </>
+    )
+  }
+
+  const content = (id: FirstRunPage, i: number): ReactNode => {
+    switch (id) {
+      case 'welcome':
+        return (
+          <div className="home-run-first-hero">
+            <span className="home-run-first-app-icon">
+              <IeumAppIcon size={96} />
+            </span>
+            {heading(i, 'home-run-first-title home-run-first-brand')}
+            <p className="home-run-first-body">{t('homeRunIntroBody')}</p>
+          </div>
+        )
+      case 'documents':
+        return (
+          <>
+            {heading(i)}
+            {features(DOCUMENTS)}
+          </>
+        )
+      case 'editing':
+        return (
+          <>
+            {heading(i)}
+            {features(EDITING)}
+          </>
+        )
+      case 'free':
+        return (
+          <>
+            {heading(i)}
+            <ul className="home-run-first-free">
+              {FREE.map((key) => (
+                <li key={key} className="home-run-first-free-tile">
+                  <IconCheck size={iconPx('l')} aria-hidden="true" />
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="home-run-first-body">{t('homeRunFreeBody')}</p>
+          </>
+        )
+      case 'access':
+        return accessPage(i)
+    }
+  }
+
+  const sign = rtl ? 1 : -1
+  const trackStyle = {
+    transform: `translateX(calc(${sign * index * 100}% + ${dragDx}px))`,
+  } as CSSProperties
+
   return (
     <div
       className="home-run-first"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={headingId}
+      aria-labelledby={headingId(index)}
       data-testid="home-run-first"
-      data-step={step}
+      data-step={page}
+      onKeyDown={onKeyDown}
     >
-      <section className="home-run-first-card">
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="home-run-first-title">
-          {t(step === 'welcome' ? 'homeRunWelcomeTitle' : 'homeRunAccessTitle')}
-        </h2>
-        {step === 'welcome' ? (
-          <p className="home-run-first-body">{t('homeRunWelcomeBody')}</p>
-        ) : (
-          <AccessGuide
-            platform={platform}
-            folderAction={
-              <Button
-                data-testid="home-run-first-pick"
-                busy={linking}
-                onClick={() => void connect()}
-              >
-                {t('homeSetFolderLink')}
-              </Button>
-            }
-          />
+      <div className="home-run-first-top">
+        {index < LAST && (
+          <Button variant="ghost" data-testid="home-run-first-skip" onClick={onFinish}>
+            {t('homeRunSkip')}
+          </Button>
         )}
-        <div className="home-run-first-actions">
-          {step === 'welcome' ? (
-            <>
-              <Button
-                variant="primary"
-                data-testid="home-run-first-next"
-                onClick={() => setStep('access')}
-              >
-                {t('homeRunNext')}
-              </Button>
-              <Button variant="ghost" data-testid="home-run-first-skip" onClick={onFinish}>
-                {t('homeRunSkip')}
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="primary"
-              data-testid="home-run-first-start"
-              disabled={linking}
-              onClick={onFinish}
+      </div>
+      <div
+        className="home-run-first-viewport"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        onClickCapture={onClickCapture}
+      >
+        <div
+          className="home-run-first-track"
+          style={trackStyle}
+          data-dragging={dragDx !== 0 ? 'true' : undefined}
+        >
+          {FIRST_RUN_PAGES.map((id, i) => (
+            <section
+              key={id}
+              className="home-run-first-page"
+              data-page={id}
+              aria-labelledby={headingId(i)}
+              inert={i !== index}
+              aria-hidden={i !== index || undefined}
             >
-              {t('homeRunStart')}
-            </Button>
-          )}
+              <div className="home-run-first-page-body">{content(id, i)}</div>
+            </section>
+          ))}
         </div>
-      </section>
+      </div>
+      <div className="home-run-first-bottom">
+        <div className="home-run-first-dots" aria-hidden="true">
+          {FIRST_RUN_PAGES.map((id, i) => (
+            <span key={id} className="home-run-first-dot" data-current={i === index || undefined} />
+          ))}
+        </div>
+        <p className="mobile-sr-only" aria-live="polite" data-testid="home-run-first-progress">
+          {t('homeRunProgress', { current: index + 1, total: FIRST_RUN_PAGES.length })}
+        </p>
+        {index < LAST ? (
+          <Button
+            variant="primary"
+            wide
+            data-testid="home-run-first-next"
+            onClick={() => go(index + 1)}
+          >
+            {t('homeRunNext')}
+          </Button>
+        ) : (
+          <Button
+            variant={deviceDocs.supported && !deviceDocs.granted ? 'secondary' : 'primary'}
+            wide
+            data-testid="home-run-first-start"
+            disabled={away}
+            onClick={onFinish}
+          >
+            {t('homeRunStart')}
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

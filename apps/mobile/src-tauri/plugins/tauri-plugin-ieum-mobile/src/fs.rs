@@ -94,6 +94,46 @@ pub struct NativeFolderEntry {
     pub modified_ms: Option<i64>,
 }
 
+/// Whether this device can hold whole-device document access (Android 11+ "All files access",
+/// decision 0218) and whether the person has turned it on. Other platforms answer
+/// `{ supported: false, granted: false }`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceDocsAccess {
+    #[serde(default)]
+    pub supported: bool,
+    #[serde(default)]
+    pub granted: bool,
+}
+
+impl DeviceDocsAccess {
+    pub const UNSUPPORTED: Self = Self {
+        supported: false,
+        granted: false,
+    };
+}
+
+/// Prefix of the shared-storage media index locations `list_device_docs` returns.
+pub const DEVICE_DOC_URI_PREFIX: &str = "content://media/";
+
+/// One document on the device's shared storage, found through the media index.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NativeDeviceDoc {
+    /// Media index location (`content://media/...`). Accepted by `open_persistent_uri` while
+    /// the access is on. Never shown on screen.
+    pub uri: String,
+    pub name: String,
+    #[serde(default)]
+    pub size_bytes: Option<u64>,
+    /// Last modification time in milliseconds since the Unix epoch.
+    #[serde(default)]
+    pub modified_ms: Option<i64>,
+    /// Folder path below the storage root (`Download/`, `Documents/Work/`), if known.
+    #[serde(default)]
+    pub relative_path: Option<String>,
+}
+
 /// One received file, already copied into the app cache.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -363,6 +403,26 @@ pub trait NativeFileBridge: Send + Sync {
     ) -> Result<bool, NativeFsError> {
         Ok(false)
     }
+
+    /// Whether whole-device document access can be turned on here, and whether it is on.
+    /// Never shows anything.
+    fn device_docs_access(&self) -> DeviceDocsAccess {
+        DeviceDocsAccess::UNSUPPORTED
+    }
+
+    /// Opens the system page where the person turns whole-device document access on for this
+    /// app, and answers with the state after they come back. Unsupported platforms answer
+    /// unsupported without opening anything.
+    fn request_device_docs_access(&self) -> DeviceDocsAccess {
+        DeviceDocsAccess::UNSUPPORTED
+    }
+
+    /// Lists every document on shared storage whose extension is in `exts` (lower case, no dot),
+    /// skipping trashed, pending, and app-private (`Android/data`, `Android/obb`) items. Order is
+    /// unspecified. Access turned off is `PermissionDenied`; unsupported platforms answer empty.
+    fn list_device_docs(&self, _exts: &[String]) -> Result<Vec<NativeDeviceDoc>, NativeHomeError> {
+        Ok(Vec::new())
+    }
 }
 
 /// Synthetic document entry for host tests and desktop development builds.
@@ -434,6 +494,11 @@ struct HostFsState {
     printed_pdfs: Vec<(String, Vec<u8>)>,
     pdf_thumb_stub: Option<Vec<u8>>,
     pdf_thumb_calls: usize,
+    device_access: DeviceDocsAccess,
+    /// What `request_device_docs_access` turns `granted` into (the person's choice).
+    device_grant_on_request: bool,
+    device_requests: usize,
+    device_docs: Vec<NativeDeviceDoc>,
 }
 
 /// What the next `HostFileBridge::stream_file_to_uri` calls do (test hooks).
@@ -880,6 +945,40 @@ impl HostFileBridge {
     pub fn last_shared_files(&self) -> Vec<SharedFile> {
         self.state.lock().unwrap().last_shared_files.clone()
     }
+
+    /// What `device_docs_access` answers from now on.
+    pub fn set_device_docs_access(&self, access: DeviceDocsAccess) {
+        self.state.lock().unwrap().device_access = access;
+    }
+
+    /// Whether the person turns the access on in the system page `request_device_docs_access`
+    /// opens (only on a supported device).
+    pub fn set_device_docs_grant_on_request(&self, grant: bool) {
+        self.state.lock().unwrap().device_grant_on_request = grant;
+    }
+
+    /// How many times `request_device_docs_access` opened the system page.
+    pub fn device_docs_requests(&self) -> usize {
+        self.state.lock().unwrap().device_requests
+    }
+
+    /// Puts a document on the simulated shared storage. It opens through `open_persistent_uri`
+    /// only while the access is on.
+    pub fn add_device_doc(&self, doc: NativeDeviceDoc, bytes: &[u8]) {
+        let mut guard = self.state.lock().unwrap();
+        guard.files.insert(
+            doc.uri.clone(),
+            MockPickedDoc {
+                uri: doc.uri.clone(),
+                name: doc.name.clone(),
+                bytes: bytes.to_vec(),
+                writable: true,
+                ephemeral: false,
+            },
+        );
+        guard.device_docs.retain(|d| d.uri != doc.uri);
+        guard.device_docs.push(doc);
+    }
 }
 
 impl NativeFileBridge for HostFileBridge {
@@ -929,6 +1028,12 @@ impl NativeFileBridge for HostFileBridge {
     fn open_persistent_uri(&self, uri: &str) -> Result<PickedFile, NativeFsError> {
         let guard = self.state.lock().unwrap();
         guard.check_tree_for_fs(uri)?;
+        if uri.starts_with(DEVICE_DOC_URI_PREFIX) && !guard.device_access.granted {
+            return Err(NativeFsError::new(
+                NativeFsErrorKind::PermissionDenied,
+                "whole-device document access is off",
+            ));
+        }
         if guard.revoked_uris.get(uri).copied().unwrap_or(false) {
             return Err(NativeFsError::new(
                 NativeFsErrorKind::PermissionDenied,
@@ -1424,6 +1529,50 @@ impl NativeFileBridge for HostFileBridge {
         std::fs::write(dest_png_path, png)
             .map_err(|e| NativeFsError::new(NativeFsErrorKind::IoError, e.to_string()))?;
         Ok(true)
+    }
+
+    fn device_docs_access(&self) -> DeviceDocsAccess {
+        self.state.lock().unwrap().device_access
+    }
+
+    fn request_device_docs_access(&self) -> DeviceDocsAccess {
+        let mut guard = self.state.lock().unwrap();
+        if !guard.device_access.supported {
+            return DeviceDocsAccess::UNSUPPORTED;
+        }
+        guard.device_requests += 1;
+        if guard.device_grant_on_request {
+            guard.device_access.granted = true;
+        }
+        guard.device_access
+    }
+
+    fn list_device_docs(&self, exts: &[String]) -> Result<Vec<NativeDeviceDoc>, NativeHomeError> {
+        let guard = self.state.lock().unwrap();
+        if !guard.device_access.supported {
+            return Ok(Vec::new());
+        }
+        if !guard.device_access.granted {
+            return Err(NativeHomeError::new(
+                NativeHomeErrorKind::PermissionDenied,
+                "whole-device document access is off",
+            ));
+        }
+        let wanted: BTreeSet<String> = exts
+            .iter()
+            .map(|e| e.trim().trim_start_matches('.').to_ascii_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect();
+        Ok(guard
+            .device_docs
+            .iter()
+            .filter(|doc| {
+                doc.name
+                    .rsplit_once('.')
+                    .is_some_and(|(stem, ext)| !stem.is_empty() && wanted.contains(&ext.to_ascii_lowercase()))
+            })
+            .cloned()
+            .collect())
     }
 }
 
