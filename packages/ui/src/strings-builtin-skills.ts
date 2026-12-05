@@ -18,6 +18,8 @@ export const BUILTIN_SKILL_NAMES = [
   'pdf',
   'hwp-document',
   'hwp-exam-paper',
+  'hwp-worksheet',
+  'school-documents',
   'mindmap',
   'diagram',
   'whiteboard',
@@ -53,6 +55,10 @@ const zh = {
     '从头撰写 .hwp、.hwpx 文档：按报告、计划、通知、公文、会议记录选定结构，用公文语体撰写，最后进行检查。',
   'builtinSkillDesc.hwp-exam-paper':
     '按韩国学校提交的原稿格式出试卷：填写已打开的学校试卷模板，或新建 B4 双栏试卷，配有表头、分值和页码。',
+  'builtinSkillDesc.hwp-worksheet':
+    '用韩文文档制作形成性评价卷、学习单和小测验：每道题对应一个学习目标，错误选项反映常见误解，A4 版面带姓名栏和答题线，最后一页附答案并说明每个错误选项错在哪里。',
+  'builtinSkillDesc.school-documents':
+    '用韩文文档撰写学校行政文书：呈批件与公文、计划书、家长通知书、结果报告、会议记录等。询问所需事实，未知内容留作 ○○，按规定书写日期、时间、金额和附件，并核对预算表的计算。',
   'builtinSkillDesc.mindmap':
     '根据主题或资料制作思维导图：均衡地设 3 到 7 个主分支，标题简短、说明放在备注里，最后检查结构。',
   'builtinSkillDesc.diagram':
@@ -107,6 +113,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Writes a new .hwp or .hwpx document from scratch: picks the parts for a report, plan, notice, official letter or minutes, writes it in document style, and checks it at the end.',
     'builtinSkillDesc.hwp-exam-paper':
       'Writes a test paper the way Korean schools hand it in: fills the school form that is open, or builds a B4 paper in two columns with a head table, points and page numbers.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Makes a formative quiz, worksheet or quiz sheet in Hangul: questions tied to learning goals, wrong choices that reveal misunderstandings, an A4 layout with a name line and answer lines, and an answer page that explains each wrong choice.',
+    'builtinSkillDesc.school-documents':
+      'Writes school office documents in Hangul (drafts and official letters, plans, letters to parents, result reports, minutes): asks for the facts each needs, leaves unknowns as ○○, writes dates, times, sums and attachments by the official rules and checks budget sums.',
     'builtinSkillDesc.mindmap':
       'Builds a mind map from a topic or material: three to seven balanced main branches, short titles with the detail in notes, and a structure check at the end.',
     'builtinSkillDesc.diagram':
@@ -152,6 +162,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       '.hwp・.hwpx の文書を最初から書きます。報告書・計画書・案内文・公文書・議事録に合った構成を選び、文書の文体で書き、最後に点検します。',
     'builtinSkillDesc.hwp-exam-paper':
       '韓国の学校が提出する原稿の形で試験用紙を作ります。開いている学校の様式に書き込むか、見出しの表・配点・ページ番号のある B4 二段組の用紙を新しく作ります。',
+    'builtinSkillDesc.hwp-worksheet':
+      '形成的評価シート・学習プリント・小テストをハングル文書で作ります。学習目標ごとに問題を置き、誤概念が分かる誤答選択肢を書き、氏名欄と解答線のある A4 紙面と、誤答の理由まで書いた解答ページを作ります。',
+    'builtinSkillDesc.school-documents':
+      '学校で作る起案文・公文書、計画書、家庭通信、結果報告書、会議録などをハングル文書で書きます。必要な事実を尋ね、分からない値は ○○ で空け、日付・時刻・金額・添付を規定どおりに書き、予算表の計算を確かめます。',
     'builtinSkillDesc.mindmap':
       'テーマや資料からマインドマップを作ります。主な枝を 3〜7 本でバランスよく取り、タイトルは短く、説明はノートに置き、最後に構成を点検します。',
     'builtinSkillDesc.diagram':
@@ -198,6 +212,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       '한글 문서(.hwp, .hwpx)를 처음부터 씁니다. 보고서·계획서·안내문·공문·회의록에 맞는 짜임을 고르고, 문서 문체로 쓴 뒤 마지막에 점검합니다.',
     'builtinSkillDesc.hwp-exam-paper':
       '학교 원안지 꼴로 시험지를 씁니다. 열린 학교 시험지 양식에 채우거나, 머리 표·배점·쪽 번호를 갖춘 B4 2단 시험지를 새로 만듭니다.',
+    'builtinSkillDesc.hwp-worksheet':
+      '형성평가지·학습지·퀴즈를 한글 문서로 만듭니다. 학습 목표마다 문항을 두고 오개념을 드러내는 오답 선지를 쓰며, 이름 칸과 답 줄을 갖춘 A4 지면과 오답 이유까지 적은 정답 쪽을 만듭니다.',
+    'builtinSkillDesc.school-documents':
+      '학교에서 쓰는 기안문·공문, 계획서, 가정통신문, 결과 보고서, 회의록 등을 한글 문서로 씁니다. 필요한 사실을 묻고, 모르는 값은 ○○로 비우며, 날짜·시각·금액·붙임을 규정대로 적고 예산표 셈을 점검합니다.',
     'builtinSkillDesc.mindmap':
       '주제나 자료로 마인드맵을 만듭니다. 큰 가지 3~7개를 고르게 잡고, 제목은 짧게 쓰고 설명은 메모에 두며, 마지막에 짜임을 점검합니다.',
     'builtinSkillDesc.diagram':
@@ -244,6 +262,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Rédige un nouveau document .hwp ou .hwpx à partir de zéro : choisit la structure d’un rapport, d’un plan, d’un avis, d’une lettre officielle ou d’un compte rendu, écrit dans le style du document et vérifie le résultat.',
     'builtinSkillDesc.hwp-exam-paper':
       'Rédige un sujet d’examen dans la forme que les écoles coréennes remettent : remplit le modèle de l’école ouvert, ou crée une copie B4 sur deux colonnes avec un tableau d’en-tête, les points et les numéros de page.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Crée en document Hangul une évaluation formative, une fiche d’exercices ou un quiz : des questions liées aux objectifs d’apprentissage, des distracteurs qui révèlent les erreurs de compréhension, une mise en page A4 avec ligne de nom et lignes de réponse, et une page de corrigé qui explique chaque mauvais choix.',
+    'builtinSkillDesc.school-documents':
+      'Rédige en document Hangul les documents administratifs d’une école (projets de décision et lettres officielles, plans, lettres aux parents, comptes rendus, procès-verbaux) : demande les faits nécessaires, laisse les inconnues en ○○, écrit dates, heures, montants et pièces jointes selon les règles officielles et vérifie les calculs du budget.',
     'builtinSkillDesc.mindmap':
       'Construit une carte mentale à partir d’un sujet ou de documents : trois à sept branches principales équilibrées, des titres courts avec le détail dans les notes, et une vérification de la structure à la fin.',
     'builtinSkillDesc.diagram':
@@ -290,6 +312,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Schreibt ein neues .hwp- oder .hwpx-Dokument von Grund auf: wählt den Aufbau für Bericht, Plan, Mitteilung, amtliches Schreiben oder Protokoll, schreibt im Dokumentstil und prüft das Ergebnis.',
     'builtinSkillDesc.hwp-exam-paper':
       'Schreibt eine Prüfungsarbeit in der Form, die koreanische Schulen einreichen: füllt die geöffnete Schulvorlage aus oder legt ein B4-Blatt in zwei Spalten mit Kopftabelle, Punkten und Seitenzahlen an.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Erstellt eine formative Lernkontrolle, ein Arbeitsblatt oder ein Quiz als Hangul-Dokument: Aufgaben zu den Lernzielen, falsche Antworten, die Fehlvorstellungen zeigen, ein A4-Layout mit Namenszeile und Antwortlinien und eine Lösungsseite, die jede falsche Antwort erklärt.',
+    'builtinSkillDesc.school-documents':
+      'Schreibt Schulverwaltungsdokumente als Hangul-Dokument (Entwürfe und amtliche Schreiben, Pläne, Elternbriefe, Ergebnisberichte, Protokolle): fragt nach den nötigen Fakten, lässt Unbekanntes als ○○ stehen, schreibt Datum, Uhrzeit, Beträge und Anlagen nach den amtlichen Regeln und prüft die Rechnungen im Haushaltsplan.',
     'builtinSkillDesc.mindmap':
       'Baut eine Mindmap aus einem Thema oder Material: drei bis sieben ausgewogene Hauptzweige, kurze Titel mit den Details in Notizen und am Ende eine Prüfung der Struktur.',
     'builtinSkillDesc.diagram':
@@ -336,6 +362,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Redacta un documento .hwp o .hwpx nuevo desde cero: elige la estructura de un informe, plan, aviso, oficio o acta, escribe en el estilo del documento y revisa el resultado.',
     'builtinSkillDesc.hwp-exam-paper':
       'Redacta un examen con la forma que entregan las escuelas coreanas: rellena la plantilla escolar abierta o crea una hoja B4 a dos columnas con tabla de encabezado, puntos y números de página.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Crea en documento Hangul una evaluación formativa, una ficha de trabajo o un cuestionario: preguntas ligadas a los objetivos de aprendizaje, opciones incorrectas que revelan errores de comprensión, un diseño A4 con línea para el nombre y líneas de respuesta, y una página de soluciones que explica cada opción incorrecta.',
+    'builtinSkillDesc.school-documents':
+      'Redacta en documento Hangul los documentos administrativos de una escuela (borradores y cartas oficiales, planes, circulares a las familias, informes de resultados, actas): pide los datos necesarios, deja lo desconocido como ○○, escribe fechas, horas, importes y anexos según las normas oficiales y comprueba las cuentas del presupuesto.',
     'builtinSkillDesc.mindmap':
       'Construye un mapa mental a partir de un tema o de materiales: de tres a siete ramas principales equilibradas, títulos cortos con el detalle en las notas y una revisión de la estructura al final.',
     'builtinSkillDesc.diagram':
@@ -382,6 +412,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'เขียนเอกสาร .hwp หรือ .hwpx ใหม่ตั้งแต่ต้น โดยเลือกโครงสร้างให้เหมาะกับรายงาน แผนงาน ประกาศ หนังสือราชการ หรือรายงานการประชุม เขียนด้วยภาษาเอกสาร แล้วตรวจทานตอนท้าย',
     'builtinSkillDesc.hwp-exam-paper':
       'เขียนข้อสอบตามแบบต้นฉบับที่โรงเรียนเกาหลีใช้ส่ง: กรอกลงในแบบฟอร์มข้อสอบของโรงเรียนที่เปิดอยู่ หรือสร้างข้อสอบ B4 สองคอลัมน์พร้อมตารางหัว คะแนน และเลขหน้า',
+    'builtinSkillDesc.hwp-worksheet':
+      'สร้างแบบประเมินระหว่างเรียน ใบงาน หรือแบบทดสอบย่อยเป็นเอกสารฮันกึล มีข้อคำถามตามจุดประสงค์การเรียนรู้ ตัวลวงที่สะท้อนความเข้าใจผิด หน้ากระดาษ A4 พร้อมช่องชื่อและเส้นสำหรับตอบ และหน้าเฉลยที่อธิบายว่าตัวเลือกผิดแต่ละข้อผิดเพราะอะไร',
+    'builtinSkillDesc.school-documents':
+      'เขียนเอกสารงานธุรการของโรงเรียนเป็นเอกสารฮันกึล (ร่างเสนอและหนังสือราชการ แผนงาน จดหมายถึงผู้ปกครอง รายงานผล บันทึกการประชุม) ถามข้อเท็จจริงที่จำเป็น เว้นค่าที่ไม่รู้เป็น ○○ เขียนวันที่ เวลา จำนวนเงิน และสิ่งที่แนบตามระเบียบ และตรวจการคำนวณในตารางงบประมาณ',
     'builtinSkillDesc.mindmap':
       'สร้างแผนผังความคิดจากหัวข้อหรือเอกสาร โดยวางกิ่งหลัก 3 ถึง 7 กิ่งให้สมดุล ตั้งชื่อหัวข้อสั้น ๆ ใส่รายละเอียดไว้ในบันทึก แล้วตรวจโครงสร้างตอนท้าย',
     'builtinSkillDesc.diagram':
@@ -428,6 +462,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Menulis dokumen .hwp atau .hwpx baru dari awal: memilih susunan untuk laporan, rencana, pengumuman, surat resmi, atau notulen, menulis dengan gaya dokumen, lalu memeriksa hasilnya.',
     'builtinSkillDesc.hwp-exam-paper':
       'Menulis soal ujian dalam bentuk naskah yang diserahkan sekolah Korea: mengisi formulir sekolah yang terbuka, atau membuat lembar B4 dua kolom dengan tabel kepala, skor, dan nomor halaman.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Membuat lembar penilaian formatif, lembar kerja, atau kuis dalam dokumen Hangul: soal yang terkait dengan tujuan pembelajaran, pilihan salah yang memperlihatkan miskonsepsi, tata letak A4 dengan baris nama dan garis jawaban, serta halaman kunci jawaban yang menjelaskan setiap pilihan yang salah.',
+    'builtinSkillDesc.school-documents':
+      'Menulis dokumen administrasi sekolah dalam dokumen Hangul (draf dan surat resmi, rencana, surat untuk orang tua, laporan hasil, notulen): menanyakan fakta yang diperlukan, membiarkan yang belum diketahui sebagai ○○, menulis tanggal, jam, jumlah uang, dan lampiran sesuai aturan resmi, serta memeriksa hitungan anggaran.',
     'builtinSkillDesc.mindmap':
       'Menyusun peta pikiran dari topik atau bahan: tiga sampai tujuh cabang utama yang seimbang, judul singkat dengan rincian di catatan, dan pemeriksaan struktur di akhir.',
     'builtinSkillDesc.diagram':
@@ -474,6 +512,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Пишет новый документ .hwp или .hwpx с нуля: выбирает структуру для отчёта, плана, объявления, официального письма или протокола, пишет в стиле документа и проверяет результат.',
     'builtinSkillDesc.hwp-exam-paper':
       'Составляет контрольную работу в виде, принятом в корейских школах: заполняет открытый школьный бланк или создаёт лист B4 в две колонки с таблицей-шапкой, баллами и номерами страниц.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Создаёт в документе Hangul формирующий тест, рабочий лист или короткую проверочную: вопросы по учебным целям, неверные варианты, которые выявляют типичные ошибки понимания, макет A4 со строкой для имени и линиями для ответов и страницу ответов с объяснением каждого неверного варианта.',
+    'builtinSkillDesc.school-documents':
+      'Составляет в документе Hangul школьные служебные документы (проекты решений и официальные письма, планы, письма родителям, отчёты о результатах, протоколы): спрашивает нужные сведения, оставляет неизвестное как ○○, пишет даты, время, суммы и приложения по официальным правилам и проверяет расчёты в смете.',
     'builtinSkillDesc.mindmap':
       'Строит интеллект-карту по теме или материалам: от трёх до семи уравновешенных главных ветвей, короткие заголовки с подробностями в заметках и проверка структуры в конце.',
     'builtinSkillDesc.diagram':
@@ -519,6 +561,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'يكتب مستند .hwp أو .hwpx جديدًا من البداية: يختار بنية التقرير أو الخطة أو الإعلان أو الخطاب الرسمي أو محضر الاجتماع، ويكتب بأسلوب المستندات، ثم يراجع النتيجة.',
     'builtinSkillDesc.hwp-exam-paper':
       'يكتب ورقة اختبار بالشكل الذي تسلّمه المدارس الكورية: يملأ نموذج المدرسة المفتوح، أو ينشئ ورقة B4 في عمودين مع جدول رأس والدرجات وأرقام الصفحات.',
+    'builtinSkillDesc.hwp-worksheet':
+      'ينشئ في مستند هانغل اختبارًا تكوينيًا أو ورقة عمل أو اختبارًا قصيرًا: أسئلة مرتبطة بأهداف التعلّم، وخيارات خاطئة تكشف المفاهيم الخاطئة، وتخطيطًا بحجم A4 مع سطر للاسم وأسطر للإجابة، وصفحة إجابات تشرح سبب خطأ كل خيار.',
+    'builtinSkillDesc.school-documents':
+      'يكتب مستندات الإدارة المدرسية في مستند هانغل (مسودات القرارات والرسائل الرسمية، والخطط، ورسائل أولياء الأمور، وتقارير النتائج، ومحاضر الاجتماعات): يسأل عن الحقائق اللازمة، ويترك المجهول على شكل ○○، ويكتب التواريخ والأوقات والمبالغ والمرفقات وفق القواعد الرسمية، ويتحقق من حسابات جدول الميزانية.',
     'builtinSkillDesc.mindmap':
       'ينشئ خريطة ذهنية من موضوع أو مواد: من ثلاثة إلى سبعة فروع رئيسية متوازنة، وعناوين قصيرة مع وضع التفاصيل في الملاحظات، ثم يراجع البنية في النهاية.',
     'builtinSkillDesc.diagram':
@@ -565,6 +611,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Escreve um novo documento .hwp ou .hwpx do zero: escolhe a estrutura de relatório, plano, aviso, ofício ou ata, escreve no estilo do documento e confere o resultado.',
     'builtinSkillDesc.hwp-exam-paper':
       'Escreve uma prova no formato que as escolas coreanas entregam: preenche o modelo da escola que está aberto ou cria uma folha B4 em duas colunas com tabela de cabeçalho, pontos e números de página.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Cria em documento Hangul uma avaliação formativa, uma ficha de trabalho ou um questionário: questões ligadas aos objetivos de aprendizagem, alternativas erradas que revelam equívocos, um layout A4 com linha para o nome e linhas de resposta, e uma página de gabarito que explica cada alternativa errada.',
+    'builtinSkillDesc.school-documents':
+      'Escreve em documento Hangul os documentos administrativos de uma escola (minutas e ofícios, planos, comunicados aos pais, relatórios de resultados, atas): pede os fatos necessários, deixa o desconhecido como ○○, escreve datas, horas, valores e anexos conforme as regras oficiais e confere as contas do orçamento.',
     'builtinSkillDesc.mindmap':
       'Monta um mapa mental a partir de um tema ou de materiais: de três a sete ramos principais equilibrados, títulos curtos com o detalhe nas notas e uma conferência da estrutura no final.',
     'builtinSkillDesc.diagram':
@@ -611,6 +661,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Scrive da zero un nuovo documento .hwp o .hwpx: sceglie la struttura per relazione, piano, avviso, lettera ufficiale o verbale, scrive nello stile del documento e controlla il risultato.',
     'builtinSkillDesc.hwp-exam-paper':
       'Scrive una verifica nella forma che le scuole coreane consegnano: compila il modello della scuola aperto oppure crea un foglio B4 su due colonne con tabella di intestazione, punteggi e numeri di pagina.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Crea in un documento Hangul una verifica formativa, una scheda di lavoro o un quiz: domande legate agli obiettivi di apprendimento, distrattori che rivelano gli errori di comprensione, un layout A4 con riga per il nome e righe per le risposte, e una pagina di soluzioni che spiega ogni scelta sbagliata.',
+    'builtinSkillDesc.school-documents':
+      'Scrive in un documento Hangul i documenti amministrativi di una scuola (bozze e lettere ufficiali, piani, comunicazioni ai genitori, relazioni sui risultati, verbali): chiede i fatti necessari, lascia le incognite come ○○, scrive date, orari, importi e allegati secondo le regole ufficiali e verifica i conti del bilancio.',
     'builtinSkillDesc.mindmap':
       'Costruisce una mappa mentale da un argomento o da materiali: da tre a sette rami principali equilibrati, titoli brevi con i dettagli nelle note e un controllo della struttura alla fine.',
     'builtinSkillDesc.diagram':
@@ -657,6 +711,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Pisze od zera nowy dokument .hwp lub .hwpx: dobiera układ raportu, planu, ogłoszenia, pisma urzędowego lub protokołu, pisze stylem dokumentu i sprawdza wynik.',
     'builtinSkillDesc.hwp-exam-paper':
       'Pisze sprawdzian w formie, jaką oddają koreańskie szkoły: wypełnia otwarty szkolny formularz albo tworzy arkusz B4 w dwóch kolumnach z tabelą nagłówka, punktacją i numerami stron.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Tworzy w dokumencie Hangul sprawdzian kształtujący, kartę pracy lub krótki quiz: pytania powiązane z celami nauki, błędne odpowiedzi ujawniające nieporozumienia, układ A4 z linią na imię i liniami na odpowiedzi oraz stronę z odpowiedziami, która wyjaśnia każdą błędną odpowiedź.',
+    'builtinSkillDesc.school-documents':
+      'Pisze w dokumencie Hangul dokumenty administracji szkolnej (projekty decyzji i pisma urzędowe, plany, listy do rodziców, sprawozdania z wyników, protokoły): pyta o potrzebne fakty, zostawia nieznane jako ○○, zapisuje daty, godziny, kwoty i załączniki według oficjalnych zasad oraz sprawdza obliczenia w budżecie.',
     'builtinSkillDesc.mindmap':
       'Buduje mapę myśli z tematu lub materiałów: od trzech do siedmiu zrównoważonych głównych gałęzi, krótkie tytuły ze szczegółami w notatkach i sprawdzenie struktury na końcu.',
     'builtinSkillDesc.diagram':
@@ -703,6 +761,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Napíše od začátku nový dokument .hwp nebo .hwpx: zvolí stavbu zprávy, plánu, oznámení, úředního dopisu nebo zápisu, píše stylem dokumentu a výsledek zkontroluje.',
     'builtinSkillDesc.hwp-exam-paper':
       'Napíše písemku v podobě, jakou odevzdávají korejské školy: vyplní otevřený školní formulář, nebo vytvoří list B4 ve dvou sloupcích s hlavičkovou tabulkou, body a čísly stránek.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Vytvoří v dokumentu Hangul formativní test, pracovní list nebo krátký kvíz: otázky vázané na cíle učení, chybné možnosti, které odhalují mylné představy, rozvržení A4 s řádkem pro jméno a linkami pro odpovědi a stránku s řešením, která vysvětlí každou chybnou možnost.',
+    'builtinSkillDesc.school-documents':
+      'Píše v dokumentu Hangul školní úřední dokumenty (návrhy a úřední dopisy, plány, dopisy rodičům, zprávy o výsledcích, zápisy z jednání): ptá se na potřebná fakta, neznámé ponechá jako ○○, píše data, časy, částky a přílohy podle úředních pravidel a kontroluje výpočty v rozpočtu.',
     'builtinSkillDesc.mindmap':
       'Sestaví myšlenkovou mapu z tématu nebo podkladů: tři až sedm vyvážených hlavních větví, krátké názvy s podrobnostmi v poznámkách a na konci kontrola struktury.',
     'builtinSkillDesc.diagram':
@@ -749,6 +811,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Schrijft een nieuw .hwp- of .hwpx-document vanaf nul: kiest de opbouw voor een rapport, plan, mededeling, officiële brief of notulen, schrijft in documentstijl en controleert het resultaat.',
     'builtinSkillDesc.hwp-exam-paper':
       'Schrijft een toets in de vorm die Koreaanse scholen inleveren: vult het geopende schoolsjabloon in of maakt een B4-blad in twee kolommen met een koptabel, punten en paginanummers.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Maakt in een Hangul-document een formatieve toets, een werkblad of een korte quiz: vragen bij de leerdoelen, foute antwoorden die misvattingen zichtbaar maken, een A4-opmaak met naamregel en antwoordlijnen, en een antwoordpagina die elk fout antwoord uitlegt.',
+    'builtinSkillDesc.school-documents':
+      'Schrijft schooladministratieve documenten in een Hangul-document (concepten en officiële brieven, plannen, ouderbrieven, resultaatverslagen, notulen): vraagt naar de benodigde feiten, laat onbekende waarden staan als ○○, schrijft datums, tijden, bedragen en bijlagen volgens de officiële regels en controleert de berekeningen in de begroting.',
     'builtinSkillDesc.mindmap':
       'Bouwt een mindmap uit een onderwerp of materiaal: drie tot zeven evenwichtige hoofdtakken, korte titels met de details in notities en aan het eind een controle van de structuur.',
     'builtinSkillDesc.diagram':
@@ -795,6 +861,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Menulis dokumen .hwp atau .hwpx baharu dari awal: memilih susunan untuk laporan, rancangan, notis, surat rasmi atau minit mesyuarat, menulis dalam gaya dokumen, kemudian menyemak hasilnya.',
     'builtinSkillDesc.hwp-exam-paper':
       'Menulis kertas ujian dalam bentuk yang diserahkan sekolah Korea: mengisi borang sekolah yang dibuka, atau membina kertas B4 dua lajur dengan jadual kepala, markah dan nombor halaman.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Membuat lembaran pentaksiran formatif, lembaran kerja atau kuiz dalam dokumen Hangul: soalan yang dikaitkan dengan objektif pembelajaran, pilihan salah yang mendedahkan salah faham, susun atur A4 dengan baris nama dan garisan jawapan, serta halaman skema jawapan yang menerangkan setiap pilihan yang salah.',
+    'builtinSkillDesc.school-documents':
+      'Menulis dokumen pentadbiran sekolah dalam dokumen Hangul (draf dan surat rasmi, rancangan, surat kepada ibu bapa, laporan hasil, minit mesyuarat): bertanya fakta yang diperlukan, membiarkan yang tidak diketahui sebagai ○○, menulis tarikh, masa, amaun dan lampiran mengikut peraturan rasmi serta menyemak kiraan belanjawan.',
     'builtinSkillDesc.mindmap':
       'Membina peta minda daripada topik atau bahan: tiga hingga tujuh cabang utama yang seimbang, tajuk ringkas dengan butiran dalam nota, dan semakan struktur pada akhirnya.',
     'builtinSkillDesc.diagram':
@@ -840,6 +910,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'כותב מסמך .hwp או .hwpx חדש מאפס: בוחר מבנה לדוח, לתוכנית, להודעה, למכתב רשמי או לפרוטוקול, כותב בסגנון של מסמך ובודק את התוצאה.',
     'builtinSkillDesc.hwp-exam-paper':
       'כותב מבחן בצורה שבתי ספר בקוריאה מגישים: ממלא את תבנית בית הספר הפתוחה, או יוצר דף B4 בשני טורים עם טבלת כותרת, ניקוד ומספרי עמודים.',
+    'builtinSkillDesc.hwp-worksheet':
+      'יוצר במסמך האנגול מבדק מעצב, דף עבודה או בוחן קצר: שאלות הקשורות למטרות הלמידה, מסיחים שחושפים תפיסות שגויות, עימוד A4 עם שורה לשם וקווים לתשובות, ועמוד תשובות שמסביר למה כל מסיח שגוי.',
+    'builtinSkillDesc.school-documents':
+      'כותב במסמך האנגול מסמכים של מזכירות בית הספר (טיוטות ומכתבים רשמיים, תוכניות, מכתבים להורים, דוחות תוצאות, פרוטוקולים): שואל על העובדות הנדרשות, משאיר את מה שלא ידוע כ־○○, כותב תאריכים, שעות, סכומים ונספחים לפי הכללים הרשמיים ובודק את חישובי התקציב.',
     'builtinSkillDesc.mindmap':
       'בונה מפת חשיבה מנושא או מחומרים: שלושה עד שבעה ענפים ראשיים מאוזנים, כותרות קצרות עם הפירוט בהערות, ובדיקת המבנה בסוף.',
     'builtinSkillDesc.diagram':
@@ -886,6 +960,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'नया .hwp या .hwpx दस्तावेज़ शुरू से लिखता है: रिपोर्ट, योजना, सूचना, सरकारी पत्र या बैठक के कार्यवृत्त के लिए ढाँचा चुनता है, दस्तावेज़ की शैली में लिखता है और अंत में जाँच करता है।',
     'builtinSkillDesc.hwp-exam-paper':
       'कोरियाई स्कूलों द्वारा जमा किए जाने वाले मूल प्रारूप में प्रश्नपत्र लिखता है: खुले हुए स्कूल फ़ॉर्म को भरता है, या शीर्ष तालिका, अंकों और पृष्ठ संख्याओं वाला दो कॉलम का B4 पत्र बनाता है।',
+    'builtinSkillDesc.hwp-worksheet':
+      'हांगुल दस्तावेज़ में रचनात्मक आकलन पत्र, वर्कशीट या छोटी क्विज़ बनाता है: सीखने के उद्देश्यों से जुड़े प्रश्न, ग़लत समझ को उजागर करने वाले ग़लत विकल्प, नाम की पंक्ति और उत्तर रेखाओं वाला A4 लेआउट, और हर ग़लत विकल्प का कारण बताने वाला उत्तर पृष्ठ।',
+    'builtinSkillDesc.school-documents':
+      'स्कूल कार्यालय के दस्तावेज़ हांगुल दस्तावेज़ में लिखता है (मसौदे और आधिकारिक पत्र, योजनाएँ, अभिभावकों को पत्र, परिणाम रिपोर्ट, बैठक कार्यवृत्त): ज़रूरी तथ्य पूछता है, अज्ञात मानों को ○○ छोड़ता है, तारीख़, समय, राशि और संलग्नक आधिकारिक नियमों के अनुसार लिखता है और बजट तालिका की गणना जाँचता है।',
     'builtinSkillDesc.mindmap':
       'किसी विषय या सामग्री से माइंड मैप बनाता है: तीन से सात संतुलित मुख्य शाखाएँ, छोटे शीर्षक और ब्योरा नोट में, और अंत में ढाँचे की जाँच।',
     'builtinSkillDesc.diagram':
@@ -928,6 +1006,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       '從頭撰寫 .hwp、.hwpx 文件：依報告、計畫、通知、公文、會議紀錄選定架構，用公文語體撰寫，最後進行檢查。',
     'builtinSkillDesc.hwp-exam-paper':
       '依韓國學校繳交的原稿格式出試卷：填寫已開啟的學校試卷範本，或新建 B4 雙欄試卷，附表頭、配分與頁碼。',
+    'builtinSkillDesc.hwp-worksheet':
+      '用韓文文件製作形成性評量卷、學習單和小測驗：每道題對應一個學習目標，錯誤選項反映常見迷思，A4 版面附姓名欄與作答線，最後一頁附答案並說明每個錯誤選項錯在哪裡。',
+    'builtinSkillDesc.school-documents':
+      '用韓文文件撰寫學校行政文書：簽呈與公文、計畫書、家長通知書、成果報告、會議紀錄等。詢問所需事實，未知內容留作 ○○，依規定書寫日期、時間、金額與附件，並核對預算表的計算。',
     'builtinSkillDesc.mindmap':
       '根據主題或資料製作心智圖：均衡地設 3 到 7 個主分支，標題簡短、說明放在備註裡，最後檢查架構。',
     'builtinSkillDesc.diagram':
@@ -974,6 +1056,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Viết mới tài liệu .hwp hoặc .hwpx từ đầu: chọn bố cục cho báo cáo, kế hoạch, thông báo, công văn hoặc biên bản họp, viết theo văn phong tài liệu rồi kiểm tra kết quả.',
     'builtinSkillDesc.hwp-exam-paper':
       'Soạn đề kiểm tra theo mẫu bản gốc mà các trường Hàn Quốc nộp: điền vào mẫu đề của trường đang mở, hoặc tạo tờ B4 hai cột có bảng đầu đề, điểm số và số trang.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Tạo phiếu đánh giá thường xuyên, phiếu học tập hoặc bài kiểm tra ngắn trong tài liệu Hangul: câu hỏi gắn với mục tiêu học tập, phương án sai cho thấy những hiểu lầm thường gặp, bố cục A4 có dòng ghi tên và dòng trả lời, cùng trang đáp án giải thích vì sao từng phương án sai.',
+    'builtinSkillDesc.school-documents':
+      'Soạn văn bản hành chính của trường học trong tài liệu Hangul (tờ trình và công văn, kế hoạch, thư gửi phụ huynh, báo cáo kết quả, biên bản họp): hỏi các dữ kiện cần thiết, để trống giá trị chưa biết bằng ○○, ghi ngày, giờ, số tiền và tài liệu đính kèm theo quy định chính thức và kiểm tra phép tính trong bảng dự toán.',
     'builtinSkillDesc.mindmap':
       'Dựng sơ đồ tư duy từ một chủ đề hoặc tài liệu: ba đến bảy nhánh chính cân đối, tiêu đề ngắn với chi tiết đặt trong ghi chú, và kiểm tra cấu trúc ở cuối.',
     'builtinSkillDesc.diagram':
@@ -1020,6 +1106,10 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
       'Yeni bir .hwp veya .hwpx belgesini sıfırdan yazar: rapor, plan, duyuru, resmî yazı veya tutanak için bölümleri seçer, belge üslubuyla yazar ve sonunda denetler.',
     'builtinSkillDesc.hwp-exam-paper':
       'Kore okullarının teslim ettiği biçimde bir sınav kâğıdı yazar: açık olan okul şablonunu doldurur ya da başlık tablosu, puanlar ve sayfa numaraları olan iki sütunlu bir B4 kâğıdı oluşturur.',
+    'builtinSkillDesc.hwp-worksheet':
+      'Hangul belgesi olarak biçimlendirici değerlendirme kâğıdı, çalışma yaprağı veya kısa sınav hazırlar: öğrenme hedeflerine bağlı sorular, kavram yanılgılarını ortaya koyan yanlış seçenekler, ad satırı ve cevap çizgileri olan A4 düzeni ve her yanlış seçeneğin neden yanlış olduğunu açıklayan cevap sayfası.',
+    'builtinSkillDesc.school-documents':
+      'Okul yönetim belgelerini Hangul belgesi olarak yazar (onay taslakları ve resmî yazılar, planlar, velilere mektuplar, sonuç raporları, toplantı tutanakları): gereken bilgileri sorar, bilinmeyenleri ○○ olarak bırakır, tarih, saat, tutar ve ekleri resmî kurallara göre yazar ve bütçe tablosunun hesaplarını denetler.',
     'builtinSkillDesc.mindmap':
       'Bir konudan veya malzemeden zihin haritası kurar: üç ila yedi dengeli ana dal, ayrıntısı notlarda duran kısa başlıklar ve sonunda yapı denetimi.',
     'builtinSkillDesc.diagram':

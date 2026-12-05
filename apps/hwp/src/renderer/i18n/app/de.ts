@@ -176,6 +176,7 @@ export const de = {
   aiToolColumnsSet: '{count} Spalte(n) eingestellt',
   aiBreakPage: 'Seitenumbruch',
   aiBreakColumn: 'Spaltenumbruch',
+  aiBreakSection: 'Abschnittsumbruch',
   aiToolBreakInsert: 'Umbruch eingefügt',
   aiPageBorder: 'Seitenrahmen',
   aiToolPageBorderSet: 'Seitenrahmen eingestellt',

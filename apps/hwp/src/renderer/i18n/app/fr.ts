@@ -175,6 +175,7 @@ export const fr = {
   aiToolColumnsSet: '{count} colonne(s) définie(s)',
   aiBreakPage: 'Saut de page',
   aiBreakColumn: 'Saut de colonne',
+  aiBreakSection: 'Saut de section',
   aiToolBreakInsert: 'Saut inséré',
   aiPageBorder: 'Bordure de page',
   aiToolPageBorderSet: 'Bordure de page définie',

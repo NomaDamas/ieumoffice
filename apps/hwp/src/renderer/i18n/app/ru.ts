@@ -174,6 +174,7 @@ export const ru = {
   aiToolColumnsSet: 'Задано колонок: {count}',
   aiBreakPage: 'Разрыв страницы',
   aiBreakColumn: 'Разрыв колонки',
+  aiBreakSection: 'Разрыв раздела',
   aiToolBreakInsert: 'Разрыв вставлен',
   aiPageBorder: 'Рамка страницы',
   aiToolPageBorderSet: 'Рамка страницы задана',

@@ -7,7 +7,7 @@ metadata:
 
 # Writing a Hangul document
 
-For a document written **from scratch** (or a large new part of one). Filling in a form that is already there needs no skill: read the table and fill it. When the user asks for the Ministry of the Interior and Safety report format (행안부 형식), use `administration-report-draft` instead, and for a test paper use `hwp-exam-paper`.
+For a document written **from scratch** (or a large new part of one). Filling in a form that is already there needs no skill: read the table and fill it. When the user asks for the Ministry of the Interior and Safety report format (행안부 형식), use `administration-report-draft` instead; for a test paper use `hwp-exam-paper`, for a worksheet or a formative quiz `hwp-worksheet`, and for a document a school office sends or files (기안문, 가정통신문, 계획서, 결과 보고서, 출장 복명서 …) `school-documents`.
 
 The tool names below are those of the Hangul editor's AI panel. In another window, do the same steps with the tools that window gives you.
 

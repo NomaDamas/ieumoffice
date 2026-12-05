@@ -171,6 +171,7 @@ export const ar = {
   aiToolColumnsSet: 'تم ضبط {count} من الأعمدة',
   aiBreakPage: 'فاصل صفحة',
   aiBreakColumn: 'فاصل عمود',
+  aiBreakSection: 'فاصل مقطع',
   aiToolBreakInsert: 'تم إدراج فاصل',
   aiPageBorder: 'حد الصفحة',
   aiToolPageBorderSet: 'تم ضبط حد الصفحة',

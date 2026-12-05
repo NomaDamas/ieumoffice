@@ -167,6 +167,7 @@ export const zh = {
   aiToolColumnsSet: '设为 {count} 栏',
   aiBreakPage: '分页符',
   aiBreakColumn: '分栏符',
+  aiBreakSection: '分节符',
   aiToolBreakInsert: '已插入分隔符',
   aiPageBorder: '页面边框',
   aiToolPageBorderSet: '已设置页面边框',

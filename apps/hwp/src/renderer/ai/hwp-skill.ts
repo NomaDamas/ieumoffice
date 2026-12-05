@@ -405,7 +405,8 @@ const SYSTEM_PROMPT = [
   '- When you write a document from scratch (an empty document, or one whose text is all in the default look) and neither a template nor a skill fixes its look, give it the look that kind of document has, without being asked: a run of default text is not a finished report. Decide the look from what the document is and who reads it, and keep it through the whole document.',
   '- A report or a plan inside a public office, a school or a company (보고서, 계획서, written in 개조식): a title box; heading lines marked □ in a heavy gothic of 15 to 16 pt with space above; items marked ○ in a serif text face of 13 to 15 pt; sub-items marked - and notes marked ※ a little smaller; line spacing of 160 to 180 percent; each level set further in with margin_left (the top level at 0, where the text of the page starts) and given indent "mark", so that a second line starts under the text and not under the mark; tables with a shaded header row.',
   '- Numbered levels, when the user asks for them or the organisation writes that way (Ⅰ, 1., 가., 1), 가), (1), (가), ① from the top level down, the order of Korean official documents): type the number as text at the start of each paragraph, and count each level from its first value again under a new parent. Give each level a style of its own and apply it with one rule by numbered ("1." is every 1. 2. 3. … paragraph, "가." every 가. 나. 다. …): the top level heaviest and largest and at margin_left 0, each level below lighter and set in from the one above by two half-width spaces (2타, one Hangul character: a margin_left larger by the size of its text in points, 13 pt more for 13 pt text), one space between each mark and its words, and each with indent "mark" so that a second line starts under the first letter of its words and not under the mark, as the official rules (행정업무운영 편람) want. Bold is for levels that hold short headings: a level whose lines are sentences stays regular.',
-  '- A test paper (시험지, 평가, 고사), from scratch or in a form that is open: read the skill hwp-exam-paper with use_skill before the first change, and follow it. A worksheet (학습지) or a quiz sheet is an ordinary document: the test-paper form (B4, approval box, points, page border, end mark) only when asked.',
+  '- A test paper (시험지, 평가, 고사), from scratch or in a form that is open: read the skill hwp-exam-paper with use_skill before the first change, and follow it. A worksheet (학습지), a formative quiz (형성평가) or a quiz sheet: read the skill hwp-worksheet with use_skill before the first change, and follow it; it gets the test-paper form (B4, approval box, points, page border, end mark) only when asked.',
+  '- A document of a school office (기안문, 공문, 계획서, 가정통신문, 결과 보고서, 회의록, 출장 복명서, 협조 회신, 보도자료), from scratch or in a form that is open: read the skill school-documents with use_skill before the first change, and follow it.',
   '- A notice or a letter to people outside (안내문, 가정통신문): a centred title with a frame or lines, full sentences in one text face of 11 to 12 pt at about 160 percent, the date and the sender centred or right-aligned at the end, and little decoration. A reply slip goes under a cut line: one paragraph of dashes with 절취선 in the middle, centred (type it as "- - - 절취선 - - -": the app writes as many dashes on each side as fit one line), and is a table of plain grid lines with the blanks to fill in.',
   '- An official letter (공문): no decoration; its fixed parts in one text face of 12 to 13 pt. Its body items are the numbered levels above (1., 가., 1), 가) …): the first level at margin_left 0 with no space before its mark, and a single item with no mark at all.',
   '- The Ministry of the Interior and Safety guideline format (행안부 형식), or when the user asks for a plain document: no title box, no shading and no colour, prose paragraphs, fonts every PC has. A skill that says how the document must look is followed before these lines.',
@@ -525,6 +526,11 @@ const PARAGRAPH_FORMAT_SCHEMA = {
       line: { type: 'string', enum: ['solid', 'dashed', 'dotted', 'double'] },
       width: { type: 'number', description: 'line width in mm, 0.1 to 5; default 0.12' },
       color: { type: 'string', description: 'line colour as #RRGGBB; default black' },
+      gap_mm: {
+        type: 'number',
+        description:
+          'room between the line and the words in mm, 0 to 10, on the sides with a line; default none. The line moves out by that much and the paragraph does not grow (Hangul does the same): give the paragraph at least as much space_before (for a top line) or space_after (for a bottom line), or keep an empty line on that side, or the line runs over the next words',
+      },
     },
     description:
       'a border of the paragraph (문단 테두리): a box round it, a line under a heading (bottom), a band at its left. Neighbours with the same border make one box. Its lines stand at the edges of the text column: margin_left and margin_right move only the words in (6 to 10 pt in a box), and space_before and space_after lie inside it',
@@ -1919,7 +1925,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'set_columns',
     edits: true,
     description:
-      'Lay the body text out in columns of one width (다단), in the whole document; count 1 takes the columns away. Call it after writing the text and before adding tables: a table added afterwards is one column wide, and tables that are already there keep their width.',
+      'Lay the body text out in columns of one width (다단): in the whole document, or with from from that body paragraph on (다단 설정 나누기), so that the paragraphs before it (the head of a quiz: title, name line, goals) stay one column wide; count 1 takes the columns away. Call it after writing the text and before adding tables: a table added afterwards is one column wide, and tables that are already there keep their width.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1934,6 +1940,16 @@ const TOOLS: HwpToolDef[] = [
           description:
             'a thin line down the middle of each gap, as a test paper has; none takes it away; left out, the line stays as it is',
         },
+        from: {
+          type: 'string',
+          description:
+            'text of the body paragraph the columns start at; the paragraphs before it keep theirs. Left out, the whole document',
+        },
+        occurrence: {
+          type: 'integer',
+          description:
+            'which match of from, counted from 1, when the text is in more than one place',
+        },
       },
       required: ['count'],
     },
@@ -1942,13 +1958,13 @@ const TOOLS: HwpToolDef[] = [
     name: 'insert_break',
     edits: true,
     description:
-      'Start a paragraph of the body text on a new page (쪽 나누기) or in the next column (단 나누기). The paragraph is the one that contains find.',
+      'Start a paragraph of the body text on a new page (쪽 나누기), in the next column (단 나누기), or in a new section (구역 나누기: on a new page, with columns that set_columns from that paragraph changes for that section alone, e.g. the answers of a quiz in one column after questions in two). The paragraph is the one that contains find.',
     inputSchema: {
       type: 'object',
       properties: {
         find: { type: 'string', description: 'text of the paragraph that is to start anew' },
         occurrence: { type: 'integer' },
-        kind: { type: 'string', enum: ['page', 'column'] },
+        kind: { type: 'string', enum: ['page', 'column', 'section'] },
       },
       required: ['find', 'kind'],
     },
@@ -7087,10 +7103,19 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (typeof count !== 'number' || !Number.isInteger(count)) {
           return bad(call, 'count must be a whole number of columns')
         }
+        const from = typeof call.input.from === 'string' ? call.input.from : null
+        if (from !== null && hasLineBreak(from)) return bad(call, ONE_LINE_FIND_HELP('from'))
         const spec = {
           count,
           ...(typeof call.input.gap_mm === 'number' ? { gapMm: call.input.gap_mm } : {}),
           ...(typeof call.input.line === 'string' ? { line: call.input.line as never } : {}),
+          ...(from !== null
+            ? {
+                from,
+                occurrence:
+                  typeof call.input.occurrence === 'number' ? call.input.occurrence : null,
+              }
+            : {}),
         }
         const outcome = await changeWithMemoApproval(
           () => bridge.setColumns(spec),
@@ -7099,13 +7124,35 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (outcome.kind !== 'done')
           return bad(call, memoRemovalDeclined(outcome.refusal, outcome.kind))
         const result = outcome.result
-        if (!result.ok) return bad(call, 'Nothing was changed.')
+        if (!result.ok) {
+          if (!('reason' in result)) return bad(call, 'Nothing was changed.')
+          const why: Record<string, string> = {
+            not_found: 'no body paragraph holds that text',
+            ambiguous: `that text is in ${result.count} places: give occurrence, or more of the text`,
+            no_such_occurrence: `that text is in only ${result.count} places`,
+            in_table: 'that text is in a table cell; columns start at a body paragraph',
+            at_start:
+              'that is the first paragraph, whose columns are those of the whole document: leave from out',
+            unsupported_engine: 'this editor cannot start columns at a paragraph',
+          }
+          return bad(call, `Nothing was changed: ${why[result.reason] ?? result.reason}.`)
+        }
         deps.onChange({
           kind: 'format',
           from: label('aiColumns'),
           to: String(result.count),
           count: 1,
         })
+        if ('from' in result) {
+          return {
+            output:
+              result.count > 1
+                ? `From paragraph ${result.from.para + 1} on, the text runs in ${result.count} columns with ${result.gapMm} mm between them (다단 설정 나누기); the paragraphs before it keep their columns.${wideTablesNote(result.wide)}`
+                : `From paragraph ${result.from.para + 1} on, the text runs in one column.`,
+            mutated: true,
+            summary: label('aiToolColumnsSet', { count: result.count }),
+          }
+        }
         return {
           output:
             result.count > 1
@@ -7120,8 +7167,8 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (!find) return bad(call, 'find must be text of the paragraph that is to start anew')
         if (hasLineBreak(find)) return bad(call, ONE_LINE_FIND_HELP('find'))
         const kind = call.input.kind
-        if (kind !== 'page' && kind !== 'column') {
-          return bad(call, 'kind must be "page" or "column"')
+        if (kind !== 'page' && kind !== 'column' && kind !== 'section') {
+          return bad(call, 'kind must be "page", "column" or "section"')
         }
         const occurrence = typeof call.input.occurrence === 'number' ? call.input.occurrence : null
         const outcome = await changeWithMemoApproval(
@@ -7168,7 +7215,13 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         deps.onChange({
           kind: 'format',
           from: changeText(find),
-          to: label(kind === 'page' ? 'aiBreakPage' : 'aiBreakColumn'),
+          to: label(
+            kind === 'page'
+              ? 'aiBreakPage'
+              : kind === 'section'
+                ? 'aiBreakSection'
+                : 'aiBreakColumn',
+          ),
           count: 1,
           place: result.place,
         })
@@ -7176,9 +7229,11 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           output:
             kind === 'page'
               ? 'That paragraph now starts a new page.'
-              : result.columns > 1
-                ? 'That paragraph now starts the next column.'
-                : 'The break was added, but the text runs in one column, so the paragraph starts a new page. Call set_columns when columns are meant.',
+              : kind === 'section'
+                ? `That paragraph now starts a new section on a new page, in ${result.columns} column${result.columns === 1 ? '' : 's'} as the part before it. To lay this section out in other columns, call set_columns with from set to text of that paragraph.`
+                : result.columns > 1
+                  ? 'That paragraph now starts the next column.'
+                  : 'The break was added, but the text runs in one column, so the paragraph starts a new page. Call set_columns when columns are meant.',
           mutated: true,
           summary: label('aiToolBreakInsert'),
         }

@@ -172,6 +172,7 @@ export const en = {
   aiToolColumnsSet: 'Set {count} column(s)',
   aiBreakPage: 'Page break',
   aiBreakColumn: 'Column break',
+  aiBreakSection: 'Section break',
   aiToolBreakInsert: 'Added a break',
   aiPageBorder: 'Page border',
   aiToolPageBorderSet: 'Set the page border',

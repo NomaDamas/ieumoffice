@@ -173,6 +173,7 @@ export const hi = {
   aiToolColumnsSet: '{count} कॉलम सेट किए',
   aiBreakPage: 'पृष्ठ विराम',
   aiBreakColumn: 'कॉलम विराम',
+  aiBreakSection: 'अनुभाग विराम',
   aiToolBreakInsert: 'विराम जोड़ा गया',
   aiPageBorder: 'पृष्ठ बॉर्डर',
   aiToolPageBorderSet: 'पृष्ठ बॉर्डर सेट किया गया',

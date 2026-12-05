@@ -165,6 +165,10 @@ const MAX_PROFILE_TABLES = 500
 const MAX_PROFILE_CELLS = 2000
 /** Character-shape reads one documentProfile call makes, body and cells together. */
 const MAX_PROFILE_SHAPES = 60000
+/** Cells one documentProfile call reads the text of, for the checks that read figures. */
+const MAX_PROFILE_CELL_TEXTS = 6000
+/** Characters of a cell's text the profile keeps: enough for a sum or a short label. */
+const PROFILE_CELL_TEXT_CHARS = 60
 /** Cell paragraphs one documentProfile call reads fonts from. */
 const MAX_PROFILE_CELL_PARAGRAPHS = 4000
 /** Pictures one documentProfile call reports. */
@@ -3323,7 +3327,7 @@ function plainAnswerFields(doc, ids, keys = null) {
  * A checked format as the engine takes it, in a change: a font is looked up in the
  * document's font lists, one per language, and added to them where it is missing.
  */
-function resolveFormat(doc, spec) {
+function resolveFormat(doc, spec, at = null) {
   let chars = null
   if (spec.chars) {
     const out = { ...spec.chars }
@@ -3351,7 +3355,7 @@ function resolveFormat(doc, spec) {
   }
   return {
     chars,
-    paragraph: spec.paragraph ? JSON.stringify(paragraphFormatOf(doc, spec.paragraph)) : null,
+    paragraph: spec.paragraph ? JSON.stringify(paragraphFormatOf(doc, spec.paragraph, at)) : null,
     style,
     charShape,
   }
@@ -3363,15 +3367,20 @@ function resolveFormat(doc, spec) {
  * The numbering or bullet definition is found or added to the document (the editor's
  * default numbering; a bullet by its character).
  */
-function paragraphFormatOf(doc, paragraph) {
+function paragraphFormatOf(doc, paragraph, at = null) {
   const { list, tabs, hangByMark: _measuredLater, ...rest } = paragraph
   if (tabs) {
     // a stop's place is counted from the left edge of the text, whatever the paragraph's
     // margins are, in twice the engine's unit; the right edge is the width of a column
-    // less the right margin the same call sets. A .hwp keeps the doubled number as it is,
+    // less the right margin the same call sets: the column of the paragraph it is for, or,
+    // for a style, the narrowest the section has (a quiz keeps answer lines in two columns
+    // under a one-column head). A .hwp keeps the doubled number as it is,
     // and Hangul lays out a line again past a stop stored odd as out of reach, so every
     // place is a whole unit doubled, as Hangul stores its own
-    const edge = 2 * (columnWidthUnits(doc, 0) - Math.round((rest.marginRight ?? 0) / 2))
+    const edge =
+      2 *
+      (columnWidthUnits(doc, at?.sec ?? 0, at ? at.para : 'narrowest') -
+        Math.round((rest.marginRight ?? 0) / 2))
     rest.tabStops = tabs.map((tab) => ({
       position: tab.atMm === null ? edge : 2 * Math.round((tab.atMm * 7200) / 25.4),
       type: tab.type,
@@ -6524,6 +6533,7 @@ function profileOf(doc) {
   }
 
   const found = tablesOf(doc)
+  let cellTexts = 0
   if (found.partial) truncated = true
   if (found.tables.length > MAX_PROFILE_TABLES) truncated = true
   for (const table of found.tables.slice(0, MAX_PROFILE_TABLES)) {
@@ -6534,7 +6544,21 @@ function profileOf(doc) {
           truncated = true
           break
         }
-        cells.push({ row: cell.row, col: cell.col, rowSpan: cell.rowSpan, colSpan: cell.colSpan })
+        const entry = { row: cell.row, col: cell.col, rowSpan: cell.rowSpan, colSpan: cell.colSpan }
+        if (cellTexts < MAX_PROFILE_CELL_TEXTS) {
+          cellTexts += 1
+          try {
+            const text = paragraphsOf(cellBox(doc, table, cell.cell))
+              .join(' ')
+              .trim()
+            entry.text = clip(text, PROFILE_CELL_TEXT_CHARS)
+          } catch {
+            // a cell whose text the engine will not give is reported without it
+          }
+        } else {
+          truncated = true
+        }
+        cells.push(entry)
       }
     } catch {
       // a table whose cells the engine will not read is reported without them
@@ -7194,10 +7218,14 @@ export function textWidthPt(doc, sec) {
 }
 
 /** The columns of a section's text: how many, and the gap between them in points. */
-function columnsOf(doc, sec) {
+function columnsOf(doc, sec, para = null) {
   let def = null
   try {
-    def = parse(doc.getColumnDef(sec))
+    def = parse(
+      para !== null && typeof doc.getColumnDefAt === 'function'
+        ? doc.getColumnDefAt(sec, para)
+        : doc.getColumnDef(sec),
+    )
   } catch {
     // an engine without the call: one column
   }
@@ -7347,17 +7375,32 @@ function columnsWhereLaid(doc, sec, para) {
 
 /**
  * The width one column of a section takes in the engine's units, not rounded to points:
- * a tab stop at the right edge must not stand past it.
+ * a tab stop at the right edge must not stand past it. With a paragraph, the columns of the
+ * part of the section it is in (the columns can change from a paragraph on); with
+ * `'narrowest'`, the narrowest column any part of the section has.
  */
-export function columnWidthUnits(doc, sec) {
+export function columnWidthUnits(doc, sec, para = null) {
   const page = parse(doc.getPageDef(sec))
   const text =
     (page.landscape ? page.height : page.width) -
     page.marginLeft -
     page.marginRight -
     (page.marginGutter ?? 0)
-  const { count, gapPt } = columnsOf(doc, sec)
-  return Math.max(4000, Math.floor((text - gapPt * 100 * (count - 1)) / count))
+  const width = ({ count, gapPt }) =>
+    Math.max(4000, Math.floor((text - gapPt * 100 * (count - 1)) / count))
+  if (para !== 'narrowest') return width(columnsOf(doc, sec, para))
+  if (typeof doc.getColumnDefAt !== 'function') return width(columnsOf(doc, sec))
+  // the columns change only at a paragraph that starts a part of its own; reading each
+  // paragraph's part finds every one of them
+  let narrowest = Infinity
+  let seen = ''
+  for (let at = 0, n = doc.getParagraphCount(sec); at < n; at++) {
+    const part = doc.getColumnDefAt(sec, at)
+    if (part === seen) continue
+    seen = part
+    narrowest = Math.min(narrowest, width(columnsOf(doc, sec, at)))
+  }
+  return Number.isFinite(narrowest) ? narrowest : width(columnsOf(doc, sec))
 }
 
 /** The width one column of a section takes, in points: the text width when it has one. */
@@ -8247,9 +8290,17 @@ export const agentPlugin = {
     // the key of what they were drawn from (headTablesOf), and the revision they are of
     let headsKnown = new Map()
     let headsRevision = -1
+    // a save writes the widths the editor measures into the tabs the engine wrote without
+    // them (decision 0026, measureTabs below), so the engine may keep the lines of the
+    // paragraphs those tabs are in: a reopened page then starts its columns where they were
+    const fillsTabWidths = () =>
+      tryOr(() => host.read((doc) => doc.setTabWidthsFilledAfterSave?.(true)), undefined)
+    fillsTabWidths()
+    onDocumentEdit(host, fillsTabWidths)
     host.events.on('document-swapped', () => {
       revision += 1
       contentsMade.length = 0
+      fillsTabWidths()
     })
     // the text is read for every request; it only changes when the document does
     let text = null
@@ -10526,7 +10577,8 @@ export const agentPlugin = {
               if (!box) throw fail('CHANGED', 'the document changed mid-call')
               const before = objectsOf(doc)
               const length = box.length(box.index)
-              const { chars, paragraph, style, charShape } = resolveFormat(doc, spec)
+              const at = box.inTable ? null : { sec: box.place(box.index, 0).sec, para: box.index }
+              const { chars, paragraph, style, charShape } = resolveFormat(doc, spec, at)
               // the styles first: what was asked for besides goes over them
               const keptOwnLook = style !== null && keepsOwnLook(doc, box, box.index) === true
               if (style !== null) box.applyStyle(box.index, style)
@@ -11935,6 +11987,9 @@ export const agentPlugin = {
           )
         }
         const line = lineName === null ? null : borderRuleOf({ line: lineName }).line
+        if (given.from !== undefined && given.from !== null) {
+          return setColumnsFrom(given.from, given.occurrence ?? null, count, gapMm, gap, line)
+        }
         const done = change(
           'set-columns',
           (doc) => {
@@ -11963,6 +12018,63 @@ export const agentPlugin = {
         if (!done.ok || count === 1) return done
         const wide = host.read((doc) => tablesWiderThanColumn(doc))
         return wide.length > 0 ? { ...done, wide } : done
+
+        /**
+         * Hangul's 다단 설정 나누기: the columns change from the body paragraph that holds
+         * `find` to the end of the section (or to the next such break). The paragraphs before
+         * it keep their columns, so the head of a quiz (title, name line, goals) stays one
+         * column wide over a body in two.
+         */
+        function setColumnsFrom(find, occurrence, count, gapMm, gap, line) {
+          if (typeof find !== 'string' || find.length === 0) {
+            throw fail('BAD_ARGUMENT', 'from must be text of the paragraph the columns start at')
+          }
+          const plan = (doc) => {
+            const hits = searchAll(doc, find)
+            const picked = pickHit(hits, occurrence)
+            const refuse = (reason) => ({
+              refusal: {
+                ok: false,
+                reason,
+                count: hits.length,
+                ...(reason === 'ambiguous' ? { matches: listMatches(doc, hits) } : {}),
+              },
+            })
+            if (typeof doc.setColumnDefAt !== 'function') return refuse('unsupported_engine')
+            if (!picked.hit) return refuse(picked.reason)
+            if (!isReplaceable(picked.hit) || cellPathOf(picked.hit)) return refuse('in_table')
+            // the first paragraph of the document holds the columns of its first section:
+            // count without from. That of a later section (insert_break kind section) holds
+            // the columns of that section, and they are set there.
+            if (picked.hit.para === 0 && picked.hit.sec === 0) return refuse('at_start')
+            return { hit: picked.hit }
+          }
+          const refusal = host.read((doc) => plan(doc).refusal ?? null)
+          if (refusal) return refusal
+          const done = change('set-columns-from', (doc) => {
+            const { hit } = plan(doc)
+            if (!hit) throw fail('CHANGED', 'the document changed mid-call')
+            const made = parse(
+              doc.setColumnDefAt(
+                hit.sec,
+                hit.para,
+                JSON.stringify({ count, spacingHu: gap, ...(line ? { separator: line } : {}) }),
+              ),
+            )
+            if (!made || made.ok !== true)
+              throw fail('ENGINE', 'the columns could not be set there')
+            return {
+              ok: true,
+              count,
+              gapMm: count > 1 ? gapMm : 0,
+              from: { sec: hit.sec, para: hit.para },
+              place: { sec: hit.sec, para: hit.para, offset: 0, length: 0 },
+            }
+          })
+          if (!done.ok || count === 1) return done
+          const wide = host.read((doc) => tablesWiderThanColumn(doc))
+          return wide.length > 0 ? { ...done, wide } : done
+        }
       }),
 
       /**
@@ -12201,6 +12313,7 @@ export const agentPlugin = {
                 const { hit } = plan(doc)
                 if (!hit) throw fail('CHANGED', 'the document changed mid-call')
                 const before = objectsOf(doc)
+                if (kind === 'section') return startSection(doc, hit, before, mustKeep)
                 // the join below lays the paragraph in front out again, and the line of a
                 // table's paragraph then takes the height the table has now. The engine keeps
                 // that line when a cell is emptied later, and moves the table to the next
@@ -12269,6 +12382,39 @@ export const agentPlugin = {
         } catch (thrown) {
           if (thrown?.code !== 'BREAK_NOT_MADE') throw thrown
           return thrown.answer
+        }
+
+        /**
+         * Hangul's 구역 나누기 in front of the paragraph: a new section from it on, on a new
+         * page, with the paper, the page number and the columns of the part before it, which
+         * can then be set apart (set_columns from it: the answers of a quiz in one column
+         * after questions in two). The engine moves the paragraph whole into the new section.
+         */
+        function startSection(doc, hit, before, mustKeep) {
+          if (typeof doc.splitSection !== 'function') {
+            throw fail('ENGINE', 'this editor cannot start a section')
+          }
+          const definitions = () =>
+            parse(doc.getControls()).filter(
+              (control) => control.ctrlId === 'secd' || control.ctrlId === 'cold',
+            ).length
+          const definitionsBefore = definitions()
+          const made = parse(doc.splitSection(hit.sec, hit.para, 0))
+          if (!made || made.ok !== true) throw fail('ENGINE', 'the section could not be started')
+          const sec = Number.isInteger(made.section) ? made.section : hit.sec + 1
+          const para = Number.isInteger(made.para) ? made.para : 0
+          // the new section's first paragraph holds its section and column definitions: the
+          // only objects that may come; none may go
+          mustKeep(
+            { ...before, controls: before.controls + definitions() - definitionsBefore },
+            objectsOf(doc),
+          )
+          return {
+            ok: true,
+            kind,
+            columns: columnsOf(doc, sec, para).count,
+            place: { sec, para, offset: 0, length: doc.getParagraphLength(sec, para) },
+          }
         }
       }),
 
@@ -14624,7 +14770,11 @@ export const agentPlugin = {
               const group = find(doc)
               if (!group) throw fail('CHANGED', 'the document changed mid-call')
               const before = objectsOf(doc)
-              const { chars, paragraph, style, charShape } = resolveFormat(doc, spec)
+              const { chars, paragraph, style, charShape } = resolveFormat(
+                doc,
+                spec,
+                group.places.length === 1 ? group.places[0] : null,
+              )
               let keptOwnLook = 0
               const marks = []
               for (const { sec, para } of group.places) {

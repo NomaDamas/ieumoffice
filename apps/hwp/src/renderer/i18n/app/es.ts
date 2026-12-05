@@ -176,6 +176,7 @@ export const es = {
   aiToolColumnsSet: '{count} columna(s) establecida(s)',
   aiBreakPage: 'Salto de página',
   aiBreakColumn: 'Salto de columna',
+  aiBreakSection: 'Salto de sección',
   aiToolBreakInsert: 'Salto insertado',
   aiPageBorder: 'Borde de página',
   aiToolPageBorderSet: 'Borde de página establecido',

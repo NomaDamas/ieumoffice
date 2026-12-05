@@ -173,6 +173,7 @@ export const ja = {
   aiToolColumnsSet: '{count} 段に設定',
   aiBreakPage: '改ページ',
   aiBreakColumn: '段区切り',
+  aiBreakSection: '区域区切り',
   aiToolBreakInsert: '区切りを挿入',
   aiPageBorder: 'ページ罫線',
   aiToolPageBorderSet: 'ページ罫線を設定',

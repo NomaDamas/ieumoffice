@@ -175,6 +175,7 @@ export const pt = {
   aiToolColumnsSet: '{count} coluna(s) definida(s)',
   aiBreakPage: 'Quebra de página',
   aiBreakColumn: 'Quebra de coluna',
+  aiBreakSection: 'Quebra de seção',
   aiToolBreakInsert: 'Quebra inserida',
   aiPageBorder: 'Borda da página',
   aiToolPageBorderSet: 'Borda da página definida',

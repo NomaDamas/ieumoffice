@@ -25,6 +25,13 @@ export const RULE_IDS = [
   'official.date-notation',
   'official.ending-mix',
   'official.closing-mark',
+  'official.time-notation',
+  'official.sum-notation',
+  'official.sum-reading',
+  'official.date-weekday',
+  'official.attachment-list',
+  'official.budget-sum',
+  'official.placeholder-left',
 ] as const
 
 export type RuleId = (typeof RULE_IDS)[number]

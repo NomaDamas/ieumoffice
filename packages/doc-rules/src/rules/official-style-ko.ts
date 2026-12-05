@@ -7,7 +7,7 @@ import type { RuleSet } from '../rule-set'
  */
 export const OFFICIAL_STYLE_RULES: RuleSet = {
   id: 'official-style-ko',
-  version: 1,
+  version: 2,
   title: '공문 문체·표기 점검 (행정업무운영 편람)',
   source:
     'https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000012&nttId=122878',
@@ -49,6 +49,62 @@ export const OFFICIAL_STYLE_RULES: RuleSet = {
       title: '결문("끝." · "붙임") 표기 확인',
       why: '공문 본문 끝의 "끝."은 마지막 글자에서 2타(한 글자) 띄워 적고, "붙임" 뒤에는 쌍점 없이 2타 띄워 적습니다.',
     },
+    {
+      id: 'official.date-weekday',
+      severity: 'violation',
+      enabled: true,
+      principle: 'official',
+      title: '날짜와 요일이 맞지 않음',
+      why: '괄호 안의 요일이 그 날짜의 실제 요일과 다르거나, 달력에 없는 날짜입니다. 받는 사람이 날짜를 잘못 알 수 있습니다.',
+    },
+    {
+      id: 'official.sum-reading',
+      severity: 'violation',
+      enabled: true,
+      principle: 'official',
+      title: '금액 숫자와 한글 금액이 다름',
+      why: '금액은 숫자 뒤 괄호에 한글로 한 번 더 적습니다(금113,560원(금일십일만삼천오백육십원)). 두 값이 다르면 어느 쪽이 맞는지 알 수 없습니다.',
+    },
+    {
+      id: 'official.budget-sum',
+      severity: 'check',
+      enabled: true,
+      principle: 'official',
+      title: '예산표 계산이 맞지 않음',
+      why: '수량 × 단가가 금액과 다르거나, 소계·합계가 위 행들의 합과 다릅니다. 단위(원·천원)가 칸마다 다르면 확인이 필요합니다.',
+    },
+    {
+      id: 'official.attachment-list',
+      severity: 'check',
+      enabled: true,
+      principle: 'official',
+      title: '붙임 목록과 붙임 쪽이 맞지 않음',
+      why: '본문 끝의 붙임 목록과 파일 뒤쪽의 [붙임 n] 쪽은 번호·차례·이름이 같아야 합니다. 목록에만 있는 붙임은 따로 보내는 파일로 봅니다.',
+    },
+    {
+      id: 'official.time-notation',
+      severity: 'check',
+      enabled: true,
+      principle: 'official',
+      title: '시각 표기 형식 확인',
+      why: '시각은 24시각제로 시와 분을 쌍점(:)으로 구분해 적고, 10시 전은 앞에 0을 붙입니다(오후 2시 30분 → 14:30, 9:30 → 09:30).',
+    },
+    {
+      id: 'official.sum-notation',
+      severity: 'check',
+      enabled: true,
+      principle: 'official',
+      title: '금액 숫자에 쉼표 없음',
+      why: '금액은 세 자리마다 쉼표를 찍어 적습니다(1500000원 → 1,500,000원).',
+    },
+    {
+      id: 'official.placeholder-left',
+      severity: 'check',
+      enabled: true,
+      principle: 'official',
+      title: '채우지 않은 빈자리(○○)',
+      why: '○○, △△로 비워 둔 자리가 남아 있습니다. 보내기 전에 실제 값으로 채우거나 지웁니다.',
+    },
   ],
 }
 
@@ -75,4 +131,9 @@ export const OFFICIAL_WORDING_PAIRS: readonly {
   { pattern: /시행코자/, term: '시행코자', plain: '시행하고자' },
   { pattern: /우천\s*시/, term: '우천 시', plain: '비가 오면' },
   { pattern: /제반(?=\s)/, term: '제반', plain: '여러' },
+  // the humbling '-오-' is not used in official writing; the honorific '-시-' is
+  { pattern: /하오니/, term: '하오니', plain: '하니' },
+  { pattern: /드리오니/, term: '드리오니', plain: '드리니' },
+  { pattern: /바라오니/, term: '바라오니', plain: '바라니' },
+  { pattern: /있사오니/, term: '있사오니', plain: '있으니' },
 ]

@@ -92,6 +92,8 @@ describe('BUILTIN_SKILL_STRINGS', () => {
     const editors: Record<string, string> = {
       'hwp-document': 'hwp',
       'hwp-exam-paper': 'hwp',
+      'hwp-worksheet': 'hwp',
+      'school-documents': 'hwp',
       mindmap: 'mindmap',
       diagram: 'diagram',
       whiteboard: 'whiteboard',
