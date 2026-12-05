@@ -9,7 +9,9 @@ import { columnLabel, parseAddress } from '@genoffice/xlsx-gateway/domain/cell-a
 import { MAX_PATCH_ENTRY_BYTES } from '../../shared/desktop-api'
 import type { InMemoryWorkbookAdapter } from '@genoffice/xlsx-gateway/domain/in-memory-workbook'
 import type { CellFormatState, CellScalar } from '@genoffice/xlsx-gateway/domain/workbook.types'
+import { readLiveCell, readLiveWorksheetCells } from '../demo-sync'
 import { planFileTableRegistrations } from '../file-tables'
+import { isInternalBindingDefinedName } from '../interactive-bindings'
 import { toSelectionFormat } from '../selection-format'
 import { lazyCellReader } from '../univer-sync'
 import { lazySheetScreenExtent, type LazyWorkbookState, type UniverRuntime } from '../univer-state'
@@ -191,7 +193,9 @@ export function readSheetFeatures(ctx: WorkbookReadContext, sheetIdInput?: strin
   }
 
   try {
-    const names = workbook.getDefinedNames()
+    const names = workbook
+      .getDefinedNames()
+      .filter((name) => !isInternalBindingDefinedName(name.getName()))
     lines.push(
       names.length === 0
         ? 'Defined names: none'
@@ -374,8 +378,80 @@ export function getActiveSheetInfo(
     }
   }
   const snapshot = ctx.adapterRef.current.getSnapshot()
-  // The adapter has no active-sheet notion — resolve it from the grid (demo
-  // Univer sheets reuse the snapshot ids), falling back to the first sheet.
+  const snapshotById = new Map(snapshot.sheets.map((entry) => [entry.id, entry]))
+  const liveSheets =
+    workbook && typeof workbook.getSheets === 'function' ? workbook.getSheets() : null
+  if (liveSheets && liveSheets.length > 0) {
+    const activeWorksheet = workbook?.getActiveSheet() ?? liveSheets[0]
+    if (!activeWorksheet) {
+      return { mode: 'none', sheetId: '', sheetName: '', knownAddresses: [], sheets: [] }
+    }
+    const activeId = activeWorksheet.getSheetId()
+    const liveSheetIds = new Set<string>()
+    let activeKnownAddresses: string[] = []
+    let activeLiveAvailable = false
+
+    const sheetRefs = liveSheets.map((worksheet) => {
+      const id = worksheet.getSheetId()
+      const name = worksheet.getSheetName()
+      liveSheetIds.add(id)
+      const live = readLiveWorksheetCells(worksheet)
+      const addresses = live.available
+        ? Object.keys(live.cells)
+        : Object.keys(snapshotById.get(id)?.cells ?? {})
+      if (id === activeId) {
+        activeKnownAddresses = addresses
+        activeLiveAvailable = live.available
+      }
+      let maxRow = -1
+      let maxColumn = -1
+      for (const address of addresses) {
+        const cell = parseAddress(address)
+        if (cell.row > maxRow) maxRow = cell.row
+        if (cell.column > maxColumn) maxColumn = cell.column
+      }
+      return {
+        id,
+        name,
+        ...(maxRow >= 0 ? { rows: maxRow + 1, columns: maxColumn + 1 } : {}),
+      }
+    })
+
+    let merges: readonly string[] = snapshotById.get(activeId)?.merges ?? []
+    try {
+      if (typeof activeWorksheet.getMergedRanges === 'function') {
+        const liveMerges = activeWorksheet.getMergedRanges().map((range) => range.getA1Notation())
+        if (activeLiveAvailable || liveMerges.length > 0) {
+          merges = liveMerges
+        }
+      }
+    } catch {
+      // Keep snapshot merges if the facade call fails.
+    }
+
+    return {
+      mode: 'demo',
+      sheetId: activeId,
+      sheetName: activeWorksheet.getSheetName(),
+      revision: snapshot.revision,
+      knownAddresses: activeKnownAddresses,
+      sheets: sheetRefs,
+      selection,
+      ...frozenFields,
+      merges,
+      charts: snapshot.sheets
+        .filter((entry) => liveSheetIds.has(entry.id))
+        .flatMap((entry) =>
+          (entry.visuals ?? []).map((visual) => ({
+            path: visual.id,
+            title: visual.chart.title,
+            types: visual.chart.chartTypes.join('+'),
+            sheetId: visual.sheetId,
+          })),
+        ),
+    }
+  }
+  // Fallback for unit-test environments with no mounted Univer runtime.
   const activeId = workbook?.getActiveSheet()?.getSheetId()
   const sheet = snapshot.sheets.find((entry) => entry.id === activeId) ?? snapshot.sheets[0]
   if (!sheet) return { mode: 'none', sheetId: '', sheetName: '', knownAddresses: [], sheets: [] }
@@ -441,29 +517,45 @@ export function readCells(
     return result
   }
   const sheets = ctx.adapterRef.current.getSnapshot().sheets
+  const worksheet =
+    sheetId === undefined ? workbook?.getActiveSheet() : workbook?.getSheetBySheetId(sheetId)
+  if (worksheet && typeof worksheet.getRange === 'function') {
+    const targetId = worksheet.getSheetId?.() ?? sheetId
+    const fallbackSheet = sheets.find((s) => s.id === targetId)
+    for (const address of addresses) {
+      const live = readLiveCell(worksheet, address)
+      if (live) {
+        const formula =
+          live.formula ?? (!live.hasFormulaApi ? fallbackSheet?.cells[address]?.formula : undefined)
+        result[address] =
+          formula !== undefined
+            ? {
+                value: live.value,
+                formula,
+                ...(live.rawValue !== undefined ? { rawValue: live.rawValue } : {}),
+              }
+            : {
+                value: live.value,
+                ...(live.rawValue !== undefined ? { rawValue: live.rawValue } : {}),
+              }
+      } else {
+        const cell = fallbackSheet?.cells[address] ?? { value: null }
+        result[address] = cell.formula
+          ? { value: cell.value, formula: cell.formula }
+          : { value: cell.value }
+      }
+    }
+    return result
+  }
   const targetId = sheetId ?? workbook?.getActiveSheet()?.getSheetId()
   const sheet =
     sheets.find((s) => s.id === targetId) ?? (sheetId === undefined ? sheets[0] : undefined)
   if (!sheet) return result
-  // The in-memory model stores only value:null for formula cells; computed
-  // values live in Univer's formula engine, backfilled by reading the grid
-  const worksheet =
-    sheetId === undefined ? workbook?.getActiveSheet() : workbook?.getSheetBySheetId(sheetId)
   for (const address of addresses) {
     const cell = sheet.cells[address] ?? { value: null }
-    if (cell.formula) {
-      let computed = cell.value
-      if (computed === null && worksheet) {
-        try {
-          computed = worksheet.getRange(address).getValue() ?? null
-        } catch {
-          /* fail-open */
-        }
-      }
-      result[address] = { value: computed, formula: cell.formula }
-    } else {
-      result[address] = { value: cell.value }
-    }
+    result[address] = cell.formula
+      ? { value: cell.value, formula: cell.formula }
+      : { value: cell.value }
   }
   return result
 }
