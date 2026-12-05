@@ -3013,9 +3013,44 @@ export function sendSheetsMenuAction(
   activeSheetsWebContents?.send(IPC_CHANNELS.menuAction, action)
 }
 
-/** An already-mounted renderer polled for its queued workbook before one existed. */
-export function nudgeQueuedWorkbook(contents: WebContents): void {
+/** An already-mounted renderer polled for its queued workbook before one existed,
+ *  or the shell nudges a specific tab without touching the global active target. */
+export function nudgeQueuedWorkbook(contents: WebContents): boolean {
+  if (contents.isDestroyed()) return false
+  if (typeof contents.isCrashed === 'function' && contents.isCrashed()) return false
   contents.send(IPC_CHANNELS.menuAction, 'open')
+  return true
+}
+
+/** Main -> renderer notification when creating or loading a new file-backed workbook fails. */
+export const SHEETS_WORKBOOK_LOAD_FAILED_CHANNEL = 'sheets:workbook-load-failed'
+/** Renderer -> main pull of a pending load-failure notice emitted before mount. */
+export const SHEETS_CONSUME_WORKBOOK_LOAD_ERROR_CHANNEL = 'sheets:consume-workbook-load-error'
+/** Renderer -> main retry request when the user clicks Retry on the error banner. */
+export const SHEETS_RETRY_WORKBOOK_LOAD_CHANNEL = 'sheets:retry-workbook-load'
+
+const queuedWorkbookLoadErrors = new Map<number, string>()
+let retryNewBlankHook: ((contents: WebContents) => Promise<void> | void) | null = null
+
+/** Shell registers how a failed new-workbook tab retries file-backed creation. */
+export function setSheetsRetryNewBlankHook(
+  fn: ((contents: WebContents) => Promise<void> | void) | null,
+): void {
+  retryNewBlankHook = fn
+}
+
+/** Deliver a file-backed workbook load failure to a specific tab so it pauses
+ *  editing with a retry banner instead of silently entering in-memory demo mode. */
+export function notifyQueuedWorkbookLoadFailed(contents: WebContents, reason: string): boolean {
+  if (contents.isDestroyed()) return false
+  if (typeof contents.isCrashed === 'function' && contents.isCrashed()) return false
+  const normalized = reason.trim() || 'Unknown error'
+  queuedWorkbookLoadErrors.set(contents.id, normalized)
+  contents.once('destroyed', () => {
+    queuedWorkbookLoadErrors.delete(contents.id)
+  })
+  contents.send(SHEETS_WORKBOOK_LOAD_FAILED_CHANNEL, { reason: normalized })
+  return true
 }
 
 // ---- AI settings persistence (main process avoids renderer CORS for the chat/stream proxy) ----
@@ -3577,15 +3612,23 @@ const queuedWorkbookPaths = new Map<number, string>()
 
 /** queue a workbook this tab's first selectWorkbook call opens without a dialog (shell routing) */
 export function queueWorkbookForView(contents: WebContents, path: string): void {
+  queuedWorkbookLoadErrors.delete(contents.id)
   queuedWorkbookPaths.set(contents.id, path)
   contents.once('destroyed', () => {
     queuedWorkbookPaths.delete(contents.id)
   })
 }
 
+/** is a specific tab still waiting for its renderer to consume a shell-queued workbook? */
+export function hasQueuedWorkbookForView(contents: WebContents | null | undefined): boolean {
+  if (!contents || contents.isDestroyed()) return false
+  if (typeof contents.isCrashed === 'function' && contents.isCrashed()) return false
+  return queuedWorkbookPaths.has(contents.id)
+}
+
 /** is the active tab still waiting for the renderer to consume a shell-queued workbook? */
 export function hasActiveQueuedWorkbook(): boolean {
-  return activeSheetsWebContents !== null && queuedWorkbookPaths.has(activeSheetsWebContents.id)
+  return hasQueuedWorkbookForView(activeSheetsWebContents)
 }
 
 /** set by shell for home:new-sheet: renderer opens blank workbook instead of demo */
@@ -4142,6 +4185,22 @@ export function registerSheetsIpc(): void {
    * this once it is ready and triggers the open itself.
    */
   ipcMain.handle('sheets:has-queued-workbook', (event) => queuedWorkbookPaths.has(event.sender.id))
+
+  ipcMain.handle(SHEETS_CONSUME_WORKBOOK_LOAD_ERROR_CHANNEL, (event): { reason: string } | null => {
+    sessionFor(event)
+    const reason = queuedWorkbookLoadErrors.get(event.sender.id)
+    if (reason === undefined) return null
+    queuedWorkbookLoadErrors.delete(event.sender.id)
+    return { reason }
+  })
+
+  ipcMain.handle(SHEETS_RETRY_WORKBOOK_LOAD_CHANNEL, async (event): Promise<{ ok: boolean }> => {
+    sessionFor(event)
+    queuedWorkbookLoadErrors.delete(event.sender.id)
+    if (!retryNewBlankHook) return { ok: false }
+    await retryNewBlankHook(event.sender)
+    return { ok: true }
+  })
 
   // ---- headless export mode (--headless-export) ----
 
