@@ -21,10 +21,21 @@ export const PARAGRAPH_ANCHOR_ATTRS = [
   'commentEnds',
 ] as const
 
+/**
+ * An opened ODT gives every paragraph a hidden identity bookmark `_odtp<id>`
+ * (odt-engine `paragraphIdentityName`) that only maps it back on write-back; it
+ * is not a range the person or the document anchors anything to.
+ */
+const ODT_PARAGRAPH_IDENTITY = /^_odtp\d+$/
+
 export function hasParagraphAnchors(node: ProseMirrorNode): boolean {
-  return PARAGRAPH_ANCHOR_ATTRS.some(
-    (key) => Array.isArray(node.attrs[key]) && node.attrs[key].length > 0,
-  )
+  return PARAGRAPH_ANCHOR_ATTRS.some((key) => {
+    const value: unknown = node.attrs[key]
+    if (!Array.isArray(value)) return false
+    return key === 'hiddenBookmarks'
+      ? value.some((name) => typeof name !== 'string' || !ODT_PARAGRAPH_IDENTITY.test(name))
+      : value.length > 0
+  })
 }
 
 export function isProtectedInlineObject(node: ProseMirrorNode): boolean {
@@ -489,7 +500,7 @@ export function guardTableRewrite(
       if (tracked || !sameGrid || !replacement || cellText(replacement) !== expected) {
         const location = `table block ${block}, row ${r + 1}, cell ${c + 1}`
         throw new Error(
-          `Cannot rewrite ${location}: it is a protected table cell with objects or anchors. Keep the cell text and table grid unchanged, or split the rewrite around this table. With Track Changes on, rewrite only ranges outside this table.`,
+          `Cannot rewrite ${location}: it is a protected cell (a table cell with objects or anchors). Keep the cell text and table grid unchanged, or split the rewrite around this table. With Track Changes on, rewrite only ranges outside this table.`,
         )
       }
     })
