@@ -1905,6 +1905,26 @@ describe('page number, header and footer', () => {
     })
   })
 
+  it.each([
+    ['header', 'hwp'],
+    ['header', 'hwpx'],
+    ['footer', 'hwp'],
+    ['footer', 'hwpx'],
+  ] as const)('rewrites reopened %s page fields in %s', (kind, format) => {
+    const { plugin, doc } = open(blank(['본문']))
+    const text = 'A 😀 {page} / {pages} B'
+    expect(plugin.setHeaderFooter(kind, { text })).toMatchObject({ ok: true })
+    const save = (hwp: HwpDocument) => (format === 'hwp' ? hwp.exportHwp() : hwp.exportHwpx())
+    const reopened = open(new HwpDocument(save(doc())))
+    expect(reopened.plugin.pageLayout()[kind]).toMatchObject({ text, plain: true })
+    const rewritten = 'C {pages} / {page} D'
+    expect(reopened.plugin.setHeaderFooter(kind, { text: rewritten })).toMatchObject({ ok: true })
+    const saved = open(new HwpDocument(save(reopened.doc())))
+    expect(saved.plugin.pageLayout()[kind]).toMatchObject({ text: rewritten, plain: true })
+    const rendered = drawnPages(saved.doc()).join('').replace(/\s/g, '')
+    expect(rendered.replace('본문', '')).toBe('C1/1D')
+  })
+
   it('takes a footer back as it was read, page fields and all', () => {
     const { plugin, doc } = open()
     plugin.setHeaderFooter('footer', { text: '{page} / {pages}', align: 'right', size: 9 })
@@ -2432,6 +2452,11 @@ describe('columns and breaks', () => {
 
     doc().setNumberingRestart(0, 4, 1, 0)
     expect(plugin.insertBreak('넷째 항목', null, 'page')).toMatchObject({ ok: true })
+    for (const bytes of [doc().exportHwp(), doc().exportHwpx()]) {
+      const reopened = new HwpDocument(bytes)
+      const pages = drawnPages(reopened)
+      expect(pages.join('')).toContain('5.셋째항목6.넷째항목')
+    }
     // the engine tells what a paragraph carries only in the answer of a join
     doc().insertPageBreak(0, 4, 0)
     expect(JSON.parse(doc().mergeParagraph(0, 4)).removedParaMeta.numbering_restart).toBe(
