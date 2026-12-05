@@ -1,5 +1,6 @@
 pub mod container;
 pub mod fields;
+pub mod password;
 pub mod preview;
 pub mod tabs;
 pub mod tails;
@@ -8,6 +9,9 @@ pub use container::{
     HwpInspection, PreparedHwpOpen, inspect_hwp_container, prepare_hwp_for_open, validate_hwp_magic,
 };
 pub use fields::{FieldKindsBaseline, extract_field_kinds, restore_field_kinds};
+pub use password::{
+    HwpPassword, HwpPasswordError, HwpPasswordKind, hwp_password_kind, lock_hwp, unlock_hwp,
+};
 pub use preview::{SavePreviewInput, write_preview_parts};
 pub use tabs::{MeasuredTab, TabCellStep, TabSpot, apply_measured_tabs, find_new_tabs};
 pub use tails::{SectionTailsBaseline, extract_section_tails, restore_section_tails};

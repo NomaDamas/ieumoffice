@@ -118,6 +118,8 @@ export const en = {
   hwpTrackingDroppedNotice:
     'Opened tracked-changes document as current text. Tracked history will not be preserved on save.',
   hwpProtectedSaveError: 'Password-protected or distribution HWP documents cannot be saved.',
+  hwpPasswordTitle: 'This HWP document is password protected',
+  hwpPasswordUnsupported: 'This kind of HWP document protection cannot be opened yet.',
   hwpProtectedShareError:
     'Password-protected or distribution HWP documents can only be shared as unmodified originals.',
   hwpVerifyFailedPrompt: 'HWP save verification failed. Save as HWPX instead.',

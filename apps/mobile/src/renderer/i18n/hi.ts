@@ -120,6 +120,8 @@ export const hi = {
   hwpTrackingDroppedNotice:
     'दस्तावेज़ वर्तमान पाठ के साथ खोला गया; सहेजने पर परिवर्तन इतिहास नहीं रहेगा।',
   hwpProtectedSaveError: 'पासवर्ड-संरक्षित या वितरण HWP दस्तावेज़ सहेजे नहीं जा सकते।',
+  hwpPasswordTitle: 'यह HWP दस्तावेज़ पासवर्ड से सुरक्षित है',
+  hwpPasswordUnsupported: 'HWP दस्तावेज़ की इस तरह की सुरक्षा अभी खोली नहीं जा सकती।',
   hwpProtectedShareError: 'संरक्षित HWP दस्तावेज़ केवल मूल फ़ाइल के रूप में साझा किए जा सकते हैं।',
   hwpVerifyFailedPrompt: 'HWP सत्यापन विफल रहा। कृपया HWPX के रूप में सहेजें।',
   hwpBackupFailedError: 'ओवरराइट से पहले बैकअप विफल रहा; सहेजना रद्द किया गया।',

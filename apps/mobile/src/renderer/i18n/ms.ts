@@ -117,6 +117,8 @@ export const ms = {
   readonlyShareNotice: 'Fail kongsi sementara tidak boleh ditulis ganti. Gunakan Simpan Sebagai.',
   hwpTrackingDroppedNotice: 'Dokumen dibuka sebagai teks semasa. Sejarah semakan tidak dikekalkan.',
   hwpProtectedSaveError: 'Dokumen HWP dilindungi kata laluan atau edaran tidak boleh disimpan.',
+  hwpPasswordTitle: 'Dokumen HWP ini dilindungi kata laluan',
+  hwpPasswordUnsupported: 'Jenis perlindungan dokumen HWP ini belum boleh dibuka.',
   hwpProtectedShareError: 'Dokumen HWP dilindungi hanya boleh dikongsi sebagai fail asal.',
   hwpVerifyFailedPrompt: 'Pengesahan simpan HWP gagal. Simpan sebagai HWPX.',
   hwpBackupFailedError: 'Sandaran sebelum tulis ganti gagal; simpanan dibatalkan.',

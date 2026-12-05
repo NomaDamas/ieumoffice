@@ -118,6 +118,8 @@ export const id = {
   hwpTrackingDroppedNotice:
     'Dokumen pelacakan dibuka sebagai teks saat ini. Riwayat perubahan tidak disimpan.',
   hwpProtectedSaveError: 'Dokumen HWP berproteksi sandi atau distribusi tidak dapat disimpan.',
+  hwpPasswordTitle: 'Dokumen HWP ini dilindungi kata sandi',
+  hwpPasswordUnsupported: 'Jenis perlindungan dokumen HWP ini belum bisa dibuka.',
   hwpProtectedShareError: 'Dokumen HWP terlindungi hanya dapat dibagikan sebagai file asli.',
   hwpVerifyFailedPrompt: 'Verifikasi simpan HWP gagal. Simpan sebagai HWPX.',
   hwpBackupFailedError: 'Cadangan sebelum menimpa gagal; penyimpanan dibatalkan.',

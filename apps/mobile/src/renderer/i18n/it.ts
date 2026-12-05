@@ -121,6 +121,9 @@ export const it = {
     'Documento aperto con il testo corrente. Le revisioni non verranno mantenute.',
   hwpProtectedSaveError:
     'I documenti HWP protetti da password o di distribuzione non possono essere salvati.',
+  hwpPasswordTitle: 'Questo documento HWP è protetto da password',
+  hwpPasswordUnsupported:
+    'Questo tipo di protezione dei documenti HWP non può ancora essere aperto.',
   hwpProtectedShareError: 'I documenti HWP protetti possono essere condivisi solo come originali.',
   hwpVerifyFailedPrompt: 'Verifica salvataggio HWP non riuscita. Salva come HWPX.',
   hwpBackupFailedError: 'Backup preventivo non riuscito; salvataggio annullato.',

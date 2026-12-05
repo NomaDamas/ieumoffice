@@ -116,6 +116,8 @@ export const cs = {
   readonlyShareNotice: 'Dočasné sdílené soubory nelze přepsat. Použijte Uložit jako.',
   hwpTrackingDroppedNotice: 'Otevřen aktuální text; historie revizí se při uložení nezachová.',
   hwpProtectedSaveError: 'Heslem chráněné nebo distribuční dokumenty HWP nelze uložit.',
+  hwpPasswordTitle: 'Tento dokument HWP je chráněn heslem',
+  hwpPasswordUnsupported: 'Tento druh ochrany dokumentu HWP zatím nelze otevřít.',
   hwpProtectedShareError: 'Chráněné dokumenty HWP lze sdílet pouze jako neupravené originály.',
   hwpVerifyFailedPrompt: 'Ověření uložení HWP selhalo. Uložte jako HWPX.',
   hwpBackupFailedError: 'Záloha před přepsáním selhala; uložení zrušeno.',

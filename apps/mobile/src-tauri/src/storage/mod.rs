@@ -18,7 +18,8 @@ pub use thumbnails::{ThumbnailCache, ThumbnailPayload};
 use crate::commands::readers::store::ReaderStore;
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use crate::hwp::{
-    HwpBaseline, HwpFixPayload, TabSpot, apply_hwp_save_fixes, extract_hwp_baseline, find_new_tabs,
+    HwpBaseline, HwpFixPayload, HwpPassword, HwpPasswordError, HwpPasswordKind, TabSpot,
+    apply_hwp_save_fixes, hwp_password_kind, lock_hwp, unlock_hwp, extract_hwp_baseline, find_new_tabs,
     inspect_hwp_container, prepare_hwp_for_open, validate_hwp_magic,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
@@ -77,6 +78,26 @@ pub struct RestoreBackupResult {
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<MobileDocSession>,
+}
+
+fn password_unsupported() -> MobileError {
+    MobileError::with_detail(
+        MobileErrorCode::PasswordProtected,
+        "mobile.hwp.passwordUnsupported",
+        "this kind of HWP protection cannot be opened here",
+    )
+}
+
+/// Locks the bytes about to be written with the password the document was opened with.
+/// Nothing is written when that fails: a plain copy of a protected document must not land.
+fn relock_hwp(bytes: &[u8], format: MobileDocFormat, password: &HwpPassword) -> MobileResult<Vec<u8>> {
+    lock_hwp(bytes, format, password).map_err(|_| {
+        MobileError::with_detail(
+            MobileErrorCode::PasswordProtected,
+            "mobile.hwp.relockFailed",
+            "could not lock the document with its password again",
+        )
+    })
 }
 
 /// A received file's copy in the app cache.
@@ -146,6 +167,9 @@ struct ActiveSession {
     /// True for password-protected PDF/Excel/OOXML sessions that must not print, export PDF, or cache thumbnails.
     content_protected: bool,
     hwp_baseline: Option<HwpBaseline>,
+    /// The password a protected HWP/HWPX document was opened with: saves and edited shares are
+    /// locked with it again. Wiped when the session goes away.
+    hwp_password: Option<HwpPassword>,
 }
 
 /// Active and staged-pending sessions. Opening a second document while one is active stages the
@@ -423,6 +447,7 @@ impl MobileFileService {
             distribution: false,
             content_protected: false,
             hwp_baseline: None,
+            hwp_password: None,
         })
     }
 
@@ -484,6 +509,7 @@ impl MobileFileService {
             distribution: false,
             content_protected: false,
             hwp_baseline: None,
+            hwp_password: None,
         });
         Ok(session)
     }
@@ -651,6 +677,7 @@ impl MobileFileService {
             distribution: false,
             content_protected: false,
             hwp_baseline: None,
+            hwp_password: None,
         });
         Ok(session)
     }
@@ -959,6 +986,9 @@ impl MobileFileService {
             if fixed.memos_lost > 0 {
                 memos_lost = Some(fixed.memos_lost);
             }
+            if let Some(password) = &active.hwp_password {
+                final_bytes = relock_hwp(&final_bytes, format, password)?;
+            }
 
             // Single-owner pre-overwrite backup gate before first overwrite of this docKey.
             let already_backed_up = self
@@ -1109,6 +1139,14 @@ impl MobileFileService {
             );
             final_bytes = fixed.bytes;
         }
+        // A document opened with a password is saved under any name with that password.
+        let carried_password = prev_active
+            .as_ref()
+            .and_then(|prev| prev.hwp_password.clone())
+            .filter(|_| format.is_hwp_family());
+        if let Some(password) = &carried_password {
+            final_bytes = relock_hwp(&final_bytes, format, password)?;
+        }
 
         let picked = self
             .bridge
@@ -1132,7 +1170,79 @@ impl MobileFileService {
             let _ = self.recovery.discard(&prev.session.doc_key);
         }
         let prev_id = prev_active.as_ref().map(|p| p.session.session_id.as_str());
-        self.replace_saved_as_slot(prev_id, picked)
+        let session = self.replace_saved_as_slot(prev_id, picked)?;
+        if let Some(password) = carried_password
+            && let Some(saved) = self.sessions.lock().unwrap().find_mut(&session.session_id)
+        {
+            saved.hwp_password = Some(password);
+            saved.content_protected = true;
+        }
+        Ok(session)
+    }
+
+    /// Opens a protected HWP/HWPX document with `password`. On success the session keeps the
+    /// password (saves lock the file with it again) and the plain document comes back like
+    /// `read_file_bytes` does; recovery copies, thumbnails, and printing stay off for it.
+    /// A wrong password is `PASSWORD_PROTECTED` with `mobile.hwp.wrongPassword`.
+    pub fn hwp_unlock(&self, session_id: &str, password: String) -> MobileResult<ReadFileBytesResult> {
+        let (uri, local, format) = {
+            let active = self.active_session(session_id)?;
+            (active.uri, active.local, active.session.format)
+        };
+        let password = HwpPassword::new(password);
+        if !format.is_hwp_family() {
+            return Err(MobileError::with_detail(
+                MobileErrorCode::InvalidArgument,
+                "mobile.hwp.notHwp",
+                "only HWP and HWPX documents are opened here",
+            ));
+        }
+        let raw = match (local, uri) {
+            (Some(local), _) => local.read()?,
+            (None, Some(uri)) => self.bridge.read_uri_bytes(&uri).map_err(map_fs_error)?,
+            (None, None) => {
+                return Err(MobileError::with_detail(
+                    MobileErrorCode::InvalidArgument,
+                    "mobile.save.noUri",
+                    "untitled session has no document to open",
+                ));
+            }
+        };
+        if hwp_password_kind(&raw, format) != HwpPasswordKind::Protected {
+            return Err(password_unsupported());
+        }
+        let plain = unlock_hwp(&raw, format, &password).map_err(|err| match err {
+            HwpPasswordError::WrongPassword => {
+                MobileError::new(MobileErrorCode::PasswordProtected, "mobile.hwp.wrongPassword")
+            }
+            HwpPasswordError::Unsupported => password_unsupported(),
+        })?;
+        let prepared = prepare_hwp_for_open(plain, format)?;
+        if prepared.encrypted || prepared.distribution {
+            return Err(password_unsupported());
+        }
+        let baseline = extract_hwp_baseline(&prepared.bytes, format);
+        {
+            let mut guard = self.sessions.lock().unwrap();
+            let active = guard.find_mut(session_id).ok_or_else(|| {
+                MobileError::with_detail(
+                    MobileErrorCode::InvalidArgument,
+                    "mobile.session.notFound",
+                    "unknown active sessionId",
+                )
+            })?;
+            active.encrypted = false;
+            active.distribution = false;
+            active.content_protected = true;
+            active.hwp_baseline = Some(baseline);
+            active.hwp_password = Some(password);
+        }
+        Ok(ReadFileBytesResult {
+            bytes_base64: B64.encode(&prepared.bytes),
+            tracking_dropped: Some(prepared.tracking_dropped),
+            encrypted: Some(false),
+            distribution: Some(false),
+        })
     }
 
     pub fn share_file(
@@ -1175,13 +1285,20 @@ impl MobileFileService {
                         "edited share requires bytesBase64",
                     )
                 })?;
-                B64.decode(raw).map_err(|e| {
+                let decoded = B64.decode(raw).map_err(|e| {
                     MobileError::with_detail(
                         MobileErrorCode::InvalidArgument,
                         "mobile.decode.base64",
                         e.to_string(),
                     )
-                })?
+                })?;
+                // An edited copy of a document opened with a password leaves locked.
+                match &active.hwp_password {
+                    Some(password) if active.session.format.is_hwp_family() => {
+                        relock_hwp(&decoded, active.session.format, password)?
+                    }
+                    _ => decoded,
+                }
             }
         };
         let format = MobileDocFormat::from_name(suggested_name);
@@ -1310,7 +1427,10 @@ impl MobileFileService {
             let is_protected = [guard.active.as_ref(), guard.pending.as_ref()]
                 .into_iter()
                 .flatten()
-                .any(|s| s.session.doc_key == doc_key && (s.encrypted || s.distribution));
+                .any(|s| {
+                    s.session.doc_key == doc_key
+                        && (s.encrypted || s.distribution || s.hwp_password.is_some())
+                });
             if is_protected {
                 return Ok(());
             }

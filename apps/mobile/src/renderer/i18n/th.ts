@@ -117,6 +117,8 @@ export const th = {
   hwpTrackingDroppedNotice:
     'เปิดเอกสารติดตามการเปลี่ยนแปลงด้วยข้อความปัจจุบันแล้ว ประวัติจะไม่ถูกเก็บเมื่อบันทึก',
   hwpProtectedSaveError: 'ไม่สามารถบันทึกเอกสาร HWP ที่ป้องกันด้วยรหัสผ่านหรือเพื่อแจกจ่ายได้',
+  hwpPasswordTitle: 'เอกสาร HWP นี้ป้องกันด้วยรหัสผ่าน',
+  hwpPasswordUnsupported: 'ยังเปิดการป้องกันเอกสาร HWP แบบนี้ไม่ได้',
   hwpProtectedShareError: 'เอกสาร HWP ที่ป้องกันสามารถแชร์ได้เฉพาะไฟล์ต้นฉบับเท่านั้น',
   hwpVerifyFailedPrompt: 'การตรวจสอบการบันทึก HWP ล้มเหลว โปรดบันทึกเป็น HWPX',
   hwpBackupFailedError: 'การสำรองข้อมูลก่อนเขียนทับล้มเหลว ยกเลิกการบันทึกแล้ว',

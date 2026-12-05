@@ -119,6 +119,8 @@ export const pl = {
   hwpTrackingDroppedNotice:
     'Otwarto bieżącą treść; historia zmian nie zostanie zachowana przy zapisie.',
   hwpProtectedSaveError: 'Dokumentów HWP chronionych hasłem lub dystrybucyjnych nie można zapisać.',
+  hwpPasswordTitle: 'Ten dokument HWP jest chroniony hasłem',
+  hwpPasswordUnsupported: 'Tego rodzaju ochrony dokumentu HWP nie można jeszcze otworzyć.',
   hwpProtectedShareError: 'Chronione dokumenty HWP można udostępniać tylko jako oryginały.',
   hwpVerifyFailedPrompt: 'Weryfikacja zapisu HWP nie powiodła się. Zapisz jako HWPX.',
   hwpBackupFailedError: 'Kopia zapasowa przed nadpisaniem nie powiodła się; zapis przerwany.',

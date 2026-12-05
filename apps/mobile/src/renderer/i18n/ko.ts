@@ -117,6 +117,8 @@ export const ko = {
   hwpTrackingDroppedNotice:
     '변경 추적 문서를 현재 본문으로 열었습니다. 저장 시 추적 기록은 유지되지 않습니다.',
   hwpProtectedSaveError: '암호가 걸렸거나 배포용인 한글 문서는 저장할 수 없습니다.',
+  hwpPasswordTitle: '이 한글 문서는 암호가 걸려 있습니다',
+  hwpPasswordUnsupported: '이 한글 문서의 보호 방식은 아직 열 수 없습니다.',
   hwpProtectedShareError: '암호·배포용 한글 문서는 원본 파일 그대로만 공유할 수 있습니다.',
   hwpVerifyFailedPrompt: 'HWP 저장 검증에 실패했습니다. HWPX로 다른 이름으로 저장해 주세요.',
   hwpBackupFailedError: '덮어쓰기 전 원본 백업에 실패해 저장을 중단했습니다.',
