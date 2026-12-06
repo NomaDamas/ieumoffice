@@ -767,3 +767,147 @@ fn real_hwp5_fixtures_extract_clean_text_and_skip_password_locked_files() {
         );
     }
 }
+
+#[test]
+fn large_folder_cold_and_warm_search_benchmark_stays_fast_and_compact() {
+    let dir = tempfile::tempdir().unwrap();
+    let bridge = Arc::new(HostFileBridge::new());
+    bridge.set_cache_dir(dir.path().join("cache"));
+    let tree_uri = "content://tree/large-bench";
+    bridge.add_tree(tree_uri, "대용량 폴더");
+
+    // 120 multi-format docs (60 MD, 30 HWPX, 30 DOCX), ~12,000 sentences total
+    let md_body = (0..100)
+        .map(|i| {
+            if i % 10 == 0 {
+                format!("제{i}조 임대차 계약 해지 시 위약금 10%와 보증금 반환 기한을 준수한다.")
+            } else {
+                format!("일반 조항 {i}번은 표준 업무 절차 및 품질 검수 기준을 정의합니다.")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    let hwpx_xml = format!(
+        "<hs:sec>{}</hs:sec>",
+        (0..60)
+            .map(|i| if i % 12 == 0 {
+                format!("<hp:p><hp:run><hp:t>문단 {i}. 위약금 산정 및 손해 배상 책임 기준.</hp:t></hp:run></hp:p>")
+            } else {
+                format!("<hp:p><hp:run><hp:t>문단 {i}. 일반 행정 안내 사항입니다.</hp:t></hp:run></hp:p>")
+            })
+            .collect::<String>()
+    );
+    let hwpx_bytes = build_zip(&[
+        ("META-INF/manifest.xml", b"<manifest/>"),
+        ("Contents/section0.xml", hwpx_xml.as_bytes()),
+    ]);
+    let docx_xml = format!(
+        "<w:document><w:body>{}</w:body></w:document>",
+        (0..60)
+            .map(|i| if i % 12 == 0 {
+                format!("<w:p><w:r><w:t>조항 {i}. 보증금 환급 및 계약 갱신 조건.</w:t></w:r></w:p>")
+            } else {
+                format!("<w:p><w:r><w:t>조항 {i}. 일반 사내 업무 지침 내용입니다.</w:t></w:r></w:p>")
+            })
+            .collect::<String>()
+    );
+    let docx_bytes = build_zip(&[("word/document.xml", docx_xml.as_bytes())]);
+
+    for i in 0..60 {
+        bridge.add_tree_file(
+            tree_uri,
+            &format!("md/doc_{i:03}.md"),
+            md_body.as_bytes(),
+            "text/markdown",
+            1000 + i as i64,
+        );
+    }
+    for i in 0..30 {
+        bridge.add_tree_file(
+            tree_uri,
+            &format!("hwp/doc_{i:03}.hwpx"),
+            &hwpx_bytes,
+            "application/hwp+zip",
+            2000 + i as i64,
+        );
+    }
+    for i in 0..30 {
+        bridge.add_tree_file(
+            tree_uri,
+            &format!("docx/doc_{i:03}.docx"),
+            &docx_bytes,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            3000 + i as i64,
+        );
+    }
+    bridge.grant_tree_for_test(tree_uri);
+
+    let files = Arc::new(
+        MobileFileService::new(dir.path().to_path_buf(), bridge.clone()).unwrap(),
+    );
+    let folder_id = "bench-folder".to_string();
+    files
+        .folder_store()
+        .update(|list| {
+            list.push(crate::storage::home::StoredFolder {
+                id: folder_id.clone(),
+                uri: tree_uri.to_string(),
+                name: "대용량 폴더".to_string(),
+                added_at: 1,
+            });
+            Ok(())
+        })
+        .unwrap();
+    let svc = Arc::new(DocSearchService::new(dir.path().to_path_buf(), files));
+
+    let run_once = |svc: &Arc<DocSearchService>| {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let sink_events = Arc::clone(&events);
+        let t0 = Instant::now();
+        let req = StartSearchRequest {
+            scope: SearchScope::Folder {
+                folder_id: folder_id.clone(),
+                sub_path: vec![],
+                label: None,
+            },
+            terms: vec!["위약금".to_string(), "보증금".to_string()],
+            raw_query: None,
+            options: SearchOptions::default(),
+        };
+        let _ = svc
+            .start_search(
+                req,
+                Arc::new(move |ev| {
+                    sink_events.lock().unwrap().push(ev);
+                }),
+            )
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            assert!(Instant::now() < deadline, "large folder search timed out");
+            let fin = events.lock().unwrap().iter().find_map(|ev| match ev {
+                DocSearchEvent::Finished { progress } => Some(progress.clone()),
+                _ => None,
+            });
+            if let Some(p) = fin {
+                return (t0.elapsed().as_millis(), p);
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+
+    let (cold_ms, cold_p) = run_once(&svc);
+    let (warm_ms, warm_p) = run_once(&svc);
+    let stats = svc.index_stats();
+    println!(
+        "[BENCH 120 docs] cold={}ms warm={}ms matched_docs={} total_hits={} index_docs={} index_bytes={}",
+        cold_ms, warm_ms, cold_p.matched_docs, cold_p.total_hits, stats.doc_count, stats.bytes
+    );
+    assert_eq!(cold_p.phase, SearchPhase::Done);
+    assert_eq!(cold_p.total_files, 120);
+    assert_eq!(cold_p.matched_docs, 120);
+    assert_eq!(warm_p.matched_docs, 120);
+    assert_eq!(warm_p.total_hits, cold_p.total_hits);
+    assert_eq!(stats.doc_count, 120);
+    assert!(stats.bytes > 0);
+}

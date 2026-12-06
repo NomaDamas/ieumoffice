@@ -17,10 +17,12 @@ mod mobile_bridge {
     use crate::auth::NativeAuthBridge;
     #[cfg(target_os = "android")]
     use crate::fs::{DeviceDocsAccess, NativeDeviceDoc};
+    #[cfg(target_os = "ios")]
+    use crate::fs::NativePdfTextResult;
     use crate::fs::{
         FolderGrantState, NativeDirs, NativeFileBridge, NativeFolderEntry, NativeFsError,
         NativeFsErrorKind, NativeHomeError, NativeHomeErrorKind, NativeIncomingBatch,
-        NativePdfTextResult, NativeWalkedFile, PickedFile, PickedFolder, WRITE_WORK_RELATIVE_DIR,
+        NativeWalkedFile, PickedFile, PickedFolder, WRITE_WORK_RELATIVE_DIR,
         is_openable_external_url, unique_work_path, write_uri_from_file,
     };
     use crate::input_access::InputAccess;
@@ -147,6 +149,7 @@ mod mobile_bridge {
         files: Vec<NativeWalkedFile>,
     }
 
+    #[cfg(target_os = "ios")]
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct PathOnlyArgs<'a> {
