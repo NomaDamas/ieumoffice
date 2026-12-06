@@ -685,78 +685,211 @@ fn slice_utf16(s: &str, start_u16: usize, end_u16: usize) -> String {
     out
 }
 
+/// Fast UTF-8 scan confirming `text` contains only ASCII (`0x00..=0x7F`) and precomposed modern
+/// Hangul syllables (`U+AC00..=U+D7A3`). Every character in these two ranges is invariant under
+/// Unicode NFKC and has simple 1-to-1 case folding (ASCII only; Hangul is caseless), allowing a
+/// zero-allocation raw prefilter with zero false negatives.
+fn is_nfkc_identity_utf8(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b < 0x80 {
+            i += 1;
+        } else if b == 0xEA {
+            if i + 2 < bytes.len() && bytes[i + 1] >= 0xB0 {
+                i += 3;
+            } else {
+                return false;
+            }
+        } else if b == 0xEB || b == 0xEC {
+            if i + 2 < bytes.len() {
+                i += 3;
+            } else {
+                return false;
+            }
+        } else if b == 0xED {
+            // U+D7A3 is ED 9E A3; ED 9E A4.. starts Hangul Jamo Extended-B.
+            if i + 2 < bytes.len()
+                && (bytes[i + 1] < 0x9E || (bytes[i + 1] == 0x9E && bytes[i + 2] <= 0xA3))
+            {
+                i += 3;
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
+fn contains_ascii_ci(haystack: &[u8], needle_lower: &[u8]) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if needle_lower.len() > haystack.len() {
+        return false;
+    }
+    let first = needle_lower[0];
+    let first_upper = first.to_ascii_uppercase();
+    let limit = haystack.len() - needle_lower.len();
+    let mut i = 0;
+    while i <= limit {
+        let b = haystack[i];
+        if b == first || b == first_upper {
+            if haystack[i..i + needle_lower.len()]
+                .iter()
+                .zip(needle_lower.iter())
+                .all(|(&h, &n)| h.to_ascii_lowercase() == n)
+            {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Lossless fast-path check: returns `false` only when `text` is mathematically guaranteed not to
+/// satisfy `query`, letting multi-megabyte documents skip per-sentence NFKC normalization.
+fn block_may_match(text: &str, query: &CompiledQuery) -> bool {
+    if !is_nfkc_identity_utf8(text) {
+        return true;
+    }
+    let term_present = |needle: &str| -> bool {
+        if !is_nfkc_identity_utf8(needle) {
+            return true;
+        }
+        if query.ignore_whitespace {
+            let Some(first_ch) = needle.chars().next() else {
+                return true;
+            };
+            if first_ch.is_ascii() {
+                let lo = (first_ch as u8).to_ascii_lowercase();
+                let up = (first_ch as u8).to_ascii_uppercase();
+                return text.as_bytes().iter().any(|&b| b == lo || b == up);
+            }
+            return text.contains(first_ch);
+        }
+        if query.case_sensitive {
+            return text.contains(needle);
+        }
+        if needle.is_ascii() {
+            return contains_ascii_ci(text.as_bytes(), needle.as_bytes());
+        }
+        if !needle.bytes().any(|b| b.is_ascii_alphabetic()) {
+            return text.contains(needle);
+        }
+        true
+    };
+
+    match query.mode {
+        SearchQueryMode::Or => query.norm_terms.iter().any(|t| term_present(t)),
+        SearchQueryMode::And => query.norm_terms.iter().all(|t| term_present(t)),
+    }
+}
+
+/// Matches a single block and appends hits to `hits`, updating `hit_seq`.
+pub fn match_single_block(
+    doc_id: &str,
+    block: &ExtractedBlock,
+    query: &CompiledQuery,
+    hit_seq: &mut usize,
+    hits: &mut Vec<SearchSentenceHit>,
+) {
+    if block.text.trim().is_empty() || !block_may_match(&block.text, query) {
+        return;
+    }
+    let sentences = split_sentences(&block.text);
+    for slice in sentences {
+        if !block_may_match(slice.text, query) {
+            continue;
+        }
+        let ns = build_normalized_map(
+            slice.text,
+            query.case_sensitive,
+            query.ignore_whitespace,
+        );
+        // Check exclusions first.
+        let mut excluded = false;
+        for ex in &query.norm_excludes {
+            let mut dummy = Vec::new();
+            if find_term_matches(&ns, ex, 0, query.whole_word, &mut dummy) {
+                excluded = true;
+                break;
+            }
+        }
+        if excluded {
+            continue;
+        }
+
+        let mut ranges = Vec::new();
+        let mut matched_term_count = 0usize;
+        for (idx, needle) in query.norm_terms.iter().enumerate() {
+            if find_term_matches(&ns, needle, idx, query.whole_word, &mut ranges) {
+                matched_term_count += 1;
+            } else if query.mode == SearchQueryMode::And {
+                matched_term_count = 0;
+                break;
+            }
+        }
+
+        let passes = match query.mode {
+            SearchQueryMode::Or => matched_term_count > 0,
+            SearchQueryMode::And => matched_term_count == query.norm_terms.len(),
+        };
+        if !passes || ranges.is_empty() {
+            continue;
+        }
+
+        let cleaned = clean_highlights(ranges);
+        let Some(first_hl) = cleaned.first().cloned() else {
+            continue;
+        };
+        let matched_exact = slice_utf16(slice.text, first_hl.start, first_hl.end);
+        let (location_label, location) =
+            build_location(&block.locator, &slice, &first_hl, &matched_exact, *hit_seq);
+        let (display_sentence, display_highlights) = window_long_sentence(slice.text, cleaned);
+
+        *hit_seq += 1;
+        hits.push(SearchSentenceHit {
+            hit_id: format!("{doc_id}:{}", *hit_seq),
+            doc_id: doc_id.to_string(),
+            sentence: display_sentence,
+            highlights: display_highlights,
+            location_label,
+            location,
+        });
+    }
+}
+
 /// Runs `query` over a document's extracted blocks and returns every matching sentence hit.
 pub fn match_blocks(
     doc_id: &str,
     blocks: &[ExtractedBlock],
     query: &CompiledQuery,
 ) -> Vec<SearchSentenceHit> {
+    let never = std::sync::atomic::AtomicBool::new(false);
+    match_blocks_cancellable(doc_id, blocks, query, &never).unwrap_or_default()
+}
+
+/// Runs `query` over a document's extracted blocks while honoring cooperative cancellation.
+pub fn match_blocks_cancellable(
+    doc_id: &str,
+    blocks: &[ExtractedBlock],
+    query: &CompiledQuery,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<Vec<SearchSentenceHit>, ()> {
     let mut hits = Vec::new();
     let mut hit_seq = 0usize;
 
-    for block in blocks {
-        if block.text.trim().is_empty() {
-            continue;
+    for (idx, block) in blocks.iter().enumerate() {
+        if (idx & 0xFF) == 0 && cancelled.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(());
         }
-        let sentences = split_sentences(&block.text);
-        for slice in sentences {
-            let ns = build_normalized_map(
-                slice.text,
-                query.case_sensitive,
-                query.ignore_whitespace,
-            );
-            // Check exclusions first.
-            let mut excluded = false;
-            for ex in &query.norm_excludes {
-                let mut dummy = Vec::new();
-                if find_term_matches(&ns, ex, 0, query.whole_word, &mut dummy) {
-                    excluded = true;
-                    break;
-                }
-            }
-            if excluded {
-                continue;
-            }
-
-            let mut ranges = Vec::new();
-            let mut matched_term_count = 0usize;
-            for (idx, needle) in query.norm_terms.iter().enumerate() {
-                if find_term_matches(&ns, needle, idx, query.whole_word, &mut ranges) {
-                    matched_term_count += 1;
-                } else if query.mode == SearchQueryMode::And {
-                    matched_term_count = 0;
-                    break;
-                }
-            }
-
-            let passes = match query.mode {
-                SearchQueryMode::Or => matched_term_count > 0,
-                SearchQueryMode::And => matched_term_count == query.norm_terms.len(),
-            };
-            if !passes || ranges.is_empty() {
-                continue;
-            }
-
-            let cleaned = clean_highlights(ranges);
-            let Some(first_hl) = cleaned.first().cloned() else {
-                continue;
-            };
-            let matched_exact = slice_utf16(slice.text, first_hl.start, first_hl.end);
-            let (location_label, location) =
-                build_location(&block.locator, &slice, &first_hl, &matched_exact, hit_seq);
-            let (display_sentence, display_highlights) = window_long_sentence(slice.text, cleaned);
-
-            hit_seq += 1;
-            hits.push(SearchSentenceHit {
-                hit_id: format!("{doc_id}:{hit_seq}"),
-                doc_id: doc_id.to_string(),
-                sentence: display_sentence,
-                highlights: display_highlights,
-                location_label,
-                location,
-            });
-        }
+        match_single_block(doc_id, block, query, &mut hit_seq, &mut hits);
     }
 
-    hits
+    Ok(hits)
 }

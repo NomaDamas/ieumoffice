@@ -911,3 +911,41 @@ fn large_folder_cold_and_warm_search_benchmark_stays_fast_and_compact() {
     assert_eq!(stats.doc_count, 120);
     assert!(stats.bytes > 0);
 }
+
+#[test]
+fn large_text_file_streams_fast_with_fast_prefilter() {
+    use crate::search::extract_text::stream_match_text_file;
+    use std::io::Write;
+    use std::time::Instant;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let big_path = tmp.path().join("huge-5mb.txt");
+    {
+        let mut f = std::fs::File::create(&big_path).unwrap();
+        writeln!(f, "1조: 중도 해지 시 위약금은 총액의 10%입니다.").unwrap();
+        let filler = "이 문장은 검색어가 포함되지 않은 일반적인 회의록 본문 문장입니다. 2026-12-06 회의 내용 기록.\n";
+        for _ in 0..55_000 {
+            f.write_all(filler.as_bytes()).unwrap();
+        }
+        writeln!(f, "마지막 조항: 계약 만료 후 보증금을 전액 반환합니다.").unwrap();
+    }
+    let meta = std::fs::metadata(&big_path).unwrap();
+    assert!(meta.len() > 5 * 1024 * 1024);
+
+    let q = CompiledQuery::compile(
+        &["위약금".to_string(), "보증금".to_string()],
+        &SearchOptions::default(),
+    )
+    .unwrap();
+    let cancel = AtomicBool::new(false);
+    let t0 = Instant::now();
+    let res = stream_match_text_file(&big_path, "big1", &q, &cancel)
+        .unwrap()
+        .unwrap();
+    let ms = t0.elapsed().as_millis();
+    println!("[BENCH 5MB txt stream] elapsed={}ms hits={}", ms, res.len());
+    assert_eq!(res.len(), 2);
+    assert!(res[0].sentence.contains("위약금"));
+    assert!(res[1].sentence.contains("보증금"));
+    assert!(ms < 5_000, "5MB streaming search took too long: {ms}ms");
+}

@@ -1,4 +1,7 @@
-use crate::search::types::{BlockLocator, ExtractOutcome, ExtractedBlock, SkipReason};
+use crate::search::matcher::{CompiledQuery, match_single_block};
+use crate::search::types::{
+    BlockLocator, ExtractOutcome, ExtractedBlock, SearchSentenceHit, SkipReason,
+};
 use encoding_rs::{BIG5, EUC_KR, Encoding, GB18030, SHIFT_JIS, UTF_16BE, UTF_16LE, WINDOWS_1252};
 use std::fs::File;
 use std::io::Read;
@@ -7,6 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 const CHUNK_BYTES: usize = 256 * 1024;
 const SAMPLE_BYTES: usize = 64 * 1024;
+/// Text/Markdown files above 2 MiB are streamed directly through the matcher without materializing
+/// every line into a single in-memory `Vec<ExtractedBlock>` or bloating the search index.
+pub const STREAMING_TEXT_THRESHOLD_BYTES: u64 = 2 * 1024 * 1024;
 
 // Frequent Korean syllables for CP949 / EUC-KR detection (aligned with `parse-sidecar`).
 const COMMON_HANGUL: &str = concat!(
@@ -260,6 +266,140 @@ pub fn extract_text_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     }
 
     Ok(ExtractOutcome::Ok(blocks))
+}
+
+/// Streams a large plain-text / Markdown file in 256 KB chunks directly into `match_single_block`
+/// so multi-ten-megabyte files (e.g. 25–40 MB logs or drafts) keep peak memory under ~1 MB.
+pub fn stream_match_text_file(
+    path: &Path,
+    doc_id: &str,
+    query: &CompiledQuery,
+    cancelled: &AtomicBool,
+) -> Result<Result<Vec<SearchSentenceHit>, SkipReason>, ()> {
+    if cancelled.load(Ordering::Acquire) {
+        return Err(());
+    }
+    let Ok(mut file) = File::open(path) else {
+        return Ok(Err(SkipReason::ReadError));
+    };
+
+    let mut head = vec![0u8; SAMPLE_BYTES];
+    let head_len = match file.read(&mut head) {
+        Ok(n) => n,
+        Err(_) => return Ok(Err(SkipReason::ReadError)),
+    };
+    head.truncate(head_len);
+    if head.is_empty() {
+        return Ok(Ok(Vec::new()));
+    }
+    let Some((encoding, bom_len)) = detect_text_encoding(&head) else {
+        return Ok(Err(SkipReason::Unsupported));
+    };
+
+    let mut decoder = encoding.new_decoder_without_bom_handling();
+    let mut hits = Vec::new();
+    let mut hit_seq = 0usize;
+    let mut pending_line = String::new();
+    let mut line_number: usize = 1;
+    let mut line_u16_start: usize = 0;
+    let mut cur_u16_offset: usize = 0;
+
+    let mut flush_line = |line_text: &str, ln: usize, u16_start: usize| {
+        if !line_text.trim().is_empty() {
+            let blk = ExtractedBlock {
+                text: line_text.to_string(),
+                locator: BlockLocator::Text {
+                    line_number: ln,
+                    char_offset: u16_start,
+                },
+            };
+            match_single_block(doc_id, &blk, query, &mut hit_seq, &mut hits);
+        }
+    };
+
+    let mut feed_decoded = |chunk_str: &str| {
+        for ch in chunk_str.chars() {
+            let u16_len = ch.len_utf16();
+            if ch == '\n' {
+                let trimmed_cr = pending_line.strip_suffix('\r').unwrap_or(&pending_line);
+                flush_line(trimmed_cr, line_number, line_u16_start);
+                pending_line.clear();
+                line_number += 1;
+                cur_u16_offset += u16_len;
+                line_u16_start = cur_u16_offset;
+            } else {
+                pending_line.push(ch);
+                cur_u16_offset += u16_len;
+                // Bound memory if a single unbroken line exceeds 2 MiB of chars.
+                if pending_line.len() >= CHUNK_BYTES * 8 {
+                    flush_line(&pending_line, line_number, line_u16_start);
+                    pending_line.clear();
+                    line_u16_start = cur_u16_offset;
+                }
+            }
+        }
+    };
+
+    let mut decode_buf = String::with_capacity(CHUNK_BYTES * 2);
+    let mut process_bytes = |slice: &[u8], last: bool, feed: &mut dyn FnMut(&str)| {
+        let mut offset = 0usize;
+        loop {
+            decode_buf.clear();
+            let (result, read, _) = decoder.decode_to_string(
+                &slice[offset..],
+                &mut decode_buf,
+                last && offset == slice.len(),
+            );
+            if !decode_buf.is_empty() {
+                feed(&decode_buf);
+            }
+            offset += read;
+            match result {
+                encoding_rs::CoderResult::InputEmpty => {
+                    if last && offset < slice.len() {
+                        continue;
+                    }
+                    if last {
+                        decode_buf.clear();
+                        let _ = decoder.decode_to_string(&[], &mut decode_buf, true);
+                        if !decode_buf.is_empty() {
+                            feed(&decode_buf);
+                        }
+                    }
+                    break;
+                }
+                encoding_rs::CoderResult::OutputFull => continue,
+            }
+        }
+    };
+
+    let first_payload = &head[bom_len.min(head.len())..];
+    let mut chunk = vec![0u8; CHUNK_BYTES];
+    let next_n = match file.read(&mut chunk) {
+        Ok(n) => n,
+        Err(_) => return Ok(Err(SkipReason::ReadError)),
+    };
+    process_bytes(first_payload, next_n == 0, &mut feed_decoded);
+
+    let mut pending_len = next_n;
+    while pending_len > 0 {
+        if cancelled.load(Ordering::Acquire) {
+            return Err(());
+        }
+        let mut next_chunk = vec![0u8; CHUNK_BYTES];
+        let after_n = match file.read(&mut next_chunk) {
+            Ok(n) => n,
+            Err(_) => return Ok(Err(SkipReason::ReadError)),
+        };
+        process_bytes(&chunk[..pending_len], after_n == 0, &mut feed_decoded);
+        chunk = next_chunk;
+        pending_len = after_n;
+    }
+
+    let final_line = pending_line.strip_suffix('\r').unwrap_or(&pending_line);
+    flush_line(final_line, line_number, line_u16_start);
+
+    Ok(Ok(hits))
 }
 
 /// Parses a CSV file (with UTF-8 / UTF-16 / CP949 detection) into Sheet cell blocks so jumping

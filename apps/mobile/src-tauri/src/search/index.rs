@@ -24,6 +24,9 @@ pub const SEARCH_INDEX_DIR_NAME: &str = "search-index";
 const INDEX_VERSION: u32 = 1;
 const STALE_TTL_MS: u64 = 30 * 24 * 60 * 60 * 1000; // 30 days
 const SOFT_BUDGET_BYTES: u64 = 128 * 1024 * 1024; // 128 MiB soft LRU ceiling
+/// Skip caching single huge documents (> 4 MiB extracted text) so one giant log/dump does not
+/// spend seconds compressing or evict hundreds of normal documents from the index.
+const MAX_INDEX_ENTRY_RAW_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -164,9 +167,16 @@ impl SearchIndex {
         let (Some(size), Some(mtime)) = (size_bytes, modified_ms) else {
             return;
         };
+        let estimated_text_bytes: usize = blocks.iter().map(|b| b.text.len()).sum();
+        if estimated_text_bytes > MAX_INDEX_ENTRY_RAW_BYTES {
+            return;
+        }
         let Ok(json) = serde_json::to_vec(blocks) else {
             return;
         };
+        if json.len() > MAX_INDEX_ENTRY_RAW_BYTES * 2 {
+            return;
+        }
         let mut encoder = DeflateEncoder::new(Vec::new(), Compression::fast());
         if encoder.write_all(&json).is_err() {
             return;

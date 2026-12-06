@@ -7,10 +7,13 @@ use crate::search::extract_hwp::extract_hwp_or_hwpx;
 use crate::search::extract_ooxml::{
     extract_docx_file, extract_epub_file, extract_pptx_file, extract_xlsx_file, extract_xmind_file,
 };
-use crate::search::extract_text::{extract_csv_file, extract_html_file, extract_text_file};
+use crate::search::extract_text::{
+    STREAMING_TEXT_THRESHOLD_BYTES, extract_csv_file, extract_html_file, extract_text_file,
+    stream_match_text_file,
+};
 use crate::search::extract_xls::extract_xls_file;
 use crate::search::index::{IndexLookup, SearchIndex};
-use crate::search::matcher::{CompiledQuery, match_blocks};
+use crate::search::matcher::{CompiledQuery, match_blocks, match_blocks_cancellable};
 use crate::search::types::{
     BlockLocator, DocSearchEvent, ExtractOutcome, ExtractedBlock, KeywordPreset, PdfExtractStatus,
     PendingPdfExtract, SEARCHABLE_EXTENSIONS, SearchDocResult, SearchIndexStats, SearchPageResponse,
@@ -692,7 +695,15 @@ impl DocSearchService {
                     let Some(doc) = next else {
                         break;
                     };
-                    svc.process_candidate(&job_ref, doc);
+                    let doc_for_panic = doc.clone();
+                    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        svc.process_candidate(&job_ref, doc);
+                    }));
+                    if res.is_err() {
+                        job_ref.record_skipped(&doc_for_panic, SkipReason::Corrupt);
+                        job_ref.state.lock().unwrap().scanned_files += 1;
+                        job_ref.emit_progress_throttled(false);
+                    }
                 }
             }));
         }
@@ -887,7 +898,11 @@ impl DocSearchService {
         // 1. Check persistent on-demand index first (zero file copy if unchanged!).
         match self.index.get(&doc.doc_key, doc.size_bytes, doc.modified_ms) {
             IndexLookup::Blocks(blocks) => {
-                let hits = match_blocks(&doc.doc_id, &blocks, &job.query);
+                let Ok(hits) =
+                    match_blocks_cancellable(&doc.doc_id, &blocks, &job.query, &job.cancelled)
+                else {
+                    return;
+                };
                 job.record_hits(&doc, hits);
                 job.state.lock().unwrap().scanned_files += 1;
                 job.emit_progress_throttled(false);
@@ -1005,6 +1020,32 @@ impl DocSearchService {
 
         // 4. All non-PDF formats: extract purely in Rust and immediately drop temp file via RAII.
         let guard = TempFileGuard::new(staged_path);
+        let staged_size = doc
+            .size_bytes
+            .or_else(|| fs::metadata(guard.path()).ok().map(|m| m.len()))
+            .unwrap_or(0);
+        if matches!(doc.format, MobileDocFormat::Md | MobileDocFormat::Txt)
+            && staged_size > STREAMING_TEXT_THRESHOLD_BYTES
+        {
+            let streamed = stream_match_text_file(
+                guard.path(),
+                &doc.doc_id,
+                &job.query,
+                &job.cancelled,
+            );
+            drop(guard);
+            let Ok(streamed) = streamed else {
+                return;
+            };
+            match streamed {
+                Ok(hits) => job.record_hits(&doc, hits),
+                Err(reason) => job.record_skipped(&doc, reason),
+            }
+            job.state.lock().unwrap().scanned_files += 1;
+            job.emit_progress_throttled(false);
+            return;
+        }
+
         let outcome = extract_document_by_format(guard.path(), doc.format, &job.cancelled);
         drop(guard);
 
@@ -1021,7 +1062,11 @@ impl DocSearchService {
                     doc.modified_ms,
                     &blocks,
                 );
-                let hits = match_blocks(&doc.doc_id, &blocks, &job.query);
+                let Ok(hits) =
+                    match_blocks_cancellable(&doc.doc_id, &blocks, &job.query, &job.cancelled)
+                else {
+                    return;
+                };
                 job.record_hits(&doc, hits);
             }
             ExtractOutcome::Skipped(reason) => {
