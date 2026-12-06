@@ -685,7 +685,8 @@ describe('the first-run guide', () => {
     expect(steps).toEqual(['documents', 'editing', 'free', 'access'])
     expect(q(div, 'home-run-first-progress')?.textContent).toBe('5 / 5')
     expect(q(div, 'home-run-first-next')).toBeNull()
-    expect(q(div, 'home-run-first-skip')).toBeNull()
+    // skip stays on the last page too (apps/mobile/DESIGN.md, first run)
+    expect(q(div, 'home-run-first-skip')).not.toBeNull()
     expect(q(div, 'home-run-first-pick')?.closest('[inert]')).toBeNull()
     // a short permission page: not the full access list, which stays in Help
     expect(q(div, 'home-access-guide')).toBeNull()
