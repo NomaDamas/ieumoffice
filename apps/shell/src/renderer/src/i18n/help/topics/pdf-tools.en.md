@@ -4,7 +4,7 @@ A window for everyday PDF tasks, starting from the task. The result is always sa
 
 ## How it works
 
-1. On Home, click the **PDF tools** card, or open **PDF tools** from the **Page** tab in the PDF editor. A separate window opens.
+1. On Home, click **PDF tools ›** next to **Open file**, or open **PDF tools** from the **Page** tab in the PDF editor. A separate window opens.
 2. Pick a task (or search by name), choose or drop the files it needs, set its options and click **Save as new file**.
 3. After saving, **Open in a tab** shows the result at once, **Show in folder** opens its folder, and **Continue with this file** sends the result straight into another tool.
 

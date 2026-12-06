@@ -4,7 +4,7 @@ Okno pro běžné úlohy s PDF, uspořádané podle činnosti. Výsledek se vžd
 
 ## Jak to funguje
 
-1. Na úvodní obrazovce klikněte na kartu **Nástroje PDF**, nebo otevřete **Nástroje PDF** z karty **Stránka** v editoru PDF. Otevře se samostatné okno.
+1. Na úvodní obrazovce klikněte na **Nástroje PDF ›** vedle **Otevřít soubor**, nebo otevřete **Nástroje PDF** z karty **Stránka** v editoru PDF. Otevře se samostatné okno.
 2. Vyberte úlohu (nebo ji vyhledejte podle názvu), zvolte či přetáhněte potřebné soubory, nastavte možnosti a klikněte na **Uložit jako nový soubor**.
 3. Po uložení **Otevřít na kartě** ihned zobrazí výsledek, **Zobrazit ve složce** otevře složku a **Pokračovat s tímto souborem** předá výsledek rovnou dalšímu nástroji.
 

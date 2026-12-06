@@ -74,7 +74,7 @@ body.overlay-title-bar .tab-bar-drag-spacer {
   align-items: stretch;
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 12px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -413,7 +413,7 @@ body.overlay-title-bar .tab-bar-drag-spacer {
   background: var(--surface);
   border: 1px solid var(--accent);
   border-radius: 4px;
-  padding: 1px 4px;
+  padding: 2px 4px;
   outline: none;
 }
 
@@ -495,7 +495,7 @@ body.overlay-title-bar .tab-bar-drag-spacer {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  padding: 3px 10px;
+  padding: 2px 12px;
   border-radius: 999px;
   background: var(--accent);
   color: var(--color-btn-primary-text);

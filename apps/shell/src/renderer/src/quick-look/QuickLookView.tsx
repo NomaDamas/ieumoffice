@@ -74,7 +74,7 @@ function SheetsBody({ sheets }: { sheets: QuickLookSheet[] }): React.JSX.Element
   return (
     <div>
       {sheets.length > 1 && (
-        <div className="ql-tabs" style={{ marginBottom: 10 }}>
+        <div className="ql-tabs" style={{ marginBottom: 8 }}>
           {sheets.map((s, idx) => (
             <button
               key={`${s.name}-${idx}`}
@@ -155,7 +155,7 @@ function MindmapBody({ sheets }: { sheets: QuickLookMindmapSheet[] }): React.JSX
   return (
     <div>
       {sheets.length > 1 && (
-        <div className="ql-tabs" style={{ marginBottom: 10 }}>
+        <div className="ql-tabs" style={{ marginBottom: 8 }}>
           {sheets.map((s, idx) => (
             <button
               key={`${s.title}-${idx}`}

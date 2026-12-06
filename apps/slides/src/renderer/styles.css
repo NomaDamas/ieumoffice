@@ -65,9 +65,9 @@
  * Chrome tokens (surface/text/border/…, AI panel --color-*) come from
  * @genoffice/ui/tokens.css; nothing here may shadow those names. */
 :root {
-  --accent: #c43e1c;
-  --accent-dark: #a33517;
-  --accent-soft: #fbeae5;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
 
   /* slides-local chrome shades */
   --slides-statusbar-bg: #f3f4f6;
@@ -121,7 +121,7 @@
    * placeholders are paper; grid/guide/crop/laser overlays draw on the slide
    * itself — none of these follow the theme */
   --slides-paper: #fff;
-  --slides-on-accent: #fff;
+  --slides-on-accent: var(--brand-on-accent);
   --slides-on-accent-border: rgb(255 255 255 / 60%);
   --slides-on-accent-bg: rgb(255 255 255 / 12%);
   --slides-on-accent-hover: rgb(255 255 255 / 25%);
@@ -206,11 +206,11 @@
 }
 
 [data-theme='dark'] {
-  --accent: #e8663f;
-  --accent-dark: #d4552f;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
   /* the dark accent is light: white on it fell to 3.3:1 */
-  --slides-on-accent: #141414;
-  --accent-soft: #43261d;
+  --slides-on-accent: var(--brand-on-accent);
+  --accent-soft: var(--brand-accent-soft);
   --slides-statusbar-bg: #252525;
   --slides-rail-bg: #252525;
   --slides-statusbar-border: #3a3a3a;
@@ -259,10 +259,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --accent: #e8663f;
-    --accent-dark: #d4552f;
-    --slides-on-accent: #141414;
-    --accent-soft: #43261d;
+    --accent: var(--brand-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --slides-on-accent: var(--brand-on-accent);
+    --accent-soft: var(--brand-accent-soft);
     --slides-statusbar-bg: #252525;
     --slides-rail-bg: #252525;
     --slides-statusbar-border: #3a3a3a;
@@ -510,7 +510,7 @@ button {
   cursor: pointer;
   /* transparent border keeps the row height; the visible underline is the
    * ::after below, sized to the label text rather than the padded button */
-  border-bottom: 2.5px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 4px 4px 0 0;
 }
 
@@ -528,25 +528,32 @@ button {
 .ribbon-tab.active::after {
   content: '';
   position: absolute;
-  left: 13px;
-  right: 13px;
-  bottom: -2.5px;
-  height: 2.5px;
+  left: 9px;
+  right: 9px;
+  bottom: -2px;
+  height: 2px;
   border-radius: 1px;
   background: var(--accent);
 }
 
 .ribbon-tab-file {
-  color: var(--slides-on-accent);
-  background: var(--accent);
+  /* bordered neutral button, not a filled one: the only filled button in a
+     window is the dark primary (DESIGN.md); 28px like the quick-access row */
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 6px 16px;
+  padding: 0 12px;
   margin-right: 6px;
 }
 
 .ribbon-tab-file:hover,
 .ribbon-tab-file.open {
-  background: var(--accent-dark);
+  color: var(--text-primary);
+  background: var(--hover);
 }
 
 .file-tab-wrap {
@@ -725,7 +732,7 @@ button {
 .ribbon-placeholder {
   align-self: center;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 0 14px;
 }
 
@@ -758,13 +765,13 @@ button {
 
 /* Home-tab AI entry: the AI mark with its label below (mirrors the sheets
    Home ribbon). */
-/* AI feature buttons next to the entry: purple glyphs, label below */
+/* AI feature buttons next to the entry: indigo glyphs, label below */
 .ai-feature-icon {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 .ai-feature-icon svg {
@@ -802,9 +809,14 @@ button {
   background: var(--active-bg);
 }
 
-/* The AI entry keeps a black label even while the panel is open. */
+/* The AI group is the one coloured group on the ribbon: indigo glyphs, and
+   the open assistant reads as selected (soft indigo plate, indigo label). */
+.rb-big.ai-entry .rb-big-icon {
+  color: var(--accent);
+}
+
 .rb-big.ai-entry.active {
-  color: var(--text);
+  color: var(--accent);
 }
 
 /* The AI entry buttons read as one piece: hover/press tint the whole button
@@ -819,8 +831,7 @@ button {
 }
 
 .rb-big.ai-entry.active {
-  /* neutral gray, shared with the docs/sheets AI entries */
-  background: var(--active-bg);
+  background: var(--accent-soft);
 }
 
 .rb-big.ai-entry:hover:not(:disabled) .rb-big-icon,
@@ -1166,7 +1177,7 @@ button {
 
 .rb-icon {
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1471,7 +1482,7 @@ body.vib .slide-list {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 16px;
   border: none;
   border-radius: 12px;
@@ -1574,7 +1585,7 @@ body.vib .slide-list {
   align-items: center;
   padding: 0 12px;
   height: 24px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   background: var(--slides-statusbar-bg);
   border-top: 1px solid var(--slides-statusbar-border);
@@ -1766,8 +1777,8 @@ body.vib .slide-list {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border: none;
   background: none;
@@ -1895,7 +1906,7 @@ body.vib .slide-list {
 .ai-msg {
   position: relative;
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
@@ -2314,7 +2325,7 @@ body.vib .slide-list {
   white-space: nowrap;
 }
 .ai-tool-output-link-row .ai-tool-output-link {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* Image search: thumbnail grid */
@@ -2355,7 +2366,7 @@ body.vib .slide-list {
   display: inline-flex;
   align-items: center;
   padding: 4px 0;
-  font-size: 15px;
+  font-size: 14px;
 } /* Thinking indicator: shimmer label above two grow/shrink dots */
 .ai-typing {
   display: flex;
@@ -2498,8 +2509,8 @@ body.vib .slide-list {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 30px;
-  min-width: 30px;
+  height: 28px;
+  min-width: 28px;
   padding: 5px;
   border: none;
   border-radius: 8px;
@@ -2572,7 +2583,7 @@ body.vib .slide-list {
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--active-bg);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--accent);
   font-weight: 500;
 }
@@ -2613,7 +2624,7 @@ body.vib .slide-list {
    * with the content, so clipped lines would sit flush against chips/footer */
   padding: 0 14px;
   margin: 12px 0 4px;
-  font-size: 16px;
+  font-size: 14px;
   font-family: inherit;
   line-height: 24px;
   outline: none;
@@ -2873,7 +2884,7 @@ body.vib .slide-list {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--slides-chip-bg);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text);
   max-width: 100%;
 }
@@ -2906,7 +2917,7 @@ body.vib .slide-list {
 
 .ai-attach-notice {
   margin-bottom: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--slides-ai-error);
 }
 
@@ -3251,7 +3262,7 @@ body.vib .slide-list {
 
 .ai-tpl-detail h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.25;
 }
 
@@ -3321,7 +3332,7 @@ body.vib .slide-list {
 }
 
 .ai-tpl-apply {
-  min-height: 36px;
+  min-height: 32px;
   padding: 8px 14px;
   border: 1px solid var(--accent);
   border-radius: var(--radius-8);
@@ -3435,7 +3446,7 @@ body.vib .slide-list {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--color-text-secondary);
 }
 
@@ -3452,7 +3463,7 @@ body.vib .slide-list {
   border: none;
   background: none;
   color: var(--accent);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -3465,7 +3476,7 @@ body.vib .slide-list {
   padding: 6px 10px;
   border-radius: var(--radius-8);
   background: var(--color-bg-subtle);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--color-text-secondary);
 }
@@ -3532,14 +3543,14 @@ body.vib .slide-list {
 
 .ai-ask-pop-title {
   padding-right: 24px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
 }
 
 .ai-ask-pop-sub {
   margin-top: -4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3575,7 +3586,7 @@ body.vib .slide-list {
   border-radius: 999px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -3712,7 +3723,7 @@ body.vib .slide-list {
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--active-bg);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-secondary);
 }
 
@@ -3782,7 +3793,7 @@ body.vib .slide-list {
 .ai-queue-confirm {
   flex: 1;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -3792,7 +3803,7 @@ body.vib .slide-list {
   border-radius: var(--radius-6);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -3807,7 +3818,7 @@ body.vib .slide-list {
   border-radius: var(--radius-6);
   background: var(--accent);
   color: var(--slides-on-accent);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -3839,8 +3850,8 @@ body.vib .slide-list {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   flex-shrink: 0;
   border: none;
@@ -3884,7 +3895,6 @@ body.vib .slide-list {
   position: fixed;
   inset: 0;
   background: var(--slides-mask-bg);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3945,7 +3955,7 @@ body.vib .slide-list {
   display: block;
   width: 100%;
   margin-top: 4px;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 0 10px;
@@ -4043,7 +4053,7 @@ body.vib .slide-list {
   background: var(--surface);
   border-radius: 999px;
   padding: 5px 13px;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   color: inherit;
 }
@@ -4081,7 +4091,7 @@ body.vib .slide-list {
 .fp-empty {
   padding: 24px 16px;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.8;
   text-align: center;
 }
@@ -4156,7 +4166,7 @@ body.vib .slide-list {
   border-radius: 999px;
   background: none;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   font-family: inherit;
   cursor: pointer;
@@ -4172,7 +4182,7 @@ body.vib .slide-list {
 }
 
 .fp-section {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-dim);
   margin: 14px 0 6px;
@@ -4219,7 +4229,7 @@ body.vib .slide-list {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
 }
 
@@ -4241,7 +4251,7 @@ body.vib .slide-list {
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   cursor: pointer;
 }
@@ -4325,7 +4335,7 @@ body.vib .slide-list {
 .fp-stepper {
   display: flex;
   align-items: center;
-  height: 26px;
+  height: 28px;
   min-width: 128px;
   border: 1px solid var(--border-strong);
   border-radius: 7px;
@@ -4363,7 +4373,7 @@ body.vib .slide-list {
   border-radius: 0;
   background: none;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: right;
   -moz-appearance: textfield;
   appearance: textfield;
@@ -4380,7 +4390,7 @@ body.vib .slide-list {
   padding: 3px 0 0 2px;
   align-self: flex-start;
   color: var(--text);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* Value + trailing unit + stacked ▴▾ spinner (PPT-style "0.75 pt ↕" width box; same size as the % boxes) */
@@ -4390,7 +4400,7 @@ body.vib .slide-list {
   align-items: center;
   box-sizing: border-box;
   width: 74px;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   background: var(--surface);
@@ -4603,7 +4613,7 @@ body.vib .slide-list {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
+  height: 28px;
   padding: 0 5px 0 4px;
   border: 1px solid var(--border-strong);
   border-radius: 3px;
@@ -4758,7 +4768,7 @@ body.vib .slide-list {
 }
 
 .modal .gs-dd-btn {
-  height: 34px;
+  height: 32px;
   border-radius: 4px;
   padding: 0 6px 0 10px;
   font-size: 13px;
@@ -4799,7 +4809,7 @@ body.vib .slide-list {
   box-sizing: border-box;
   width: 120px;
   min-width: 0;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border-strong);
   border-radius: 3px;
   padding: 0 6px;
@@ -4861,7 +4871,7 @@ body.vib .slide-list {
   align-items: center;
   gap: 4px;
   width: 74px;
-  height: 26px;
+  height: 28px;
   padding: 0 5px 0 3px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -4899,7 +4909,7 @@ body.vib .slide-list {
 .fp-btn.fp-btn-wrap {
   flex: 1;
   height: auto;
-  min-height: 26px;
+  min-height: 28px;
   padding: 4px 8px;
   white-space: normal;
   line-height: 1.3;
@@ -4924,7 +4934,7 @@ body.vib .slide-list {
 }
 
 .fp-btn {
-  height: 26px;
+  height: 28px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
@@ -4992,7 +5002,7 @@ body.vib .slide-list {
   border: none;
   background: none;
   text-align: left;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 6px 10px;
   border-radius: 4px;
   cursor: pointer;
@@ -5718,7 +5728,7 @@ body.vib .slide-list {
 }
 
 .anim-row-effect {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .anim-row-target {
@@ -5793,7 +5803,7 @@ body.vib .slide-list {
 .sel-row-name {
   flex: 1;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5809,7 +5819,7 @@ body.vib .slide-list {
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 1px 4px;
   border: 1px solid var(--border-strong);
   border-radius: 3px;
@@ -6041,7 +6051,7 @@ body.vib .slide-list {
   border-radius: 0;
   background: none;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
   font-family: inherit;
   text-align: left;
@@ -6677,7 +6687,7 @@ body.vib .slide-list {
 
 .ruler-num {
   position: absolute;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--text-dim);
   line-height: 1;
 }
@@ -6941,7 +6951,7 @@ body.vib .slide-list {
   color: var(--slides-reading-ink);
   border: 1px solid var(--slides-show-line-25);
   border-radius: 5px;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 5px 12px;
   cursor: pointer;
 }
@@ -6957,7 +6967,7 @@ body.vib .slide-list {
 
 .reading-page {
   color: var(--slides-reading-ink-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   min-width: 56px;
   text-align: center;
 }
@@ -6995,7 +7005,7 @@ body.vib .slide-list {
 }
 
 .comments-empty-sub {
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   color: var(--border-strong);
 }
 
@@ -7019,7 +7029,7 @@ body.vib .slide-list {
   border-radius: 50%;
   background: var(--accent);
   color: var(--slides-on-accent);
-  font-size: 10.5px;
+  font-size: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -7035,7 +7045,7 @@ body.vib .slide-list {
 }
 
 .comment-author {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7043,7 +7053,7 @@ body.vib .slide-list {
 }
 
 .comment-time {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
@@ -7117,7 +7127,7 @@ body.vib .slide-list {
   background: none;
   color: var(--text-dim);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   white-space: nowrap;
   overflow: hidden;
@@ -7242,7 +7252,7 @@ body.vib .slide-list {
 }
 
 .theme-card-name {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
   opacity: 0.75;
   color: inherit;
@@ -7525,7 +7535,7 @@ body.show-curtain::after {
   background: none;
   border-radius: 3px;
   padding: 5px 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
   color: inherit;
@@ -7585,7 +7595,7 @@ body.show-curtain::after {
   gap: 6px;
   margin: 0 !important;
   padding: 3px 4px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: inherit !important;
 }
 
@@ -7601,7 +7611,7 @@ body.show-curtain::after {
   justify-content: space-between;
   align-items: center;
   padding: 3px 4px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .csd-order-btns {
@@ -8218,7 +8228,7 @@ body.show-curtain::after {
 .zoom-dlg-caption {
   display: block;
   padding: 4px 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.3;
   color: var(--text-dim);
   background: var(--surface);
@@ -8239,7 +8249,7 @@ body.show-curtain::after {
 }
 
 .zoom-dlg-count {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 
@@ -8517,7 +8527,7 @@ body.show-curtain::after {
 }
 
 .deck-progress-page-error-text {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--slides-ai-step-error);
   opacity: 0.75;
   white-space: nowrap;
@@ -8690,7 +8700,7 @@ body.show-curtain::after {
   border: 1px solid var(--slides-swatch-ring);
 }
 .rb-chart-scheme-label {
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .rb-input-sm {
@@ -9251,7 +9261,7 @@ body.show-curtain::after {
   left: 0;
   right: 0;
   bottom: -16px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 14px;
   color: var(--text-dim);
   white-space: nowrap;
