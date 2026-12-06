@@ -1962,3 +1962,165 @@ describe('rhwp style move patches', () => {
     expect(patched).toContain('  deleteStyle(styleId: number): boolean {')
   })
 })
+
+describe('rhwp mobile typing perf patches', () => {
+  it('memoizes isFontPresenceProbeSupported only on host=ieum-mobile', () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-font-probe-cache')
+    const source = [
+      'export function isFontPresenceProbeSupported(): boolean {',
+      '  try {',
+      '    const documentLike = (globalThis as LocalFontGlobal).document;',
+      "    const canvas = documentLike?.createElement?.('canvas') as {",
+      "      getContext?: (contextId: '2d') => unknown;",
+      '    } | null | undefined;',
+      "    const context = canvas?.getContext?.('2d') as { measureText?: unknown } | null | undefined;",
+      "    return typeof context?.measureText === 'function';",
+      '  } catch {',
+      '    return false;',
+      '  }',
+      '}',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-font-probe-cache', source)
+    const transpiled = ts.transpileModule(patched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+
+    const runCase = (search: string) => {
+      let created = 0
+      const doc = {
+        createElement: () => {
+          created += 1
+          return { getContext: () => ({ measureText: () => ({ width: 10 }) }) }
+        },
+      }
+      const exportsObj: Record<string, unknown> = {}
+      const sandbox = {
+        exports: exportsObj,
+        URLSearchParams,
+        globalThis: { location: { search }, document: doc },
+      }
+      runInNewContext(transpiled, sandbox)
+      const probe = exportsObj.isFontPresenceProbeSupported as () => boolean
+      expect(probe()).toBe(true)
+      expect(probe()).toBe(true)
+      expect(probe()).toBe(true)
+      return created
+    }
+
+    expect(runCase('?chrome=embed&host=ieum-mobile')).toBe(1)
+    expect(runCase('?chrome=embed')).toBe(3)
+    expect(runCase('')).toBe(3)
+  })
+
+  it('extends deferred pagination idle flush delay only on host=ieum-mobile', () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-typing-idle-flush')
+    const source = [
+      '    this.deferredPaginationFlushTimer = setTimeout(() => {',
+      "      this.flushDeferredPaginationIfNeeded('idle-auto');",
+      '    }, DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS);',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-typing-idle-flush', source)
+
+    const measureDelay = (search: string) => {
+      let delay = -1
+      runInNewContext(patched, {
+        DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS: 120,
+        URLSearchParams,
+        globalThis: { location: { search } },
+        setTimeout: (_fn: () => void, ms: number) => {
+          delay = ms
+          return 1
+        },
+        deferredPaginationFlushTimer: null,
+        flushDeferredPaginationIfNeeded: () => {},
+      })
+      return delay
+    }
+
+    expect(measureDelay('?chrome=embed&renderer=canvas2d&host=ieum-mobile')).toBe(1200)
+    expect(measureDelay('?chrome=embed')).toBe(120)
+    expect(measureDelay('')).toBe(120)
+  })
+
+  it('caches substituted canvas fonts and short-circuits loaded fontsReady only on host=ieum-mobile', async () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-canvas-font-cache')
+    const source = [
+      'const canvasFontResolution = new CanvasFontResolutionScope(',
+      '  font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),',
+      ');',
+      'class Bridge {',
+      '  pageHostFontRequests: unknown = {};',
+      '  canvasMetrics = { invalidate: () => {}, prepare: async (_d: unknown, _g: unknown, _b: unknown, _c: unknown, fontsReady: () => Promise<unknown>) => { await fontsReady(); return false; } };',
+      '  canvasMetricDocument() { return { selectCanvasMetrics: () => false }; }',
+      '  _documentGeneration = 1;',
+      '  canvasFontGeneration = 0;',
+      '  invalidateCanvasMetrics(): void {',
+      '    this.pageHostFontRequests = undefined;',
+      '    this.canvasMetrics.invalidate();',
+      '    this.canvasMetricDocument()?.selectCanvasMetrics(false);',
+      '  }',
+      '  async prepare(metricDoc: unknown, backend: string, current: () => boolean) {',
+      '    const changed = await this.canvasMetrics.prepare(metricDoc,',
+      '      { document: this._documentGeneration, fonts: this.canvasFontGeneration }, backend,',
+      '      current, () => document.fonts.ready, () => {',
+      '        return null;',
+      '      });',
+      '    return changed;',
+      '  }',
+      '}',
+      'export { canvasFontResolution, Bridge };',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-canvas-font-cache', source)
+    const transpiled = ts.transpileModule(patched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+
+    const runCase = async (search: string) => {
+      let substCalls = 0
+      let readyReads = 0
+      const exportsObj: Record<string, unknown> = {}
+      class FakeScope {
+        resolve: (font: string) => string
+        constructor(fn: (font: string) => string) {
+          this.resolve = fn
+        }
+      }
+      const doc = {
+        fonts: {
+          status: 'loaded',
+          get ready() {
+            readyReads += 1
+            return Promise.resolve()
+          },
+        },
+      }
+      runInNewContext(transpiled, {
+        exports: exportsObj,
+        URLSearchParams,
+        CanvasFontResolutionScope: FakeScope,
+        scopedHostCanvasFont: () => null,
+        substituteCssFontFamily: (font: string) => {
+          substCalls += 1
+          return `sub:${font}`
+        },
+        document: doc,
+        globalThis: { location: { search } },
+      })
+      const scope = exportsObj.canvasFontResolution as { resolve: (font: string) => string }
+      const BridgeCtor = exportsObj.Bridge as new () => {
+        invalidateCanvasMetrics(): void
+        prepare(m: unknown, b: string, c: () => boolean): Promise<boolean>
+      }
+      const bridge = new BridgeCtor()
+      expect(scope.resolve('10px Batang')).toBe('sub:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:10px Batang')
+      bridge.invalidateCanvasMetrics()
+      expect(scope.resolve('10px Batang')).toBe('sub:10px Batang')
+      await bridge.prepare({}, 'canvas2d', () => true)
+      return { substCalls, readyReads }
+    }
+
+    expect(await runCase('?host=ieum-mobile')).toEqual({ substCalls: 2, readyReads: 0 })
+    expect(await runCase('?chrome=embed')).toEqual({ substCalls: 3, readyReads: 1 })
+  })
+})

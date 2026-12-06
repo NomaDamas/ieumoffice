@@ -249,6 +249,18 @@
  *   are recognized even when `classifyHyperlinkDestination` returns null for `?name`, match
  *   exact raw names before percent-decoded fallback, move and scroll the caret to the target
  *   bookmark, and skip applying visited-link purple formatting so TOC lines stay clean.
+ *
+ * studio-mobile-font-probe-cache, studio-mobile-typing-idle-flush, studio-mobile-canvas-font-cache
+ *   Mobile typing latency patches gated on `host=ieum-mobile` (PC behavior is unchanged):
+ *   - studio-mobile-font-probe-cache: Android WebView has no Local Font Access API, so
+ *     isFontPresenceProbeSupported() created a fresh <canvas> and 2D context on every font
+ *     lookup. Memoize the probe per document reference on mobile.
+ *   - studio-mobile-typing-idle-flush: raise DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS from
+ *     120ms to 1200ms on mobile so normal touch-typing cadence does not trigger synchronous
+ *     full-document pagination and full-viewport repaints between every keystroke.
+ *   - studio-mobile-canvas-font-cache: cache substituted CSS font strings across frames on
+ *     mobile (cleared in invalidateCanvasMetrics) and skip awaiting document.fonts.ready
+ *     when document.fonts.status is already 'loaded'.
  */
 
 import { CLIPBOARD_HTML_MODULE } from '../studio-plugin/clipboard-html.mjs'
@@ -354,6 +366,144 @@ const PATCHES = {
       '          );',
       '        }',
     ].join('\n'),
+  },
+  'studio-mobile-font-probe-cache': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]core[\\/]local-fonts\.ts$/,
+    find: [
+      'export function isFontPresenceProbeSupported(): boolean {',
+      '  try {',
+      '    const documentLike = (globalThis as LocalFontGlobal).document;',
+      "    const canvas = documentLike?.createElement?.('canvas') as {",
+      "      getContext?: (contextId: '2d') => unknown;",
+      '    } | null | undefined;',
+      "    const context = canvas?.getContext?.('2d') as { measureText?: unknown } | null | undefined;",
+      "    return typeof context?.measureText === 'function';",
+      '  } catch {',
+      '    return false;',
+      '  }',
+      '}',
+    ].join('\n'),
+    replace: [
+      'let mobileFontProbeDocument: unknown = null;',
+      'let mobileFontProbeSupported: boolean | null = null;',
+      'function isMobileStudioHostForFontProbe(): boolean {',
+      '  try {',
+      "    return new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile';",
+      '  } catch {',
+      '    return false;',
+      '  }',
+      '}',
+      'export function isFontPresenceProbeSupported(): boolean {',
+      '  try {',
+      '    const documentLike = (globalThis as LocalFontGlobal).document;',
+      '    const useMobileCache = isMobileStudioHostForFontProbe();',
+      '    if (useMobileCache && mobileFontProbeSupported !== null && mobileFontProbeDocument === documentLike) {',
+      '      return mobileFontProbeSupported;',
+      '    }',
+      "    const canvas = documentLike?.createElement?.('canvas') as {",
+      "      getContext?: (contextId: '2d') => unknown;",
+      '    } | null | undefined;',
+      "    const context = canvas?.getContext?.('2d') as { measureText?: unknown } | null | undefined;",
+      "    const supported = typeof context?.measureText === 'function';",
+      '    if (useMobileCache) {',
+      '      mobileFontProbeDocument = documentLike;',
+      '      mobileFontProbeSupported = supported;',
+      '    }',
+      '    return supported;',
+      '  } catch {',
+      '    return false;',
+      '  }',
+      '}',
+    ].join('\n'),
+  },
+  'studio-mobile-typing-idle-flush': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
+    find: [
+      '    this.deferredPaginationFlushTimer = setTimeout(() => {',
+      "      this.flushDeferredPaginationIfNeeded('idle-auto');",
+      '    }, DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS);',
+    ].join('\n'),
+    replace: [
+      '    let idleFlushDelayMs = DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS;',
+      '    try {',
+      "      if (new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile') {",
+      '        idleFlushDelayMs = 1200;',
+      '      }',
+      '    } catch {',
+      '      // Keep the default desktop delay when location.search is unavailable.',
+      '    }',
+      '    this.deferredPaginationFlushTimer = setTimeout(() => {',
+      "      this.flushDeferredPaginationIfNeeded('idle-auto');",
+      '    }, idleFlushDelayMs);',
+    ].join('\n'),
+  },
+  'studio-mobile-canvas-font-cache': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]core[\\/]wasm-bridge\.ts$/,
+    edits: [
+      {
+        find: [
+          'const canvasFontResolution = new CanvasFontResolutionScope(',
+          '  font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),',
+          ');',
+        ].join('\n'),
+        replace: [
+          'const mobileCanvasFontCache = new Map<string, string>();',
+          'function isMobileStudioHostForCanvasPerf(): boolean {',
+          '  try {',
+          "    return new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile';",
+          '  } catch {',
+          '    return false;',
+          '  }',
+          '}',
+          'const canvasFontResolution = new CanvasFontResolutionScope(font => {',
+          '  const hostFont = scopedHostCanvasFont(font);',
+          '  if (hostFont !== null) return hostFont;',
+          '  if (!isMobileStudioHostForCanvasPerf()) return substituteCssFontFamily(font);',
+          '  const cached = mobileCanvasFontCache.get(font);',
+          '  if (cached !== undefined) return cached;',
+          '  const resolved = substituteCssFontFamily(font);',
+          '  if (mobileCanvasFontCache.size >= 512) mobileCanvasFontCache.clear();',
+          '  mobileCanvasFontCache.set(font, resolved);',
+          '  return resolved;',
+          '});',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '  invalidateCanvasMetrics(): void {',
+          '    this.pageHostFontRequests = undefined;',
+          '    this.canvasMetrics.invalidate();',
+          '    this.canvasMetricDocument()?.selectCanvasMetrics(false);',
+          '  }',
+        ].join('\n'),
+        replace: [
+          '  invalidateCanvasMetrics(): void {',
+          '    mobileCanvasFontCache.clear();',
+          '    this.pageHostFontRequests = undefined;',
+          '    this.canvasMetrics.invalidate();',
+          '    this.canvasMetricDocument()?.selectCanvasMetrics(false);',
+          '  }',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '    const changed = await this.canvasMetrics.prepare(metricDoc,',
+          '      { document: this._documentGeneration, fonts: this.canvasFontGeneration }, backend,',
+          '      current, () => document.fonts.ready, () => {',
+        ].join('\n'),
+        replace: [
+          '    const fontsReady = () => {',
+          "      if (isMobileStudioHostForCanvasPerf() && document.fonts?.status === 'loaded') {",
+          '        return Promise.resolve();',
+          '      }',
+          '      return document.fonts.ready;',
+          '    };',
+          '    const changed = await this.canvasMetrics.prepare(metricDoc,',
+          '      { document: this._documentGeneration, fonts: this.canvasFontGeneration }, backend,',
+          '      current, fontsReady, () => {',
+        ].join('\n'),
+      },
+    ],
   },
   'studio-password-flag': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
@@ -3448,6 +3598,9 @@ export const STUDIO_PATCHES = /** @type {const} */ ([
   'studio-scheme',
   'studio-mobile-unload-guard',
   'studio-mobile-section-selection',
+  'studio-mobile-font-probe-cache',
+  'studio-mobile-typing-idle-flush',
+  'studio-mobile-canvas-font-cache',
   'studio-password-flag',
   'studio-plugin-allow',
   'studio-table-delete-at',
