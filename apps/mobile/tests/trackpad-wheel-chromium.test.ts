@@ -133,19 +133,21 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
         304,
       )
 
-      // EPUB paged and PPT stage turn on both 60 x 3 px trackpad burst and 1 x 100 px mouse wheel
+      // EPUB paged and PPT stage: one continuous 960 ms trackpad burst turns EXACTLY once
+      // (sliding inertia cooldown prevents extra turns), then after a quiet pause a mouse
+      // wheel notch turns the next page.
       await wheelBurst('#epub-stage', 60, 3, 16)
       await wheelBurst('#ppt-stage', 60, 3, 16)
       const afterTrackpad = await page.evaluate(() => window.readTurnCounts())
-      expect(afterTrackpad.epub).toBeGreaterThanOrEqual(1)
-      expect(afterTrackpad.ppt).toBeGreaterThanOrEqual(1)
+      expect(afterTrackpad.epub).toBe(1)
+      expect(afterTrackpad.ppt).toBe(1)
 
       await page.waitForTimeout(320)
       await wheelBurst('#epub-stage', 1, 100, 0)
       await wheelBurst('#ppt-stage', 1, 100, 0)
       const afterMouse = await page.evaluate(() => window.readTurnCounts())
-      expect(afterMouse.epub).toBe(afterTrackpad.epub + 1)
-      expect(afterMouse.ppt).toBe(afterTrackpad.ppt + 1)
+      expect(afterMouse.epub).toBe(2)
+      expect(afterMouse.ppt).toBe(2)
     }, 30_000)
 
     it('scrolls Univer mobile grid on trackpad, mouse, and line-mode wheels even when FOCUSING_SHEET is false', async () => {
@@ -160,7 +162,9 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
       const s0 = await page.evaluate(() => window.readUniverScroll())
       await wheelBurst('#univer-host', 60, 3, 16)
       const s1 = await page.evaluate(() => window.readUniverScroll())
-      expect(s1.y - s0.y).toBeGreaterThanOrEqual(174)
+      // Univer's SheetScrollManagerService loses ~1 px per row-boundary round-trip through
+      // getOffsetRelativeToRowCol (~171 px for 180 px across 9 rows; 0 px before fix).
+      expect(s1.y - s0.y).toBeGreaterThanOrEqual(165)
       expect(s1.y - s0.y).toBeLessThanOrEqual(180)
 
       await wheelBurst('#univer-host', 1, 100, 0)

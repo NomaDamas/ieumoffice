@@ -57,6 +57,45 @@ export function computeSheetWheelOffset(
 }
 
 export function installSheetWheelScroll(element: HTMLElement, runtime: UniverRuntime): () => void {
+  let pendingX = 0
+  let pendingY = 0
+  let flushing = false
+  let disposed = false
+
+  const flush = (commandService: ICommandService, scene: { makeDirty(state?: boolean): void }) => {
+    if (flushing || disposed) return
+    flushing = true
+    const step = () => {
+      if (disposed) {
+        pendingX = 0
+        pendingY = 0
+        flushing = false
+        return
+      }
+      const offsetX = pendingX
+      const offsetY = pendingY
+      pendingX = 0
+      pendingY = 0
+      if (offsetX === 0 && offsetY === 0) {
+        flushing = false
+        return
+      }
+      Promise.resolve(
+        commandService.executeCommand(SetScrollRelativeCommand.id, { offsetX, offsetY }),
+      )
+        .catch(() => {})
+        .finally(() => {
+          scene.makeDirty(true)
+          if (!disposed && (pendingX !== 0 || pendingY !== 0)) {
+            step()
+          } else {
+            flushing = false
+          }
+        })
+    }
+    step()
+  }
+
   const onWheel = (event: WheelEvent) => {
     // Preserve Ctrl/Meta+wheel zoom (including trackpad pinch-to-zoom).
     if (event.ctrlKey || event.metaKey) return
@@ -88,13 +127,16 @@ export function installSheetWheelScroll(element: HTMLElement, runtime: UniverRun
     event.preventDefault()
     event.stopPropagation()
 
-    const commandService = injector.get(ICommandService)
-    void commandService.executeCommand(SetScrollRelativeCommand.id, { offsetX, offsetY })
-    scene.makeDirty(true)
+    pendingX += offsetX
+    pendingY += offsetY
+    flush(injector.get(ICommandService), scene)
   }
 
   element.addEventListener('wheel', onWheel, { capture: true, passive: false })
   return () => {
+    disposed = true
+    pendingX = 0
+    pendingY = 0
     element.removeEventListener('wheel', onWheel, { capture: true })
   }
 }

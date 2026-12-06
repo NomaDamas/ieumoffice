@@ -123,25 +123,50 @@ describe('wheelScroll shared helpers', () => {
     expect(dominantTurnDelta(5, 2, true)).toBe(-5)
   })
 
-  it('accumulates small trackpad deltas into discrete turns while keeping single-notch mouse wheel instant', () => {
+  it('turns exactly once through a 1.5s decaying trackpad inertia tail and turns again after pausing', () => {
     const acc = createWheelTurnAccumulator()
-    // 60 x 3 px every 16 ms (simulated iPad Magic Keyboard trackpad swipe)
     const turns: number[] = []
-    for (let i = 0; i < 60; i++) {
-      const step = acc.feed(3, i * 16)
-      if (step !== 0) turns.push(step)
-    }
-    expect(turns.length).toBeGreaterThanOrEqual(1)
-    expect(turns.every((t) => t === 1)).toBe(true)
 
-    // Single mouse wheel notch (100 px) turns immediately after cooldown.
-    expect(acc.feed(100, 2000)).toBe(1)
-    // Trailing inertia inside cooldown is suppressed even across keepCooldown reset.
-    acc.reset({ keepCooldown: true })
-    expect(acc.feed(80, 2100)).toBe(0)
-    // Immediate direction reversal drops opposite residual travel.
-    expect(acc.feed(30, 2500)).toBe(0)
-    expect(acc.feed(-48, 2516)).toBe(-1)
+    // Initial two-finger swipe (16 x 3 px = 48 px over 240 ms) -> turns once at t = 240 ms.
+    let now = 0
+    for (let i = 0; i < 16; i++) {
+      const step = acc.feed(3, now)
+      if (step !== 0) {
+        turns.push(step)
+        // Simulate page/slide transition preserving cooldown.
+        acc.reset({ keepCooldown: true })
+      }
+      now += 16
+    }
+    expect(turns).toEqual([1])
+
+    // 1.5 seconds of decaying iPad trackpad inertia (94 events at 16 ms, 6 px -> 0.5 px, >250 px total).
+    const inertiaTicks = 94
+    for (let i = 0; i < inertiaTicks; i++) {
+      const decay = 6 - (5.5 * i) / (inertiaTicks - 1)
+      const step = acc.feed(decay, now)
+      if (step !== 0) turns.push(step)
+      now += 16
+    }
+    // Still exactly ONE turn across the entire 1.5s inertia tail!
+    expect(turns).toEqual([1])
+
+    // User lifts fingers; after >= 280 ms of quiet, a new swipe turns the next page.
+    now += 300
+    for (let i = 0; i < 16; i++) {
+      const step = acc.feed(3, now)
+      if (step !== 0) turns.push(step)
+      now += 16
+    }
+    expect(turns).toEqual([1, 1])
+
+    // Single mouse wheel notch (100 px) turns immediately after a quiet gap.
+    now += 300
+    expect(acc.feed(100, now)).toBe(1)
+    // Immediate direction reversal before turning drops opposite residual travel.
+    now += 300
+    expect(acc.feed(30, now)).toBe(0)
+    expect(acc.feed(-48, now + 16)).toBe(-1)
   })
 
   it('preserves sub-pixel fractional remainders on integer-quantized scrollers', () => {
@@ -246,7 +271,7 @@ describe('Sheets mobile grid wheel scrolling', () => {
     ).toEqual({ offsetX: 100, offsetY: 0 })
   })
 
-  it('forwards trackpad, mouse, and line-mode canvas wheels via SetScrollRelativeCommand without FOCUSING_SHEET', () => {
+  it('forwards trackpad, mouse, and line-mode canvas wheels via SetScrollRelativeCommand without FOCUSING_SHEET', async () => {
     const executed: Array<{ id: string; params: unknown }> = []
     let dirtyCalls = 0
     const scene = {
@@ -289,19 +314,20 @@ describe('Sheets mobile grid wheel scrolling', () => {
     const dispose = installSheetWheelScroll(host, runtime)
     cleanups.push(dispose)
 
-    // 60 x 3 px trackpad burst
+    // 60 x 3 px trackpad burst (serialized so async commands never drop deltas)
     for (let i = 0; i < 60; i++) {
       const ev = new WheelEvent('wheel', { deltaY: 3, bubbles: true, cancelable: true })
       canvas.dispatchEvent(ev)
       expect(ev.defaultPrevented).toBe(true)
     }
+    await flushMicrotasks()
     const totalTrackpadY = executed.reduce(
       (sum, c) => sum + ((c.params as { offsetY: number }).offsetY ?? 0),
       0,
     )
     expect(totalTrackpadY).toBe(180)
     expect(executed[0]!.id).toBe(SetScrollRelativeCommand.id)
-    expect(dirtyCalls).toBe(60)
+    expect(dirtyCalls).toBeGreaterThanOrEqual(2)
 
     // Line-mode wheel
     executed.length = 0
@@ -312,6 +338,7 @@ describe('Sheets mobile grid wheel scrolling', () => {
       cancelable: true,
     })
     canvas.dispatchEvent(lineEv)
+    await flushMicrotasks()
     expect(executed).toEqual([
       { id: SetScrollRelativeCommand.id, params: { offsetX: 0, offsetY: 120 } },
     ])
@@ -368,31 +395,44 @@ describe('PPT slide gestures wheel support', () => {
     act(() => root.render(<Harness rtl={false} />))
     const stage = host.querySelector('[data-testid="stage"]') as HTMLDivElement
 
-    // Trackpad small deltas: 20 x 3 px = 60 px (> 48 px threshold)
-    for (let i = 0; i < 20; i++) {
+    // Trackpad small deltas + 1.5s decaying inertia tail must turn exactly once
+    for (let i = 0; i < 110; i++) {
       now = i * 16
+      const dy = i < 16 ? 3 : Math.max(0.5, 5 - (4.5 * (i - 16)) / 94)
       act(() => {
-        stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 3, bubbles: true, cancelable: true }))
+        stage.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true }),
+        )
       })
     }
     expect(turns).toEqual(['next'])
 
-    // Mouse wheel single notch after cooldown
-    now = 1000
+    // After lifting fingers (> 280 ms quiet), another trackpad swipe advances to the next slide
+    const resumeAt = now + 300
+    for (let i = 0; i < 16; i++) {
+      now = resumeAt + i * 16
+      act(() => {
+        stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 3, bubbles: true, cancelable: true }))
+      })
+    }
+    expect(turns).toEqual(['next', 'next'])
+
+    // Mouse wheel single notch after quiet gap
+    now += 300
     act(() => {
       stage.dispatchEvent(
         new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }),
       )
     })
-    expect(turns).toEqual(['next', 'prev'])
+    expect(turns).toEqual(['next', 'next', 'prev'])
 
     // RTL horizontal wheel: positive deltaX goes prev
     act(() => root.render(<Harness rtl />))
-    now = 2000
+    now += 300
     act(() => {
       stage.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, bubbles: true, cancelable: true }))
     })
-    expect(turns).toEqual(['next', 'prev', 'prev'])
+    expect(turns).toEqual(['next', 'next', 'prev', 'prev'])
   })
 })
 

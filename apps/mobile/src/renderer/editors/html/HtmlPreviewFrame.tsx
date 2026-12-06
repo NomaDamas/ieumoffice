@@ -11,7 +11,7 @@ import { IconWebDragGrip } from '../../components/icons/web'
 import { iconPx, useFloatingReporter, useFloatingRow } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { attachPinchZoom } from '../pinchZoom'
-import { createFractionalScroller, normalizeWheelDelta } from '../wheelScroll'
+import { attachForwardedWheelScroll } from '../wheelScroll'
 import mobileFontCss from '../../assets/fonts/fonts.css?inline'
 import { readElementSnapshot, type ComputedSnapshot } from './htmlComputedStyle'
 import {
@@ -789,24 +789,16 @@ export function HtmlPreviewFrame({
     })
     // Forward trackpad and mouse wheel events through the parent hit layer on iOS WKWebView
     // where the overlay covers the sandboxed preview iframe in edit mode.
-    const scrollerAcc = createFractionalScroller()
-    const onHitWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey) return
-      const doc = frameRef.current?.contentDocument
-      const scroller = doc?.scrollingElement ?? doc?.documentElement
-      if (!scroller) return
-      const { dx, dy } = normalizeWheelDelta(event, {
-        width: hitLayer.clientWidth,
-        height: hitLayer.clientHeight,
-      })
-      if (dx === 0 && dy === 0) return
-      event.preventDefault()
-      scrollerAcc.scrollBy(scroller, dx, dy)
-      measure()
-    }
-    hitLayer.addEventListener('wheel', onHitWheel, { passive: false })
+    const disposeWheel = attachForwardedWheelScroll(
+      hitLayer,
+      () => {
+        const doc = frameRef.current?.contentDocument
+        return doc?.scrollingElement ?? doc?.documentElement ?? null
+      },
+      measure,
+    )
     return () => {
-      hitLayer.removeEventListener('wheel', onHitWheel)
+      disposeWheel()
       disposePinch()
     }
   }, [showParentHitLayer, measure, reporter])

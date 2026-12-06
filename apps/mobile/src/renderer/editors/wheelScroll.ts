@@ -74,7 +74,9 @@ export interface WheelTurnAccumulator {
  * (`~100 px`) responsive in one event.
  *
  * - Resets accumulated travel after an idle gap or immediate direction reversal.
- * - Suppresses trailing trackpad inertia right after a turn via `cooldownMs`.
+ * - Uses a sliding post-turn cooldown (`cooldownMs`): any wheel event arriving
+ *   during cooldown restarts the quiet timer so long iPadOS trackpad inertia
+ *   tails (0.5-1.5 s) turn at most one page until the stream stays quiet.
  */
 export function createWheelTurnAccumulator(
   options: WheelTurnAccumulatorOptions = {},
@@ -85,18 +87,20 @@ export function createWheelTurnAccumulator(
 
   let sum = 0
   let lastEventAt = -Infinity
-  let lastTurnAt = -Infinity
+  let cooling = false
 
   return {
     feed(deltaPx: number, nowMs: number): -1 | 0 | 1 {
       if (!Number.isFinite(deltaPx) || deltaPx === 0) return 0
-      if (nowMs - lastEventAt > idleResetMs) {
-        sum = 0
-      }
+      const gap = nowMs - lastEventAt
       lastEventAt = nowMs
 
-      if (nowMs - lastTurnAt < cooldownMs) {
-        return 0
+      if (cooling) {
+        if (gap < cooldownMs) return 0
+        cooling = false
+        sum = 0
+      } else if (gap > idleResetMs) {
+        sum = 0
       }
 
       // Direction reversal drops residual travel in the opposite direction immediately.
@@ -109,14 +113,14 @@ export function createWheelTurnAccumulator(
 
       const step: -1 | 1 = sum > 0 ? 1 : -1
       sum = 0
-      lastTurnAt = nowMs
+      cooling = true
       return step
     },
     reset(resetOptions) {
       sum = 0
       if (!resetOptions?.keepCooldown) {
+        cooling = false
         lastEventAt = -Infinity
-        lastTurnAt = -Infinity
       }
     },
   }
@@ -172,5 +176,83 @@ export function createFractionalScroller(): FractionalScroller {
       lastX = null
       lastY = null
     },
+  }
+}
+
+/**
+ * Lets the browser/WKWebView handle plain wheel scrolling natively (preserving sub-pixel
+ * trackpad accumulation and native momentum) by stopping propagation before a bubble-phase
+ * library listener (such as rhwp-studio's `onWheel`) can call `preventDefault()` and write
+ * quantized `scrollTop` directly. Ctrl/Meta/Shift+wheel still passes through for zoom and
+ * horizontal shortcuts.
+ */
+export function attachNativeWheelBypass(surface: HTMLElement): () => void {
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.stopImmediatePropagation()
+  }
+  surface.addEventListener('wheel', onWheel, { capture: true, passive: true })
+  return () => {
+    surface.removeEventListener('wheel', onWheel, { capture: true })
+  }
+}
+
+/**
+ * Forwards trackpad and mouse wheel events from an overlay layer (such as the HTML edit
+ * parent hit layer on iOS WKWebView) into the underlying scroller with `deltaMode`
+ * normalization and fractional sub-pixel accumulation.
+ */
+export function attachForwardedWheelScroll(
+  hitLayer: HTMLElement,
+  getScroller: () => { scrollLeft: number; scrollTop: number } | null,
+  onScrolled?: () => void,
+): () => void {
+  const scrollerAcc = createFractionalScroller()
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey || event.metaKey) return
+    const scroller = getScroller()
+    if (!scroller) return
+    const { dx, dy } = normalizeWheelDelta(event, {
+      width: hitLayer.clientWidth,
+      height: hitLayer.clientHeight,
+    })
+    if (dx === 0 && dy === 0) return
+    event.preventDefault()
+    scrollerAcc.scrollBy(scroller, dx, dy)
+    onScrolled?.()
+  }
+  hitLayer.addEventListener('wheel', onWheel, { passive: false })
+  return () => {
+    hitLayer.removeEventListener('wheel', onWheel)
+  }
+}
+
+/**
+ * Normalizes non-pixel (`DOM_DELTA_LINE` / `DOM_DELTA_PAGE`) plain wheel pan events on a
+ * canvas container whose library only consumes raw `deltaX`/`deltaY` (such as mind-elixir).
+ * Pixel-mode trackpad/mouse pan and Ctrl/Meta zoom pass through untouched.
+ */
+export function attachLineModeWheelPan(
+  container: HTMLElement,
+  move: (dx: number, dy: number) => void,
+): () => void {
+  const onWheel = (event: WheelEvent) => {
+    if (event.ctrlKey || event.metaKey || event.deltaMode === 0) return
+    const { dx, dy } = normalizeWheelDelta(event, {
+      width: container.clientWidth,
+      height: container.clientHeight,
+    })
+    if (dx === 0 && dy === 0) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (event.shiftKey && dx === 0) {
+      move(-dy, 0)
+    } else {
+      move(-dx, -dy)
+    }
+  }
+  container.addEventListener('wheel', onWheel, { capture: true, passive: false })
+  return () => {
+    container.removeEventListener('wheel', onWheel, { capture: true })
   }
 }

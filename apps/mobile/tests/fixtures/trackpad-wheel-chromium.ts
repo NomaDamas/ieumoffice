@@ -9,7 +9,9 @@ import MindElixir from 'mind-elixir'
 import { createMobileUniver } from '../../src/renderer/editors/sheets/grid/createMobileUniver'
 import { installSheetWheelScroll } from '../../src/renderer/editors/sheets/grid/wheelScroll'
 import {
-  createFractionalScroller,
+  attachForwardedWheelScroll,
+  attachLineModeWheelPan,
+  attachNativeWheelBypass,
   createWheelTurnAccumulator,
   dominantTurnDelta,
   normalizeWheelDelta,
@@ -103,22 +105,7 @@ window.mountMindmapFixed = () => {
       children: Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, topic: `Node ${i}` })),
     },
   })
-  const container = me.container
-  container.addEventListener(
-    'wheel',
-    (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey || event.deltaMode === 0) return
-      const { dx, dy } = normalizeWheelDelta(event, {
-        width: container.clientWidth,
-        height: container.clientHeight,
-      })
-      if (dx === 0 && dy === 0) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      me.move(-dx, -dy)
-    },
-    { capture: true, passive: false },
-  )
+  attachLineModeWheelPan(me.container, (dx, dy) => me.move(dx, dy))
 }
 
 window.readMindmapPos = () => {
@@ -141,7 +128,7 @@ window.setupDomFixtures = () => {
     { passive: false },
   )
 
-  // 2. HWP #scroll-container AFTER fix (capture bypass before rhwp-studio bubble handler)
+  // 2. HWP #scroll-container AFTER fix (shared attachNativeWheelBypass from editors/wheelScroll)
   const hwpAfter = document.getElementById('hwp-after')!
   hwpAfter.addEventListener(
     'wheel',
@@ -159,32 +146,12 @@ window.setupDomFixtures = () => {
     },
     { passive: false },
   )
-  hwpAfter.addEventListener(
-    'wheel',
-    (e) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return
-      e.stopImmediatePropagation()
-    },
-    { capture: true, passive: true },
-  )
+  attachNativeWheelBypass(hwpAfter)
 
-  // 3. HTML Edit hit-layer forwarding
+  // 3. HTML Edit hit-layer forwarding (shared attachForwardedWheelScroll from editors/wheelScroll)
   const htmlHit = document.getElementById('html-hit')!
   const htmlScroller = document.getElementById('html-scroller')!
-  const frac = createFractionalScroller()
-  htmlHit.addEventListener(
-    'wheel',
-    (e) => {
-      if (e.ctrlKey || e.metaKey) return
-      const { dx, dy } = normalizeWheelDelta(e, {
-        width: htmlHit.clientWidth,
-        height: htmlHit.clientHeight,
-      })
-      e.preventDefault()
-      frac.scrollBy(htmlScroller, dx, dy)
-    },
-    { passive: false },
-  )
+  attachForwardedWheelScroll(htmlHit, () => htmlScroller)
 
   // 4. EPUB paged accumulator
   const epubStage = document.getElementById('epub-stage')!
