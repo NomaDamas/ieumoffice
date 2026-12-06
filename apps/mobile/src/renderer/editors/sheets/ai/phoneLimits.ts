@@ -13,8 +13,18 @@
  * in V5 (Q2).
  */
 
-/** Workbook tools the phone leaves out of the list the model sees. */
-export const PHONE_UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set(['create_document'])
+/**
+ * Workbook tools the phone leaves out of the list the model sees. The chart
+ * filter and slicer tools of the desktop dashboard (decision 0220) need live
+ * charts and pivot tables, which the phone only shows.
+ */
+export const PHONE_UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set([
+  'create_document',
+  'bind_chart_filter',
+  'unbind_chart_filter',
+  'add_slicer',
+  'remove_slicer',
+])
 
 /** `propose_operations` operations the phone refuses before planning. */
 export const PHONE_UNAVAILABLE_OPS: ReadonlySet<string> = new Set([

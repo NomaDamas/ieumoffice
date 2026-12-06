@@ -26,6 +26,10 @@ describe('the desktop code behind the phone edit journal', () => {
     // no live charts and gates filters until preload completes.
     // The desktop's streamed AutoFilter for every value-mode workbook
     // (usesStreamedFilter) stays desktop-only for the same reason.
+    // The dashboard calls the desktop added to this listener (decision 0220:
+    // filter-cell sync after an edit, `_ieum_*` names rewritten on a sheet
+    // rename) stay desktop-only: the phone has no dashboard. The rename gap is
+    // in docs/tracking/findings.md.
     expect(
       blockDigest(
         'App.tsx',
@@ -33,7 +37,7 @@ describe('the desktop code behind the phone edit journal', () => {
         'const structuralDisposable =',
       ),
       'App.tsx journalDisposable',
-    ).toBe('d650ea3c328b1e2c3e99c3a0769671d833bed47cd8a99a28f8dbed84ad88ca15')
+    ).toBe('526b2e8a58b4a17a17f3558b21ea5245af83d10f40e93a40d2d76ccf4a7ef396')
     expect(
       blockDigest(
         'App.tsx',
