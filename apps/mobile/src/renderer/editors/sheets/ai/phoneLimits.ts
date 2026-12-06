@@ -14,7 +14,15 @@
  */
 
 /** Workbook tools the phone leaves out of the list the model sees. */
-export const PHONE_UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set(['create_document'])
+export const PHONE_UNAVAILABLE_TOOLS: ReadonlySet<string> = new Set([
+  'create_document',
+  // dashboard tools: chart click filters and slicers act on live charts, which the phone
+  // does not draw (add_chart and the pivot operations are refused below for the same reason)
+  'bind_chart_filter',
+  'unbind_chart_filter',
+  'add_slicer',
+  'remove_slicer',
+])
 
 /** `propose_operations` operations the phone refuses before planning. */
 export const PHONE_UNAVAILABLE_OPS: ReadonlySet<string> = new Set([
