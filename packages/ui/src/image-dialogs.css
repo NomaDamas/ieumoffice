@@ -8,7 +8,6 @@
   align-items: flex-start;
   justify-content: center;
   background: var(--color-bg-overlay);
-  backdrop-filter: blur(4px);
 }
 
 .gs-imgdlg {

@@ -3643,7 +3643,6 @@ textarea:focus {
   display: grid;
   place-items: center;
   background: var(--sheets-mask-bg);
-  backdrop-filter: blur(4px);
 }
 
 .format-cells-dialog {
@@ -4471,7 +4470,6 @@ textarea:focus {
   position: fixed;
   inset: 0;
   background: var(--sheets-mask-bg-strong);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -12,7 +12,6 @@
   justify-content: center;
   padding: 5vh 24px;
   background: var(--color-bg-overlay);
-  backdrop-filter: blur(4px);
 }
 
 /* asked for while the first-run welcome window (1000) is up: a dropped skill's
@@ -109,12 +108,13 @@
 }
 
 .set-nav-item.active {
-  background: var(--bg-hover);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .set-nav-item.active svg {
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .set-nav-dot {

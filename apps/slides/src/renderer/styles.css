@@ -3895,7 +3895,6 @@ body.vib .slide-list {
   position: fixed;
   inset: 0;
   background: var(--slides-mask-bg);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
