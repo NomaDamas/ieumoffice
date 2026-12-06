@@ -15,12 +15,13 @@
  *   the EPUB editor's src/renderer/ai/assets copies)
  *       the AI panel's attachment-card icons, one identical set per editor
  *
- * The icons form one family, a notebook page kept to one idea: a white page
- * with rounded corners, a solid colored spine on the left, and one bold
- * pictogram of the content in the same color. Formats are told apart by that
- * color and pictogram, never by a vendor's logo, monogram or signature glyph.
- * The attachment kinds that are not one format (image, video, audio, plain
- * document, unknown file) use the same page with their own pictogram.
+ * The icons form one family: a white page with rounded corners and a solid
+ * colored spine on the left. Each format's page shows a miniature of such a
+ * document (DETAIL_LARGE / DETAIL_SMALL, decision 0225), so formats are told
+ * apart by shape even without their color, never by a vendor's logo,
+ * monogram or signature glyph. The attachment kinds that are not one format
+ * (image, video, audio, plain document, unknown file) keep one bold
+ * pictogram on the same page.
  *
  * Each SVG holds three drawings an embedded media query picks from by the
  * size the image is drawn at (media queries inside an SVG evaluate against
@@ -434,6 +435,306 @@ function pictogram(kind, b, fg, bg, sw, small) {
   }
 }
 
+/*
+ * The formats' content drawings (decision 0225): instead of one bold symbol,
+ * each format shows a miniature of what such a document looks like, so the
+ * icons stay apart without their color (heading and paragraphs, a sheet with
+ * a header row, a slide with bars, a stamped page, a "가" heading over a
+ * table ...). The page and spine around them are unchanged (0052).
+ *
+ * DETAIL_LARGE draws in 64-unit coordinates inside box `b` (the page's text
+ * area, see detailBox) and is scaled by 4 into the 256 viewBox; DETAIL_SMALL
+ * draws on the 16 px grid (scaled by 16), content between x 5.5 and 14.5.
+ * Light grays are page ink, not theme colors: the page is always white.
+ */
+const INK_LIGHT = '#C3C8D0'
+const INK_DARK = '#8E96A3'
+const STICKY_AMBER = '#E0A02A'
+
+/** `color` mixed onto the white page at strength `a` (solid, so every renderer agrees). */
+function tint(color, a) {
+  const n = Number.parseInt(color.slice(1), 16)
+  const mix = (c) => Math.round(255 - (255 - c) * a)
+  const hex = (c) => mix(c).toString(16).padStart(2, '0')
+  return `#${hex(n >> 16)}${hex((n >> 8) & 255)}${hex(n & 255)}`
+}
+
+const R = (x, y, w, h, fill, r = 0, extra = '') =>
+  `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" rx="${num(r)}" fill="${fill}"${extra ? ` ${extra}` : ''}/>`
+const outlined = (stroke, width) => `stroke="${stroke}" stroke-width="${width}"`
+const L = (x1, y1, x2, y2, stroke, width) =>
+  `<path d="M${num(x1)} ${num(y1)}L${num(x2)} ${num(y2)}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round"/>`
+const P = (d, stroke, width, fill = 'none') =>
+  `<path d="${d}" stroke="${stroke}" stroke-width="${width}" fill="${fill}" stroke-linecap="round" stroke-linejoin="round"/>`
+const textLines = (x, y, w, n, gap, h = 2.6, last = 0.6, fill = INK_LIGHT) =>
+  Array.from({ length: n }, (_, i) =>
+    R(x, y + i * gap, i === n - 1 ? w * last : w, h, fill, h / 2),
+  ).join('')
+
+const DETAIL_LARGE = {
+  docx: (b, c) =>
+    R(b.x, b.y, b.w * 0.62, 4.6, c, 2.3) +
+    textLines(b.x, b.y + 10, b.w, 4, 5.6) +
+    textLines(b.x + 4, b.y + 34, b.w - 4, 3, 5.6, 2.6, 0.5),
+  txt: (b) => textLines(b.x, b.y + 2, b.w, 8, 5.4, 2.4, 0.55, INK_DARK),
+  xlsx: (b, c) => {
+    const h = b.h - 4
+    const cw = (b.w - 7) / 3
+    const rh = (h - 7) / 6
+    let out =
+      R(b.x, b.y, b.w, h, '#FFFFFF', 1.5, outlined(INK_LIGHT, 1.2)) +
+      R(b.x, b.y, b.w, 7, tint(c, 0.28), 1.5) +
+      R(b.x, b.y, 7, h, tint(c, 0.28), 1.5)
+    for (let i = 0; i < 3; i++)
+      out += L(b.x + 7 + i * cw, b.y, b.x + 7 + i * cw, b.y + h, INK_LIGHT, 1.1)
+    for (let i = 1; i < 6; i++)
+      out += L(b.x, b.y + 7 + i * rh, b.x + b.w, b.y + 7 + i * rh, INK_LIGHT, 1.1)
+    return out + R(b.x + 7 + cw, b.y + 7 + rh * 2, cw, rh, 'none', 0, outlined(c, 2.4))
+  },
+  pptx: (b, c) => {
+    const h = b.w * 0.72
+    const bx = b.x + b.w * 0.52
+    const by = b.y + h - 4
+    const thumb = (i, stroke, width) =>
+      R(
+        b.x + b.w * 0.35 * i,
+        b.y + h + 5,
+        b.w * 0.3,
+        b.w * 0.2,
+        '#FFFFFF',
+        1.2,
+        outlined(stroke, width),
+      )
+    return (
+      R(b.x, b.y, b.w, h, '#FFFFFF', 2, outlined(INK_LIGHT, 1.4)) +
+      R(b.x + 4, b.y + 4, b.w * 0.4, 3.4, c, 1.7) +
+      R(b.x + 4, b.y + 10, b.w * 0.34, 2.2, INK_LIGHT, 1.1) +
+      R(b.x + 4, b.y + 14, b.w * 0.26, 2.2, INK_LIGHT, 1.1) +
+      R(bx, by - 5, 3.6, 5, tint(c, 0.55), 1) +
+      R(bx + 4.8, by - 8.5, 3.6, 8.5, tint(c, 0.75), 1) +
+      R(bx + 9.6, by - 12, 3.6, 12, c, 1) +
+      thumb(0, INK_LIGHT, 1.2) +
+      thumb(1, INK_LIGHT, 1.2) +
+      thumb(2, c, 1.6)
+    )
+  },
+  pdf: (b, c) => {
+    const cx = b.x + b.w - 6.5
+    const cy = b.y + b.h - 8
+    return (
+      R(b.x, b.y, b.w * 0.7, 4, INK_DARK, 2) +
+      textLines(b.x, b.y + 9, b.w, 3, 5.4) +
+      R(b.x - 1.5, b.y + 24.2, b.w * 0.8, 5.2, tint(c, 0.3), 1.5) +
+      textLines(b.x, b.y + 25.5, b.w * 0.75, 1, 5) +
+      textLines(b.x, b.y + 31, b.w * 0.7, 2, 5.4) +
+      `<circle cx="${num(cx)}" cy="${num(cy)}" r="6.5" stroke="${c}" stroke-width="2.2"/>` +
+      `<circle cx="${num(cx)}" cy="${num(cy)}" r="2.6" fill="${c}"/>`
+    )
+  },
+  hwp: (b, c) => {
+    const y = b.y + 15
+    return (
+      fittedGlyph('가', { x: b.x, y: b.y, w: 11, h: 10.5 }, c) +
+      R(b.x + 14, b.y + 3.5, b.w - 14, 3.2, INK_DARK, 1.6) +
+      R(b.x, y, b.w, 15, '#FFFFFF', 1, outlined(INK_LIGHT, 1.2)) +
+      R(b.x, y, b.w, 5, tint(c, 0.3), 1) +
+      L(b.x + b.w * 0.36, y, b.x + b.w * 0.36, y + 15, INK_LIGHT, 1.1) +
+      L(b.x, y + 10, b.x + b.w, y + 10, INK_LIGHT, 1.1) +
+      textLines(b.x, b.y + 35, b.w, 2, 5.4)
+    )
+  },
+  md: (b, c) =>
+    fittedGlyph('#', { x: b.x - 0.5, y: b.y + 0.5, w: 8.5, h: 9.5 }, c) +
+    R(b.x + 10, b.y + 3.5, b.w - 10, 3.6, INK_DARK, 1.8) +
+    [0, 1, 2]
+      .map(
+        (i) =>
+          `<circle cx="${num(b.x + 2)}" cy="${num(b.y + 17 + i * 6)}" r="1.7" fill="${c}"/>` +
+          R(b.x + 6, b.y + 15.7 + i * 6, (b.w - 6) * (i === 1 ? 0.6 : 0.85), 2.6, INK_LIGHT, 1.3),
+      )
+      .join('') +
+    R(b.x, b.y + 34, b.w, 11, tint(c, 0.16), 2) +
+    L(b.x + 3.5, b.y + 38, b.x + b.w * 0.55, b.y + 38, INK_DARK, 1.8) +
+    L(b.x + 3.5, b.y + 42, b.x + b.w * 0.4, b.y + 42, INK_DARK, 1.8),
+  html: (b, c) =>
+    R(b.x, b.y, b.w, b.h - 6, '#FFFFFF', 2.5, outlined(INK_LIGHT, 1.3)) +
+    R(b.x, b.y, b.w, 7, tint(c, 0.22), 2.5) +
+    [0, 1, 2]
+      .map(
+        (i) =>
+          `<circle cx="${num(b.x + 3.5 + i * 3.6)}" cy="${num(b.y + 3.5)}" r="1.2" fill="${i ? INK_DARK : c}"/>`,
+      )
+      .join('') +
+    P(
+      `M${num(b.x + b.w * 0.32)} ${b.y + 17}l-6 5.5 6 5.5M${num(b.x + b.w * 0.68)} ${b.y + 17}l6 5.5-6 5.5M${num(b.x + b.w * 0.56)} ${b.y + 15}l-4.5 15`,
+      c,
+      2.6,
+    ) +
+    textLines(b.x + 4, b.y + 34, b.w - 8, 2, 4.6, 2.2),
+  mindmap: (b, c) => {
+    const cx = b.x + b.w / 2
+    const cy = b.y + b.h / 2 - 2
+    const leaves = [
+      [b.x + 1, b.y + 6],
+      [b.x + b.w - 10, b.y + 6],
+      [b.x + 1, b.y + b.h - 12],
+      [b.x + b.w - 10, b.y + b.h - 12],
+    ]
+    return (
+      leaves
+        .map(([x, y]) =>
+          P(
+            `M${num(cx)} ${num(cy)}C${num(cx)} ${num(y + 2)} ${num(x + 4)} ${num(y + 2)} ${num(x + 4)} ${num(y + 2)}`,
+            tint(c, 0.7),
+            1.6,
+          ),
+        )
+        .join('') +
+      leaves.map(([x, y]) => R(x, y, 8, 4, '#FFFFFF', 2, outlined(c, 1.5))).join('') +
+      R(cx - 8, cy - 4.5, 16, 9, c, 4.5)
+    )
+  },
+  epub: (b, c) => {
+    const y = b.y + 5
+    const h = b.h - 14
+    const mx = b.x + b.w / 2
+    return (
+      P(
+        `M${num(b.x)} ${y + 2}Q${num(b.x + b.w * 0.25)} ${y - 1} ${num(mx)} ${y + 3}Q${num(b.x + b.w * 0.75)} ${y - 1} ${num(b.x + b.w)} ${y + 2}` +
+          `V${y + h}Q${num(b.x + b.w * 0.75)} ${y + h - 3} ${num(mx)} ${y + h + 1}Q${num(b.x + b.w * 0.25)} ${y + h - 3} ${num(b.x)} ${y + h}Z`,
+        INK_DARK,
+        1.4,
+        '#FFFFFF',
+      ) +
+      L(mx, y + 3, mx, y + h + 1, INK_DARK, 1.2) +
+      textLines(b.x + 3, y + 8, b.w / 2 - 6, 4, 5, 2.2, 0.7) +
+      textLines(mx + 3, y + 8, b.w / 2 - 6, 4, 5, 2.2, 0.5) +
+      `<path d="M${num(b.x + b.w - 9)} ${y - 3}v12l3-2.5 3 2.5v-12z" fill="${c}"/>`
+    )
+  },
+  diagram: (b, c) => {
+    const cx = b.x + b.w / 2
+    return (
+      R(cx - 11, b.y, 22, 9, tint(c, 0.25), 2, outlined(c, 1.6)) +
+      L(cx, b.y + 9, cx, b.y + 14, INK_DARK, 1.6) +
+      `<path d="M${num(cx)} ${b.y + 14}l9 8-9 8-9-8z" fill="${c}"/>` +
+      P(
+        `M${num(cx - 9)} ${b.y + 22}H${num(b.x + 3)}V${b.y + 34}M${num(cx + 9)} ${b.y + 22}H${num(b.x + b.w - 3)}V${b.y + 34}`,
+        INK_DARK,
+        1.6,
+      ) +
+      R(b.x - 2, b.y + 34, 11, 8, '#FFFFFF', 2, outlined(c, 1.6)) +
+      R(b.x + b.w - 9, b.y + 34, 11, 8, '#FFFFFF', 2, outlined(c, 1.6))
+    )
+  },
+  whiteboard: (b, c) =>
+    R(
+      b.x,
+      b.y + 2,
+      13,
+      13,
+      tint(c, 0.35),
+      1.5,
+      `transform="rotate(-6 ${num(b.x + 6)} ${num(b.y + 8)})"`,
+    ) +
+    R(
+      b.x + 14,
+      b.y + 1,
+      11,
+      11,
+      tint(STICKY_AMBER, 0.45),
+      1.5,
+      `transform="rotate(5 ${num(b.x + 19.5)} ${num(b.y + 6.5)})"`,
+    ) +
+    P(`M${num(b.x + 1)} ${b.y + 33}c5-9 9-9 12-2s8 7 13-3`, c, 2.4) +
+    P(`M${num(b.x + 4)} ${b.y + 44}h${num(b.w - 12)}m-4-3.5l4 3.5-4 3.5`, INK_DARK, 1.8) +
+    R(b.x + 15, b.y + 18, 10, 4, INK_LIGHT, 2),
+  json: (b, c) =>
+    fittedGlyph('{', { x: b.x - 1, y: b.y + 9, w: 8, h: 20 }, c) +
+    fittedGlyph('}', { x: b.x + b.w - 8, y: b.y + 25, w: 8, h: 20 }, c) +
+    [0, 1, 2]
+      .map(
+        (i) =>
+          R(b.x + 9, b.y + 13 + i * 6, 3.5, 2.6, c, 1.3) +
+          R(b.x + 14, b.y + 13 + i * 6, i === 1 ? 3 : 5, 2.6, INK_LIGHT, 1.3),
+      )
+      .join(''),
+}
+
+const DETAIL_SMALL = {
+  docx: (c) =>
+    R(6, 3, 6, 2, c) + R(6, 7, 8, 1, INK_DARK) + R(6, 9, 8, 1, INK_DARK) + R(6, 11, 5, 1, INK_DARK),
+  txt: () => [3, 5, 7, 9].map((y) => R(6, y, 8, 1, INK_DARK)).join('') + R(6, 11, 5, 1, INK_DARK),
+  xlsx: (c) =>
+    R(6, 3, 8, 10, tint(c, 0.3)) +
+    R(9, 6, 5, 7, '#FFFFFF') +
+    L(9, 3, 9, 13, c, 1) +
+    L(6, 6, 14, 6, c, 1) +
+    L(6, 9.5, 14, 9.5, INK_DARK, 1) +
+    L(11.5, 6, 11.5, 13, INK_DARK, 1),
+  pptx: (c) =>
+    R(5.5, 4.5, 9, 6, '#FFFFFF', 0, outlined(c, 1)) +
+    R(7, 8, 1.5, 2, c) +
+    R(9, 7, 1.5, 3, c) +
+    R(11, 6, 1.5, 4, c) +
+    R(6, 12, 8, 1, INK_DARK),
+  pdf: (c) =>
+    R(6, 3, 6, 1, INK_DARK) +
+    R(6, 5, 8, 1, INK_DARK) +
+    R(6, 7, 6, 1, INK_DARK) +
+    `<circle cx="11.5" cy="11" r="2.5" stroke="${c}" stroke-width="1.3"/>`,
+  hwp: (c) => fittedGlyph('가', { x: 5.6, y: 2.6, w: 8.6, h: 8.4 }, c) + R(6, 12.5, 8, 1, INK_DARK),
+  md: (c) =>
+    fittedGlyph('#', { x: 5.6, y: 2.6, w: 6, h: 6.4 }, c) +
+    R(6, 10, 1, 1, c) +
+    R(8, 10, 6, 1, INK_DARK) +
+    R(6, 12, 1, 1, c) +
+    R(8, 12, 4, 1, INK_DARK),
+  html: (c) =>
+    R(5.5, 3.5, 9, 9, '#FFFFFF', 0, outlined(INK_DARK, 1)) +
+    R(6, 4, 8, 1.5, tint(c, 0.5)) +
+    P('M8.5 7.5l-1.5 1.5 1.5 1.5M11.5 7.5l1.5 1.5-1.5 1.5', c, 1.2),
+  mindmap: (c) =>
+    L(10, 8, 6.5, 4.5, c, 1) +
+    L(10, 8, 6.5, 11.5, c, 1) +
+    L(10, 8, 13.5, 4.5, c, 1) +
+    L(10, 8, 13.5, 11.5, c, 1) +
+    R(8, 6.5, 4, 3, c) +
+    [
+      [5.5, 3.5],
+      [5.5, 11],
+      [12.5, 3.5],
+      [12.5, 11],
+    ]
+      .map(([x, y]) => R(x, y, 2, 2, c))
+      .join(''),
+  epub: (c) =>
+    P('M5.5 5Q8 4 10 5Q12 4 14.5 5V12Q12 11 10 12Q8 11 5.5 12Z', INK_DARK, 1, '#FFFFFF') +
+    L(10, 5, 10, 12, INK_DARK, 1) +
+    R(12, 3, 1.6, 4, c),
+  diagram: (c) =>
+    R(8, 2.5, 4, 2.5, c) +
+    L(10, 5, 10, 6.5, INK_DARK, 1) +
+    `<path d="M10 6.5l2 2-2 2-2-2z" fill="${c}"/>` +
+    P('M8 8.5H6.5V11M12 8.5h1.5V11', INK_DARK, 1) +
+    R(5.5, 11, 2.5, 2.5, c) +
+    R(12, 11, 2.5, 2.5, c),
+  whiteboard: (c) =>
+    R(6, 3, 3.5, 3.5, tint(c, 0.6)) +
+    R(10.5, 3, 3.5, 3.5, tint(STICKY_AMBER, 0.7)) +
+    P('M6 11c1.5-2.5 2.5-2.5 3.5-.5s2 2 4-1', c, 1.3),
+  json: (c) =>
+    fittedGlyph('{', { x: 5.5, y: 3, w: 3.6, h: 10 }, c) +
+    fittedGlyph('}', { x: 10.6, y: 3, w: 3.6, h: 10 }, c),
+}
+
+/** The text area of a page geometry, in the 64-unit space DETAIL_LARGE draws in. */
+function detailBox({ page, spine }) {
+  const x = (spine + 18) / 4
+  const y = (page.top + 26) / 4
+  return { x, y, w: (page.right - 18) / 4 - x, h: (page.bottom - 22) / 4 - y }
+}
+
 /** Geometry of the three drawings. */
 const SIZES = {
   // up to SMALL_MAX_PX: page 1..15 px wide with its 1 px edge inside, a
@@ -480,7 +781,10 @@ function drawing(key, size) {
   }
   out += `<path d="${outline}" fill="${PAGE_FILL}"${geometry.shadow ? ` filter="url(#${shadowId})"` : ''}/>`
   out += `<path d="${spinePath(geometry.page, geometry.spine)}" fill="${color}"/>`
-  out += pictogram(picto, geometry.box, color, PAGE_FILL, geometry.stroke, size === 'small')
+  const detail = size === 'small' ? DETAIL_SMALL[key] : DETAIL_LARGE[key]
+  if (detail && size === 'small') out += `<g transform="scale(16)">${detail(color)}</g>`
+  else if (detail) out += `<g transform="scale(4)">${detail(detailBox(geometry), color)}</g>`
+  else out += pictogram(picto, geometry.box, color, PAGE_FILL, geometry.stroke, size === 'small')
   // the edge runs just inside the page, so at 16 px it covers whole pixels
   const inset = geometry.edgeWidth / 2
   const edge = roundedRectPath({

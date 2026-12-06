@@ -4,7 +4,7 @@ Tetingkap khas untuk tugasan PDF harian, bermula daripada tugas yang ingin dilak
 
 ## Cara menggunakan
 
-1. Di Laman Utama, klik kad **Alat PDF**, atau buka **Alat PDF** daripada tab **Halaman** dalam editor PDF. Tetingkap berasingan akan dibuka.
+1. Di Laman Utama, klik **Alat PDF ›** di sebelah **Buka fail**, atau buka **Alat PDF** daripada tab **Halaman** dalam editor PDF. Tetingkap berasingan akan dibuka.
 2. Pilih tugas (atau cari mengikut nama), pilih atau lepaskan fail yang diperlukan, tetapkan pilihan dan klik **Simpan sebagai fail baharu**.
 3. Selepas disimpan, **Buka dalam tab** membuka hasil serta-merta, **Tunjukkan dalam folder** membuka foldernya, dan **Teruskan dengan fail ini** menghantar hasil terus ke alat seterusnya.
 

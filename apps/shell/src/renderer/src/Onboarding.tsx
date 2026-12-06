@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  AiConnectGuide,
-  AiMark,
-  aiSubscriptionProviderName,
-  aiSubscriptionText,
-} from '@genoffice/ui'
+import { AiConnectGuide, aiSubscriptionProviderName, aiSubscriptionText } from '@genoffice/ui'
 import { AI_PROVIDERS, isKeyProviderConfigured } from '@genoffice/ai-provider/browser'
-import appIcon from './assets/app-icon.png'
 import { FirstConnectionDialog } from './FirstConnectionNotice'
 import { useAiSettings } from './FreeAiCards'
 import { useI18n } from './locale'
+import { OnboardingArt } from './OnboardingArt'
 import {
   leavesPickStep,
   isLastOnboardingStep,
@@ -40,50 +35,6 @@ interface OnboardingProps {
   covered?: boolean
   /** saves the pick step's choice; the shell's bridge unless a test hands in a fake */
   editorChoice?: Pick<EditorChoiceApi, 'set' | 'markPickSeen'>
-}
-
-/* exact vectors from the design spec:
- * 60px canvas, 4px strokes — same visual mass as the 60px app icon */
-function SlideArt({ step }: { step: OnboardingStepId }) {
-  if (step === 'welcome') {
-    return <img className="onb-art onb-art-logo" src={appIcon} alt="" />
-  }
-  if (step === 'pick') {
-    // four tiles: the editors to choose from
-    return (
-      <span className="onb-art onb-art-badge onb-art-pick" aria-hidden="true">
-        <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" strokeWidth="4">
-          <rect x="8" y="8" width="18" height="18" rx="4" />
-          <rect x="34" y="8" width="18" height="18" rx="4" />
-          <rect x="8" y="34" width="18" height="18" rx="4" />
-          <rect x="34" y="34" width="18" height="18" rx="4" />
-        </svg>
-      </span>
-    )
-  }
-  if (step === 'connect') {
-    // the neutral AI glyph: no vendor mark stands for the connection
-    return (
-      <span className="onb-art onb-art-badge onb-art-ai" aria-hidden="true">
-        <AiMark size={58} />
-      </span>
-    )
-  }
-  return (
-    <span className="onb-art onb-art-badge onb-art-check" aria-hidden="true">
-      <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" strokeWidth="4">
-        <path
-          d="M29.9883 5.5C43.5194 5.5 54.4883 16.469 54.4883 30C54.4883 43.5311 43.5194 54.5 29.9883 54.5C16.4573 54.5 5.48828 43.5311 5.48828 30C5.48828 16.469 16.4573 5.5 29.9883 5.5Z"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M18.125 33.75L24.7764 40.4014C25.8727 41.4977 27.6924 41.342 28.5865 40.0753L41.875 21.25"
-          strokeLinecap="round"
-        />
-      </svg>
-    </span>
-  )
 }
 
 export function Onboarding({
@@ -298,7 +249,7 @@ export function Onboarding({
       return (
         <>
           <p className="onb-subtitle">{editorPickText(lang, 'pickDoneAiOff')}</p>
-          <p className="onb-body onb-body-dim">{t('onbBody3')}</p>
+          <p className="onb-body">{t('onbBody3')}</p>
         </>
       )
     }
@@ -311,7 +262,7 @@ export function Onboarding({
               })
             : t('onbDoneNotConnected')}
         </p>
-        <p className="onb-body onb-body-dim">{t('onbBody3')}</p>
+        <p className="onb-body">{t('onbBody3')}</p>
       </>
     )
   }
@@ -335,7 +286,7 @@ export function Onboarding({
               data-step={step}
               inert={i !== index}
             >
-              <SlideArt step={step} />
+              <OnboardingArt step={step} />
               <h2 className="onb-title">{titles[step]}</h2>
               {renderStep(step)}
             </div>

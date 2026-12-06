@@ -190,7 +190,7 @@ test('Excel: a middle click autoscrolls the grid', async () => {
   const launched = await launchShell({ onboardingSeen: true, videoDir: 'middle-autoscroll-sheets' })
   try {
     const { app, page } = launched
-    await page.locator('.quick-card', { hasText: 'AI Sheets' }).click()
+    await page.locator('.quick-card', { hasText: 'Sheets' }).click()
     const sheets = await waitForPageWithUrl(app, '://sheets/')
     await sheets.waitForFunction(() => document.body.textContent?.includes('Sheet1'), null, {
       timeout: 30_000,

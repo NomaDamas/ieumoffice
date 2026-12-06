@@ -143,7 +143,7 @@ test.describe('mind map editor in the shell', () => {
       // ── the Home card
       const card = page.locator('.quick-card', { hasText: 'Mind Map' })
       await expect(card).toHaveCount(1)
-      await expect(card.locator('.quick-sub')).toHaveText('.xmind')
+      await expect(card).toHaveAttribute('data-tip', '.xmind')
       // the card is named for the editor, never after another product
       await expect(card.locator('.quick-title')).toHaveText('Mind Map')
       await expect(card.locator('img')).toBeVisible()
@@ -321,7 +321,7 @@ test.describe('mind map editor in the shell', () => {
       })
       const labels = items.map((item) => item.label)
       expect(labels).toContain('Mind Map')
-      expect(labels.indexOf('Mind Map')).toBe(labels.indexOf('AI HTML') + 1)
+      expect(labels.indexOf('Mind Map')).toBe(labels.indexOf('HTML') + 1)
       expect(items.find((item) => item.label === 'Mind Map')!.hasIcon).toBe(true)
       expect(labels.join(' ')).not.toMatch(/xmind/i)
 
@@ -511,8 +511,8 @@ test.describe('mind map editor in the shell', () => {
         },
         join(outside, 'picked.xmind'),
       )
-      // the browse card (the only one with a tip); the PDF tools card comes after it
-      await page.locator('.quick-card[data-tip]').click()
+      // the Open file button under the tiles
+      await page.locator('.quick-open').click()
       await expect(tab.locator('.tab-title')).toHaveText('picked.xmind')
       const asked = (
         await app.evaluate(

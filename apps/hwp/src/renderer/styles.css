@@ -2,9 +2,9 @@
    chrome. These rules only cover the host around it: the layout beside the AI
    panel (ai-panel.css), the loading cover and the save / error notice. */
 :root {
-  --accent: #2b6cb0;
-  --accent-dark: #245a93;
-  --accent-soft: #e6eff8;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   /* AI panel states the shared tokens have no value for */
   --hwp-focus-ring: rgb(35 36 37 / 20%);
   --hwp-focus-ring-blue: rgb(74 141 246 / 30%);
@@ -20,9 +20,9 @@
 }
 
 [data-theme='dark'] {
-  --accent: #63a4e6;
-  --accent-dark: #4f92d6;
-  --accent-soft: #1e3550;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --hwp-focus-ring: rgb(228 228 228 / 25%);
   --hwp-focus-ring-blue: rgb(74 158 255 / 40%);
   --hwp-error: #f28b82;
@@ -35,9 +35,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --accent: #63a4e6;
-    --accent-dark: #4f92d6;
-    --accent-soft: #1e3550;
+    --accent: var(--brand-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --accent-soft: var(--brand-accent-soft);
     --hwp-focus-ring: rgb(228 228 228 / 25%);
     --hwp-focus-ring-blue: rgb(74 158 255 / 40%);
     --hwp-error: #f28b82;
@@ -288,7 +288,7 @@ body {
 .hwp-notice-action {
   flex: none;
   align-self: center;
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -775,7 +775,7 @@ body {
 
 .hwp-preview-field select,
 .hwp-preview-page-input {
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--surface);
@@ -1327,7 +1327,7 @@ body {
 }
 
 .stale-modal-btn {
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid var(--ieum-dialog-field-line);
   border-radius: var(--ieum-dialog-radius-control);

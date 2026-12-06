@@ -44,6 +44,11 @@
 
   /* chrome: one cool-neutral grey family (warm and flat greys used to mix) */
   --surface: #ffffff;
+  /* the one accent of every editor and the shell: the logo indigo (DESIGN.md, decision 0225) */
+  --brand-accent: #4338ca;
+  --brand-accent-hover: #3730a3;
+  --brand-accent-soft: #eef0ff;
+  --brand-on-accent: #ffffff;
   --surface-subtle: #f6f7f9;
   --chrome-bg: #ffffff;
   --canvas: #e6e6e6;
@@ -99,13 +104,13 @@
   --color-btn-primary: #232425;
   --color-btn-primary-hover: #393a3b;
   --color-btn-primary-text: #ffffff;
-  --color-ai-action: #c94f28;
-  --color-ai-action-hover: #b84424;
-  --color-ai-action-text: #ffffff;
+  --color-ai-action: var(--brand-accent);
+  --color-ai-action-hover: var(--brand-accent-hover);
+  --color-ai-action-text: var(--brand-on-accent);
   /* what the last AI run changed, marked over the document (screen only, never saved) */
   --color-ai-changed-bg: rgb(255 193 7 / 24%);
   --color-ai-changed-line: rgb(214 140 0 / 85%);
-  --color-brand-secondary: #0a68d4;
+  --color-brand-secondary: var(--brand-accent);
   --color-text-primary: #232425;
   --color-text-secondary: #606366;
   --color-text-tertiary: #6b7079;
@@ -113,7 +118,7 @@
   --color-bg-subtle: #f3f4f6;
   --color-border-default: #e6e8ec;
   --color-border-strong: #d0d3d8;
-  --color-border-brand: #0f7fff;
+  --color-border-brand: var(--brand-accent);
   --color-error: #ef4444;
   --color-error-hover: #dc2626;
   /* Shared AI panel surface & chrome tokens */
@@ -156,6 +161,10 @@
 
 [data-theme='dark'] {
   --surface: #1e1e1e;
+  --brand-accent: #a5b4fc;
+  --brand-accent-hover: #c7d2fe;
+  --brand-accent-soft: #2b2d4a;
+  --brand-on-accent: #141414;
   --surface-subtle: #2a2a2a;
   --chrome-bg: #252525;
   --canvas: #2b2b2b;
@@ -205,12 +214,12 @@
   --color-btn-primary: #e4e4e4;
   --color-btn-primary-hover: #d0d0d0;
   --color-btn-primary-text: #1e1e1e;
-  --color-ai-action: #e8663f;
-  --color-ai-action-hover: #f07a55;
-  --color-ai-action-text: #141414;
+  --color-ai-action: var(--brand-accent);
+  --color-ai-action-hover: var(--brand-accent-hover);
+  --color-ai-action-text: var(--brand-on-accent);
   --color-ai-changed-bg: rgb(255 193 7 / 22%);
   --color-ai-changed-line: rgb(240 176 48 / 85%);
-  --color-brand-secondary: #4a9eff;
+  --color-brand-secondary: var(--brand-accent);
   --color-text-primary: #e4e4e4;
   --color-text-secondary: #a0a0a0;
   --color-text-tertiary: #939399;
@@ -218,7 +227,7 @@
   --color-bg-subtle: #2a2a2a;
   --color-border-default: #3a3a3a;
   --color-border-strong: #555;
-  --color-border-brand: #4a9eff;
+  --color-border-brand: var(--brand-accent);
   --ai-user-bubble-bg: #2a2a2d;
   --ai-user-bubble-border: #3a3a3f;
   --ai-card-bg: #252528;
@@ -238,6 +247,10 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
     --surface: #1e1e1e;
+    --brand-accent: #a5b4fc;
+    --brand-accent-hover: #c7d2fe;
+    --brand-accent-soft: #2b2d4a;
+    --brand-on-accent: #141414;
     --surface-subtle: #2a2a2a;
     --chrome-bg: #252525;
     --canvas: #2b2b2b;
@@ -287,12 +300,12 @@
     --color-btn-primary: #e4e4e4;
     --color-btn-primary-hover: #d0d0d0;
     --color-btn-primary-text: #1e1e1e;
-    --color-ai-action: #e8663f;
-    --color-ai-action-hover: #f07a55;
-    --color-ai-action-text: #141414;
+    --color-ai-action: var(--brand-accent);
+    --color-ai-action-hover: var(--brand-accent-hover);
+    --color-ai-action-text: var(--brand-on-accent);
     --color-ai-changed-bg: rgb(255 193 7 / 22%);
     --color-ai-changed-line: rgb(240 176 48 / 85%);
-    --color-brand-secondary: #4a9eff;
+    --color-brand-secondary: var(--brand-accent);
     --color-text-primary: #e4e4e4;
     --color-text-secondary: #a0a0a0;
     --color-text-tertiary: #939399;
@@ -300,7 +313,7 @@
     --color-bg-subtle: #2a2a2a;
     --color-border-default: #3a3a3a;
     --color-border-strong: #555;
-    --color-border-brand: #4a9eff;
+    --color-border-brand: var(--brand-accent);
     --ai-user-bubble-bg: #2a2a2d;
     --ai-user-bubble-border: #3a3a3f;
     --ai-card-bg: #252528;

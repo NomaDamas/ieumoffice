@@ -4,7 +4,7 @@ Una ventana para las tareas habituales con PDF, empezando por lo que quiere hace
 
 ## Cómo funciona
 
-1. En Inicio, haga clic en la tarjeta **Herramientas PDF** o abra **Herramientas PDF** desde la pestaña **Página** del editor PDF. Se abrirá una ventana independiente.
+1. En Inicio, haga clic en **Herramientas PDF ›** junto a **Abrir archivo** o abra **Herramientas PDF** desde la pestaña **Página** del editor PDF. Se abrirá una ventana independiente.
 2. Elija una tarea (o búsquela por nombre), seleccione o arrastre los archivos necesarios, ajuste las opciones y pulse **Guardar como archivo nuevo**.
 3. Tras guardar, **Abrir en una pestaña** abre el resultado al instante, **Mostrar en la carpeta** muestra la carpeta y **Continuar con este archivo** envía el resultado directo a otra herramienta.
 
