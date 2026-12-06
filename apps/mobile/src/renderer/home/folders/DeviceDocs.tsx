@@ -370,7 +370,7 @@ export function DeviceDocsBrowser({ host, client, onClose, onRevoked }: DeviceDo
                       onClick={() => void open(doc)}
                     >
                       <span className="home-act-thumb" aria-hidden="true">
-                        <DocTypeIcon format={doc.format} size={34} />
+                        <DocTypeIcon format={doc.format} size={iconPx('xl')} />
                       </span>
                       <span className="mobile-doc-row-main">
                         <span className="mobile-doc-row-info">

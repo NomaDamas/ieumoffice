@@ -1067,7 +1067,7 @@ jobs:
                       el_home = wait_for_element(
                           insp,
                           "02-home",
-                          ['[data-testid="home-empty-sample"]', '[data-testid="home-new-md-btn"]'],
+                          ['[data-testid="home-empty-sample"]', '[data-testid="home-empty-create"]', '[data-testid="home-fab"]'],
                           ["예시 문서 열어 보기", "Open the sample document", "새 마크다운", "New Markdown"],
                           timeout_s=8.0,
                       )
@@ -1077,7 +1077,7 @@ jobs:
                           el_home = wait_for_element(
                               insp,
                               "02-home-js",
-                              ['[data-testid="home-empty-sample"]', '[data-testid="home-new-md-btn"]'],
+                              ['[data-testid="home-empty-sample"]', '[data-testid="home-empty-create"]', '[data-testid="home-fab"]'],
                               ["예시 문서 열어 보기", "Open the sample document", "새 마크다운", "New Markdown"],
                               timeout_s=10.0,
                           )
@@ -1276,7 +1276,7 @@ jobs:
                   el_md = wait_for_element(
                       insp,
                       "06d-home-after-hwp-2",
-                      ['[data-testid="home-new-md-btn"]', '[data-testid="home-fab"]'],
+                      ['[data-testid="home-fab"]', '[data-testid="home-empty-create"]'],
                       ["새 마크다운", "New Markdown", "새로 만들기", "Create new"],
                       timeout_s=12.0,
                   )
@@ -1297,14 +1297,14 @@ jobs:
                   # ============================================================
 
                   # Step 7a: Open New Markdown
-                  if el_md.get("testId") == "home-fab":
-                      tap_element(insp, el_md, ['[data-testid="home-fab"]'], ["새로 만들기", "Create new"])
+                  if el_md.get("testId") in ("home-fab", "home-empty-create"):
+                      tap_element(insp, el_md, ['[data-testid="home-fab"]', '[data-testid="home-empty-create"]'], ["새로 만들기", "Create new"])
                       time.sleep(1.5)
                       el_md = wait_for_element(insp, "07-create-sheet", ['[data-testid="home-create-md"]'], ["새 마크다운", "New Markdown"], timeout_s=10.0)
                       if not el_md:
                           fail_step(insp, "07a-new-markdown", "New Markdown option not found in Create sheet")
                           return
-                  ok, via = tap_element(insp, el_md, ['[data-testid="home-new-md-btn"]', '[data-testid="home-create-md"]'], ["새 마크다운", "New Markdown"])
+                  ok, via = tap_element(insp, el_md, ['[data-testid="home-create-md"]'], ["새 마크다운", "New Markdown"])
                   el_md_ta = wait_for_element(insp, "07a-new-markdown", ['[data-testid="markdown-editor-textarea"]'], [], timeout_s=15.0)
                   time.sleep(1.0)
                   shot7a = screenshot("07a-new-markdown.png")
@@ -1491,7 +1491,7 @@ jobs:
                   el_open_btn = wait_for_element(
                       insp,
                       "08-home-before-open",
-                      ['[data-testid="home-open-file-btn"]', '[data-testid="home-empty-open"]'],
+                      ['[data-testid="home-empty-open"]', '[data-testid="home-fab"]'],
                       ["파일 열기", "Open file"],
                       timeout_s=12.0,
                   )
@@ -1640,7 +1640,7 @@ jobs:
                               el_open_btn = wait_for_element(
                                   insp,
                                   "08d-home-after-overwrite",
-                                  ['[data-testid="home-open-file-btn"]', '[data-testid="home-empty-open"]'],
+                                  ['[data-testid="home-empty-open"]', '[data-testid="home-fab"]'],
                                   ["파일 열기", "Open file"],
                                   timeout_s=12.0,
                               ) or el_open_btn
@@ -1652,7 +1652,12 @@ jobs:
                   # Scenario (2): Home [Open file] -> iOS File picker (pickOpenFile)
                   #               -> open saved .md if visible, else cancel
                   # ============================================================
-                  ok, via = tap_element(insp, el_open_btn, ['[data-testid="home-open-file-btn"]', '[data-testid="home-empty-open"]'], ["파일 열기", "Open file"])
+                  if el_open_btn and el_open_btn.get("testId") == "home-fab":
+                      # one way in per task: Open file sits in the create sheet behind [+]
+                      tap_element(insp, el_open_btn, ['[data-testid="home-fab"]'], ["새로 만들기", "Create new"])
+                      time.sleep(1.5)
+                      el_open_btn = wait_for_element(insp, "09-create-sheet", ['[data-testid="home-create-open-file"]'], ["파일 열기", "Open file"], timeout_s=10.0) or el_open_btn
+                  ok, via = tap_element(insp, el_open_btn, ['[data-testid="home-empty-open"]', '[data-testid="home-create-open-file"]'], ["파일 열기", "Open file"])
                   time.sleep(3.5)
                   shot9a = screenshot("09a-open-picker.png")
                   tree_open = describe_native_ui("09a-open-picker")

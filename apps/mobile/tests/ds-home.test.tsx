@@ -23,6 +23,7 @@ import { resetIncomingForTest } from '../src/renderer/home/incoming'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { translateMobile } from '../src/renderer/i18n'
 import { homeCardItemsOf } from '../src/renderer/settings/sections/homeSettingsModel'
+import { createEntry, pressNewDocument } from './helpers/homeEntry'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -331,7 +332,7 @@ describe('the settings tab', () => {
 
     // used once: the next document goes back to its own tab
     await click(byTestId('home-tab-recent'))
-    await click(byTestId('home-new-md-btn'))
+    await pressNewDocument(document.body, 'md', click)
     await click(byTestId('editor-back-btn'))
     expect(currentTab()).toBe('home-tab-recent')
   })
@@ -381,7 +382,7 @@ describe('the settings tab', () => {
       await renderApp({ restoreError: { code: 'IO_ERROR', messageKey: 'mobile.file.writeFailed' } })
       if (from === 'tab') await click(byTestId('home-tab-settings'))
       else {
-        await click(byTestId('home-new-md-btn'))
+        await pressNewDocument(document.body, 'md', click)
         await openSettingsFromEditor()
       }
       await restoreBackup()
@@ -481,7 +482,7 @@ describe('the settings tab', () => {
 describe('settings opened while a document is open', () => {
   it('is a Back screen that returns to the document', async () => {
     const { div } = await renderApp()
-    await click(byTestId('home-new-md-btn'))
+    await pressNewDocument(document.body, 'md', click)
     await openSettingsFromEditor()
     expect(byTestId('mobile-settings-screen')).not.toBeNull()
     expect(byTestId('mobile-home-screen')).toBeNull()
@@ -505,7 +506,7 @@ describe('settings opened while a document is open', () => {
 
   it('"show the welcome guide again" returns to the document and leaves it open', async () => {
     const { div } = await renderApp({ prefs: { firstRunDone: true } })
-    await click(byTestId('home-new-md-btn'))
+    await pressNewDocument(document.body, 'md', click)
     await openSettingsFromEditor()
     await click(byTestId('home-help-replay'))
     expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
@@ -554,15 +555,14 @@ describe('names of new documents', () => {
     expect(name('en', 'pdf')).toBe('New PDF')
   })
 
-  it('are the same on the cards and in the create sheet', async () => {
+  it('name every tile of the create sheet, the one way in to a new document', async () => {
     await renderApp()
-    const card = byTestId('home-new-md-btn')?.textContent
-    expect(card).toBe('새 마크다운.md')
-    await click(byTestId('home-fab'))
+    // no card row on the home: new documents start from the create sheet only
+    expect(document.body.querySelector('[data-testid^="home-new-"]')).toBeNull()
+    await click(createEntry(document.body))
+    expect(byTestId('home-create-md')?.textContent).toBe('새 마크다운.md')
     for (const id of ['hwp', 'docx', 'md', 'xlsx', 'html', 'pdf']) {
-      expect(byTestId(`home-create-${id}`)?.textContent).toBe(
-        byTestId(`home-new-${id}-btn`)?.textContent,
-      )
+      expect(byTestId(`home-create-${id}`)?.textContent).toMatch(/^새 /)
     }
   })
 })

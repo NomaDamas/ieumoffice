@@ -15,6 +15,7 @@ export function HomeEmpty({ onOpenFile, onCreate }: HomeEmptyProps) {
   return (
     <EmptyState
       testId="home-empty"
+      plain
       icon={<IconFileText size={iconPx('xl')} />}
       title={t('homeEmptyText')}
       action={

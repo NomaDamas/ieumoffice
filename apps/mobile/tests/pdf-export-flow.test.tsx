@@ -14,6 +14,7 @@ import type {
   EditorPdfExportResult,
 } from '../src/renderer/editors/editorKind'
 import { MobileApp } from '../src/renderer/App'
+import { pressNewDocument } from './helpers/homeEntry'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -210,7 +211,7 @@ const q = (div: HTMLElement, id: string) => div.querySelector(`[data-testid="${i
 
 async function openDocument(): Promise<HTMLElement> {
   const div = await renderApp()
-  await click(q(div, 'home-new-md-btn'))
+  await pressNewDocument(div, 'md', click)
   expect(q(div, 'editor-header')).not.toBeNull()
   return div
 }

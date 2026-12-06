@@ -10,6 +10,7 @@ import {
 } from '@genoffice/mobile-bridge/transport'
 import type { EditorKind } from '../src/renderer/editors/editorKind'
 import { MobileApp } from '../src/renderer/App'
+import { pressNewDocument } from './helpers/homeEntry'
 
 // Pins the per-document hooks a track's editor uses instead of editing App.tsx: a cancel while
 // opening, dispose when the document closes, and a document that is read-only or keeps AI hidden.
@@ -171,7 +172,7 @@ describe('the per-document hooks for the tracks', () => {
   it('stays on the home screen without an error when the user cancels while the editor opens', async () => {
     doc.cancelOpen = true
     const div = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     expect(div.querySelector('[data-testid="editor-header"]')).toBeNull()
     expect(div.querySelector('[data-testid="mobile-home-screen"]')).not.toBeNull()
     expect(div.querySelector('[data-testid="mobile-toast"]')).toBeNull()
@@ -179,7 +180,7 @@ describe('the per-document hooks for the tracks', () => {
 
   it('disposes the document once when it is closed', async () => {
     const div = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     expect(doc.disposed).toBe(0)
     await click(div.querySelector('[data-testid="editor-back-btn"]'))
     expect(doc.disposed).toBe(1)
@@ -188,7 +189,7 @@ describe('the per-document hooks for the tracks', () => {
   it('closes after the save asked for on the way out, unless something was left unsaved', async () => {
     doc.unsavedAfterSave = true
     const div = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     const saveAndClose = async () => {
       await click(div.querySelector('[data-testid="editor-back-btn"]'))
       await click(div.querySelector('[data-testid="unsaved-switch-modal"] button'))
@@ -205,7 +206,7 @@ describe('the per-document hooks for the tracks', () => {
   it('opens a read-only document in view mode without an edit button', async () => {
     doc.editable = false
     const div = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     expect(div.querySelector('[data-testid="editor-header"]')).not.toBeNull()
     expect(div.querySelector('[data-testid="editor-mode-toggle"]')).toBeNull()
   })
@@ -213,14 +214,14 @@ describe('the per-document hooks for the tracks', () => {
   it('hides the AI entry points for a document that keeps AI hidden, with AI on', async () => {
     doc.aiAvailable = false
     const div = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     expect(div.querySelector('[data-testid="phone-ai-open-btn"]')).toBeNull()
     expect(div.querySelector('[data-testid="phone-view-ai-btn"]')).toBeNull()
   })
 
   it('shows the AI entry points for an ordinary document with AI on', async () => {
     const div = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     expect(
       div.querySelector('[data-testid="phone-ai-open-btn"], [data-testid="phone-view-ai-btn"]'),
     ).not.toBeNull()

@@ -28,6 +28,7 @@ import {
 } from '../src/renderer/home/pdfToolsLink'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
+import { pressOpenFile } from './helpers/homeEntry'
 
 // Pin the registry to the kinds exercised by these app-layer tests.
 vi.mock('../src/renderer/editors/registry', async () => {
@@ -352,7 +353,7 @@ describe('editing received documents', () => {
         savedDocument,
         docBytes: new TextEncoder().encode(format === 'html' ? '<h1>Original</h1>' : 'Original'),
       })
-      await click(q(div, 'home-open-file-btn'))
+      await pressOpenFile(div, click)
       await vi.waitFor(
         async () => {
           await wait(0)
@@ -419,7 +420,7 @@ describe('editing received documents', () => {
         },
         docBytes: await wordForm(true),
       })
-      await click(q(div, 'home-open-file-btn'))
+      await pressOpenFile(div, click)
       expect(calls.some((call) => call.command === 'mobile_pick_open_file')).toBe(true)
       await vi.waitFor(
         async () => {

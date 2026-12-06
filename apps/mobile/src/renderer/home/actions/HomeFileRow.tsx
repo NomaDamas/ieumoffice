@@ -135,14 +135,14 @@ export function HomeFileRow({
                 </span>
                 <span className="home-act-thumb-list-fallback">
                   {item.format ? (
-                    <DocTypeIcon format={item.format} size={34} />
+                    <DocTypeIcon format={item.format} size={iconPx('xl')} />
                   ) : (
                     <span className="home-act-row-glyph">{glyph}</span>
                   )}
                 </span>
               </>
             ) : item.format ? (
-              <DocTypeIcon format={item.format} size={34} />
+              <DocTypeIcon format={item.format} size={iconPx('xl')} />
             ) : (
               <span className="home-act-row-glyph">{glyph}</span>
             )}
