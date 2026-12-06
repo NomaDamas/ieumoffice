@@ -250,7 +250,8 @@
  *   exact raw names before percent-decoded fallback, move and scroll the caret to the target
  *   bookmark, and skip applying visited-link purple formatting so TOC lines stay clean.
  *
- * studio-mobile-font-probe-cache, studio-mobile-typing-idle-flush, studio-mobile-canvas-font-cache
+ * studio-mobile-font-probe-cache, studio-mobile-typing-idle-flush, studio-mobile-embed-flush,
+ * studio-mobile-canvas-font-subst-gen, studio-mobile-canvas-font-cache
  *   Mobile typing latency patches gated on `host=ieum-mobile` (PC behavior is unchanged):
  *   - studio-mobile-font-probe-cache: Android WebView has no Local Font Access API, so
  *     isFontPresenceProbeSupported() created a fresh <canvas> and 2D context on every font
@@ -258,9 +259,14 @@
  *   - studio-mobile-typing-idle-flush: raise DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS from
  *     120ms to 1200ms on mobile so normal touch-typing cadence does not trigger synchronous
  *     full-document pagination and full-viewport repaints between every keystroke.
- *   - studio-mobile-canvas-font-cache: cache substituted CSS font strings across frames on
- *     mobile (cleared in invalidateCanvasMetrics) and skip awaiting document.fonts.ready
- *     when document.fonts.status is already 'loaded'.
+ *   - studio-mobile-embed-flush: flush deferred pagination before embed export/read calls
+ *     (exportHwp/Hwpx/Hml/Verify, getPageSvg, pageCount, getDocumentState, getSelectionContext,
+ *     and layout/document-reading pluginInvoke methods) on mobile so saving or switching views
+ *     within the 1200ms idle window never reads an unpaginated state.
+ *   - studio-mobile-canvas-font-subst-gen, studio-mobile-canvas-font-cache: track document font
+ *     substitution changes, cache substituted CSS font strings across frames on mobile (cleared
+ *     when substitution generation, local-font stored state, or invalidateCanvasMetrics changes),
+ *     and skip awaiting document.fonts.ready when document.fonts.status is already 'loaded'.
  */
 
 import { CLIPBOARD_HTML_MODULE } from '../studio-plugin/clipboard-html.mjs'
@@ -437,9 +443,208 @@ const PATCHES = {
       '    }, idleFlushDelayMs);',
     ].join('\n'),
   },
+  'studio-mobile-embed-flush': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]main\.ts$/,
+    edits: [
+      {
+        find: [
+          '    async pageCount() {',
+          '      await initPromise;',
+          '      return wasm.pageCount;',
+          '    },',
+        ].join('\n'),
+        replace: [
+          '    async pageCount() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-page-count');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-page-count');",
+          '        }',
+          '      }',
+          '      return wasm.pageCount;',
+          '    },',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '    async getPageSvg(page, profile) {',
+          '      await initPromise;',
+          "      // 인자 없는 기존 호출은 종전 경로 그대로(화면 렌더). 인쇄·PDF 호스트는 'print' 를 넘겨",
+          '      // editor_only 노드(#3375/#4379)를 뺀 SVG 를 받는다.',
+          '      return profile === undefined ? wasm.renderPageSvg(page) : wasm.renderPageSvgWithProfile(page, profile);',
+          '    },',
+          '    async exportHwp() {',
+          '      await initPromise;',
+          '      return wasm.exportHwp();',
+          '    },',
+          '    async exportHwpx() {',
+          '      await initPromise;',
+          '      return wasm.exportHwpx();',
+          '    },',
+          '    async exportHml() {',
+          '      await initPromise;',
+          '      return wasm.exportHml();',
+          '    },',
+          '    async getHmlSaveState() {',
+          '      await initPromise;',
+          '      return wasm.getHmlSaveState();',
+          '    },',
+          '    async exportHwpVerify() {',
+          '      await initPromise;',
+          '      return JSON.parse(wasm.exportHwpVerify());',
+          '    },',
+        ].join('\n'),
+        replace: [
+          '    async getPageSvg(page, profile) {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-page-svg');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-page-svg');",
+          '        }',
+          '      }',
+          "      // 인자 없는 기존 호출은 종전 경로 그대로(화면 렌더). 인쇄·PDF 호스트는 'print' 를 넘겨",
+          '      // editor_only 노드(#3375/#4379)를 뺀 SVG 를 받는다.',
+          '      return profile === undefined ? wasm.renderPageSvg(page) : wasm.renderPageSvgWithProfile(page, profile);',
+          '    },',
+          '    async exportHwp() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-export-hwp');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-export-hwp');",
+          '        }',
+          '      }',
+          '      return wasm.exportHwp();',
+          '    },',
+          '    async exportHwpx() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-export-hwpx');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-export-hwpx');",
+          '        }',
+          '      }',
+          '      return wasm.exportHwpx();',
+          '    },',
+          '    async exportHml() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-export-hml');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-export-hml');",
+          '        }',
+          '      }',
+          '      return wasm.exportHml();',
+          '    },',
+          '    async getHmlSaveState() {',
+          '      await initPromise;',
+          '      return wasm.getHmlSaveState();',
+          '    },',
+          '    async exportHwpVerify() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-export-hwp-verify');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-export-hwp-verify');",
+          '        }',
+          '      }',
+          '      return JSON.parse(wasm.exportHwpVerify());',
+          '    },',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '    async getDocumentState() {',
+          '      await initPromise;',
+          "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+          '      return documentAgent.getDocumentState();',
+          '    },',
+          '    async getSelectionContext() {',
+          '      await initPromise;',
+          "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+          '      return documentAgent.getSelectionContext();',
+          '    },',
+        ].join('\n'),
+        replace: [
+          '    async getDocumentState() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-document-state');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-document-state');",
+          '        }',
+          '      }',
+          "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+          '      return documentAgent.getDocumentState();',
+          '    },',
+          '    async getSelectionContext() {',
+          '      await initPromise;',
+          "      if (new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' && inputHandler) {",
+          "        inputHandler.flushDeferredPaginationIfNeeded('embed-selection-context');",
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          "          throw new Error('Deferred pagination did not finish before embed-selection-context');",
+          '        }',
+          '      }',
+          "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+          '      return documentAgent.getSelectionContext();',
+          '    },',
+        ].join('\n'),
+      },
+      {
+        find: '    async pluginInvoke(id, method, args) { await initPromise; return plugins.invoke(id, method, args); },',
+        replace: [
+          '    async pluginInvoke(id, method, args) {',
+          '      await initPromise;',
+          '      if (',
+          "        new URLSearchParams(window.location.search).get('host') === 'ieum-mobile' &&",
+          '        inputHandler &&',
+          "        id === 'ieum-agent' &&",
+          "        method !== 'readMobileTableState' &&",
+          '        /^(export|print|preview|page|documentProfile|read[A-Z]|list[A-Z]|search|find|check)/.test(method)',
+          '      ) {',
+          '        inputHandler.flushDeferredPaginationIfNeeded(`embed-plugin:${method}`);',
+          '        if (inputHandler.hasDeferredPaginationPending()) {',
+          '          throw new Error(`Deferred pagination did not finish before embed-plugin:${method}`);',
+          '        }',
+          '      }',
+          '      return plugins.invoke(id, method, args);',
+          '    },',
+        ].join('\n'),
+      },
+    ],
+  },
+  'studio-mobile-canvas-font-subst-gen': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]core[\\/]font-substitution\.ts$/,
+    edits: [
+      {
+        find: 'let documentFontSubstitutions = new Map<string, string[]>();',
+        replace: [
+          'let documentFontSubstitutions = new Map<string, string[]>();',
+          'let documentFontSubstitutionsGeneration = 0;',
+          'export function getDocumentFontSubstitutionsGeneration(): number {',
+          '  return documentFontSubstitutionsGeneration;',
+          '}',
+        ].join('\n'),
+      },
+      {
+        find: '  documentFontSubstitutions = next;',
+        replace: [
+          '  documentFontSubstitutions = next;',
+          '  documentFontSubstitutionsGeneration += 1;',
+        ].join('\n'),
+      },
+    ],
+  },
   'studio-mobile-canvas-font-cache': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]core[\\/]wasm-bridge\.ts$/,
     edits: [
+      {
+        find: "import { substituteCssFontFamily } from './font-substitution';",
+        replace:
+          "import { getDocumentFontSubstitutionsGeneration, substituteCssFontFamily } from './font-substitution';",
+      },
       {
         find: [
           'const canvasFontResolution = new CanvasFontResolutionScope(',
@@ -448,6 +653,8 @@ const PATCHES = {
         ].join('\n'),
         replace: [
           'const mobileCanvasFontCache = new Map<string, string>();',
+          'let mobileCanvasFontCacheSubstGen = -1;',
+          'let mobileCanvasFontCacheLocalStored: boolean | null = null;',
           'function isMobileStudioHostForCanvasPerf(): boolean {',
           '  try {',
           "    return new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile';",
@@ -459,6 +666,13 @@ const PATCHES = {
           '  const hostFont = scopedHostCanvasFont(font);',
           '  if (hostFont !== null) return hostFont;',
           '  if (!isMobileStudioHostForCanvasPerf()) return substituteCssFontFamily(font);',
+          '  const substGen = getDocumentFontSubstitutionsGeneration();',
+          '  const localStored = getLocalFontState().stored;',
+          '  if (substGen !== mobileCanvasFontCacheSubstGen || localStored !== mobileCanvasFontCacheLocalStored) {',
+          '    mobileCanvasFontCache.clear();',
+          '    mobileCanvasFontCacheSubstGen = substGen;',
+          '    mobileCanvasFontCacheLocalStored = localStored;',
+          '  }',
           '  const cached = mobileCanvasFontCache.get(font);',
           '  if (cached !== undefined) return cached;',
           '  const resolved = substituteCssFontFamily(font);',
@@ -3600,6 +3814,8 @@ export const STUDIO_PATCHES = /** @type {const} */ ([
   'studio-mobile-section-selection',
   'studio-mobile-font-probe-cache',
   'studio-mobile-typing-idle-flush',
+  'studio-mobile-embed-flush',
+  'studio-mobile-canvas-font-subst-gen',
   'studio-mobile-canvas-font-cache',
   'studio-password-flag',
   'studio-plugin-allow',

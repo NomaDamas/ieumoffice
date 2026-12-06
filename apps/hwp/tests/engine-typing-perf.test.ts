@@ -120,4 +120,38 @@ describe('rhwp typing perf patches (0081, 0082) parity and cache correctness', (
     docUncached.free()
     docCached.free()
   })
+
+  it('produces identical HWP and HWPX bytes when flushing deferred pagination immediately after typing vs after settle', () => {
+    const docImmediate = buildMultiParagraphWithTable()
+    const docSettled = buildMultiParagraphWithTable()
+
+    const typeLocal = (doc: HwpDocument) => {
+      for (const ch of ['입', '력', '직', '후', '저', '장', '1', '2']) {
+        const len = doc.getParagraphLength(0, 2)
+        doc.replaceBodyTextLocal(0, 2, len, 0, ch)
+      }
+    }
+
+    typeLocal(docImmediate)
+    typeLocal(docSettled)
+
+    // Simulate mobile embed export flushing deferred pagination right before exportHwp/exportHwpx
+    // (within the 1200ms idle window), compared against an already-settled explicit flush.
+    docImmediate.flushDeferredPagination()
+    const immediateHwp = docImmediate.exportHwp()
+    const immediateHwpx = docImmediate.exportHwpx()
+
+    docSettled.flushDeferredPagination()
+    const settledHwp = docSettled.exportHwp()
+    const settledHwpx = docSettled.exportHwpx()
+
+    expect(Buffer.compare(Buffer.from(immediateHwp), Buffer.from(settledHwp))).toBe(0)
+    expect(Buffer.compare(Buffer.from(immediateHwpx), Buffer.from(settledHwpx))).toBe(0)
+
+    const reopened = new HwpDocument(immediateHwpx)
+    expect(reopened.getTextFileText()).toContain('입력직후저장12')
+    reopened.free()
+    docImmediate.free()
+    docSettled.free()
+  })
 })

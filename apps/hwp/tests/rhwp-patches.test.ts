@@ -2043,8 +2043,28 @@ describe('rhwp mobile typing perf patches', () => {
   })
 
   it('caches substituted canvas fonts and short-circuits loaded fontsReady only on host=ieum-mobile', async () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-canvas-font-subst-gen')
     expect(STUDIO_PATCHES).toContain('studio-mobile-canvas-font-cache')
+    const substSource = [
+      'let documentFontSubstitutions = new Map<string, string[]>();',
+      'export function setDocumentFontSubstitutions(next: Map<string, string[]>) {',
+      '  documentFontSubstitutions = next;',
+      '}',
+    ].join('\n')
+    const substPatched = applyPatch('studio-mobile-canvas-font-subst-gen', substSource)
+    const substTranspiled = ts.transpileModule(substPatched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+    const substExports: Record<string, unknown> = {}
+    runInNewContext(substTranspiled, { exports: substExports })
+    const setSubst = substExports.setDocumentFontSubstitutions as (m: Map<string, string[]>) => void
+    const getSubstGen = substExports.getDocumentFontSubstitutionsGeneration as () => number
+    expect(getSubstGen()).toBe(0)
+    setSubst(new Map())
+    expect(getSubstGen()).toBe(1)
+
     const source = [
+      "import { substituteCssFontFamily } from './font-substitution';",
       'const canvasFontResolution = new CanvasFontResolutionScope(',
       '  font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),',
       ');',
@@ -2078,6 +2098,8 @@ describe('rhwp mobile typing perf patches', () => {
     const runCase = async (search: string) => {
       let substCalls = 0
       let readyReads = 0
+      let substGen = 0
+      let localStored = false
       const exportsObj: Record<string, unknown> = {}
       class FakeScope {
         resolve: (font: string) => string
@@ -2096,13 +2118,22 @@ describe('rhwp mobile typing perf patches', () => {
       }
       runInNewContext(transpiled, {
         exports: exportsObj,
+        require: (id: string) => {
+          if (id === './font-substitution') {
+            return {
+              getDocumentFontSubstitutionsGeneration: () => substGen,
+              substituteCssFontFamily: (font: string) => {
+                substCalls += 1
+                return `sub:${substGen}:${localStored ? 1 : 0}:${font}`
+              },
+            }
+          }
+          throw new Error(`unexpected require ${id}`)
+        },
         URLSearchParams,
         CanvasFontResolutionScope: FakeScope,
         scopedHostCanvasFont: () => null,
-        substituteCssFontFamily: (font: string) => {
-          substCalls += 1
-          return `sub:${font}`
-        },
+        getLocalFontState: () => ({ stored: localStored }),
         document: doc,
         globalThis: { location: { search } },
       })
@@ -2112,15 +2143,156 @@ describe('rhwp mobile typing perf patches', () => {
         prepare(m: unknown, b: string, c: () => boolean): Promise<boolean>
       }
       const bridge = new BridgeCtor()
-      expect(scope.resolve('10px Batang')).toBe('sub:10px Batang')
-      expect(scope.resolve('10px Batang')).toBe('sub:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:0:0:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:0:0:10px Batang')
+      // Changing document substitutions invalidates the cache.
+      substGen = 1
+      expect(scope.resolve('10px Batang')).toBe('sub:1:0:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:1:0:10px Batang')
+      // Changing local-font stored state invalidates the cache.
+      localStored = true
+      expect(scope.resolve('10px Batang')).toBe('sub:1:1:10px Batang')
+      // invalidateCanvasMetrics also clears the cache.
       bridge.invalidateCanvasMetrics()
-      expect(scope.resolve('10px Batang')).toBe('sub:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:1:1:10px Batang')
       await bridge.prepare({}, 'canvas2d', () => true)
       return { substCalls, readyReads }
     }
 
-    expect(await runCase('?host=ieum-mobile')).toEqual({ substCalls: 2, readyReads: 0 })
-    expect(await runCase('?chrome=embed')).toEqual({ substCalls: 3, readyReads: 1 })
+    expect(await runCase('?host=ieum-mobile')).toEqual({ substCalls: 4, readyReads: 0 })
+    expect(await runCase('?chrome=embed')).toEqual({ substCalls: 6, readyReads: 1 })
+  })
+
+  it('flushes deferred pagination before mobile embed export/read calls and throws if unfinished', async () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-embed-flush')
+    const source = [
+      'export function makeHandlers(deps: any) {',
+      '  const { initPromise, wasm, inputHandler, documentAgent, plugins } = deps;',
+      '  return {',
+      '    async pageCount() {',
+      '      await initPromise;',
+      '      return wasm.pageCount;',
+      '    },',
+      '    async getPageSvg(page, profile) {',
+      '      await initPromise;',
+      "      // 인자 없는 기존 호출은 종전 경로 그대로(화면 렌더). 인쇄·PDF 호스트는 'print' 를 넘겨",
+      '      // editor_only 노드(#3375/#4379)를 뺀 SVG 를 받는다.',
+      '      return profile === undefined ? wasm.renderPageSvg(page) : wasm.renderPageSvgWithProfile(page, profile);',
+      '    },',
+      '    async exportHwp() {',
+      '      await initPromise;',
+      '      return wasm.exportHwp();',
+      '    },',
+      '    async exportHwpx() {',
+      '      await initPromise;',
+      '      return wasm.exportHwpx();',
+      '    },',
+      '    async exportHml() {',
+      '      await initPromise;',
+      '      return wasm.exportHml();',
+      '    },',
+      '    async getHmlSaveState() {',
+      '      await initPromise;',
+      '      return wasm.getHmlSaveState();',
+      '    },',
+      '    async exportHwpVerify() {',
+      '      await initPromise;',
+      '      return JSON.parse(wasm.exportHwpVerify());',
+      '    },',
+      '    async getDocumentState() {',
+      '      await initPromise;',
+      "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+      '      return documentAgent.getDocumentState();',
+      '    },',
+      '    async getSelectionContext() {',
+      '      await initPromise;',
+      "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+      '      return documentAgent.getSelectionContext();',
+      '    },',
+      '    async pluginInvoke(id, method, args) { await initPromise; return plugins.invoke(id, method, args); },',
+      '  };',
+      '}',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-embed-flush', source)
+    const transpiled = ts.transpileModule(patched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+
+    const runWithSearch = async (search: string, stuckPending = false) => {
+      const flushes: string[] = []
+      const exportsObj: Record<string, unknown> = {}
+      runInNewContext(transpiled, {
+        exports: exportsObj,
+        URLSearchParams,
+        window: { location: { search } },
+      })
+      const makeHandlers = exportsObj.makeHandlers as (
+        d: unknown,
+      ) => Record<string, (...a: unknown[]) => Promise<unknown>>
+      let pending = true
+      const handlers = makeHandlers({
+        initPromise: Promise.resolve(),
+        inputHandler: {
+          flushDeferredPaginationIfNeeded: (reason: string) => {
+            flushes.push(reason)
+            if (!stuckPending) pending = false
+          },
+          hasDeferredPaginationPending: () => pending,
+        },
+        wasm: {
+          pageCount: 3,
+          renderPageSvg: () => '<svg/>',
+          renderPageSvgWithProfile: () => '<svg/>',
+          exportHwp: () => new Uint8Array([1]),
+          exportHwpx: () => new Uint8Array([2]),
+          exportHml: () => new Uint8Array([3]),
+          getHmlSaveState: () => ({ ok: true }),
+          exportHwpVerify: () => '{"ok":true}',
+        },
+        documentAgent: {
+          getDocumentState: () => ({ ok: true }),
+          getSelectionContext: () => ({ ok: true }),
+        },
+        plugins: {
+          invoke: (_id: string, method: string) => method,
+        },
+      })
+      if (stuckPending) {
+        await expect(handlers.exportHwpx()).rejects.toThrow(/Deferred pagination did not finish/)
+        return flushes
+      }
+      await handlers.exportHwp()
+      await handlers.exportHwpx()
+      await handlers.exportHml()
+      await handlers.exportHwpVerify()
+      await handlers.getPageSvg(0)
+      await handlers.pageCount()
+      await handlers.getDocumentState()
+      await handlers.getSelectionContext()
+      await handlers.pluginInvoke('ieum-agent', 'readText', [])
+      await handlers.pluginInvoke('ieum-agent', 'previewPage', [0])
+      // Interactive mobile calls must not trigger a flush.
+      await handlers.pluginInvoke('ieum-agent', 'readMobileTableState', [])
+      await handlers.pluginInvoke('ieum-agent', 'mobileTextSelection', [])
+      return flushes
+    }
+
+    expect(await runWithSearch('?chrome=embed&host=ieum-mobile')).toEqual([
+      'embed-export-hwp',
+      'embed-export-hwpx',
+      'embed-export-hml',
+      'embed-export-hwp-verify',
+      'embed-page-svg',
+      'embed-page-count',
+      'embed-document-state',
+      'embed-selection-context',
+      'embed-plugin:readText',
+      'embed-plugin:previewPage',
+    ])
+    expect(await runWithSearch('?chrome=embed&host=ieum-mobile', true)).toEqual([
+      'embed-export-hwpx',
+    ])
+    // Desktop embed calls stay untouched.
+    expect(await runWithSearch('?chrome=embed')).toEqual([])
   })
 })
