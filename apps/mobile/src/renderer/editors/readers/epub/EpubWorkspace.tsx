@@ -938,9 +938,8 @@ function ReadingScreen({ frame, lang, theme, reader, initialLocation }: EpubWork
   const initialJumpDoneRef = useRef(false)
   // the place the document is at: the chapter kept on screen, else drawn now
   useEffect(() => {
-    const jump = !initialJumpDoneRef.current && initialLocation?.kind === 'epub'
-      ? initialLocation
-      : null
+    const jump =
+      !initialJumpDoneRef.current && initialLocation?.kind === 'epub' ? initialLocation : null
     if (jump) initialJumpDoneRef.current = true
     const place = reader.place
     const targetSpine = jump

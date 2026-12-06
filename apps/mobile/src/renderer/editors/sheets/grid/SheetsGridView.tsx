@@ -81,9 +81,7 @@ export default function SheetsGridView({
   const darkMode = isResolvedThemeDark(theme, nativeSystemDark)
   const darkModeRef = useRef(darkMode)
   darkModeRef.current = darkMode
-  const initialJumpRef = useRef(
-    initialLocation?.kind === 'sheet' ? initialLocation : null,
-  )
+  const initialJumpRef = useRef(initialLocation?.kind === 'sheet' ? initialLocation : null)
 
   useEffect(() => {
     let grid = access.grid

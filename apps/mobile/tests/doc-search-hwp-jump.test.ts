@@ -43,13 +43,25 @@ describe('HWP search jump targeting across body, multiple table cells, and multi
     const ranges = findInRenderedText(root, '위약금')
     expect(ranges).toHaveLength(6)
 
-    const s0Cell2Idx = pickFlowMatchIndex(ranges, { section: 0, sectionOccurrence: 2, occurrence: 2 })
+    const s0Cell2Idx = pickFlowMatchIndex(ranges, {
+      section: 0,
+      sectionOccurrence: 2,
+      occurrence: 2,
+    })
     expect(ranges[s0Cell2Idx]?.startContainer.textContent).toContain('1구역 둘째 칸 위약금 20%')
 
-    const s1Cell1Idx = pickFlowMatchIndex(ranges, { section: 1, sectionOccurrence: 1, occurrence: 4 })
+    const s1Cell1Idx = pickFlowMatchIndex(ranges, {
+      section: 1,
+      sectionOccurrence: 1,
+      occurrence: 4,
+    })
     expect(ranges[s1Cell1Idx]?.startContainer.textContent).toContain('2구역 첫째 칸 위약금 30%')
 
-    const s1Cell2Idx = pickFlowMatchIndex(ranges, { section: 1, sectionOccurrence: 2, occurrence: 5 })
+    const s1Cell2Idx = pickFlowMatchIndex(ranges, {
+      section: 1,
+      sectionOccurrence: 2,
+      occurrence: 5,
+    })
     expect(ranges[s1Cell2Idx]?.startContainer.textContent).toContain('2구역 둘째 칸 위약금 40%')
   })
 })

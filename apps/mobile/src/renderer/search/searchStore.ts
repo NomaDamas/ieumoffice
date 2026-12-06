@@ -78,7 +78,9 @@ function emit(): void {
   for (const fn of listeners) fn()
 }
 
-function setState(patch: Partial<DocSearchState> | ((prev: DocSearchState) => DocSearchState)): void {
+function setState(
+  patch: Partial<DocSearchState> | ((prev: DocSearchState) => DocSearchState),
+): void {
   state = typeof patch === 'function' ? patch(state) : { ...state, ...patch }
   emit()
 }
@@ -250,10 +252,7 @@ export function removeDocSearchTerm(term: string): void {
 
 export function setDocSearchOptions(
   patch: Partial<
-    Pick<
-      DocSearchState,
-      'mode' | 'ignoreWhitespace' | 'wholeWord' | 'caseSensitive' | 'formats'
-    >
+    Pick<DocSearchState, 'mode' | 'ignoreWhitespace' | 'wholeWord' | 'caseSensitive' | 'formats'>
   >,
 ): void {
   setState(patch)

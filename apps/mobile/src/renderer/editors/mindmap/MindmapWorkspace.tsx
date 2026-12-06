@@ -72,11 +72,7 @@ type SidePanelKind = 'none' | 'format' | 'theme'
  * Format & Theme/Layout sheets (docked 360px side panel on >=840px), insert tiles, and topic
  * field sheets.
  */
-export function MindmapWorkspace({
-  doc,
-  workspaceProps,
-  initialLocation,
-}: MindmapWorkspaceProps) {
+export function MindmapWorkspace({ doc, workspaceProps, initialLocation }: MindmapWorkspaceProps) {
   const { frame, mode, canEdit } = workspaceProps
   const { t } = useMobileLocale()
   const { isTablet } = useViewportLayout()

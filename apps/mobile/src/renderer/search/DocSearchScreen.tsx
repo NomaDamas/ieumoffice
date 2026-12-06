@@ -113,7 +113,10 @@ function colToA1(col: number): string {
 function formatLocationLabel(
   location: DocumentJumpTarget,
   fallback: string,
-  t: (key: Parameters<ReturnType<typeof useMobileLocale>['t']>[0], params?: Record<string, string | number>) => string,
+  t: (
+    key: Parameters<ReturnType<typeof useMobileLocale>['t']>[0],
+    params?: Record<string, string | number>,
+  ) => string,
 ): string {
   switch (location.kind) {
     case 'pdf':
@@ -144,7 +147,10 @@ function formatLocationLabel(
   }
 }
 
-function renderHighlightedSentence(sentence: string, highlights: readonly HighlightRange[]): ReactNode {
+function renderHighlightedSentence(
+  sentence: string,
+  highlights: readonly HighlightRange[],
+): ReactNode {
   if (highlights.length === 0) return sentence
   const parts: ReactNode[] = []
   let cursor = 0
@@ -237,8 +243,7 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
     }
   }, [state.open, state.results.length, state.scrollTop, state.terms.length])
 
-  const isRunning =
-    state.progress?.phase === 'walking' || state.progress?.phase === 'searching'
+  const isRunning = state.progress?.phase === 'walking' || state.progress?.phase === 'searching'
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -527,9 +532,7 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
               <Chip
                 selected={state.ignoreWhitespace}
                 data-testid="doc-search-opt-space"
-                onClick={() =>
-                  setDocSearchOptions({ ignoreWhitespace: !state.ignoreWhitespace })
-                }
+                onClick={() => setDocSearchOptions({ ignoreWhitespace: !state.ignoreWhitespace })}
               >
                 {t('docSearchOptIgnoreSpace')}
               </Chip>
@@ -622,7 +625,12 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
       )}
 
       {state.progress && (
-        <div className="doc-search-status-bar" role="status" aria-live="polite" data-testid="doc-search-status">
+        <div
+          className="doc-search-status-bar"
+          role="status"
+          aria-live="polite"
+          data-testid="doc-search-status"
+        >
           <div className="doc-search-status-main">
             {isRunning && <Spinner label={t('docSearchProgressWalking')} />}
             <span className="doc-search-status-text">
@@ -686,7 +694,11 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
           />
         ) : splitLayout ? (
           <div className="doc-search-split" data-testid="doc-search-split-layout">
-            <div className="doc-search-split-sidebar" role="listbox" aria-label={t('docSearchTitle')}>
+            <div
+              className="doc-search-split-sidebar"
+              role="listbox"
+              aria-label={t('docSearchTitle')}
+            >
               {state.results.map((doc) => {
                 const active = selectedDoc?.docId === doc.docId
                 return (

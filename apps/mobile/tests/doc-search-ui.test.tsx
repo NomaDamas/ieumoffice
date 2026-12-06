@@ -360,7 +360,13 @@ describe('DocSearchScreen', () => {
               sentence: '위약금 빠른 결과입니다.',
               highlights: [{ start: 0, end: 3, termIndex: 0 }],
               locationLabel: '줄 1',
-              location: { kind: 'text', lineNumber: 1, charOffset: 0, charLength: 3, query: '위약금' },
+              location: {
+                kind: 'text',
+                lineNumber: 1,
+                charOffset: 0,
+                charLength: 3,
+                query: '위약금',
+              },
             },
           ],
         },
@@ -568,7 +574,9 @@ describe('DocSearchScreen', () => {
     })
 
     await act(async () => {
-      container!.querySelector<HTMLButtonElement>('[data-testid="doc-search-skipped-banner"]')!.click()
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="doc-search-skipped-banner"]')!
+        .click()
       await Promise.resolve()
     })
 

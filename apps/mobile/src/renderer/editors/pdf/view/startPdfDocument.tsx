@@ -182,8 +182,7 @@ export function startPdfDocument(
   const kept = options.keptView ?? createKeptView()
   const useExtension = options.useExtension ?? noExtension
   const source = options.modelSource ?? fixedSource(model)
-  let pendingInitialJump =
-    options.initialLocation?.kind === 'pdf' ? options.initialLocation : null
+  let pendingInitialJump = options.initialLocation?.kind === 'pdf' ? options.initialLocation : null
 
   function PdfWorkspace({ frame, mode, canEdit, lang }: EditorWorkspaceProps) {
     useKeepScreenOn(host.client, mode === 'view')

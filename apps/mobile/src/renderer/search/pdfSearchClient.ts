@@ -24,7 +24,10 @@ interface PdfWorkerLike {
   postMessage(message: PdfWorkerRequest, transfer: Transferable[]): void
   addEventListener(type: 'message', listener: (ev: MessageEvent<PdfWorkerResponse>) => void): void
   addEventListener(type: 'error' | 'messageerror', listener: () => void): void
-  removeEventListener(type: 'message', listener: (ev: MessageEvent<PdfWorkerResponse>) => void): void
+  removeEventListener(
+    type: 'message',
+    listener: (ev: MessageEvent<PdfWorkerResponse>) => void,
+  ): void
   removeEventListener(type: 'error' | 'messageerror', listener: () => void): void
   terminate(): void
 }
@@ -46,7 +49,10 @@ interface PdfJsRangeModule {
     }>
     destroy: () => Promise<void> | void
   }
-  PDFDataRangeTransport: new (length: number, initialData: Uint8Array | null) => {
+  PDFDataRangeTransport: new (
+    length: number,
+    initialData: Uint8Array | null,
+  ) => {
     onDataRange(begin: number, chunk: Uint8Array): void
     abort?: () => void
     requestDataRange(begin: number, end: number): void

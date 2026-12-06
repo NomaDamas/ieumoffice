@@ -92,11 +92,7 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
       const res: unknown =
         kind === 'searchIndex'
           ? await clearSearchIndex(client)
-          : await clearStorage(
-              client,
-              kind,
-              kind === 'recovery' ? activeDocKey : undefined,
-            )
+          : await clearStorage(client, kind, kind === 'recovery' ? activeDocKey : undefined)
       setPending(null)
       const freed =
         res && typeof res === 'object' ? (res as { freedBytes?: unknown }).freedBytes : undefined

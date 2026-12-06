@@ -547,8 +547,7 @@ const pt: DocSearchDict = {
   docSearchSummaryDone: '{hits} ocorrências em {docs} de {total} arquivos',
   docSearchSummaryCancelled: 'Pesquisa interrompida · {hits} ocorrências em {docs} docs',
   docSearchEmptyPromptTitle: 'Pesquise todos os documentos de uma pasta',
-  docSearchEmptyPromptBody:
-    'Adicione palavras-chave para listar todas as frases correspondentes.',
+  docSearchEmptyPromptBody: 'Adicione palavras-chave para listar todas as frases correspondentes.',
   docSearchNoResultsTitle: 'Nenhuma frase correspondente',
   docSearchNoResultsBody: 'Tente menos palavras ou ative Ignorar espaços.',
   docSearchNoFoldersTitle: 'Nenhuma pasta vinculada',

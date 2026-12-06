@@ -28,7 +28,12 @@ export function SkippedDocsSheet({ open, skipped, onClose, onOpenDoc }: SkippedD
   const { t } = useMobileLocale()
 
   return (
-    <Sheet open={open} title={t('docSearchSkippedTitle')} closeLabel={t('cancel')} onClose={onClose}>
+    <Sheet
+      open={open}
+      title={t('docSearchSkippedTitle')}
+      closeLabel={t('cancel')}
+      onClose={onClose}
+    >
       {skipped.length === 0 ? (
         <p className="mobile-muted">{t('docSearchSkippedEmpty')}</p>
       ) : (

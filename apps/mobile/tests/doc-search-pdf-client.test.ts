@@ -31,10 +31,7 @@ describe('PdfSearchQueue', () => {
     await new Promise((r) => setTimeout(r, 10))
     queue.dispose()
 
-    expect(spy).not.toHaveBeenCalledWith(
-      'mobile_doc_search_submit_pdf_pages',
-      expect.anything(),
-    )
+    expect(spy).not.toHaveBeenCalledWith('mobile_doc_search_submit_pdf_pages', expect.anything())
   })
 
   it('destroys PDF.js task on cancel during large range streaming so subsequent PDF search finishes', async () => {
@@ -123,7 +120,12 @@ describe('PdfSearchQueue', () => {
     })
 
     // 1. Start a 40 MB PDF (triggers PDF.js range streaming path) and cancel mid-flight.
-    queue.enqueue({ jobId: 'job-large', docId: 'd-big', name: 'big.pdf', sizeBytes: 40 * 1024 * 1024 })
+    queue.enqueue({
+      jobId: 'job-large',
+      docId: 'd-big',
+      name: 'big.pdf',
+      sizeBytes: 40 * 1024 * 1024,
+    })
     await new Promise((r) => setTimeout(r, 15))
     queue.cancel('job-large')
     for (const resolve of pendingRangeResolvers) resolve(new Uint8Array(0).buffer)
