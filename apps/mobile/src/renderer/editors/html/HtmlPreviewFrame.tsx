@@ -11,6 +11,7 @@ import { IconWebDragGrip } from '../../components/icons/web'
 import { iconPx, useFloatingReporter, useFloatingRow } from '../../ds'
 import { useMobileLocale } from '../../i18n'
 import { attachPinchZoom } from '../pinchZoom'
+import { attachForwardedWheelScroll } from '../wheelScroll'
 import mobileFontCss from '../../assets/fonts/fonts.css?inline'
 import { readElementSnapshot, type ComputedSnapshot } from './htmlComputedStyle'
 import {
@@ -777,7 +778,7 @@ export function HtmlPreviewFrame({
       if (doc) doc.documentElement.style.zoom = scale === 1 ? '' : String(scale)
       measure()
     }
-    return attachPinchZoom(hitLayer, {
+    const disposePinch = attachPinchZoom(hitLayer, {
       getScale: () => htmlZoomRef.current,
       min: 0.5,
       max: 3,
@@ -786,6 +787,20 @@ export function HtmlPreviewFrame({
       onGestureStart: () => reporter.zooming(true),
       onGestureEnd: () => reporter.zooming(false),
     })
+    // Forward trackpad and mouse wheel events through the parent hit layer on iOS WKWebView
+    // where the overlay covers the sandboxed preview iframe in edit mode.
+    const disposeWheel = attachForwardedWheelScroll(
+      hitLayer,
+      () => {
+        const doc = frameRef.current?.contentDocument
+        return doc?.scrollingElement ?? doc?.documentElement ?? null
+      },
+      measure,
+    )
+    return () => {
+      disposeWheel()
+      disposePinch()
+    }
   }, [showParentHitLayer, measure, reporter])
 
   const onHitLayerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {

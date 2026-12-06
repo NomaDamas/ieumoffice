@@ -4,7 +4,7 @@ Uma janela para tarefas diárias com PDF, começando pela tarefa desejada. O res
 
 ## Como funciona
 
-1. Na tela inicial, clique no cartão **Ferramentas de PDF**, ou abra **Ferramentas de PDF** na guia **Página** do editor de PDF. Uma janela separada será aberta.
+1. Na tela inicial, clique em **Ferramentas de PDF ›** ao lado de **Abrir arquivo**, ou abra **Ferramentas de PDF** na guia **Página** do editor de PDF. Uma janela separada será aberta.
 2. Escolha uma tarefa (ou pesquise pelo nome), selecione ou arraste os arquivos necessários, ajuste as opções e clique em **Salvar como novo arquivo**.
 3. Após salvar, **Abrir em uma aba** abre o resultado na hora, **Mostrar na pasta** abre a pasta e **Continuar com este arquivo** envia o resultado direto para outra ferramenta.
 

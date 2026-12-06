@@ -12,7 +12,7 @@ import {
 } from './ai-subscription'
 import { AiSubscriptionCard, type AiSubscriptionCardActions } from './AiSubscriptionCard'
 import { AiCodexNotice } from './AiSubscriptionNotices'
-import { IconCheck } from './icons'
+import { IconCheck, IconChevronRight } from './icons'
 import {
   AI_CONNECT_STEP_KEYS,
   aiConnectAlternatePath,
@@ -93,15 +93,20 @@ export function AiConnectGuide({
                   data-path={option.path}
                   onClick={() => setChosen(option.path)}
                 >
-                  <span className="ai-sub-guide-path-head">
-                    <span className="ai-sub-guide-path-title">{t(option.titleKey)}</span>
-                    {option.badgeKey && (
-                      <span className="ai-sub-guide-badge" data-badge={option.badgeKey}>
-                        {t(option.badgeKey)}
-                      </span>
-                    )}
+                  <span className="ai-sub-guide-path-text">
+                    <span className="ai-sub-guide-path-head">
+                      <span className="ai-sub-guide-path-title">{t(option.titleKey)}</span>
+                      {option.badgeKey && (
+                        <span className="ai-sub-guide-badge" data-badge={option.badgeKey}>
+                          {t(option.badgeKey)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="ai-sub-guide-path-body">{t(option.bodyKey)}</span>
                   </span>
-                  <span className="ai-sub-guide-path-body">{t(option.bodyKey)}</span>
+                  <span className="ai-sub-guide-path-chevron" aria-hidden="true">
+                    <IconChevronRight size={16} />
+                  </span>
                 </button>
               ))}
           </div>
@@ -269,7 +274,6 @@ function CopyInfo({
           {aiSubscriptionText(lang, 'actionConnectHelp')}
         </button>
       )}
-      <p className="ai-sub-note">{aiSubscriptionText(lang, 'guideInfoHint')}</p>
       <button
         type="button"
         className="ai-sub-link"
@@ -279,6 +283,7 @@ function CopyInfo({
       >
         {aiSubscriptionText(lang, copied ? 'copyInfoDone' : 'actionCopyInfo')}
       </button>
+      <p className="ai-sub-note">{aiSubscriptionText(lang, 'guideInfoHint')}</p>
     </div>
   )
 }

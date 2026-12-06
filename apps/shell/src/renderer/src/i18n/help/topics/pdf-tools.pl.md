@@ -4,7 +4,7 @@ Okno do codziennych zadań z plikami PDF, ułożone według czynności. Wynik je
 
 ## Jak to działa
 
-1. Na ekranie głównym kliknij kartę **Narzędzia PDF** lub otwórz **Narzędzia PDF** z karty **Strona** w edytorze PDF. Otworzy się osobne okno.
+1. Na ekranie głównym kliknij **Narzędzia PDF ›** obok **Otwórz plik** lub otwórz **Narzędzia PDF** z karty **Strona** w edytorze PDF. Otworzy się osobne okno.
 2. Wybierz zadanie (lub wyszukaj je po nazwie), wskaż lub upuść potrzebne pliki, ustaw opcje i kliknij **Zapisz jako nowy plik**.
 3. Po zapisaniu **Otwórz na karcie** od razu wyświetla wynik, **Pokaż w folderze** otwiera jego folder, a **Kontynuuj z tym plikiem** przekazuje wynik prosto do kolejnego narzędzia.
 

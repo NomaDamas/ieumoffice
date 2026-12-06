@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-8);
   background: var(--fill-subtle);
@@ -31,7 +31,7 @@
 }
 
 .ai-qc-fix-btn {
-  padding: 4px 9px;
+  padding: 4px 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-6);
   background: var(--ai-card-inset-bg);
@@ -48,14 +48,14 @@
 
 .ai-qc-list {
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 12px;
   list-style: none;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-8);
   background: var(--ai-card-bg);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -63,7 +63,7 @@
 .ai-qc-sev {
   display: inline-block;
   margin-right: 6px;
-  padding: 1px 5px;
+  padding: 2px 6px;
   border-radius: var(--radius-6);
   background: var(--fill-muted);
   color: var(--text-strong);

@@ -10,8 +10,8 @@
 .ai-next-step-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
+  gap: 6px;
+  padding: 4px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-16);
   background: var(--fill-subtle);

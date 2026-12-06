@@ -4,7 +4,7 @@ Una finestra dedicata alle operazioni quotidiane sui PDF, partendo dall’attivi
 
 ## Come funziona
 
-1. Nella schermata Home fai clic sulla scheda **Strumenti PDF**, oppure apri **Strumenti PDF** dalla scheda **Pagina** dell’editor PDF. Si apre una finestra separata.
+1. Nella schermata Home fai clic su **Strumenti PDF ›** accanto ad **Apri file**, oppure apri **Strumenti PDF** dalla scheda **Pagina** dell’editor PDF. Si apre una finestra separata.
 2. Scegli un’operazione (o cercala per nome), seleziona o trascina i file richiesti, imposta le opzioni e fai clic su **Salva come nuovo file**.
 3. Dopo il salvataggio, **Apri in una scheda** mostra subito il risultato, **Mostra nella cartella** apre la cartella e **Continua con questo file** passa direttamente il risultato allo strumento successivo.
 

@@ -2061,63 +2061,59 @@ export function Home({
   }
 
   function renderQuickCards() {
+    // Settings → General decides which kinds show and in what order. Every
+    // editor has the AI, so the tiles carry the format name only (DESIGN.md).
+    const tileKinds = shownKinds.filter(
+      (kind): kind is Exclude<HomeKind, 'pdfTools'> => kind !== 'pdfTools',
+    )
+    const showPdfTools = shownKinds.includes('pdfTools')
     return (
-      <div className="quick-cards">
-        {/* Settings → General decides which kinds show and in what order */}
-        {shownKinds.map((kind) =>
-          kind === 'pdfTools' ? (
+      <>
+        {tileKinds.length > 0 && (
+          <>
+            <div className="quick-group-label">{t('homeNewGroup')}</div>
+            <div className="quick-cards">
+              {tileKinds.map((kind) => (
+                <button
+                  key={kind}
+                  className="quick-card"
+                  data-kind={kind}
+                  data-tip={HOME_KIND_LABEL[kind].sub}
+                  onClick={() => void NEW_ITEM_ACTION[kind]()}
+                >
+                  <FileBadge ext={kind} size={20} />
+                  <span className="quick-title">{t(HOME_KIND_LABEL[kind].title)}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="quick-actions">
+          {/* the one filled button on the home screen */}
+          <button
+            className="quick-open"
+            onClick={() => void window.aiOffice.browse()}
+            data-tip={OPEN_LOCAL_EXTENSIONS}
+          >
+            <FolderIcon size={16} />
+            <span>{t('openLocal')}</span>
+          </button>
+          {showPdfTools && (
             // decision 0030: PDF tasks without AI, in their own window
             <button
-              key={kind}
-              className="quick-card"
-              data-kind={kind}
+              className="quick-pdf-tools"
+              data-kind="pdfTools"
+              data-tip={t('pdfToolsCardSub')}
               onClick={() => void window.aiOfficePdfToolsHome.open()}
             >
-              <FileBadge ext="pdf" size={30} />
-              <span className="quick-text">
-                <span className="quick-title-row">
-                  <span className="quick-title">{t('pdfToolsCard')}</span>
-                </span>
-                <span className="quick-sub">{t('pdfToolsCardSub')}</span>
+              {t('pdfToolsCard')}
+              <span className="quick-pdf-tools-chevron" aria-hidden="true">
+                ›
               </span>
             </button>
-          ) : (
-            <button
-              key={kind}
-              className="quick-card"
-              data-kind={kind}
-              onClick={() => void NEW_ITEM_ACTION[kind]()}
-            >
-              <FileBadge ext={kind} size={30} />
-              <span className="quick-text">
-                <span className="quick-title-row">
-                  <span className="quick-title">{t(HOME_KIND_LABEL[kind].title)}</span>
-                  {/* "AI Docs" already says it; the chip is for titles that do not */}
-                  {!/\bAI\b/.test(t(HOME_KIND_LABEL[kind].title)) && (
-                    <span className="ai-chip">AI</span>
-                  )}
-                </span>
-                <span className="quick-sub">{HOME_KIND_LABEL[kind].sub}</span>
-              </span>
-            </button>
-          ),
-        )}
-        <button
-          className="quick-card"
-          onClick={() => void window.aiOffice.browse()}
-          data-tip={OPEN_LOCAL_EXTENSIONS}
-        >
-          <span className="quick-folder">
-            <FolderIcon size={18} />
-          </span>
-          <span className="quick-text">
-            <span className="quick-title-row">
-              <span className="quick-title">{t('openLocal')}</span>
-            </span>
-            <span className="quick-sub">{OPEN_LOCAL_EXTENSIONS}</span>
-          </span>
-        </button>
-      </div>
+          )}
+        </div>
+      </>
     )
   }
 
@@ -2815,29 +2811,18 @@ export function Home({
     )
   }
 
-  const renderEmpty = (hint: string) => (
-    <p className="empty proj-empty">
-      <svg
-        className="proj-empty-icon"
-        width="48"
-        height="48"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M6.29297 3.75H14.1729C14.4927 3.75 14.7979 3.88392 15.0146 4.11914L18.5566 7.96387C18.7512 8.17512 18.8593 8.45208 18.8594 8.73926V19.1055C18.8593 19.7376 18.346 20.25 17.7139 20.25H6.29297C5.66091 20.2499 5.14855 19.7375 5.14844 19.1055V4.89453C5.14855 4.26247 5.66091 3.75011 6.29297 3.75Z"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M13.8984 4V7.11C13.8984 8.15382 14.7446 9 15.7884 9H18.8984"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-      </svg>
-      <span className="empty-hint">{hint}</span>
-    </p>
+  /** quiet empty state inside the list box: a title line and, when given, one hint line */
+  const renderEmpty = (message: string, hint?: string) => (
+    <div className="empty proj-empty">
+      {hint ? (
+        <>
+          <span className="empty-title">{message}</span>
+          <span className="empty-hint">{hint}</span>
+        </>
+      ) : (
+        <span className="empty-hint">{message}</span>
+      )}
+    </div>
   )
 
   // ── Folder view ────────────────────────────────────────
@@ -3151,9 +3136,6 @@ export function Home({
     return (
       <main className="content">
         <section className="quick-start" aria-label={t('secQuickStart')}>
-          <div className="section-head">
-            <span className="section-label">{t('secQuickStart')}</span>
-          </div>
           {renderQuickCards()}
         </section>
 
@@ -3258,26 +3240,12 @@ export function Home({
   // ── Plain view ────────────────────────────────────────
 
   function renderGlobalContent() {
-    const now = new Date()
-    const hour = now.getHours()
-    const greetKey =
-      hour < 6
-        ? 'greetEvening'
-        : hour < 12
-          ? 'greetMorning'
-          : hour < 18
-            ? 'greetAfternoon'
-            : 'greetEvening'
-    const cjk = lang === 'zh' || lang === 'zh-TW' || lang === 'ja'
-    const greeting = `${t(greetKey)}${cjk ? '。' : '. '}`
     return (
       <main className="content">
         <section className="quick-start" aria-label={t('secQuickStart')}>
           <div className="home-hero">
-            <h1 className="hero-title">
-              {greeting}
-              <span className="hero-ask">{t(greetAskKey)}</span>
-            </h1>
+            {/* one line: the question alone, no time-of-day greeting above it */}
+            <h1 className="hero-title">{t(greetAskKey)}</h1>
           </div>
           {renderQuickCards()}
         </section>
@@ -3400,6 +3368,7 @@ export function Home({
                 : navCounts.recent === 0
                   ? t('emptyRecent')
                   : t('emptyFiltered'),
+              view === 'recent' && navCounts.recent === 0 ? t('emptyRecentHint') : undefined,
             )
           ) : (
             <div className={`recent-table${selectedPaths.length > 0 ? ' has-selection' : ''}`}>

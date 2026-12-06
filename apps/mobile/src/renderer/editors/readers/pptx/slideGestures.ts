@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  WHEEL_IDLE_RESET_MS,
+  WHEEL_TURN_COOLDOWN_MS,
+  WHEEL_TURN_THRESHOLD_PX,
+  createWheelTurnAccumulator,
+  dominantTurnDelta,
+  normalizeWheelDelta,
+} from '../../wheelScroll'
 
 /** Sideways travel (px) that turns the slide. */
 const SWIPE_PX = 48
@@ -50,6 +58,7 @@ export interface SlideGestureOptions {
 
 export interface SlideGestures {
   readonly view: SlideView
+  readonly stageRef: (node: HTMLElement | null) => void
   readonly handlers: {
     onPointerDown(e: PointerEvent<HTMLElement>): void
     onPointerMove(e: PointerEvent<HTMLElement>): void
@@ -97,6 +106,17 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
   const gesture = useRef<{ start: Point; moved: boolean; multi: boolean } | null>(null)
   const pinch = useRef<PinchState | null>(null)
   const pan = useRef<{ from: Point; x: number; y: number } | null>(null)
+  const wheelTurn = useRef(
+    createWheelTurnAccumulator({
+      threshold: WHEEL_TURN_THRESHOLD_PX,
+      idleResetMs: WHEEL_IDLE_RESET_MS,
+      cooldownMs: WHEEL_TURN_COOLDOWN_MS,
+    }),
+  )
+  const [stageEl, setStageEl] = useState<HTMLElement | null>(null)
+  const stageRef = useCallback((node: HTMLElement | null) => {
+    setStageEl(node)
+  }, [])
 
   const setPinch = (next: PinchState | null) => {
     if (!!next !== !!pinch.current) optionsRef.current.onZooming?.(next !== null)
@@ -132,6 +152,7 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
 
   useEffect(() => {
     setView(UNZOOMED)
+    wheelTurn.current.reset({ keepCooldown: true })
   }, [options.resetKey])
 
   const clampPan = (zoom: number, x: number, y: number): SlideView => {
@@ -144,6 +165,32 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
       y: Math.min(maxY, Math.max(-maxY, y)),
     }
   }
+
+  useEffect(() => {
+    if (!stageEl) return
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return
+      const { dx, dy } = normalizeWheelDelta(e, {
+        width: stageEl.clientWidth,
+        height: stageEl.clientHeight,
+      })
+      if (dx === 0 && dy === 0) return
+      e.preventDefault()
+      const current = viewRef.current
+      if (current.zoom > ZOOM_SNAP) {
+        setView(clampPan(current.zoom, current.x - dx, current.y - dy))
+        return
+      }
+      const { onNext, onPrev, rtl } = optionsRef.current
+      const step = wheelTurn.current.feed(dominantTurnDelta(dx, dy, rtl), performance.now())
+      if (step > 0) onNext()
+      else if (step < 0) onPrev()
+    }
+    stageEl.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      stageEl.removeEventListener('wheel', onWheel)
+    }
+  }, [stageEl])
 
   const point = (e: PointerEvent<HTMLElement>): Point => ({ x: e.clientX, y: e.clientY })
 
@@ -193,6 +240,7 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
 
   return {
     view,
+    stageRef,
     handlers: {
       onPointerDown(e) {
         const p = point(e)

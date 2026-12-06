@@ -4,7 +4,7 @@ Ein eigenes Fenster für alltägliche PDF-Aufgaben, geordnet nach dem Ziel. Das 
 
 ## So funktioniert es
 
-1. Klicken Sie auf der Startseite auf die Karte **PDF-Werkzeuge** oder öffnen Sie **PDF-Werkzeuge** über die Registerkarte **Seite** im PDF-Editor. Es öffnet sich ein separates Fenster.
+1. Klicken Sie auf der Startseite auf **PDF-Werkzeuge ›** neben **Datei öffnen** oder öffnen Sie **PDF-Werkzeuge** über die Registerkarte **Seite** im PDF-Editor. Es öffnet sich ein separates Fenster.
 2. Wählen Sie eine Aufgabe (oder suchen Sie nach dem Namen), wählen oder ziehen Sie die benötigten Dateien hinein, legen Sie die Optionen fest und klicken Sie auf **Als neue Datei speichern**.
 3. Nach dem Speichern öffnet **In einem Tab öffnen** das Ergebnis sofort, **Im Ordner anzeigen** zeigt den Ordner und **Mit dieser Datei fortfahren** übergibt das Ergebnis direkt an das nächste Werkzeug.
 

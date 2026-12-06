@@ -400,7 +400,7 @@ describe('opening tabs', () => {
   it('uses module default titles for pathless tabs', () => {
     manager.openSheetsTab()
     manager.openSlidesTab()
-    expect(manager.list().map((t) => t.title)).toEqual(['IeumOffice', 'AI Sheets', 'AI Slides'])
+    expect(manager.list().map((t) => t.title)).toEqual(['IeumOffice', 'Sheets', 'Slides'])
   })
 
   it('opens a mind map tab for a file and for a new, untitled map', () => {
