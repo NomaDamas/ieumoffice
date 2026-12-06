@@ -201,8 +201,8 @@ test.describe('editor choice and AI off', () => {
       const plusMenu = await captureNextMenu(app, () =>
         page.locator('.tab-bar .tab-new-btn').click(),
       )
-      expect(plusMenu).toContain('AI Docs')
-      expect(plusMenu).not.toContain('AI Slides')
+      expect(plusMenu).toContain('Docs')
+      expect(plusMenu).not.toContain('Slides')
 
       // ---- Settings: opens on General, no account / AI / skills sections ----
       const settingsButton = page.getByRole('button', { name: 'Settings', exact: true })
@@ -258,7 +258,7 @@ test.describe('editor choice and AI off', () => {
       const plusAgain = await captureNextMenu(app, () =>
         page.locator('.tab-bar .tab-new-btn').click(),
       )
-      expect(plusAgain).toContain('AI Slides')
+      expect(plusAgain).toContain('Slides')
 
       const saved = await storedSettings(userDataDir)
       expect(saved.aiFeatures).not.toBe(false)

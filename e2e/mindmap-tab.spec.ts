@@ -321,7 +321,7 @@ test.describe('mind map editor in the shell', () => {
       })
       const labels = items.map((item) => item.label)
       expect(labels).toContain('Mind Map')
-      expect(labels.indexOf('Mind Map')).toBe(labels.indexOf('AI HTML') + 1)
+      expect(labels.indexOf('Mind Map')).toBe(labels.indexOf('HTML') + 1)
       expect(items.find((item) => item.label === 'Mind Map')!.hasIcon).toBe(true)
       expect(labels.join(' ')).not.toMatch(/xmind/i)
 

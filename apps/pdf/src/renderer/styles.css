@@ -1674,9 +1674,9 @@ button {
 }
 
 /* keep thumbnails scrolled into view (arrow keys, page follow) clear of the
- * stuck header: 8px + 26px button + 6px */
+ * stuck header: 8px + 28px button + 6px */
 .pdf-thumbs:has(> .pdf-thumbs-header) {
-  scroll-padding-top: 40px;
+  scroll-padding-top: 42px;
 }
 
 .pdf-outline {
@@ -1693,7 +1693,7 @@ button {
   border: none;
   background: none;
   text-align: left;
-  padding: 5px 8px;
+  padding: 6px 8px;
   font-size: 13px;
   line-height: 1.35;
   color: var(--text);
