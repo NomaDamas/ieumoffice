@@ -186,7 +186,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px;
+  padding: 24px;
   background: var(--color-bg-overlay);
   backdrop-filter: blur(4px);
   will-change: opacity;
@@ -248,7 +248,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 8px 16px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border-subtle);
   user-select: none;
@@ -265,14 +265,14 @@
 .ql-title-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   flex: 1;
 }
 
 .ql-badge {
   flex-shrink: 0;
-  padding: 3px 7px;
+  padding: 2px 8px;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
@@ -355,9 +355,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   height: 28px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -406,7 +406,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 14px;
+  padding: 6px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-subtle);
   overflow-x: auto;
@@ -419,7 +419,7 @@
 }
 
 .ql-tab {
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -449,7 +449,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 18px 22px;
+  padding: 16px 24px;
   background: var(--surface);
 }
 
@@ -543,7 +543,7 @@
 }
 
 .ql-doc-h1 {
-  font-size: 19px;
+  font-size: 22px;
   font-weight: 700;
   margin: 16px 0 8px;
   padding-bottom: 4px;
@@ -551,9 +551,9 @@
 }
 
 .ql-doc-h2 {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
-  margin: 14px 0 6px;
+  margin: 12px 0 6px;
 }
 
 .ql-doc-h3 {
@@ -563,14 +563,14 @@
 }
 
 .ql-doc-p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .ql-doc-ul {
-  margin: 0 0 10px;
-  padding-left: 20px;
+  margin: 0 0 8px;
+  padding-left: 24px;
 }
 
 .ql-doc-ul li {
@@ -579,7 +579,7 @@
 
 .ql-doc-code {
   margin: 0 0 12px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 6px;
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
@@ -605,7 +605,7 @@
 
 .ql-table th,
 .ql-table td {
-  padding: 5px 9px;
+  padding: 4px 8px;
   border: 1px solid var(--border-subtle);
   text-align: left;
   white-space: nowrap;
@@ -639,7 +639,7 @@
 }
 
 .ql-slide-card {
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
@@ -653,7 +653,7 @@
 }
 
 .ql-slide-num {
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent);
@@ -669,7 +669,7 @@
 
 .ql-slide-bullets {
   margin: 0;
-  padding-left: 18px;
+  padding-left: 16px;
   color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.55;
@@ -687,13 +687,13 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 3px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
   font-size: 13px;
 }
 
 .ql-mindmap-node[data-depth='0'] {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--accent);
   margin-bottom: 4px;
@@ -717,7 +717,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 7px 14px;
+  padding: 6px 16px;
   background: var(--surface-subtle);
   border-top: 1px solid var(--border-subtle);
   font-size: 12px;

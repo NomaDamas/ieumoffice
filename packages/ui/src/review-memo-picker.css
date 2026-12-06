@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 6px;
+  padding: 8px 12px 6px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-strong);
@@ -59,7 +59,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border-radius: var(--radius-8);
   cursor: pointer;
 }
@@ -79,7 +79,7 @@
 
 .ai-memo-picker-ro {
   font-size: 11px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: var(--radius-6);
   background: var(--fill-muted);
   color: var(--text-tertiary);
@@ -101,7 +101,7 @@
 }
 
 .ai-memo-picker-confirm {
-  padding: 5px 11px;
+  padding: 4px 12px;
   border: none;
   border-radius: var(--radius-8);
   background: var(--color-btn-primary);
@@ -118,7 +118,7 @@
 }
 
 .ai-memo-picker-cancel {
-  padding: 5px 10px;
+  padding: 4px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-8);
   background: transparent;

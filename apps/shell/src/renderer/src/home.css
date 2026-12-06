@@ -109,7 +109,7 @@ body.vib .home {
   width: 232px;
   /* a dragged width never crowds the file list out of a narrow window */
   max-width: 45vw;
-  padding: 18px 12px 16px;
+  padding: 16px 12px;
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
@@ -127,9 +127,9 @@ body.vib .home {
 .sidebar-logo {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding: 0 8px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .logo-lockup {
@@ -161,9 +161,9 @@ body.vib .home {
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: none;
   border-radius: 8px;
   background: none;
@@ -228,9 +228,9 @@ body.vib .home {
 .account-btn {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border: none;
   border-radius: 10px;
   background: none;
@@ -548,7 +548,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 /* group list inside the move-to-group modal (visual language of .picker-tree) */
 .group-picker-list {
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   padding: 4px;
   list-style: none;
   max-height: 200px;
@@ -562,8 +562,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 30px;
-  padding: 3px 8px;
+  min-height: 28px;
+  padding: 2px 8px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -588,7 +588,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .group-picker-new {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .group-picker-new .folder-rename-input {
@@ -610,7 +610,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .load-more {
   display: flex;
   justify-content: center;
-  padding: 14px 0;
+  padding: 12px 0;
 }
 
 .load-more-spinner {
@@ -644,7 +644,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 }
 
 .selection-action {
-  padding: 5px 12px;
+  padding: 4px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -685,8 +685,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 }
 
 .recent-columns {
-  padding-top: 11px;
-  padding-bottom: 11px;
+  padding-top: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
   font-size: 12px;
   font-weight: 600;
@@ -715,8 +715,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 .recent-item {
   width: 100%;
-  padding-top: 14px;
-  padding-bottom: 14px;
+  padding-top: 12px;
+  padding-bottom: 12px;
   cursor: pointer;
   text-align: left;
 }
@@ -816,7 +816,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 .rename-input {
   min-width: 0;
-  padding: 3px 7px;
+  padding: 2px 8px;
   border: 1.5px solid var(--accent);
   border-radius: 6px;
   font: inherit;
@@ -859,8 +859,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 8px;
   background: none;
@@ -911,7 +911,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .row-menu button {
   display: block;
   width: 100%;
-  padding: 7px 10px;
+  padding: 6px 12px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -936,7 +936,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 .row-menu-divider {
   height: 1px;
-  margin: 5px 6px;
+  margin: 4px 6px;
   background: var(--border-subtle);
 }
 
@@ -949,7 +949,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   padding: 8px 16px;
   border-radius: var(--radius-6);
   font: inherit;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -1010,7 +1010,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 .modal h3 {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .modal p {
@@ -1030,7 +1030,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 /* the dialog is the frame: the notice inside drops its own box */
 .first-notice .ai-sub-notice {
-  gap: 10px;
+  gap: 8px;
   padding: 0;
   border: none;
   background: none;
@@ -1053,8 +1053,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 }
 
 .modal-file-list {
-  margin: 10px 0 0;
-  padding: 10px 12px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
   list-style: none;
   background: var(--surface-subtle);
   border-radius: 8px;
@@ -1097,7 +1097,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px 6px;
+  padding: 0 12px 6px;
 }
 
 .folder-panel-title {
@@ -1153,7 +1153,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 }
 
 .folder-unusable {
-  padding: 4px 10px;
+  padding: 4px 12px;
   font-size: 13px;
   color: var(--text-tertiary);
   line-height: 1.5;
@@ -1162,12 +1162,12 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .folder-unusable .btn {
   margin-top: 8px;
   font-size: 13px;
-  padding: 5px 10px;
+  padding: 4px 12px;
 }
 
 .folder-rename-input {
   width: 100%;
-  padding: 3px 6px;
+  padding: 2px 6px;
   border: 1.5px solid var(--accent);
   border-radius: 6px;
   font: inherit;
@@ -1207,7 +1207,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   min-height: 32px;
   padding: 4px 8px 4px 8px;
   border-radius: 8px;
-  margin-bottom: 1px;
+  margin-bottom: 2px;
   cursor: pointer;
   user-select: none;
   outline: none;
@@ -1301,7 +1301,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   position: fixed;
   z-index: 30;
   min-width: 160px;
-  padding: 5px;
+  padding: 6px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1312,7 +1312,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .folder-menu button {
   display: block;
   width: 100%;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -1339,7 +1339,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 /* ---- folder view: sub-folder rows ---- */
 
 .folder-heading {
-  gap: 10px;
+  gap: 8px;
 }
 
 .folder-badge {
@@ -1361,8 +1361,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 .picker-search {
   width: 100%;
-  margin: 4px 0 10px;
-  padding: 7px 10px;
+  margin: 4px 0 8px;
+  padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   font: inherit;
@@ -1394,8 +1394,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 3px 8px;
+  min-height: 28px;
+  padding: 2px 8px;
   border-radius: 6px;
   cursor: pointer;
   user-select: none;
@@ -1452,7 +1452,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 
 .picker-buttons .btn {
   font-size: 14px;
-  padding: 7px 14px;
+  padding: 6px 16px;
 }
 
 .btn-primary {
@@ -1514,13 +1514,13 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 /* ── Project activity timeline (P1) ───────────────────── */
 
 .timeline-section {
-  margin-top: 28px;
+  margin-top: 32px;
 }
 
 .timeline-head {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
   padding: 0;
   border: none;
@@ -1571,8 +1571,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .timeline-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 8px 16px;
   cursor: pointer;
   transition: background 0.1s;
 }
@@ -1665,12 +1665,12 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .cloud-sort-menu button {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
   text-align: left;
   border: none;
   background: none;
-  padding: 8px 11px;
+  padding: 8px 12px;
   font-size: 13px;
   border-radius: 8px;
   cursor: pointer;
@@ -1734,8 +1734,8 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 36px 56px;
+  gap: 8px;
+  padding: 32px 48px;
   background: var(--surface);
   border: 2px dashed var(--accent);
   border-radius: var(--radius-16);
@@ -1892,7 +1892,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 }
 .search-rerank-badge {
   align-self: center;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
@@ -1925,7 +1925,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   grid-template-columns: 24px minmax(0, 1fr) 110px;
   align-items: start;
   gap: 12px;
-  padding: 9px 10px;
+  padding: 8px 12px;
   border-radius: 10px;
   cursor: pointer;
 }
@@ -1943,7 +1943,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
 .search-head {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 .search-name {
@@ -1978,7 +1978,7 @@ html[dir='rtl'] .quick-pdf-tools-chevron {
   background: var(--search-hit-bg);
   color: inherit;
   border-radius: 2px;
-  padding: 0 1px;
+  padding: 0;
 }
 .search-time {
   font-size: 13px;
@@ -2019,8 +2019,8 @@ html[dir='rtl'] .quick-title {
 .kb-ask-headbar {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  padding: 14px 2px 10px;
+  gap: 8px;
+  padding: 12px 2px 8px;
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 12px;
 }
@@ -2041,7 +2041,7 @@ html[dir='rtl'] .quick-title {
   overflow-x: auto;
 }
 .kb-ask-scope .filter-pill {
-  padding: 5px 12px;
+  padding: 4px 12px;
   font-size: 13px;
 }
 .kb-ask-scope .filter-pill:disabled {
@@ -2079,7 +2079,7 @@ html[dir='rtl'] .quick-title {
 }
 .kb-ask-hero h3 {
   margin: 0 0 6px;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 500;
 }
 .kb-ask-hero > p {
@@ -2092,17 +2092,17 @@ html[dir='rtl'] .quick-title {
 .kb-ask-steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  margin: 26px 0 20px;
+  margin: 24px 0 16px;
 }
 .kb-ask-step {
   background: var(--surface-subtle);
   border-radius: 12px;
-  padding: 13px 14px;
+  padding: 12px 16px;
   text-align: left;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-start;
 }
 .kb-ask-step-num {
@@ -2124,7 +2124,7 @@ html[dir='rtl'] .quick-title {
   display: block;
   font-size: 13px;
   font-weight: 500;
-  margin: 1px 0 3px;
+  margin: 2px 0;
 }
 .kb-ask-step > div > span {
   font-size: 12px;
@@ -2140,11 +2140,11 @@ html[dir='rtl'] .quick-title {
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   background: var(--color-btn-primary);
   color: var(--color-btn-primary-text);
   border-radius: 10px;
-  padding: 9px 18px;
+  padding: 8px 16px;
   cursor: pointer;
   transition: background var(--transition-fast, 150ms);
 }
@@ -2209,7 +2209,7 @@ html[dir='rtl'] .quick-title {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 7px;
+  margin-bottom: 6px;
 }
 .kb-ask .ai-input-box {
   margin-top: 8px;
@@ -2227,9 +2227,9 @@ html[dir='rtl'] .quick-title {
   resize: none;
   border: none;
   background: none;
-  padding: 0 14px;
+  padding: 0 16px;
   margin: 12px 0 4px;
-  font-size: 16px;
+  font-size: 14px;
   font-family: inherit;
   line-height: 24px;
   outline: none;
@@ -2244,15 +2244,15 @@ html[dir='rtl'] .quick-title {
 .kb-ask .ai-input-footer {
   display: flex;
   align-items: center;
-  padding: 4px 8px 8px 10px;
+  padding: 4px 8px 8px 12px;
 }
 .kb-ask .ai-send-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-left: auto;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   border-radius: 35%;
@@ -2278,10 +2278,10 @@ html[dir='rtl'] .quick-title {
 .kb-ask-tool-note {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 12px;
   color: var(--text-secondary);
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--surface-subtle);
   border: 1px solid var(--border-subtle);
@@ -2327,10 +2327,10 @@ html[dir='rtl'] .quick-title {
   font: inherit;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   font-size: 12px;
   color: var(--text-secondary);
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -2389,8 +2389,8 @@ html[dir='rtl'] .quick-title {
   font-size: 13px;
   background: var(--accent-soft);
   border-radius: 6px;
-  padding: 1px 7px;
-  margin: 0 1px;
+  padding: 2px 8px;
+  margin: 0 2px;
   vertical-align: 1px;
 }
 .kb-ask-assistant a:hover {
