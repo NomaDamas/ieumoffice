@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { DocxEditorHandle } from '../src/renderer/editors/docx/contract'
 import { useDocxHistory } from '../src/renderer/editors/docx/ui/useDocxHistory'
 import type { EditorQuickActionItem } from '../src/renderer/shell/EditorShell'
 import { createDocxFakeHandle } from './helpers/docxFakeHandle'
