@@ -26,6 +26,7 @@ import android.print.PrintManager
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
@@ -440,16 +441,34 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         }
         @Suppress("DEPRECATION")
         val uri: Uri? = when (action) {
-            Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data ?: firstClipUri(intent)
+            Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM) ?: firstClipUri(intent)
             else -> null
         }
-        if (uri == null) return
+        if (uri == null) {
+            if (
+                action == Intent.ACTION_VIEW ||
+                action == Intent.ACTION_EDIT ||
+                action == Intent.ACTION_SEND
+            ) {
+                Log.w(LOG_TAG, "captureIncomingIntent: ignoring $action without URI (mime=${intent.type})")
+            }
+            return
+        }
         if (action == Intent.ACTION_SEND && isPicture(uri, intent.type)) {
             queueIncomingBatch(listOf(uri), notifyWebView)
             return
         }
         queueSingleDocument(intent, uri, notifyWebView)
+    }
+
+    private fun firstClipUri(intent: Intent): Uri? {
+        val clip = intent.clipData ?: return null
+        for (i in 0 until clip.itemCount) {
+            val uri = clip.getItemAt(i).uri
+            if (uri != null) return uri
+        }
+        return null
     }
 
     private fun queueSingleDocument(intent: Intent, uri: Uri, notifyWebView: Boolean) {
@@ -463,13 +482,24 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                     if (writable) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
                 activity.contentResolver.takePersistableUriPermission(uri, mask)
                 persisted = true
-            } catch (_: SecurityException) {
+            } catch (err: SecurityException) {
                 // Fall back to ephemeral read-only session.
+                Log.w(LOG_TAG, "queueSingleDocument: persistable grant refused (${err.javaClass.simpleName})")
             }
         }
+        val resolvedName = resolveDisplayName(uri, intent.type)
+        val resolvedMime = try {
+            activity.contentResolver.getType(uri)
+        } catch (_: Exception) {
+            null
+        } ?: intent.type
+        Log.i(
+            LOG_TAG,
+            "queueSingleDocument: action=${intent.action} scheme=${uri.scheme} mime=$resolvedMime ext=${nameExtension(resolvedName)} ephemeral=${!persisted}"
+        )
         val payload = JSObject().apply {
             put("uri", uri.toString())
-            put("name", queryDisplayName(uri))
+            put("name", resolvedName)
             put("writable", writable && persisted)
             put("ephemeral", !persisted)
         }
@@ -504,7 +534,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val resolver = activity.contentResolver
         // Names and types are read now, while the share grant is surely valid.
         val sources = uris.map { uri ->
-            val name = queryDisplayName(uri)
+            val name = resolveDisplayName(uri)
             val mime = try {
                 resolver.getType(uri)
             } catch (_: Exception) {
@@ -687,7 +717,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         }
         val payload = JSObject().apply {
             put("uri", uri.toString())
-            put("name", queryDisplayName(uri))
+            put("name", resolveDisplayName(uri, data.type))
             put("writable", writable)
             put("ephemeral", !persisted)
         }
@@ -703,7 +733,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         if (perm != null && perm.isReadPermission) {
             val payload = JSObject().apply {
                 put("uri", uri.toString())
-                put("name", queryDisplayName(uri))
+                put("name", resolveDisplayName(uri))
                 put("writable", perm.isWritePermission)
                 put("ephemeral", false)
             }
@@ -1304,11 +1334,14 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 } }
                 invoke.resolve(JSObject().apply { put("size", size) })
             } catch (err: SecurityException) {
-                invoke.reject("PERMISSION_DENIED: ${err.message}")
+                Log.e(LOG_TAG, "copyUriToFile: PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
+                invoke.reject("PERMISSION_DENIED: ${err.javaClass.simpleName}")
             } catch (err: FileNotFoundException) {
-                invoke.reject("PERMISSION_DENIED: ${err.message}")
+                Log.e(LOG_TAG, "copyUriToFile: NOT_FOUND/PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
+                invoke.reject("PERMISSION_DENIED: ${err.javaClass.simpleName}")
             } catch (err: Exception) {
-                invoke.reject("INTERNAL_ERROR: ${err.message}")
+                Log.e(LOG_TAG, "copyUriToFile: INTERNAL_ERROR scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
+                invoke.reject("INTERNAL_ERROR: ${err.javaClass.simpleName}")
             }
         }
     }
@@ -1754,7 +1787,54 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         return if (segment.isNullOrBlank()) "document" else segment
     }
 
+    /**
+     * Resolves a display name for `uri`, appending an extension inferred from the provider's MIME
+     * type (or the incoming intent's MIME type) when the display name has no extension at all.
+     * Some file managers and messaging apps expose extensionless content:// names even when the
+     * MIME type is `text/markdown` or `text/plain`.
+     */
+    private fun resolveDisplayName(uri: Uri, fallbackMime: String? = null): String {
+        val raw = queryDisplayName(uri)
+        val dot = raw.lastIndexOf('.')
+        if (dot > 0 && dot < raw.length - 1) return raw
+        val providerMime = try {
+            activity.contentResolver.getType(uri)
+        } catch (_: Exception) {
+            null
+        }
+        val ext = extensionForMime(providerMime) ?: extensionForMime(fallbackMime) ?: return raw
+        return "$raw.$ext"
+    }
+
+    private fun nameExtension(name: String): String {
+        val dot = name.lastIndexOf('.')
+        return if (dot > 0 && dot < name.length - 1) name.substring(dot + 1).lowercase() else ""
+    }
+
+    private fun extensionForMime(rawMime: String?): String? {
+        val mime = rawMime?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        return when (mime) {
+            "text/markdown", "text/x-markdown" -> "md"
+            "text/plain" -> "txt"
+            "text/html" -> "html"
+            "text/csv", "text/comma-separated-values" -> "csv"
+            "application/pdf" -> "pdf"
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
+            "application/vnd.ms-excel.sheet.macroenabled.12" -> "xlsm"
+            "application/vnd.ms-excel" -> "xls"
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> "pptx"
+            "application/epub+zip" -> "epub"
+            "application/x-hwp", "application/haansofthwp", "application/vnd.hancom.hwp" -> "hwp"
+            "application/hwp+zip", "application/vnd.hancom.hwpx", "application/haansofthwpx" -> "hwpx"
+            "application/vnd.xmind.workbook", "application/x-xmind" -> "xmind"
+            else -> null
+        }
+    }
+
     private companion object {
+        const val LOG_TAG = "IeumFilePlugin"
+
         /** Received files go to `<cache>/ieum-tmp/home/incoming/<batchId>/` (T6 temp area). */
         const val INCOMING_DIR = "ieum-tmp/home/incoming"
 

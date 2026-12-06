@@ -146,4 +146,9 @@ export const ja = {
   webEditorCrashRecoveryFailed:
     '変更内容を復元用コピーとして残せませんでした。戻るときに保存するか確認します。',
   webEditorCrashBack: '戻る',
+  webLargeTextChunkedNotice:
+    '文書が大きいため、読み取り専用で部分ごとに表示しています。元のファイルは共有できます。',
+  webChunkLoadFailed: 'この部分を読み込めませんでした。',
+  webChunkRetry: '再試行',
+  webShareFailed: 'ファイルを共有できませんでした。もう一度お試しください。',
 } as const satisfies Record<keyof typeof zh, string>

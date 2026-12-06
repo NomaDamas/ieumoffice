@@ -16,11 +16,23 @@ export {
 } from './save-new-file'
 export {
   IDENTITY_TEXT_ENVELOPE,
+  decodeUtf32,
+  detectTextEncodingHeader,
   parseTextEnvelope,
   serializeTextEnvelope,
   type ParsedTextEnvelope,
   type TextEnvelope,
 } from './text-envelope'
+export {
+  DEFAULT_INLINE_TEXT_MAX_BYTES,
+  DEFAULT_LINE_SNAP_MAX_BYTES,
+  DEFAULT_TEXT_CHUNK_BYTES,
+  chunkCountFor,
+  createTextChunkSource,
+  detectTextChunkHeader,
+  type MobileTextChunkSource,
+  type TextChunkHeader,
+} from './text-chunks'
 export { createTextSessionStore, type OpenedText, type TextSessionStore } from './text-sessions'
 export {
   base64ToBytes,

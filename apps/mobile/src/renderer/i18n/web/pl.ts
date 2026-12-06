@@ -147,4 +147,9 @@ export const pl = {
   webEditorCrashRecoveryFailed:
     'Nie można zachować zmian jako kopii odzyskiwania. Po powrocie pojawi się pytanie, czy je zapisać.',
   webEditorCrashBack: 'Wróć',
+  webLargeTextChunkedNotice:
+    'Ten dokument jest duży, dlatego jest wyświetlany fragmentami w trybie tylko do odczytu. Nadal możesz udostępnić oryginał.',
+  webChunkLoadFailed: 'Nie udało się wczytać tej części.',
+  webChunkRetry: 'Ponów',
+  webShareFailed: 'Nie udało się udostępnić pliku. Spróbuj ponownie.',
 } as const satisfies Record<keyof typeof zh, string>

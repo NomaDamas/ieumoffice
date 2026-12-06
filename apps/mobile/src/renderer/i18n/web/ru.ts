@@ -146,4 +146,9 @@ export const ru = {
   webEditorCrashRecoveryFailed:
     'Не удалось сохранить изменения в копию для восстановления. При возврате вас спросят, сохранить ли их.',
   webEditorCrashBack: 'Назад',
+  webLargeTextChunkedNotice:
+    'Документ слишком большой, поэтому он отображается по частям в режиме только для чтения. Оригинал по-прежнему можно отправить.',
+  webChunkLoadFailed: 'Не удалось загрузить эту часть.',
+  webChunkRetry: 'Повторить',
+  webShareFailed: 'Не удалось поделиться файлом. Попробуйте ещё раз.',
 } as const satisfies Record<keyof typeof zh, string>

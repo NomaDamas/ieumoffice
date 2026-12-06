@@ -141,4 +141,8 @@ export const zh = {
   webEditorCrashRecoverySaved: '修改已保存为恢复副本。',
   webEditorCrashRecoveryFailed: '无法将修改保存为恢复副本。返回时会询问是否保存。',
   webEditorCrashBack: '返回',
+  webLargeTextChunkedNotice: '文档较大，现以只读方式分段显示。仍可分享原文件。',
+  webChunkLoadFailed: '无法加载这一部分。',
+  webChunkRetry: '重试',
+  webShareFailed: '无法分享文件，请重试。',
 } as const

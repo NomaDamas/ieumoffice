@@ -146,4 +146,9 @@ export const hi = {
   webEditorCrashRecoveryFailed:
     'आपके बदलाव पुनर्प्राप्ति प्रति के रूप में नहीं रखे जा सके। वापस जाने पर पूछा जाएगा कि उन्हें सहेजना है या नहीं।',
   webEditorCrashBack: 'वापस जाएँ',
+  webLargeTextChunkedNotice:
+    'यह दस्तावेज़ बड़ा है, इसलिए इसे केवल-पढ़ने के लिए भागों में दिखाया जा रहा है। आप मूल फ़ाइल फिर भी साझा कर सकते हैं।',
+  webChunkLoadFailed: 'यह भाग लोड नहीं हो सका।',
+  webChunkRetry: 'पुनः प्रयास करें',
+  webShareFailed: 'फ़ाइल साझा नहीं की जा सकी। कृपया पुनः प्रयास करें।',
 } as const satisfies Record<keyof typeof zh, string>

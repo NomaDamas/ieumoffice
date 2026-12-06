@@ -150,4 +150,9 @@ export const de = {
   webEditorCrashRecoveryFailed:
     'Ihre Änderungen konnten nicht als Wiederherstellungskopie gesichert werden. Beim Zurückgehen werden Sie gefragt, ob Sie speichern möchten.',
   webEditorCrashBack: 'Zurück',
+  webLargeTextChunkedNotice:
+    'Dieses Dokument ist groß und wird schreibgeschützt abschnittsweise angezeigt. Das Original lässt sich weiterhin teilen.',
+  webChunkLoadFailed: 'Dieser Abschnitt konnte nicht geladen werden.',
+  webChunkRetry: 'Erneut versuchen',
+  webShareFailed: 'Die Datei konnte nicht geteilt werden. Bitte versuche es erneut.',
 } as const satisfies Record<keyof typeof zh, string>

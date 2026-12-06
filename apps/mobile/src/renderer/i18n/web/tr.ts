@@ -145,4 +145,9 @@ export const tr = {
   webEditorCrashRecoveryFailed:
     'Değişiklikleriniz kurtarma kopyası olarak saklanamadı. Geri döndüğünüzde kaydetmek isteyip istemediğiniz sorulacak.',
   webEditorCrashBack: 'Geri dön',
+  webLargeTextChunkedNotice:
+    'Bu belge büyük olduğu için salt okunur olarak bölüm bölüm gösteriliyor. Orijinal dosyayı yine de paylaşabilirsiniz.',
+  webChunkLoadFailed: 'Bu bölüm yüklenemedi.',
+  webChunkRetry: 'Yeniden dene',
+  webShareFailed: 'Dosya paylaşılamadı. Lütfen tekrar deneyin.',
 } as const satisfies Record<keyof typeof zh, string>
