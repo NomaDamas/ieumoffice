@@ -478,4 +478,46 @@ describe('DocSearchScreen', () => {
     // Late event after cancel was discarded
     expect(container.textContent).not.toContain('late-ghost.docx')
   })
+
+  it('clicking Stop cancels synchronously without triggering form submit to restart search', async () => {
+    const { host, invoke } = makeMockHost()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      openDocSearch({ kind: 'allFolders' })
+      setDocSearchInputDraft('위약금')
+    })
+
+    await act(async () => {
+      root!.render(
+        <MobileLocaleProvider lang="ko">
+          <DocSearchScreen host={host} />
+        </MobileLocaleProvider>,
+      )
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="doc-search-run"]')!.click()
+      await Promise.resolve()
+    })
+
+    const stopBtn = container.querySelector<HTMLButtonElement>('[data-testid="doc-search-stop"]')
+    expect(stopBtn).not.toBeNull()
+
+    await act(async () => {
+      stopBtn!.click()
+      await Promise.resolve()
+    })
+
+    const startCalls = invoke.mock.calls.filter(([cmd]) => cmd === 'mobile_doc_search_start')
+    const cancelCalls = invoke.mock.calls.filter(([cmd]) => cmd === 'mobile_doc_search_cancel')
+    expect(startCalls).toHaveLength(1)
+    expect(cancelCalls).toHaveLength(1)
+    expect(container.querySelector('[data-testid="doc-search-stop"]')).toBeNull()
+    expect(container.querySelector('[data-testid="doc-search-run"]')).not.toBeNull()
+  })
 })

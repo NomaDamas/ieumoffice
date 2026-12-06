@@ -387,15 +387,21 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
           />
           {isRunning ? (
             <Button
+              key="stop"
               type="button"
               variant="danger"
               data-testid="doc-search-stop"
-              onClick={() => void stopDocSearch(client)}
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                void stopDocSearch(client)
+              }}
             >
               {t('docSearchStop')}
             </Button>
           ) : (
             <Button
+              key="run"
               type="submit"
               variant="primary"
               disabled={!canRun}
