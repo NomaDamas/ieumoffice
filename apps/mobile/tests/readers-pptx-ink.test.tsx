@@ -1029,4 +1029,134 @@ describe('PPTX ink UI flow, non-modal sheet, gestures, and tablet layout', () =>
     },
     SLOW,
   )
+
+  it(
+    'blocks wheel slide turns in pen/highlighter/eraser modes while keeping zoomed wheel pan and navigate-mode turns',
+    async () => {
+      await mountPptx('edit')
+      const stage = byTestId('pptx-stage')!
+      const layer = byTestId('pptx-ink-layer')!
+      const wheel = (deltaY: number, deltaX = 0) => {
+        act(() => {
+          stage.dispatchEvent(
+            new WheelEvent('wheel', { deltaX, deltaY, bubbles: true, cancelable: true }),
+          )
+        })
+      }
+
+      // Pen, highlighter, and eraser (singlePointer='none'): wheel at 1x does NOT turn slides
+      for (const toolTestId of ['pptx-tool-pen', 'pptx-tool-highlighter', 'pptx-tool-eraser']) {
+        const btn = byTestId(toolTestId)!
+        if (btn.getAttribute('aria-pressed') !== 'true') await click(btn)
+        wheel(120)
+        expect(byTestId('pptx-position')!.textContent).toBe('1 / 5')
+      }
+
+      // Stylus mode (singlePointer='swipe-pan'): wheel at 1x still does NOT turn slides
+      await click(byTestId('pptx-tool-pen'))
+      dispatchPointer(layer, 'pointerdown', {
+        pointerId: 30,
+        pointerType: 'pen',
+        clientX: 100,
+        clientY: 100,
+      })
+      dispatchPointer(layer, 'pointerup', {
+        pointerId: 30,
+        pointerType: 'pen',
+        clientX: 100,
+        clientY: 100,
+      })
+      wheel(120)
+      expect(byTestId('pptx-position')!.textContent).toBe('1 / 5')
+
+      // While zoomed in ink mode, wheel still pans the zoomed slide
+      dispatchPointer(stage, 'pointerdown', {
+        pointerId: 31,
+        pointerType: 'touch',
+        clientX: 120,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointerdown', {
+        pointerId: 32,
+        pointerType: 'touch',
+        clientX: 220,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointermove', {
+        pointerId: 31,
+        pointerType: 'touch',
+        clientX: 70,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointermove', {
+        pointerId: 32,
+        pointerType: 'touch',
+        clientX: 270,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointerup', {
+        pointerId: 31,
+        pointerType: 'touch',
+        clientX: 70,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointerup', {
+        pointerId: 32,
+        pointerType: 'touch',
+        clientX: 270,
+        clientY: 100,
+      })
+      expect(stage.getAttribute('data-zoomed')).toBe('true')
+      wheel(15, 25)
+      const zoomBox = stage.querySelector<HTMLElement>('.mobile-pptx-zoom')!
+      expect(zoomBox.style.transform).toContain('translate(-25px, -15px)')
+      expect(byTestId('pptx-position')!.textContent).toBe('1 / 5')
+
+      // Leaving ink mode (to Notes / view) resets to navigate mode and wheel turns slides again
+      await click(byTestId('editor-mode-toggle'))
+      await waitFor(() => byTestId('pptx-tool-pen') === null)
+      // Return to 1x by jumping slides or toggling view; stage resets zoom only on slide change,
+      // so reset zoom via pinch back to 1x first.
+      dispatchPointer(stage, 'pointerdown', {
+        pointerId: 33,
+        pointerType: 'touch',
+        clientX: 70,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointerdown', {
+        pointerId: 34,
+        pointerType: 'touch',
+        clientX: 270,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointermove', {
+        pointerId: 33,
+        pointerType: 'touch',
+        clientX: 120,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointermove', {
+        pointerId: 34,
+        pointerType: 'touch',
+        clientX: 220,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointerup', {
+        pointerId: 33,
+        pointerType: 'touch',
+        clientX: 120,
+        clientY: 100,
+      })
+      dispatchPointer(stage, 'pointerup', {
+        pointerId: 34,
+        pointerType: 'touch',
+        clientX: 220,
+        clientY: 100,
+      })
+      expect(stage.getAttribute('data-zoomed')).toBeNull()
+      wheel(120)
+      expect(byTestId('pptx-position')!.textContent).toBe('2 / 5')
+    },
+    SLOW,
+  )
 })

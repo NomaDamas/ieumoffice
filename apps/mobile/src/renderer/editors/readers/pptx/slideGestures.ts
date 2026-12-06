@@ -25,11 +25,12 @@ export interface SlideView {
 const UNZOOMED: SlideView = { zoom: 1, x: 0, y: 0 }
 
 /**
- * How a single pointer behaves on the stage:
- * - `'navigate'`: swipe/tap turns slides at 1×; dragging pans while zoomed (default).
- * - `'swipe-pan'`: swipe turns slides at 1× and dragging pans while zoomed, but edge taps
- *   are off (stylus ink mode: prevents accidental slide turns when resting a hand).
- * - `'none'`: single-pointer gestures are left to the ink layer; two fingers still pinch/pan.
+ * How a single pointer (and wheel slide-turning) behaves on the stage:
+ * - `'navigate'`: swipe/tap/wheel turns slides at 1×; dragging or wheel pans while zoomed (default).
+ * - `'swipe-pan'`: swipe turns slides at 1× and dragging/wheel pans while zoomed, but edge taps
+ *   and wheel slide-turning are off (stylus ink mode: prevents accidental turns while inking).
+ * - `'none'`: single-pointer gestures are left to the ink layer and wheel slide-turning is off;
+ *   two fingers still pinch/pan and wheel still pans while zoomed.
  */
 export type SlideSinglePointerMode = 'navigate' | 'swipe-pan' | 'none'
 
@@ -166,6 +167,8 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     }
   }
 
+  const singleMode = (): SlideSinglePointerMode => optionsRef.current.singlePointer ?? 'navigate'
+
   useEffect(() => {
     if (!stageEl) return
     const onWheel = (e: WheelEvent) => {
@@ -179,6 +182,11 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
       const current = viewRef.current
       if (current.zoom > ZOOM_SNAP) {
         setView(clampPan(current.zoom, current.x - dx, current.y - dy))
+        return
+      }
+      // In ink modes (pen/highlighter/eraser), wheel must not turn slides.
+      if (singleMode() !== 'navigate') {
+        wheelTurn.current.reset()
         return
       }
       const { onNext, onPrev, rtl } = optionsRef.current
@@ -197,8 +205,6 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
   const startPan = (from: Point) => {
     pan.current = { from, x: viewRef.current.x, y: viewRef.current.y }
   }
-
-  const singleMode = (): SlideSinglePointerMode => optionsRef.current.singlePointer ?? 'navigate'
 
   const end = (e: PointerEvent<HTMLElement>, cancelled: boolean) => {
     if (!pointers.current.has(e.pointerId)) return
