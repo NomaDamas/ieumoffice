@@ -1,7 +1,7 @@
 # 모바일 PPT 슬라이드 위 펜 메모 설계
 
-상태: **주인 승인 완료(Q1~Q7 모두 권장안, 2단계 구현 진행 중)** · 2026-12-06  
-근거: 안드로이드 알파 의견 시트 5행(2026-11-29, 갤럭시 S21 FE / Android 16), [결정 0194](../tracking/decisions/0194-mobile-v2-track-owner-decisions.md)(PPT 발표자 노트 쓰기, PR #741), [결정 0198](../tracking/decisions/0198-mobile-read-only-ai-and-pdf-export.md)(PPT 읽기 전용 AI·가리기·PDF 내보내기), [결정 0224](../tracking/decisions/0224-mobile-logo-indigo-and-one-shape.md) · [`apps/mobile/DESIGN.md`](../../apps/mobile/DESIGN.md)  
+상태: **주인 승인 완료(Q1~Q7 모두 권장안, 2단계 구현 완료 · [결정 0226](../tracking/decisions/0226-mobile-pptx-ink.md))** · 2026-12-06  
+근거: 안드로이드 알파 의견 시트 5행(2026-11-29, 갤럭시 S21 FE / Android 16), [결정 0194](../tracking/decisions/0194-mobile-v2-track-owner-decisions.md)(PPT 발표자 노트 쓰기, PR #741), [결정 0198](../tracking/decisions/0198-mobile-read-only-ai-and-pdf-export.md)(PPT 읽기 전용 AI·가리기·PDF 내보내기), [결정 0224](../tracking/decisions/0224-mobile-logo-indigo-and-one-shape.md), [결정 0226](../tracking/decisions/0226-mobile-pptx-ink.md) · [`apps/mobile/DESIGN.md`](../../apps/mobile/DESIGN.md)  
 화면 시안: `F:\ieum-scratch\mobile-alpha-1206\t5-pptx-ink\design\` (별도 HTML 시안 4종)
 
 ## 주인 결정(12-06): Q1~Q7 권장안

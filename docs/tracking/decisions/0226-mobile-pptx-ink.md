@@ -1,4 +1,4 @@
-# 결정 NNNN: 모바일 PPT 슬라이드 위 자유형 펜 메모 저장 형식과 편집 통합
+# 결정 0226: 모바일 PPT 슬라이드 위 자유형 펜 메모 저장 형식과 편집 통합
 
 - 상태: 확정(주인 승인 2026-12-06, Q1~Q7 모두 권장안)
 - 관련 문서: [모바일 PPT 슬라이드 위 펜 메모 설계](../../plans/mobile-pptx-ink.md), [결정 0194](0194-mobile-v2-track-owner-decisions.md), [결정 0198](0198-mobile-read-only-ai-and-pdf-export.md), [결정 0224](0224-mobile-logo-indigo-and-one-shape.md)
