@@ -4,7 +4,7 @@ Günlük PDF işleri için görev odaklı ayrı bir pencere. Sonuç her zaman ye
 
 ## Nasıl çalışır
 
-1. Giriş ekranında **PDF araçları** kartına tıklayın veya PDF düzenleyicisinin **Sayfa** sekmesinden **PDF araçları** penceresini açın. Ayrı bir pencere açılır.
+1. Giriş ekranında **Dosya aç** yanındaki **PDF araçları ›** düğmesine tıklayın veya PDF düzenleyicisinin **Sayfa** sekmesinden **PDF araçları** penceresini açın. Ayrı bir pencere açılır.
 2. Bir görev seçin (veya adıyla arayın), gereken dosyaları seçin ya da sürükleyip bırakın, seçenekleri ayarlayın ve **Yeni dosya olarak kaydet** düğmesine tıklayın.
 3. Kaydettikten sonra **Sekmede aç** sonucu hemen gösterir, **Klasörde göster** klasörü açar ve **Bu dosyayla devam et** sonucu doğrudan başka bir araca aktarır.
 

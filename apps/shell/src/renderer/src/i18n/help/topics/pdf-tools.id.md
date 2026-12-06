@@ -4,7 +4,7 @@ Jendela khusus untuk pekerjaan PDF sehari-hari, dimulai dari tugas yang ingin di
 
 ## Cara menggunakan
 
-1. Di Beranda, klik kartu **Alat PDF**, atau buka **Alat PDF** dari tab **Halaman** di editor PDF. Jendela terpisah akan terbuka.
+1. Di Beranda, klik **Alat PDF ›** di sebelah **Buka file**, atau buka **Alat PDF** dari tab **Halaman** di editor PDF. Jendela terpisah akan terbuka.
 2. Pilih tugas (atau cari berdasarkan nama), pilih atau seret file yang dibutuhkan, atur opsi, lalu klik **Simpan sebagai file baru**.
 3. Setelah disimpan, **Buka di tab** langsung membuka hasilnya, **Tampilkan di folder** membuka foldernya, dan **Lanjutkan dengan berkas ini** meneruskan hasil langsung ke alat berikutnya.
 

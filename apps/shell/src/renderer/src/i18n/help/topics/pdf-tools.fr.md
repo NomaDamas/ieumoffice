@@ -4,7 +4,7 @@ Une fenêtre dédiée aux tâches PDF courantes, organisée par action. Le résu
 
 ## Comment l’utiliser
 
-1. Sur l’écran d’accueil, cliquez sur la carte **Outils PDF**, ou ouvrez **Outils PDF** depuis l’onglet **Page** de l’éditeur PDF. Une fenêtre séparée s’ouvre.
+1. Sur l’écran d’accueil, cliquez sur **Outils PDF ›** à côté de **Ouvrir un fichier**, ou ouvrez **Outils PDF** depuis l’onglet **Page** de l’éditeur PDF. Une fenêtre séparée s’ouvre.
 2. Choisissez une tâche (ou recherchez-la par nom), sélectionnez ou déposez les fichiers nécessaires, réglez les options puis cliquez sur **Enregistrer comme nouveau fichier**.
 3. Après l’enregistrement, **Ouvrir dans un onglet** affiche aussitôt le résultat, **Afficher dans le dossier** ouvre son dossier et **Continuer avec ce fichier** envoie directement le résultat vers un autre outil.
 
