@@ -24,6 +24,7 @@ button.ds-btn {
 
 .ds-btn[aria-pressed='true'] {
   border-color: var(--m-selected-ring);
+  background: var(--m-selected-bg);
   box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 
@@ -51,12 +52,12 @@ button.ds-btn {
 }
 
 .ds-icon-btn:not(.ds-icon-btn-round)[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 1px var(--m-selected-border);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 
 /* the round button keeps its elevation, so its border carries the state */
 .ds-icon-btn-round[aria-pressed='true'] {
-  border-color: var(--m-selected-border);
+  border-color: var(--m-selected-ring);
 }
 
 .ds-icon-btn-round {
@@ -72,6 +73,7 @@ button.ds-btn {
 .ds-chip[aria-pressed='true'] {
   background: var(--m-selected-bg);
   border-color: var(--m-selected-border);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
   color: var(--m-selected-fg);
 }
 
@@ -96,6 +98,11 @@ button.ds-btn {
 
 .ds-choice-group-thirds {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* the four-column tiles of format sheets, the same grid as the action tiles there */
+.ds-choice-group-quarters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .ds-choice-group-list {
@@ -152,6 +159,7 @@ button.ds-btn {
 .ds-choice[aria-checked='true'],
 .ds-choice[aria-pressed='true'] {
   border-color: var(--m-selected-ring);
+  background: var(--m-selected-bg);
   box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 
@@ -289,7 +297,7 @@ button.ds-list-row {
 .ds-list-row[aria-pressed='true'] {
   background: var(--m-selected-bg);
   color: var(--m-selected-fg);
-  box-shadow: inset 0 0 0 1px var(--m-selected-border);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 
 .ds-list-row-current .ds-list-row-title {
@@ -529,9 +537,7 @@ html[dir='rtl'] .ds-page-indicator {
 }
 
 .ds-floating-tool-ai {
-  border-color: transparent;
-  background: var(--color-ai-action);
-  color: var(--color-ai-action-text);
+  color: var(--m-accent);
 }
 
 .ds-floating-tool-ai .ds-spinner {
@@ -760,6 +766,9 @@ html[dir='rtl'] .ds-page-indicator-physical {
 .ds-edit-bar-scroll {
   display: flex;
   align-items: center;
+  /* a short bar spreads its buttons like a full one (every editor's bar looks the same);
+     a bar that overflows still starts at its edge and scrolls */
+  justify-content: space-between;
   gap: var(--m-space-2);
   flex: 1;
   min-width: 0;
@@ -827,14 +836,14 @@ html[dir='rtl'] .ds-page-indicator-physical {
 }
 
 .ds-edit-bar-btn-ai {
-  color: var(--color-ai-action);
+  color: var(--m-accent);
 }
 
 .ds-edit-bar-btn[aria-pressed='true'],
 .ds-edit-bar-btn[aria-expanded='true'] {
   background: var(--m-selected-bg);
   color: var(--m-accent);
-  box-shadow: inset 0 0 0 1px var(--m-selected-border);
+  box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 
 .ds-edit-bar-separator {
@@ -884,6 +893,7 @@ html[dir='rtl'] .ds-page-indicator-physical {
 .ds-action-tile[aria-pressed='true'],
 .ds-action-tile[aria-expanded='true'] {
   border-color: var(--m-selected-ring);
+  background: var(--m-selected-bg);
   box-shadow: inset 0 0 0 var(--m-selected-ring-w) var(--m-selected-ring);
 }
 

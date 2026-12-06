@@ -23,9 +23,10 @@ export interface ChoiceGroupProps<T extends string> {
   readonly layout?: 'grid' | 'row' | 'pair'
   /**
    * Tile width of the grid: 'narrow' puts three short names in a phone row, 'compact' is for
-   * numbers, 'thirds' is always three, 'list' is one full row for each choice.
+   * numbers, 'thirds' is always three, 'quarters' is always four (format sheets, like their
+   * action tiles), 'list' is one full row for each choice.
    */
-  readonly tiles?: 'normal' | 'narrow' | 'compact' | 'thirds' | 'list'
+  readonly tiles?: 'normal' | 'narrow' | 'compact' | 'thirds' | 'quarters' | 'list'
   /**
    * 'auto' (default): the arrow keys choose as they move. 'manual': they move only the focus,
    * and a press, Enter or Space chooses (for a choice that changes the document).

@@ -29,7 +29,11 @@ const light = new Map([
   ...variables(block(uiTokens, ':root')),
   ...variables(block(mobileTokens, ':root')),
 ])
-const dark = new Map([...light, ...variables(block(uiTokens, "[data-theme='dark']"))])
+const dark = new Map([
+  ...light,
+  ...variables(block(uiTokens, "[data-theme='dark']")),
+  ...variables(block(mobileTokens, ":root[data-theme='dark']")),
+])
 
 function hex(theme: Map<string, string>, name: string): string {
   let value = theme.get(name) ?? ''
@@ -55,6 +59,11 @@ function contrast(theme: Map<string, string>, a: string, b: string): number {
 }
 
 const SURFACES = ['--surface', '--surface-subtle', '--chrome-bg']
+
+it('the system dark mode sets the same mobile colors as the dark theme', () => {
+  const system = block(mobileTokens, ":root:not([data-theme='light']):not([data-theme='dark'])")
+  expect(variables(system)).toEqual(variables(block(mobileTokens, ":root[data-theme='dark']")))
+})
 
 describe.each([
   ['light', light],

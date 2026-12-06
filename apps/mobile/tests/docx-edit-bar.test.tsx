@@ -78,8 +78,6 @@ describe('Word editing bar on the shared parts', () => {
       'Underline',
       'Bulleted list',
       'Numbered list',
-      'Undo',
-      'Redo',
       'Table',
       'Insert',
       'Format',
@@ -99,10 +97,8 @@ describe('Word editing bar on the shared parts', () => {
       expect(button(label, bar()).getAttribute('aria-expanded'), label).toBe('false')
       expect(button(label, bar()).hasAttribute('aria-controls'), label).toBe(false)
     }
-    for (const label of ['Undo', 'Redo']) {
-      expect(button(label, bar()).hasAttribute('aria-pressed'), label).toBe(false)
-      expect(button(label, bar()).hasAttribute('aria-expanded'), label).toBe(false)
-    }
+    // undo and redo are app-bar actions (useDocxHistory), not on this bar
+    expect(bar().querySelector('button[aria-label="Undo"]')).toBeNull()
   })
 
   it('offers heading, alignment and size as one choice each and colors as swatches', () => {

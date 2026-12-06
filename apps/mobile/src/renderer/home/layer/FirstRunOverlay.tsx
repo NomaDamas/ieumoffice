@@ -14,20 +14,13 @@ import { htmlDir } from '@genoffice/i18n'
 import { linkFolder } from '@genoffice/mobile-bridge/home'
 import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
 import { HomeRunDeviceDocsIcon } from '../../components/icons/home'
-import {
-  DocTypeIcon,
-  IconCheck,
-  IconFolderOpen,
-  IconSave,
-  IconTable,
-  IconTextFormat,
-  IeumAppIcon,
-} from '../../components/MobileIcons'
+import { IconCheck, IconFolderOpen } from '../../components/MobileIcons'
 import { Button, iconPx } from '../../ds'
 import { useMobileLocale, type MobileStringKey } from '../../i18n'
 import { useBackLayer } from '../../shell/backStack'
 import type { HomeHost } from '../homeHost'
 import { useDeviceDocsAccess } from '../help/deviceDocs'
+import { FirstRunArt } from './FirstRunArt'
 import './layer.css'
 
 export interface FirstRunOverlayProps {
@@ -47,49 +40,13 @@ const SWIPE_TURN = 0.18
 /** Pull past the first or last page moves this much of the finger's way. */
 const EDGE_PULL = 1 / 3
 
-interface Feature {
-  readonly icon: ReactNode
-  readonly title: MobileStringKey
-  readonly body: MobileStringKey
+/** The sentences under a page's picture: already translated lines, joined. */
+const BODY: Partial<Record<FirstRunPage, readonly MobileStringKey[]>> = {
+  welcome: ['homeRunIntroBody'],
+  documents: ['homeRunDocsOfficeBody', 'homeRunDocsMoreBody'],
+  editing: ['homeRunEditTextBody', 'homeRunEditSaveBody'],
+  free: ['homeRunFreeBody'],
 }
-
-const FEATURE_ICON = iconPx('xl')
-
-const DOCUMENTS: readonly Feature[] = [
-  {
-    icon: <DocTypeIcon format="hwpx" size={FEATURE_ICON} />,
-    title: 'homeRunDocsOfficeTitle',
-    body: 'homeRunDocsOfficeBody',
-  },
-  {
-    icon: <DocTypeIcon format="pdf" size={FEATURE_ICON} />,
-    title: 'homeRunDocsPdfTitle',
-    body: 'homeRunDocsPdfBody',
-  },
-  {
-    icon: <DocTypeIcon format="md" size={FEATURE_ICON} />,
-    title: 'homeRunDocsMoreTitle',
-    body: 'homeRunDocsMoreBody',
-  },
-]
-
-const EDITING: readonly Feature[] = [
-  {
-    icon: <IconTextFormat size={FEATURE_ICON} />,
-    title: 'homeRunEditTextTitle',
-    body: 'homeRunEditTextBody',
-  },
-  {
-    icon: <IconTable size={FEATURE_ICON} />,
-    title: 'homeRunEditTableTitle',
-    body: 'homeRunEditTableBody',
-  },
-  {
-    icon: <IconSave size={FEATURE_ICON} />,
-    title: 'homeRunEditSaveTitle',
-    body: 'homeRunEditSaveBody',
-  },
-]
 
 const FREE: readonly MobileStringKey[] = [
   'homeRunFreeAccount',
@@ -237,21 +194,11 @@ export function FirstRunOverlay({ host, onFinish }: FirstRunOverlayProps) {
     </h2>
   )
 
-  const features = (items: readonly Feature[]) => (
-    <ul className="home-run-first-features">
-      {items.map((item) => (
-        <li key={item.title} className="home-run-first-feature">
-          <span className="home-run-first-feature-icon" aria-hidden="true">
-            {item.icon}
-          </span>
-          <span className="home-run-first-feature-text">
-            <span className="home-run-first-feature-title">{t(item.title)}</span>
-            <span className="home-run-first-feature-body">{t(item.body)}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+  const body = (id: FirstRunPage) => (
+    <p className="home-run-first-body">{(BODY[id] ?? []).map((key) => t(key)).join(' ')}</p>
   )
+
+  const free = FREE.map((key) => ({ key, label: t(key) }))
 
   // Page 5: what to allow, kept to one screen; the full list of what the app uses is in Help.
   const accessPage = (i: number): ReactNode => {
@@ -269,6 +216,7 @@ export function FirstRunOverlay({ host, onFinish }: FirstRunOverlayProps) {
     )
     return (
       <>
+        <FirstRunArt page="access" free={free} />
         <div className="home-run-first-heading">
           {heading(i)}
           <p className="home-run-first-body">{t('homeRunPermSub')}</p>
@@ -360,49 +308,16 @@ export function FirstRunOverlay({ host, onFinish }: FirstRunOverlayProps) {
   }
 
   const content = (id: FirstRunPage, i: number): ReactNode => {
-    switch (id) {
-      case 'welcome':
-        return (
-          <div className="home-run-first-hero">
-            <span className="home-run-first-app-icon">
-              <IeumAppIcon size={96} />
-            </span>
-            {heading(i, 'home-run-first-title home-run-first-brand')}
-            <p className="home-run-first-body">{t('homeRunIntroBody')}</p>
-          </div>
-        )
-      case 'documents':
-        return (
-          <>
-            {heading(i)}
-            {features(DOCUMENTS)}
-          </>
-        )
-      case 'editing':
-        return (
-          <>
-            {heading(i)}
-            {features(EDITING)}
-          </>
-        )
-      case 'free':
-        return (
-          <>
-            {heading(i)}
-            <ul className="home-run-first-free">
-              {FREE.map((key) => (
-                <li key={key} className="home-run-first-free-tile">
-                  <IconCheck size={iconPx('l')} aria-hidden="true" />
-                  <span>{t(key)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="home-run-first-body">{t('homeRunFreeBody')}</p>
-          </>
-        )
-      case 'access':
-        return accessPage(i)
-    }
+    if (id === 'access') return accessPage(i)
+    return (
+      <>
+        <FirstRunArt page={id} free={free} />
+        <div className="home-run-first-heading">
+          {heading(i)}
+          {body(id)}
+        </div>
+      </>
+    )
   }
 
   const sign = rtl ? 1 : -1
@@ -421,11 +336,9 @@ export function FirstRunOverlay({ host, onFinish }: FirstRunOverlayProps) {
       onKeyDown={onKeyDown}
     >
       <div className="home-run-first-top">
-        {index < LAST && (
-          <Button variant="ghost" data-testid="home-run-first-skip" onClick={onFinish}>
-            {t('homeRunSkip')}
-          </Button>
-        )}
+        <Button variant="ghost" data-testid="home-run-first-skip" onClick={onFinish}>
+          {t('homeRunSkip')}
+        </Button>
       </div>
       <div
         className="home-run-first-viewport"

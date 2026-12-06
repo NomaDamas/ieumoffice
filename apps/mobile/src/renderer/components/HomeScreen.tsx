@@ -34,7 +34,6 @@ import {
   type HomeContentTabId,
 } from '../home/frame/frameModel'
 import { chipLabel, HomeChips } from '../home/frame/HomeChips'
-import { HomeCards } from '../home/frame/HomeCards'
 import { HomeCreateSheet, HomeFab } from '../home/frame/HomeCreateSheet'
 import { HomeEmpty } from '../home/frame/HomeEmpty'
 import { HomeListToolbar } from '../home/frame/HomeListToolbar'
@@ -317,7 +316,7 @@ export function HomeScreen({
               <li key={entry.docKey} className="mobile-list-item-col">
                 <div className="mobile-list-row">
                   <div className="mobile-list-meta">
-                    <DocTypeIcon format={entry.format} size={26} />
+                    <DocTypeIcon format={entry.format} size={iconPx('l')} />
                     <span className="mobile-list-name">{entry.title}</span>
                     <span className="mobile-badge">{entry.format.toUpperCase()}</span>
                   </div>
@@ -335,13 +334,6 @@ export function HomeScreen({
           </ul>
         </section>
       )}
-
-      <HomeCards
-        cards={cards}
-        hwpFormat={defaultHwpFormat}
-        onCreate={onCreateNew}
-        onOpenFile={onOpenFile}
-      />
 
       <section className="mobile-section" aria-label={listTitle}>
         <div className="mobile-section-bar">
@@ -416,7 +408,10 @@ export function HomeScreen({
 
   const TabContent = tab === 'recent' ? null : HOME_TABS.find((def) => def.id === tab)?.Component
   const selecting = tab === 'recent' && selection.selecting
-  const showFab = (tab === 'recent' || tab === 'folders') && !selecting
+  // One way in per task (apps/mobile/DESIGN.md): new documents, Open file and Scan sit behind [+];
+  // the empty recent tab already shows [Open file] and [Create new], so it has no [+].
+  const recentEmpty = tab === 'recent' && !showFavorites && recent.length === 0
+  const showFab = (tab === 'recent' || tab === 'folders') && !selecting && !recentEmpty
 
   const tabBar =
     tabs.length > 0 ? (
@@ -445,7 +440,7 @@ export function HomeScreen({
             data-scrolled={scrolled ? 'true' : undefined}
           >
             <div className="mobile-brand-wrap">
-              <IeumAppIcon size={28} />
+              <IeumAppIcon size={iconPx('xl')} />
               <h1 className="mobile-appbar-title">{t('appTitle')}</h1>
             </div>
             {tabs.length === 0 && (

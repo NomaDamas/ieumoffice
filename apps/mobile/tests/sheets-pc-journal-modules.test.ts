@@ -26,10 +26,9 @@ describe('the desktop code behind the phone edit journal', () => {
     // no live charts and gates filters until preload completes.
     // The desktop's streamed AutoFilter for every value-mode workbook
     // (usesStreamedFilter) stays desktop-only for the same reason.
-    // The dashboard calls the desktop added to this listener (decision 0220:
-    // filter-cell sync after an edit, `_ieum_*` names rewritten on a sheet
-    // rename) stay desktop-only: the phone has no dashboard. The rename gap is
-    // in docs/tracking/findings.md.
+    // 2026-12-06: the desktop added dashboard sync calls in this listener (filter cells after
+    // a value edit, chart refs after a sheet rename). They follow live charts, so the phone
+    // journal carries nothing over; the recording itself is unchanged.
     expect(
       blockDigest(
         'App.tsx',

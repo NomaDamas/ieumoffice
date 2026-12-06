@@ -47,23 +47,30 @@
 .pdf-tools-group {
   display: flex;
   flex-direction: column;
-  gap: var(--m-space-3);
+  gap: var(--m-space-2);
 }
 
+/* One bordered group per section, rows divided by a hairline: the same list shape as settings
+ * (apps/mobile/DESIGN.md, "목록은 한 모양"). */
 .pdf-tools-cards {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--m-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--m-radius-card);
+  background: var(--m-surface-raised);
+  overflow: hidden;
+}
+
+.pdf-tools-cards > li + li {
+  border-block-start: 1px solid var(--border-subtle);
 }
 
 .pdf-tools-cards .ds-list-row {
   width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-card);
+  background: transparent;
 }
 
 /* ── Full-screen layer ─────────────────────────────────────────────────── */

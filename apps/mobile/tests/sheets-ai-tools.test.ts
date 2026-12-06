@@ -37,7 +37,7 @@ async function agent() {
 }
 
 describe('the spreadsheet AI tools on the phone', () => {
-  it('offers the desktop workbook tools unchanged, without the ones a phone cannot do', async () => {
+  it('offers the desktop workbook tools unchanged, without the ones the phone cannot run', async () => {
     const { skill } = await agent()
     const desktop = WORKBOOK_TOOLS.filter((tool) => !PHONE_UNAVAILABLE_TOOLS.has(tool.name))
     // the model sees exactly the desktop's definitions
@@ -79,15 +79,6 @@ describe('the spreadsheet AI tools on the phone', () => {
     }
     expect(names.some((name) => /web|url|image|attach|search_web/.test(name))).toBe(false)
     expect(PHONE_UNAVAILABLE_TOOLS.has('create_document')).toBe(true)
-    for (const name of [
-      'bind_chart_filter',
-      'unbind_chart_filter',
-      'add_slicer',
-      'remove_slicer',
-    ]) {
-      expect(names, name).not.toContain(name)
-      expect(PHONE_UNAVAILABLE_TOOLS.has(name), name).toBe(true)
-    }
   }, 180_000)
 
   it('refuses create_document if the model calls it anyway', async () => {

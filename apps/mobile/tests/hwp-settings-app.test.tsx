@@ -62,6 +62,7 @@ vi.mock('../src/renderer/editors/flowEditing', () => ({
 import { MobileApp } from '../src/renderer/App'
 import { resetIncomingForTest } from '../src/renderer/home/incoming'
 import { rememberLayout } from '../src/renderer/shell/layoutMemory'
+import { pressNewDocument } from './helpers/homeEntry'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 let root: Root
@@ -185,8 +186,13 @@ async function start({ format = 'hwpx', untitled, flow: inFlow, ai }: Options = 
   }
   await act(async () => root.render(<MobileApp client={createMobileClient(transport)} />))
   await settle()
-  if (untitled) await press('home-new-hwp-btn')
-  else {
+  if (untitled) {
+    await pressNewDocument(document, 'hwp', async (el) => {
+      expect(el).not.toBeNull()
+      await act(async () => (el as HTMLElement).click())
+      await settle()
+    })
+  } else {
     await press('home-file-row-open-recent:r')
     await press('editor-mode-toggle')
   }

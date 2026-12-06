@@ -278,7 +278,7 @@
 }
 
 .m-sheets-cf-swatch-icons {
-  gap: 2px;
+  gap: var(--m-space-half);
   padding: 0 var(--m-space-half);
 }
 

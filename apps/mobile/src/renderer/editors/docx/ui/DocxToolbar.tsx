@@ -6,11 +6,9 @@ import {
   IconList,
   IconNumberedList,
   IconPlus,
-  IconRedo,
   IconTable,
   IconTextFormat,
   IconUnderline,
-  IconUndo,
 } from '../../../components/MobileIcons'
 import { Sheet } from '../../../components/Sheet'
 import { EditBar, iconPx, type EditBarItem } from '../../../ds'
@@ -167,28 +165,6 @@ export function DocxToolbar({ handle, pickImage }: DocxToolbarProps) {
       selection.list === 'ordered',
       () => commands.toggleList('ordered'),
     ),
-    {
-      id: 'undo',
-      label: t('undo'),
-      icon: <IconUndo size={ICON} />,
-      disabled: !selection.canUndo,
-      onPress: () =>
-        run(
-          () => commands.undo(),
-          (state) => state.canUndo,
-        ),
-    },
-    {
-      id: 'redo',
-      label: t('redo'),
-      icon: <IconRedo size={ICON} />,
-      disabled: !selection.canRedo,
-      onPress: () =>
-        run(
-          () => commands.redo(),
-          (state) => state.canRedo,
-        ),
-    },
   ]
   if (selection.inTable) {
     items.push(opener('table', t('docxUiTable'), <IconTable size={ICON} />))

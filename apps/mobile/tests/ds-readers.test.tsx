@@ -769,7 +769,7 @@ function pointer(el: Element, type: string, x: number, id = 1) {
   )
 }
 describe('PowerPoint pill', () => {
-  it('is a grid icon and numbers on its own row, and opens the slide list', () => {
+  it('is a grid icon and numbers on the view tools row, and opens the slide list', () => {
     drawDeck(fakeDeck())
     const centre = byId('pptx-position')!
     expect(centre.tagName).toBe('BUTTON')
@@ -778,9 +778,11 @@ describe('PowerPoint pill', () => {
     expect(centre.getAttribute('aria-label')).toBe(
       en('readersPptxSlideA11y', { current: 1, total: 5 }),
     )
-    expect(centre.parentElement!.classList.contains('ds-page-indicator-own')).toBe(true)
-    // only the view tools' row is kept free under the notes
-    expect(row().dataset.rows).toBe('1')
+    // one floating row under the notes: the pill at its start, the view tools at its end
+    // (apps/mobile/DESIGN.md)
+    expect(centre.parentElement!.classList.contains('ds-page-indicator-own')).toBe(false)
+    // a narrow window lifts the pill alone above the tools (DSN, floating row); never more
+    expect(['1', '2']).toContain(row().dataset.rows)
     press(centre)
     expect(byId('pptx-slide-list-sheet')).not.toBeNull()
     expect(byId('pptx-grid-cell-0')!.getAttribute('aria-current')).toBe('true')

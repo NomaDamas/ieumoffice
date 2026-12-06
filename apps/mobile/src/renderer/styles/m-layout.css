@@ -131,12 +131,6 @@
   color: var(--danger);
 }
 
-.mobile-btn-ai {
-  background: var(--color-ai-action);
-  color: var(--color-ai-action-text);
-  border-color: transparent;
-}
-
 .mobile-link-btn {
   display: inline-flex;
   align-items: center;

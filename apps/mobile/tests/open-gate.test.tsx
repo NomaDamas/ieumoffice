@@ -10,6 +10,7 @@ import {
   type MobileTransport,
 } from '@genoffice/mobile-bridge/transport'
 import { MobileApp } from '../src/renderer/App'
+import { pressNewDocument, pressOpenFile } from './helpers/homeEntry'
 
 // The app's open wiring is pinned against a registry of only the two kinds S0 shipped, so the
 // tracks registering their formats in the real registry never have to edit this file.
@@ -164,7 +165,7 @@ describe('the open gate in the app', () => {
 
   it('offers the registered extensions to the system picker', async () => {
     const { div, calls } = await renderApp()
-    await click(div.querySelector('[data-testid="home-open-file-btn"]'))
+    await pressOpenFile(div, click)
     const pick = calls.find((c) => c.command === 'mobile_pick_open_file')
     expect(pick?.args).toEqual({ exts: ['hwp', 'hwpx', 'md', 'markdown', 'txt'] })
   })
@@ -189,7 +190,7 @@ describe('the open gate in the app', () => {
 
   it('shows the same notice when the backend refuses the picked file', async () => {
     const { div } = await renderApp()
-    await click(div.querySelector('[data-testid="home-open-file-btn"]'))
+    await pressOpenFile(div, click)
     expect(div.querySelector('[data-testid="editor-header"]')).toBeNull()
     expect(div.textContent).toContain(NOT_OPENABLE_KO)
   })
@@ -198,7 +199,7 @@ describe('the open gate in the app', () => {
 describe('the Markdown document outside its editor', () => {
   it('writes the recovery copy 2 seconds after the last keystroke', async () => {
     const { div, calls } = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     const textarea = div.querySelector<HTMLTextAreaElement>('[data-editor="markdown"] textarea')
     expect(textarea).not.toBeNull()
 
@@ -222,7 +223,7 @@ describe('the Markdown document outside its editor', () => {
 
   it('still writes the typed text while the settings screen is open', async () => {
     const { div, calls } = await renderApp()
-    await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+    await pressNewDocument(div, 'md', click)
     const textarea = div.querySelector<HTMLTextAreaElement>('[data-editor="markdown"] textarea')
     expect(textarea).not.toBeNull()
     typeInto(textarea!, 'kept text')

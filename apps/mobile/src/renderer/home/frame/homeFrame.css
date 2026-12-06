@@ -216,46 +216,6 @@ html[dir='rtl'] .home-frame {
   outline-offset: var(--m-space-half);
 }
 
-/* ── New-document card row ── */
-
-.home-frame-card-row {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(calc(var(--m-hit) * 2.75), 1fr);
-  gap: var(--m-space-3);
-  margin-inline: calc(-1 * var(--m-space-4));
-  padding-inline: var(--m-space-4);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-:root[data-window='medium'] .home-frame-card-row,
-:root[data-window='expanded'] .home-frame-card-row,
-:root[data-window='large'] .home-frame-card-row {
-  margin-inline: calc(-1 * var(--m-space-6));
-  padding-inline: var(--m-space-6);
-}
-
-.home-frame-card-row::-webkit-scrollbar {
-  display: none;
-}
-
-.home-frame-card {
-  min-height: 104px;
-  gap: var(--m-space-3);
-}
-
-/* The capped column of wide windows holds six cards side by side. */
-:root[data-window='expanded'] .home-frame-card-row,
-:root[data-window='large'] .home-frame-card-row {
-  grid-auto-columns: minmax(calc(var(--m-hit) * 2.25), 1fr);
-}
-
-:root[data-window='expanded'] .home-frame-card,
-:root[data-window='large'] .home-frame-card {
-  padding: var(--m-space-3);
-}
-
 /* ── Filter chips ── */
 
 .home-frame-chips {
