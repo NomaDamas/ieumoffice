@@ -128,11 +128,105 @@ describe('parseTextEnvelope / serializeTextEnvelope', () => {
     expect(parsed.body).toBe('﻿text')
   })
 
-  it('reports non-UTF-8 bytes and still gives a lossy body for viewing', () => {
-    // "한글" in EUC-KR
+  it('decodes short EUC-KR bytes cleanly while keeping utf8: false for read-only viewing', () => {
+    // EUC-KR bytes for two-syllable Korean word followed by CRLF
     const parsed = parseTextEnvelope(new Uint8Array([0xc7, 0xd1, 0xb1, 0xdb, 0x0d, 0x0a]))
     expect(parsed.utf8).toBe(false)
-    expect(parsed.body).toContain('�')
+    expect(parsed.encoding).toBe('euc-kr')
+    expect(parsed.body).toBe('한글\n')
+  })
+
+  it('decodes EUC-KR Korean prose cleanly without replacement characters', () => {
+    // EUC-KR (KS X 1001) bytes for a Korean sentence followed by CRLF
+    const euckr = new Uint8Array([
+      0xbe, 0xc8, 0xb3, 0xe7, 0xc7, 0xcf, 0xbc, 0xbc, 0xbf, 0xe4, 0x2e, 0x20, 0xc7, 0xd1, 0xb1,
+      0xb9, 0xbe, 0xee, 0x20, 0xb9, 0xae, 0xbc, 0xad, 0xc0, 0xd4, 0xb4, 0xcf, 0xb4, 0xd9, 0x2e,
+      0x0d, 0x0a,
+    ])
+    const parsed = parseTextEnvelope(euckr)
+    expect(parsed.utf8).toBe(false)
+    expect(parsed.encoding).toBe('euc-kr')
+    expect(parsed.body).toBe('안녕하세요. 한국어 문서입니다.\n')
+    expect(parsed.body.includes('\uFFFD')).toBe(false)
+  })
+
+  it('detects EUC-KR even after a >64 KiB ASCII prefix', () => {
+    const asciiPrefix = new Uint8Array(70 * 1024).fill(0x61)
+    const euckrTail = new Uint8Array([0x0a, 0xc7, 0xd1, 0xb1, 0xdb, 0x0a])
+    const combined = new Uint8Array(asciiPrefix.length + euckrTail.length)
+    combined.set(asciiPrefix, 0)
+    combined.set(euckrTail, asciiPrefix.length)
+    const parsed = parseTextEnvelope(combined)
+    expect(parsed.utf8).toBe(false)
+    expect(parsed.encoding).toBe('euc-kr')
+    expect(parsed.body.endsWith('\n한글\n')).toBe(true)
+  })
+
+  it('decodes UTF-16LE and UTF-16BE with BOM as read-only without NULs', () => {
+    const leText = 'UTF-16LE 한글\r\n'
+    const leBody = Buffer.from(leText, 'utf16le')
+    const leWithBom = new Uint8Array([0xff, 0xfe, ...leBody])
+    const parsedLe = parseTextEnvelope(leWithBom)
+    expect(parsedLe.utf8).toBe(false)
+    expect(parsedLe.encoding).toBe('utf-16le')
+    expect(parsedLe.body).toBe('UTF-16LE 한글\n')
+    expect(parsedLe.body.includes('\0')).toBe(false)
+
+    const beBody = Buffer.alloc(leBody.length)
+    for (let i = 0; i < leBody.length; i += 2) {
+      beBody[i] = leBody[i + 1]!
+      beBody[i + 1] = leBody[i]!
+    }
+    const beWithBom = new Uint8Array([0xfe, 0xff, ...beBody])
+    const parsedBe = parseTextEnvelope(beWithBom)
+    expect(parsedBe.utf8).toBe(false)
+    expect(parsedBe.encoding).toBe('utf-16be')
+    expect(parsedBe.body).toBe('UTF-16LE 한글\n')
+  })
+
+  it('detects BOM-less UTF-16LE and UTF-16BE ASCII before strict UTF-8 accepts NULs', () => {
+    const leNoBom = new Uint8Array(Buffer.from('Line 1\r\nLine 2\r\n', 'utf16le'))
+    const parsedLe = parseTextEnvelope(leNoBom)
+    expect(parsedLe.utf8).toBe(false)
+    expect(parsedLe.encoding).toBe('utf-16le')
+    expect(parsedLe.body).toBe('Line 1\nLine 2\n')
+
+    const beNoBom = new Uint8Array(leNoBom.length)
+    for (let i = 0; i < leNoBom.length; i += 2) {
+      beNoBom[i] = leNoBom[i + 1]!
+      beNoBom[i + 1] = leNoBom[i]!
+    }
+    const parsedBe = parseTextEnvelope(beNoBom)
+    expect(parsedBe.utf8).toBe(false)
+    expect(parsedBe.encoding).toBe('utf-16be')
+    expect(parsedBe.body).toBe('Line 1\nLine 2\n')
+  })
+
+  it('decodes UTF-32LE and UTF-32BE BOM without misreading as UTF-16LE', () => {
+    // U+D55C, U+0041, U+000A in UTF-32LE
+    const utf32le = new Uint8Array([
+      0xff, 0xfe, 0x00, 0x00, 0x5c, 0xd5, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00,
+      0x00,
+    ])
+    const parsedLe = parseTextEnvelope(utf32le)
+    expect(parsedLe.utf8).toBe(false)
+    expect(parsedLe.encoding).toBe('utf-32le')
+    expect(parsedLe.body).toBe('한A\n')
+
+    const utf32be = new Uint8Array([
+      0x00, 0x00, 0xfe, 0xff, 0x00, 0x00, 0xd5, 0x5c, 0x00, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00,
+      0x0a,
+    ])
+    const parsedBe = parseTextEnvelope(utf32be)
+    expect(parsedBe.utf8).toBe(false)
+    expect(parsedBe.encoding).toBe('utf-32be')
+    expect(parsedBe.body).toBe('한A\n')
+  })
+
+  it('does not misidentify all-NUL bytes as UTF-16', () => {
+    const parsed = parseTextEnvelope(new Uint8Array(16))
+    expect(parsed.encoding).toBe('utf-8')
+    expect(parsed.body.length).toBe(16)
   })
 
   it('re-applies the envelope to an edited body', () => {

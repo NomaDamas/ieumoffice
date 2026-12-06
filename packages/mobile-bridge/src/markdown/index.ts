@@ -53,7 +53,8 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 export function base64ToBytes(b64: string): Uint8Array {
   if (typeof Buffer !== 'undefined') {
-    return new Uint8Array(Buffer.from(b64, 'base64'))
+    const buf = Buffer.from(b64, 'base64')
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
   }
   const binary = atob(b64)
   const out = new Uint8Array(binary.length)
