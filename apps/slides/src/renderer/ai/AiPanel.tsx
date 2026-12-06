@@ -1877,7 +1877,7 @@ export function AiPanel({
       // a local model that reported no tool support answers in text only
       toolsAllowed: () => localModelCapabilities(settingsRef.current).tools !== false,
       skill: composeWithDrive('slides+files', '', () => loopRef.current?.messages ?? [], [
-        createSlidesSkill(access),
+        /* dazzi-live-skill-slides-ai */ ((__s) => { (window as unknown as { __dazziRegisterOfficeSkill?: (k: string, s: unknown) => void }).__dazziRegisterOfficeSkill?.('slides', __s); return __s })(createSlidesSkill(access)),
         createFilesSkill(availableAttachments, (path) => readAttachmentPathsRef.current.add(path)),
         inlineQuestions.askQuestionsSkill,
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)

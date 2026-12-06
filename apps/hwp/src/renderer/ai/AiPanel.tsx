@@ -866,7 +866,8 @@ export function AiPanel({
   const loadGeneratedHwpxRef = useRef(loadGeneratedHwpx)
   loadGeneratedHwpxRef.current = loadGeneratedHwpx
   const skillRef = useRef<ReturnType<typeof createHwpSkill> | null>(null)
-  if (!skillRef.current)
+  /* dazzi-live-skill-hwp-ai */
+  if (!skillRef.current) {
     skillRef.current = createHwpSkill({
       // through the ref: the editor behind the bridge may be replaced while the panel lives
       bridge: new Proxy({} as AgentBridge, {
@@ -961,6 +962,8 @@ export function AiPanel({
         return true
       },
     })
+    ;(window as unknown as { __dazziRegisterOfficeSkill?: (k: string, s: unknown) => void }).__dazziRegisterOfficeSkill?.('hwp', skillRef.current.skill)
+  }
 
   // Opt-in local PII pseudonymization (session memory only; cleared when tab closes)
   const [privacyMode, setPrivacyMode] = useState<HwpPrivacyMode>('off')

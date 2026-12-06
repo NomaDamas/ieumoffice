@@ -7847,10 +7847,12 @@ export function App() {
       />
 
       <div className="app-main">
-        {doc && aiOn && (
+        {/* dazzi-live-skill-docs-app */}
+        {doc && (
           <div
-            className={`ai-dock${aiDock.open ? '' : ' collapsed'}${
-              !aiSidebarEnabled && !aiDock.open ? ' ai-dock-off' : ''
+            style={aiOn ? undefined : { display: 'none' }}
+            className={`ai-dock${aiDock.open && aiOn ? '' : ' collapsed'}${
+              (!aiOn || (!aiSidebarEnabled && !aiDock.open)) ? ' ai-dock-off' : ''
             }`}
           >
             {/* always mounted: collapse must not drop state or in-flight runs */}

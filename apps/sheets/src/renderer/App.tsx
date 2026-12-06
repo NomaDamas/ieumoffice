@@ -5736,6 +5736,8 @@ export function App({
     }
     // Dev-only diagnosis hooks: e2e drivers dump journal state and dispatch
     // Univer commands (drag interactions are hard to synthesize over CDP).
+    /* dazzi-live-skill-sheets */
+    ;(window as unknown as { __dazziRegisterOfficeSkill?: (k: string, s: unknown) => void }).__dazziRegisterOfficeSkill?.('sheets', createWorkbookSkill(sheetsSkillDeps()))
     if (import.meta.env.DEV) {
       ;(window as unknown as Record<string, unknown>).__journal = state.editJournal
       ;(window as unknown as Record<string, unknown>).__lazyState = state

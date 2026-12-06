@@ -1354,7 +1354,7 @@ function AiPanelInner({
               }),
             ]
           : []),
-        createDocsSkill(
+        /* dazzi-live-skill-docs-ai */ ((__s) => { (window as unknown as { __dazziRegisterOfficeSkill?: (k: string, s: unknown) => void }).__dazziRegisterOfficeSkill?.('docs', __s); return __s })(createDocsSkill(
           () => editorRef.current,
           numIds,
           () => (trackChangesRef.current ? { author: AI_REVISION_AUTHOR } : undefined),
@@ -1383,7 +1383,7 @@ function AiPanelInner({
                 .filter((attachment) => ATTACHMENT_IMAGE_EXTS.has(attachment.ext))
                 .map((attachment) => attachment.name),
           }),
-        ),
+        )),
         createFilesSkill(availableAttachments),
         inlineQuestions.askQuestionsSkill,
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)

@@ -2176,8 +2176,9 @@ export default function App() {
       <div className="app-main">
         {/* the AI dock, then the memo column beside the document (as the PDF editor's notes);
             both can be out at once, and both need an open document. The preview covers both. */}
-        {phase === 'ready' && !preview.open && aiOn && (
-          <HwpAiDock
+        {/* dazzi-live-skill-hwp-app */}
+        {phase === 'ready' && !preview.open && (
+          <div style={aiOn ? undefined : { display: 'none' }}><HwpAiDock
             open={aiOpen}
             setOpen={setAiOpen}
             bridge={agentBridge}
@@ -2187,7 +2188,7 @@ export default function App() {
             onPrefillTaken={takeAiPrefill}
             marksOnPage={marksOnPage}
             loadGeneratedHwpx={loadGeneratedHwpx}
-          />
+          /></div>
         )}
         {phase === 'ready' && (
           <MemoSide

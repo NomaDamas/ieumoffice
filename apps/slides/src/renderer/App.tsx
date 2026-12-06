@@ -4061,10 +4061,12 @@ export function App() {
       />
 
       <div className="app-main">
-        {slide && aiOn && viewMode !== 'reading' && viewMode !== 'sorter' && (
+        {/* dazzi-live-skill-slides-app */}
+        {slide && viewMode !== 'reading' && viewMode !== 'sorter' && (
           <div
-            className={`ai-dock${aiDock.open && aiSettings ? '' : ' collapsed'}${
-              !aiSidebarEnabled && !aiDock.open ? ' ai-dock-off' : ''
+            style={aiOn ? undefined : { display: 'none' }}
+            className={`ai-dock${aiDock.open && aiSettings && aiOn ? '' : ' collapsed'}${
+              (!aiOn || (!aiSidebarEnabled && !aiDock.open)) ? ' ai-dock-off' : ''
             }`}
           >
             {/* always mounted once settings load: collapse must not drop state or in-flight runs */}
