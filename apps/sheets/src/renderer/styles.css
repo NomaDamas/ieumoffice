@@ -9,12 +9,10 @@
   --accent-dark: var(--brand-accent-hover);
   --accent-soft: var(--brand-accent-soft);
 
-  --surface-hover: #edf1ee;
-  /* ribbon toggle states match the slides ribbon (--hover / --active-bg):
-     neutral gray, not the app's green-tinted surface hover */
-  --ribbon-hover: var(--color-bg-subtle);
-  --ribbon-active: #eaeaea;
-  --focus: rgb(33 115 70 / 24%);
+  --surface-hover: var(--hover);
+  --ribbon-hover: var(--hover);
+  --ribbon-active: var(--active-bg);
+  --focus: rgb(10 100 216 / 24%);
   --radius-4: 4px;
   --radius-6: 6px;
   --radius-small: var(--radius-4);
@@ -28,10 +26,10 @@
   --sheets-ai-error-border: rgb(198 40 40 / 45%);
   --sheets-ai-error-bg: rgb(198 40 40 / 8%);
   --sheets-notice-border: rgb(33 115 70 / 25%);
-  --sheets-statusbar-bg: #f3f4f6;
-  --sheets-statusbar-border: #e1e4e8;
-  --sheets-statusbar-hover: rgb(0 0 0 / 8%);
-  --sheets-zoom-slider: #8a8886;
+  --sheets-statusbar-bg: var(--chrome-bg);
+  --sheets-statusbar-border: var(--border-subtle);
+  --sheets-statusbar-hover: var(--hover);
+  --sheets-zoom-slider: var(--text-faint);
   --sheets-focus-ring: rgb(35 36 37 / 20%);
   --sheets-shimmer-base: #666666;
   --sheets-shimmer-hi: #d9d9d9;

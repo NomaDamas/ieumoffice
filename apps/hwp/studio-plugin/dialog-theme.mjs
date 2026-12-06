@@ -54,30 +54,26 @@ export const DIALOG_THEME_CSS = `
    1. Tokens — light
    ───────────────────────────────────────────────────────────── */
 :root[${DIALOG_THEME_ATTRIBUTE}] {
-  --ieum-dialog-font: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo',
-    'Noto Sans KR', 'Segoe UI', sans-serif;
+  --ieum-dialog-font: 'UI Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont,
+    'SF Pro Text', 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', sans-serif;
 
-  /* surfaces: warm paper in light mode, slate in dark mode */
-  --ieum-dialog-surface: #fdfdfb;
-  --ieum-dialog-surface-sunken: #f5f6f8;
-  --ieum-dialog-title-surface: #f1f4f8;
-  --ieum-dialog-field-surface: #ffffff;
+  --ieum-dialog-surface: #ffffff;
+  --ieum-dialog-surface-sunken: #fafafa;
+  --ieum-dialog-title-surface: #f5f5f7;
+  --ieum-dialog-field-surface: #f0f0f4;
 
-  /* ink */
-  --ieum-dialog-ink: #24292f;
-  --ieum-dialog-ink-muted: #667085;
-  --ieum-dialog-ink-hint: #667085;
-  --ieum-dialog-ink-disabled: #98a1af;
-  --ieum-dialog-title-ink: #1f2937;
+  --ieum-dialog-ink: #1d1d1f;
+  --ieum-dialog-ink-muted: #6e6e73;
+  --ieum-dialog-ink-hint: #6e6e73;
+  --ieum-dialog-ink-disabled: #a1a1a6;
+  --ieum-dialog-title-ink: #1d1d1f;
 
-  /* lines */
-  --ieum-dialog-line: #d8dee7;
-  --ieum-dialog-line-soft: #e7ebf0;
-  --ieum-dialog-field-line: #c7cfda;
+  --ieum-dialog-line: #d9dadd;
+  --ieum-dialog-line-soft: #e7e7ea;
+  --ieum-dialog-field-line: #c9c9d4;
 
-  /* one accent: Hancom-blue, softened */
-  --ieum-dialog-accent: #2f6fd0;
-  --ieum-dialog-accent-strong: #245bb0;
+  --ieum-dialog-accent: #0a64d8;
+  --ieum-dialog-accent-strong: #007aff;
   --ieum-dialog-accent-soft: #eaf1fc;
   --ieum-dialog-accent-line: #b9cdf0;
   --ieum-dialog-accent-ink: #ffffff;

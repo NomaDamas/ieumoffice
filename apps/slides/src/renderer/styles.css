@@ -70,12 +70,11 @@
   --accent-soft: var(--brand-accent-soft);
 
   /* slides-local chrome shades */
-  --slides-statusbar-bg: #f3f4f6;
-  --slides-rail-bg: #ececec;
-  --slides-statusbar-border: #e1e4e8;
-  --slides-statusbar-hover: rgb(0 0 0 / 8%);
-  /* same relative darkening as the ribbon's --active-bg selected gray on white */
-  --slides-statusbar-active: rgb(0 0 0 / 8%);
+  --slides-statusbar-bg: var(--chrome-bg);
+  --slides-rail-bg: var(--chrome-bg);
+  --slides-statusbar-border: var(--border-subtle);
+  --slides-statusbar-hover: var(--hover);
+  --slides-statusbar-active: var(--active-bg);
   --slides-ctl-border: #8a8886;
   --slides-thumb-shadow: 0 0 1px rgb(0 0 0 / 28%), 0 1px 4px rgb(0 0 0 / 30%);
   --slides-text-disabled: #b0b0b0;

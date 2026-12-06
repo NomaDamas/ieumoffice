@@ -21,6 +21,87 @@ import { DIALOG_THEME_ATTRIBUTE } from './dialog-theme.mjs'
 export const TOOLBAR_THEME_STYLE_ID = 'ieum-toolbar-theme'
 
 export const TOOLBAR_THEME_CSS = `
+:root[${DIALOG_THEME_ATTRIBUTE}] {
+  --ui-bg: #f5f5f7;
+  --ui-bg-light: #fafafa;
+  --ui-surface: #ffffff;
+  --ui-surface-raised: #fafafa;
+  --ui-surface-muted: #f0f0f4;
+  --ui-border: #d9dadd;
+  --ui-border-light: #e7e7ea;
+  --ui-border-subtle: #e7e7ea;
+  --ui-border-strong: #c9c9d4;
+  --ui-text: #1d1d1f;
+  --ui-text-secondary: #6e6e73;
+  --ui-text-muted: #6e6e73;
+  --ui-text-hint: #a1a1a6;
+  --ui-text-disabled: #a1a1a6;
+  --ui-text-placeholder: #a1a1a6;
+  --ui-text-on-accent: #ffffff;
+  --ui-hover: rgba(29, 29, 31, 0.05);
+  --ui-hover-strong: rgba(29, 29, 31, 0.08);
+  --ui-active: #e5e5ea;
+  --ui-selected: #dbeafe;
+  --ui-menu-open: #0a64d8;
+  --ui-menu-open-border: #0a64d8;
+  --ui-toolbar-bg-start: #f5f5f7;
+  --ui-toolbar-bg-end: #f5f5f7;
+  --ui-accent-bg: #dbeafe;
+  --ui-accent-bg-light: rgba(10, 100, 216, 0.08);
+  --ui-note-bg: #fafafa;
+  --ui-note-border: #d9dadd;
+  font-family: 'UI Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', sans-serif;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}][data-theme-effective='dark'] {
+  --ui-bg: #2c2c2e;
+  --ui-bg-light: #2a2a2d;
+  --ui-surface: #1e1e20;
+  --ui-surface-raised: #2a2a2d;
+  --ui-surface-muted: #3a3a3c;
+  --ui-border: #38383a;
+  --ui-border-light: #2c2c2e;
+  --ui-border-subtle: #2c2c2e;
+  --ui-border-strong: #48484a;
+  --ui-text: #f5f5f7;
+  --ui-text-secondary: #98989d;
+  --ui-text-muted: #98989d;
+  --ui-text-hint: #636366;
+  --ui-text-disabled: #636366;
+  --ui-text-placeholder: #636366;
+  --ui-text-on-accent: #ffffff;
+  --ui-hover: rgba(255, 255, 255, 0.07);
+  --ui-hover-strong: rgba(255, 255, 255, 0.12);
+  --ui-active: #3a3a3c;
+  --ui-selected: rgba(10, 132, 255, 0.22);
+  --ui-menu-open: #0a84ff;
+  --ui-menu-open-border: #0a84ff;
+  --ui-toolbar-bg-start: #2c2c2e;
+  --ui-toolbar-bg-end: #2c2c2e;
+  --ui-accent-bg: rgba(10, 132, 255, 0.2);
+  --ui-accent-bg-light: rgba(10, 132, 255, 0.12);
+  --ui-note-bg: #2a2a2d;
+  --ui-note-border: #38383a;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #menu-bar,
+:root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar,
+:root[${DIALOG_THEME_ATTRIBUTE}] #status-bar {
+  background: var(--ui-bg) !important;
+  border-color: var(--ui-border) !important;
+  font-family: inherit !important;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #canvas-container,
+:root[${DIALOG_THEME_ATTRIBUTE}] .editor-viewport {
+  background: #e9eaee !important;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}][data-theme-effective='dark'] #canvas-container,
+:root[${DIALOG_THEME_ATTRIBUTE}][data-theme-effective='dark'] .editor-viewport {
+  background: #1c1c1e !important;
+}
+
 :root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar .tb-sprite {
   filter: grayscale(1);
 }
