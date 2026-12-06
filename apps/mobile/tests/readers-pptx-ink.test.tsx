@@ -604,7 +604,9 @@ describe('PPTX ink persistence, byte identity, and PC slides compatibility', () 
           }),
         )
         const savedAfterUndoAndDraw = await ctrl.saveBytes()
-        const savedXml = await (await JSZip.loadAsync(savedAfterUndoAndDraw))
+        const savedXml = await (
+          await JSZip.loadAsync(savedAfterUndoAndDraw)
+        )
           .file(s1Path)!
           .async('string')
         const savedTimingMatch = /<p:timing>[\s\S]*?<\/p:timing>/.exec(savedXml)
@@ -776,7 +778,11 @@ describe('PPTX ink redaction safety (deck.ts marksAtOpen false-positive fix)', (
 
 describe('PPTX ink UI flow, non-modal sheet, gestures, and tablet layout', () => {
   async function mountPptx(initialMode: DocumentMode = 'view', width = 390) {
-    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true })
+    Object.defineProperty(window, 'innerWidth', {
+      value: width,
+      configurable: true,
+      writable: true,
+    })
     const bytes = fixtureBytes('01_standard_business.pptx')
     const bridge = makeBridge(toBase64(bytes))
     const kind = createPptxEditorKind({ positionDelayMs: 20, undoDelayMs: 60_000 })

@@ -25,11 +25,11 @@
 
 제안의 "PPT 시트 위에 메모"는 세 가지로 해석할 수 있다.
 
-| 해석 | 뜻 | 현재 상태 | 장단점 | 권장 여부 |
-| --- | --- | --- | --- | --- |
-| **(가) 슬라이드 위 손글씨(펜·형광펜·지우개)** | 슬라이드 캔버스 위에 손가락·스타일러스로 직접 밑줄·동그라미·손글씨 메모를 쓰고 저장 | **없음** (PC `apps/slides`에는 [그리기] 탭으로 이미 있음: `ink.ts`, `InkOverlay.tsx`) | 직전 문장의 "PDF 서명·그리기" 경험과 가장 가깝다. 휴대폰·태블릿에서 자료 검토·강의 필기에 바로 쓰인다. | **1차 구현 권장** |
-| **(나) 메모 상자(글상자) · 검토 댓글(`<p:cm>`)** | (나-1) 슬라이드 위 텍스트 도형/포스트잇 상자 넣기, (나-2) 검토 댓글 목록 작성 | **모바일 없음** (엔진에는 `addElement`와 `comments.ts`가 이미 있고, PC `apps/slides`에 `CommentsPane` 존재) | 작은 휴대폰 화면에서 손글씨 대신 타자로 짧은 메모를 남길 수 있다. 다만 글상자는 본문 도형과 섞여 발표 때 그대로 보이고, 댓글은 슬라이드 "위"가 아니라 별도 시트 목록이다. | **보조·후속 갈래 권장** (필요 시 검토 댓글 시트를 별도 2단계로 분리) |
-| **(다) 발표자 노트** | 슬라이드 아래/옆의 발표자 노트 칸에 글 쓰기 | **이미 구현됨** (결정 0194, PR #741, `PptxWorkspace.tsx` `NotesPanel`) | 이미 편집·저장·되돌리기·복구 사본이 동작한다. 다만 편집 시 "발표자 노트만 편집할 수 있습니다"(`readersPptxNotesOnlyHint`)로 열려 슬라이드 위 메모 요구를 채우지 못한다. | **기존 유지 + 통합** (편집 모드에서 펜과 나란히 전환) |
+| 해석                                             | 뜻                                                                                  | 현재 상태                                                                                                   | 장단점                                                                                                                                                                    | 권장 여부                                                            |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **(가) 슬라이드 위 손글씨(펜·형광펜·지우개)**    | 슬라이드 캔버스 위에 손가락·스타일러스로 직접 밑줄·동그라미·손글씨 메모를 쓰고 저장 | **없음** (PC `apps/slides`에는 [그리기] 탭으로 이미 있음: `ink.ts`, `InkOverlay.tsx`)                       | 직전 문장의 "PDF 서명·그리기" 경험과 가장 가깝다. 휴대폰·태블릿에서 자료 검토·강의 필기에 바로 쓰인다.                                                                    | **1차 구현 권장**                                                    |
+| **(나) 메모 상자(글상자) · 검토 댓글(`<p:cm>`)** | (나-1) 슬라이드 위 텍스트 도형/포스트잇 상자 넣기, (나-2) 검토 댓글 목록 작성       | **모바일 없음** (엔진에는 `addElement`와 `comments.ts`가 이미 있고, PC `apps/slides`에 `CommentsPane` 존재) | 작은 휴대폰 화면에서 손글씨 대신 타자로 짧은 메모를 남길 수 있다. 다만 글상자는 본문 도형과 섞여 발표 때 그대로 보이고, 댓글은 슬라이드 "위"가 아니라 별도 시트 목록이다. | **보조·후속 갈래 권장** (필요 시 검토 댓글 시트를 별도 2단계로 분리) |
+| **(다) 발표자 노트**                             | 슬라이드 아래/옆의 발표자 노트 칸에 글 쓰기                                         | **이미 구현됨** (결정 0194, PR #741, `PptxWorkspace.tsx` `NotesPanel`)                                      | 이미 편집·저장·되돌리기·복구 사본이 동작한다. 다만 편집 시 "발표자 노트만 편집할 수 있습니다"(`readersPptxNotesOnlyHint`)로 열려 슬라이드 위 메모 요구를 채우지 못한다.   | **기존 유지 + 통합** (편집 모드에서 펜과 나란히 전환)                |
 
 ### 권장안
 
@@ -44,13 +44,13 @@ PPTX(OOXML) 안에 "슬라이드 위 메모"를 저장하는 다섯 가지 형�
 
 ### 2.1 형식별 호환·편집 비교표
 
-| 저장 형식 | OOXML 구조 | PowerPoint (PC·모바일) | 한컴 한쇼 | Google Slides | 이음오피스 PC (`apps/slides`) | 비고 |
-| --- | --- | --- | --- | --- | --- | --- |
-| **1. 투명 PNG 그림 + 벡터 메타 (`aislides-ink`)** *(PC 이음오피스 기존 방식)* | `<p:pic>` (2× 투명 PNG) + `p:cNvPr name="aislides-ink …"` + `descr`에 벡터 점 JSON (`v:1`) | **보임** (모양 그대로) · 그림 선택/이동/크기/삭제 가능 · 잉크 지우개·색 변경 불가 | **보임** · 그림 선택/이동/삭제 가능 | **보임** · 그림 선택/이동/삭제 가능 | **보임 + 그리기 지우개로 획 단위 삭제 + 이동/크기/삭제** (`ink.ts`, `InkOverlay.tsx`) | **엔진·PC 수정 0줄**. 단, 비트맵(2×)이라 과도한 확대 시 흐림, 획마다 PNG 증가(파일 크기 ↑). |
-| **2. 자유형 도형 선 (`a:custGeom`)** | `<p:sp>` + `<a:custGeom><a:pathLst><a:path fill="none">` + `<a:noFill/>` + `<a:ln cap="rnd"><a:round/>` | **보임** (벡터 선명) · 도형 선택/이동/삭제/색·굵기 변경/점 편집 가능 · 잉크 지우개 불가 | **보임** · 도형 선택/이동/삭제/색·굵기 변경 가능 | **보임** · 도형 선택/이동/삭제/선 색·굵기 변경 가능 | **보임** (`parseCustGeom`→`NodeBody` `<Path>`) · 선택/이동/삭제/색 변경 가능 · **기존 PC 그리기 지우개는 미인식**(`ink.ts` 확장 필요) | 벡터(초경량·무한 선명). 단, **엔진 수정 필요**(`custgeom.ts`, `insert.ts`), 단일 `<a:ln>`으로 가변 필압 표현 불가. |
-| **3. PowerPoint 네이티브 잉크 (`p14:contentPart` + InkML + 대체 그림)** | `<mc:AlternateContent><mc:Choice Requires="p14"><p:contentPart r:id>` (`ppt/ink/inkN.xml` InkML) + `<mc:Fallback><p:pic>` | **보임 + 네이티브 잉크 편집**(잉크 지우개·올가미·색 변경·잉크 재생) | 최신판 일부 보임(구버전은 대체 그림 또는 미표시) · 잉크 편집 제한적 | 대체 그림 표시 또는 미표시 · 잉크 편집 불가 | **대체 그림만 보임** (`parse.ts:447-456` `p14:xfrm` 보정) · 선택→삭제만 가능 · **이동 시 `p14:xfrm` 미동기화 위험** · 그리기 지우개 불가 | **엔진 대규모 수정**. InkML + 대체 PNG 이중 저장(용량 최대). Microsoft 확장 스키마 미세 오류 시 PowerPoint 복구 경고 위험. |
-| **4. 검토 댓글 (`p:cm` 클래식 / `p188:cm` 현대)** | `ppt/commentAuthors.xml` + `ppt/comments/commentN.xml` (`<p:cm>` + `<p:pos>`) | 클래식 `<p:cm>`은 **보임**(MS 365 최신판은 구버전 댓글/변환 안내 표시, 현대 댓글 `p188:cm`은 별도 스키마) | **보임** · 조회/추가/삭제 가능 | **보임** · 댓글 스레드로 조회/편집 | **보임 + 추가/답글/삭제** (`CommentsPane.tsx`, `comments.ts`) | 슬라이드 "위" 손글씨가 아니라 별도 검토 패널 텍스트. 엔진에 클래식 `<p:cm>` 이미 구현됨. |
-| **5. 메모 상자(텍스트 도형)** | `<p:sp>` (`txBox="1"` 또는 `roundRect` + `fillColor`) + `<p:txBody>` | **보임 + 글/위치/색/삭제** | **보임 + 글/위치/색/삭제** | **보임 + 글/위치/색/삭제** | **보임 + 글/위치/색/삭제** | **엔진 수정 0줄**. 본문 도형과 섞여 발표 화면에 그대로 노출됨. |
+| 저장 형식                                                                     | OOXML 구조                                                                                                                | PowerPoint (PC·모바일)                                                                                    | 한컴 한쇼                                                           | Google Slides                                       | 이음오피스 PC (`apps/slides`)                                                                                                            | 비고                                                                                                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **1. 투명 PNG 그림 + 벡터 메타 (`aislides-ink`)** _(PC 이음오피스 기존 방식)_ | `<p:pic>` (2× 투명 PNG) + `p:cNvPr name="aislides-ink …"` + `descr`에 벡터 점 JSON (`v:1`)                                | **보임** (모양 그대로) · 그림 선택/이동/크기/삭제 가능 · 잉크 지우개·색 변경 불가                         | **보임** · 그림 선택/이동/삭제 가능                                 | **보임** · 그림 선택/이동/삭제 가능                 | **보임 + 그리기 지우개로 획 단위 삭제 + 이동/크기/삭제** (`ink.ts`, `InkOverlay.tsx`)                                                    | **엔진·PC 수정 0줄**. 단, 비트맵(2×)이라 과도한 확대 시 흐림, 획마다 PNG 증가(파일 크기 ↑).                                |
+| **2. 자유형 도형 선 (`a:custGeom`)**                                          | `<p:sp>` + `<a:custGeom><a:pathLst><a:path fill="none">` + `<a:noFill/>` + `<a:ln cap="rnd"><a:round/>`                   | **보임** (벡터 선명) · 도형 선택/이동/삭제/색·굵기 변경/점 편집 가능 · 잉크 지우개 불가                   | **보임** · 도형 선택/이동/삭제/색·굵기 변경 가능                    | **보임** · 도형 선택/이동/삭제/선 색·굵기 변경 가능 | **보임** (`parseCustGeom`→`NodeBody` `<Path>`) · 선택/이동/삭제/색 변경 가능 · **기존 PC 그리기 지우개는 미인식**(`ink.ts` 확장 필요)    | 벡터(초경량·무한 선명). 단, **엔진 수정 필요**(`custgeom.ts`, `insert.ts`), 단일 `<a:ln>`으로 가변 필압 표현 불가.         |
+| **3. PowerPoint 네이티브 잉크 (`p14:contentPart` + InkML + 대체 그림)**       | `<mc:AlternateContent><mc:Choice Requires="p14"><p:contentPart r:id>` (`ppt/ink/inkN.xml` InkML) + `<mc:Fallback><p:pic>` | **보임 + 네이티브 잉크 편집**(잉크 지우개·올가미·색 변경·잉크 재생)                                       | 최신판 일부 보임(구버전은 대체 그림 또는 미표시) · 잉크 편집 제한적 | 대체 그림 표시 또는 미표시 · 잉크 편집 불가         | **대체 그림만 보임** (`parse.ts:447-456` `p14:xfrm` 보정) · 선택→삭제만 가능 · **이동 시 `p14:xfrm` 미동기화 위험** · 그리기 지우개 불가 | **엔진 대규모 수정**. InkML + 대체 PNG 이중 저장(용량 최대). Microsoft 확장 스키마 미세 오류 시 PowerPoint 복구 경고 위험. |
+| **4. 검토 댓글 (`p:cm` 클래식 / `p188:cm` 현대)**                             | `ppt/commentAuthors.xml` + `ppt/comments/commentN.xml` (`<p:cm>` + `<p:pos>`)                                             | 클래식 `<p:cm>`은 **보임**(MS 365 최신판은 구버전 댓글/변환 안내 표시, 현대 댓글 `p188:cm`은 별도 스키마) | **보임** · 조회/추가/삭제 가능                                      | **보임** · 댓글 스레드로 조회/편집                  | **보임 + 추가/답글/삭제** (`CommentsPane.tsx`, `comments.ts`)                                                                            | 슬라이드 "위" 손글씨가 아니라 별도 검토 패널 텍스트. 엔진에 클래식 `<p:cm>` 이미 구현됨.                                   |
+| **5. 메모 상자(텍스트 도형)**                                                 | `<p:sp>` (`txBox="1"` 또는 `roundRect` + `fillColor`) + `<p:txBody>`                                                      | **보임 + 글/위치/색/삭제**                                                                                | **보임 + 글/위치/색/삭제**                                          | **보임 + 글/위치/색/삭제**                          | **보임 + 글/위치/색/삭제**                                                                                                               | **엔진 수정 0줄**. 본문 도형과 섞여 발표 화면에 그대로 노출됨.                                                             |
 
 > **표의 검증 범위 구분**: 이음오피스 PC(`apps/slides`)와 `pptx-engine`·`pptx-render` 열은 저장소 소스와 테스트를 직접 읽어 확인했다. PowerPoint(PC·모바일)·한컴 한쇼·Google Slides 열은 OOXML 명세와 각 앱의 공지된 동작에 따른 정리이며, 2단계 구현 시 생성한 `.pptx` 결과물을 실제 앱에서 열어 교차 확인해야 한다(7절).
 
@@ -98,11 +98,11 @@ PPTX(OOXML) 안에 "슬라이드 위 메모"를 저장하는 다섯 가지 형�
 
 ### 3.1 권장안(1안: `p:pic` + `aislides-ink`) 선택 시
 
-| 패키지 | 수정할 파일 | 수정 줄 수 | 이유 |
-| --- | --- | --- | --- |
-| `packages/pptx-engine` | **없음** | **0줄** | `addPicture` (`src/insert.ts:599-631`), `deleteElement` (`src/insert.ts:638-649`), `cleanupDeletedElementResources` (`src/resource-cleanup.ts:316-322`), `savePptx`/`commitSaved` (`src/index.ts:747-840`)가 이미 공개 API로 존재한다. |
-| `packages/pptx-ops` | **없음** | **0줄** | 모바일 PPTX 편집기는 `deck.ts`에서 `@genoffice/pptx-engine`을 직접 호출한다(`notes.ts`와 동일 경로). `pptx-ops`에도 `addPicture`·`deleteElements`가 이미 등록되어 있다. |
-| `packages/pptx-render` | **없음** | **0줄** | `buildPicture`가 `name`과 `descr`을 `PictureRenderNode`로 그대로 전달한다(`apps/slides/tests/ink.test.ts:108-116`). |
+| 패키지                 | 수정할 파일 | 수정 줄 수 | 이유                                                                                                                                                                                                                                   |
+| ---------------------- | ----------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/pptx-engine` | **없음**    | **0줄**    | `addPicture` (`src/insert.ts:599-631`), `deleteElement` (`src/insert.ts:638-649`), `cleanupDeletedElementResources` (`src/resource-cleanup.ts:316-322`), `savePptx`/`commitSaved` (`src/index.ts:747-840`)가 이미 공개 API로 존재한다. |
+| `packages/pptx-ops`    | **없음**    | **0줄**    | 모바일 PPTX 편집기는 `deck.ts`에서 `@genoffice/pptx-engine`을 직접 호출한다(`notes.ts`와 동일 경로). `pptx-ops`에도 `addPicture`·`deleteElements`가 이미 등록되어 있다.                                                                |
+| `packages/pptx-render` | **없음**    | **0줄**    | `buildPicture`가 `name`과 `descr`을 `PictureRenderNode`로 그대로 전달한다(`apps/slides/tests/ink.test.ts:108-116`).                                                                                                                    |
 
 #### 모바일 Node 대역(`pptxNodeShims`) 점검
 
@@ -129,14 +129,14 @@ PPTX(OOXML) 안에 "슬라이드 위 메모"를 저장하는 다섯 가지 형�
 
 만약 주인이 2안(벡터 `a:custGeom`)을 선택하면 아래 **최소 범위**의 엔진 수정 승인이 필요하다.
 
-| 패키지 | 파일 | 필요한 최소 변경 | 까닭 |
-| --- | --- | --- | --- |
-| `packages/pptx-engine` | `src/custgeom.ts` | `CustGeomPath`에 `fill?: 'none'` 옵션 추가, `custGeomXml`에서 `<a:path w="…" h="…" fill="none">` 출력 | 열린 자유형 선이 채움 경로로 오해받지 않도록 OOXML `fill="none"` 명시. 기존 `parseCustGeom`(`custgeom.ts:307-312`)은 `fill="none"`일 때 `strokePath`로 분류해 이미 처리함. |
-| `packages/pptx-engine` | `src/insert.ts` | `NewElementOptions`에 `customGeometry?: CustGeomPath`, `noFill?: boolean`, `stroke.cap`/`stroke.join`, `name?: string`, `descr?: string`, `noTextBody?: boolean` 지원(또는 `addFreehandStroke` 전용 함수 추가) | 현재 `buildSpXml`(`insert.ts:180-208`)은 `prstGeom`과 빈 `<p:txBody>`를 강제하고 `<a:noFill/>`·`cap="rnd"`·`<a:round/>`·`name`/`descr`을 쓰지 못함. |
-| `packages/pptx-engine` | `src/index.ts` | 추가된 옵션/함수 re-export | 외부 패키지(`apps/mobile`, `apps/slides`, `pptx-ops`) 노출 |
-| `packages/pptx-ops` | `src/ops/insert-ops.ts`, `src/prompts/ops/insert.md` | (PC/CLI와 계약 동기화 시) `addElement`에 위 선택 필드 검증·문서 추가 | `tests/op-docs-sync.test.ts` 일치 유지 |
-| `packages/pptx-render` | **없음** | 0줄 | `build-slide.ts:406-410`과 `fill.ts:115-126`이 `strokePathData`, `cap`, `join`, `#RRGGBBAA` 알파를 이미 지원함. |
-| `apps/slides` | `src/renderer/ink.ts`, `src/renderer/NodeBody.tsx` | `inkNodesOf`가 `shape` + `aislides-ink` `descr`도 인식하도록 확장; `NodeBody.tsx:595` `<Path>`에 `hitStrokeWidth={Math.max(sw, 12)}` 추가 | PC 그리기 지우개 호환 및 얇은 자유형 선 클릭 선택성 확보. |
+| 패키지                 | 파일                                                 | 필요한 최소 변경                                                                                                                                                                                               | 까닭                                                                                                                                                                       |
+| ---------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/pptx-engine` | `src/custgeom.ts`                                    | `CustGeomPath`에 `fill?: 'none'` 옵션 추가, `custGeomXml`에서 `<a:path w="…" h="…" fill="none">` 출력                                                                                                          | 열린 자유형 선이 채움 경로로 오해받지 않도록 OOXML `fill="none"` 명시. 기존 `parseCustGeom`(`custgeom.ts:307-312`)은 `fill="none"`일 때 `strokePath`로 분류해 이미 처리함. |
+| `packages/pptx-engine` | `src/insert.ts`                                      | `NewElementOptions`에 `customGeometry?: CustGeomPath`, `noFill?: boolean`, `stroke.cap`/`stroke.join`, `name?: string`, `descr?: string`, `noTextBody?: boolean` 지원(또는 `addFreehandStroke` 전용 함수 추가) | 현재 `buildSpXml`(`insert.ts:180-208`)은 `prstGeom`과 빈 `<p:txBody>`를 강제하고 `<a:noFill/>`·`cap="rnd"`·`<a:round/>`·`name`/`descr`을 쓰지 못함.                        |
+| `packages/pptx-engine` | `src/index.ts`                                       | 추가된 옵션/함수 re-export                                                                                                                                                                                     | 외부 패키지(`apps/mobile`, `apps/slides`, `pptx-ops`) 노출                                                                                                                 |
+| `packages/pptx-ops`    | `src/ops/insert-ops.ts`, `src/prompts/ops/insert.md` | (PC/CLI와 계약 동기화 시) `addElement`에 위 선택 필드 검증·문서 추가                                                                                                                                           | `tests/op-docs-sync.test.ts` 일치 유지                                                                                                                                     |
+| `packages/pptx-render` | **없음**                                             | 0줄                                                                                                                                                                                                            | `build-slide.ts:406-410`과 `fill.ts:115-126`이 `strokePathData`, `cap`, `join`, `#RRGGBBAA` 알파를 이미 지원함.                                                            |
+| `apps/slides`          | `src/renderer/ink.ts`, `src/renderer/NodeBody.tsx`   | `inkNodesOf`가 `shape` + `aislides-ink` `descr`도 인식하도록 확장; `NodeBody.tsx:595` `<Path>`에 `hitStrokeWidth={Math.max(sw, 12)}` 추가                                                                      | PC 그리기 지우개 호환 및 얇은 자유형 선 클릭 선택성 확보.                                                                                                                  |
 
 ### 3.3 대안(3안: `p14:contentPart` + InkML) 선택 시 (비권장)
 
@@ -159,14 +159,14 @@ PPTX(OOXML) 안에 "슬라이드 위 메모"를 저장하는 다섯 가지 형�
 
 권장안(1안: `p:pic` 투명 2× PNG + `aislides-ink` `descr` JSON)으로 모바일에서 저장한 `.pptx`를 PC 이음오피스(`apps/slides`)에서 열었을 때의 동작을 코드 기준으로 확인했다.
 
-| PC 기능 | 동작 | 근거 파일:줄 |
-| --- | --- | --- |
-| **편집 캔버스·축소판 표시** | 일반 `PictureRenderNode`로 즉시 표시. 형광펜 투명도(`0.45`)는 PNG 알파 채널에 구워져 있어 어두운/밝은 슬라이드 위에서 동일하게 보임. | `apps/slides/src/renderer/NodeBody.tsx:141-296`, `SlideThumb.tsx:61-63` |
-| **그리기 탭 지우개로 획 삭제** | **즉시 동작(PC 코드 수정 0줄).** `InkOverlay` → `inkNodesOf(slide)`가 `name.startsWith('aislides-ink')`와 `decodeInkPayload(descr)`를 읽어 획 단위 선분 거리 히트 테스트(`inkNodeHitTest`)로 드래그 삭제. | `apps/slides/src/renderer/ink.ts:107-119, 182-198`, `InkOverlay.tsx:53-66`, `arrange-actions.ts:389-402` |
-| **선택 도구로 이동·크기·회전·Delete** | 일반 그림처럼 선택 틀이 붙어 이동·크기 조절·회전·복사·삭제 가능. 이동·크기 조절 뒤에도 `inkNodeHitTest`가 `orig.w / node.box.w` 비율로 좌표를 역산하므로 지우개가 계속 맞음. | `apps/slides/src/renderer/ink.ts:182-198`, `SlideCanvas.tsx` |
-| **선택 창(`SelectionPane`)** | `aislides-ink <타임스탬프>` 이름으로 목록에 표시되어 눈 아이콘(숨기기/보이기)·앞으로/뒤로 보내기·이름 바꾸기 가능. | `apps/slides/src/renderer/components/SelectionPane.tsx:167-180` |
-| **발표 화면·PDF/PNG 내보내기·인쇄** | `SlideThumb` / `AnimatedSlideStage`가 슬라이드 노드를 그대로 그리므로 PC 발표 화면·PDF·PNG·인쇄와 **모바일 PDF 내보내기(`pptxPdfExport.tsx`)** 모두에 잉크가 자동 포함됨. | `apps/mobile/src/renderer/editors/readers/pptx/pptxPdfExport.tsx:77-79` |
-| **좌표계 일치** | PC `FIT_WIDTH = 1280`(`app-constants.ts`)과 모바일 `PPTX_RENDER_WIDTH_PX = 1280`(`pptxDocument.ts:26`)이 **정확히 일치**. 모바일이 1280px 기준으로 `rasterizeStroke`·`encodeInkPayload`를 생성하면 PC에서 그린 획과 픽셀 단위까지 동일. | `apps/mobile/src/renderer/editors/readers/pptx/pptxDocument.ts:26`, `apps/slides/src/main/slides-main.ts:4179-4197` |
+| PC 기능                               | 동작                                                                                                                                                                                                                                    | 근거 파일:줄                                                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **편집 캔버스·축소판 표시**           | 일반 `PictureRenderNode`로 즉시 표시. 형광펜 투명도(`0.45`)는 PNG 알파 채널에 구워져 있어 어두운/밝은 슬라이드 위에서 동일하게 보임.                                                                                                    | `apps/slides/src/renderer/NodeBody.tsx:141-296`, `SlideThumb.tsx:61-63`                                             |
+| **그리기 탭 지우개로 획 삭제**        | **즉시 동작(PC 코드 수정 0줄).** `InkOverlay` → `inkNodesOf(slide)`가 `name.startsWith('aislides-ink')`와 `decodeInkPayload(descr)`를 읽어 획 단위 선분 거리 히트 테스트(`inkNodeHitTest`)로 드래그 삭제.                               | `apps/slides/src/renderer/ink.ts:107-119, 182-198`, `InkOverlay.tsx:53-66`, `arrange-actions.ts:389-402`            |
+| **선택 도구로 이동·크기·회전·Delete** | 일반 그림처럼 선택 틀이 붙어 이동·크기 조절·회전·복사·삭제 가능. 이동·크기 조절 뒤에도 `inkNodeHitTest`가 `orig.w / node.box.w` 비율로 좌표를 역산하므로 지우개가 계속 맞음.                                                            | `apps/slides/src/renderer/ink.ts:182-198`, `SlideCanvas.tsx`                                                        |
+| **선택 창(`SelectionPane`)**          | `aislides-ink <타임스탬프>` 이름으로 목록에 표시되어 눈 아이콘(숨기기/보이기)·앞으로/뒤로 보내기·이름 바꾸기 가능.                                                                                                                      | `apps/slides/src/renderer/components/SelectionPane.tsx:167-180`                                                     |
+| **발표 화면·PDF/PNG 내보내기·인쇄**   | `SlideThumb` / `AnimatedSlideStage`가 슬라이드 노드를 그대로 그리므로 PC 발표 화면·PDF·PNG·인쇄와 **모바일 PDF 내보내기(`pptxPdfExport.tsx`)** 모두에 잉크가 자동 포함됨.                                                               | `apps/mobile/src/renderer/editors/readers/pptx/pptxPdfExport.tsx:77-79`                                             |
+| **좌표계 일치**                       | PC `FIT_WIDTH = 1280`(`app-constants.ts`)과 모바일 `PPTX_RENDER_WIDTH_PX = 1280`(`pptxDocument.ts:26`)이 **정확히 일치**. 모바일이 1280px 기준으로 `rasterizeStroke`·`encodeInkPayload`를 생성하면 PC에서 그린 획과 픽셀 단위까지 동일. | `apps/mobile/src/renderer/editors/readers/pptx/pptxDocument.ts:26`, `apps/slides/src/main/slides-main.ts:4179-4197` |
 
 > **참고**: PC에서 그린 잉크를 모바일에서 열었을 때도 동일하게 보이고, 모바일 지우개로 획 단위 삭제가 가능하다.
 
@@ -221,11 +221,11 @@ PPTX(OOXML) 안에 "슬라이드 위 메모"를 저장하는 다섯 가지 형�
 
 현재 `slideGestures.ts:153-193`은 단일 포인터 드래그를 스와이프/탭(1×) 또는 팬(확대 시)으로, 두 손가락을 핀치 확대(최대 4×)로 처리한다. 펜 레이어가 올라오면 아래와 같이 포인터를 명확히 중재한다.
 
-| 입력 상태 | 손가락 1개 | 손가락 2개 | 스타일러스 (`pointerType === 'pen'`) | 손바닥 (펜 접촉 중 터치) |
-| --- | --- | --- | --- | --- |
-| **보기 모드 / 편집 도구 꺼짐** | 스와이프 넘기기(1×) · 팬(확대 시) · 가장자리 탭 | 핀치 확대/축소 (1×~4×) | 스와이프/탭 (단, 옵션: 스타일러스 닿으면 자동 펜 진입은 2차 검토) | 무시 |
-| **펜·형광펜·지우개 활성 + 펜 미사용 기기** (또는 "손가락으로도 그리기" ON) | **그리기 / 지우개** (스와이프·가장자리 탭 차단) | **핀치 확대/축소 + 두 손가락 팬** (직전 1손가락 라이브 획은 `abortLive`로 즉시 취소) | **그리기 / 지우개** (감지 즉시 `penSeen = true` 기록) | `block` (펜 닿아 있는 동안 터치 차단) |
-| **펜·형광펜·지우개 활성 + 펜 감지된 기기** ("손가락으로도 그리기" OFF, 기본값) | **스와이프 넘기기(1×) · 팬(확대 시)** (`route: 'pass'`) — 가장자리 탭은 오작동 방지를 위해 끔 | **핀치 확대/축소** (`route: 'pass'`) | **그리기 / 지우개** (`route: 'draw'`) | `block` (펜 닿아 있는 동안 터치 차단 + `touchstart` `preventDefault`) |
+| 입력 상태                                                                      | 손가락 1개                                                                                    | 손가락 2개                                                                           | 스타일러스 (`pointerType === 'pen'`)                              | 손바닥 (펜 접촉 중 터치)                                              |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **보기 모드 / 편집 도구 꺼짐**                                                 | 스와이프 넘기기(1×) · 팬(확대 시) · 가장자리 탭                                               | 핀치 확대/축소 (1×~4×)                                                               | 스와이프/탭 (단, 옵션: 스타일러스 닿으면 자동 펜 진입은 2차 검토) | 무시                                                                  |
+| **펜·형광펜·지우개 활성 + 펜 미사용 기기** (또는 "손가락으로도 그리기" ON)     | **그리기 / 지우개** (스와이프·가장자리 탭 차단)                                               | **핀치 확대/축소 + 두 손가락 팬** (직전 1손가락 라이브 획은 `abortLive`로 즉시 취소) | **그리기 / 지우개** (감지 즉시 `penSeen = true` 기록)             | `block` (펜 닿아 있는 동안 터치 차단)                                 |
+| **펜·형광펜·지우개 활성 + 펜 감지된 기기** ("손가락으로도 그리기" OFF, 기본값) | **스와이프 넘기기(1×) · 팬(확대 시)** (`route: 'pass'`) — 가장자리 탭은 오작동 방지를 위해 끔 | **핀치 확대/축소** (`route: 'pass'`)                                                 | **그리기 / 지우개** (`route: 'draw'`)                             | `block` (펜 닿아 있는 동안 터치 차단 + `touchstart` `preventDefault`) |
 
 #### 좌표 변환과 확대 중 그리기
 
@@ -250,23 +250,23 @@ PPTX(OOXML) 안에 "슬라이드 위 메모"를 저장하는 다섯 가지 형�
 
 ### 5.4 휴대폰(`<840px`)과 태블릿(`≥840px`)의 차이
 
-| 항목 | 휴대폰 (`compact`/`medium`, `<840px`) | 태블릿·폴드·DeX (`expanded`/`large`, `≥840px`) |
-| --- | --- | --- |
-| **레이아웃** | 세로 배치: 슬라이드 스테이지가 화면 대부분을 차지, 노트는 `[노트]` 선택 시 아래쪽 패널로 열림 | 가로 분할(`data-notes="side"`): 왼쪽 넓은 슬라이드 캔버스 + 오른쪽 360px 노트 패널(접기 가능, 노트 보며 필기 가능) |
-| **주 입력** | 손가락 그리기 기본 → **두 손가락 확대(최대 4×)+두 손가락 팬**이 핵심 | 스타일러스(S펜·Apple Pencil) 비중 높음 → 첫 펜 접촉 후 **펜=필기, 손가락=넘기기·확대** 자동 분리 |
-| **지우개 판정 반경** | 터치 `14px` (손가락 끝 굵기 보정, PDF `DrawPageLayer.tsx:20`과 동일) | 펜/마우스 `8px`, 터치 `14px` |
-| **펜 설정 시트** | 하단 비모달 `Sheet` (화면 폭 100%) | 하단 비모달 `Sheet` (중앙 정렬 최대 폭 제한, 또는 오른쪽 패널과 겹치지 않는 비모달 시트) |
-| **쪽 이동** | 캔버스 아래 컴팩트 `PageIndicator` (`< 3 / 12 >`) | 캔버스 아래 `PageIndicator` + 외부 키보드 `←`/`→`/`PageUp`/`PageDown` (`PptxWorkspace.tsx:388-401`, 텍스트 입력 중 제외) |
+| 항목                 | 휴대폰 (`compact`/`medium`, `<840px`)                                                         | 태블릿·폴드·DeX (`expanded`/`large`, `≥840px`)                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **레이아웃**         | 세로 배치: 슬라이드 스테이지가 화면 대부분을 차지, 노트는 `[노트]` 선택 시 아래쪽 패널로 열림 | 가로 분할(`data-notes="side"`): 왼쪽 넓은 슬라이드 캔버스 + 오른쪽 360px 노트 패널(접기 가능, 노트 보며 필기 가능)       |
+| **주 입력**          | 손가락 그리기 기본 → **두 손가락 확대(최대 4×)+두 손가락 팬**이 핵심                          | 스타일러스(S펜·Apple Pencil) 비중 높음 → 첫 펜 접촉 후 **펜=필기, 손가락=넘기기·확대** 자동 분리                         |
+| **지우개 판정 반경** | 터치 `14px` (손가락 끝 굵기 보정, PDF `DrawPageLayer.tsx:20`과 동일)                          | 펜/마우스 `8px`, 터치 `14px`                                                                                             |
+| **펜 설정 시트**     | 하단 비모달 `Sheet` (화면 폭 100%)                                                            | 하단 비모달 `Sheet` (중앙 정렬 최대 폭 제한, 또는 오른쪽 패널과 겹치지 않는 비모달 시트)                                 |
+| **쪽 이동**          | 캔버스 아래 컴팩트 `PageIndicator` (`< 3 / 12 >`)                                             | 캔버스 아래 `PageIndicator` + 외부 키보드 `←`/`→`/`PageUp`/`PageDown` (`PptxWorkspace.tsx:388-401`, 텍스트 입력 중 제외) |
 
 ### 5.5 PDF 그리기 부품(`editors/pdf/features/draw/`) 재사용 분석
 
-| PDF 파일 / PC 파일 | 재사용 가능성 | 방법 및 경계 유의사항 |
-| --- | --- | --- |
-| `editors/pdf/features/draw/penInput.ts` | **100% 그대로 재사용 가능** | PDF 의존 0줄. 순수 상태 머신(`createPenInputRouter`, `loadPenPrefs`, `savePenPrefs`). 트랙 격리 규칙(`apps/mobile/AGENTS.md`)상 `editors/readers/`가 `editors/pdf/`를 직접 import하면 안 되므로, **공용 경로 `editors/shared/penInput.ts`로 추출**(키를 인자로 받거나 `ieum-mobile-pen-input`으로 기기 공용화 — PDF에서 S펜을 한 번 쓰면 PPT에서도 바로 인식!). 공용 파일 변경은 사전 승인 후 별도 커밋. |
-| `apps/slides/src/renderer/ink.ts` | **100% 그대로 재사용 가능** | DOM Canvas2D와 `@genoffice/pptx-render` 타입만 사용(Electron/Node 의존 0줄). `SlideThumb.tsx`처럼 상대 경로 import로 `encodeInkPayload`, `decodeInkPayload`, `inkNodesOf`, `inkNodeHitTest`, `strokeBounds`, `strokePathD`, `rasterizeStroke`, `INK_NAME_PREFIX`, `HIGHLIGHTER_ALPHA`를 그대로 쓴다. **PC 코드 수정 0줄!** |
-| `editors/pdf/features/draw/DrawSheet.tsx` | **UI 패턴·`ds/` 부품 구조 재사용** | PDF 전용 `DrawingInput`·사각/타원/화살표 도형과 묶여 있어 직접 import는 어렵다. `Sheet modal={false}`, `ChoiceGroup`, `Swatch`, `mobile-switch` 조합과 CSS 클래스를 따라 `PptxInkSheet.tsx`를 작성한다. |
-| `editors/pdf/features/draw/DrawPageLayer.tsx` | **입력 패턴 이식** | PDF 좌표(`pdfToView`/`viewToPdf`)에 묶여 있어 직접 import 불가. `getCoalescedEvents()`, `touchstart` 팜 리젝션, 지우개 `gestureKey` 묶음(1드래그 = 1 Undo), 터치 `14px`/펜 `8px` 반경 패턴을 `PptxInkLayer.tsx`에 그대로 적용한다. |
-| `editors/pdf/features/draw/drawGeometry.ts` | **불필요** | PPT 잉크 히트 테스트는 이미 `apps/slides/src/renderer/ink.ts`의 `strokeHitTest`·`inkNodeHitTest`가 동일한 선분 거리 계산을 제공한다. |
+| PDF 파일 / PC 파일                            | 재사용 가능성                      | 방법 및 경계 유의사항                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editors/pdf/features/draw/penInput.ts`       | **100% 그대로 재사용 가능**        | PDF 의존 0줄. 순수 상태 머신(`createPenInputRouter`, `loadPenPrefs`, `savePenPrefs`). 트랙 격리 규칙(`apps/mobile/AGENTS.md`)상 `editors/readers/`가 `editors/pdf/`를 직접 import하면 안 되므로, **공용 경로 `editors/shared/penInput.ts`로 추출**(키를 인자로 받거나 `ieum-mobile-pen-input`으로 기기 공용화 — PDF에서 S펜을 한 번 쓰면 PPT에서도 바로 인식!). 공용 파일 변경은 사전 승인 후 별도 커밋. |
+| `apps/slides/src/renderer/ink.ts`             | **100% 그대로 재사용 가능**        | DOM Canvas2D와 `@genoffice/pptx-render` 타입만 사용(Electron/Node 의존 0줄). `SlideThumb.tsx`처럼 상대 경로 import로 `encodeInkPayload`, `decodeInkPayload`, `inkNodesOf`, `inkNodeHitTest`, `strokeBounds`, `strokePathD`, `rasterizeStroke`, `INK_NAME_PREFIX`, `HIGHLIGHTER_ALPHA`를 그대로 쓴다. **PC 코드 수정 0줄!**                                                                               |
+| `editors/pdf/features/draw/DrawSheet.tsx`     | **UI 패턴·`ds/` 부품 구조 재사용** | PDF 전용 `DrawingInput`·사각/타원/화살표 도형과 묶여 있어 직접 import는 어렵다. `Sheet modal={false}`, `ChoiceGroup`, `Swatch`, `mobile-switch` 조합과 CSS 클래스를 따라 `PptxInkSheet.tsx`를 작성한다.                                                                                                                                                                                                  |
+| `editors/pdf/features/draw/DrawPageLayer.tsx` | **입력 패턴 이식**                 | PDF 좌표(`pdfToView`/`viewToPdf`)에 묶여 있어 직접 import 불가. `getCoalescedEvents()`, `touchstart` 팜 리젝션, 지우개 `gestureKey` 묶음(1드래그 = 1 Undo), 터치 `14px`/펜 `8px` 반경 패턴을 `PptxInkLayer.tsx`에 그대로 적용한다.                                                                                                                                                                       |
+| `editors/pdf/features/draw/drawGeometry.ts`   | **불필요**                         | PPT 잉크 히트 테스트는 이미 `apps/slides/src/renderer/ink.ts`의 `strokeHitTest`·`inkNodeHitTest`가 동일한 선분 거리 계산을 제공한다.                                                                                                                                                                                                                                                                     |
 
 ---
 
@@ -298,27 +298,27 @@ PC `apps/slides/src/renderer/components/PresenterView.tsx:144-207`과 `ShowInk.t
 
 ### 7.1 실기기 없이 시험할 수 있는 것 vs 없는 것
 
-| 구분 | 항목 | 검증 수단 |
-| --- | --- | --- |
-| **실기기 없이 자동화 가능** | 1안(`p:pic` `aislides-ink`) 추가·삭제·저장·재열기 왕복 및 미수정 슬라이드 파트 바이트 동일성 | Vitest (Node) — `01_standard_business.pptx` 등 실제 견본 |
-| | 지우개·Undo 시 `ppt/media`·`rels`·`[Content_Types]` 정리(고아 자원 0개) | Vitest (Node) |
-| | PC↔모바일 양방향 호환(모바일 생성 `.pptx`를 PC `inkNodesOf`·`inkNodeHitTest`로 인식·삭제) | Vitest (Node) 교차 테스트 |
-| | 가리기(`REDACT_EXT_URI`) 슬라이드에 잉크 추가 시 가리기 표식 보존 및 AI 안전성 | Vitest (`readers-pptx-ai.test.ts` 확장) |
-| | `penInput` 상태 머신(손가락→펜 전환, 팜 리젝션, 두 손가락 확대 취소) & `slideGestures` 확대 좌표 역산 | Vitest (jsdom) |
-| | `PptxWorkspace` 편집 막대·비모달 시트·Undo/Redo·저장 중 입력·복구 사본·22개 언어·`ds-guard`·`check:theme-colors` | Vitest + `tools/check-*.mjs` |
-| | Android WebView 실제 Canvas2D PNG 래스터화·터치 드래그·저장 후 재열기·화면 캡처 | Android 에뮬레이터 + Playwright `_android` |
-| **실기기·실앱 필수 (자동화 불가)** | **S펜·Apple Pencil 실하드웨어**: 실제 `pointerType === 'pen'`, 팜 리젝션 체감, 호버, iOS `getCoalescedEvents` 동작 | 갤럭시 탭/울트라 + iPad 실기기 |
-| | **외부 오피스 앱 교차 열기**: 저장한 `.pptx`를 실제 Microsoft PowerPoint(PC·모바일)·한컴 한쇼·Google Slides에서 열어 표시·삭제·복구 경고 없음 확인 | 사람 직접 열기 확인 |
-| | **실기기 필기 지연(FPS)·메모리(OOM)**: 갤럭시 S21 FE / iPhone에서 다수 획(50~100획) + 큰 덱(50장+)의 체감 지연과 메모리 한계 | 실기기 테스트 |
+| 구분                               | 항목                                                                                                                                               | 검증 수단                                                |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **실기기 없이 자동화 가능**        | 1안(`p:pic` `aislides-ink`) 추가·삭제·저장·재열기 왕복 및 미수정 슬라이드 파트 바이트 동일성                                                       | Vitest (Node) — `01_standard_business.pptx` 등 실제 견본 |
+|                                    | 지우개·Undo 시 `ppt/media`·`rels`·`[Content_Types]` 정리(고아 자원 0개)                                                                            | Vitest (Node)                                            |
+|                                    | PC↔모바일 양방향 호환(모바일 생성 `.pptx`를 PC `inkNodesOf`·`inkNodeHitTest`로 인식·삭제)                                                          | Vitest (Node) 교차 테스트                                |
+|                                    | 가리기(`REDACT_EXT_URI`) 슬라이드에 잉크 추가 시 가리기 표식 보존 및 AI 안전성                                                                     | Vitest (`readers-pptx-ai.test.ts` 확장)                  |
+|                                    | `penInput` 상태 머신(손가락→펜 전환, 팜 리젝션, 두 손가락 확대 취소) & `slideGestures` 확대 좌표 역산                                              | Vitest (jsdom)                                           |
+|                                    | `PptxWorkspace` 편집 막대·비모달 시트·Undo/Redo·저장 중 입력·복구 사본·22개 언어·`ds-guard`·`check:theme-colors`                                   | Vitest + `tools/check-*.mjs`                             |
+|                                    | Android WebView 실제 Canvas2D PNG 래스터화·터치 드래그·저장 후 재열기·화면 캡처                                                                    | Android 에뮬레이터 + Playwright `_android`               |
+| **실기기·실앱 필수 (자동화 불가)** | **S펜·Apple Pencil 실하드웨어**: 실제 `pointerType === 'pen'`, 팜 리젝션 체감, 호버, iOS `getCoalescedEvents` 동작                                 | 갤럭시 탭/울트라 + iPad 실기기                           |
+|                                    | **외부 오피스 앱 교차 열기**: 저장한 `.pptx`를 실제 Microsoft PowerPoint(PC·모바일)·한컴 한쇼·Google Slides에서 열어 표시·삭제·복구 경고 없음 확인 | 사람 직접 열기 확인                                      |
+|                                    | **실기기 필기 지연(FPS)·메모리(OOM)**: 갤럭시 S21 FE / iPhone에서 다수 획(50~100획) + 큰 덱(50장+)의 체감 지연과 메모리 한계                       | 실기기 테스트                                            |
 
 ### 7.2 일의 양 추정 (에이전트 작업 공간 × 시간)
 
-| 선택안 | 작업 공간 수 | 예상 시간 | 내역 |
-| --- | --- | --- | --- |
-| **1단계 구현 — 권장안(1안 `p:pic` `aislides-ink`, 편집 모드 펜·형광펜·지우개)** | **1개** (`mfb-pptx-ink`) | **4~6시간** | 공용 `penInput` 추출(0.5h) + `deck.ts`/`pptxDocument.ts` 잉크 추가/삭제/통합 Undo/가리기 보정(1.5h) + `slideGestures` 두 손가락 팬 + `PptxInkLayer`/`PptxInkSheet`/`PptxWorkspace` 편집 막대 통합(1.5h) + 22개 언어·단위/교차 테스트(1h) + Android 에뮬레이터 검증(1h) |
-| **2단계 갈래 — 발표 보기(`PptxShow`) 판서** | **1개** (후속) | **2~3시간** | `PptxShow` 임시 판서·레이저·도구 알약·종료 시 남기기/버리기 시트 + 테스트 + 에뮬레이터 |
-| *(참고)* 대안 2안(`a:custGeom` 벡터)으로 변경 시 | **2개** (엔진·PC + 모바일) | **7~10시간** | 위 1단계 + `pptx-engine`(`custgeom.ts`, `insert.ts`)·스키마 검사 + PC `apps/slides`(`ink.ts`, `NodeBody.tsx`) 수정 및 회귀 검증 |
-| *(참고)* 대안 3안(`p14:contentPart` InkML)으로 변경 시 | **2~3개** | **16~24시간+** | InkML 생성/파서 신설 + Fallback 이중 생성 + PC `p14:xfrm` 동기화 + 실 MS PowerPoint 반복 교차 검증 |
+| 선택안                                                                          | 작업 공간 수               | 예상 시간      | 내역                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------- | -------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1단계 구현 — 권장안(1안 `p:pic` `aislides-ink`, 편집 모드 펜·형광펜·지우개)** | **1개** (`mfb-pptx-ink`)   | **4~6시간**    | 공용 `penInput` 추출(0.5h) + `deck.ts`/`pptxDocument.ts` 잉크 추가/삭제/통합 Undo/가리기 보정(1.5h) + `slideGestures` 두 손가락 팬 + `PptxInkLayer`/`PptxInkSheet`/`PptxWorkspace` 편집 막대 통합(1.5h) + 22개 언어·단위/교차 테스트(1h) + Android 에뮬레이터 검증(1h) |
+| **2단계 갈래 — 발표 보기(`PptxShow`) 판서**                                     | **1개** (후속)             | **2~3시간**    | `PptxShow` 임시 판서·레이저·도구 알약·종료 시 남기기/버리기 시트 + 테스트 + 에뮬레이터                                                                                                                                                                                 |
+| _(참고)_ 대안 2안(`a:custGeom` 벡터)으로 변경 시                                | **2개** (엔진·PC + 모바일) | **7~10시간**   | 위 1단계 + `pptx-engine`(`custgeom.ts`, `insert.ts`)·스키마 검사 + PC `apps/slides`(`ink.ts`, `NodeBody.tsx`) 수정 및 회귀 검증                                                                                                                                        |
+| _(참고)_ 대안 3안(`p14:contentPart` InkML)으로 변경 시                          | **2~3개**                  | **16~24시간+** | InkML 생성/파서 신설 + Fallback 이중 생성 + PC `p14:xfrm` 동기화 + 실 MS PowerPoint 반복 교차 검증                                                                                                                                                                     |
 
 ---
 
@@ -327,34 +327,41 @@ PC `apps/slides/src/renderer/components/PresenterView.tsx:144-207`과 `ShowInk.t
 2단계(구현)를 시작하기 전에 아래 일곱 가지를 결정해 주면 된다. 각 항목에 권장안과 버린 대안을 함께 적었다.
 
 ### Q1. "PPT 시트 위에 메모"의 1차 구현 범위
+
 - **권장안**: **슬라이드 위 손글씨(펜·형광펜·지우개)**를 1차로 구현하고, 기존 발표자 노트와 같은 편집 모드(`[펜][형광펜][지우개][노트]`)에 통합한다. 검토 댓글(`<p:cm>`) 시트와 메모 상자는 필요 시 후속 갈래로 둔다.
 - **버린 대안**:
   - 검토 댓글(`<p:cm>`)만 넣는 안: 사용자가 칭찬한 "PDF 글씨 추가·서명" 경험과 동떨어진다.
   - 펜 + 메모 상자 + 댓글을 1차에 한꺼번에 넣는 안: 편집 막대가 복잡해지고(`DESIGN.md` 간결성 저해) 작업량이 2배 이상 늘어난다.
 
 ### Q2. 저장 형식
+
 - **권장안**: **PC 이음오피스(`apps/slides`)와 동일한 `p:pic` 투명 2× PNG + `aislides-ink` `descr` JSON** (엔진·PC 수정 0줄, PC 그리기 지우개와 양방향 즉시 호환, 주요 외부 뷰어에서 표준 그림으로 동일하게 표시).
 - **버린 대안**:
   - **자유형 `a:custGeom` 선**: 벡터라 선명하고 가볍지만, `pptx-engine`(`custgeom.ts`, `insert.ts`)과 PC `apps/slides`(`ink.ts`, `NodeBody.tsx`) 수정이 필요하고 단일 `<a:ln>`으로 추후 필압을 표현하기 어렵다.
   - **PowerPoint 네이티브 잉크(`p14:contentPart` + InkML + 대체 그림)**: PowerPoint 잉크 지우개는 되지만 엔진 대규모 수정, PNG+InkML 이중 저장, 이음오피스 PC 미지원, MS PowerPoint 실검증 없이 파일 복구 경고 위험이 크다.
 
 ### Q3. 문서 엔진 패키지(`packages/pptx-engine`·`pptx-ops`·`pptx-render`) 수정 여부
+
 - **권장안**: Q2 권장안(1안)을 택해 **엔진 패키지 수정 0줄**로 진행한다.
 - **버린 대안**: Q2에서 `a:custGeom`(2안)을 택할 경우, `packages/pptx-engine/src/custgeom.ts`·`insert.ts`·`index.ts` 최소 수정에 대한 사전 승인을 받고 진행한다(3.2절).
 
 ### Q4. 공용 `penInput.ts` 위치 (트랙 경계)
+
 - **권장안**: `apps/mobile/src/renderer/editors/pdf/features/draw/penInput.ts`를 공용 경로 `apps/mobile/src/renderer/editors/shared/penInput.ts`로 옮겨 PDF와 PPT가 **같은 스타일러스/손가락 구분 규칙과 기기 설정**을 공유한다(공용 경로 변경은 별도 작은 커밋).
 - **버린 대안**: `editors/readers/pptx/`에 복사해 두는 안 — 트랙 파일만 건드리지만 PDF에서 S펜을 인식한 상태가 PPT에 이어지지 않고 코드가 중복된다.
 
 ### Q5. 스타일러스 필압(가변 굵기) 1차 포함 여부
+
 - **권장안**: **1차는 PC와 동일한 균일 굵기** + `getCoalescedEvents()` 고주사율 수집으로 안정화하고, 필압 가변 굵기는 실기기 S펜/Apple Pencil 확인 뒤 2차로 추가한다(1안 PNG 방식이라 2차 추가 시 파일 형식 호환 깨짐 없음).
 - **버린 대안**: 1차부터 `PointerEvent.pressure` 기반 가변 굵기를 넣는 안 — 실기기 없이 감도 튜닝이 불가능해 오히려 필기감이 어색해질 위험이 있다.
 
 ### Q6. 상단 `[편집]`을 눌렀을 때의 기본 도구
+
 - **권장안**: 상단 `[편집]`을 누르면 **`[펜]` 활성**(노트 접힘 유지, 슬라이드 넓게 보임)으로 시작하고, 노트 칸의 `[노트 편집]`을 누르면 **`[노트]` 활성**으로 시작한다.
 - **버린 대안**: 상단 `[편집]`에서도 기존처럼 `[노트]`가 먼저 열리게 하는 안 — 슬라이드 필기를 하려는 사용자가 매번 `[펜]`을 한 번 더 눌러야 한다.
 
 ### Q7. 발표 보기(`PptxShow`)에서의 펜(판서) 시점과 종료 동작
+
 - **권장안**: 발표 보기 판서는 **2단계 별도 갈래**로 분리하고, 구현 시 발표 중 판서는 메모리에 임시 유지 → **발표 종료 시 판서가 있으면 `[남기기]` / `[버리기]` 확인 시트**를 띄운다.
 - **버린 대안**:
   - 1단계에 묶어 한 번에 구현하는 안: 작업·검증 범위가 커져 알파 대응이 늦어진다.

@@ -246,7 +246,10 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
   const openedEntries = new Map(source.archive.entries)
   const openedTrace = new Map<string, boolean>()
   // Non-ink (and any redacted) elements captured per slide at open, for ink-safe redaction checks
-  const openedProtected = new Map<string, ReadonlyArray<{ readonly id: string; readonly xml: string }>>()
+  const openedProtected = new Map<
+    string,
+    ReadonlyArray<{ readonly id: string; readonly xml: string }>
+  >()
   for (const slide of source.deck.slides) {
     openedProtected.set(
       slide.path,

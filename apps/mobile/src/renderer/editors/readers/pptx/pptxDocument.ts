@@ -125,11 +125,7 @@ export interface PptxController {
    * Erases ink elements from the slide. Calls sharing the same `coalesceKey` (one continuous
    * eraser drag) merge into a single undo step. Returns the number of deleted elements.
    */
-  eraseInkElements(
-    slideIndex: number,
-    elementIds: readonly string[],
-    coalesceKey?: string,
-  ): number
+  eraseInkElements(slideIndex: number, elementIds: readonly string[], coalesceKey?: string): number
   /** Clears every erasable ink stroke on the slide as one undo step. Returns deleted count. */
   clearSlideInk(slideIndex: number): number
   /** Number of erasable ink strokes currently on the slide. */
