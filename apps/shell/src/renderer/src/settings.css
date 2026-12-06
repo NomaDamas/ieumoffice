@@ -361,7 +361,7 @@
 }
 
 .set-switch[aria-checked='true'] {
-  background: var(--color-btn-primary);
+  background: var(--accent);
 }
 
 .set-switch[aria-checked='true']::after {

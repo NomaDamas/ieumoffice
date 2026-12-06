@@ -93,7 +93,7 @@
 }
 
 .ec-switch[aria-checked='true'] {
-  background: var(--color-btn-primary);
+  background: var(--accent);
 }
 
 .ec-switch[aria-checked='true']::after {

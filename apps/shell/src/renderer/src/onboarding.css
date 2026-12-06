@@ -104,6 +104,21 @@
   height: 100%;
 }
 
+/* All steps share one grid cell, so the busiest steps (the editor switches,
+ * the connect choices) set the card's height. Their picture is shorter, and
+ * the lighter steps sit centred in the spare height instead of leaving it
+ * empty under the text. */
+.onb-slide[data-step='pick'] .onb-art,
+.onb-slide[data-step='connect'] .onb-art {
+  height: 112px;
+  margin-bottom: 16px;
+}
+
+.onb-slide[data-step='welcome'],
+.onb-slide[data-step='done'] {
+  justify-content: center;
+}
+
 .onb-art-win {
   fill: var(--surface);
   stroke: var(--border-strong);
