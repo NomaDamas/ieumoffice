@@ -578,7 +578,7 @@ html.genoffice-popover-open .ribbon-tabs {
   background: linear-gradient(135deg, var(--docs-copilot-bg-a), var(--docs-copilot-bg-b));
   border-radius: 14px;
   padding: 4px 14px;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   color: var(--text);
 }
@@ -675,7 +675,7 @@ html.genoffice-popover-open .ribbon-tabs {
 .ribbon-placeholder {
   align-self: center;
   color: var(--text-dim);
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 0 14px;
 }
 
@@ -1406,7 +1406,7 @@ html.genoffice-popover-open .ribbon-tabs {
   width: 100%;
   margin-top: 10px;
   padding: 5px 0;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 /* Selected (no highlight applied) is a quiet filled state, matching the
@@ -1430,7 +1430,7 @@ html.genoffice-popover-open .ribbon-tabs {
 .color-section-title {
   margin: 12px 0 6px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -1518,7 +1518,7 @@ html.genoffice-popover-open .ribbon-tabs {
 .rb-font-size-menu button {
   position: relative;
   padding: 3px 16px 3px 28px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .rb-font-size-menu button.active {
@@ -2475,7 +2475,7 @@ th.cell-rev-del {
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .styles-pane-search:focus {
@@ -3387,7 +3387,7 @@ th.cell-rev-del {
   gap: 6px;
   margin: 8px 10px 0;
   padding: 0 8px;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--surface);
@@ -3469,7 +3469,7 @@ th.cell-rev-del {
   align-items: center;
   gap: 2px;
   padding: 4px 10px 4px 6px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   cursor: pointer;
   user-select: none;
@@ -3552,7 +3552,7 @@ th.cell-rev-del {
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 16px;
   text-align: center;
   background: var(--search-hit-bg);
@@ -3663,7 +3663,7 @@ th.cell-rev-del {
   min-width: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 16px;
   text-align: center;
   background: var(--surface);
@@ -4065,7 +4065,7 @@ th.cell-rev-del {
   background: var(--surface);
   padding: 8px 10px;
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
 }
 
@@ -4092,7 +4092,7 @@ th.cell-rev-del {
   border-radius: 50%;
   background: var(--docs-comment-accent);
   color: var(--docs-on-accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -4110,7 +4110,7 @@ th.cell-rev-del {
 .comment-date {
   margin-left: auto;
   flex: none;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
@@ -4144,7 +4144,7 @@ th.cell-rev-del {
   background: var(--docs-ruler-bg);
   border: 1px solid var(--docs-ruler-border);
   border-radius: 2px;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--docs-ruler-ink);
   user-select: none;
   overflow: hidden;
@@ -4353,7 +4353,7 @@ th.cell-rev-del {
   background: var(--docs-ruler-bg);
   border: 1px solid var(--docs-ruler-border);
   border-radius: 2px;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--docs-ruler-ink);
   user-select: none;
   overflow: hidden;
@@ -4457,7 +4457,7 @@ th.cell-rev-del {
   padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  font-size: 12.5px;
+  font-size: 13px;
   background: var(--surface);
   color: var(--text);
 }
@@ -5906,7 +5906,7 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
 }
 
 .table-tool-group button {
-  min-height: 26px;
+  min-height: 28px;
   padding: 3px 8px;
   border: 1px solid transparent;
   border-radius: 3px;
@@ -6049,7 +6049,7 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
 
 .table-command-copy > small {
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .table-autofit-menu {
@@ -7762,7 +7762,7 @@ body.docs-crop-active
 }
 
 .btn-primary {
-  height: 34px;
+  height: 32px;
   padding: 0 16px;
   border: none;
   border-radius: 12px;
@@ -7798,7 +7798,7 @@ body.docs-crop-active
 .btn-sm {
   font-size: 12px;
   padding: 2px 10px;
-  height: 26px;
+  height: 28px;
 }
 
 .recent {
@@ -7903,8 +7903,8 @@ body.docs-crop-active
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border: none;
   background: none;
@@ -8025,7 +8025,7 @@ body.docs-crop-active
 .ai-msg {
   position: relative;
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
@@ -8333,8 +8333,8 @@ body.docs-crop-active
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: 6px;
@@ -8586,7 +8586,7 @@ body.docs-crop-active
   display: inline-flex;
   align-items: center;
   padding: 4px 0;
-  font-size: 15px;
+  font-size: 14px;
 } /* Thinking indicator: shimmer label above two grow/shrink dots */
 .ai-typing {
   display: flex;
@@ -8730,8 +8730,8 @@ body.docs-crop-active
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 30px;
-  min-width: 30px;
+  height: 28px;
+  min-width: 28px;
   padding: 5px;
   border: none;
   border-radius: 8px;
@@ -8835,7 +8835,7 @@ body.docs-crop-active
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-all;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
@@ -9014,14 +9014,14 @@ body.docs-crop-active
 
 .ai-ask-pop-title {
   padding-right: 24px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
 }
 
 .ai-ask-pop-sub {
   margin-top: -4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9057,7 +9057,7 @@ body.docs-crop-active
   border-radius: 999px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -9260,7 +9260,7 @@ body.docs-crop-active
 .ai-queue-confirm {
   flex: 1;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 
@@ -9270,7 +9270,7 @@ body.docs-crop-active
   border-radius: var(--radius-6);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -9285,7 +9285,7 @@ body.docs-crop-active
   border-radius: var(--radius-6);
   background: var(--accent);
   color: var(--docs-on-accent);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -9319,7 +9319,7 @@ body.docs-crop-active
    * with the content, so clipped lines would sit flush against chips/footer */
   padding: 0 14px;
   margin: 12px 0 4px;
-  font-size: 16px;
+  font-size: 14px;
   font-family: inherit;
   line-height: 24px;
   outline: none;
@@ -9602,7 +9602,7 @@ body.docs-crop-active
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--docs-chip-bg);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text);
   max-width: 100%;
 }
@@ -9635,7 +9635,7 @@ body.docs-crop-active
 
 .ai-attach-notice {
   margin-bottom: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--docs-ai-error);
 }
 
@@ -9661,8 +9661,8 @@ body.docs-crop-active
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   flex-shrink: 0;
   border: none;
@@ -9709,7 +9709,7 @@ body.docs-crop-active
   align-items: center;
   padding: 0 12px;
   height: 24px;
-  font-size: 11.5px;
+  font-size: 12px;
   /* neutral chrome, unified with slides/sheets — no app-brand tint */
   color: var(--text-dim);
   background: var(--docs-statusbar-bg);
@@ -9874,7 +9874,7 @@ body.docs-crop-active
   display: block;
   width: 100%;
   margin-top: 4px;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 0 10px;
@@ -9890,7 +9890,7 @@ body.docs-crop-active
   display: block;
   width: 100%;
   margin-top: 4px;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 0 6px;
@@ -9962,7 +9962,7 @@ body.docs-crop-active
 .modal-shortcuts .sc-filter {
   display: block;
   width: 100%;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 0 10px;
@@ -10042,7 +10042,7 @@ body.docs-crop-active
 
 .modal.gs-form h2 {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -10148,7 +10148,7 @@ body.docs-crop-active
 }
 
 .gs-form .modal-actions button {
-  height: 36px;
+  height: 32px;
   padding: 0 18px;
 }
 
@@ -10156,7 +10156,7 @@ body.docs-crop-active
   display: block;
   width: 100%;
   margin-top: 4px;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   padding: 0 6px;
@@ -10179,7 +10179,7 @@ body.docs-crop-active
 }
 
 .modal .gs-dd-btn {
-  height: 34px;
+  height: 32px;
   border-radius: 4px;
   padding: 0 6px 0 8px;
   font-size: 13px;
@@ -10670,7 +10670,7 @@ body.docs-crop-active
   background: var(--surface);
   border-radius: 999px;
   padding: 5px 13px;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   color: inherit;
 }
@@ -10807,7 +10807,7 @@ body.docs-crop-active
 }
 
 .find-action {
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
@@ -11321,7 +11321,7 @@ body.docs-crop-active
   top: 52px;
   right: 24px;
   z-index: 60;
-  height: 30px;
+  height: 28px;
   padding: 0 14px;
   border: 1px solid var(--border-strong);
   border-radius: 15px;
@@ -11634,7 +11634,7 @@ body.docs-crop-active
   align-items: center;
   justify-content: space-between;
   padding: 3px 12px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -12523,7 +12523,7 @@ tr > .page-gap-cut {
   border: 1px solid var(--docs-paper-comment-line);
   border-radius: 4px;
   padding: 5px 10px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.35;
   color: var(--text);
 }
@@ -13206,7 +13206,7 @@ tr > .page-gap-cut {
 .table-properties-grid input {
   box-sizing: border-box;
   width: 70px;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -13256,7 +13256,7 @@ tr > .page-gap-cut {
 .table-margin-value {
   position: absolute;
   color: var(--text-dim);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1;
 }
 
@@ -13345,7 +13345,7 @@ tr > .page-gap-cut {
 }
 
 .comment-resolved-badge {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--docs-ok-ink);
   border: 1px solid var(--docs-ok-border);
   border-radius: 3px;
@@ -13726,7 +13726,7 @@ tr > .page-gap-cut {
 
 .zoom-dialog-percent input {
   width: 84px;
-  height: 30px;
+  height: 28px;
 }
 
 .table-dialog-grid {

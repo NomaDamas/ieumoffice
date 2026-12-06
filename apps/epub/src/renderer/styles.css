@@ -295,7 +295,7 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .epub-tool-text {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .epub-scale-pick {
@@ -519,7 +519,7 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .epub-search-hit-text {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -543,7 +543,7 @@ html.genoffice-popover-open .ribbon-tabs {
   border-bottom: 1px solid var(--danger-border);
   background: var(--danger-bg);
   color: var(--danger);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .epub-frame-wrap {
@@ -576,13 +576,13 @@ html.genoffice-popover-open .ribbon-tabs {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 26px;
+  height: 28px;
   padding: 0 8px;
   border: none;
   border-radius: 4px;
   background: none;
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -829,7 +829,7 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .epub-refusal-title {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text);
 }
@@ -917,13 +917,13 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .epub-replace-btn {
   flex: 1;
-  height: 26px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   background: var(--surface);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 

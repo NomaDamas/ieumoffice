@@ -290,7 +290,7 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .rb-view {
   padding: 0 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ribbon-group {
@@ -312,7 +312,7 @@ html.genoffice-popover-open .ribbon-tabs {
 .rb-group-lead {
   flex-shrink: 0;
   padding: 0 6px 0 4px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -546,7 +546,7 @@ html.genoffice-popover-open .ribbon-tabs {
   background: var(--surface-subtle);
   color: var(--text);
   font-family: 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: 13px;
   word-break: break-all;
 }
 
@@ -649,7 +649,7 @@ button.status-item {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -858,8 +858,8 @@ button.status-item[aria-pressed='true'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border: none;
   background: none;
@@ -953,7 +953,7 @@ button.status-item[aria-pressed='true'] {
 .ai-msg {
   position: relative;
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -1477,8 +1477,8 @@ button.status-item[aria-pressed='true'] {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 30px;
-  min-width: 30px;
+  height: 28px;
+  min-width: 28px;
   padding: 5px;
   border: none;
   border-radius: 8px;
@@ -1575,7 +1575,7 @@ button.status-item[aria-pressed='true'] {
 
 .ai-intent-card-title {
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-text-primary);
   white-space: nowrap;
@@ -1774,7 +1774,7 @@ button.status-item[aria-pressed='true'] {
 
 .ai-attach-notice {
   margin-bottom: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--hx-error);
 }
 
@@ -1811,7 +1811,7 @@ button.status-item[aria-pressed='true'] {
   background: none;
   border-radius: var(--radius-16) var(--radius-16) 0 0;
   padding: 12px 14px 4px;
-  font-size: 16px;
+  font-size: 14px;
   font-family: inherit;
   line-height: 24px;
   outline: none;
@@ -1845,8 +1845,8 @@ button.status-item[aria-pressed='true'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   margin-left: auto;
   flex-shrink: 0;
@@ -1929,7 +1929,7 @@ button.status-item[aria-pressed='true'] {
   padding: 3px 10px;
   border-radius: var(--radius-30);
   background: var(--accent-soft);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--accent-dark);
   font-weight: 500;
 }
@@ -1968,7 +1968,7 @@ button.status-item[aria-pressed='true'] {
   border: 1px solid var(--color-border-default);
   border-radius: var(--radius-8);
   background: var(--color-bg-page);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--color-text-secondary);
   max-height: 96px;
@@ -2039,14 +2039,14 @@ button.status-item[aria-pressed='true'] {
 
 .ai-ask-pop-title {
   padding-right: 24px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text);
 }
 
 .ai-ask-pop-sub {
   margin-top: -4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2082,7 +2082,7 @@ button.status-item[aria-pressed='true'] {
   border-radius: 999px;
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -2286,7 +2286,7 @@ button.status-item[aria-pressed='true'] {
 .ai-queue-confirm {
   flex: 1;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 
@@ -2296,7 +2296,7 @@ button.status-item[aria-pressed='true'] {
   border-radius: var(--radius-6);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -2311,7 +2311,7 @@ button.status-item[aria-pressed='true'] {
   border-radius: var(--radius-6);
   background: var(--accent);
   color: var(--hx-on-accent);
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -2448,7 +2448,7 @@ button.status-item[aria-pressed='true'] {
   border: 1px solid var(--color-border-default);
   border-radius: 12px;
   background: var(--color-bg-page);
-  font-size: 12.5px;
+  font-size: 13px;
   max-height: 60vh;
   overflow: auto;
 }
@@ -2463,7 +2463,7 @@ button.status-item[aria-pressed='true'] {
 
 .brief-hint {
   color: var(--color-text-tertiary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -2850,7 +2850,7 @@ button.status-item[aria-pressed='true'] {
   border-radius: 5px;
   background: none;
   color: var(--text-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -2948,7 +2948,7 @@ button.status-item[aria-pressed='true'] {
 
 .hx-color-tabs button {
   flex: 1;
-  height: 26px;
+  height: 28px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -3048,7 +3048,7 @@ button.status-item[aria-pressed='true'] {
   border-radius: 5px;
   background: none;
   color: var(--text-primary);
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 2px 8px;
   cursor: pointer;
 }
@@ -3124,7 +3124,7 @@ button.status-item[aria-pressed='true'] {
   border-radius: 6px;
   padding: 5px 7px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text);
   background: var(--surface);
 }
@@ -3140,7 +3140,7 @@ button.status-item[aria-pressed='true'] {
 .device-dd .gs-dd-btn {
   height: 22px;
   padding: 0 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -3262,7 +3262,7 @@ button.status-item[aria-pressed='true'] {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   border: none;
   border-radius: 5px;
@@ -3285,7 +3285,7 @@ button.status-item[aria-pressed='true'] {
 .rb-url-form input {
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;

@@ -288,7 +288,7 @@ body {
 .hwp-notice-action {
   flex: none;
   align-self: center;
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -775,7 +775,7 @@ body {
 
 .hwp-preview-field select,
 .hwp-preview-page-input {
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--surface);
@@ -1327,7 +1327,7 @@ body {
 }
 
 .stale-modal-btn {
-  height: 30px;
+  height: 32px;
   padding: 0 12px;
   border: 1px solid var(--ieum-dialog-field-line);
   border-radius: var(--ieum-dialog-radius-control);

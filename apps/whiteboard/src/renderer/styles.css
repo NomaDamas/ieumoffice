@@ -215,7 +215,7 @@ body,
 
 .wb-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--wb-ink);
@@ -258,7 +258,7 @@ body,
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 11px;
   border: 1px solid var(--wb-line);
   border-radius: 10px;
@@ -432,7 +432,7 @@ body,
   justify-content: center;
   gap: 5px;
   width: 100%;
-  height: 36px;
+  height: 32px;
   border-radius: 10px;
   border: 1px dashed var(--wb-line-dashed);
   background: transparent;
@@ -453,7 +453,7 @@ body,
   justify-content: center;
   gap: 6px;
   width: 100%;
-  height: 34px;
+  height: 32px;
   border-radius: 10px;
   border: 1px solid var(--wb-line);
   background: var(--wb-float-bg);
@@ -602,7 +602,7 @@ body,
   position: absolute;
   right: 4px;
   bottom: 3px;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   color: var(--wb-ink-muted);
@@ -683,8 +683,8 @@ body,
 }
 
 .wb-ctrl-btn {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -707,7 +707,7 @@ body,
 
 .wb-zoom-level {
   min-width: 50px;
-  height: 36px;
+  height: 32px;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -816,7 +816,7 @@ body,
   cursor: pointer;
   border: 0;
   border-radius: 6px;
-  height: 30px;
+  height: 28px;
   background: transparent;
 }
 
@@ -847,7 +847,7 @@ body,
 
 .wb-format-btn {
   min-width: 32px;
-  height: 34px;
+  height: 32px;
   padding: 0 7px;
   border: 0;
   border-radius: 8px;
@@ -983,7 +983,7 @@ body,
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--wb-line);
   border-radius: 8px;
@@ -1057,7 +1057,7 @@ body,
 
 .wb-modal h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
 }
 
@@ -1223,7 +1223,7 @@ body,
   border-radius: 8px;
   background: transparent;
   color: var(--wb-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -1239,13 +1239,13 @@ body,
 }
 
 .wb-title-input {
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border: 1.5px solid var(--accent);
   border-radius: 8px;
   background: var(--wb-float-bg);
   color: var(--wb-ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   outline: none;
   width: 220px;
@@ -1326,7 +1326,7 @@ body,
   border-radius: 7px;
   background: transparent;
   color: var(--wb-format-fg);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -1387,7 +1387,7 @@ body,
   border-radius: 8px;
   background: transparent;
   color: var(--wb-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -1437,7 +1437,7 @@ body,
 
 .wb-ctx-align-row button {
   flex: 1;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--wb-line);
   border-radius: 6px;
   background: var(--wb-surface);
@@ -1509,15 +1509,15 @@ body,
 }
 
 .wb-search-count {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--wb-ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .wb-search-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -1567,7 +1567,7 @@ body,
 }
 
 .wb-template-cat {
-  height: 30px;
+  height: 28px;
   padding: 0 12px;
   border: 1px solid var(--wb-line);
   border-radius: 999px;
@@ -1633,7 +1633,7 @@ body,
 }
 
 .wb-template-desc {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--wb-ink-muted);
   line-height: 1.35;
 }
