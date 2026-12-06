@@ -223,6 +223,59 @@ describe('parseTextEnvelope / serializeTextEnvelope', () => {
     expect(parsedBe.body).toBe('한A\n')
   })
 
+  it('decodes Western European Latin-1 and Windows-1252 text without CJK mojibake', () => {
+    // German: "Grüße aus München\n" in ISO-8859-1 / Windows-1252
+    const german = new Uint8Array([
+      0x47, 0x72, 0xfc, 0xdf, 0x65, 0x20, 0x61, 0x75, 0x73, 0x20, 0x4d, 0xfc, 0x6e, 0x63, 0x68,
+      0x65, 0x6e, 0x0a,
+    ])
+    const parsedDe = parseTextEnvelope(german)
+    expect(parsedDe.utf8).toBe(false)
+    expect(parsedDe.encoding).toBe('windows-1252')
+    expect(parsedDe.body).toBe('Grüße aus München\n')
+
+    // French: "Ça va? Très bien.\n" in ISO-8859-1 / Windows-1252
+    const french = new Uint8Array([
+      0xc7, 0x61, 0x20, 0x76, 0x61, 0x3f, 0x20, 0x54, 0x72, 0xe8, 0x73, 0x20, 0x62, 0x69, 0x65,
+      0x6e, 0x2e, 0x0a,
+    ])
+    const parsedFr = parseTextEnvelope(french)
+    expect(parsedFr.utf8).toBe(false)
+    expect(parsedFr.encoding).toBe('windows-1252')
+    expect(parsedFr.body).toBe('Ça va? Très bien.\n')
+
+    // English with Windows-1252 smart quotes and Euro sign: "He said “hello” €\n"
+    const cp1252 = new Uint8Array([
+      0x48, 0x65, 0x20, 0x73, 0x61, 0x69, 0x64, 0x20, 0x93, 0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x94,
+      0x20, 0x80, 0x0a,
+    ])
+    const parsedEn = parseTextEnvelope(cp1252)
+    expect(parsedEn.utf8).toBe(false)
+    expect(parsedEn.encoding).toBe('windows-1252')
+    expect(parsedEn.body).toBe('He said “hello” €\n')
+  })
+
+  it('decodes genuine Japanese Shift_JIS and Simplified Chinese GB18030 text cleanly', () => {
+    // Shift_JIS bytes for a Japanese greeting followed by LF
+    const sjis = new Uint8Array([
+      0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0xcd, 0x90, 0xa2, 0x8a, 0x45, 0x0a,
+    ])
+    const parsedJa = parseTextEnvelope(sjis)
+    expect(parsedJa.utf8).toBe(false)
+    expect(parsedJa.encoding).toBe('shift_jis')
+    expect(parsedJa.body).toBe('こんにちは世界\n')
+
+    // GB18030/GBK bytes for a Simplified Chinese sentence followed by LF
+    const gb = new Uint8Array([
+      0xc4, 0xe3, 0xba, 0xc3, 0xca, 0xc0, 0xbd, 0xe7, 0xa3, 0xac, 0xd5, 0xe2, 0xca, 0xc7, 0xd2,
+      0xbb, 0xb8, 0xf6, 0xd6, 0xd0, 0xce, 0xc4, 0xce, 0xc4, 0xb5, 0xb5, 0xa1, 0xa3, 0x0a,
+    ])
+    const parsedZh = parseTextEnvelope(gb)
+    expect(parsedZh.utf8).toBe(false)
+    expect(parsedZh.encoding).toBe('gb18030')
+    expect(parsedZh.body).toBe('你好世界，这是一个中文文档。\n')
+  })
+
   it('does not misidentify all-NUL bytes as UTF-16', () => {
     const parsed = parseTextEnvelope(new Uint8Array(16))
     expect(parsed.encoding).toBe('utf-8')

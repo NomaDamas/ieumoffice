@@ -27,8 +27,6 @@ const BOM = '\uFEFF'
 /** Maximum bytes inspected when scoring candidate legacy encodings on large files. */
 const LEGACY_SAMPLE_BYTES = 64 * 1024
 
-const LEGACY_CHARSETS = ['euc-kr', 'gb18030', 'shift_jis', 'big5', 'windows-1252'] as const
-
 // The 700 most frequent Hangul syllables in general Korean prose (aligned with
 // packages/xlsx-gateway/src/gateway/csv-import.ts); they cover >99% of syllables in real
 // Korean text while GBK/Shift_JIS bytes misread as EUC-KR land mostly on hanja or rare syllables.
@@ -45,6 +43,14 @@ const COMMON_HANGUL = new Set(
     '윈뢰짐룹멸탁겸답뤄싱봄켓굴춤롤곽죽흑쇼냈닥낳핀혔섞샤멀꽃흡듣쉬폰뜨쿨굽뛰옐곧맨됐벗돼빚섯늦컬꼽풀칸밤꺼멈팬앤즌튜낼짜깔렬낀눌깊뚜싼찍빨젠뽑톨',
 )
 
+// High-frequency everyday Simplified and Traditional Chinese characters so real GB18030/Big5
+// documents are accepted while Latin-1/CP1252 pairs (which map to rare hanzi) fall back to
+// windows-1252.
+const COMMON_HANZI = new Set(
+  '的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近矿千周委素技备半办青省列习响约支般史感劳便团往酸历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严' +
+    '這為個國們來時動對會發過說產種後經進著電實兩體機當點從業開還與關線數問無軍題長資統區決戰據處給門東導壓爭濟聯認權證單車務萬達積議聲報類離華確張話節況溫傳許廣記研界織影眾書復驗連斷難礦週備辦習響歷構稱準號選寫標親效專識適屬調滿縣照參紅細聽鐵價嚴檔料語繁體簡臺台灣灣港歡歡迎測試容標題頁圖錄檔案設定系統使用說明您好世界',
+)
+
 function tryDecode(
   bytes: Uint8Array,
   charset: string,
@@ -58,7 +64,7 @@ function tryDecode(
 }
 
 /** Decodes UTF-32LE or UTF-32BE bytes (after BOM removal) into a JS string. */
-function decodeUtf32(bytes: Uint8Array, littleEndian: boolean): string {
+export function decodeUtf32(bytes: Uint8Array, littleEndian: boolean): string {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const parts: string[] = []
   const chunk: number[] = []
@@ -149,63 +155,277 @@ function legacySampleWindow(bytes: Uint8Array): { slice: Uint8Array; truncated: 
   return { slice: bytes.subarray(start, end), truncated: end < bytes.byteLength }
 }
 
+function hasControlGarbage(text: string): boolean {
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0
+    if (ch === '\uFFFD') return true
+    if (
+      (code < 0x20 && ch !== '\n' && ch !== '\r' && ch !== '\t') ||
+      (code >= 0x80 && code <= 0x9f)
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)
+}
+
+/**
+ * Decodes `sample` strictly (`fatal: true`) in `charset`. When `truncated` is true, trims up to
+ * `maxTrail` trailing bytes so a multi-byte character split at the end of a probe window does not
+ * cause a false failure.
+ */
+function tryDecodeStrict(sample: Uint8Array, charset: string, truncated: boolean): string | null {
+  const direct = tryDecode(sample, charset, { fatal: true })
+  if (direct !== null) return direct
+  if (!truncated) return null
+  const maxTrim = charset === 'gb18030' ? 3 : 1
+  for (let trim = 1; trim <= maxTrim && trim < sample.byteLength; trim += 1) {
+    const trimmed = tryDecode(sample.subarray(0, sample.byteLength - trim), charset, {
+      fatal: true,
+    })
+    if (trimmed !== null) return trimmed
+  }
+  return null
+}
+
 /**
  * Whether decoded text is clearly Korean: non-ASCII characters are overwhelmingly everyday Hangul
  * syllables with no C1 control garbage. Handles both full prose and short Korean titles/notes.
  */
-function looksKorean(text: string, allowTrailingReplacement: boolean): boolean {
+function looksKorean(text: string): boolean {
+  if (hasControlGarbage(text)) return false
   let nonAscii = 0
   let hangul = 0
   let common = 0
-  let replacements = 0
-  let c1Controls = 0
-  const chars = Array.from(text)
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i]!
+  for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0
     if (code < 0x80) continue
-    if (ch === '\uFFFD') {
-      if (allowTrailingReplacement && i === chars.length - 1) continue
-      replacements += 1
-      continue
-    }
-    if (code >= 0x80 && code <= 0x9f) {
-      c1Controls += 1
-      continue
-    }
     nonAscii += 1
     if (code < 0xac00 || code > 0xd7a3) continue
     hangul += 1
     if (COMMON_HANGUL.has(ch)) common += 1
   }
-  if (replacements > 0 || c1Controls > 0 || nonAscii === 0) return false
+  if (nonAscii === 0) return false
   if (hangul >= 6) return hangul / nonAscii >= 0.8 && common / hangul >= 0.75
   // Short Korean files (e.g. a 2-character title) require every non-ASCII character to be common Hangul.
   return hangul >= 1 && hangul === nonAscii && common === hangul
 }
 
-/** Scores a decoded sample: valid CJK/ASCII rises; replacement and control bytes drop sharply. */
-function scoreDecodedSample(text: string): number {
-  let value = 0
+/**
+ * Whether decoded text is clearly Japanese (Shift_JIS): requires Hiragana/Katakana presence and
+ * rejects Latin-1 byte ranges that map to half-width katakana or isolated rare Kanji.
+ */
+function looksJapanese(text: string): boolean {
+  if (hasControlGarbage(text)) return false
+  let nonAscii = 0
+  let kana = 0
+  let halfWidthKatakana = 0
+  let japaneseChars = 0
+  let asciiLetters = 0
   for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0
-    if (ch === '\uFFFD') value -= 20
-    else if (
-      (code < 0x20 && ch !== '\n' && ch !== '\r' && ch !== '\t') ||
-      (code >= 0x80 && code <= 0x9f)
-    )
-      value -= 10
-    else if (code < 0x7f) value += 1
-    // Half-width katakana is the signature of double-byte text misread as Shift_JIS.
-    else if (code >= 0xff61 && code <= 0xff9f) value -= 2
-    else if (
-      (code >= 0x3000 && code <= 0x9fff) ||
-      (code >= 0xac00 && code <= 0xd7af) ||
-      (code >= 0xff00 && code <= 0xffef)
-    )
-      value += 2
+    if (code < 0x80) {
+      if (isAsciiLetter(code)) asciiLetters += 1
+      continue
+    }
+    nonAscii += 1
+    if (code >= 0xff61 && code <= 0xff9f) {
+      halfWidthKatakana += 1
+      continue
+    }
+    if ((code >= 0x3040 && code <= 0x309f) || (code >= 0x30a0 && code <= 0x30ff)) {
+      kana += 1
+      japaneseChars += 1
+    } else if (
+      (code >= 0x4e00 && code <= 0x9fff) ||
+      (code >= 0x3000 && code <= 0x303f) ||
+      (code >= 0xff01 && code <= 0xff60)
+    ) {
+      japaneseChars += 1
+    }
   }
-  return value
+  if (nonAscii === 0 || kana === 0) return false
+  if (halfWidthKatakana / nonAscii > 0.15) return false
+  if (japaneseChars / nonAscii < 0.85) return false
+  if (nonAscii >= 4 && kana < 2 && kana / nonAscii < 0.15) return false
+  if (kana < 3 && japaneseChars / (japaneseChars + asciiLetters) < 0.25) return false
+  return true
+}
+
+/**
+ * Whether decoded text is clearly Chinese (GB18030 or Big5): requires high CJK ratio, everyday
+ * Hanzi coverage, and rejects Western European text whose umlauts/accents swallow adjacent ASCII
+ * letters into isolated rare Hanzi. Returns the matched common-Hanzi count (0 if rejected).
+ */
+function chineseConfidence(text: string): number {
+  if (hasControlGarbage(text)) return 0
+  const chars = Array.from(text)
+  let nonAscii = 0
+  let cjk = 0
+  let hanzi = 0
+  let commonHanzi = 0
+  let asciiLetters = 0
+  let asciiSandwiched = 0
+
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i]!
+    const code = ch.codePointAt(0) ?? 0
+    if (code < 0x80) {
+      if (isAsciiLetter(code)) asciiLetters += 1
+      continue
+    }
+    nonAscii += 1
+    const isHanzi = code >= 0x4e00 && code <= 0x9fff
+    const isCjkPunct = (code >= 0x3000 && code <= 0x303f) || (code >= 0xff01 && code <= 0xff60)
+    if (isHanzi || isCjkPunct) {
+      cjk += 1
+      if (isHanzi) {
+        hanzi += 1
+        if (COMMON_HANZI.has(ch)) commonHanzi += 1
+        const prevCode = i > 0 ? (chars[i - 1]!.codePointAt(0) ?? 0) : 0
+        const nextCode = i + 1 < chars.length ? (chars[i + 1]!.codePointAt(0) ?? 0) : 0
+        if (isAsciiLetter(prevCode) && isAsciiLetter(nextCode)) {
+          asciiSandwiched += 1
+        }
+      }
+    }
+  }
+
+  if (nonAscii === 0 || hanzi === 0) return 0
+  if (cjk / nonAscii < 0.85) return 0
+  if (asciiSandwiched > 0 && asciiSandwiched / hanzi > 0.1) return 0
+  if (hanzi === 1) {
+    return asciiLetters === 0 && commonHanzi === 1 ? 1 : 0
+  }
+  const minCommonRatio = hanzi >= 6 ? 0.25 : 0.5
+  if (commonHanzi === 0 || commonHanzi / hanzi < minCommonRatio) return 0
+  const cjkRatio = cjk / (cjk + asciiLetters)
+  if (cjkRatio < 0.25 && !(hanzi >= 12 && commonHanzi / hanzi >= 0.35)) return 0
+  return commonHanzi
+}
+
+/**
+ * Selects a legacy non-UTF-8 encoding from a sample slice. CJK encodings are only accepted when
+ * strict (`fatal: true`) decoding succeeds AND the decoded text strongly matches that script;
+ * otherwise Western European / single-byte text falls back to `windows-1252`.
+ */
+function selectLegacyCharset(
+  sample: Uint8Array,
+  truncated: boolean,
+  preferredCharset?: string,
+): string {
+  const preferred = preferredCharset?.trim().toLowerCase()
+  if (preferred && preferred !== 'utf-8' && preferred !== 'utf-16le' && preferred !== 'utf-16be') {
+    const prefText = tryDecodeStrict(sample, preferred, truncated)
+    if (prefText !== null && !hasControlGarbage(prefText)) {
+      if (preferred === 'euc-kr') {
+        if (looksKorean(prefText)) return 'euc-kr'
+      } else if (preferred === 'shift_jis') {
+        if (looksJapanese(prefText)) return 'shift_jis'
+      } else if (preferred === 'gb18030' || preferred === 'big5') {
+        if (chineseConfidence(prefText) > 0) return preferred
+      } else {
+        return preferred
+      }
+    }
+  }
+
+  const koreanText = tryDecodeStrict(sample, 'euc-kr', truncated)
+  if (koreanText !== null && looksKorean(koreanText)) return 'euc-kr'
+
+  const japaneseText = tryDecodeStrict(sample, 'shift_jis', truncated)
+  if (japaneseText !== null && looksJapanese(japaneseText)) return 'shift_jis'
+
+  const gbText = tryDecodeStrict(sample, 'gb18030', truncated)
+  const gbScore = gbText !== null ? chineseConfidence(gbText) : 0
+  const big5Text = tryDecodeStrict(sample, 'big5', truncated)
+  const big5Score = big5Text !== null ? chineseConfidence(big5Text) : 0
+  if (gbScore > 0 || big5Score > 0) {
+    if (big5Score > gbScore || (big5Score === gbScore && preferred === 'big5')) return 'big5'
+    return 'gb18030'
+  }
+
+  return 'windows-1252'
+}
+
+/**
+ * Detects encoding and BOM byte length from a leading sample (such as the first 64 KiB of a
+ * large file). When `truncated` is true, trailing incomplete UTF-8/UTF-16/UTF-32 bytes at the
+ * end of the sample are ignored so a chunk cut never misclassifies valid UTF-8 as legacy.
+ */
+export function detectTextEncodingHeader(
+  sample: Uint8Array,
+  options: { truncated?: boolean; preferredCharset?: string } = {},
+): { readonly encoding: string; readonly bomBytes: number; readonly utf8: boolean } {
+  const truncated = options.truncated === true
+  if (sample.byteLength === 0) return { encoding: 'utf-8', bomBytes: 0, utf8: true }
+
+  if (sample.byteLength >= 3 && sample[0] === 0xef && sample[1] === 0xbb && sample[2] === 0xbf) {
+    const checkSlice = truncated ? trimTrailingIncompleteUtf8(sample) : sample
+    if (tryDecode(checkSlice, 'utf-8', { fatal: true, ignoreBOM: true }) !== null) {
+      return { encoding: 'utf-8', bomBytes: 3, utf8: true }
+    }
+  }
+  if (
+    sample.byteLength >= 4 &&
+    sample[0] === 0xff &&
+    sample[1] === 0xfe &&
+    sample[2] === 0x00 &&
+    sample[3] === 0x00
+  ) {
+    return { encoding: 'utf-32le', bomBytes: 4, utf8: false }
+  }
+  if (
+    sample.byteLength >= 4 &&
+    sample[0] === 0x00 &&
+    sample[1] === 0x00 &&
+    sample[2] === 0xfe &&
+    sample[3] === 0xff
+  ) {
+    return { encoding: 'utf-32be', bomBytes: 4, utf8: false }
+  }
+  if (sample.byteLength >= 2 && sample[0] === 0xff && sample[1] === 0xfe) {
+    return { encoding: 'utf-16le', bomBytes: 2, utf8: false }
+  }
+  if (sample.byteLength >= 2 && sample[0] === 0xfe && sample[1] === 0xff) {
+    return { encoding: 'utf-16be', bomBytes: 2, utf8: false }
+  }
+
+  const bomless = sniffUtf16WithoutBom(sample)
+  if (bomless !== null) return { encoding: bomless, bomBytes: 0, utf8: false }
+
+  const utf8Slice = truncated ? trimTrailingIncompleteUtf8(sample) : sample
+  if (tryDecode(utf8Slice, 'utf-8', { fatal: true, ignoreBOM: true }) !== null) {
+    return { encoding: 'utf-8', bomBytes: 0, utf8: true }
+  }
+
+  const encoding = selectLegacyCharset(sample, truncated, options.preferredCharset)
+  return { encoding, bomBytes: 0, utf8: false }
+}
+
+/** Trims an incomplete trailing UTF-8 sequence (at most 3 bytes) at the end of a truncated slice. */
+function trimTrailingIncompleteUtf8(bytes: Uint8Array): Uint8Array {
+  const len = bytes.byteLength
+  if (len === 0) return bytes
+  let cont = 0
+  while (cont < 3 && cont < len && (bytes[len - 1 - cont]! & 0xc0) === 0x80) {
+    cont += 1
+  }
+  const leadIdx = len - 1 - cont
+  if (leadIdx < 0) return bytes
+  const lead = bytes[leadIdx]!
+  let expected: number
+  if ((lead & 0x80) === 0) expected = 1
+  else if ((lead & 0xe0) === 0xc0) expected = 2
+  else if ((lead & 0xf0) === 0xe0) expected = 3
+  else if ((lead & 0xf8) === 0xf0) expected = 4
+  else return bytes
+  const actual = cont + 1
+  return actual < expected ? bytes.subarray(0, leadIdx) : bytes
 }
 
 function decodeTextBytes(
@@ -263,54 +483,11 @@ function decodeTextBytes(
 
   // 6. Legacy non-UTF-8 detection on a bounded sample window, then decode the full buffer once.
   const { slice, truncated } = legacySampleWindow(bytes)
-  const preferred = preferredCharset?.trim().toLowerCase()
-
-  if (
-    !preferred ||
-    preferred === 'euc-kr' ||
-    tryDecode(slice, preferred, { fatal: true }) === null
-  ) {
-    const koreanSample = tryDecode(slice, 'euc-kr', { fatal: !truncated })
-    if (koreanSample !== null && looksKorean(koreanSample, truncated)) {
-      const full = tryDecode(bytes, 'euc-kr')
-      if (full !== null) return { text: full, utf8: false, encoding: 'euc-kr' }
-    }
-  }
-
-  const lossyUtf8Sample = tryDecode(slice, 'utf-8', { ignoreBOM: true }) ?? ''
-  let bestCharset = 'utf-8'
-  let bestScore = scoreDecodedSample(lossyUtf8Sample)
-
-  const candidates: string[] = []
-  if (preferred) candidates.push(preferred)
-  if (bytes.byteLength >= 4 && bytes.byteLength % 2 === 0) {
-    candidates.push('utf-16le', 'utf-16be')
-  }
-  for (const charset of LEGACY_CHARSETS) {
-    if (!candidates.includes(charset)) candidates.push(charset)
-  }
-
-  for (const charset of candidates) {
-    const sampleText = tryDecode(slice, charset)
-    if (sampleText === null) continue
-    const candidateScore = scoreDecodedSample(sampleText)
-    if (candidateScore > bestScore) {
-      bestScore = candidateScore
-      bestCharset = charset
-    }
-  }
-
-  if (bestCharset === 'utf-8') {
-    return {
-      text: tryDecode(bytes, 'utf-8', { ignoreBOM: true }) ?? '',
-      utf8: false,
-      encoding: 'utf-8',
-    }
-  }
+  const charset = selectLegacyCharset(slice, truncated, preferredCharset)
   return {
-    text: tryDecode(bytes, bestCharset) ?? '',
+    text: tryDecode(bytes, charset) ?? '',
     utf8: false,
-    encoding: bestCharset,
+    encoding: charset,
   }
 }
 
