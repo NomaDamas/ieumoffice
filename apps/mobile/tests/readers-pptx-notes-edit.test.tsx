@@ -407,7 +407,7 @@ afterEach(() => {
 
 describe('V8 PPTX speaker-notes editing', () => {
   it(
-    'enters edit mode via shared [Edit] or notes [Edit], auto-opens notes, and shows the notes-only hint',
+    'enters edit mode via notes [Edit] into [Notes] or top-bar [Edit] into [Pen] with the single edit bar',
     async () => {
       const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
       await openEditor(bridge)
@@ -415,27 +415,32 @@ describe('V8 PPTX speaker-notes editing', () => {
 
       // Notes start collapsed in view mode
       expect(byTestId('pptx-notes-body')).toBeNull()
-      // Open notes in view mode -> [Edit] button inside notes header enters edit mode
+      // Open notes in view mode -> [Edit] button inside notes header enters edit mode in [Notes]
       await click(byTestId('pptx-notes-toggle'))
       expect(byTestId('pptx-notes-edit-btn')).not.toBeNull()
       await click(byTestId('pptx-notes-edit-btn'))
       expect(byTestId('pptx-notes-input')).not.toBeNull()
-      expect(byTestId('pptx-notes-only-hint')!.textContent).toBe(t('readersPptxNotesOnlyHint'))
       expect((byTestId('pptx-notes-input') as HTMLTextAreaElement).value).toBe(
         '인사말\n핵심 수치: 42%\n질의응답 5분',
       )
-      // Default bottom edit toolbar is hidden (notes-only editor)
-      expect(document.querySelector('.ds-edit-bar')).toBeNull()
+      // Single-row edit bar shows [Pen][Highlighter][Eraser][Notes] with [Notes] pressed
+      expect(document.querySelector('.ds-edit-bar')).not.toBeNull()
+      expect(byTestId('pptx-tool-notes')!.getAttribute('aria-pressed')).toBe('true')
+      expect(byTestId('pptx-tool-pen')!.getAttribute('aria-pressed')).toBe('false')
       // Undo / Redo live in the app bar
       expect(byAria(t('undo'))).not.toBeNull()
       expect(byAria(t('redo'))).not.toBeNull()
 
-      // Return to view, collapse notes, then tap shared top-bar [Edit] -> auto-opens notes
+      // Return to view, collapse notes, then tap shared top-bar [Edit] -> starts in [Pen] with notes hidden
       await click(byTestId('editor-mode-toggle'))
       await waitFor(() => byTestId('pptx-notes-toggle') !== null)
       await click(byTestId('pptx-notes-toggle'))
       expect(byTestId('pptx-notes-body')).toBeNull()
       await click(byTestId('editor-mode-toggle'))
+      expect(byTestId('pptx-tool-pen')!.getAttribute('aria-pressed')).toBe('true')
+      expect(byTestId('pptx-notes-input')).toBeNull()
+      // Tapping [Notes] switches into speaker-notes editing
+      await click(byTestId('pptx-tool-notes'))
       expect(byTestId('pptx-notes-input')).not.toBeNull()
     },
     SLOW,
@@ -447,6 +452,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
       const h = await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
 
       const input = () => byTestId('pptx-notes-input') as HTMLTextAreaElement
       await typeTextarea(input(), '인사말\n핵심 수치: 45%\n질의응답 5분')
@@ -488,6 +494,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge = makeBridge(toBase64(fixtureBytes('03-no-notes-deck.pptx')))
       await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
 
       const input = () => byTestId('pptx-notes-input') as HTMLTextAreaElement
 
@@ -531,6 +538,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge = makeBridge(toBase64(fixtureBytes('03-no-notes-deck.pptx')))
       await openEditor(bridge, { initialMode: 'edit', undoDelayMs: 60_000 })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
 
       const input = () => byTestId('pptx-notes-input') as HTMLTextAreaElement
       const undoBtn = () => byAria(t('undo')) as HTMLButtonElement
@@ -595,6 +603,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge1 = makeBridge(toBase64(richInput))
       const h1 = await openEditor(bridge1, { initialMode: 'edit', undoDelayMs: 60_000 })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
       await typeTextarea(byTestId('pptx-notes-input') as HTMLTextAreaElement, '완전히 다른 글')
       await click(byAria(t('undo')))
       await click(byTestId('editor-mode-toggle'))
@@ -621,6 +630,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge2 = makeBridge(toBase64(noNotesInput))
       const h2 = await openEditor(bridge2, { initialMode: 'edit', undoDelayMs: 60_000 })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
       await typeTextarea(byTestId('pptx-notes-input') as HTMLTextAreaElement, '임시 새 노트')
       await click(byAria(t('undo')))
       await click(byTestId('editor-mode-toggle'))
@@ -655,6 +665,7 @@ describe('V8 PPTX speaker-notes editing', () => {
 
       const h = await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
 
       const input = () => byTestId('pptx-notes-input') as HTMLTextAreaElement
       await typeTextarea(input(), '저장 전 초안')
@@ -685,6 +696,7 @@ describe('V8 PPTX speaker-notes editing', () => {
 
       const h = await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
       await typeTextarea(byTestId('pptx-notes-input') as HTMLTextAreaElement, '읽기 전용 파일 노트')
 
       expect(await h.doc.save!(activeState(SESSION, true), false)).toBe(true)
@@ -714,6 +726,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge = makeBridge(toBase64(fixtureBytes('03-no-notes-deck.pptx')))
       const h = await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
 
       await typeTextarea(byTestId('pptx-notes-input') as HTMLTextAreaElement, '복구 사본 노트')
       await h.doc.writeRecovery!(activeState(SESSION, true))
@@ -734,6 +747,7 @@ describe('V8 PPTX speaker-notes editing', () => {
       const bridge2 = makeBridge('')
       await openEditor(bridge2, { recoveryBytesBase64: recBase64, initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
       expect(callsOf(bridge2, 'mobile_read_file_bytes')).toHaveLength(0)
       expect((byTestId('pptx-notes-input') as HTMLTextAreaElement).value).toBe('복구 사본 노트')
     },
@@ -754,6 +768,7 @@ describe('V8 PPTX speaker-notes editing', () => {
 
       // Edit notes, cover with settings, uncover -> draft is still there
       h.setMode('edit')
+      await click(byTestId('pptx-tool-notes'))
       await typeTextarea(
         byTestId('pptx-notes-input') as HTMLTextAreaElement,
         '유니크검색키워드 노트',
@@ -852,8 +867,9 @@ describe('PPTX notes editing and the read-only AI', () => {
       expect(byTestId('pptx-notes-edit-btn')).toBeNull()
       expect(byTestId('pptx-notes-locked')!.textContent).toBe(t('readersPptxNotesLocked'))
 
-      // edit mode (shared top-bar [Edit]): still no editable box on this slide
+      // edit mode (shared top-bar [Edit] -> switch to [Notes]): still no editable box on this slide
       await click(byTestId('editor-mode-toggle'))
+      await click(byTestId('pptx-tool-notes'))
       await waitFor(() => byTestId('pptx-notes-locked') !== null)
       const box = byTestId('pptx-notes-input') as HTMLTextAreaElement | null
       expect(box === null || box.readOnly).toBe(true)
@@ -951,6 +967,7 @@ describe('PPTX notes editing and the read-only AI', () => {
       const bridge = makeBridge(toBase64(fixtureBytes('01-formatted-notes.pptx')))
       const h = await openEditor(bridge, { initialMode: 'edit' })
       await waitFor(ready)
+      await click(byTestId('pptx-tool-notes'))
 
       await typeTextarea(input(), '인사말\n핵심 수치: 45%\n질의응답 5분')
       // while typing: the on-screen notes

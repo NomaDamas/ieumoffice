@@ -8324,6 +8324,13 @@ export const agentPlugin = {
       marks = next
       if (was !== marks.length > 0) announce(MARKS_EVENT, { shown: marks.length > 0 })
     }
+    const isMobileStudioHost = (() => {
+      try {
+        return new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile'
+      } catch {
+        return false
+      }
+    })()
     // the memo panel: the memos as last read, whether its anchors are shown, which one is
     // picked, and how many memos the last copy in this editor would bring with it
     let memoKnown = null
@@ -8366,6 +8373,13 @@ export const agentPlugin = {
 
     /** Draw the memo anchors again now, and once more after the editor re-lays the pages. */
     const refreshMemoAnchors = (entries) => {
+      if (!memoShown && !stopMemoLayer) {
+        if (memoSettleTimer) {
+          clearTimeout(memoSettleTimer)
+          memoSettleTimer = null
+        }
+        return
+      }
       try {
         host.automation.execute(MEMO_MARK_COMMAND, entries ? { entries } : undefined)
       } catch {
@@ -8374,6 +8388,7 @@ export const agentPlugin = {
       if (memoSettleTimer) clearTimeout(memoSettleTimer)
       memoSettleTimer = setTimeout(() => {
         memoSettleTimer = null
+        if (!memoShown && !stopMemoLayer) return
         try {
           host.automation.execute(MEMO_MARK_COMMAND)
         } catch {
@@ -8464,7 +8479,7 @@ export const agentPlugin = {
     const memosAfterUserEdit = () => {
       const hasMemos = memoKnown && memoKnown.length > 0
       const entries = hasMemos ? syncMemos({ notify: true }) : null
-      if (!hasMemos && !memoProbeTimer) {
+      if (!hasMemos && !memoProbeTimer && !(isMobileStudioHost && !memoShown)) {
         // nothing was known to watch: look again after the typing stops, for memos pasted in
         memoProbeTimer = setTimeout(() => {
           memoProbeTimer = null
@@ -8472,7 +8487,9 @@ export const agentPlugin = {
           refreshMemoAnchors()
         }, MEMO_PROBE_MS)
       }
-      refreshMemoAnchors(entries)
+      if (memoShown || stopMemoLayer) {
+        refreshMemoAnchors(entries)
+      }
     }
 
     /** The list command's answer: a command returns nothing itself. */
@@ -9095,13 +9112,6 @@ export const agentPlugin = {
     } catch {
       // The host may not offer automation commands.
     }
-    const isMobileStudioHost = (() => {
-      try {
-        return new URLSearchParams(globalThis.location?.search ?? '').get('host') === 'ieum-mobile'
-      } catch {
-        return false
-      }
-    })()
     if (isMobileStudioHost) {
       let tableStateQueued = false
       const syncMobileTableState = () => {
@@ -9116,12 +9126,27 @@ export const agentPlugin = {
           }
         })
       }
+      // Ordinary typing/IME keyups already trigger cursor-rect-updated; skip redundant table reads.
+      const syncMobileTableStateOnKeyUp = (event) => {
+        const key = event?.key
+        if (
+          event &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          typeof key === 'string' &&
+          (key.length === 1 || key === 'Process' || key === 'Unidentified')
+        ) {
+          return
+        }
+        syncMobileTableState()
+      }
       host.events.on('cursor-rect-updated', syncMobileTableState)
       host.events.on('document-swapped', syncMobileTableState)
       onDocumentEdit(host, () => {
         globalThis.dispatchEvent?.(new CustomEvent('ieum:mobile-document-edited'))
       })
-      globalThis.document?.addEventListener?.('keyup', syncMobileTableState, true)
+      globalThis.document?.addEventListener?.('keyup', syncMobileTableStateOnKeyUp, true)
       globalThis.document?.addEventListener?.('mouseup', syncMobileTableState, true)
       syncMobileTableState()
     }

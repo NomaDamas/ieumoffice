@@ -1,6 +1,6 @@
-// Pen and finger on the drawing layer (spec 3.5). Before any pen has touched the
-// screen, a finger draws. Once a pointer of type "pen" has been used, the pen draws
-// and a finger moves the view (one finger scrolls, two fingers zoom) — unless the
+// Pen and finger on a drawing layer (shared by PDF and PPTX). Before any pen has touched
+// the screen, a finger draws. Once a pointer of type "pen" has been used, the pen draws
+// and a finger moves the view (one finger scrolls/swipes, two fingers zoom) — unless the
 // "draw with finger too" switch is on. Both facts stay on this device only.
 // While a pen is down, finger contacts (a resting palm) never draw.
 
@@ -84,7 +84,7 @@ export interface PenInputRouterOptions {
   readonly onChange?: (prefs: PenPrefs) => void
 }
 
-/** The pen/finger state machine. One per editor, shared by every page layer. */
+/** The pen/finger state machine. One per editor, shared by every page or slide layer. */
 export function createPenInputRouter(options: PenInputRouterOptions = {}): PenInputRouter {
   let prefs = options.initial ?? DEFAULT_PEN_PREFS
   const pens = new Set<number>()
