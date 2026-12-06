@@ -69,7 +69,6 @@ export const zh = {
   readersPptxNotesLocked: '此备注中有在电脑上对 AI 隐藏的内容，因此无法在手机上编辑。',
   readersPptxNotesPlaceholder: '输入演讲者备注',
   readersPptxNotesEdit: '编辑',
-  readersPptxNotesOnlyHint: '仅可编辑演讲者备注',
   readersPptxSaveTooLarge: '文件过大，无法保存。',
   readersPptxSaveFailed: '无法保存演示文稿。',
   readersPptxSlideList: '幻灯片列表',

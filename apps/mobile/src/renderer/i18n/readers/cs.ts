@@ -64,7 +64,6 @@ export const cs = {
     'Tato poznámka obsahuje obsah skrytý před AI na počítači, proto ji v telefonu nelze upravit.',
   readersPptxNotesPlaceholder: 'Zadejte poznámky přednášejícího',
   readersPptxNotesEdit: 'Upravit',
-  readersPptxNotesOnlyHint: 'Upravit lze pouze poznámky přednášejícího',
   readersPptxSaveTooLarge: 'Soubor je pro uložení příliš velký.',
   readersPptxSaveFailed: 'Prezentaci se nepodařilo uložit.',
   readersPptxSlideList: 'Seznam snímků',

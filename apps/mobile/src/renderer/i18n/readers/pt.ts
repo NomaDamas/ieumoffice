@@ -64,7 +64,6 @@ export const pt = {
     'Esta anotação tem conteúdo oculto da IA no PC, por isso não pode ser editada no celular.',
   readersPptxNotesPlaceholder: 'Adicionar anotações do apresentador',
   readersPptxNotesEdit: 'Editar',
-  readersPptxNotesOnlyHint: 'Somente as anotações do apresentador podem ser editadas',
   readersPptxSaveTooLarge: 'O arquivo é grande demais para ser salvo.',
   readersPptxSaveFailed: 'Não foi possível salvar a apresentação.',
   readersPptxSlideList: 'Lista de slides',

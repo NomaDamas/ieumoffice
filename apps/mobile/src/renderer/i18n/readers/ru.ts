@@ -64,7 +64,6 @@ export const ru = {
     'В этой заметке есть содержимое, скрытое от ИИ на ПК, поэтому её нельзя изменить на телефоне.',
   readersPptxNotesPlaceholder: 'Добавьте заметки докладчика',
   readersPptxNotesEdit: 'Изменить',
-  readersPptxNotesOnlyHint: 'Можно редактировать только заметки докладчика',
   readersPptxSaveTooLarge: 'Файл слишком большой для сохранения.',
   readersPptxSaveFailed: 'Не удалось сохранить презентацию.',
   readersPptxSlideList: 'Список слайдов',

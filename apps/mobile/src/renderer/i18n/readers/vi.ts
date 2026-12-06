@@ -64,7 +64,6 @@ export const vi = {
     'Ghi chú này có nội dung đã ẩn khỏi AI trên PC nên không thể sửa trên điện thoại.',
   readersPptxNotesPlaceholder: 'Nhập ghi chú người thuyết trình',
   readersPptxNotesEdit: 'Sửa',
-  readersPptxNotesOnlyHint: 'Chỉ có thể chỉnh sửa ghi chú người thuyết trình',
   readersPptxSaveTooLarge: 'Tệp quá lớn để lưu.',
   readersPptxSaveFailed: 'Không thể lưu bản trình bày.',
   readersPptxSlideList: 'Danh sách trang chiếu',

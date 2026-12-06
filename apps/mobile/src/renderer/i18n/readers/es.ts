@@ -64,7 +64,6 @@ export const es = {
     'Esta nota tiene contenido oculto a la IA en el PC, así que no se puede editar en el teléfono.',
   readersPptxNotesPlaceholder: 'Escribe notas del orador',
   readersPptxNotesEdit: 'Editar',
-  readersPptxNotesOnlyHint: 'Solo se pueden editar las notas del orador',
   readersPptxSaveTooLarge: 'El archivo es demasiado grande para guardarlo.',
   readersPptxSaveFailed: 'No se pudo guardar la presentación.',
   readersPptxSlideList: 'Lista de diapositivas',

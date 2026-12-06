@@ -64,7 +64,6 @@ export const ar = {
     'تحتوي هذه الملاحظة على محتوى مخفي عن الذكاء الاصطناعي على الكمبيوتر، لذا لا يمكن تعديلها على هاتفك.',
   readersPptxNotesPlaceholder: 'أضف ملاحظات المتحدث',
   readersPptxNotesEdit: 'تعديل',
-  readersPptxNotesOnlyHint: 'يمكن تعديل ملاحظات المتحدث فقط',
   readersPptxSaveTooLarge: 'الملف كبير جدًا ولا يمكن حفظه.',
   readersPptxSaveFailed: 'تعذّر حفظ العرض التقديمي.',
   readersPptxSlideList: 'قائمة الشرائح',

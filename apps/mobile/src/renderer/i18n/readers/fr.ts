@@ -64,7 +64,6 @@ export const fr = {
     "Cette note contient du contenu masqué à l'IA sur le PC : elle ne peut pas être modifiée sur le téléphone.",
   readersPptxNotesPlaceholder: 'Saisir des notes de présentation',
   readersPptxNotesEdit: 'Modifier',
-  readersPptxNotesOnlyHint: 'Seules les notes de présentation peuvent être modifiées',
   readersPptxSaveTooLarge: 'Le fichier est trop volumineux pour être enregistré.',
   readersPptxSaveFailed: 'Impossible d’enregistrer la présentation.',
   readersPptxSlideList: 'Liste des diapositives',

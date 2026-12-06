@@ -64,7 +64,6 @@ export const ms = {
     'Nota ini mengandungi kandungan yang disembunyikan daripada AI pada PC, jadi ia tidak boleh disunting pada telefon.',
   readersPptxNotesPlaceholder: 'Tambah nota pembentang',
   readersPptxNotesEdit: 'Edit',
-  readersPptxNotesOnlyHint: 'Hanya nota pembentang boleh diedit',
   readersPptxSaveTooLarge: 'Fail terlalu besar untuk disimpan.',
   readersPptxSaveFailed: 'Pembentangan tidak dapat disimpan.',
   readersPptxSlideList: 'Senarai slaid',

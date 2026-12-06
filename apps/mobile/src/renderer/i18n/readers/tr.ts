@@ -64,7 +64,6 @@ export const tr = {
     'Bu notta bilgisayarda yapay zekâdan gizlenen içerik olduğu için telefonda düzenlenemez.',
   readersPptxNotesPlaceholder: 'Konuşmacı notları ekleyin',
   readersPptxNotesEdit: 'Düzenle',
-  readersPptxNotesOnlyHint: 'Yalnızca konuşmacı notları düzenlenebilir',
   readersPptxSaveTooLarge: 'Dosya kaydedilemeyecek kadar büyük.',
   readersPptxSaveFailed: 'Sunum kaydedilemedi.',
   readersPptxSlideList: 'Slayt listesi',

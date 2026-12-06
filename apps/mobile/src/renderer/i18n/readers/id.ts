@@ -64,7 +64,6 @@ export const id = {
     'Catatan ini berisi konten yang disembunyikan dari AI di PC, jadi tidak bisa diedit di ponsel.',
   readersPptxNotesPlaceholder: 'Tulis catatan pembicara',
   readersPptxNotesEdit: 'Edit',
-  readersPptxNotesOnlyHint: 'Hanya catatan pembicara yang dapat diedit',
   readersPptxSaveTooLarge: 'File terlalu besar untuk disimpan.',
   readersPptxSaveFailed: 'Presentasi tidak dapat disimpan.',
   readersPptxSlideList: 'Daftar slide',

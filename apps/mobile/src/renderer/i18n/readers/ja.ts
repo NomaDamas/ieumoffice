@@ -64,7 +64,6 @@ export const ja = {
     'PCでAIに隠した内容があるため、スマートフォンではこのノートを編集できません。',
   readersPptxNotesPlaceholder: '発表者ノートを入力',
   readersPptxNotesEdit: '編集',
-  readersPptxNotesOnlyHint: '発表者ノートのみ編集できます',
   readersPptxSaveTooLarge: 'ファイルが大きすぎて保存できませんでした。',
   readersPptxSaveFailed: 'プレゼンテーションを保存できませんでした。',
   readersPptxSlideList: 'スライド一覧',

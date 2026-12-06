@@ -64,7 +64,6 @@ export const it = {
     "Questa nota contiene contenuti nascosti all'IA sul PC, quindi non si può modificare sul telefono.",
   readersPptxNotesPlaceholder: 'Aggiungi note del relatore',
   readersPptxNotesEdit: 'Modifica',
-  readersPptxNotesOnlyHint: 'È possibile modificare solo le note del relatore',
   readersPptxSaveTooLarge: 'Il file è troppo grande per essere salvato.',
   readersPptxSaveFailed: 'Impossibile salvare la presentazione.',
   readersPptxSlideList: 'Elenco diapositive',

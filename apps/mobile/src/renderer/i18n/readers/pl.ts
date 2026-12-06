@@ -65,7 +65,6 @@ export const pl = {
     'Ta notatka zawiera treść ukrytą przed AI na komputerze, więc nie można jej edytować na telefonie.',
   readersPptxNotesPlaceholder: 'Dodaj notatki prelegenta',
   readersPptxNotesEdit: 'Edytuj',
-  readersPptxNotesOnlyHint: 'Można edytować tylko notatki prelegenta',
   readersPptxSaveTooLarge: 'Plik jest za duży, aby go zapisać.',
   readersPptxSaveFailed: 'Nie udało się zapisać prezentacji.',
   readersPptxSlideList: 'Lista slajdów',

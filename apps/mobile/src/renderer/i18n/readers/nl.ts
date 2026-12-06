@@ -64,7 +64,6 @@ export const nl = {
     'Deze notitie bevat inhoud die op de pc voor AI is verborgen, dus je kunt hem niet op je telefoon bewerken.',
   readersPptxNotesPlaceholder: 'Sprekersnotities toevoegen',
   readersPptxNotesEdit: 'Bewerken',
-  readersPptxNotesOnlyHint: 'Alleen sprekersnotities kunnen worden bewerkt',
   readersPptxSaveTooLarge: 'Het bestand is te groot om op te slaan.',
   readersPptxSaveFailed: 'De presentatie kon niet worden opgeslagen.',
   readersPptxSlideList: 'Dialijst',

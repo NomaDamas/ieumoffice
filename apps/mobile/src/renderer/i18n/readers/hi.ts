@@ -64,7 +64,6 @@ export const hi = {
     'इस नोट में PC पर AI से छिपाई गई सामग्री है, इसलिए इसे फ़ोन पर संपादित नहीं किया जा सकता।',
   readersPptxNotesPlaceholder: 'वक्ता नोट्स लिखें',
   readersPptxNotesEdit: 'संपादित करें',
-  readersPptxNotesOnlyHint: 'केवल वक्ता नोट्स संपादित किए जा सकते हैं',
   readersPptxSaveTooLarge: 'फ़ाइल सहेजने के लिए बहुत बड़ी है।',
   readersPptxSaveFailed: 'प्रस्तुति सहेजी नहीं जा सकी।',
   readersPptxSlideList: 'स्लाइड सूची',

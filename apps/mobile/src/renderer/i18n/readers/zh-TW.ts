@@ -62,7 +62,6 @@ export const zhTW = {
   readersPptxNotesLocked: '此備忘稿含有在電腦上對 AI 隱藏的內容，因此無法在手機上編輯。',
   readersPptxNotesPlaceholder: '輸入演講者備忘稿',
   readersPptxNotesEdit: '編輯',
-  readersPptxNotesOnlyHint: '僅可編輯演講者備忘稿',
   readersPptxSaveTooLarge: '檔案過大，無法儲存。',
   readersPptxSaveFailed: '無法儲存簡報。',
   readersPptxSlideList: '投影片清單',

@@ -64,7 +64,6 @@ export const de = {
     'Diese Notiz enthält am PC vor der KI verborgene Inhalte und kann daher auf dem Smartphone nicht bearbeitet werden.',
   readersPptxNotesPlaceholder: 'Vortragsnotizen eingeben',
   readersPptxNotesEdit: 'Bearbeiten',
-  readersPptxNotesOnlyHint: 'Nur Vortragsnotizen können bearbeitet werden',
   readersPptxSaveTooLarge: 'Die Datei ist zum Speichern zu groß.',
   readersPptxSaveFailed: 'Die Präsentation konnte nicht gespeichert werden.',
   readersPptxSlideList: 'Folienliste',

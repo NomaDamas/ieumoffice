@@ -63,7 +63,6 @@ export const he = {
   readersPptxNotesLocked: 'בהערה זו יש תוכן שהוסתר מה-AI במחשב, ולכן אי אפשר לערוך אותה בטלפון.',
   readersPptxNotesPlaceholder: 'הוספת הערות דובר',
   readersPptxNotesEdit: 'עריכה',
-  readersPptxNotesOnlyHint: 'ניתן לערוך רק את הערות הדובר',
   readersPptxSaveTooLarge: 'הקובץ גדול מדי לשמירה.',
   readersPptxSaveFailed: 'לא ניתן היה לשמור את המצגת.',
   readersPptxSlideList: 'רשימת השקופיות',

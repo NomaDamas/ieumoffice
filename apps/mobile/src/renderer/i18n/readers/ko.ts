@@ -63,7 +63,6 @@ export const ko = {
   readersPptxNotesLocked: 'PC에서 AI에게 숨긴 내용이 있어 휴대폰에서는 이 노트를 고칠 수 없어요.',
   readersPptxNotesPlaceholder: '발표자 노트를 입력하세요',
   readersPptxNotesEdit: '고치기',
-  readersPptxNotesOnlyHint: '발표자 노트만 편집할 수 있습니다',
   readersPptxSaveTooLarge: '파일이 너무 커서 저장하지 못했습니다.',
   readersPptxSaveFailed: '프레젠테이션을 저장하지 못했습니다.',
   readersPptxSlideList: '슬라이드 목록',

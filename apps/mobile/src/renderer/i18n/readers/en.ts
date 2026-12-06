@@ -64,7 +64,6 @@ export const en = {
     "This note has content hidden from AI on the PC, so it can't be edited on your phone.",
   readersPptxNotesPlaceholder: 'Add speaker notes',
   readersPptxNotesEdit: 'Edit',
-  readersPptxNotesOnlyHint: 'Only speaker notes can be edited',
   readersPptxSaveTooLarge: 'The file is too large to save.',
   readersPptxSaveFailed: 'Could not save the presentation.',
   readersPptxSlideList: 'Slide list',
