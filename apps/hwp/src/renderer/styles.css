@@ -69,6 +69,7 @@ body {
 }
 
 .hwp-app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -85,31 +86,68 @@ body {
   display: none !important;
 }
 
-/* the editor has no ribbon: this thin row is the host's own chrome */
+/* The app's own buttons. They sit over the right end of the editor's menu-tab row, in a
+   slot the plugin keeps free there (studio-plugin/menu-reserve.mjs, src/renderer/menu-dock.ts),
+   so the editor's ribbon has no extra row. Where the tabs and the buttons do not both fit
+   (a narrow window), with the oldschool skin, or before the plugin answers otherwise, they
+   fall back to a thin row of their own above the editor. */
 .hwp-topbar {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  min-height: 30px;
-  padding: 0 12px;
+}
+
+.hwp-topbar-row {
+  min-height: 32px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--border-strong);
   background: var(--chrome-bg);
 }
 
-/* the memo column's button, at the start of the row; the autosave toggle keeps the end */
+/* measured, not yet placed: laid out off the row and out of sight */
+.hwp-topbar-pending {
+  position: absolute;
+  top: 0;
+  right: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* over the editor frame's menu row; transparent, so the row's own surface shows through */
+.hwp-topbar-docked {
+  position: absolute;
+  z-index: 25;
+}
+
+/* hugs its content in every mode: its width is the slot the editor keeps free */
+.hwp-topbar-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+/* the document check panel opens below the menu row when the buttons sit on it */
+.hwp-app .doc-check {
+  top: calc(var(--hwp-menu-row-end, 0px) + 8px);
+  max-height: calc(100% - 16px - var(--hwp-menu-row-end, 0px));
+}
+
+/* the workpane button comes first among the app's buttons; the autosave toggle keeps the end */
 .workpane-toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-6);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -133,14 +171,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  margin-inline-end: auto;
+  height: 24px;
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-6);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -163,7 +200,7 @@ body {
 .autosave-toggle {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
   user-select: none;
 }
@@ -202,7 +239,7 @@ body {
 }
 
 .autosave-text {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -337,14 +374,14 @@ body {
 
 /* the document check lives beside the autosave toggle: it is the app's own chrome */
 .hwp-topbar-button {
-  height: 22px;
-  padding: 0 9px;
+  height: 24px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 
