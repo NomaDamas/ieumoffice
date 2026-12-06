@@ -9,9 +9,9 @@
  */
 
 :root {
-  --accent: #b4462a;
-  --accent-dark: #8e3520;
-  --accent-soft: rgb(180 70 42 / 12%);
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --wb-backdrop: #efe9dd;
   --wb-surface: #faf6ee;
   --wb-float-bg: #fffdf8;
@@ -62,9 +62,9 @@
 }
 
 [data-theme='dark'] {
-  --accent: #e07a5f;
-  --accent-dark: #f2a089;
-  --accent-soft: rgb(224 122 95 / 20%);
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --wb-backdrop: var(--bg);
   --wb-surface: var(--surface);
   --wb-float-bg: var(--surface);
@@ -109,9 +109,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --accent: #e07a5f;
-    --accent-dark: #f2a089;
-    --accent-soft: rgb(224 122 95 / 20%);
+    --accent: var(--brand-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --accent-soft: var(--brand-accent-soft);
     --wb-backdrop: var(--bg);
     --wb-surface: var(--surface);
     --wb-float-bg: var(--surface);

@@ -2,12 +2,12 @@
  * Chrome tokens (surface/text/border/…, AI panel --color-*) come from
  * @genoffice/ui/tokens.css; nothing here may shadow those names. */
 :root {
-  --word-blue: #185abd;
-  --word-blue-dark: #124a9e;
+  --word-blue: var(--brand-accent);
+  --word-blue-dark: var(--brand-accent-hover);
   --word-heading: #2f5496;
-  --accent: var(--word-blue);
-  --accent-dark: var(--word-blue-dark);
-  --accent-soft: #e8f1fb;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
 
   --docs-heading-3: #1f3864;
   --docs-accent-ghost: rgb(24 90 189 / 10%);
@@ -73,7 +73,7 @@
   --docs-shadow-toast: 0 4px 16px rgb(0 0 0 / 18%);
 
   /* brand-fixed chrome: identical in both themes */
-  --docs-on-accent: #fff;
+  --docs-on-accent: var(--brand-on-accent);
   --docs-on-accent-dim: rgb(255 255 255 / 75%);
   --docs-comment-accent: #e8a33d;
   --docs-badge-gradient: linear-gradient(135deg, #6a5cff 0%, #2b88f8 55%, #29c3a6 120%);
@@ -173,12 +173,12 @@
 }
 
 [data-theme='dark'] {
-  --word-blue: #4a9eff;
-  --word-blue-dark: #3a8eef;
+  --word-blue: var(--brand-accent);
+  --word-blue-dark: var(--brand-accent-hover);
   /* the dark accent is light: white on it fell to 2.8:1 */
-  --docs-on-accent: #141414;
+  --docs-on-accent: var(--brand-on-accent);
   --word-heading: #6cabf0;
-  --accent-soft: #1e3a5f;
+  --accent-soft: var(--brand-accent-soft);
 
   --docs-heading-3: #7fa8e0;
   --docs-accent-ghost: rgb(74 158 255 / 18%);
@@ -246,11 +246,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --word-blue: #4a9eff;
-    --word-blue-dark: #3a8eef;
-    --docs-on-accent: #141414;
+    --word-blue: var(--brand-accent);
+    --word-blue-dark: var(--brand-accent-hover);
+    --docs-on-accent: var(--brand-on-accent);
     --word-heading: #6cabf0;
-    --accent-soft: #1e3a5f;
+    --accent-soft: var(--brand-accent-soft);
 
     --docs-heading-3: #7fa8e0;
     --docs-accent-ghost: rgb(74 158 255 / 18%);

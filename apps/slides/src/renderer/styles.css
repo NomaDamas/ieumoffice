@@ -65,9 +65,9 @@
  * Chrome tokens (surface/text/border/…, AI panel --color-*) come from
  * @genoffice/ui/tokens.css; nothing here may shadow those names. */
 :root {
-  --accent: #c43e1c;
-  --accent-dark: #a33517;
-  --accent-soft: #fbeae5;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
 
   /* slides-local chrome shades */
   --slides-statusbar-bg: #f3f4f6;
@@ -121,7 +121,7 @@
    * placeholders are paper; grid/guide/crop/laser overlays draw on the slide
    * itself — none of these follow the theme */
   --slides-paper: #fff;
-  --slides-on-accent: #fff;
+  --slides-on-accent: var(--brand-on-accent);
   --slides-on-accent-border: rgb(255 255 255 / 60%);
   --slides-on-accent-bg: rgb(255 255 255 / 12%);
   --slides-on-accent-hover: rgb(255 255 255 / 25%);
@@ -206,11 +206,11 @@
 }
 
 [data-theme='dark'] {
-  --accent: #e8663f;
-  --accent-dark: #d4552f;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
   /* the dark accent is light: white on it fell to 3.3:1 */
-  --slides-on-accent: #141414;
-  --accent-soft: #43261d;
+  --slides-on-accent: var(--brand-on-accent);
+  --accent-soft: var(--brand-accent-soft);
   --slides-statusbar-bg: #252525;
   --slides-rail-bg: #252525;
   --slides-statusbar-border: #3a3a3a;
@@ -259,10 +259,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --accent: #e8663f;
-    --accent-dark: #d4552f;
-    --slides-on-accent: #141414;
-    --accent-soft: #43261d;
+    --accent: var(--brand-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --slides-on-accent: var(--brand-on-accent);
+    --accent-soft: var(--brand-accent-soft);
     --slides-statusbar-bg: #252525;
     --slides-rail-bg: #252525;
     --slides-statusbar-border: #3a3a3a;

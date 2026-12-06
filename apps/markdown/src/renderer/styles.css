@@ -2,9 +2,9 @@
  * Chrome tokens (surface/text/border/…, AI panel --color-*) come from
  * @genoffice/ui/tokens.css; nothing here may shadow those names. */
 :root {
-  --accent: #185abd;
-  --accent-dark: #124a9e;
-  --accent-soft: #e8f1fb;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --word-blue: var(--accent);
 
   --md-link: #0a69da;
@@ -13,7 +13,7 @@
   --md-table-header-bg: #f6f8fa;
   --md-ai-anchor-bg: rgb(80 128 220 / 14%);
   --md-ai-anchor-line: #5080dc;
-  --md-on-accent: #ffffff;
+  --md-on-accent: var(--brand-on-accent);
   --md-selection: color-mix(in srgb, var(--accent) 10%, transparent);
   --md-text-selection: color-mix(in srgb, var(--accent) 32%, transparent);
   --md-focus: var(--accent);
@@ -45,12 +45,12 @@
 }
 
 [data-theme='dark'] {
-  --accent: #4a9eff;
+  --accent: var(--brand-accent);
   /* the dark accent is light: white on it does not read */
-  --md-on-accent: #141414;
+  --md-on-accent: var(--brand-on-accent);
   --image-host-on-accent: #141414;
-  --accent-dark: #3a8eef;
-  --accent-soft: #1e3a5f;
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
 
   --md-link: #4a9eff;
   --md-code-bg: #23272e;
@@ -58,7 +58,7 @@
   --md-table-header-bg: #282c32;
   --md-ai-anchor-bg: rgb(96 148 240 / 22%);
   --md-ai-anchor-line: #6a9aec;
-  --md-on-accent: #ffffff;
+  --md-on-accent: var(--brand-on-accent);
   --md-selection: color-mix(in srgb, var(--accent) 20%, transparent);
   --md-text-selection: color-mix(in srgb, var(--accent) 40%, transparent);
   --md-focus: var(--accent);
@@ -84,11 +84,11 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --accent: #4a9eff;
-    --md-on-accent: #141414;
+    --accent: var(--brand-accent);
+    --md-on-accent: var(--brand-on-accent);
     --image-host-on-accent: #141414;
-    --accent-dark: #3a8eef;
-    --accent-soft: #1e3a5f;
+    --accent-dark: var(--brand-accent-hover);
+    --accent-soft: var(--brand-accent-soft);
 
     --md-link: #4a9eff;
     --md-code-bg: #23272e;
@@ -96,7 +96,7 @@
     --md-table-header-bg: #282c32;
     --md-ai-anchor-bg: rgb(96 148 240 / 22%);
     --md-ai-anchor-line: #6a9aec;
-    --md-on-accent: #ffffff;
+    --md-on-accent: var(--brand-on-accent);
     --md-selection: color-mix(in srgb, var(--accent) 20%, transparent);
     --md-text-selection: color-mix(in srgb, var(--accent) 40%, transparent);
     --md-focus: var(--accent);
@@ -220,9 +220,9 @@ button {
    theme re-scopes the paper's ink to the light values, so body copy, code,
    tables and links read as on the light theme. Dark behaves as Follow. */
 html[data-doc-theme='light'] .doc-page {
-  --accent: #185abd;
-  --accent-dark: #124a9e;
-  --accent-soft: #e8f1fb;
+  --accent: #4338ca;
+  --accent-dark: #3730a3;
+  --accent-soft: #eef0ff;
   --surface: #ffffff;
   --border: #e3e6ea;
   --border-strong: #d7dbe0;

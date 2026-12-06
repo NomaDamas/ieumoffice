@@ -2,12 +2,12 @@
  * Chrome tokens (surface/text/border/…, AI panel --color-*) come from
  * @genoffice/ui/tokens.css; nothing here may shadow those names. */
 :root {
-  --excel-green: #217346;
-  --excel-green-dark: #185c37;
-  --excel-green-soft: #e9f3ed;
-  --accent: var(--excel-green);
-  --accent-dark: var(--excel-green-dark);
-  --accent-soft: var(--excel-green-soft);
+  --excel-green: var(--brand-accent);
+  --excel-green-dark: var(--brand-accent-hover);
+  --excel-green-soft: var(--brand-accent-soft);
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
 
   --surface-hover: #edf1ee;
   /* ribbon toggle states match the slides ribbon (--hover / --active-bg):
@@ -47,7 +47,7 @@
   /* content-side constants: charts, shapes and their selection chrome sit on
    * the paper-like grid and never follow the theme */
   --sheets-paper: #ffffff;
-  --sheets-on-accent: #ffffff;
+  --sheets-on-accent: var(--brand-on-accent);
   --sheets-knob-dot: #ffffff;
   --sheets-chart-border: #c9cdd1;
   --sheets-chart-ink: #333;
@@ -104,11 +104,11 @@
 }
 
 [data-theme='dark'] {
-  --accent: #34a853;
+  --accent: var(--brand-accent);
   /* the dark accent is light: white on it does not read */
-  --sheets-on-accent: #141414;
-  --accent-dark: #58b380;
-  --accent-soft: #1d3328;
+  --sheets-on-accent: var(--brand-on-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --surface-hover: #333;
   --ribbon-hover: #333;
   --ribbon-active: #454545;
@@ -138,10 +138,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --accent: #34a853;
-    --sheets-on-accent: #141414;
-    --accent-dark: #58b380;
-    --accent-soft: #1d3328;
+    --accent: var(--brand-accent);
+    --sheets-on-accent: var(--brand-on-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --accent-soft: var(--brand-accent-soft);
     --surface-hover: #333;
     --ribbon-hover: #333;
     --ribbon-active: #454545;

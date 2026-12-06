@@ -8,10 +8,10 @@
  */
 
 :root {
-  --accent: #1f7a6d;
-  --accent-dark: #17635a;
-  --accent-soft: rgba(31, 122, 109, 0.12);
-  --epub-on-accent: #ffffff;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
+  --epub-on-accent: var(--brand-on-accent);
   --epub-paper: #ffffff;
   --epub-ink: #1b1b1b;
   --epub-night-paper: #1c1c1e;
@@ -22,18 +22,18 @@
 }
 
 [data-theme='dark'] {
-  --accent: #6cc4b5;
-  --accent-dark: #8fd6ca;
-  --accent-soft: rgba(108, 196, 181, 0.18);
-  --epub-on-accent: #10201d;
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
+  --epub-on-accent: var(--brand-on-accent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --accent: #6cc4b5;
-    --accent-dark: #8fd6ca;
-    --accent-soft: rgba(108, 196, 181, 0.18);
-    --epub-on-accent: #10201d;
+    --accent: var(--brand-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --accent-soft: var(--brand-accent-soft);
+    --epub-on-accent: var(--brand-on-accent);
   }
 }
 
