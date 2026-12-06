@@ -1334,6 +1334,16 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
           if (modeRef.current === 'view' && !wideRef.current && !fits()) fitToWidth()
         },
       })
+      // Let the browser/WKWebView handle plain wheel scrolling natively (preserving sub-pixel
+      // trackpad accumulation and native momentum) instead of rhwp-studio's bubble listener
+      // which calls preventDefault() and writes quantized scrollTop directly. Attached after
+      // floating.attach() so the floating visibility observer still receives wheel events, and
+      // Ctrl/Meta/Shift+wheel still reaches rhwp-studio for zoom and horizontal shortcuts.
+      const bypassStudioPlainWheel = (event: WheelEvent) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return
+        event.stopImmediatePropagation()
+      }
+      surface.addEventListener('wheel', bypassStudioPlainWheel, { capture: true, passive: true })
       const places = new MutationObserver(publishPlace)
       const status = doc.getElementById('sb-page')
       if (status) places.observe(status, { childList: true, characterData: true, subtree: true })
@@ -1345,6 +1355,7 @@ export const HwpMobileEditor = forwardRef<HwpMobileEditorHandle, HwpMobileEditor
       publishPlace()
       publishFit()
       return () => {
+        surface.removeEventListener('wheel', bypassStudioPlainWheel, { capture: true })
         unwatch()
         places.disconnect()
         zooms.disconnect()

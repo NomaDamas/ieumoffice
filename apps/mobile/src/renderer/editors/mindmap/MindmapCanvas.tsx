@@ -11,6 +11,7 @@ import {
 import { openableLink } from '../../../../../mindmap/src/shared/links'
 import { useFloatingReporter } from '../../ds'
 import { useMobileLocale } from '../../i18n'
+import { normalizeWheelDelta } from '../wheelScroll'
 import type { MindmapDocumentController } from './document'
 import { buildMapStrings } from './strings'
 
@@ -131,11 +132,30 @@ function SheetCanvas({
       doc.setComposing(controller, false)
       flushDeferred(true)
     }
+    // mind-elixir pans with raw deltaX/deltaY without normalizing DOM_DELTA_LINE / DOM_DELTA_PAGE.
+    // Intercept only non-pixel plain wheel events; pixel-mode trackpad/mouse pan and Ctrl/Meta zoom
+    // stay on mind-elixir's own handler untouched.
+    const onLineModeWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || event.deltaMode === 0) return
+      const { dx, dy } = normalizeWheelDelta(event, {
+        width: container.clientWidth,
+        height: container.clientHeight,
+      })
+      if (dx === 0 && dy === 0) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.shiftKey && dx === 0) {
+        controller.mind.move(-dy, 0)
+      } else {
+        controller.mind.move(-dx, -dy)
+      }
+    }
     controller.mind.bus.addListener('scale', onScale)
     controller.mind.bus.addListener('operation', onOperation)
     container.addEventListener('compositionstart', onCompositionStart, true)
     container.addEventListener('compositionend', onCompositionEnd)
     container.addEventListener('blur', onInputBlur, true)
+    container.addEventListener('wheel', onLineModeWheel, { capture: true, passive: false })
     return () => {
       if (scaleTimer) {
         clearTimeout(scaleTimer)
@@ -146,6 +166,7 @@ function SheetCanvas({
       container.removeEventListener('compositionstart', onCompositionStart, true)
       container.removeEventListener('compositionend', onCompositionEnd)
       container.removeEventListener('blur', onInputBlur, true)
+      container.removeEventListener('wheel', onLineModeWheel, { capture: true })
       doc.setComposing(controller, false)
       doc.unregisterController(sheetKey, controller)
       controller.destroy()
