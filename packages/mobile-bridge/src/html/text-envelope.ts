@@ -356,11 +356,18 @@ function selectLegacyCharset(
  * Detects encoding and BOM byte length from a leading sample (such as the first 64 KiB of a
  * large file). When `truncated` is true, trailing incomplete UTF-8/UTF-16/UTF-32 bytes at the
  * end of the sample are ignored so a chunk cut never misclassifies valid UTF-8 as legacy.
+ * `asciiOnly` is true when no BOM was found and every byte in the truncated sample is 7-bit ASCII,
+ * signaling that non-ASCII bytes later in the file may still reveal a legacy encoding.
  */
 export function detectTextEncodingHeader(
   sample: Uint8Array,
   options: { truncated?: boolean; preferredCharset?: string } = {},
-): { readonly encoding: string; readonly bomBytes: number; readonly utf8: boolean } {
+): {
+  readonly encoding: string
+  readonly bomBytes: number
+  readonly utf8: boolean
+  readonly asciiOnly?: boolean
+} {
   const truncated = options.truncated === true
   if (sample.byteLength === 0) return { encoding: 'utf-8', bomBytes: 0, utf8: true }
 
@@ -400,7 +407,18 @@ export function detectTextEncodingHeader(
 
   const utf8Slice = truncated ? trimTrailingIncompleteUtf8(sample) : sample
   if (tryDecode(utf8Slice, 'utf-8', { fatal: true, ignoreBOM: true }) !== null) {
-    return { encoding: 'utf-8', bomBytes: 0, utf8: true }
+    let asciiOnly = truncated
+    if (asciiOnly) {
+      for (let i = 0; i < sample.byteLength; i += 1) {
+        if (sample[i]! >= 0x80) {
+          asciiOnly = false
+          break
+        }
+      }
+    }
+    return asciiOnly
+      ? { encoding: 'utf-8', bomBytes: 0, utf8: true, asciiOnly: true }
+      : { encoding: 'utf-8', bomBytes: 0, utf8: true }
   }
 
   const encoding = selectLegacyCharset(sample, truncated, options.preferredCharset)

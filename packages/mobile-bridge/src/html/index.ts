@@ -25,13 +25,11 @@ export {
 } from './text-envelope'
 export {
   DEFAULT_INLINE_TEXT_MAX_BYTES,
+  DEFAULT_LINE_SNAP_MAX_BYTES,
   DEFAULT_TEXT_CHUNK_BYTES,
   chunkCountFor,
   createTextChunkSource,
-  decodeChunkSlice,
   detectTextChunkHeader,
-  planChunkFetch,
-  type ChunkFetchPlan,
   type MobileTextChunkSource,
   type TextChunkHeader,
 } from './text-chunks'

@@ -136,4 +136,118 @@ describe('byte-range chunked text reader', () => {
     expect(result.chunks.every((c) => c.length <= 16 * 1024)).toBe(true)
     expect(result.joined).toBe(longLine)
   })
+
+  it('keeps exact DBCS alignment across unbroken >256-byte non-ASCII runs at odd offsets (EUC-KR and GB18030)', async () => {
+    // 1 ASCII byte followed by >2 KiB of continuous 2-byte EUC-KR Hangul with NO spaces/newlines.
+    const koPair = [
+      0xb0, 0xa1, 0xb3, 0xaa, 0xb4, 0xd9, 0xb6, 0xf3, 0xb8, 0xb6, 0xb9, 0xd9, 0xbb, 0xe7,
+    ]
+    const koBytes = new Uint8Array(1 + koPair.length * 400)
+    koBytes[0] = 0x61 // 'a' shifts every Hangul character onto an odd byte offset
+    for (let i = 0; i < 400; i += 1) koBytes.set(koPair, 1 + i * koPair.length)
+    const koExpected = new TextDecoder('euc-kr').decode(koBytes)
+
+    // Test both sequential reads and jumping straight to a later chunk without reading chunk 0 first.
+    for (const chunkBytes of [512, 1024, 16 * 1024]) {
+      const seq = await joinChunks(koBytes, chunkBytes)
+      expect(seq.encoding).toBe('euc-kr')
+      expect(seq.joined).toBe(koExpected)
+      expect(seq.joined.includes('\uFFFD')).toBe(false)
+
+      const { source } = readAllChunks(koBytes, chunkBytes)
+      const reversed: string[] = new Array(source.chunkCount)
+      for (let i = source.chunkCount - 1; i >= 0; i -= 1) {
+        reversed[i] = await source.readChunk(i)
+      }
+      expect(reversed.join('')).toBe(koExpected)
+    }
+
+    // 1 ASCII byte followed by >18 KiB of continuous 2-byte GB18030 Chinese with NO spaces/newlines.
+    const zhUnit = [
+      0xd5, 0xe2, 0xca, 0xc7, 0xd2, 0xbb, 0xb8, 0xf6, 0xd6, 0xd0, 0xce, 0xc4, 0xce, 0xc4, 0xb5,
+      0xb5, 0xb5, 0xc4, 0xb2, 0xe2, 0xca, 0xd4,
+    ]
+    const zhBytes = new Uint8Array(1 + zhUnit.length * 900)
+    zhBytes[0] = 0x61
+    for (let i = 0; i < 900; i += 1) zhBytes.set(zhUnit, 1 + i * zhUnit.length)
+    const zhExpected = new TextDecoder('gb18030').decode(zhBytes)
+
+    const zhSeq = await joinChunks(zhBytes, 16 * 1024)
+    expect(zhSeq.encoding).toBe('gb18030')
+    expect(zhSeq.joined).toBe(zhExpected)
+    expect(zhSeq.joined.includes('\uFFFD')).toBe(false)
+
+    // Jump straight to chunk 1 first, then chunk 0.
+    const { source: zhJump } = readAllChunks(zhBytes, 16 * 1024)
+    const c1 = await zhJump.readChunk(1)
+    const c0 = await zhJump.readChunk(0)
+    expect(c0 + c1).toBe(zhExpected)
+  })
+
+  it('snaps normal line boundaries to line endings so chunks do not break lines mid-sentence', async () => {
+    const lines = Array.from(
+      { length: 600 },
+      (_, i) => `Line ${String(i).padStart(4, '0')}: hello world!\n`,
+    )
+    const full = lines.join('')
+    const bytes = new TextEncoder().encode(full)
+    const result = await joinChunks(bytes, 2048)
+    expect(result.chunkCount).toBeGreaterThan(4)
+    expect(result.joined).toBe(full)
+    // Every non-empty chunk ends cleanly on a line break instead of cutting a line in half.
+    for (const chunk of result.chunks) {
+      if (chunk.length > 0) expect(chunk.endsWith('\n')).toBe(true)
+    }
+  })
+
+  it('defers encoding detection past a >64 KiB pure-ASCII prefix and decodes trailing EUC-KR cleanly', async () => {
+    const asciiPrefix = new Uint8Array(70 * 1024)
+    for (let i = 0; i < asciiPrefix.length; i += 1) {
+      asciiPrefix[i] = i % 64 === 63 ? 0x0a : 0x61
+    }
+    const euckrSentence = new Uint8Array([
+      0xbe, 0xc8, 0xb3, 0xe7, 0xc7, 0xcf, 0xbc, 0xbc, 0xbf, 0xe4, 0x2e, 0x20, 0xc7, 0xd1, 0xb1,
+      0xb9, 0xbe, 0xee, 0x20, 0xb9, 0xae, 0xbc, 0xad, 0xc0, 0xd4, 0xb4, 0xcf, 0xb4, 0xd9, 0x2e,
+      0x0a,
+    ])
+    const combined = new Uint8Array(asciiPrefix.length + euckrSentence.length * 4)
+    combined.set(asciiPrefix, 0)
+    for (let i = 0; i < 4; i += 1) {
+      combined.set(euckrSentence, asciiPrefix.length + i * euckrSentence.length)
+    }
+    const expected =
+      new TextDecoder('ascii').decode(asciiPrefix) + '안녕하세요. 한국어 문서입니다.\n'.repeat(4)
+
+    // Probe only sees the first 64 KiB (pure ASCII), so header is tentative until high bytes appear.
+    const header = detectTextChunkHeader(combined.subarray(0, 64 * 1024), combined.byteLength)
+    expect(header.asciiOnly).toBe(true)
+
+    const source = createTextChunkSource({
+      header,
+      totalBytes: combined.byteLength,
+      chunkBytes: 16 * 1024,
+      readRange: async (o, l) => combined.subarray(o, Math.min(combined.byteLength, o + l)),
+    })
+
+    const out: string[] = []
+    for (let i = 0; i < source.chunkCount; i += 1) {
+      out.push(await source.readChunk(i))
+    }
+    expect(source.encoding).toBe('euc-kr')
+    expect(source.utf8).toBe(false)
+    expect(out.join('')).toBe(expected)
+    expect(out.join('').includes('\uFFFD')).toBe(false)
+
+    // Jumping directly from chunk 0 to the last chunk also resolves EUC-KR cleanly.
+    const jumpSource = createTextChunkSource({
+      header,
+      totalBytes: combined.byteLength,
+      chunkBytes: 16 * 1024,
+      readRange: async (o, l) => combined.subarray(o, Math.min(combined.byteLength, o + l)),
+    })
+    const tail = await jumpSource.readChunk(jumpSource.chunkCount - 1)
+    expect(jumpSource.encoding).toBe('euc-kr')
+    expect(tail).toContain('안녕하세요. 한국어 문서입니다.')
+    expect(tail.includes('\uFFFD')).toBe(false)
+  })
 })
