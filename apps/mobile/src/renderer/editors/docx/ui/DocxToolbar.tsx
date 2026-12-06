@@ -6,11 +6,9 @@ import {
   IconList,
   IconNumberedList,
   IconPlus,
-  IconRedo,
   IconTable,
   IconTextFormat,
   IconUnderline,
-  IconUndo,
 } from '../../../components/MobileIcons'
 import { Sheet } from '../../../components/Sheet'
 import { EditBar, iconPx, type EditBarItem } from '../../../ds'
