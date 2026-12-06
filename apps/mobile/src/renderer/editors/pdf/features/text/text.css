@@ -186,7 +186,11 @@
   outline-offset: 1px;
 }
 
+/* the font name gives way first: it shrinks to the room left and ends in an ellipsis
+   instead of running under the delete and done buttons */
 .m-pdf-text-font {
+  flex: 0 1 auto;
+  min-inline-size: var(--m-hit);
   max-inline-size: calc(2 * var(--m-hit));
   padding-inline: var(--m-space-2);
   font-size: var(--m-text-body-s);

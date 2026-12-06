@@ -28,6 +28,7 @@ import type { DocxReadResult } from './parseOffThread'
 import { HomePageGridIcon } from '../../../components/icons/home'
 import type { DocxPageHandle } from '../page/PageView'
 import { docxViewLayout, rememberDocxViewLayout } from '../page/layout'
+import { useDocxHistory } from '../ui/useDocxHistory'
 import './flow.css'
 
 const PageView = lazy(() => import('../page/PageView'))
@@ -106,6 +107,11 @@ export default function Workspace({
   const parsed = loaded && 'parsed' in loaded ? loaded.parsed : null
   const canEdit = frame.canEdit && decision?.editable === true && !editorFailed
   const editing = canEdit && mode === 'edit'
+  // undo and redo sit in the app bar like every editor's (apps/mobile/DESIGN.md)
+  const history = useDocxHistory(editing && Toolbar ? editor : null, {
+    undo: t('undo'),
+    redo: t('redo'),
+  })
   const readOnlyReason =
     loaded && 'error' in loaded
       ? loaded.error
@@ -240,7 +246,7 @@ export default function Workspace({
       noticeBanner={readOnlyReason ? t(readOnlyReason) : frame.noticeBanner}
       onDismissNotice={readOnlyReason ? undefined : frame.onDismissNotice}
       onSaveAs={canEdit ? frame.onSaveAs : undefined}
-      quickActions={[]}
+      quickActions={history}
       viewTools={
         !parsed
           ? []

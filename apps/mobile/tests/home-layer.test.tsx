@@ -28,6 +28,7 @@ import {
 } from '../src/renderer/home/pdfToolsLink'
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider, translateMobile } from '../src/renderer/i18n'
+import { pressOpenFile } from './helpers/homeEntry'
 
 // Pin the registry to the kinds exercised by these app-layer tests.
 vi.mock('../src/renderer/editors/registry', async () => {
@@ -352,7 +353,7 @@ describe('editing received documents', () => {
         savedDocument,
         docBytes: new TextEncoder().encode(format === 'html' ? '<h1>Original</h1>' : 'Original'),
       })
-      await click(q(div, 'home-open-file-btn'))
+      await pressOpenFile(div, click)
       await vi.waitFor(
         async () => {
           await wait(0)
@@ -419,7 +420,7 @@ describe('editing received documents', () => {
         },
         docBytes: await wordForm(true),
       })
-      await click(q(div, 'home-open-file-btn'))
+      await pressOpenFile(div, click)
       expect(calls.some((call) => call.command === 'mobile_pick_open_file')).toBe(true)
       await vi.waitFor(
         async () => {
@@ -685,7 +686,8 @@ describe('the first-run guide', () => {
     expect(steps).toEqual(['documents', 'editing', 'free', 'access'])
     expect(q(div, 'home-run-first-progress')?.textContent).toBe('5 / 5')
     expect(q(div, 'home-run-first-next')).toBeNull()
-    expect(q(div, 'home-run-first-skip')).toBeNull()
+    // skip stays on the last page too (apps/mobile/DESIGN.md, first run)
+    expect(q(div, 'home-run-first-skip')).not.toBeNull()
     expect(q(div, 'home-run-first-pick')?.closest('[inert]')).toBeNull()
     // a short permission page: not the full access list, which stays in Help
     expect(q(div, 'home-access-guide')).toBeNull()
@@ -978,6 +980,23 @@ describe('first-use tips', () => {
     root.appendChild(button)
     expect(tipAnchor('flowView', context, root)).toBe(button)
     expect(tipAnchor('flowView', { ...context, mode: 'edit' }, root)).toBeNull()
+  })
+
+  it('waits while the editor shows its notice: one notice at a time', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    containers.push(root)
+    const toggle = document.createElement('button')
+    toggle.setAttribute('data-testid', 'editor-mode-toggle')
+    root.appendChild(toggle)
+    const context = { mode: 'view' as const, flowViewLabel: translateMobile('ko', 'flowView') }
+    expect(tipAnchor('editButton', context, root)).toBe(toggle)
+    const notice = document.createElement('div')
+    notice.setAttribute('data-testid', 'editor-notice-banner')
+    root.appendChild(notice)
+    expect(tipAnchor('editButton', context, root)).toBeNull()
+    notice.remove()
+    expect(tipAnchor('editButton', context, root)).toBe(toggle)
   })
 
   it('places header-anchored tips below the tablet formatting toolbar', async () => {

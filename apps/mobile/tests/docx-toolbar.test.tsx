@@ -160,8 +160,8 @@ describe('DOCX toolbar', () => {
     render(fake)
     expect(host.querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Editing tools')
     expect(button('Bold').getAttribute('aria-pressed')).toBe('true')
-    expect(button('Undo').disabled).toBe(false)
-    expect(button('Redo').disabled).toBe(true)
+    // undo and redo live in the app bar (useDocxHistory), not in this bar
+    expect(host.querySelector('button[aria-label="Undo"]')).toBeNull()
     expect(host.querySelector('button[aria-label="Table"]')).toBeNull()
 
     act(() =>
@@ -175,22 +175,16 @@ describe('DOCX toolbar', () => {
     )
     expect(button('Bold').getAttribute('aria-pressed')).toBe('false')
     expect(button('Numbered list').getAttribute('aria-pressed')).toBe('true')
-    expect(button('Undo').disabled).toBe(true)
-    expect(button('Redo').disabled).toBe(false)
     expect(button('Table').getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('opens and closes sheets and invokes formatting and history commands', () => {
+  it('opens and closes sheets and invokes formatting commands', () => {
     const fake = createDocxFakeHandle({ canUndo: true })
     render(fake)
     click('Bold')
     click('Bulleted list')
-    click('Undo')
-    click('Redo')
     expect(fake.commands.toggleBold).toHaveBeenCalledOnce()
     expect(fake.commands.toggleList).toHaveBeenCalledWith('bullet')
-    expect(fake.commands.undo).toHaveBeenCalledOnce()
-    expect(fake.commands.redo).not.toHaveBeenCalled()
 
     click('Format')
     expect(button('Format').getAttribute('aria-expanded')).toBe('true')

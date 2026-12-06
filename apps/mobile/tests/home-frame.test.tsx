@@ -27,6 +27,7 @@ import {
 import { resetHomePrefsForTest } from '../src/renderer/home/prefsStore'
 import { MobileLocaleProvider } from '../src/renderer/i18n'
 import { BackStackProvider } from '../src/renderer/shell/backStack'
+import { createEntry } from './helpers/homeEntry'
 
 // Pin the registry to the kinds exercised by these home tests.
 vi.mock('../src/renderer/editors/registry', async () => {
@@ -296,20 +297,27 @@ describe('home tabs', () => {
   })
 })
 
-describe('new-document cards', () => {
-  it('shows the HWP, Markdown and open-file cards on the first render without opening anything', async () => {
+describe('new documents behind [+]', () => {
+  const tiles = () =>
+    testIds('home-create-').filter(
+      (id) => id !== 'home-create-sheet' && !id.startsWith('home-create-open'),
+    )
+
+  it('keeps one way in: no card row on the home, new documents and Open file in the create sheet', async () => {
     const fake = fakeHost()
     const props = await renderHome({ host: fake.host })
-    expect(byTestId('home-new-hwp-btn')).not.toBeNull()
-    expect(byTestId('home-new-md-btn')).not.toBeNull()
-    expect(byTestId('home-open-file-btn')).not.toBeNull()
+    expect(testIds('home-new-')).toEqual([])
+    expect(byTestId('home-open-file-btn')).toBeNull()
+    // the empty home has its own [Open file] and [Create new], and no [+]
+    expect(byTestId('home-empty-open')).not.toBeNull()
+    expect(byTestId('home-fab')).toBeNull()
     expect(byTestId('home-create-sheet')).toBeNull()
     expect(byTestId('home-tool-flow')).toBeNull()
     expect(fake.openSession).not.toHaveBeenCalled()
-    // the open card lists what the registry opens instead of a fixed list
-    expect(byTestId('home-open-file-btn')?.textContent).toContain('.markdown')
 
-    click(byTestId('home-new-hwp-btn'))
+    click(createEntry(document.body))
+    expect(byTestId('home-create-open-file')).not.toBeNull()
+    click(byTestId('home-create-hwp'))
     expect(props.onCreateNew).toHaveBeenCalledWith('hwpx')
   })
 
@@ -318,8 +326,7 @@ describe('new-document cards', () => {
       recentDocs: [doc('rec-1', 'moved.hwp', 'hwp')],
       permissionDeniedRecentId: 'rec-1',
     })
-    expect(byTestId('home-new-hwp-btn')).not.toBeNull()
-    expect(byTestId('home-new-md-btn')).not.toBeNull()
+    expect(byTestId('home-fab')).not.toBeNull()
     expect(byTestId('home-tab-bar')).toBeNull()
     expect(byTestId('recent-expired-rec-1')).not.toBeNull()
     click(byTestId('home-settings-btn'))
@@ -333,30 +340,20 @@ describe('new-document cards', () => {
     expect(byTestId('home-file-row-recent:a')).not.toBeNull()
   })
 
-  it('offers Word directly after HWP on the home and in the create sheet', async () => {
+  it('offers Word directly after HWP in the create sheet', async () => {
     const fake = fakeHost()
     const props = await renderHome({ host: fake.host })
-    expect(testIds('home-new-').slice(0, 2)).toEqual(['home-new-hwp-btn', 'home-new-docx-btn'])
-    expect(byTestId('home-new-docx-btn')?.textContent).toBe('새 Word.docx')
-    click(byTestId('home-new-docx-btn'))
-    expect(props.onCreateNew).toHaveBeenCalledWith('docx')
-    click(byTestId('home-fab'))
-    expect(
-      testIds('home-create-')
-        .filter((id) => id !== 'home-create-sheet')
-        .slice(0, 2),
-    ).toEqual(['home-create-hwp', 'home-create-docx'])
+    click(createEntry(document.body))
+    expect(tiles().slice(0, 2)).toEqual(['home-create-hwp', 'home-create-docx'])
     expect(byTestId('home-create-docx')?.textContent).toBe('새 Word.docx')
     click(byTestId('home-create-docx'))
-    expect(props.onCreateNew).toHaveBeenCalledTimes(2)
     expect(props.onCreateNew).toHaveBeenLastCalledWith('docx')
   })
 
-  it('hides both Word tiles when its editor is off', async () => {
+  it('hides the Word tile when its editor is off', async () => {
     const fake = fakeHost({}, { editorsOff: ['docx'] })
     await renderHome({ host: fake.host })
-    expect(byTestId('home-new-docx-btn')).toBeNull()
-    click(byTestId('home-fab'))
+    click(createEntry(document.body))
     expect(byTestId('home-create-hwp')).not.toBeNull()
     expect(byTestId('home-create-docx')).toBeNull()
   })
@@ -384,12 +381,10 @@ describe('new-document cards', () => {
     ).not.toContain('md')
   })
 
-  it('applies hidden cards and the order on the home and in the create sheet', async () => {
+  it('applies hidden kinds and the order in the create sheet', async () => {
     const fake = fakeHost({}, { homeKindsHidden: ['md'] })
     await renderHome({ host: fake.host })
-    expect(byTestId('home-new-md-btn')).toBeNull()
-    expect(byTestId('home-new-hwp-btn')).not.toBeNull()
-    click(byTestId('home-fab'))
+    click(createEntry(document.body))
     expect(byTestId('home-create-sheet')).not.toBeNull()
     expect(byTestId('home-create-hwp')).not.toBeNull()
     expect(byTestId('home-create-md')).toBeNull()
@@ -399,14 +394,15 @@ describe('new-document cards', () => {
     resetHomePrefsForTest()
     const ordered = fakeHost({}, { homeKindsOrder: ['md', 'hwp'] })
     await renderHome({ host: ordered.host })
-    const cards = testIds('home-new-')
-    expect(cards.indexOf('home-new-md-btn')).toBeLessThan(cards.indexOf('home-new-hwp-btn'))
+    click(createEntry(document.body))
+    expect(tiles().indexOf('home-create-md')).toBeLessThan(tiles().indexOf('home-create-hwp'))
     unmountAll()
 
     resetHomePrefsForTest()
     const off = fakeHost({}, { editorsOff: ['markdown'] })
     await renderHome({ host: off.host })
-    expect(byTestId('home-new-md-btn')).toBeNull()
+    click(createEntry(document.body))
+    expect(byTestId('home-create-md')).toBeNull()
   })
 })
 

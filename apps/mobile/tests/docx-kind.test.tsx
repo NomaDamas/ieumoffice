@@ -48,6 +48,8 @@ const session: MobileDocSession = {
 function parts() {
   const handle = {
     onChange: () => () => {},
+    onSelectionChange: () => () => {},
+    getSelectionState: () => ({ canUndo: false, canRedo: false }),
     isDirty: () => true,
     getSaveInput: () => ({ model: 'draft' }),
     destroy: vi.fn(),

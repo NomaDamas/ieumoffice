@@ -358,6 +358,7 @@ describe('Word read-only AI', () => {
         return () => {}
       },
       onSelectionChange: () => () => {},
+      getSelectionState: () => ({ canUndo: false, canRedo: false }),
       isDirty: () => editedDoc !== null,
       getSaveInput: () => ({ doc: editedDoc }),
       destroy: vi.fn(),
@@ -448,6 +449,7 @@ describe('Word read-only AI', () => {
         return () => {}
       },
       onSelectionChange: () => () => {},
+      getSelectionState: () => ({ canUndo: false, canRedo: false }),
       isDirty: () => editedDoc !== null,
       getSaveInput,
       destroy: vi.fn(),

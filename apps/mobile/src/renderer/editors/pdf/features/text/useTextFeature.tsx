@@ -641,7 +641,9 @@ export function useTextFeature(ctx: PdfFeatureContext): PdfFeatureChrome {
       if (on) toast(t('pdfTextHint'))
     },
     renderPageOverlay,
-    ...(bar ? { stageExtras: bar } : {}),
+    // while typing, the style bar takes the edit bar's place instead of stacking on it
+    // (apps/mobile/DESIGN.md, one bottom bar at a time)
+    ...(bar ? { stageExtras: bar, hideDefaultEditToolbar: true } : {}),
   }
 }
 

@@ -484,6 +484,32 @@ export function PptxWorkspace({
       />
     )
   } else {
+    // In view mode the slide pill shares the floating row with the view tools, under the notes
+    // (apps/mobile/DESIGN.md: one floating row, the pill at its start). While the notes are
+    // edited the tools are away and the pill keeps a row of its own above the notes.
+    const slidePill = (row: 'shared' | 'own') => (
+      <PageIndicator
+        row={row}
+        icon={<IconReaderGrid size={iconPx('s')} />}
+        text={t('readersPosition', { current: current + 1, total: count })}
+        label={t('readersPptxSlideA11y', { current: current + 1, total: count })}
+        onPress={() => setListOpen(true)}
+        previous={{
+          label: t('readersA11yPrevSlide'),
+          onPress: () => controller.goTo(current - 1),
+          disabled: current === 0,
+          testId: 'pptx-prev',
+        }}
+        next={{
+          label: t('readersA11yNextSlide'),
+          onPress: () => controller.goTo(current + 1),
+          disabled: current >= count - 1,
+          testId: 'pptx-next',
+        }}
+        live
+        testId="pptx-position"
+      />
+    )
     body = (
       <div
         className="mobile-pptx"
@@ -492,29 +518,7 @@ export function PptxWorkspace({
       >
         <div className="mobile-pptx-main">
           <SlideStage controller={controller} current={current} rtl={rtl} t={t} />
-          <nav className="mobile-pptx-nav">
-            <PageIndicator
-              row="own"
-              icon={<IconReaderGrid size={iconPx('s')} />}
-              text={t('readersPosition', { current: current + 1, total: count })}
-              label={t('readersPptxSlideA11y', { current: current + 1, total: count })}
-              onPress={() => setListOpen(true)}
-              previous={{
-                label: t('readersA11yPrevSlide'),
-                onPress: () => controller.goTo(current - 1),
-                disabled: current === 0,
-                testId: 'pptx-prev',
-              }}
-              next={{
-                label: t('readersA11yNextSlide'),
-                onPress: () => controller.goTo(current + 1),
-                disabled: current >= count - 1,
-                testId: 'pptx-next',
-              }}
-              live
-              testId="pptx-position"
-            />
-          </nav>
+          {isEdit && <nav className="mobile-pptx-nav">{slidePill('own')}</nav>}
         </div>
         <NotesPanel
           controller={controller}
@@ -525,6 +529,7 @@ export function PptxWorkspace({
           keyboardOpen={keyboardInsetPx > 0}
           t={t}
         />
+        {!isEdit && slidePill('shared')}
       </div>
     )
   }

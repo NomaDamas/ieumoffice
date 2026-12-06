@@ -13,6 +13,7 @@ import {
 } from '@genoffice/mobile-bridge/transport'
 import type { EditorKind } from '../src/renderer/editors/editorKind'
 import { MobileApp } from '../src/renderer/App'
+import { pressNewDocument } from './helpers/homeEntry'
 
 // Pins the AI run App hands its documents (moved into useMobileAi for track T7):
 // the AI-off gate, a kind without createAiRun, a failed preparation, the reset on a
@@ -202,7 +203,7 @@ async function click(el: Element | null) {
 }
 
 async function newMarkdown(div: HTMLElement) {
-  await click(div.querySelector('[data-testid="home-new-md-btn"]'))
+  await pressNewDocument(div, 'md', click)
   expect(div.querySelector('[data-editor="markdown"]')).not.toBeNull()
 }
 

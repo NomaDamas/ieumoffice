@@ -14,8 +14,13 @@
   /* Mobile design system tokens (.dryforge/mobile/design-system/design.md, section 3).
    * Colors only reference @genoffice/ui/tokens.css; platform never changes these values. */
 
-  /* accent of the shell (home, settings); editors keep their desktop accent */
-  --m-accent: var(--color-brand-secondary);
+  /* Logo colors (apps/mobile/src/renderer/assets/brand/app-icon.svg). The accent is the logo
+   * indigo, used only for the current place, text buttons, selection and page dots
+   * (apps/mobile/DESIGN.md). Amber is for small marks inside illustrations only. */
+  --m-brand-indigo: #4338ca;
+  --m-brand-amber: #ffb020;
+  --m-accent: var(--m-brand-indigo);
+  --m-accent-tint: #eef0ff;
 
   /* spacing, 4px grid */
   --m-space-half: 2px;
@@ -113,11 +118,11 @@
   --m-current: var(--m-accent);
 
   /* selected state: fill for list-like choices, ring for choice tiles and swatches */
-  --m-selected-bg: var(--active-bg);
+  --m-selected-bg: var(--m-accent-tint);
   --m-selected-fg: var(--text-primary);
-  --m-selected-ring: var(--color-btn-primary);
+  --m-selected-ring: var(--m-accent);
   --m-selected-ring-w: 2px;
-  --m-selected-border: var(--text-tertiary);
+  --m-selected-border: var(--m-selected-ring);
 
   /* outline of a control whose fill is close to its background (switch off, swatch):
    * at least 3:1 on every chrome surface, both themes */
@@ -166,6 +171,15 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --m-accent: #a5b4fc;
+  --m-accent-tint: #2b2d4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    --m-accent: #a5b4fc;
+    --m-accent-tint: #2b2d4a;
+  }
 }
 
 * {

@@ -2,7 +2,7 @@
 import type { HwpBackupEntry, MobileRestoreTarget } from '@genoffice/mobile-bridge/transport'
 import { useMobileLocale } from '../../i18n'
 import { DocTypeIcon } from '../../components/MobileIcons'
-import { Button, SettingsGroup } from '../../ds'
+import { Button, SettingsGroup, iconPx } from '../../ds'
 import { formatBytes } from './homeSettingsModel'
 import './homeSettings.css'
 
@@ -37,7 +37,7 @@ export function BackupsSection({ backups, onRestoreBackup, onDeleteBackup }: Bac
             <li key={item.backupId} className="mobile-list-item-col home-set-block">
               <div className="mobile-list-row">
                 <div className="mobile-list-meta">
-                  <DocTypeIcon format={item.format} size={26} />
+                  <DocTypeIcon format={item.format} size={iconPx('l')} />
                   <span className="mobile-list-name">{item.originalName}</span>
                 </div>
                 <span className="mobile-badge">{item.format.toUpperCase()}</span>

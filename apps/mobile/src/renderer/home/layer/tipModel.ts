@@ -41,6 +41,8 @@ export function tipAnchor(
   context: TipContext,
   root: ParentNode = document,
 ): HTMLElement | null {
+  // one notice at a time (apps/mobile/DESIGN.md): a tip waits while the editor shows its notice
+  if (byTestId(root, 'editor-notice-banner')) return null
   switch (id) {
     case 'editButton':
       return context.mode === 'view' ? byTestId(root, 'editor-mode-toggle') : null

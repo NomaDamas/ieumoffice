@@ -14,6 +14,7 @@ import { applyAndroidConfig, applyIosConfig } from '../scripts/apply-native-conf
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pressNewDocument } from './helpers/homeEntry'
 
 const mounts: Array<{ div: HTMLElement; root: Root }> = []
 
@@ -144,12 +145,12 @@ describe('MobileApp end-to-end integration', () => {
       await new Promise((r) => setTimeout(r, 30))
     })
 
-    const newMdBtn = div.querySelector<HTMLButtonElement>('[data-testid="home-new-md-btn"]')
-    expect(newMdBtn).not.toBeNull()
-
-    await act(async () => {
-      newMdBtn?.click()
-      await new Promise((r) => setTimeout(r, 30))
+    await pressNewDocument(div, 'md', async (el) => {
+      expect(el).not.toBeNull()
+      await act(async () => {
+        ;(el as HTMLElement).click()
+        await new Promise((r) => setTimeout(r, 30))
+      })
     })
 
     const mdEditor = div.querySelector('[data-editor="markdown"]')
