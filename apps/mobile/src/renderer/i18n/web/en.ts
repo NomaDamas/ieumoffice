@@ -145,4 +145,9 @@ export const en = {
   webEditorCrashRecoveryFailed:
     'Your changes could not be kept as a recovery copy. You will be asked whether to save them when you go back.',
   webEditorCrashBack: 'Go back',
+  webLargeTextChunkedNotice:
+    'This document is large, so it is shown in read-only sections. You can still share the original.',
+  webChunkLoadFailed: 'Could not load this section.',
+  webChunkRetry: 'Retry',
+  webShareFailed: 'Could not share the file. Please try again.',
 } as const satisfies Record<keyof typeof zh, string>

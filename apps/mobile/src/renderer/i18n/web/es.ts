@@ -147,4 +147,9 @@ export const es = {
   webEditorCrashRecoveryFailed:
     'No se pudieron guardar tus cambios como copia de recuperación. Al volver se te preguntará si quieres guardarlos.',
   webEditorCrashBack: 'Volver',
+  webLargeTextChunkedNotice:
+    'Este documento es grande, por lo que se muestra por secciones en modo de solo lectura. Aún puedes compartir el original.',
+  webChunkLoadFailed: 'No se pudo cargar esta sección.',
+  webChunkRetry: 'Reintentar',
+  webShareFailed: 'No se pudo compartir el archivo. Inténtalo de nuevo.',
 } as const satisfies Record<keyof typeof zh, string>

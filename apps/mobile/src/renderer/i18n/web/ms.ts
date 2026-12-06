@@ -149,4 +149,9 @@ export const ms = {
   webEditorCrashRecoveryFailed:
     'Perubahan anda tidak dapat disimpan sebagai salinan pemulihan. Apabila kembali, anda akan ditanya sama ada mahu menyimpannya.',
   webEditorCrashBack: 'Kembali',
+  webLargeTextChunkedNotice:
+    'Dokumen ini besar, jadi ia dipaparkan mengikut bahagian dalam mod baca sahaja. Anda masih boleh berkongsi fail asal.',
+  webChunkLoadFailed: 'Bahagian ini tidak dapat dimuatkan.',
+  webChunkRetry: 'Cuba lagi',
+  webShareFailed: 'Fail tidak dapat dikongsi. Sila cuba lagi.',
 } as const satisfies Record<keyof typeof zh, string>

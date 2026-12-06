@@ -173,6 +173,56 @@ fn docx_read_refuses_an_oversized_file_before_returning_bytes() {
     assert_eq!(err.message_key, "mobile.docx.tooLarge");
 }
 
+#[test]
+fn text_probe_and_read_range_open_large_md_and_txt_without_size_refusal() {
+    use base64::Engine as _;
+
+    let (_tmp, bridge, svc) = new_service();
+    svc.set_openable_formats(&hangul_and_markdown_gate());
+
+    // Small file stays inline with all bytes in a single probe.
+    let mut small = doc("content://docs/small.md", "small.md", true, false);
+    small.bytes = b"# Small\nHello\n".to_vec();
+    bridge.set_next_pick_open(small);
+    let small_session = svc.pick_open_file(&["md".into()]).unwrap();
+    let small_probe = svc.text_probe(&small_session.session_id, 256 * 1024).unwrap();
+    assert!(small_probe.inline);
+    assert_eq!(small_probe.total_bytes, 14);
+    let decoded_small = base64::engine::general_purpose::STANDARD
+        .decode(&small_probe.bytes_base64)
+        .unwrap();
+    assert_eq!(decoded_small, b"# Small\nHello\n");
+
+    // Large file (> 16 MiB) is NOT refused; it probes only the 64 KiB prefix and serves ranges.
+    let total_size = 18 * 1024 * 1024 + 123;
+    let mut huge_bytes = vec![b'A'; total_size];
+    let tail_marker = b"TAIL-MARKER-END\n";
+    huge_bytes[total_size - tail_marker.len()..].copy_from_slice(tail_marker);
+    let mut huge = doc("content://docs/huge.txt", "huge.txt", true, false);
+    huge.bytes = huge_bytes;
+    bridge.set_next_pick_open(huge);
+    let huge_session = svc.pick_open_file(&["txt".into()]).unwrap();
+
+    let probe = svc.text_probe(&huge_session.session_id, 256 * 1024).unwrap();
+    assert!(!probe.inline);
+    assert_eq!(probe.total_bytes, total_size as u64);
+    let prefix = base64::engine::general_purpose::STANDARD
+        .decode(&probe.bytes_base64)
+        .unwrap();
+    assert_eq!(prefix.len(), 64 * 1024);
+
+    let tail_offset = (total_size - tail_marker.len()) as u64;
+    let range = svc
+        .text_read_range(&huge_session.session_id, tail_offset, 1024)
+        .unwrap();
+    assert_eq!(range.offset, tail_offset);
+    assert_eq!(range.total_bytes, total_size as u64);
+    let tail = base64::engine::general_purpose::STANDARD
+        .decode(&range.bytes_base64)
+        .unwrap();
+    assert_eq!(tail, tail_marker);
+}
+
 fn open_base_doc(bridge: &HostFileBridge, svc: &MobileFileService) -> MobileDocSession {
     bridge.set_next_pick_open(doc("content://docs/base.md", "base.md", true, false));
     svc.pick_open_file(&["md".into()]).unwrap()

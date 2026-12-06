@@ -149,4 +149,9 @@ export const nl = {
   webEditorCrashRecoveryFailed:
     'Je wijzigingen konden niet als herstelkopie worden bewaard. Bij teruggaan wordt gevraagd of je ze wilt opslaan.',
   webEditorCrashBack: 'Terug',
+  webLargeTextChunkedNotice:
+    'Dit document is groot en wordt daarom alleen-lezen per gedeelte weergegeven. Je kunt het origineel nog steeds delen.',
+  webChunkLoadFailed: 'Dit gedeelte kon niet worden geladen.',
+  webChunkRetry: 'Opnieuw proberen',
+  webShareFailed: 'Het bestand kon niet worden gedeeld. Probeer het opnieuw.',
 } as const satisfies Record<keyof typeof zh, string>

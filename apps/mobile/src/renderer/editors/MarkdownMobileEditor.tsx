@@ -16,6 +16,8 @@ import {
   revealHiddenSpans,
 } from '@genoffice/mobile-bridge/markdown'
 import { useFloatingReporter, useFloatingSurface } from '../ds'
+import { isVisuallyEmptyText, LARGE_MARKDOWN_PREVIEW_CHARS } from './markdownLimits'
+export { isVisuallyEmptyText }
 import { attachPinchZoom } from './pinchZoom'
 
 export type MarkdownQuickAction =
@@ -462,11 +464,11 @@ export const MarkdownMobileEditor = forwardRef<
       />
       {mode === 'view' ? (
         <article ref={previewRef} className="mobile-markdown-preview" style={previewStyle}>
-          {emptyText !== undefined && previewText.trim() === '' ? (
+          {emptyText !== undefined && isVisuallyEmptyText(previewText) ? (
             <p className="mobile-md-empty" data-testid="markdown-empty">
               {emptyText}
             </p>
-          ) : isPlainText ? (
+          ) : isPlainText || previewText.length > LARGE_MARKDOWN_PREVIEW_CHARS ? (
             <pre className="mobile-plain-text-view" style={previewStyle}>
               {previewText}
             </pre>

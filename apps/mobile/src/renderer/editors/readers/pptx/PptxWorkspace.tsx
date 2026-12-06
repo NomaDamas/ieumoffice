@@ -87,6 +87,7 @@ function SlideStage({
   const { zoom, x, y } = gestures.view
   return (
     <div
+      ref={gestures.stageRef}
       className="mobile-pptx-stage"
       {...gestures.handlers}
       data-zoomed={zoom > 1 ? 'true' : undefined}

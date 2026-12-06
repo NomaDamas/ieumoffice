@@ -748,6 +748,26 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
     ],
   )
 
+  const notifyOpenFailure = useCallback(
+    (source: 'pickOpenFile' | 'openRecent' | 'restoreRecovery', err: unknown) => {
+      if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
+      const known = documentOpenErrorKey(err)
+      const key =
+        known ??
+        (source === 'pickOpenFile' && isMobileCommandError(err) && err.code === 'PERMISSION_DENIED'
+          ? 'recentPermissionExpired'
+          : 'incomingOpenFailed')
+      console.error(
+        `[mobile open] ${source} failed`,
+        isMobileCommandError(err)
+          ? { code: err.code, messageKey: err.messageKey }
+          : { name: err instanceof Error ? err.name : typeof err },
+      )
+      showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
+    },
+    [showToast],
+  )
+
   const handlePickOpenFile = useCallback(async () => {
     try {
       const session = await client.pickOpenFile(openableExtensions())
@@ -759,9 +779,9 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         notifyNotOpenable(err)
         return
       }
-      setNoticeBanner(err instanceof Error ? err.message : String(err))
+      notifyOpenFailure('pickOpenFile', err)
     }
-  }, [client, notifyNotOpenable, openLoadedSession])
+  }, [client, notifyNotOpenable, notifyOpenFailure, openLoadedSession])
 
   const handleOpenRecent = useCallback(
     async (entry: RecentDocEntry) => {
@@ -778,10 +798,10 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
           notifyNotOpenable(err)
           return
         }
-        setNoticeBanner(err instanceof Error ? err.message : String(err))
+        notifyOpenFailure('openRecent', err)
       }
     },
-    [client, notifyNotOpenable, openLoadedSession],
+    [client, notifyNotOpenable, notifyOpenFailure, openLoadedSession],
   )
 
   const handleRemoveRecent = useCallback(
@@ -809,11 +829,14 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         )
         if (switched) sessionControllerRef.current?.markDirty(true)
       } catch (err) {
-        if (!documentOpenErrorKey(err)) throw err
-        notifyNotOpenable(err)
+        if (documentOpenErrorKey(err)) {
+          notifyNotOpenable(err)
+          return
+        }
+        notifyOpenFailure('restoreRecovery', err)
       }
     },
-    [client, notifyNotOpenable, openLoadedSession],
+    [client, notifyNotOpenable, notifyOpenFailure, openLoadedSession],
   )
 
   const handleDiscardRecovery = useCallback(
