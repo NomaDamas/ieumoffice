@@ -142,10 +142,10 @@ body.vib .home {
 /* shown while RELEASE_IS_BETA */
 .beta-badge {
   flex: none;
-  padding: 1px 7px;
-  border: 1px solid var(--accent);
+  padding: 0 6px;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--accent);
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
   line-height: 16px;
@@ -178,14 +178,21 @@ body.vib .home {
   background: var(--bg-hover);
 }
 
+/* the selected look is one shape everywhere (DESIGN.md): indigo tint + indigo text and icon */
 .nav-item.active {
-  background: var(--bg-hover);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .nav-item svg {
   flex-shrink: 0;
   color: var(--text-primary);
+}
+
+.nav-item.active svg,
+.nav-item.active .nav-count {
+  color: var(--accent);
 }
 
 .nav-label {
@@ -302,7 +309,7 @@ body.vib .home {
 .content {
   flex: 1;
   min-width: 0;
-  padding: 28px 36px 40px;
+  padding: 24px 32px 32px;
   overflow-y: auto;
   background: var(--bg-content);
 }
@@ -322,130 +329,126 @@ body.vib .home {
 }
 
 .home-hero {
-  margin: 28px 0 20px;
+  margin: 24px 0 16px;
 }
 
 .hero-title {
   margin: 0;
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: -0.01em;
   line-height: 1.3;
   color: var(--text-primary);
 }
 
-.hero-ask {
-  display: block;
-  margin-top: 0;
-  color: var(--text-primary);
-  font-weight: 500;
+/* "Create new": a small group label over the format tiles */
+.quick-group-label {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
+/* compact one-line tiles: about five per row on a wide window, fewer as it narrows */
 .quick-cards {
   display: grid;
-  /* A fixed five-column desk grid: the ten cards sit on two even rows instead
-     of overflowing one line. A track can be narrower than a long title, so the
-     title wraps below instead of being clipped. */
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
 }
 
 .quick-card {
-  position: relative;
   min-width: 0;
-  overflow: hidden;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 18px 18px 16px;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface);
   font: inherit;
-  text-align: left;
+  color: var(--text-primary);
+  text-align: start;
   cursor: pointer;
   transition:
     border-color 0.12s,
-    box-shadow 0.12s;
+    background 0.12s;
 }
 
 .quick-card:hover {
   border-color: var(--border-hover);
-  box-shadow: 0 3px 12px rgb(0 0 0 / 8%);
+  background: var(--bg-hover);
 }
 
-.quick-card svg {
+.quick-card:focus-visible,
+.quick-open:focus-visible,
+.quick-pdf-tools:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.quick-card img {
   flex-shrink: 0;
-}
-
-.quick-text {
-  flex: 1;
-  min-width: 0;
-  /* cap at the card's content box: long ext lists ellipsize inside the padding
-     instead of stretching the wrapper and getting clipped at the card border */
-  max-width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-.quick-title-row {
-  max-width: 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
 }
 
 .quick-title {
   min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
-
-.quick-sub {
-  display: block;
-  width: 100%;
   overflow: hidden;
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.quick-folder {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--border);
+/* [Open file] (the home screen's one filled button) and the PDF tools text button */
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.quick-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
   border-radius: 8px;
-  color: var(--text-muted);
+  background: var(--color-btn-primary);
+  color: var(--color-btn-primary-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.ai-chip {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--badge-bg);
+.quick-open:hover {
+  background: var(--color-btn-primary-hover);
+}
+
+.quick-pdf-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 6px;
+  background: none;
   color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 
-@media (max-width: 1100px) {
-  .quick-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.quick-pdf-tools:hover {
+  text-decoration: underline;
+}
+
+html[dir='rtl'] .quick-pdf-tools-chevron {
+  transform: scaleX(-1);
 }
 
 /* ---- recents ---- */
@@ -454,68 +457,63 @@ body.vib .home {
   margin-top: 24px;
 }
 
-/* sticks to the top of the .content scrollport while the list scrolls under;
+/* one row: the "Recent" label, the type pills, the search box at the far end.
+   Sticks to the top of the .content scrollport while the list scrolls under;
    the gap below is padding (not margin) so the background paints over rows.
    z-index stays under the sort dropdown (z-index: 5). */
 .recents-toolbar {
   position: sticky;
-  /* offsets .content's 28px padding-top so the bar hugs the visible top edge */
-  top: -28px;
+  /* offsets .content's 24px padding-top so the bar hugs the visible top edge */
+  top: -24px;
   z-index: 4;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 20px;
-  padding: 10px 0 14px;
+  gap: 8px 12px;
+  padding: 8px 0 12px;
   background: var(--bg-content);
 }
 
-/* "RECENT · N files" on one baseline */
+/* "Recent · N files" on one baseline, at the start of the row (the DOM keeps
+   it after the search box; it holds nothing focusable, so tab order is unchanged) */
 .recents-heading {
+  order: -1;
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
   white-space: nowrap;
-  /* optical: geometrically the label is dead level with the tab text (glyph
-     boxes coincide), but naked bold text beside the gray pill track reads
-     high — compensate down */
-  transform: translateY(2px);
 }
 
-/* matches .section-label so "Recent · N files" reads as one label */
+.recents-heading .section-label {
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
 .file-count {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
-/* segmented control: gray track, active segment = white card */
-/* segmented filter control: gray track, active segment = white card.
-   A 40px rail on the recents page. */
+/* filter pills: no track behind them; the chosen one wears the selected look */
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: 40px;
+  gap: 4px;
+  min-width: 0;
   max-width: 100%;
-  padding: 3px;
-  row-gap: 2px;
-  border-radius: 10px;
-  background: var(--checkbox-bg);
-  flex-shrink: 0;
 }
 
 .filter-pill {
-  padding: 7px 15px;
+  height: 28px;
+  padding: 0 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   background: none;
   font: inherit;
-  /* same size as the toolbar's heading text ("Recent · N files") so the two
-     sit on one optical line — a 13px/14px mix reads as misaligned */
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
   white-space: nowrap;
@@ -526,14 +524,18 @@ body.vib .home {
 }
 
 .filter-pill.active {
-  background: var(--surface);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: var(--shadow-pill);
+}
+
+.filter-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* the type pills and the Starred view's group pills stack in one column so
-   both segmented controls read as separate tracks */
+   both rows read as separate filters */
 .toolbar-filters {
   display: flex;
   flex-direction: column;
@@ -601,7 +603,7 @@ body.vib .home {
 
 .empty {
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 /* pagination sentinel: the spinner shown when scrolled to the bottom */
@@ -669,7 +671,7 @@ body.vib .home {
 /* no overflow clipping: row menus must be able to escape the card */
 .recent-table {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface);
 }
 
@@ -1480,21 +1482,32 @@ body.vib .home {
   flex-direction: column;
 }
 
+/* the same one bordered box the file list sits in: a title line and one hint line */
 .proj-empty {
   flex: 1;
   display: grid;
   place-content: center;
   justify-items: center;
-  row-gap: 14px;
-  text-align: center;
+  row-gap: 4px;
+  min-height: 160px;
   margin: 0;
-  padding-bottom: 60px;
+  padding: 32px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: center;
   color: var(--text-tertiary);
-  line-height: 1.7 !important;
+  line-height: 1.5;
+}
+
+.empty-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .empty-hint {
-  font-size: inherit;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
@@ -1763,11 +1776,7 @@ body.vib .home {
   }
 
   .content {
-    padding: 28px 20px 40px;
-  }
-
-  .recents-toolbar {
-    gap: 8px 12px;
+    padding: 24px 16px 32px;
   }
 
   .recent-columns,
@@ -1798,8 +1807,8 @@ body.vib .home {
   flex: 1;
   /* field min-width + gap + button, so the group wraps as a unit instead of overflowing */
   min-width: 214px;
-  max-width: 460px;
-  margin-left: auto;
+  max-width: 320px;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1809,11 +1818,11 @@ body.vib .home {
   min-width: 180px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 12px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text-muted);
 }
@@ -1828,7 +1837,7 @@ body.vib .home {
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text);
 }
 .file-search input::placeholder {
@@ -1979,12 +1988,6 @@ body.vib .home {
   padding-top: 2px;
 }
 
-/* Extension labels like ".docx" read left-to-right even in the RTL UI */
-html[dir='rtl'] .quick-sub {
-  direction: ltr;
-  unicode-bidi: isolate;
-}
-
 /* macOS traffic lights live in the window's top-left corner; under RTL the
    content column is the leading (left) column and scrolls, so its rows and
    hover actions would slide under the close/minimize/zoom buttons. LTR never
@@ -1994,13 +1997,11 @@ html[dir='rtl'] body.mac .content {
   padding-left: 76px;
 }
 
-/* Card titles are brand names (LTR runs): under the RTL UI their ellipsis
-   truncated from the wrong end ("…arkdown") and the AI chip swapped sides.
-   Isolate the title row LTR — the one Arabic title (open local files) is a
-   single RTL run and renders unchanged. */
-html[dir='rtl'] .quick-title-row {
-  direction: ltr;
-  unicode-bidi: isolate;
+/* Tile names are often brand names (LTR runs): under the RTL UI a fixed RTL
+   direction truncated them from the wrong end ("…arkdown"). Let each name
+   take its own direction from its first strong character. */
+html[dir='rtl'] .quick-title {
+  unicode-bidi: plaintext;
 }
 
 /* ── knowledge-base ask panel ── */
