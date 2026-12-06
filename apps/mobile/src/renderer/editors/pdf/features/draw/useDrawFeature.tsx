@@ -26,7 +26,7 @@ import {
   savePenPrefs,
   type PenInputRouter,
   type PenPrefs,
-} from './penInput'
+} from '../../../shared/penInput'
 
 const NO_DRAWINGS: readonly LocalDrawing[] = []
 

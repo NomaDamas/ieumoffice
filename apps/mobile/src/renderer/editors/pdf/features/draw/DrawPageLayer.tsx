@@ -14,7 +14,7 @@ import {
   type StrokeBuilder,
   type StrokeStyle,
 } from './drawGeometry'
-import type { PenInputRouter } from './penInput'
+import type { PenInputRouter } from '../../../shared/penInput'
 
 /** How far (CSS px) from a stroke the eraser still catches it: a fingertip is wider than a pen tip. */
 const ERASE_TOLERANCE_TOUCH = 14
