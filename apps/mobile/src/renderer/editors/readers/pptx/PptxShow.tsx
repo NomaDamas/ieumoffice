@@ -134,7 +134,12 @@ export function PptxShow({ controller, sequence, startStep, rtl, t, onClose }: P
       aria-label={t('readersPptxPresent')}
       data-testid="pptx-show"
     >
-      <div className="mobile-pptx-show-stage" {...gestures.handlers} data-testid="pptx-show-stage">
+      <div
+        ref={gestures.stageRef}
+        className="mobile-pptx-show-stage"
+        {...gestures.handlers}
+        data-testid="pptx-show-stage"
+      >
         {slideIndex === null ? (
           <div className="mobile-pptx-show-end" role="status" data-testid="pptx-show-end">
             <p className="mobile-pptx-show-end-title">{t('readersPptxShowEnd')}</p>

@@ -11,6 +11,7 @@ import {
 import { openableLink } from '../../../../../mindmap/src/shared/links'
 import { useFloatingReporter } from '../../ds'
 import { useMobileLocale } from '../../i18n'
+import { attachLineModeWheelPan } from '../wheelScroll'
 import type { MindmapDocumentController } from './document'
 import { buildMapStrings } from './strings'
 
@@ -131,6 +132,9 @@ function SheetCanvas({
       doc.setComposing(controller, false)
       flushDeferred(true)
     }
+    const disposeLineWheel = attachLineModeWheelPan(container, (dx, dy) =>
+      controller.mind.move(dx, dy),
+    )
     controller.mind.bus.addListener('scale', onScale)
     controller.mind.bus.addListener('operation', onOperation)
     container.addEventListener('compositionstart', onCompositionStart, true)
@@ -146,6 +150,7 @@ function SheetCanvas({
       container.removeEventListener('compositionstart', onCompositionStart, true)
       container.removeEventListener('compositionend', onCompositionEnd)
       container.removeEventListener('blur', onInputBlur, true)
+      disposeLineWheel()
       doc.setComposing(controller, false)
       doc.unregisterController(sheetKey, controller)
       controller.destroy()

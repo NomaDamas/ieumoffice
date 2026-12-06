@@ -18,6 +18,7 @@ import { createEditHold, type EditHold } from './editHold'
 import { installExcelCompat } from './excelCompat'
 import { installFormulaBarSync } from './formulaBarSync'
 import { installPinchZoom } from './pinchZoom'
+import { installSheetWheelScroll } from './wheelScroll'
 import { installViewportStreaming, openLazyWorkbookOnPhone } from './lazyWorkbook'
 import { pcUniverSync } from './pcGridModules'
 import { installNoAutoFillOptions } from './autoFillOptions'
@@ -143,6 +144,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
   void applyUniverLocale(runtime, options.lang)
   const disposeStreaming = installViewportStreaming(runtime, lazyWorkbookRef, options.onMessage)
   const disposePinch = installPinchZoom(element, runtime)
+  const disposeWheel = installSheetWheelScroll(element, runtime)
   // The rendered sheet's pictures, read-only (decision 0194 narrowed: no charts or shapes).
   const pictures = installSheetPictures(runtime, lazyWorkbookRef)
   // Univer's desktop fill-options button: off screen and too small on the phone.
@@ -317,6 +319,7 @@ export function createMobileGrid(options: MobileGridOptions): MobileGrid {
       disposeReveal()
       editStarted.dispose()
       editEnded.dispose()
+      disposeWheel()
       disposePinch()
       pictures.dispose()
       disposeAutoFillOptions()
