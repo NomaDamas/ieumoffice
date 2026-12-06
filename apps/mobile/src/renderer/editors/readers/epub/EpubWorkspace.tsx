@@ -32,6 +32,14 @@ import { useViewportLayout, type MobileWindowClass } from '../../../shell/useVie
 import { readNativeSystemDark, subscribeNativeSystemDark } from '../../../theme'
 import type { EditorWorkspaceProps } from '../../editorKind'
 import { attachPinchZoom } from '../../pinchZoom'
+import {
+  WHEEL_IDLE_RESET_MS,
+  WHEEL_TURN_COOLDOWN_MS,
+  WHEEL_TURN_THRESHOLD_PX,
+  createWheelTurnAccumulator,
+  dominantTurnDelta,
+  normalizeWheelDelta,
+} from '../../wheelScroll'
 import { useReaderKeepScreenOn } from '../shared/keepScreenOn'
 import {
   applyViewCss,
@@ -119,9 +127,6 @@ const noop = () => {}
 /** The stage size where nothing is laid out (tests): a phone screen. */
 const FALLBACK_STAGE: Size = { width: 390, height: 640 }
 
-/** Wheel travel that turns one page in the paged mode, and the pause before the next turn. */
-const WHEEL_TURN = 60
-const WHEEL_REST_MS = 280
 /** Mouse events this soon after a touch are the touch's compatibility events. */
 const TOUCH_MOUSE_MS = 800
 
@@ -344,7 +349,13 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const tokenRef = useRef(0)
   const loadingRef = useRef(false)
   const overscrollRef = useRef<OverscrollState>(OVERSCROLL_IDLE)
-  const wheelRef = useRef({ sum: 0, at: 0, turned: 0 })
+  const wheelTurnRef = useRef(
+    createWheelTurnAccumulator({
+      threshold: WHEEL_TURN_THRESHOLD_PX,
+      idleResetMs: WHEEL_IDLE_RESET_MS,
+      cooldownMs: WHEEL_TURN_COOLDOWN_MS,
+    }),
+  )
   const timersRef = useRef<{ relayout: number | null; scroll: number | null }>({
     relayout: null,
     scroll: null,
@@ -682,13 +693,16 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const onWheel = (e: WheelEvent) => {
     const doc = docRef.current
     if (!doc) return
+    // Trackpad pinch-to-zoom emits ctrlKey/metaKey wheel events; never turn pages on zoom.
+    if (e.ctrlKey || e.metaKey) return
     const now = performance.now()
+    const { dx, dy } = normalizeWheelDelta(e, stageSizeRef.current)
     if (laidModeRef.current === 'scroll') {
       const edges = scrollEdges(chapterScroller(doc), axisRef.current)
       // a wheel goes the other way than a finger; one that only turns up and down reads on too
-      const { on } = pushAlong({ dx: -e.deltaX, dy: -e.deltaY }, axisRef.current)
+      const { on } = pushAlong({ dx: -dx, dy: -dy }, axisRef.current)
       const step = overscroll(overscrollRef.current, {
-        deltaY: on || e.deltaY,
+        deltaY: on || dy,
         atStart: edges.atStart,
         atEnd: edges.atEnd,
         time: now,
@@ -698,17 +712,9 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
       return
     }
     e.preventDefault()
-    const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX
-    const w = wheelRef.current
-    if (now - w.at > WHEEL_REST_MS) w.sum = 0
-    w.at = now
-    if (now - w.turned < WHEEL_REST_MS) return
-    w.sum += delta
-    if (Math.abs(w.sum) < WHEEL_TURN) return
-    const dir = w.sum > 0 ? 1 : -1
-    w.sum = 0
-    w.turned = now
-    turn(dir)
+    const delta = dominantTurnDelta(dx, dy, flowRef.current.rtl)
+    const dir = wheelTurnRef.current.feed(delta, now)
+    if (dir !== 0) turn(dir)
   }
 
   const onFrameScroll = () => {
@@ -757,7 +763,6 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
     doc.addEventListener('auxclick', onClick, true)
     doc.addEventListener('submit', (e) => e.preventDefault(), true)
     doc.addEventListener('keydown', (e) => api().onKey(e))
-    doc.addEventListener('wheel', (e) => api().onWheel(e), { passive: false })
     doc.addEventListener('scroll', () => api().onFrameScroll(), { passive: true })
     doc.addEventListener('selectionchange', () => api().onSelection(doc))
     doc.addEventListener('load', () => api().relayoutSoon(), true)
@@ -1039,6 +1044,23 @@ function ReadingScreen({ frame, lang, theme, reader }: EpubWorkspaceProps) {
   const spine = shown?.chapter.view.spineIndex ?? failed ?? reader.place.spineIndex
   const fixed = shown?.chapter.fixed ?? null
   const scrollMode = !fixed && settings.layout === 'scroll'
+
+  // Attach wheel listener with `{ passive: true }` in scroll mode so WebKit never blocks native
+  // trackpad scrolling on the main thread, and `{ passive: false }` only in paged/fixed mode where
+  // wheel turns pages. Also listen on the parent stage for margin/chained wheel events.
+  useEffect(() => {
+    wheelTurnRef.current.reset({ keepCooldown: true })
+    const handler = (e: WheelEvent) => apiRef.current.onWheel(e)
+    const passive = scrollMode
+    const doc = chapterDoc
+    const stageEl = stageRef.current
+    doc?.addEventListener('wheel', handler, { passive })
+    if (!scrollMode) stageEl?.addEventListener('wheel', handler, { passive: false })
+    return () => {
+      doc?.removeEventListener('wheel', handler)
+      if (!scrollMode) stageEl?.removeEventListener('wheel', handler)
+    }
+  }, [chapterDoc, scrollMode])
   const where = fixed
     ? t('readersPosition', { current: spine + 1, total: facts.chapterCount })
     : scrollMode
