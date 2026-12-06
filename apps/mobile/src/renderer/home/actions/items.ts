@@ -199,6 +199,7 @@ const ERROR_KEYS: Readonly<Record<string, MobileStringKey>> = {
   'mobile.format.legacyDoc': 'docxReadLegacy',
   'mobile.docx.tooLarge': 'docxReadTooLarge',
   'mobile.docx.encrypted': 'docxReadEncrypted',
+  'mobile.text.tooLarge': 'webTextTooLarge',
 }
 
 /** The screen string for a backend `messageKey` (spec 3.20); unknown ones say "could not do it". */

@@ -145,4 +145,6 @@ export const ar = {
   webEditorCrashRecoveryFailed:
     'تعذّر حفظ تغييراتك كنسخة استرداد. عند الرجوع سيُسأل هل تريد حفظها.',
   webEditorCrashBack: 'رجوع',
+  webTextTooLarge: 'يتجاوز هذا المستند النصي حد الحجم على الهاتف.',
+  webLargeMarkdownPlainNotice: 'هذا المستند كبير، لذا يُعرض كنص عادي من دون تنسيق Markdown.',
 } as const satisfies Record<keyof typeof zh, string>

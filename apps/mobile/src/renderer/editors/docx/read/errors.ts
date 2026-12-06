@@ -6,6 +6,7 @@ const OPEN_ERRORS: Readonly<Record<string, MobileStringKey>> = {
   'mobile.format.legacyDoc': 'docxReadLegacy',
   'mobile.docx.tooLarge': 'docxReadTooLarge',
   'mobile.docx.encrypted': 'docxReadEncrypted',
+  'mobile.text.tooLarge': 'webTextTooLarge',
 }
 
 export function documentOpenErrorKey(error: unknown): MobileStringKey | undefined {

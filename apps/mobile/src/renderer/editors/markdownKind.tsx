@@ -46,6 +46,7 @@ import {
   type MarkdownMobileEditorHandle,
   type MarkdownQuickAction,
 } from './MarkdownMobileEditor'
+import { LARGE_MARKDOWN_PREVIEW_CHARS } from './markdownLimits'
 import { MarkdownFindSheet } from './markdownFindSheet'
 import { MarkdownHideSheet } from './markdownHideSheet'
 import { OdtConfirmSheet } from './markdownOdtConfirmSheet'
@@ -116,8 +117,11 @@ async function convertMarkdown(
 /** What became of the unsaved edits when the editor area failed. */
 type CrashRecoveryOutcome = 'clean' | 'saved' | 'failed'
 
-/** Name, message and stack of a render error: never the document text. */
+/** Name, message and stack of an open/render error: never the document text. */
 function describeRenderError(error: unknown): string {
+  if (isMobileCommandError(error)) {
+    return `${error.name} (${error.code}/${error.messageKey}): ${error.message}`
+  }
   if (error instanceof Error) return error.stack ?? `${error.name}: ${error.message}`
   return `non-Error value thrown (${typeof error})`
 }
@@ -175,15 +179,35 @@ export const markdownEditorKind: EditorKind = {
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const markdownApi = createMobileMarkdownApi(client)
     // A recovery copy's own bytes decide its envelope (BOM, line ends), like a file's do.
-    const opened: MobileMarkdownOpenedText = recoveryBytesBase64
-      ? markdownApi.openFromBytes(session, base64ToBytes(recoveryBytesBase64))
-      : isUntitled
-        ? { text: '' }
-        : await markdownApi.readDocument(session)
+    let opened: MobileMarkdownOpenedText
+    try {
+      opened = recoveryBytesBase64
+        ? markdownApi.openFromBytes(session, base64ToBytes(recoveryBytesBase64))
+        : isUntitled
+          ? { text: '' }
+          : await markdownApi.readDocument(session)
+    } catch (error) {
+      console.error(
+        '[mobile markdown] failed to open document',
+        {
+          format: session.format,
+          ephemeral: session.ephemeral,
+          hasRecovery: Boolean(recoveryBytesBase64),
+        },
+        describeRenderError(error),
+      )
+      throw error
+    }
     // Not UTF-8: edited text would be saved garbled, so this document is view and share only.
     const readOnly = opened.utf8 === false
+    const largePlainMd =
+      session.format === 'md' && opened.text.length > LARGE_MARKDOWN_PREVIEW_CHARS
     return {
-      noticeKey: readOnly ? 'webNotUtf8Notice' : null,
+      noticeKey: readOnly
+        ? 'webNotUtf8Notice'
+        : largePlainMd
+          ? 'webLargeMarkdownPlainNotice'
+          : null,
       start: (host) => startMarkdownDocument(host, markdownApi, session, opened.text, readOnly),
     }
   },

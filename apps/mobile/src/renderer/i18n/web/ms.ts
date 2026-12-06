@@ -149,4 +149,7 @@ export const ms = {
   webEditorCrashRecoveryFailed:
     'Perubahan anda tidak dapat disimpan sebagai salinan pemulihan. Apabila kembali, anda akan ditanya sama ada mahu menyimpannya.',
   webEditorCrashBack: 'Kembali',
+  webTextTooLarge: 'Dokumen teks ini melebihi had saiz peranti mudah alih.',
+  webLargeMarkdownPlainNotice:
+    'Dokumen ini besar, jadi ia dipaparkan sebagai teks biasa tanpa pemformatan Markdown.',
 } as const satisfies Record<keyof typeof zh, string>

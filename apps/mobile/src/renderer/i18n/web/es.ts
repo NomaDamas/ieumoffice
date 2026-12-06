@@ -147,4 +147,7 @@ export const es = {
   webEditorCrashRecoveryFailed:
     'No se pudieron guardar tus cambios como copia de recuperación. Al volver se te preguntará si quieres guardarlos.',
   webEditorCrashBack: 'Volver',
+  webTextTooLarge: 'Este documento de texto supera el tamaño máximo para móviles.',
+  webLargeMarkdownPlainNotice:
+    'Este documento es grande y se muestra como texto sin formato Markdown.',
 } as const satisfies Record<keyof typeof zh, string>

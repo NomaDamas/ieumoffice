@@ -173,6 +173,30 @@ fn docx_read_refuses_an_oversized_file_before_returning_bytes() {
     assert_eq!(err.message_key, "mobile.docx.tooLarge");
 }
 
+#[test]
+fn text_read_refuses_oversized_md_and_txt_before_returning_bytes() {
+    let (_tmp, bridge, svc) = new_service();
+    svc.set_openable_formats(&hangul_and_markdown_gate());
+
+    for (uri, name) in [
+        ("content://docs/huge.md", "huge.md"),
+        ("content://docs/huge.txt", "huge.txt"),
+    ] {
+        let mut input = doc(uri, name, true, false);
+        input.bytes.resize(16 * 1024 * 1024 + 1, b'a');
+        bridge.set_next_pick_open(input);
+        let session = svc.pick_open_file(&["md".into(), "txt".into()]).unwrap();
+        let err = svc.read_file_bytes(&session.session_id).unwrap_err();
+        assert_eq!(err.message_key, "mobile.text.tooLarge", "{name}");
+    }
+
+    let mut ok_input = doc("content://docs/ok.txt", "ok.txt", true, false);
+    ok_input.bytes = b"hello world\n".to_vec();
+    bridge.set_next_pick_open(ok_input);
+    let ok_session = svc.pick_open_file(&["txt".into()]).unwrap();
+    assert!(svc.read_file_bytes(&ok_session.session_id).is_ok());
+}
+
 fn open_base_doc(bridge: &HostFileBridge, svc: &MobileFileService) -> MobileDocSession {
     bridge.set_next_pick_open(doc("content://docs/base.md", "base.md", true, false));
     svc.pick_open_file(&["md".into()]).unwrap()

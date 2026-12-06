@@ -144,4 +144,6 @@ export const ko = {
   webEditorCrashRecoveryFailed:
     '고친 내용을 복구 사본으로 남기지 못했습니다. 돌아가면 저장할지 묻습니다.',
   webEditorCrashBack: '돌아가기',
+  webTextTooLarge: '모바일에서 열기에는 텍스트 문서가 너무 큽니다.',
+  webLargeMarkdownPlainNotice: '문서가 커서 마크다운 서식 없이 일반 텍스트로 표시합니다.',
 } as const satisfies Record<keyof typeof zh, string>

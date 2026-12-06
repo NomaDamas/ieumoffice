@@ -150,4 +150,7 @@ export const de = {
   webEditorCrashRecoveryFailed:
     'Ihre Änderungen konnten nicht als Wiederherstellungskopie gesichert werden. Beim Zurückgehen werden Sie gefragt, ob Sie speichern möchten.',
   webEditorCrashBack: 'Zurück',
+  webTextTooLarge: 'Dieses Textdokument überschreitet die Größenbegrenzung für Mobilgeräte.',
+  webLargeMarkdownPlainNotice:
+    'Dieses Dokument ist groß und wird daher ohne Markdown-Formatierung als reiner Text angezeigt.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -709,7 +709,12 @@ impl MobileFileService {
             (active.uri, active.local, active.session.format)
         };
         const DOCX_READ_MAX_BYTES: usize = 32 * 1024 * 1024;
+        // Plain text and Markdown expand in UTF-16 and DOM inside the WebView; cap reads to
+        // avoid WebView OOM kills (which surface as a solid black screen on Android).
+        const TEXT_READ_MAX_BYTES: usize = 16 * 1024 * 1024;
         let docx_too_large = || MobileError::new(MobileErrorCode::InvalidArgument, "mobile.docx.tooLarge");
+        let text_too_large = || MobileError::new(MobileErrorCode::InvalidArgument, "mobile.text.tooLarge");
+        let is_text = matches!(format, MobileDocFormat::Md | MobileDocFormat::Txt);
         let raw = match (local, uri) {
             (Some(local), _) if format == MobileDocFormat::Docx => local
                 .read_bounded(DOCX_READ_MAX_BYTES)
@@ -718,6 +723,13 @@ impl MobileFileService {
                 .read_uri_bytes_bounded(&uri, DOCX_READ_MAX_BYTES)
                 .map_err(map_fs_error)?
                 .ok_or_else(docx_too_large)?,
+            (Some(local), _) if is_text => local
+                .read_bounded(TEXT_READ_MAX_BYTES)
+                .map_err(|err| if err.message_key == "mobile.print.tooLarge" { text_too_large() } else { err })?,
+            (None, Some(uri)) if is_text => self.bridge
+                .read_uri_bytes_bounded(&uri, TEXT_READ_MAX_BYTES)
+                .map_err(map_fs_error)?
+                .ok_or_else(text_too_large)?,
             (Some(local), _) => local.read()?,
             (None, Some(uri)) => self.bridge.read_uri_bytes(&uri).map_err(map_fs_error)?,
             (None, None) => {

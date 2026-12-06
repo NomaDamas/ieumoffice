@@ -16,6 +16,7 @@ import {
   revealHiddenSpans,
 } from '@genoffice/mobile-bridge/markdown'
 import { useFloatingReporter, useFloatingSurface } from '../ds'
+import { LARGE_MARKDOWN_PREVIEW_CHARS } from './markdownLimits'
 import { attachPinchZoom } from './pinchZoom'
 
 export type MarkdownQuickAction =
@@ -128,6 +129,26 @@ export interface MarkdownMobileEditorProps {
 const HISTORY_LIMIT = 50
 const MD_ZOOM_MIN = 0.8
 const MD_ZOOM_MAX = 2.4
+
+/**
+ * True when `text` has no visible characters (empty, whitespace, NUL/control bytes, or zero-width
+ * markers). Prevents NUL-only files from leaving an empty dark surface with no explanation.
+ */
+export function isVisuallyEmptyText(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (
+      code > 0x20 &&
+      code !== 0x7f &&
+      code !== 0xa0 &&
+      code !== 0xfeff &&
+      (code < 0x200b || code > 0x200d)
+    ) {
+      return false
+    }
+  }
+  return true
+}
 
 export const MarkdownMobileEditor = forwardRef<
   MarkdownMobileEditorHandle,
@@ -462,11 +483,11 @@ export const MarkdownMobileEditor = forwardRef<
       />
       {mode === 'view' ? (
         <article ref={previewRef} className="mobile-markdown-preview" style={previewStyle}>
-          {emptyText !== undefined && previewText.trim() === '' ? (
+          {emptyText !== undefined && isVisuallyEmptyText(previewText) ? (
             <p className="mobile-md-empty" data-testid="markdown-empty">
               {emptyText}
             </p>
-          ) : isPlainText ? (
+          ) : isPlainText || previewText.length > LARGE_MARKDOWN_PREVIEW_CHARS ? (
             <pre className="mobile-plain-text-view" style={previewStyle}>
               {previewText}
             </pre>

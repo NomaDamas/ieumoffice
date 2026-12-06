@@ -143,4 +143,6 @@ export const zhTW = {
   webEditorCrashRecoverySaved: '修改已保存為復原副本。',
   webEditorCrashRecoveryFailed: '無法將修改保存為復原副本。返回時會詢問是否儲存。',
   webEditorCrashBack: '返回',
+  webTextTooLarge: '這份文字文件超過行動裝置的大小上限。',
+  webLargeMarkdownPlainNotice: '文件較大，改以純文字顯示而不套用 Markdown 格式。',
 } as const satisfies Record<keyof typeof zh, string>
