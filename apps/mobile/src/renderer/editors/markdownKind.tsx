@@ -25,6 +25,7 @@ import {
   type MobileMarkdownOpenedText,
 } from '@genoffice/mobile-bridge/markdown'
 import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
+import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import {
   BUNDLED_DOCUMENT_FONT_NAMES,
   documentFontChoices,
@@ -47,6 +48,7 @@ import {
   type MarkdownQuickAction,
 } from './MarkdownMobileEditor'
 import { MarkdownFindSheet } from './markdownFindSheet'
+import { clearFindHighlights, findInRenderedText, paintFindHighlights } from './markdownFind'
 import { MarkdownHideSheet } from './markdownHideSheet'
 import { OdtConfirmSheet } from './markdownOdtConfirmSheet'
 import { IconWebFind, IconWebHide, IconWebUnhide } from '../components/icons/web'
@@ -172,7 +174,7 @@ export const markdownEditorKind: EditorKind = {
   hasAi: true,
   aiEditing: 'text',
   recoveryFormat: (format) => (format === 'txt' ? 'txt' : 'md'),
-  async open({ session, client, isUntitled, recoveryBytesBase64 }) {
+  async open({ session, client, isUntitled, recoveryBytesBase64, initialLocation }) {
     const markdownApi = createMobileMarkdownApi(client)
     // A recovery copy's own bytes decide its envelope (BOM, line ends), like a file's do.
     const opened: MobileMarkdownOpenedText = recoveryBytesBase64
@@ -184,7 +186,8 @@ export const markdownEditorKind: EditorKind = {
     const readOnly = opened.utf8 === false
     return {
       noticeKey: readOnly ? 'webNotUtf8Notice' : null,
-      start: (host) => startMarkdownDocument(host, markdownApi, session, opened.text, readOnly),
+      start: (host) =>
+        startMarkdownDocument(host, markdownApi, session, opened.text, readOnly, initialLocation),
     }
   },
 }
@@ -195,7 +198,9 @@ function startMarkdownDocument(
   openedSession: MobileDocSession,
   openedText: string,
   readOnly: boolean,
+  initialLocation?: DocumentJumpTarget,
 ): EditorDocument {
+  let pendingSearchJump = initialLocation?.kind === 'text' ? initialLocation : null
   const tNow = host.translate
   const showToast = host.showToast
   const setNoticeBanner = host.setNotice
@@ -431,6 +436,38 @@ function startMarkdownDocument(
     }
     const closeFind = useCallback(() => setFindOpen(false), [])
     const getEditor = useCallback(() => markdownEditorRef.current, [])
+
+    useEffect(() => {
+      const target = pendingSearchJump
+      if (!target) return
+      pendingSearchJump = null
+      let previewWin: Window | null = null
+      const raf = requestAnimationFrame(() => {
+        const editor = markdownEditorRef.current
+        if (!editor) return
+        if (mode === 'edit') {
+          const start = Math.max(0, Math.min(markdownText.length, target.charOffset))
+          const end = Math.max(
+            start,
+            Math.min(markdownText.length, start + Math.max(1, target.charLength)),
+          )
+          editor.selectRange(start, end, { focus: false })
+          return
+        }
+        const root = editor.getPreviewElement()
+        const needle = target.query.trim()
+        if (!root || !needle) return
+        const ranges = findInRenderedText(root, needle)
+        if (ranges.length === 0) return
+        previewWin = root.ownerDocument.defaultView ?? window
+        paintFindHighlights(previewWin, ranges, 0)
+        ranges[0]?.startContainer.parentElement?.scrollIntoView?.({ block: 'center' })
+      })
+      return () => {
+        cancelAnimationFrame(raf)
+        if (previewWin) clearFindHighlights(previewWin)
+      }
+    }, [mode, markdownText])
     const activeFormat = frame.docFormat
     const tNow = useCallback(
       (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),

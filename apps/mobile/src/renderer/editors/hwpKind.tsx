@@ -19,6 +19,7 @@ import {
   type MobileDocFormat,
   type MobileDocSession,
 } from '@genoffice/mobile-bridge/transport'
+import type { DocumentJumpTarget } from '@genoffice/mobile-bridge/search'
 import { wrapSkillWithViewEditGate } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { DocumentProfile, Place } from '@genoffice/doc-rules'
 import { documentFontChoices, fontChoiceStrings } from '../assets/fonts/fontChoices'
@@ -137,7 +138,7 @@ export const hwpEditorKind: EditorKind = {
   hasAi: true,
   aiEditing: 'text',
   recoveryFormat: (format: MobileDocFormat) => format,
-  async open({ session, client, isUntitled, recoveryBytesBase64 }) {
+  async open({ session, client, isUntitled, recoveryBytesBase64, initialLocation }) {
     const hwpApi = createMobileHwpApi(client)
     const read = recoveryBytesBase64
       ? {
@@ -163,7 +164,7 @@ export const hwpEditorKind: EditorKind = {
       distribution: opened.distribution,
       trackingDropped: opened.trackingDropped,
       noticeKey: opened.trackingDropped ? 'hwpTrackingDroppedNotice' : null,
-      start: (host) => startHwpDocument(host, session, opened.bytes, opened),
+      start: (host) => startHwpDocument(host, session, opened.bytes, opened, initialLocation),
     }
   },
 }
@@ -176,7 +177,9 @@ function startHwpDocument(
   openedSession: MobileDocSession,
   openedBytes: Uint8Array,
   protection: { readonly encrypted: boolean; readonly distribution: boolean },
+  initialLocation?: DocumentJumpTarget,
 ): EditorDocument {
+  let pendingSearchJump = initialLocation?.kind === 'hwp' ? initialLocation : null
   const tNow = host.translate
   let tableDeleteUndoToken = 0
   let activeTableDeleteUndoToken: number | null = null
@@ -749,7 +752,32 @@ function startHwpDocument(
 
   const handleStudioReady = () => {
     studioReady = true
-    if (hwpEditorRef.current) resolveStudioWaiters(hwpEditorRef.current)
+    if (hwpEditorRef.current) {
+      resolveStudioWaiters(hwpEditorRef.current)
+      const jump = pendingSearchJump
+      if (jump && hwpLayoutRef.current === 'page') {
+        pendingSearchJump = null
+        void hwpEditorRef.current
+          .callPlugin('reveal', {
+            sec: jump.section,
+            para: jump.para,
+            offset: jump.offset ?? 0,
+            length: jump.length ?? 0,
+          })
+          .catch(() => {})
+      }
+    }
+  }
+
+  const handleFlowReady = () => {
+    const jump = pendingSearchJump
+    if (!jump || hwpLayoutRef.current !== 'flow') return
+    pendingSearchJump = null
+    flowRef.current?.reveal({
+      sec: jump.section,
+      para: jump.para,
+      path: null,
+    })
   }
 
   /**
@@ -1750,6 +1778,7 @@ function startHwpDocument(
               openDocument={openFlowDocument}
               onUnavailable={() => kept.set({ hwpLayout: 'page', studioMounted: true })}
               onEdit={handleFlowEdit}
+              onReady={handleFlowReady}
               onEditRefused={() => showToast({ message: tNow('flowEditRefused'), tone: 'error' })}
             />
           )}

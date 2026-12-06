@@ -72,6 +72,8 @@ export interface HwpFlowViewProps {
   readonly onEdit?: () => void
   /** Called when the engine refused an edit (it is undone on screen). */
   readonly onEditRefused?: () => void
+  /** Called when the flow frame finishes rendering the current document bytes. */
+  readonly onReady?: () => void
 }
 
 type EngineDocument = FlowEngineDocument &
@@ -112,6 +114,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
     onUnavailable,
     onEdit,
     onEditRefused,
+    onReady,
   },
   ref,
 ) {
@@ -150,6 +153,8 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
   onEditRef.current = onEdit
   const onEditRefusedRef = useRef(onEditRefused)
   onEditRefusedRef.current = onEditRefused
+  const onReadyRef = useRef(onReady)
+  onReadyRef.current = onReady
 
   useEffect(() => {
     if (!bytes || bytes.byteLength === 0) {
@@ -268,6 +273,7 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       onRefused: () => onEditRefusedRef.current?.(),
     })
     editorRef.current.setEditable(editableRef.current)
+    onReadyRef.current?.()
   }
 
   useEffect(
