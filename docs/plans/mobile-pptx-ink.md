@@ -1,8 +1,20 @@
 # 모바일 PPT 슬라이드 위 펜 메모 설계
 
-상태: **설계 초안(1단계, 구현 전)** · 2026-12-06  
+상태: **주인 승인 완료(Q1~Q7 모두 권장안, 2단계 구현 진행 중)** · 2026-12-06  
 근거: 안드로이드 알파 의견 시트 5행(2026-11-29, 갤럭시 S21 FE / Android 16), [결정 0194](../tracking/decisions/0194-mobile-v2-track-owner-decisions.md)(PPT 발표자 노트 쓰기, PR #741), [결정 0198](../tracking/decisions/0198-mobile-read-only-ai-and-pdf-export.md)(PPT 읽기 전용 AI·가리기·PDF 내보내기), [결정 0224](../tracking/decisions/0224-mobile-logo-indigo-and-one-shape.md) · [`apps/mobile/DESIGN.md`](../../apps/mobile/DESIGN.md)  
 화면 시안: `F:\ieum-scratch\mobile-alpha-1206\t5-pptx-ink\design\` (별도 HTML 시안 4종)
+
+## 주인 결정(12-06): Q1~Q7 권장안
+
+저장소 주인이 8절 질문 Q1~Q7을 **모두 권장안**으로 확정했다.
+
+- **Q1**: 1차 범위는 슬라이드 위 손글씨(펜·형광펜·지우개)로 두고, 기존 발표자 노트와 같은 편집 막대(`[펜][형광펜][지우개][노트]`)에 통합한다.
+- **Q2**: 저장 형식은 PC 이음오피스(`apps/slides`)와 동일한 `p:pic` 투명 2× PNG + `aislides-ink` 이름 + `descr` 점 JSON(`v:1`, 1280px 기준)으로 한다. PC `apps/slides/src/renderer/ink.ts`를 상대 경로로 직접 가져다 쓴다(복사 금지).
+- **Q3**: 문서 엔진 패키지(`packages/pptx-engine`, `pptx-ops`, `pptx-render`) 수정은 **0줄**로 유지한다.
+- **Q4**: `apps/mobile/src/renderer/editors/pdf/features/draw/penInput.ts`를 공용 경로 `apps/mobile/src/renderer/editors/shared/penInput.ts`로 옮겨 PDF와 PPT가 스타일러스/손가락 규칙과 기기 설정을 공유한다.
+- **Q5**: 1차는 균일 굵기 + `getCoalescedEvents()` 고주사율 수집으로 구현하고, 필압 가변 굵기는 실기기 확인 뒤 후속 과제로 둔다.
+- **Q6**: 상단 `[편집]`은 `[펜]` 활성(휴대폰 노트 접힘)으로, 노트 칸의 `[노트 편집]`은 `[노트]` 활성으로 시작한다.
+- **Q7**: 발표 보기(`PptxShow`) 판서는 **이번 2단계에서 구현하지 않고** 후속 갈래로 남긴다.
 
 ---
 
