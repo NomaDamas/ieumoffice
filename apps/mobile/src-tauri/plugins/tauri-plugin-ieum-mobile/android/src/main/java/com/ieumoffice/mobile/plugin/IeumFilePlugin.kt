@@ -1797,12 +1797,12 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         val raw = queryDisplayName(uri)
         val dot = raw.lastIndexOf('.')
         if (dot > 0 && dot < raw.length - 1) return raw
-        val mime = try {
+        val providerMime = try {
             activity.contentResolver.getType(uri)
         } catch (_: Exception) {
             null
-        } ?: fallbackMime
-        val ext = extensionForMime(mime) ?: return raw
+        }
+        val ext = extensionForMime(providerMime) ?: extensionForMime(fallbackMime) ?: return raw
         return "$raw.$ext"
     }
 
