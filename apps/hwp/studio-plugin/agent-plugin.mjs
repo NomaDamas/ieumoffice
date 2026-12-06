@@ -29,6 +29,7 @@ import {
   readDocSetting,
 } from './doc-marks.mjs'
 import { installDialogTheme } from './dialog-theme.mjs'
+import { installToolbarTheme } from './toolbar-theme.mjs'
 import { createMobileTextSelection } from './mobile-text-selection.mjs'
 import {
   MOBILE_TABLE_STATE_EVENT,
@@ -8255,6 +8256,8 @@ export const agentPlugin = {
     // when the plugin comes up, not when the AI panel opens: a settings dialog
     // can be opened on a document the panel never touched.
     installDialogTheme()
+    // One grey ink for the toolbar icons (studio-plugin/toolbar-theme.mjs).
+    installToolbarTheme()
 
     // Wire shared TOC layout/formatting helpers without creating an ESM import cycle.
     const tocHelpers = {

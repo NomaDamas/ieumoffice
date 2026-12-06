@@ -263,7 +263,7 @@ html.genoffice-popover-open .ribbon-tabs {
   justify-content: center;
   gap: 4px;
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   padding: 0 4px;
   white-space: nowrap;
   border: none;
@@ -354,9 +354,15 @@ html.genoffice-popover-open .ribbon-tabs {
   background: var(--hover);
 }
 
+/* indigo AI group: glyphs in the accent; open/selected = soft indigo plate
+   + indigo label, same across every editor ribbon */
+.rb-big.ai-entry .rb-big-icon {
+  color: var(--accent);
+}
+
 .rb-big.ai-entry.active {
-  background: var(--active-bg);
-  color: var(--text-primary);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .ai-feature-icon {
@@ -364,7 +370,7 @@ html.genoffice-popover-open .ribbon-tabs {
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 /* ---- main layout: AI dock (left) + editor ---- */
@@ -717,7 +723,7 @@ button.status-item[aria-pressed='true'] {
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 .ai-feature-icon svg {
@@ -3209,7 +3215,7 @@ button.status-item[aria-pressed='true'] {
 .rb-split .rb-split-caret {
   min-width: 16px;
   width: 16px;
-  height: 30px;
+  height: 28px;
   padding: 0;
   border-radius: 0 3px 3px 0;
   color: var(--text-dim);

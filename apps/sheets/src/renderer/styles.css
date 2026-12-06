@@ -494,7 +494,7 @@ html.genoffice-popover-open .ribbon-tabs {
   font-weight: 600;
   /* transparent border keeps the row height; the visible underline is the
    * ::after below, sized to the label text rather than the padded button */
-  border-bottom: 2.5px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 4px 4px 0 0;
   white-space: nowrap;
 }
@@ -615,18 +615,18 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .ribbon-tabs > button:not(.qa-btn).active {
-  color: var(--accent-dark);
+  color: var(--accent);
   font-weight: 600;
 }
 
-/* active underline: about the label's width (insets past the tab padding),
- * ends slightly rounded — same as the slides ribbon */
+/* active underline: exactly the label's width (insets = horizontal padding),
+ * one 2px indigo mark in every editor (DESIGN.md) */
 .ribbon-tabs > button:not(.qa-btn).active::after {
   position: absolute;
-  right: 13px;
-  bottom: -2.5px;
-  left: 13px;
-  height: 2.5px;
+  right: 9px;
+  bottom: -2px;
+  left: 9px;
+  height: 2px;
   border-radius: 1px;
   background: var(--accent);
   content: '';
@@ -826,13 +826,18 @@ html.genoffice-popover-open .ribbon-tabs {
   min-width: 96px;
 }
 
-/* AI feature buttons next to the entry: purple glyphs, label below */
+/* The AI group is the one coloured group on the ribbon: indigo glyphs
+   (the AI mark and the feature icons), label below */
+.ribbon-tool.ai-entry .tool-icon-row {
+  color: var(--accent);
+}
+
 .ribbon-tool.ai-entry .ai-feature-icon {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 .ribbon-tool.ai-entry .ai-feature-icon svg {
@@ -856,8 +861,9 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .ribbon-tool.large.as-button.ai-entry.active {
-  /* neutral gray, shared with the docs/slides AI entries */
-  background: var(--ribbon-active);
+  /* selected = soft indigo plate + indigo label, same as docs/slides/pdf */
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .ribbon-tool.large.ai-entry:hover .tool-icon-row,
@@ -1168,7 +1174,7 @@ html.genoffice-popover-open .ribbon-tabs {
   display: grid;
   /* compact toggle metrics from the slides ribbon's .rb-icon */
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   place-items: center;
   /* UA button padding would widen every 28px toggle; triggers that need
      horizontal padding get it back via .menu-select > .select-like /
@@ -3609,7 +3615,7 @@ textarea:focus {
   display: grid;
   /* same 28×30 box as the sibling toggles, so the row's 3px rhythm holds */
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   place-items: center;
   cursor: pointer;
   border-radius: var(--radius-small);
@@ -6143,7 +6149,7 @@ textarea:focus {
   place-items: center;
   min-width: 0;
   width: 13px;
-  height: 30px;
+  height: 28px;
   padding: 0;
   cursor: pointer;
   border-radius: 0 var(--radius-small) var(--radius-small) 0;

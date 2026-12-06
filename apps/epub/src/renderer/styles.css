@@ -103,7 +103,7 @@ html.genoffice-popover-open .ribbon-tabs {
   font-weight: 600;
   color: inherit;
   cursor: pointer;
-  border-bottom: 2.5px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 4px 4px 0 0;
 }
 
@@ -118,26 +118,32 @@ html.genoffice-popover-open .ribbon-tabs {
 .ribbon-tab.active::after {
   content: '';
   position: absolute;
-  left: 13px;
-  right: 13px;
-  bottom: -2.5px;
-  height: 2.5px;
+  left: 9px;
+  right: 9px;
+  bottom: -2px;
+  height: 2px;
   border-radius: 1px;
   background: var(--accent);
 }
 
 .ribbon-tab-file {
-  color: var(--epub-on-accent);
-  background: var(--accent);
+  /* bordered neutral button, not a filled one: the only filled button in a
+     window is the dark primary (DESIGN.md); 28px like the quick-access row */
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 6px 16px;
+  padding: 0 12px;
   margin-inline-end: 6px;
 }
 
 .ribbon-tab-file:hover,
 .ribbon-tab-file.open {
-  color: var(--epub-on-accent);
-  background: var(--accent-dark);
+  color: var(--text-primary);
+  background: var(--hover);
 }
 
 .file-tab-wrap {
@@ -263,7 +269,7 @@ html.genoffice-popover-open .ribbon-tabs {
   justify-content: center;
   gap: 5px;
   min-width: 30px;
-  height: 30px;
+  height: 28px;
   padding: 0 6px;
   white-space: nowrap;
   border: none;

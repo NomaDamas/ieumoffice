@@ -466,7 +466,7 @@ html.genoffice-popover-open .ribbon-tabs {
   cursor: pointer;
   /* transparent border keeps the row height; the visible underline is the
    * ::after, sized to the label text rather than the padded button */
-  border-bottom: 2.5px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 4px 4px 0 0;
 }
 
@@ -476,7 +476,7 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .ribbon-tab.active {
-  color: var(--word-blue);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -485,25 +485,32 @@ html.genoffice-popover-open .ribbon-tabs {
 .ribbon-tab.active::after {
   content: '';
   position: absolute;
-  left: 13px;
-  right: 13px;
-  bottom: -2.5px;
-  height: 2.5px;
+  left: 9px;
+  right: 9px;
+  bottom: -2px;
+  height: 2px;
   border-radius: 1px;
-  background: var(--word-blue);
+  background: var(--accent);
 }
 
 .ribbon-tab-file {
-  color: var(--docs-on-accent);
-  background: var(--word-blue);
+  /* bordered neutral button, not a filled one: the only filled button in a
+     window is the dark primary (DESIGN.md); 28px like the quick-access row */
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 6px 16px;
+  padding: 0 12px;
   margin-right: 6px;
 }
 
 .ribbon-tab-file:hover,
 .ribbon-tab-file.open {
-  background: var(--word-blue-dark);
+  color: var(--text-primary);
+  background: var(--hover);
 }
 
 .file-tab-wrap {
@@ -1010,9 +1017,14 @@ html.genoffice-popover-open .ribbon-tabs {
   background: var(--active-bg);
 }
 
-/* The AI entry keeps a black label even while the panel is open. */
+/* The AI group is the one coloured group on the ribbon: indigo glyphs, and
+   the open assistant reads as selected (soft indigo plate, indigo label). */
+.rb-big.ai-entry .rb-big-icon {
+  color: var(--accent);
+}
+
 .rb-big.ai-entry.active {
-  color: var(--text);
+  color: var(--accent);
 }
 
 /* The AI entry buttons read as one piece: hover/press tint the whole button
@@ -1027,7 +1039,7 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .rb-big.ai-entry.active {
-  background: var(--active-bg);
+  background: var(--accent-soft);
 }
 
 .rb-big.ai-entry:hover:not(:disabled) .rb-big-icon,
@@ -1146,7 +1158,7 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .rb-icon {
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   border: none;
   background: none;
   border-radius: 3px;
@@ -1219,7 +1231,7 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .rb-caret {
   width: 13px;
-  height: 26px;
+  height: 28px;
   border: none;
   background: none;
   border-radius: 0 3px 3px 0;
@@ -1248,7 +1260,7 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .rb-split-wrap:has(> .rb-icon + .rb-caret) > .rb-caret {
-  height: 30px;
+  height: 28px;
 }
 
 .rb-split-wrap:has(> .rb-icon + .rb-caret):hover > .rb-icon:not(:disabled),
@@ -1266,7 +1278,7 @@ html.genoffice-popover-open .ribbon-tabs {
    between the icon and the chevron */
 .rb-color-caret {
   width: 14px;
-  height: 30px;
+  height: 28px;
 }
 
 .rb-caret-inline {
@@ -1283,7 +1295,7 @@ html.genoffice-popover-open .ribbon-tabs {
 .rb-color-btn {
   /* just the glyph + a whisker: a wider box pushes the caret visually away */
   min-width: 26px;
-  height: 30px;
+  height: 28px;
   line-height: 1;
 }
 
@@ -1440,13 +1452,13 @@ html.genoffice-popover-open .ribbon-tabs {
 /* line spacing dropdown */
 /* Home-tab AI entry: black circular "+" badge with a dropdown caret,
    brand label below (mirrors the sheets Home ribbon). */
-/* AI feature buttons next to the entry: purple glyphs, label below */
+/* AI feature buttons next to the entry: indigo glyphs, label below */
 .ai-feature-icon {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 .ai-feature-icon svg {

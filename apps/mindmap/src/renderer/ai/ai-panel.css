@@ -1145,7 +1145,7 @@ html:not([data-ai-panel-side='right']) .mm-stage > .ai-dock {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -1160,9 +1160,14 @@ html:not([data-ai-panel-side='right']) .mm-stage > .ai-dock {
   background: var(--hover);
 }
 
+/* indigo AI mark; selected = soft indigo plate + indigo label (DESIGN.md) */
+.mm-ai-entry svg {
+  color: var(--accent);
+}
+
 .mm-ai-entry.active {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .mm-ai-entry:disabled {

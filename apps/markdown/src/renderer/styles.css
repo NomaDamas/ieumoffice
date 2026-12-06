@@ -776,7 +776,7 @@ html.markdown-graph-open .ribbon-tabs {
   align-items: center;
   justify-content: center;
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   padding: 0 4px;
   white-space: nowrap;
   border: none;
@@ -867,10 +867,15 @@ html.markdown-graph-open .ribbon-tabs {
   white-space: nowrap;
 }
 
-/* neutral gray open state, same control across docs/sheets/slides ribbons */
+/* indigo AI group: glyphs in the accent; open/selected = soft indigo plate
+   + indigo label, same across every editor ribbon */
+.rb-big.ai-entry .rb-big-icon {
+  color: var(--accent);
+}
+
 .rb-big.ai-entry.active {
-  background: var(--active-bg);
-  color: var(--text-primary);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .ai-feature-icon {
@@ -878,7 +883,7 @@ html.markdown-graph-open .ribbon-tabs {
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 .ai-feature-icon svg {
