@@ -147,7 +147,6 @@ export const pl = {
   webEditorCrashRecoveryFailed:
     'Nie można zachować zmian jako kopii odzyskiwania. Po powrocie pojawi się pytanie, czy je zapisać.',
   webEditorCrashBack: 'Wróć',
-  webTextTooLarge: 'Ten dokument tekstowy przekracza limit rozmiaru na urządzeniu mobilnym.',
-  webLargeMarkdownPlainNotice:
-    'Ten dokument jest duży, dlatego wyświetlany jest jako zwykły tekst bez formatowania Markdown.',
+  webLargeTextChunkedNotice:
+    'Ten dokument jest duży, dlatego jest wyświetlany fragmentami w trybie tylko do odczytu. Nadal możesz udostępnić oryginał.',
 } as const satisfies Record<keyof typeof zh, string>

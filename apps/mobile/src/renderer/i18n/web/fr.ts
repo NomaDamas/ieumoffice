@@ -150,7 +150,6 @@ export const fr = {
   webEditorCrashRecoveryFailed:
     'Impossible de conserver vos modifications dans une copie de récupération. En revenant, il vous sera demandé si vous voulez les enregistrer.',
   webEditorCrashBack: 'Retour',
-  webTextTooLarge: 'Ce document texte dépasse la taille autorisée sur mobile.',
-  webLargeMarkdownPlainNotice:
-    'Ce document est volumineux ; il s’affiche en texte brut sans mise en forme Markdown.',
+  webLargeTextChunkedNotice:
+    'Ce document est volumineux : il est affiché par sections en lecture seule. Vous pouvez toujours partager l’original.',
 } as const satisfies Record<keyof typeof zh, string>

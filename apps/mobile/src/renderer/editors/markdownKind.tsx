@@ -22,7 +22,8 @@ import {
   unhideSpan,
   type HideRefusal,
   type MobileMarkdownApi,
-  type MobileMarkdownOpenedText,
+  type MobileMarkdownOpenedDocument,
+  type MobileTextChunkSource,
 } from '@genoffice/mobile-bridge/markdown'
 import { isMobileCommandError, type MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import {
@@ -41,6 +42,7 @@ import {
   type EditorQuickActionItem,
 } from '../shell/EditorShell'
 import type { EditorDocument, EditorHost, EditorKind, EditorWorkspaceProps } from './editorKind'
+import { ChunkedTextViewer } from './ChunkedTextViewer'
 import {
   MarkdownMobileEditor,
   type MarkdownMobileEditorHandle,
@@ -179,13 +181,16 @@ export const markdownEditorKind: EditorKind = {
   async open({ session, client, isUntitled, recoveryBytesBase64 }) {
     const markdownApi = createMobileMarkdownApi(client)
     // A recovery copy's own bytes decide its envelope (BOM, line ends), like a file's do.
-    let opened: MobileMarkdownOpenedText
+    let opened: MobileMarkdownOpenedDocument
     try {
-      opened = recoveryBytesBase64
-        ? markdownApi.openFromBytes(session, base64ToBytes(recoveryBytesBase64))
-        : isUntitled
-          ? { text: '' }
-          : await markdownApi.readDocument(session)
+      if (recoveryBytesBase64) {
+        const inline = markdownApi.openFromBytes(session, base64ToBytes(recoveryBytesBase64))
+        opened = { kind: 'inline', ...inline }
+      } else if (isUntitled) {
+        opened = { kind: 'inline', text: '' }
+      } else {
+        opened = await markdownApi.openDocument(session)
+      }
     } catch (error) {
       console.error(
         '[mobile markdown] failed to open document',
@@ -198,19 +203,134 @@ export const markdownEditorKind: EditorKind = {
       )
       throw error
     }
+    if (opened.kind === 'chunked') {
+      return {
+        noticeKey: 'webLargeTextChunkedNotice',
+        start: (host) => startChunkedTextDocument(host, markdownApi, opened.source),
+      }
+    }
     // Not UTF-8: edited text would be saved garbled, so this document is view and share only.
     const readOnly = opened.utf8 === false
     const largePlainMd =
       session.format === 'md' && opened.text.length > LARGE_MARKDOWN_PREVIEW_CHARS
     return {
-      noticeKey: readOnly
-        ? 'webNotUtf8Notice'
-        : largePlainMd
-          ? 'webLargeMarkdownPlainNotice'
-          : null,
+      noticeKey: readOnly ? 'webNotUtf8Notice' : largePlainMd ? 'webLargeTextChunkedNotice' : null,
       start: (host) => startMarkdownDocument(host, markdownApi, session, opened.text, readOnly),
     }
   },
+}
+
+/**
+ * Virtualized read-only session for large `.md`/`.txt` files (> 256 KiB). Reads byte ranges on
+ * demand from Rust without loading the full file into WebView memory; sharing streams the
+ * original file directly from disk.
+ */
+function startChunkedTextDocument(
+  _host: EditorHost,
+  markdownApi: MobileMarkdownApi,
+  source: MobileTextChunkSource,
+): EditorDocument {
+  const kept = createKeptState<{ readonly zoomScale: number }>({ zoomScale: 1 })
+
+  function ChunkedErrorScreen({ frame, lang }: Pick<EditorWorkspaceProps, 'frame' | 'lang'>) {
+    const t = (key: MobileStringKey) => translateMobile(lang, key)
+    return (
+      <div className="mobile-md-error" role="alert" data-testid="md-error-screen">
+        <p className="mobile-md-error-title">{t('webEditorCrashed')}</p>
+        <Button variant="primary" data-testid="md-error-back" onClick={() => frame.onBack()}>
+          {t('webEditorCrashBack')}
+        </Button>
+      </div>
+    )
+  }
+
+  function ChunkedWorkspace(props: EditorWorkspaceProps) {
+    return (
+      <MarkdownErrorBoundary
+        fallback={() => <ChunkedErrorScreen frame={props.frame} lang={props.lang} />}
+      >
+        <ChunkedWorkspaceContent {...props} />
+      </MarkdownErrorBoundary>
+    )
+  }
+
+  function ChunkedWorkspaceContent({ frame, lang }: EditorWorkspaceProps) {
+    const { zoomScale } = useSyncExternalStore(kept.subscribe, kept.get)
+    const [fontOpen, setFontOpen] = useState(false)
+    const [displayFont, setDisplayFont] = useState(readDisplayFont)
+    const font = fontChoiceStrings(lang)
+    const displayChoices = documentFontChoices(null)
+    const displayFamily = displayChoices.find(
+      (option) => option.value === displayFont,
+    )?.previewFamily
+    const pickDisplayFont = (value: string) => {
+      setDisplayFont(value)
+      setFontOpen(false)
+      try {
+        window.localStorage.setItem(DISPLAY_FONT_KEY, value)
+      } catch {
+        // The choice still applies on this screen when device storage is unavailable.
+      }
+    }
+    const tNow = useCallback(
+      (key: Parameters<typeof translateMobile>[1]) => translateMobile(lang, key),
+      [lang],
+    )
+
+    return (
+      <>
+        <EditorShell
+          {...frame}
+          quickActions={[]}
+          formatGroups={[]}
+          moreItems={[
+            {
+              id: 'markdown-display-font',
+              label: font.displayFont,
+              icon: <IconReaderSettings size={iconPx('m')} />,
+              onPress: () => setFontOpen(true),
+            },
+          ]}
+          viewTools={[]}
+          onFitToWidth={() => {
+            kept.set({ zoomScale: 1 })
+          }}
+        >
+          <ChunkedTextViewer
+            source={source}
+            zoomScale={zoomScale}
+            displayFontFamily={displayFamily}
+            onZoomChange={(next) => kept.set({ zoomScale: next })}
+            emptyText={tNow('markdownEmptyDocument')}
+          />
+        </EditorShell>
+        <Sheet
+          open={fontOpen}
+          title={font.displayFont}
+          closeLabel={tNow('webFindClose')}
+          onClose={() => setFontOpen(false)}
+          testId="markdown-display-font-sheet"
+        >
+          <FontChoices
+            label={font.displayFont}
+            options={[{ value: '', label: font.defaultFont }, ...displayChoices]}
+            value={displayFont}
+            onChange={pickDisplayFont}
+            testId="markdown-display-font-choices"
+          />
+        </Sheet>
+      </>
+    )
+  }
+
+  return {
+    editable: false,
+    aiAvailable: false,
+    async share(doc) {
+      await markdownApi.shareOriginalDocument(doc.session).catch(() => {})
+    },
+    Workspace: ChunkedWorkspace,
+  }
 }
 
 function startMarkdownDocument(

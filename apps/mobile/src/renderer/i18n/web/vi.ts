@@ -146,7 +146,6 @@ export const vi = {
   webEditorCrashRecoveryFailed:
     'Không thể lưu thay đổi thành bản sao khôi phục. Khi quay lại, bạn sẽ được hỏi có muốn lưu không.',
   webEditorCrashBack: 'Quay lại',
-  webTextTooLarge: 'Tài liệu văn bản này vượt quá giới hạn dung lượng trên thiết bị di động.',
-  webLargeMarkdownPlainNotice:
-    'Tài liệu khá lớn nên được hiển thị dưới dạng văn bản thuần không có định dạng Markdown.',
+  webLargeTextChunkedNotice:
+    'Tài liệu này có dung lượng lớn nên được hiển thị từng phần ở chế độ chỉ đọc. Bạn vẫn có thể chia sẻ tệp gốc.',
 } as const satisfies Record<keyof typeof zh, string>

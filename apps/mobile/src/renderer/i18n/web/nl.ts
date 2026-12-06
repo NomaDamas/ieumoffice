@@ -149,7 +149,6 @@ export const nl = {
   webEditorCrashRecoveryFailed:
     'Je wijzigingen konden niet als herstelkopie worden bewaard. Bij teruggaan wordt gevraagd of je ze wilt opslaan.',
   webEditorCrashBack: 'Terug',
-  webTextTooLarge: 'Dit tekstdocument is groter dan de mobiele limiet.',
-  webLargeMarkdownPlainNotice:
-    'Dit document is groot en wordt daarom als platte tekst zonder Markdown-opmaak weergegeven.',
+  webLargeTextChunkedNotice:
+    'Dit document is groot en wordt daarom alleen-lezen per gedeelte weergegeven. Je kunt het origineel nog steeds delen.',
 } as const satisfies Record<keyof typeof zh, string>

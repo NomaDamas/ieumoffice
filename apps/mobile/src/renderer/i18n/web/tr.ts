@@ -145,7 +145,6 @@ export const tr = {
   webEditorCrashRecoveryFailed:
     'Değişiklikleriniz kurtarma kopyası olarak saklanamadı. Geri döndüğünüzde kaydetmek isteyip istemediğiniz sorulacak.',
   webEditorCrashBack: 'Geri dön',
-  webTextTooLarge: 'Bu metin belgesi mobil boyut sınırını aşıyor.',
-  webLargeMarkdownPlainNotice:
-    'Bu belge büyük olduğundan Markdown biçimlendirmesi olmadan düz metin olarak gösteriliyor.',
+  webLargeTextChunkedNotice:
+    'Bu belge büyük olduğu için salt okunur olarak bölüm bölüm gösteriliyor. Orijinal dosyayı yine de paylaşabilirsiniz.',
 } as const satisfies Record<keyof typeof zh, string>

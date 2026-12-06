@@ -172,10 +172,28 @@
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
   font-family: var(--gs-font-sans);
   font-size: var(--m-text-body);
   line-height: 1.65;
   color: var(--text-primary);
+}
+
+.mobile-chunked-canvas {
+  position: relative;
+  width: 100%;
+}
+
+.mobile-chunked-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
+}
+
+.mobile-chunked-slice {
+  min-height: var(--m-row-h);
 }
 
 .mobile-markdown-textarea {

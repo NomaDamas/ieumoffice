@@ -141,6 +141,5 @@ export const zh = {
   webEditorCrashRecoverySaved: '修改已保存为恢复副本。',
   webEditorCrashRecoveryFailed: '无法将修改保存为恢复副本。返回时会询问是否保存。',
   webEditorCrashBack: '返回',
-  webTextTooLarge: '此文本文档超出了移动端的大小限制。',
-  webLargeMarkdownPlainNotice: '文档较大，暂以纯文本显示而不应用 Markdown 格式。',
+  webLargeTextChunkedNotice: '文档较大，现以只读方式分段显示。仍可分享原文件。',
 } as const

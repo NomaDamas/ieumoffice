@@ -145,7 +145,6 @@ export const en = {
   webEditorCrashRecoveryFailed:
     'Your changes could not be kept as a recovery copy. You will be asked whether to save them when you go back.',
   webEditorCrashBack: 'Go back',
-  webTextTooLarge: 'This text document exceeds the mobile size limit.',
-  webLargeMarkdownPlainNotice:
-    'This document is large, so it is shown as plain text without Markdown formatting.',
+  webLargeTextChunkedNotice:
+    'This document is large, so it is shown in read-only sections. You can still share the original.',
 } as const satisfies Record<keyof typeof zh, string>

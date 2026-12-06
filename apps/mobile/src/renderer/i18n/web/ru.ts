@@ -146,7 +146,6 @@ export const ru = {
   webEditorCrashRecoveryFailed:
     'Не удалось сохранить изменения в копию для восстановления. При возврате вас спросят, сохранить ли их.',
   webEditorCrashBack: 'Назад',
-  webTextTooLarge: 'Размер текстового документа превышает ограничение для мобильных устройств.',
-  webLargeMarkdownPlainNotice:
-    'Документ слишком большой, поэтому он отображается как обычный текст без разметки Markdown.',
+  webLargeTextChunkedNotice:
+    'Документ слишком большой, поэтому он отображается по частям в режиме только для чтения. Оригинал по-прежнему можно отправить.',
 } as const satisfies Record<keyof typeof zh, string>

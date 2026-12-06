@@ -144,6 +144,6 @@ export const he = {
   webEditorCrashRecoverySaved: 'השינויים נשמרו כעותק שחזור.',
   webEditorCrashRecoveryFailed: 'לא ניתן לשמור את השינויים כעותק שחזור. בחזרה תישאל אם לשמור אותם.',
   webEditorCrashBack: 'חזרה',
-  webTextTooLarge: 'מסמך הטקסט הזה חורג ממגבלת הגודל במכשירים ניידים.',
-  webLargeMarkdownPlainNotice: 'המסמך גדול, ולכן הוא מוצג כטקסט רגיל ללא עיצוב Markdown.',
+  webLargeTextChunkedNotice:
+    'המסמך גדול, ולכן הוא מוצג בחלקים לקריאה בלבד. עדיין אפשר לשתף את הקובץ המקורי.',
 } as const satisfies Record<keyof typeof zh, string>

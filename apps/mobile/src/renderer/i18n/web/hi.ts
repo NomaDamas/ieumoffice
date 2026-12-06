@@ -146,7 +146,6 @@ export const hi = {
   webEditorCrashRecoveryFailed:
     'आपके बदलाव पुनर्प्राप्ति प्रति के रूप में नहीं रखे जा सके। वापस जाने पर पूछा जाएगा कि उन्हें सहेजना है या नहीं।',
   webEditorCrashBack: 'वापस जाएँ',
-  webTextTooLarge: 'यह टेक्स्ट दस्तावेज़ मोबाइल की आकार सीमा से बड़ा है।',
-  webLargeMarkdownPlainNotice:
-    'यह दस्तावेज़ बड़ा है, इसलिए इसे Markdown फ़ॉर्मेटिंग के बिना सादे टेक्स्ट में दिखाया जा रहा है।',
+  webLargeTextChunkedNotice:
+    'यह दस्तावेज़ बड़ा है, इसलिए इसे केवल-पढ़ने के लिए भागों में दिखाया जा रहा है। आप मूल फ़ाइल फिर भी साझा कर सकते हैं।',
 } as const satisfies Record<keyof typeof zh, string>

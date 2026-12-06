@@ -146,7 +146,6 @@ export const ja = {
   webEditorCrashRecoveryFailed:
     '変更内容を復元用コピーとして残せませんでした。戻るときに保存するか確認します。',
   webEditorCrashBack: '戻る',
-  webTextTooLarge: 'このテキスト文書はモバイルのサイズ上限を超えています。',
-  webLargeMarkdownPlainNotice:
-    '文書が大きいため、Markdown 書式なしでプレーンテキストとして表示しています。',
+  webLargeTextChunkedNotice:
+    '文書が大きいため、読み取り専用で部分ごとに表示しています。元のファイルは共有できます。',
 } as const satisfies Record<keyof typeof zh, string>

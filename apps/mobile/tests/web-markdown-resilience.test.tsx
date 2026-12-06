@@ -8,16 +8,17 @@ import {
   type MobileDocSession,
   type MobileTransport,
 } from '@genoffice/mobile-bridge/transport'
-import { documentOpenErrorKey } from '../src/renderer/editors/docx/read/errors'
+import { createTextChunkSource, detectTextChunkHeader } from '@genoffice/mobile-bridge/html'
+import { ChunkedTextViewer } from '../src/renderer/editors/ChunkedTextViewer'
 import { markdownEditorKind } from '../src/renderer/editors/markdownKind'
 import { LARGE_MARKDOWN_PREVIEW_CHARS } from '../src/renderer/editors/markdownLimits'
 import {
   isVisuallyEmptyText,
   MarkdownMobileEditor,
 } from '../src/renderer/editors/MarkdownMobileEditor'
-import { homeActErrorKey } from '../src/renderer/home/actions/items'
 import { incomingErrorKey } from '../src/renderer/home/incoming'
 import { translateMobile } from '../src/renderer/i18n'
+import type { EditorHost } from '../src/renderer/editors/editorKind'
 
 function b64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64')
@@ -47,6 +48,21 @@ function mockClient(handler: (command: string, args?: Record<string, unknown>) =
     },
   }
   return createMobileClient(transport)
+}
+
+function stubHost(client: ReturnType<typeof createMobileClient>): EditorHost {
+  return {
+    client,
+    markDirty: () => {},
+    updateSession: () => {},
+    setNotice: () => {},
+    showToast: () => {},
+    contentChanged: () => {},
+    refreshHome: async () => {},
+    openSession: async () => {},
+    translate: (key, params) => translateMobile('ko', key, params),
+    windowClass: () => 'compact',
+  }
 }
 
 const roots: Array<{ root: ReturnType<typeof createRoot>; div: HTMLElement }> = []
@@ -98,22 +114,138 @@ describe('Markdown/TXT resilience against black screen and silent open failures'
     )
   })
 
-  it('falls back to plain text preview for very large Markdown documents and sets noticeKey', async () => {
-    const largeMd = '# Heading\n\n' + 'a'.repeat(LARGE_MARKDOWN_PREVIEW_CHARS + 128)
-    const client = mockClient((command) => {
-      if (command === 'mobile_read_file_bytes') {
-        return { bytesBase64: b64(new TextEncoder().encode(largeMd)) }
+  it('opens large text files in read-only chunked mode via byte-range IPC and shares original bytes', async () => {
+    const body = 'HEAD-LINE\n' + '가나다라마바사아자차\n'.repeat(25_000) + 'TAIL-MARKER\n'
+    const fullBytes = new TextEncoder().encode(body)
+    const calls: Array<{ command: string; args?: Record<string, unknown> }> = []
+
+    const client = mockClient((command, args) => {
+      calls.push({ command, args })
+      if (command === 'mobile_text_probe') {
+        return {
+          totalBytes: fullBytes.byteLength,
+          inline: false,
+          bytesBase64: b64(fullBytes.subarray(0, 64 * 1024)),
+        }
+      }
+      if (command === 'mobile_text_read_range') {
+        const offset = Number(args?.offset ?? 0)
+        const length = Number(args?.length ?? 0)
+        return {
+          offset,
+          totalBytes: fullBytes.byteLength,
+          bytesBase64: b64(
+            fullBytes.subarray(offset, Math.min(fullBytes.byteLength, offset + length)),
+          ),
+        }
+      }
+      if (command === 'mobile_share_file') {
+        return { ok: true }
       }
       throw new Error(`unexpected ${command}`)
     })
+
+    const session = makeSession({ name: 'huge.txt', format: 'txt', ext: 'txt' })
     const opened = await markdownEditorKind.open({
-      session: makeSession({ name: 'big.md', format: 'md', ext: 'md' }),
+      session,
       client,
       isUntitled: false,
       lang: 'ko',
     })
-    expect(opened.noticeKey).toBe('webLargeMarkdownPlainNotice')
+    expect(opened.noticeKey).toBe('webLargeTextChunkedNotice')
 
+    const doc = opened.start(stubHost(client))
+    expect(doc.editable).toBe(false)
+    expect(doc.aiAvailable).toBe(false)
+
+    await doc.share({
+      session,
+      dirty: false,
+      isUntitled: false,
+      encrypted: false,
+      distribution: false,
+      trackingDropped: false,
+    })
+    const shareCall = calls.find((c) => c.command === 'mobile_share_file')
+    expect(shareCall?.args).toEqual({
+      sessionId: session.sessionId,
+      mode: 'original',
+      bytesBase64: null,
+      suggestedName: 'huge.txt',
+    })
+  })
+
+  it('virtualizes ChunkedTextViewer DOM so only nearby chunks stay mounted and tail chunks load on scroll', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      bottom: 400,
+      right: 360,
+      width: 360,
+      height: 400,
+      toJSON: () => ({}),
+    })
+    const chunkSize = 1024
+    const totalChunks = 60
+    const text = Array.from(
+      { length: totalChunks },
+      (_, i) => `CHUNK-${String(i).padStart(3, '0')}:${'x'.repeat(chunkSize - 11)}\n`,
+    ).join('')
+    const fullBytes = new TextEncoder().encode(text)
+    const header = detectTextChunkHeader(fullBytes.subarray(0, 4096), fullBytes.byteLength)
+    const source = createTextChunkSource({
+      header,
+      totalBytes: fullBytes.byteLength,
+      chunkBytes: chunkSize,
+      readRange: async (offset, length) =>
+        fullBytes.subarray(offset, Math.min(fullBytes.byteLength, offset + length)),
+    })
+
+    const div = mount(
+      <ChunkedTextViewer
+        source={source}
+        emptyText={translateMobile('ko', 'markdownEmptyDocument')}
+      />,
+    )
+
+    // Flush async initial chunk fetches.
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const viewport = div.querySelector('[data-testid="chunked-text-viewport"]') as HTMLDivElement
+    expect(viewport).not.toBeNull()
+    expect(viewport.dataset.chunked).toBe('true')
+    expect(Number(viewport.dataset.chunkCount)).toBe(source.chunkCount)
+
+    const initialSlices = div.querySelectorAll('[data-chunk-index]')
+    expect(initialSlices.length).toBeGreaterThan(0)
+    expect(initialSlices.length).toBeLessThan(12)
+    expect(div.textContent).toContain('CHUNK-000:')
+    expect(div.textContent).not.toContain('CHUNK-059:')
+
+    // Scroll to the bottom of the virtual canvas and verify the tail chunk loads.
+    const canvas = div.querySelector('.mobile-chunked-canvas') as HTMLDivElement
+    const canvasHeight = Number.parseFloat(canvas.style.height)
+    Object.defineProperty(viewport, 'clientHeight', { value: 800, configurable: true })
+    viewport.scrollTop = Math.max(0, canvasHeight - 800)
+
+    await act(async () => {
+      viewport.dispatchEvent(new Event('scroll'))
+      await new Promise((r) => setTimeout(r, 40))
+      await Promise.resolve()
+    })
+
+    const tailSlices = div.querySelectorAll('[data-chunk-index]')
+    expect(tailSlices.length).toBeLessThan(12)
+    expect(div.textContent).toContain('CHUNK-059:')
+  })
+
+  it('falls back to plain text preview for large inline Markdown recovery copies', () => {
+    const largeMd = '# Heading\n\n' + 'a'.repeat(LARGE_MARKDOWN_PREVIEW_CHARS + 128)
     const div = mount(
       <MarkdownMobileEditor
         value={largeMd}
@@ -127,14 +259,7 @@ describe('Markdown/TXT resilience against black screen and silent open failures'
     expect(div.querySelector('.ai-md-document')).toBeNull()
   })
 
-  it('maps mobile.text.tooLarge to webTextTooLarge in open, home, and incoming error tables', () => {
-    const err = new MobileCommandError({
-      code: 'INVALID_ARGUMENT',
-      messageKey: 'mobile.text.tooLarge',
-    })
-    expect(documentOpenErrorKey(err)).toBe('webTextTooLarge')
-    expect(homeActErrorKey('mobile.text.tooLarge')).toBe('webTextTooLarge')
-    expect(incomingErrorKey(err)).toBe('webTextTooLarge')
+  it('maps incoming permission and unexpected errors without swallowing failures', () => {
     expect(incomingErrorKey(new Error('unexpected read failure'))).toBe('incomingOpenFailed')
     expect(
       incomingErrorKey(
@@ -146,10 +271,10 @@ describe('Markdown/TXT resilience against black screen and silent open failures'
   it('logs diagnostic details via console.error when markdownKind.open fails', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const client = mockClient((command) => {
-      if (command === 'mobile_read_file_bytes') {
+      if (command === 'mobile_text_probe') {
         throw new MobileCommandError({
-          code: 'INVALID_ARGUMENT',
-          messageKey: 'mobile.text.tooLarge',
+          code: 'PERMISSION_DENIED',
+          messageKey: 'mobile.permission',
         })
       }
       throw new Error(`unexpected ${command}`)
@@ -157,7 +282,7 @@ describe('Markdown/TXT resilience against black screen and silent open failures'
 
     await expect(
       markdownEditorKind.open({
-        session: makeSession({ name: 'huge.txt', format: 'txt', ext: 'txt' }),
+        session: makeSession({ name: 'locked.txt', format: 'txt', ext: 'txt' }),
         client,
         isUntitled: false,
         lang: 'ko',
@@ -167,7 +292,7 @@ describe('Markdown/TXT resilience against black screen and silent open failures'
     expect(errorSpy).toHaveBeenCalledWith(
       '[mobile markdown] failed to open document',
       { format: 'txt', ephemeral: false, hasRecovery: false },
-      expect.stringContaining('mobile.text.tooLarge'),
+      expect.stringContaining('mobile.permission'),
     )
   })
 })

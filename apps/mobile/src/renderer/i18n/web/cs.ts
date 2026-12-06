@@ -145,7 +145,6 @@ export const cs = {
   webEditorCrashRecoveryFailed:
     'Změny nelze uložit jako kopii pro obnovení. Při návratu budete dotázáni, zda je uložit.',
   webEditorCrashBack: 'Zpět',
-  webTextTooLarge: 'Tento textový dokument překračuje limit velikosti pro mobilní zařízení.',
-  webLargeMarkdownPlainNotice:
-    'Tento dokument je velký, proto se zobrazuje jako prostý text bez formátování Markdown.',
+  webLargeTextChunkedNotice:
+    'Tento dokument je velký, proto se zobrazuje po částech jen pro čtení. Původní soubor lze stále sdílet.',
 } as const satisfies Record<keyof typeof zh, string>

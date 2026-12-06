@@ -147,7 +147,6 @@ export const id = {
   webEditorCrashRecoveryFailed:
     'Perubahan Anda tidak dapat disimpan sebagai salinan pemulihan. Saat kembali, Anda akan ditanya apakah ingin menyimpannya.',
   webEditorCrashBack: 'Kembali',
-  webTextTooLarge: 'Dokumen teks ini melebihi batas ukuran di perangkat seluler.',
-  webLargeMarkdownPlainNotice:
-    'Dokumen ini berukuran besar sehingga ditampilkan sebagai teks biasa tanpa format Markdown.',
+  webLargeTextChunkedNotice:
+    'Dokumen ini besar, sehingga ditampilkan per bagian dalam mode baca saja. Anda tetap dapat membagikan file aslinya.',
 } as const satisfies Record<keyof typeof zh, string>

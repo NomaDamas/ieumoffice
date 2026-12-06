@@ -144,7 +144,6 @@ export const th = {
   webEditorCrashRecoveryFailed:
     'ไม่สามารถเก็บการแก้ไขเป็นสำเนากู้คืนได้ เมื่อย้อนกลับจะมีการถามว่าจะบันทึกหรือไม่',
   webEditorCrashBack: 'ย้อนกลับ',
-  webTextTooLarge: 'เอกสารข้อความนี้มีขนาดเกินขีดจำกัดบนมือถือ',
-  webLargeMarkdownPlainNotice:
-    'เอกสารนี้มีขนาดใหญ่ จึงแสดงเป็นข้อความธรรมดาโดยไม่จัดรูปแบบ Markdown',
+  webLargeTextChunkedNotice:
+    'เอกสารนี้มีขนาดใหญ่ จึงแสดงเป็นส่วน ๆ แบบอ่านอย่างเดียว คุณยังแชร์ไฟล์ต้นฉบับได้',
 } as const satisfies Record<keyof typeof zh, string>
