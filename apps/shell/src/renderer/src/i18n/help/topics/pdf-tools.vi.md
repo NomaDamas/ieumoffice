@@ -4,7 +4,7 @@ Cửa sổ chuyên dụng cho các tác vụ PDF hằng ngày, bắt đầu từ
 
 ## Cách sử dụng
 
-1. Trên Trang chủ, nhấp thẻ **Công cụ PDF**, hoặc mở **Công cụ PDF** từ thẻ **Trang** trong trình chỉnh sửa PDF. Một cửa sổ riêng sẽ mở ra.
+1. Trên Trang chủ, nhấp **Công cụ PDF ›** bên cạnh **Mở tệp**, hoặc mở **Công cụ PDF** từ thẻ **Trang** trong trình chỉnh sửa PDF. Một cửa sổ riêng sẽ mở ra.
 2. Chọn tác vụ (hoặc tìm theo tên), chọn hay kéo thả tệp cần thiết, đặt tùy chọn rồi nhấp **Lưu thành tệp mới**.
 3. Sau khi lưu, **Mở trong thẻ** mở ngay kết quả, **Hiện trong thư mục** mở thư mục chứa tệp và **Tiếp tục với tệp này** chuyển thẳng kết quả sang công cụ tiếp theo.
 

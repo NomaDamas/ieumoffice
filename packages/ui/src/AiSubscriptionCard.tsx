@@ -315,12 +315,7 @@ export function AiConnectPrompt({
       className="ai-sub-prompt"
       data-reason={choice.connected ? undefined : choice.reason}
     >
-      <div className="ai-sub-prompt-head">
-        <span className="ai-sub-prompt-mark">
-          <AiMark size={18} />
-        </span>
-        <h3 className="ai-sub-prompt-title">{aiSubscriptionText(lang, view.titleKey, params)}</h3>
-      </div>
+      <h3 className="ai-sub-prompt-title">{aiSubscriptionText(lang, view.titleKey, params)}</h3>
       {view.bodyKey && (
         <p className="ai-sub-prompt-body">{aiSubscriptionText(lang, view.bodyKey, params)}</p>
       )}

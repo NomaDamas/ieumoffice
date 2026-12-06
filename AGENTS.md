@@ -13,6 +13,7 @@ openoffice/
 ├── AGENTS.md                      ← Codex 등이 읽는 진입점
 ├── CLAUDE.md                      ← Claude Code가 읽는 진입점. 내용은 AGENTS.md와 같다
 ├── README.md / README.en.md       ← 사용자용 소개(한국어 / 영어)
+├── DESIGN.md                      ← PC 화면 디자인 규칙(토큰·규칙·이유). UI를 고치기 전에 읽는다. 모바일은 apps/mobile/DESIGN.md
 ├── PRIVACY.md                     ← 무엇이 어디로 전송되는지 전체 목록
 ├── CONTRIBUTING.md / SECURITY.md  ← 기여 방법, 보안 문제 신고
 ├── docs/
@@ -128,7 +129,7 @@ openoffice/
 | 제공자 선택이나 AI 창의 보내기·막힘 처리를 고친다      | `docs/business-rules.md`의 "제공자 선택", "보내기 전의 문지기", "실행 중 막혔을 때"                      |
 | 편집기 뒷단(`apps/*/src/main`)이나 preload를 고친다    | `docs/engineering-notes.md`의 "빌드와 실행". 껍데기 앱을 다시 빌드해야 반영된다                          |
 | 화면 문구나 도움말을 더하거나 고친다                   | `docs/standards.md`의 "글과 언어", "제품 이름". 22개 언어(터키어 `tr` 포함) 모두 채운다                  |
-| 화면 스타일을 고친다                                   | `docs/standards.md`의 "화면 색"                                                                          |
+| 화면 스타일을 고친다                                   | `DESIGN.md`, `docs/standards.md`의 "화면 색"                                                             |
 | 아이콘·그림을 더하거나 다른 회사 이름을 화면에 적는다  | `docs/standards.md`의 "상표와 아이콘"(결정 0052)                                                         |
 | 터미널 명령어·MCP·스킬을 고친다                        | `docs/contracts.md`. 출력 구조와 이름은 밖에서 기대고 있다                                               |
 | 가리기나 다른 파일로 읽기를 고친다                     | `docs/security.md`의 "문서 내용", `packages/file-parse/AGENTS.md`                                        |
@@ -143,6 +144,7 @@ openoffice/
 | AI를 실제 구독으로 돌려 확인한다                       | `docs/operations.md`의 "실제 구독으로 확인하기". 사용자의 한도를 쓴다                                    |
 | 새 버전을 낸다                                         | `docs/releasing.ko.md`. 첫 항목은 저장소 주인의 약관 동의다                                              |
 
+- **UI를 만들거나 고치기 전에 반드시 `DESIGN.md`를 읽고, 규칙과 다르게 해야 하면 먼저 물어볼 것.** 모바일 화면은 `apps/mobile/DESIGN.md`를 따른다.
 - **릴리스 본문은 사용자가 앱 안에서 그대로 읽는다.** 첫 문단 요약 → 새로 들어간 것 → 고친 것 → 설치 안내(맨 아래) 순서와 humanize-korean 윤문은 `docs/releasing.ko.md` 6번이 정한다. 에이전트는 `.claude/skills/release-ieumoffice/SKILL.md`도 함께 읽는다.
 - **새 버전을 공개하면 소개 사이트에 업데이트 소식을 올린다.** https://ieumoffice.com 의 내려받기 버튼은 저절로 바뀌지만, 업데이트 페이지(`/updates`)의 새 항목과 메인의 한 줄 안내는 손으로 더한다. 사이트의 질문 도우미는 최신 릴리스 태그의 한국어 도움말·README·PRIVACY.md로 답하고, 그 지식베이스는 사이트 저장소의 Actions가 다시 만드니 실행이 초록인지 본다. 절차는 `docs/releasing.ko.md` 13번과 사이트 저장소(`E:\github\ieumoffice-site`) `README.md`의 "새 버전을 낸 뒤"에 있다.
 

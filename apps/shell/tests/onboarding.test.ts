@@ -356,6 +356,27 @@ describe('Onboarding', () => {
     expect(strings.en.onbWelcomeSubtitle).toBe('An open-source office suite')
   })
 
+  it('shows a decorative picture of the app on every step, with no text or logo', () => {
+    renderOnboarding()
+    for (const step of slideSteps()) {
+      const slide = host.querySelector<HTMLElement>(`.onb-slide[data-step="${step}"]`)!
+      const art = slide.querySelector<HTMLElement>('.onb-art')!
+      expect(art, step).not.toBeNull()
+      expect(art.dataset.art).toBe(step)
+      expect(art.getAttribute('aria-hidden')).toBe('true')
+      expect(art.querySelector('svg rect')).not.toBeNull()
+      expect(art.textContent).toBe('')
+      expect(slide.querySelector('img')).toBeNull()
+    }
+  })
+
+  it('keeps Skip on the last step', async () => {
+    renderOnboarding()
+    await click('.onb-dot:last-child')
+    expect(activeStep()).toBe('done')
+    expect(host.querySelector('.onb-skip')).not.toBeNull()
+  })
+
   it('can be completed without connecting a subscription', async () => {
     const onDone = vi.fn(async () => true)
     const connection = connectionOf(statuses('not-installed', 'not-installed'))

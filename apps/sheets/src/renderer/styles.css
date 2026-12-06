@@ -2,12 +2,12 @@
  * Chrome tokens (surface/text/border/…, AI panel --color-*) come from
  * @genoffice/ui/tokens.css; nothing here may shadow those names. */
 :root {
-  --excel-green: #217346;
-  --excel-green-dark: #185c37;
-  --excel-green-soft: #e9f3ed;
-  --accent: var(--excel-green);
-  --accent-dark: var(--excel-green-dark);
-  --accent-soft: var(--excel-green-soft);
+  --excel-green: var(--brand-accent);
+  --excel-green-dark: var(--brand-accent-hover);
+  --excel-green-soft: var(--brand-accent-soft);
+  --accent: var(--brand-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
 
   --surface-hover: #edf1ee;
   /* ribbon toggle states match the slides ribbon (--hover / --active-bg):
@@ -47,7 +47,7 @@
   /* content-side constants: charts, shapes and their selection chrome sit on
    * the paper-like grid and never follow the theme */
   --sheets-paper: #ffffff;
-  --sheets-on-accent: #ffffff;
+  --sheets-on-accent: var(--brand-on-accent);
   --sheets-knob-dot: #ffffff;
   --sheets-chart-border: #c9cdd1;
   --sheets-chart-ink: #333;
@@ -104,11 +104,11 @@
 }
 
 [data-theme='dark'] {
-  --accent: #34a853;
+  --accent: var(--brand-accent);
   /* the dark accent is light: white on it does not read */
-  --sheets-on-accent: #141414;
-  --accent-dark: #58b380;
-  --accent-soft: #1d3328;
+  --sheets-on-accent: var(--brand-on-accent);
+  --accent-dark: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --surface-hover: #333;
   --ribbon-hover: #333;
   --ribbon-active: #454545;
@@ -138,10 +138,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --accent: #34a853;
-    --sheets-on-accent: #141414;
-    --accent-dark: #58b380;
-    --accent-soft: #1d3328;
+    --accent: var(--brand-accent);
+    --sheets-on-accent: var(--brand-on-accent);
+    --accent-dark: var(--brand-accent-hover);
+    --accent-soft: var(--brand-accent-soft);
     --surface-hover: #333;
     --ribbon-hover: #333;
     --ribbon-active: #454545;
@@ -373,7 +373,7 @@ textarea:disabled {
   border-right: 1px solid var(--border);
   background: transparent;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -494,7 +494,7 @@ html.genoffice-popover-open .ribbon-tabs {
   font-weight: 600;
   /* transparent border keeps the row height; the visible underline is the
    * ::after below, sized to the label text rather than the padded button */
-  border-bottom: 2.5px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 4px 4px 0 0;
   white-space: nowrap;
 }
@@ -615,18 +615,18 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .ribbon-tabs > button:not(.qa-btn).active {
-  color: var(--accent-dark);
+  color: var(--accent);
   font-weight: 600;
 }
 
-/* active underline: about the label's width (insets past the tab padding),
- * ends slightly rounded — same as the slides ribbon */
+/* active underline: exactly the label's width (insets = horizontal padding),
+ * one 2px indigo mark in every editor (DESIGN.md) */
 .ribbon-tabs > button:not(.qa-btn).active::after {
   position: absolute;
-  right: 13px;
-  bottom: -2.5px;
-  left: 13px;
-  height: 2.5px;
+  right: 9px;
+  bottom: -2px;
+  left: 9px;
+  height: 2px;
   border-radius: 1px;
   background: var(--accent);
   content: '';
@@ -826,13 +826,18 @@ html.genoffice-popover-open .ribbon-tabs {
   min-width: 96px;
 }
 
-/* AI feature buttons next to the entry: purple glyphs, label below */
+/* The AI group is the one coloured group on the ribbon: indigo glyphs
+   (the AI mark and the feature icons), label below */
+.ribbon-tool.ai-entry .tool-icon-row {
+  color: var(--accent);
+}
+
 .ribbon-tool.ai-entry .ai-feature-icon {
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
-  color: var(--color-brand-secondary);
+  color: var(--accent);
 }
 
 .ribbon-tool.ai-entry .ai-feature-icon svg {
@@ -856,8 +861,9 @@ html.genoffice-popover-open .ribbon-tabs {
 }
 
 .ribbon-tool.large.as-button.ai-entry.active {
-  /* neutral gray, shared with the docs/slides AI entries */
-  background: var(--ribbon-active);
+  /* selected = soft indigo plate + indigo label, same as docs/slides/pdf */
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .ribbon-tool.large.ai-entry:hover .tool-icon-row,
@@ -1023,7 +1029,7 @@ html.genoffice-popover-open .ribbon-tabs {
 .ribbon-tool small {
   margin-top: 2px;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 /* Narrow windows: drop the detail line first, before falling back to
@@ -1168,7 +1174,7 @@ html.genoffice-popover-open .ribbon-tabs {
   display: grid;
   /* compact toggle metrics from the slides ribbon's .rb-icon */
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   place-items: center;
   /* UA button padding would widen every 28px toggle; triggers that need
      horizontal padding get it back via .menu-select > .select-like /
@@ -1589,7 +1595,7 @@ html.genoffice-popover-open .ribbon-tabs {
   border: none;
   background: none;
   text-align: left;
-  font-size: 12.5px;
+  font-size: 13px;
   padding: 6px 10px;
   border-radius: 4px;
   cursor: pointer;
@@ -1866,7 +1872,7 @@ button.check-item:hover {
   align-items: center;
   padding: 0 12px;
   height: 24px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-dim);
   background: var(--sheets-statusbar-bg);
   border-top: 1px solid var(--sheets-statusbar-border);
@@ -2307,8 +2313,8 @@ button.check-item:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
   border: none;
   background: none;
@@ -2330,7 +2336,7 @@ button.check-item:hover {
   border-radius: 9px;
   background: var(--accent-soft);
   color: var(--accent-dark);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -2374,7 +2380,7 @@ textarea:focus {
 
 .primary-action,
 .secondary {
-  min-height: 34px;
+  min-height: 32px;
   border-radius: var(--radius-medium);
   padding: 7px 12px;
 }
@@ -2518,8 +2524,8 @@ textarea:focus {
   top: 6px;
   right: 6px;
   z-index: 3;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
   background: var(--sheets-float-btn-bg);
@@ -2592,7 +2598,7 @@ textarea:focus {
 
 .chart-editor-series-name {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .chart-editor input.chart-editor-range {
@@ -2606,7 +2612,7 @@ textarea:focus {
 
 .chart-editor-error {
   color: var(--danger);
-  font-size: 10px;
+  font-size: 11px;
   max-width: 210px;
 }
 
@@ -2988,7 +2994,7 @@ textarea:focus {
   box-shadow: 1px 1px 2px var(--sheets-validation-prompt-shadow);
   color: var(--sheets-validation-prompt-ink);
   font-family: inherit;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -3310,7 +3316,7 @@ textarea:focus {
 
 .select-data-row input {
   min-width: 0;
-  height: 26px;
+  height: 28px;
   padding: 0 6px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
@@ -3331,7 +3337,7 @@ textarea:focus {
 
 .select-data-row select {
   min-width: 0;
-  height: 26px;
+  height: 28px;
   padding: 0 4px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
@@ -3609,7 +3615,7 @@ textarea:focus {
   display: grid;
   /* same 28×30 box as the sibling toggles, so the row's 3px rhythm holds */
   min-width: 28px;
-  height: 30px;
+  height: 28px;
   place-items: center;
   cursor: pointer;
   border-radius: var(--radius-small);
@@ -3637,7 +3643,6 @@ textarea:focus {
   display: grid;
   place-items: center;
   background: var(--sheets-mask-bg);
-  backdrop-filter: blur(4px);
 }
 
 .format-cells-dialog {
@@ -3708,7 +3713,7 @@ textarea:focus {
      narrow columns (e.g. the 3-column header/footer dialog) to overflow. */
   width: 100%;
   min-width: 0;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
   padding: 0 6px;
@@ -3779,7 +3784,7 @@ textarea:focus {
 
 .numfmt-field select,
 .numfmt-field input {
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
   padding: 0 6px;
@@ -4049,7 +4054,7 @@ textarea:focus {
 
 .fn-syntax code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .dialog-floating {
@@ -4107,7 +4112,7 @@ textarea:focus {
   white-space: nowrap;
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .fn-args-pick {
@@ -4121,7 +4126,7 @@ textarea:focus {
   text-align: right;
   color: var(--text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .fn-args-result {
@@ -4465,7 +4470,6 @@ textarea:focus {
   position: fixed;
   inset: 0;
   background: var(--sheets-mask-bg-strong);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4497,7 +4501,7 @@ textarea:focus {
   display: block;
   width: 100%;
   margin-top: 4px;
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
   padding: 0 10px;
@@ -4519,7 +4523,7 @@ textarea:focus {
 }
 
 .btn-primary {
-  height: 34px;
+  height: 32px;
   padding: 0 16px;
   border: none;
   border-radius: 12px;
@@ -4562,7 +4566,7 @@ textarea:focus {
   background: var(--surface);
   border-radius: 999px;
   padding: 5px 13px;
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
   color: inherit;
 }
@@ -4632,7 +4636,7 @@ textarea:focus {
 .ai-msg {
   position: relative;
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -5037,7 +5041,7 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   padding: 4px 0;
-  font-size: 15px;
+  font-size: 14px;
 } /* Thinking indicator: shimmer label above two grow/shrink dots */
 .ai-typing {
   display: flex;
@@ -5203,7 +5207,7 @@ textarea:focus {
    * with the content, so clipped lines would sit flush against chips/footer */
   padding: 0 14px;
   margin: 12px 0 4px;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 24px;
   outline: none;
   color: var(--color-text-primary);
@@ -5244,8 +5248,8 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   margin-left: auto;
   flex-shrink: 0;
@@ -5553,7 +5557,7 @@ textarea:focus {
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--sheets-chip-bg);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text);
   max-width: 100%;
 }
@@ -5586,7 +5590,7 @@ textarea:focus {
 
 .ai-attach-notice {
   margin-bottom: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--sheets-ai-error);
 }
 
@@ -5656,7 +5660,7 @@ textarea:focus {
   border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--surface);
-  font-size: 12.5px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -5985,7 +5989,7 @@ textarea:focus {
   padding: 6px 8px 6px 10px;
   background: var(--accent);
   color: var(--sheets-on-accent);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -6143,7 +6147,7 @@ textarea:focus {
   place-items: center;
   min-width: 0;
   width: 13px;
-  height: 30px;
+  height: 28px;
   padding: 0;
   cursor: pointer;
   border-radius: 0 var(--radius-small) var(--radius-small) 0;
@@ -6241,7 +6245,7 @@ textarea:focus {
 .find-replace-panel .fr-options select {
   width: 100%;
   min-width: 0;
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-small);
   padding: 0 6px;
@@ -7187,7 +7191,7 @@ body > div:has([data-u-comp='find-replace-dialog']) {
 }
 .pivot-chip-label small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .pivot-chip > button {
   flex: none;

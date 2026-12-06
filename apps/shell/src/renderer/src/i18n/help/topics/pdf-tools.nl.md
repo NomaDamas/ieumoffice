@@ -4,7 +4,7 @@ Een apart venster voor dagelijkse PDF-taken, geordend op taak. Het resultaat wor
 
 ## Zo werkt het
 
-1. Klik op het startscherm op de kaart **PDF-hulpmiddelen**, of open **PDF-hulpmiddelen** via het tabblad **Pagina** in de PDF-editor. Er opent een apart venster.
+1. Klik op het startscherm op **PDF-hulpmiddelen ›** naast **Bestand openen**, of open **PDF-hulpmiddelen** via het tabblad **Pagina** in de PDF-editor. Er opent een apart venster.
 2. Kies een taak (of zoek op naam), kies of sleep de benodigde bestanden erin, stel de opties in en klik op **Opslaan als nieuw bestand**.
 3. Na het opslaan opent **Openen in een tabblad** het resultaat direct, opent **Tonen in map** de map en stuurt **Doorgaan met dit bestand** het resultaat meteen door naar een volgend hulpmiddel.
 

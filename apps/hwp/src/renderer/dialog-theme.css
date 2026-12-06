@@ -340,7 +340,7 @@
 
 .memo-modal-actions .memo-button {
   min-width: 74px;
-  min-height: 30px;
+  min-height: 32px;
   padding: 0 16px;
   border: 1px solid var(--ieum-dialog-field-line);
   border-radius: var(--ieum-dialog-radius-control);

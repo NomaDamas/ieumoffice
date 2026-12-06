@@ -411,7 +411,7 @@ test.describe('Connector image import across Docs, Hangul, Slides, HTML, and Mar
       }
 
       // 3. Docs (Word) editor: test BOTH direct picker auto-image-attach AND MCP read_note -> insert_image
-      await openHomeCard('AI Docs')
+      await openHomeCard('Docs')
       const docsPage = await waitForPageWithUrl(launched.app, '://docs/')
       await expect(docsPage.locator('.ProseMirror').first()).toBeVisible({ timeout: 30_000 })
       await ensureAiComposerVisible(docsPage)
@@ -441,7 +441,7 @@ test.describe('Connector image import across Docs, Hangul, Slides, HTML, and Mar
       await capture(docsPage, '1-docs.png')
 
       // 4. Hangul (HWP) editor: MCP read_note -> HWP insert_image(url: file://...)
-      await openHomeCard('AI HWP')
+      await openHomeCard('HWP')
       const hwpPage = await waitForPageWithUrl(launched.app, '://hwp/')
       await ensureAiComposerVisible(hwpPage)
       await sendAiPromptAndWait(hwpPage, 'Imported image in hwp.')
@@ -456,7 +456,7 @@ test.describe('Connector image import across Docs, Hangul, Slides, HTML, and Mar
       await capture(hwpPage, '2-hwp.png')
 
       // 5. Slides (PPT) editor: MCP read_note (keepResultsInside=true) -> insert_web_image(url: file://...)
-      await openHomeCard('AI Slides')
+      await openHomeCard('Slides')
       const slidesPage = await waitForPageWithUrl(launched.app, '://slides/')
       await ensureAiComposerVisible(slidesPage)
       await sendAiPromptAndWait(slidesPage, 'Imported image in slides.')
