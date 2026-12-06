@@ -73,7 +73,7 @@ export function FormatPanel({
       <Group label={t('fmtGroupParagraph')}>
         <ChoiceGroup
           label={t('docxUiParagraphStyle')}
-          tiles="narrow"
+          tiles="quarters"
           activation="manual"
           value={selection.heading === null ? BODY : String(selection.heading)}
           options={[

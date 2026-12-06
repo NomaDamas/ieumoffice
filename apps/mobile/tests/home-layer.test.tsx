@@ -982,6 +982,23 @@ describe('first-use tips', () => {
     expect(tipAnchor('flowView', { ...context, mode: 'edit' }, root)).toBeNull()
   })
 
+  it('waits while the editor shows its notice: one notice at a time', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    containers.push(root)
+    const toggle = document.createElement('button')
+    toggle.setAttribute('data-testid', 'editor-mode-toggle')
+    root.appendChild(toggle)
+    const context = { mode: 'view' as const, flowViewLabel: translateMobile('ko', 'flowView') }
+    expect(tipAnchor('editButton', context, root)).toBe(toggle)
+    const notice = document.createElement('div')
+    notice.setAttribute('data-testid', 'editor-notice-banner')
+    root.appendChild(notice)
+    expect(tipAnchor('editButton', context, root)).toBeNull()
+    notice.remove()
+    expect(tipAnchor('editButton', context, root)).toBe(toggle)
+  })
+
   it('places header-anchored tips below the tablet formatting toolbar', async () => {
     Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true })
     Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
