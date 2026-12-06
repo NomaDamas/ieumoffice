@@ -99,9 +99,9 @@ body {
 }
 
 .hwp-topbar-row {
-  min-height: 32px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--border-strong);
+  min-height: 26px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border-subtle);
   background: var(--chrome-bg);
 }
 
@@ -125,7 +125,7 @@ body {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   padding: 0 4px;
   white-space: nowrap;
 }
