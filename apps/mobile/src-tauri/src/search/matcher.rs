@@ -184,11 +184,23 @@ impl NormalizedSentence {
             .chars()
             .next_back()
             .is_none_or(|c| !c.is_alphanumeric());
-        let after_ok = self.norm[norm_byte_end..]
+        if !before_ok {
+            return false;
+        }
+        // Design 3.3: for Korean words, block only the leading boundary so attached particles
+        // and verb endings (`확인` -> `확인이`, `확인합니다`) still match while blocking prefixes
+        // like `재확인`. For Latin/numeric terms, enforce both leading and trailing word bounds.
+        let ends_with_hangul = self.norm[norm_byte_start..norm_byte_end]
+            .chars()
+            .next_back()
+            .is_some_and(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c));
+        if ends_with_hangul {
+            return true;
+        }
+        self.norm[norm_byte_end..]
             .chars()
             .next()
-            .is_none_or(|c| !c.is_alphanumeric());
-        before_ok && after_ok
+            .is_none_or(|c| !c.is_alphanumeric())
     }
 }
 
@@ -556,11 +568,22 @@ fn build_location(
             section,
             para,
             path,
+            in_nested,
         } => {
             let label = if *section == 0 {
                 format!("¶{}", para + 1)
             } else {
                 format!("§{} · ¶{}", section + 1, para + 1)
+            };
+            // Paragraphs inside tables/textboxes do not share the outer paragraph's character
+            // offsets; omit offset/length so the HWP editor locates the exact cell via `query`.
+            let (offset, length) = if *in_nested {
+                (None, None)
+            } else {
+                (
+                    Some(slice.u16_start + first_hl.start),
+                    Some(first_hl.end.saturating_sub(first_hl.start)),
+                )
             };
             (
                 label,
@@ -569,8 +592,8 @@ fn build_location(
                     para: *para,
                     path: path.clone(),
                     query,
-                    offset: Some(slice.u16_start + first_hl.start),
-                    length: Some(first_hl.end.saturating_sub(first_hl.start)),
+                    offset,
+                    length,
                 },
             )
         }
@@ -790,10 +813,93 @@ fn block_may_match(text: &str, query: &CompiledQuery) -> bool {
     }
 }
 
+/// Counts non-overlapping case-insensitive occurrences of `needle_lower` inside `text`
+/// (matching `findInRenderedText` in the mobile DOCX/HTML viewers).
+fn count_non_overlapping_ci(text: &str, needle_lower: &str) -> usize {
+    if needle_lower.is_empty() || text.is_empty() {
+        return 0;
+    }
+    let hay = text.to_lowercase();
+    let mut count = 0usize;
+    let mut pos = 0usize;
+    while pos <= hay.len() {
+        let Some(rel) = hay[pos..].find(needle_lower) else {
+            break;
+        };
+        count += 1;
+        pos += rel + needle_lower.len();
+    }
+    count
+}
+
+/// Counts how many times `needle_lower` appears in `block_text` strictly before UTF-16 offset `limit_u16`.
+fn count_ci_before_u16(block_text: &str, limit_u16: usize, needle_lower: &str) -> usize {
+    if limit_u16 == 0 || needle_lower.is_empty() {
+        return 0;
+    }
+    let mut cur_u16 = 0usize;
+    let mut byte_end = block_text.len();
+    for (byte_idx, ch) in block_text.char_indices() {
+        if cur_u16 >= limit_u16 {
+            byte_end = byte_idx;
+            break;
+        }
+        cur_u16 += ch.len_utf16();
+    }
+    count_non_overlapping_ci(&block_text[..byte_end], needle_lower)
+}
+
+/// Incremental per-term document occurrence counter for DOCX/HTML jump targeting.
+/// Ensures `occurrence` equals the exact 0-based index of the matched word in the rendered document
+/// even across OR multi-terms, multiple matches in one sentence, or excluded/skipped sentences.
+struct DocOccurrenceTracker<'a> {
+    blocks: &'a [ExtractedBlock],
+    /// Maps lowercased needle -> `(next_unscanned_block_idx, cumulative_count_before_that_block)`.
+    cursors: std::collections::HashMap<String, (usize, usize)>,
+}
+
+impl<'a> DocOccurrenceTracker<'a> {
+    fn new(blocks: &'a [ExtractedBlock]) -> Self {
+        Self {
+            blocks,
+            cursors: std::collections::HashMap::new(),
+        }
+    }
+
+    fn occurrence_at(&mut self, block_idx: usize, block_u16_offset: usize, matched_exact: &str) -> usize {
+        let needle_lower = matched_exact.to_lowercase();
+        if needle_lower.is_empty() {
+            return 0;
+        }
+        let (scanned, count) = self.cursors.entry(needle_lower.clone()).or_insert((0, 0));
+        while *scanned < block_idx && *scanned < self.blocks.len() {
+            *count += count_non_overlapping_ci(&self.blocks[*scanned].text, &needle_lower);
+            *scanned += 1;
+        }
+        let in_current = self
+            .blocks
+            .get(block_idx)
+            .map_or(0, |b| count_ci_before_u16(&b.text, block_u16_offset, &needle_lower));
+        *count + in_current
+    }
+}
+
 /// Matches a single block and appends hits to `hits`, updating `hit_seq`.
 pub fn match_single_block(
     doc_id: &str,
     block: &ExtractedBlock,
+    query: &CompiledQuery,
+    hit_seq: &mut usize,
+    hits: &mut Vec<SearchSentenceHit>,
+) {
+    match_single_block_inner(doc_id, block, None, None, query, hit_seq, hits);
+}
+
+fn match_single_block_inner(
+    doc_id: &str,
+    block: &ExtractedBlock,
+    block_idx: Option<usize>,
+    mut occ_tracker: Option<&mut DocOccurrenceTracker<'_>>,
     query: &CompiledQuery,
     hit_seq: &mut usize,
     hits: &mut Vec<SearchSentenceHit>,
@@ -848,8 +954,14 @@ pub fn match_single_block(
             continue;
         };
         let matched_exact = slice_utf16(slice.text, first_hl.start, first_hl.end);
+        let occurrence = match (&block.locator, block_idx, occ_tracker.as_deref_mut()) {
+            (BlockLocator::Docx { .. } | BlockLocator::Html { .. }, Some(b_idx), Some(tracker)) => {
+                tracker.occurrence_at(b_idx, slice.u16_start + first_hl.start, &matched_exact)
+            }
+            _ => *hit_seq,
+        };
         let (location_label, location) =
-            build_location(&block.locator, &slice, &first_hl, &matched_exact, *hit_seq);
+            build_location(&block.locator, &slice, &first_hl, &matched_exact, occurrence);
         let (display_sentence, display_highlights) = window_long_sentence(slice.text, cleaned);
 
         *hit_seq += 1;
@@ -883,12 +995,21 @@ pub fn match_blocks_cancellable(
 ) -> Result<Vec<SearchSentenceHit>, ()> {
     let mut hits = Vec::new();
     let mut hit_seq = 0usize;
+    let mut occ_tracker = DocOccurrenceTracker::new(blocks);
 
     for (idx, block) in blocks.iter().enumerate() {
         if (idx & 0xFF) == 0 && cancelled.load(std::sync::atomic::Ordering::Acquire) {
             return Err(());
         }
-        match_single_block(doc_id, block, query, &mut hit_seq, &mut hits);
+        match_single_block_inner(
+            doc_id,
+            block,
+            Some(idx),
+            Some(&mut occ_tracker),
+            query,
+            &mut hit_seq,
+            &mut hits,
+        );
     }
 
     Ok(hits)

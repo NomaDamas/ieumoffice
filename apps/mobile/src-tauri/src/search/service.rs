@@ -13,7 +13,7 @@ use crate::search::extract_text::{
 };
 use crate::search::extract_xls::extract_xls_file;
 use crate::search::index::{IndexLookup, SearchIndex};
-use crate::search::matcher::{CompiledQuery, match_blocks, match_blocks_cancellable};
+use crate::search::matcher::{CompiledQuery, match_blocks_cancellable};
 use crate::search::types::{
     BlockLocator, DocSearchEvent, ExtractOutcome, ExtractedBlock, KeywordPreset, PdfExtractStatus,
     PendingPdfExtract, SEARCHABLE_EXTENSIONS, SearchDocResult, SearchIndexStats, SearchPageResponse,
@@ -27,7 +27,7 @@ use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use tauri_plugin_ieum_mobile::fs::{FolderGrantState, SEARCH_WORK_RELATIVE_DIR};
 use uuid::Uuid;
@@ -35,8 +35,46 @@ use uuid::Uuid;
 const INITIAL_INLINE_HITS: usize = 50;
 const PROGRESS_THROTTLE_MS: u64 = 120;
 const RUST_WORKER_THREADS: usize = 2;
+/// Keep at most 2 PDFs staged in cache awaiting the WebView worker (flow control, not a document limit).
+const MAX_PENDING_PDFS: usize = 2;
 const MAX_STORED_JOBS: usize = 4;
 const PRESETS_FILE_NAME: &str = "search-presets.json";
+
+/// RAII reservation of a PDF staging slot so concurrent workers cannot exceed `MAX_PENDING_PDFS`
+/// via TOCTOU between checking the counter and copying the file. Disarmed once handed off to
+/// `pending_pdfs`, where `submit_pdf_pages` releases the slot.
+struct PdfSlotReservation<'a> {
+    job: &'a JobRuntime,
+    armed: bool,
+}
+
+impl<'a> PdfSlotReservation<'a> {
+    fn acquire(job: &'a JobRuntime) -> Option<Self> {
+        let mut c = job.state.lock().unwrap();
+        while c.pending_pdf_count >= MAX_PENDING_PDFS && !job.cancelled.load(Ordering::Acquire) {
+            c = job.pdf_slot_cv.wait(c).unwrap();
+        }
+        if job.cancelled.load(Ordering::Acquire) || c.finished_emitted {
+            return None;
+        }
+        c.pending_pdf_count += 1;
+        Some(Self { job, armed: true })
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for PdfSlotReservation<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            let mut c = self.job.state.lock().unwrap();
+            c.pending_pdf_count = c.pending_pdf_count.saturating_sub(1);
+            self.job.pdf_slot_cv.notify_all();
+        }
+    }
+}
 
 /// Event sink abstraction so `DocSearchService` can emit to Tauri or capture events in host tests.
 pub type SearchEventSink = Arc<dyn Fn(DocSearchEvent) + Send + Sync>;
@@ -85,6 +123,7 @@ struct PendingPdfSlot {
 
 struct JobRuntime {
     job_id: String,
+    scope: SearchScope,
     query: CompiledQuery,
     started_at: Instant,
     cancelled: Arc<AtomicBool>,
@@ -93,6 +132,7 @@ struct JobRuntime {
     hits_by_doc: Mutex<HashMap<String, Vec<SearchSentenceHit>>>,
     pending_pdfs: Mutex<HashMap<String, PendingPdfSlot>>,
     state: Mutex<JobCounters>,
+    pdf_slot_cv: Condvar,
     job_temp_dir: PathBuf,
 }
 
@@ -127,8 +167,14 @@ impl JobRuntime {
     }
 
     fn emit_progress_throttled(&self, force: bool) {
+        if self.cancelled.load(Ordering::Acquire) {
+            return;
+        }
         let maybe_progress = {
             let mut c = self.state.lock().unwrap();
+            if c.finished_emitted {
+                return;
+            }
             let now = Instant::now();
             if !force && now.duration_since(c.last_progress_emit) < Duration::from_millis(PROGRESS_THROTTLE_MS) {
                 None
@@ -138,19 +184,22 @@ impl JobRuntime {
             }
         };
         if let Some(progress) = maybe_progress {
-            (self.sink)(DocSearchEvent::Progress { progress });
+            if !self.cancelled.load(Ordering::Acquire) {
+                (self.sink)(DocSearchEvent::Progress { progress });
+            }
         }
     }
 
-    fn maybe_finish(&self) {
+    /// Attempts to finalize the job; returns `true` when this call emitted `Finished`.
+    fn maybe_finish(&self) -> bool {
         let final_progress = {
             let mut c = self.state.lock().unwrap();
             if c.finished_emitted {
-                return;
+                return false;
             }
             let cancelled = self.cancelled.load(Ordering::Acquire);
             if !cancelled && (!c.rust_workers_done || c.pending_pdf_count > 0) {
-                return;
+                return false;
             }
             c.phase = if cancelled {
                 SearchPhase::Cancelled
@@ -161,11 +210,13 @@ impl JobRuntime {
             c.finished_emitted = true;
             self.snapshot_progress(&c, None)
         };
+        self.pdf_slot_cv.notify_all();
         // Clean up any leftover staged PDFs for this job.
         self.cleanup_temp_dir();
         (self.sink)(DocSearchEvent::Finished {
             progress: final_progress,
         });
+        true
     }
 
     fn cleanup_temp_dir(&self) {
@@ -174,20 +225,26 @@ impl JobRuntime {
     }
 
     fn record_hits(&self, doc: &CandidateDoc, hits: Vec<SearchSentenceHit>) {
-        if hits.is_empty() {
+        if hits.is_empty() || self.cancelled.load(Ordering::Acquire) {
             return;
         }
         let hit_count = hits.len();
         let inline_hits: Vec<SearchSentenceHit> =
             hits.iter().take(INITIAL_INLINE_HITS).cloned().collect();
-        self.hits_by_doc
-            .lock()
-            .unwrap()
-            .insert(doc.doc_id.clone(), hits);
         {
             let mut c = self.state.lock().unwrap();
+            if c.finished_emitted || self.cancelled.load(Ordering::Acquire) {
+                return;
+            }
+            self.hits_by_doc
+                .lock()
+                .unwrap()
+                .insert(doc.doc_id.clone(), hits);
             c.matched_docs += 1;
             c.total_hits += hit_count;
+        }
+        if self.cancelled.load(Ordering::Acquire) {
+            return;
         }
         (self.sink)(DocSearchEvent::DocResult {
             job_id: self.job_id.clone(),
@@ -206,9 +263,18 @@ impl JobRuntime {
     }
 
     fn record_skipped(&self, doc: &CandidateDoc, reason: SkipReason) {
+        if self.cancelled.load(Ordering::Acquire) {
+            return;
+        }
         {
             let mut c = self.state.lock().unwrap();
+            if c.finished_emitted || self.cancelled.load(Ordering::Acquire) {
+                return;
+            }
             c.skipped_count += 1;
+        }
+        if self.cancelled.load(Ordering::Acquire) {
+            return;
         }
         let can_open = !matches!(reason, SkipReason::CloudOnly | SkipReason::Unsupported);
         (self.sink)(DocSearchEvent::Skipped {
@@ -295,6 +361,7 @@ impl DocSearchService {
         let now = Instant::now();
         let job = Arc::new(JobRuntime {
             job_id: job_id.clone(),
+            scope: request.scope.clone(),
             query,
             started_at: now,
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -315,6 +382,7 @@ impl DocSearchService {
                 finished_emitted: false,
                 last_progress_emit: now.checked_sub(Duration::from_secs(1)).unwrap_or(now),
             }),
+            pdf_slot_cv: Condvar::new(),
             job_temp_dir,
         });
 
@@ -323,11 +391,13 @@ impl DocSearchService {
             // Cancel any previous still-running job so resources stay bounded.
             for prev in jobs.iter() {
                 prev.cancelled.store(true, Ordering::Release);
+                prev.pdf_slot_cv.notify_all();
             }
             jobs.push_back(job.clone());
             while jobs.len() > MAX_STORED_JOBS {
                 if let Some(old) = jobs.pop_front() {
                     old.cancelled.store(true, Ordering::Release);
+                    old.pdf_slot_cv.notify_all();
                     old.cleanup_temp_dir();
                 }
             }
@@ -357,7 +427,44 @@ impl DocSearchService {
             return false;
         };
         job.cancelled.store(true, Ordering::Release);
-        job.maybe_finish();
+        job.pdf_slot_cv.notify_all();
+        if job.maybe_finish() {
+            self.index.flush();
+        }
+        true
+    }
+
+    /// Cancels any active search job that reads from `folder_id` (or all linked folders) before
+    /// unlinking so workers stop before the folder grant and search index are removed.
+    pub fn cancel_searches_for_folder(&self, folder_id: &str) {
+        let targets: Vec<Arc<JobRuntime>> = {
+            let jobs = self.jobs.lock().unwrap();
+            jobs.iter()
+                .filter(|j| match &j.scope {
+                    SearchScope::Folder { folder_id: fid, .. } => fid == folder_id,
+                    SearchScope::AllFolders => true,
+                    SearchScope::DeviceDocs => false,
+                })
+                .cloned()
+                .collect()
+        };
+        for job in targets {
+            job.cancelled.store(true, Ordering::Release);
+            job.pdf_slot_cv.notify_all();
+            job.maybe_finish();
+        }
+    }
+
+    fn scope_still_valid(&self, scope_id: &str) -> bool {
+        if let Some(fid) = scope_id.strip_prefix("folder:") {
+            return self
+                .files
+                .folder_store()
+                .get(fid)
+                .ok()
+                .flatten()
+                .is_some();
+        }
         true
     }
 
@@ -511,11 +618,12 @@ impl DocSearchService {
                         .iter()
                         .any(|p| p.has_text_layer && !p.text.trim().is_empty());
                     if !any_text_layer {
-                        self.index.put_scanned_pdf(
+                        self.index.put_scanned_pdf_if(
                             &slot.doc.doc_key,
                             &slot.doc.scope_id,
                             slot.doc.size_bytes,
                             slot.doc.modified_ms,
+                            || !job.cancelled.load(Ordering::Acquire) && self.scope_still_valid(&slot.doc.scope_id),
                         );
                         job.record_skipped(&slot.doc, SkipReason::ScannedPdf);
                     } else {
@@ -528,23 +636,28 @@ impl DocSearchService {
                                 locator: BlockLocator::Pdf { page: p.page },
                             })
                             .collect();
-                        self.index.put_blocks(
+                        self.index.put_blocks_if(
                             &slot.doc.doc_key,
                             &slot.doc.scope_id,
                             slot.doc.size_bytes,
                             slot.doc.modified_ms,
                             &blocks,
+                            || !job.cancelled.load(Ordering::Acquire) && self.scope_still_valid(&slot.doc.scope_id),
                         );
-                        let hits = match_blocks(&slot.doc.doc_id, &blocks, &job.query);
-                        job.record_hits(&slot.doc, hits);
+                        if let Ok(hits) =
+                            match_blocks_cancellable(&slot.doc.doc_id, &blocks, &job.query, &job.cancelled)
+                        {
+                            job.record_hits(&slot.doc, hits);
+                        }
                     }
                 }
                 PdfExtractStatus::Scanned => {
-                    self.index.put_scanned_pdf(
+                    self.index.put_scanned_pdf_if(
                         &slot.doc.doc_key,
                         &slot.doc.scope_id,
                         slot.doc.size_bytes,
                         slot.doc.modified_ms,
+                        || !job.cancelled.load(Ordering::Acquire) && self.scope_still_valid(&slot.doc.scope_id),
                     );
                     job.record_skipped(&slot.doc, SkipReason::ScannedPdf);
                 }
@@ -561,10 +674,16 @@ impl DocSearchService {
             }
         }
 
-        {
+        let will_finish = {
             let mut c = job.state.lock().unwrap();
             c.scanned_files += 1;
             c.pending_pdf_count = c.pending_pdf_count.saturating_sub(1);
+            c.rust_workers_done && c.pending_pdf_count == 0
+        };
+        job.pdf_slot_cv.notify_all();
+        if will_finish || job.cancelled.load(Ordering::Acquire) {
+            // Flush batched index manifest BEFORE emitting Finished so callers observe persisted state.
+            self.index.flush();
         }
         job.emit_progress_throttled(false);
         job.maybe_finish();
@@ -716,8 +835,11 @@ impl DocSearchService {
             let mut c = job.state.lock().unwrap();
             c.rust_workers_done = true;
         }
+        self.index.flush();
         job.emit_progress_throttled(true);
-        job.maybe_finish();
+        if job.maybe_finish() {
+            self.index.flush();
+        }
     }
 
     fn collect_candidates(
@@ -917,7 +1039,18 @@ impl DocSearchService {
             IndexLookup::Miss => {}
         }
 
-        // 2. Stage file from native URI into temporary search directory via streaming copy.
+        // 2. Reserve a PDF staging slot atomically before copying so at most `MAX_PENDING_PDFS`
+        //    PDFs ever reside in cache simultaneously (flow control, not a document limit).
+        let mut pdf_slot = if doc.format == MobileDocFormat::Pdf {
+            match PdfSlotReservation::acquire(job) {
+                Some(slot) => Some(slot),
+                None => return,
+            }
+        } else {
+            None
+        };
+
+        // 3. Stage file from native URI into temporary search directory via streaming copy.
         let staged_path = job.job_temp_dir.join(format!("{}.tmp", doc.doc_id));
         if self
             .files
@@ -926,6 +1059,7 @@ impl DocSearchService {
             .is_err()
         {
             let _ = fs::remove_file(&staged_path);
+            drop(pdf_slot);
             job.record_skipped(&doc, SkipReason::ReadError);
             job.state.lock().unwrap().scanned_files += 1;
             job.emit_progress_throttled(false);
@@ -937,11 +1071,15 @@ impl DocSearchService {
             return;
         }
 
-        // 3. Handle PDFs: iOS PDFKit native path vs Android WebView worker handoff.
+        // 4. Handle PDFs: iOS PDFKit native path vs Android WebView worker handoff.
         if doc.format == MobileDocFormat::Pdf {
             match self.files.bridge().extract_pdf_pages(&staged_path) {
                 Ok(Some(native_res)) => {
                     let _guard = TempFileGuard::new(staged_path);
+                    drop(pdf_slot);
+                    if job.cancelled.load(Ordering::Acquire) {
+                        return;
+                    }
                     match native_res.status.as_str() {
                         "encrypted" => {
                             self.index.remove_doc(&doc.doc_key);
@@ -961,23 +1099,28 @@ impl DocSearchService {
                                 })
                                 .collect();
                             if blocks.is_empty() {
-                                self.index.put_scanned_pdf(
+                                self.index.put_scanned_pdf_if(
                                     &doc.doc_key,
                                     &doc.scope_id,
                                     doc.size_bytes,
                                     doc.modified_ms,
+                                    || !job.cancelled.load(Ordering::Acquire) && self.scope_still_valid(&doc.scope_id),
                                 );
                                 job.record_skipped(&doc, SkipReason::ScannedPdf);
                             } else {
-                                self.index.put_blocks(
+                                self.index.put_blocks_if(
                                     &doc.doc_key,
                                     &doc.scope_id,
                                     doc.size_bytes,
                                     doc.modified_ms,
                                     &blocks,
+                                    || !job.cancelled.load(Ordering::Acquire) && self.scope_still_valid(&doc.scope_id),
                                 );
-                                let hits = match_blocks(&doc.doc_id, &blocks, &job.query);
-                                job.record_hits(&doc, hits);
+                                if let Ok(hits) =
+                                    match_blocks_cancellable(&doc.doc_id, &blocks, &job.query, &job.cancelled)
+                                {
+                                    job.record_hits(&doc, hits);
+                                }
                             }
                         }
                         _ => {
@@ -998,11 +1141,30 @@ impl DocSearchService {
                         name: doc.name.clone(),
                         size_bytes,
                     };
-                    job.pending_pdfs.lock().unwrap().insert(
-                        doc.doc_id.clone(),
-                        PendingPdfSlot { doc, staged_path },
-                    );
-                    job.state.lock().unwrap().pending_pdf_count += 1;
+                    {
+                        let c = job.state.lock().unwrap();
+                        if c.finished_emitted || job.cancelled.load(Ordering::Acquire) {
+                            drop(c);
+                            let _ = fs::remove_file(&staged_path);
+                            return;
+                        }
+                        job.pending_pdfs.lock().unwrap().insert(
+                            doc.doc_id.clone(),
+                            PendingPdfSlot { doc, staged_path },
+                        );
+                        if let Some(ref mut slot) = pdf_slot {
+                            slot.disarm();
+                        }
+                    }
+                    if job.cancelled.load(Ordering::Acquire) {
+                        if let Some(slot) = job.pending_pdfs.lock().unwrap().remove(&pending.doc_id) {
+                            let _ = fs::remove_file(&slot.staged_path);
+                            let mut c = job.state.lock().unwrap();
+                            c.pending_pdf_count = c.pending_pdf_count.saturating_sub(1);
+                            job.pdf_slot_cv.notify_all();
+                        }
+                        return;
+                    }
                     (job.sink)(DocSearchEvent::PdfNeeded {
                         job_id: job.job_id.clone(),
                         pdf: pending,
@@ -1010,6 +1172,7 @@ impl DocSearchService {
                 }
                 Err(_) => {
                     let _ = fs::remove_file(&staged_path);
+                    drop(pdf_slot);
                     job.record_skipped(&doc, SkipReason::ReadError);
                     job.state.lock().unwrap().scanned_files += 1;
                     job.emit_progress_throttled(false);
@@ -1018,7 +1181,7 @@ impl DocSearchService {
             return;
         }
 
-        // 4. All non-PDF formats: extract purely in Rust and immediately drop temp file via RAII.
+        // 5. All non-PDF formats: extract purely in Rust and immediately drop temp file via RAII.
         let guard = TempFileGuard::new(staged_path);
         let staged_size = doc
             .size_bytes
@@ -1037,6 +1200,9 @@ impl DocSearchService {
             let Ok(streamed) = streamed else {
                 return;
             };
+            if job.cancelled.load(Ordering::Acquire) {
+                return;
+            }
             match streamed {
                 Ok(hits) => job.record_hits(&doc, hits),
                 Err(reason) => job.record_skipped(&doc, reason),
@@ -1052,21 +1218,28 @@ impl DocSearchService {
         let Ok(outcome) = outcome else {
             return;
         };
+        if job.cancelled.load(Ordering::Acquire) {
+            return;
+        }
 
         match outcome {
             ExtractOutcome::Ok(blocks) => {
-                self.index.put_blocks(
+                self.index.put_blocks_if(
                     &doc.doc_key,
                     &doc.scope_id,
                     doc.size_bytes,
                     doc.modified_ms,
                     &blocks,
+                    || !job.cancelled.load(Ordering::Acquire) && self.scope_still_valid(&doc.scope_id),
                 );
                 let Ok(hits) =
                     match_blocks_cancellable(&doc.doc_id, &blocks, &job.query, &job.cancelled)
                 else {
                     return;
                 };
+                if job.cancelled.load(Ordering::Acquire) {
+                    return;
+                }
                 job.record_hits(&doc, hits);
             }
             ExtractOutcome::Skipped(reason) => {

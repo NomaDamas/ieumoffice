@@ -18,6 +18,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 use tauri_plugin_ieum_mobile::fs::NativeFileBridge;
 
 pub const SEARCH_INDEX_DIR_NAME: &str = "search-index";
@@ -27,6 +29,11 @@ const SOFT_BUDGET_BYTES: u64 = 128 * 1024 * 1024; // 128 MiB soft LRU ceiling
 /// Skip caching single huge documents (> 4 MiB extracted text) so one giant log/dump does not
 /// spend seconds compressing or evict hundreds of normal documents from the index.
 const MAX_INDEX_ENTRY_RAW_BYTES: usize = 4 * 1024 * 1024;
+/// Batch manifest rewrites instead of rewriting `manifest.json` on every single document.
+const MANIFEST_FLUSH_BATCH: usize = 20;
+const MANIFEST_FLUSH_INTERVAL: Duration = Duration::from_secs(2);
+
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -73,11 +80,17 @@ pub enum IndexLookup {
     Miss,
 }
 
+struct ManifestState {
+    manifest: IndexManifest,
+    dirty_writes: usize,
+    last_flush: Instant,
+}
+
 pub struct SearchIndex {
     root_dir: PathBuf,
     docs_dir: PathBuf,
     manifest_path: PathBuf,
-    manifest: Mutex<IndexManifest>,
+    state: Mutex<ManifestState>,
 }
 
 impl SearchIndex {
@@ -94,7 +107,11 @@ impl SearchIndex {
             root_dir,
             docs_dir,
             manifest_path,
-            manifest: Mutex::new(manifest),
+            state: Mutex::new(ManifestState {
+                manifest,
+                dirty_writes: 0,
+                last_flush: Instant::now(),
+            }),
         };
         index.evict_stale();
         index
@@ -102,6 +119,21 @@ impl SearchIndex {
 
     pub fn dir(&self) -> &Path {
         &self.root_dir
+    }
+
+    fn flush_locked(&self, st: &mut ManifestState) {
+        if save_manifest(&self.manifest_path, &st.manifest).is_ok() {
+            st.dirty_writes = 0;
+            st.last_flush = Instant::now();
+        }
+    }
+
+    /// Atomically persists any pending manifest updates accumulated during a search batch.
+    pub fn flush(&self) {
+        let mut st = self.state.lock().unwrap();
+        if st.dirty_writes > 0 {
+            self.flush_locked(&mut st);
+        }
     }
 
     fn doc_path(&self, doc_key: &str) -> PathBuf {
@@ -120,8 +152,8 @@ impl SearchIndex {
             return IndexLookup::Miss;
         };
         let status = {
-            let mut guard = self.manifest.lock().unwrap();
-            let Some(meta) = guard.entries.get_mut(doc_key) else {
+            let mut st = self.state.lock().unwrap();
+            let Some(meta) = st.manifest.entries.get_mut(doc_key) else {
                 return IndexLookup::Miss;
             };
             if meta.size_bytes != size || meta.modified_ms != mtime {
@@ -164,6 +196,20 @@ impl SearchIndex {
         modified_ms: Option<i64>,
         blocks: &[ExtractedBlock],
     ) {
+        self.put_blocks_if(doc_key, scope_id, size_bytes, modified_ms, blocks, || true);
+    }
+
+    /// Stores extracted blocks only if `allow_write()` still holds while the manifest lock is held,
+    /// preventing an in-flight search from reviving entries after its folder was unlinked.
+    pub fn put_blocks_if<F: FnOnce() -> bool>(
+        &self,
+        doc_key: &str,
+        scope_id: &str,
+        size_bytes: Option<u64>,
+        modified_ms: Option<i64>,
+        blocks: &[ExtractedBlock],
+        allow_write: F,
+    ) {
         let (Some(size), Some(mtime)) = (size_bytes, modified_ms) else {
             return;
         };
@@ -184,14 +230,17 @@ impl SearchIndex {
         let Ok(compressed) = encoder.finish() else {
             return;
         };
+        let now = now_millis();
+        let mut st = self.state.lock().unwrap();
+        if !allow_write() {
+            return;
+        }
         let _ = fs::create_dir_all(&self.docs_dir);
         let path = self.doc_path(doc_key);
         if write_atomic(&path, &compressed).is_err() {
             return;
         }
-        let now = now_millis();
-        let mut guard = self.manifest.lock().unwrap();
-        guard.entries.insert(
+        st.manifest.entries.insert(
             doc_key.to_string(),
             IndexEntryMeta {
                 doc_key: doc_key.to_string(),
@@ -204,8 +253,13 @@ impl SearchIndex {
                 status: IndexedDocStatus::Ok,
             },
         );
-        self.trim_budget_locked(&mut guard);
-        let _ = save_manifest(&self.manifest_path, &guard);
+        self.trim_budget_locked(&mut st.manifest);
+        st.dirty_writes += 1;
+        if st.dirty_writes >= MANIFEST_FLUSH_BATCH
+            || st.last_flush.elapsed() >= MANIFEST_FLUSH_INTERVAL
+        {
+            self.flush_locked(&mut st);
+        }
     }
 
     /// Caches that a PDF has no text layer (scanned PDF) so repeat searches skip it immediately.
@@ -216,13 +270,28 @@ impl SearchIndex {
         size_bytes: Option<u64>,
         modified_ms: Option<i64>,
     ) {
+        self.put_scanned_pdf_if(doc_key, scope_id, size_bytes, modified_ms, || true);
+    }
+
+    /// Caches a scanned PDF marker only if `allow_write()` still holds under the manifest lock.
+    pub fn put_scanned_pdf_if<F: FnOnce() -> bool>(
+        &self,
+        doc_key: &str,
+        scope_id: &str,
+        size_bytes: Option<u64>,
+        modified_ms: Option<i64>,
+        allow_write: F,
+    ) {
         let (Some(size), Some(mtime)) = (size_bytes, modified_ms) else {
             return;
         };
-        let _ = fs::remove_file(self.doc_path(doc_key));
         let now = now_millis();
-        let mut guard = self.manifest.lock().unwrap();
-        guard.entries.insert(
+        let mut st = self.state.lock().unwrap();
+        if !allow_write() {
+            return;
+        }
+        let _ = fs::remove_file(self.doc_path(doc_key));
+        st.manifest.entries.insert(
             doc_key.to_string(),
             IndexEntryMeta {
                 doc_key: doc_key.to_string(),
@@ -235,23 +304,29 @@ impl SearchIndex {
                 status: IndexedDocStatus::ScannedPdf,
             },
         );
-        let _ = save_manifest(&self.manifest_path, &guard);
+        st.dirty_writes += 1;
+        if st.dirty_writes >= MANIFEST_FLUSH_BATCH
+            || st.last_flush.elapsed() >= MANIFEST_FLUSH_INTERVAL
+        {
+            self.flush_locked(&mut st);
+        }
     }
 
     /// Removes a single document entry (e.g. if a previously indexed document became encrypted).
     pub fn remove_doc(&self, doc_key: &str) {
-        let mut guard = self.manifest.lock().unwrap();
-        if guard.entries.remove(doc_key).is_some() {
+        let mut st = self.state.lock().unwrap();
+        if st.manifest.entries.remove(doc_key).is_some() {
             let _ = fs::remove_file(self.doc_path(doc_key));
-            let _ = save_manifest(&self.manifest_path, &guard);
+            self.flush_locked(&mut st);
         }
     }
 
     /// Removes all indexed documents belonging to a linked folder when it is unlinked (Q2).
     pub fn purge_folder(&self, folder_id: &str) {
         let scope = format!("folder:{folder_id}");
-        let mut guard = self.manifest.lock().unwrap();
-        let keys: Vec<String> = guard
+        let mut st = self.state.lock().unwrap();
+        let keys: Vec<String> = st
+            .manifest
             .entries
             .iter()
             .filter(|(_, meta)| meta.scope_id == scope)
@@ -261,17 +336,18 @@ impl SearchIndex {
             return;
         }
         for key in keys {
-            guard.entries.remove(&key);
+            st.manifest.entries.remove(&key);
             let _ = fs::remove_file(self.doc_path(&key));
         }
-        let _ = save_manifest(&self.manifest_path, &guard);
+        self.flush_locked(&mut st);
     }
 
     /// Evicts entries untouched for > 30 days and enforces the soft LRU budget.
     pub fn evict_stale(&self) {
         let now = now_millis();
-        let mut guard = self.manifest.lock().unwrap();
-        let expired: Vec<String> = guard
+        let mut st = self.state.lock().unwrap();
+        let expired: Vec<String> = st
+            .manifest
             .entries
             .iter()
             .filter(|(_, m)| now.saturating_sub(m.last_accessed_ms) > STALE_TTL_MS)
@@ -279,15 +355,15 @@ impl SearchIndex {
             .collect();
         let mut changed = false;
         for key in expired {
-            guard.entries.remove(&key);
+            st.manifest.entries.remove(&key);
             let _ = fs::remove_file(self.doc_path(&key));
             changed = true;
         }
-        if self.trim_budget_locked(&mut guard) {
+        if self.trim_budget_locked(&mut st.manifest) {
             changed = true;
         }
         if changed {
-            let _ = save_manifest(&self.manifest_path, &guard);
+            self.flush_locked(&mut st);
         }
     }
 
@@ -316,10 +392,10 @@ impl SearchIndex {
     }
 
     pub fn stats(&self) -> SearchIndexStats {
-        let guard = self.manifest.lock().unwrap();
-        let doc_count = guard.entries.len();
+        let st = self.state.lock().unwrap();
+        let doc_count = st.manifest.entries.len();
         let manifest_size = fs::metadata(&self.manifest_path).map_or(0, |m| m.len());
-        let data_bytes: u64 = guard.entries.values().map(|e| e.compressed_bytes).sum();
+        let data_bytes: u64 = st.manifest.entries.values().map(|e| e.compressed_bytes).sum();
         SearchIndexStats {
             bytes: data_bytes + if doc_count > 0 { manifest_size } else { 0 },
             doc_count,
@@ -329,8 +405,9 @@ impl SearchIndex {
     /// Removes the entire search index and returns freed bytes (Settings → Storage).
     pub fn clear(&self) -> u64 {
         let before = self.stats().bytes;
-        let mut guard = self.manifest.lock().unwrap();
-        guard.entries.clear();
+        let mut st = self.state.lock().unwrap();
+        st.manifest.entries.clear();
+        st.dirty_writes = 0;
         if let Ok(entries) = fs::read_dir(&self.docs_dir) {
             for entry in entries.flatten() {
                 let _ = fs::remove_file(entry.path());
@@ -338,6 +415,12 @@ impl SearchIndex {
         }
         let _ = fs::remove_file(&self.manifest_path);
         before
+    }
+}
+
+impl Drop for SearchIndex {
+    fn drop(&mut self) {
+        self.flush();
     }
 }
 
@@ -363,7 +446,12 @@ fn write_atomic(dest: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)?;
     }
-    let tmp = dest.with_extension("tmp");
+    let seq = TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = dest
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("index");
+    let tmp = dest.with_file_name(format!(".{file_name}.{seq}.tmp"));
     fs::write(&tmp, bytes)?;
     if let Err(err) = fs::rename(&tmp, dest) {
         let _ = fs::remove_file(&tmp);

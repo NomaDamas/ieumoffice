@@ -5,7 +5,7 @@ use quick_xml::events::{BytesStart, Event};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -17,8 +17,12 @@ const ENCRYPTED_PACKAGE_UTF16LE: &[u8] = &[
     0, b'c', 0, b'k', 0, b'a', 0, b'g', 0, b'e', 0,
 ];
 
-const MAX_ZIP_ENTRY_BYTES: u64 = 128 * 1024 * 1024;
-const MAX_ZIP_RATIO: u64 = 200;
+/// Safety cap for non-streamed metadata/chapter/JSON entries (EPUB chapters, XMind JSON, rels).
+/// Large XML content parts (DOCX, XLSX worksheets/sharedStrings, PPTX) are streamed directly
+/// from the ZIP reader without buffering the full uncompressed XML in memory.
+const MAX_ZIP_BUFFERED_BYTES: u64 = 64 * 1024 * 1024;
+/// Hard ceiling on total decompressed bytes streamed from a single XML part (true zip-bomb guard).
+const MAX_XML_STREAM_BYTES: u64 = 1024 * 1024 * 1024;
 
 const IDPF_FONT_OBFUSCATION: &str = "http://www.idpf.org/2008/embedding";
 const ADOBE_FONT_OBFUSCATION: &str = "http://ns.adobe.com/pdf/enc#RC";
@@ -109,33 +113,25 @@ fn find_entry_ci<R: Read + Seek>(archive: &mut zip::ZipArchive<R>, target: &str)
 fn read_zip_bytes_safe<R: Read + Seek>(
     archive: &mut zip::ZipArchive<R>,
     name: &str,
-) -> Option<Vec<u8>> {
-    let entry = archive.by_name(name).ok()?;
-    let comp = entry.compressed_size();
-    let uncomp = entry.size();
-    if uncomp > MAX_ZIP_ENTRY_BYTES {
-        return None;
-    }
-    if comp > 0 && uncomp / comp > MAX_ZIP_RATIO && uncomp > 1024 * 1024 {
-        return None;
-    }
+) -> Result<Vec<u8>, SkipReason> {
+    let entry = archive.by_name(name).map_err(|_| SkipReason::Corrupt)?;
     let mut bytes = Vec::new();
     entry
-        .take(MAX_ZIP_ENTRY_BYTES + 1)
+        .take(MAX_ZIP_BUFFERED_BYTES + 1)
         .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() as u64 > MAX_ZIP_ENTRY_BYTES {
-        return None;
+        .map_err(|_| SkipReason::Corrupt)?;
+    if bytes.len() as u64 > MAX_ZIP_BUFFERED_BYTES {
+        return Err(SkipReason::Corrupt);
     }
-    Some(bytes)
+    Ok(bytes)
 }
 
 fn read_zip_string_safe<R: Read + Seek>(
     archive: &mut zip::ZipArchive<R>,
     name: &str,
-) -> Option<String> {
+) -> Result<String, SkipReason> {
     let bytes = read_zip_bytes_safe(archive, name)?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn local_name(raw: &[u8]) -> &[u8] {
@@ -236,16 +232,17 @@ fn is_docx_skip_tag(name: &str) -> bool {
     )
 }
 
-fn extract_docx_xml(
-    xml: &str,
+fn extract_docx_reader<R: BufRead>(
+    input: R,
     cancelled: &AtomicBool,
     block_index: &mut usize,
     out: &mut Vec<ExtractedBlock>,
 ) -> Result<(), ()> {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = Reader::from_reader(input);
     reader.config_mut().trim_text(false);
     reader.config_mut().check_end_names = false;
 
+    let mut buf = Vec::with_capacity(4096);
     let mut depth = 0usize;
     let mut skip_depth: Option<usize> = None;
     let mut p_stack: Vec<String> = Vec::new();
@@ -256,7 +253,8 @@ fn extract_docx_xml(
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        match reader.read_event() {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
             Ok(Event::Eof) => break,
             Ok(Event::Start(e)) => {
                 let full = String::from_utf8_lossy(e.name().as_ref()).into_owned();
@@ -367,7 +365,7 @@ pub fn extract_docx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     let mut doc_path = find_entry_ci(&mut archive, "word/document.xml");
     if doc_path.is_none()
         && let Some(rels_name) = find_entry_ci(&mut archive, "_rels/.rels")
-        && let Some(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
+        && let Ok(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
     {
         for (_, rel_type, target) in parse_rels(&rels_xml) {
             if rel_type.ends_with("/officeDocument") {
@@ -385,7 +383,7 @@ pub fn extract_docx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
 
     let mut parts = vec![doc_path.clone()];
     if let Some(rels_name) = find_entry_ci(&mut archive, &rels_path_for(&doc_path))
-        && let Some(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
+        && let Ok(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
     {
         for (_, rel_type, target) in parse_rels(&rels_xml) {
             if rel_type.ends_with("/header")
@@ -410,8 +408,14 @@ pub fn extract_docx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        if let Some(xml) = read_zip_string_safe(&mut archive, &part) {
-            extract_docx_xml(&xml, cancelled, &mut block_index, &mut blocks)?;
+        let Ok(entry) = archive.by_name(&part) else {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+        };
+        let limited = entry.take(MAX_XML_STREAM_BYTES + 1);
+        let mut reader = BufReader::new(limited);
+        extract_docx_reader(&mut reader, cancelled, &mut block_index, &mut blocks)?;
+        if reader.into_inner().limit() == 0 {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
         }
     }
     Ok(ExtractOutcome::Ok(blocks))
@@ -470,10 +474,14 @@ fn decode_xlsx_escapes(text: &str) -> String {
     out
 }
 
-fn parse_shared_strings(xml: &str, cancelled: &AtomicBool) -> Result<Vec<String>, ()> {
-    let mut reader = Reader::from_str(xml);
+fn parse_shared_strings_reader<R: BufRead>(
+    input: R,
+    cancelled: &AtomicBool,
+) -> Result<Vec<String>, ()> {
+    let mut reader = Reader::from_reader(input);
     reader.config_mut().trim_text(false);
     reader.config_mut().check_end_names = false;
+    let mut buf = Vec::with_capacity(4096);
     let mut strings = Vec::new();
     let mut in_si = false;
     let mut in_t = false;
@@ -484,7 +492,8 @@ fn parse_shared_strings(xml: &str, cancelled: &AtomicBool) -> Result<Vec<String>
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        match reader.read_event() {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
             Ok(Event::Eof) => break,
             Ok(Event::Start(e)) => match local_name(e.name().as_ref()) {
                 b"si" => {
@@ -517,18 +526,19 @@ fn parse_shared_strings(xml: &str, cancelled: &AtomicBool) -> Result<Vec<String>
     Ok(strings)
 }
 
-fn extract_xlsx_sheet(
-    xml: &str,
+fn extract_xlsx_sheet_reader<R: BufRead>(
+    input: R,
     sheet_index: usize,
     sheet_name: &str,
     shared_strings: &[String],
     cancelled: &AtomicBool,
     out: &mut Vec<ExtractedBlock>,
 ) -> Result<(), ()> {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = Reader::from_reader(input);
     reader.config_mut().trim_text(false);
     reader.config_mut().check_end_names = false;
 
+    let mut buf = Vec::with_capacity(4096);
     let mut cur_row = 0usize;
     let mut next_col = 0usize;
     let mut cell_row = 0usize;
@@ -544,7 +554,8 @@ fn extract_xlsx_sheet(
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        match reader.read_event() {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
             Ok(Event::Eof) => break,
             Ok(Event::Start(e)) => match local_name(e.name().as_ref()) {
                 b"row" => {
@@ -639,13 +650,14 @@ pub fn extract_xlsx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
 
     let workbook_path = find_entry_ci(&mut archive, "xl/workbook.xml")
         .unwrap_or_else(|| "xl/workbook.xml".to_string());
-    let Some(wb_xml) = read_zip_string_safe(&mut archive, &workbook_path) else {
-        return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+    let wb_xml = match read_zip_string_safe(&mut archive, &workbook_path) {
+        Ok(s) => s,
+        Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
     };
 
     let mut rel_map: HashMap<String, String> = HashMap::new();
     if let Some(rels_name) = find_entry_ci(&mut archive, &rels_path_for(&workbook_path))
-        && let Some(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
+        && let Ok(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
     {
         for (id, _, target) in parse_rels(&rels_xml) {
             rel_map.insert(id, resolve_zip_rel(&workbook_path, &target));
@@ -674,9 +686,17 @@ pub fn extract_xlsx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     }
 
     let shared_strings = if let Some(ss_name) = find_entry_ci(&mut archive, "xl/sharedStrings.xml")
-        && let Some(ss_xml) = read_zip_string_safe(&mut archive, &ss_name)
     {
-        parse_shared_strings(&ss_xml, cancelled)?
+        let Ok(entry) = archive.by_name(&ss_name) else {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+        };
+        let limited = entry.take(MAX_XML_STREAM_BYTES + 1);
+        let mut reader = BufReader::new(limited);
+        let parsed = parse_shared_strings_reader(&mut reader, cancelled)?;
+        if reader.into_inner().limit() == 0 {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+        }
+        parsed
     } else {
         Vec::new()
     };
@@ -689,15 +709,21 @@ pub fn extract_xlsx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         let Some(actual) = find_entry_ci(&mut archive, &target) else {
             continue;
         };
-        if let Some(xml) = read_zip_string_safe(&mut archive, &actual) {
-            extract_xlsx_sheet(
-                &xml,
-                sheet_index,
-                &sheet_name,
-                &shared_strings,
-                cancelled,
-                &mut blocks,
-            )?;
+        let Ok(entry) = archive.by_name(&actual) else {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+        };
+        let limited = entry.take(MAX_XML_STREAM_BYTES + 1);
+        let mut reader = BufReader::new(limited);
+        extract_xlsx_sheet_reader(
+            &mut reader,
+            sheet_index,
+            &sheet_name,
+            &shared_strings,
+            cancelled,
+            &mut blocks,
+        )?;
+        if reader.into_inner().limit() == 0 {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
         }
     }
 
@@ -708,11 +734,15 @@ pub fn extract_xlsx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
 // PPTX
 // ============================================================================
 
-fn extract_pptx_xml_paragraphs(xml: &str, cancelled: &AtomicBool) -> Result<Vec<String>, ()> {
-    let mut reader = Reader::from_str(xml);
+fn extract_pptx_xml_paragraphs_reader<R: BufRead>(
+    input: R,
+    cancelled: &AtomicBool,
+) -> Result<Vec<String>, ()> {
+    let mut reader = Reader::from_reader(input);
     reader.config_mut().trim_text(false);
     reader.config_mut().check_end_names = false;
 
+    let mut buf = Vec::with_capacity(4096);
     let mut paras = Vec::new();
     let mut in_p = false;
     let mut in_t = false;
@@ -722,7 +752,8 @@ fn extract_pptx_xml_paragraphs(xml: &str, cancelled: &AtomicBool) -> Result<Vec<
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        match reader.read_event() {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
             Ok(Event::Eof) => break,
             Ok(Event::Start(e)) => match local_name(e.name().as_ref()) {
                 b"p" => {
@@ -773,11 +804,11 @@ pub fn extract_pptx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     let mut slide_paths: Vec<String> = Vec::new();
 
     if let Some(pres) = pres_path
-        && let Some(pres_xml) = read_zip_string_safe(&mut archive, &pres)
+        && let Ok(pres_xml) = read_zip_string_safe(&mut archive, &pres)
     {
         let mut rel_map: HashMap<String, String> = HashMap::new();
         if let Some(rels_name) = find_entry_ci(&mut archive, &rels_path_for(&pres))
-            && let Some(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
+            && let Ok(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
         {
             for (id, rel_type, target) in parse_rels(&rels_xml) {
                 if rel_type.ends_with("/slide") {
@@ -832,8 +863,13 @@ pub fn extract_pptx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         let Some(actual) = find_entry_ci(&mut archive, &sp) else {
             continue;
         };
-        if let Some(xml) = read_zip_string_safe(&mut archive, &actual) {
-            for para in extract_pptx_xml_paragraphs(&xml, cancelled)? {
+        {
+            let Ok(entry) = archive.by_name(&actual) else {
+                return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+            };
+            let limited = entry.take(MAX_XML_STREAM_BYTES + 1);
+            let mut reader = BufReader::new(limited);
+            for para in extract_pptx_xml_paragraphs_reader(&mut reader, cancelled)? {
                 blocks.push(ExtractedBlock {
                     text: para,
                     locator: BlockLocator::Pptx {
@@ -842,17 +878,23 @@ pub fn extract_pptx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
                     },
                 });
             }
+            if reader.into_inner().limit() == 0 {
+                return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+            }
         }
         if let Some(rels_name) = find_entry_ci(&mut archive, &rels_path_for(&actual))
-            && let Some(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
+            && let Ok(rels_xml) = read_zip_string_safe(&mut archive, &rels_name)
         {
             for (_, rel_type, target) in parse_rels(&rels_xml) {
                 if rel_type.ends_with("/notesSlide") {
                     let resolved = resolve_zip_rel(&actual, &target);
-                    if let Some(notes_actual) = find_entry_ci(&mut archive, &resolved)
-                        && let Some(nxml) = read_zip_string_safe(&mut archive, &notes_actual)
-                    {
-                        for para in extract_pptx_xml_paragraphs(&nxml, cancelled)? {
+                    if let Some(notes_actual) = find_entry_ci(&mut archive, &resolved) {
+                        let Ok(entry) = archive.by_name(&notes_actual) else {
+                            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+                        };
+                        let limited = entry.take(MAX_XML_STREAM_BYTES + 1);
+                        let mut reader = BufReader::new(limited);
+                        for para in extract_pptx_xml_paragraphs_reader(&mut reader, cancelled)? {
                             blocks.push(ExtractedBlock {
                                 text: para,
                                 locator: BlockLocator::Pptx {
@@ -860,6 +902,9 @@ pub fn extract_pptx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
                                     in_notes: true,
                                 },
                             });
+                        }
+                        if reader.into_inner().limit() == 0 {
+                            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
                         }
                     }
                     break;
@@ -882,7 +927,7 @@ fn epub_has_drm<R: Read + Seek>(archive: &mut zip::ZipArchive<R>) -> bool {
     let Some(enc_name) = find_entry_ci(archive, "META-INF/encryption.xml") else {
         return false;
     };
-    let Some(xml) = read_zip_string_safe(archive, &enc_name) else {
+    let Ok(xml) = read_zip_string_safe(archive, &enc_name) else {
         return true;
     };
     let mut reader = Reader::from_str(&xml);
@@ -917,8 +962,9 @@ pub fn extract_epub_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     let Some(container_name) = find_entry_ci(&mut archive, "META-INF/container.xml") else {
         return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
     };
-    let Some(container_xml) = read_zip_string_safe(&mut archive, &container_name) else {
-        return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+    let container_xml = match read_zip_string_safe(&mut archive, &container_name) {
+        Ok(s) => s,
+        Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
     };
 
     let mut opf_raw: Option<String> = None;
@@ -946,8 +992,9 @@ pub fn extract_epub_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     let Some(opf_path) = find_entry_ci(&mut archive, &resolve_zip_rel("", &opf_raw)) else {
         return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
     };
-    let Some(opf_xml) = read_zip_string_safe(&mut archive, &opf_path) else {
-        return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+    let opf_xml = match read_zip_string_safe(&mut archive, &opf_path) {
+        Ok(s) => s,
+        Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
     };
 
     let mut manifest: HashMap<String, String> = HashMap::new();
@@ -994,8 +1041,9 @@ pub fn extract_epub_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         let Some(actual) = find_entry_ci(&mut archive, target) else {
             continue;
         };
-        let Some(bytes) = read_zip_bytes_safe(&mut archive, &actual) else {
-            continue;
+        let bytes = match read_zip_bytes_safe(&mut archive, &actual) {
+            Ok(b) => b,
+            Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
         };
         let Some(text) = decode_smart_text(&bytes) else {
             continue;
@@ -1130,7 +1178,7 @@ pub fn extract_xmind_file(path: &Path, cancelled: &AtomicBool) -> Result<Extract
     };
 
     if let Some(m_name) = find_entry_ci(&mut archive, "manifest.json")
-        && let Some(m_str) = read_zip_string_safe(&mut archive, &m_name)
+        && let Ok(m_str) = read_zip_string_safe(&mut archive, &m_name)
         && let Ok(Value::Object(manifest)) = serde_json::from_str::<Value>(&m_str)
         && let Some(Value::Object(entries)) = manifest.get("file-entries")
         && entries
@@ -1143,8 +1191,9 @@ pub fn extract_xmind_file(path: &Path, cancelled: &AtomicBool) -> Result<Extract
     let Some(content_name) = find_entry_ci(&mut archive, "content.json") else {
         return Ok(ExtractOutcome::Skipped(SkipReason::Unsupported));
     };
-    let Some(content_str) = read_zip_string_safe(&mut archive, &content_name) else {
-        return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+    let content_str = match read_zip_string_safe(&mut archive, &content_name) {
+        Ok(s) => s,
+        Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
     };
     let Ok(Value::Array(sheets)) = serde_json::from_str::<Value>(content_str.trim_start_matches('\u{FEFF}')) else {
         return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));

@@ -172,28 +172,52 @@ pub fn extract_text_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
     let mut line_number: usize = 1;
     let mut line_u16_start: usize = 0;
     let mut cur_u16_offset: usize = 0;
+    // Normalize CRLF / standalone CR to LF (1 UTF-16 code unit per line break) so offsets match
+    // the mobile Markdown/text editor (`\r\n` -> `\n`).
+    let mut pending_cr = false;
 
     let mut feed_decoded = |chunk_str: &str| {
         for ch in chunk_str.chars() {
-            let u16_len = ch.len_utf16();
-            if ch == '\n' {
-                let trimmed_cr = pending_line.strip_suffix('\r').unwrap_or(&pending_line);
-                if !trimmed_cr.trim().is_empty() {
+            if pending_cr {
+                if !pending_line.trim().is_empty() {
                     blocks.push(ExtractedBlock {
-                        text: trimmed_cr.to_string(),
+                        text: std::mem::take(&mut pending_line),
                         locator: BlockLocator::Text {
                             line_number,
                             char_offset: line_u16_start,
                         },
                     });
+                } else {
+                    pending_line.clear();
                 }
-                pending_line.clear();
                 line_number += 1;
-                cur_u16_offset += u16_len;
+                cur_u16_offset += 1;
+                line_u16_start = cur_u16_offset;
+                pending_cr = false;
+                if ch == '\n' {
+                    continue;
+                }
+            }
+            if ch == '\r' {
+                pending_cr = true;
+            } else if ch == '\n' {
+                if !pending_line.trim().is_empty() {
+                    blocks.push(ExtractedBlock {
+                        text: std::mem::take(&mut pending_line),
+                        locator: BlockLocator::Text {
+                            line_number,
+                            char_offset: line_u16_start,
+                        },
+                    });
+                } else {
+                    pending_line.clear();
+                }
+                line_number += 1;
+                cur_u16_offset += 1;
                 line_u16_start = cur_u16_offset;
             } else {
                 pending_line.push(ch);
-                cur_u16_offset += u16_len;
+                cur_u16_offset += ch.len_utf16();
             }
         }
     };
@@ -254,10 +278,9 @@ pub fn extract_text_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         pending_len = after_n;
     }
 
-    let final_line = pending_line.strip_suffix('\r').unwrap_or(&pending_line);
-    if !final_line.trim().is_empty() {
+    if !pending_line.trim().is_empty() {
         blocks.push(ExtractedBlock {
-            text: final_line.to_string(),
+            text: pending_line,
             locator: BlockLocator::Text {
                 line_number,
                 char_offset: line_u16_start,
@@ -303,6 +326,7 @@ pub fn stream_match_text_file(
     let mut line_number: usize = 1;
     let mut line_u16_start: usize = 0;
     let mut cur_u16_offset: usize = 0;
+    let mut pending_cr = false;
 
     let mut flush_line = |line_text: &str, ln: usize, u16_start: usize| {
         if !line_text.trim().is_empty() {
@@ -319,17 +343,28 @@ pub fn stream_match_text_file(
 
     let mut feed_decoded = |chunk_str: &str| {
         for ch in chunk_str.chars() {
-            let u16_len = ch.len_utf16();
-            if ch == '\n' {
-                let trimmed_cr = pending_line.strip_suffix('\r').unwrap_or(&pending_line);
-                flush_line(trimmed_cr, line_number, line_u16_start);
+            if pending_cr {
+                flush_line(&pending_line, line_number, line_u16_start);
                 pending_line.clear();
                 line_number += 1;
-                cur_u16_offset += u16_len;
+                cur_u16_offset += 1;
+                line_u16_start = cur_u16_offset;
+                pending_cr = false;
+                if ch == '\n' {
+                    continue;
+                }
+            }
+            if ch == '\r' {
+                pending_cr = true;
+            } else if ch == '\n' {
+                flush_line(&pending_line, line_number, line_u16_start);
+                pending_line.clear();
+                line_number += 1;
+                cur_u16_offset += 1;
                 line_u16_start = cur_u16_offset;
             } else {
                 pending_line.push(ch);
-                cur_u16_offset += u16_len;
+                cur_u16_offset += ch.len_utf16();
                 // Bound memory if a single unbroken line exceeds 2 MiB of chars.
                 if pending_line.len() >= CHUNK_BYTES * 8 {
                     flush_line(&pending_line, line_number, line_u16_start);
@@ -396,8 +431,7 @@ pub fn stream_match_text_file(
         pending_len = after_n;
     }
 
-    let final_line = pending_line.strip_suffix('\r').unwrap_or(&pending_line);
-    flush_line(final_line, line_number, line_u16_start);
+    flush_line(&pending_line, line_number, line_u16_start);
 
     Ok(Ok(hits))
 }

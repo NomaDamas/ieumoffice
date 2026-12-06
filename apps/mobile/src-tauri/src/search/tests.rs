@@ -477,6 +477,7 @@ fn search_index_enforces_backup_exclusion_ai_isolation_and_folder_purge() {
     }];
     idx.put_blocks("doc_a", "folder:f1", Some(120), Some(1000), &blocks);
     idx.put_blocks("doc_b", "folder:f2", Some(240), Some(2000), &blocks);
+    idx.flush();
 
     // Verify manifest explicitly marks `aiReadable: false`.
     let manifest_raw = std::fs::read_to_string(idx.dir().join("manifest.json")).unwrap();
@@ -948,4 +949,309 @@ fn large_text_file_streams_fast_with_fast_prefilter() {
     assert!(res[0].sentence.contains("위약금"));
     assert!(res[1].sentence.contains("보증금"));
     assert!(ms < 5_000, "5MB streaming search took too long: {ms}ms");
+}
+
+#[test]
+fn docx_and_html_occurrence_handles_or_duplicates_and_excluded_sentences() {
+    // Case A: OR multiple terms -> each term counts its own occurrence independently.
+    let or_blocks = vec![
+        ExtractedBlock {
+            text: "첫 문장은 위약금 조항입니다.".to_string(),
+            locator: BlockLocator::Docx { block_index: 0 },
+        },
+        ExtractedBlock {
+            text: "둘째 문장은 보증금 반환입니다.".to_string(),
+            locator: BlockLocator::Docx { block_index: 1 },
+        },
+        ExtractedBlock {
+            text: "셋째 문장은 추가 보증금 정산입니다.".to_string(),
+            locator: BlockLocator::Docx { block_index: 2 },
+        },
+    ];
+    let q_or = CompiledQuery::compile(
+        &["위약금".to_string(), "보증금".to_string()],
+        &SearchOptions::default(),
+    )
+    .unwrap();
+    let hits_or = match_blocks("d-or", &or_blocks, &q_or);
+    assert_eq!(hits_or.len(), 3);
+    assert!(matches!(hits_or[0].location, DocumentJumpTarget::Docx { occurrence: Some(0), .. }));
+    assert!(matches!(hits_or[1].location, DocumentJumpTarget::Docx { occurrence: Some(0), .. }));
+    assert!(matches!(hits_or[2].location, DocumentJumpTarget::Docx { occurrence: Some(1), .. }));
+
+    // Case B: Same word appears twice in sentence 1 -> sentence 2 must get occurrence = 2!
+    let dup_blocks = vec![
+        ExtractedBlock {
+            text: "확인 후 재확인 합니다. 최종 확인 결과입니다.".to_string(),
+            locator: BlockLocator::Html { block_index: 0 },
+        },
+    ];
+    let q_dup = CompiledQuery::compile(&["확인".to_string()], &SearchOptions::default()).unwrap();
+    let hits_dup = match_blocks("d-dup", &dup_blocks, &q_dup);
+    assert_eq!(hits_dup.len(), 2);
+    assert!(matches!(hits_dup[0].location, DocumentJumpTarget::Html { occurrence: Some(0), .. }));
+    assert!(matches!(hits_dup[1].location, DocumentJumpTarget::Html { occurrence: Some(2), .. }));
+
+    // Case C: Excluded sentence still contains the word in the rendered doc -> matched sentence gets occurrence = 1!
+    let excl_blocks = vec![
+        ExtractedBlock {
+            text: "위약금 초안 문구입니다.".to_string(),
+            locator: BlockLocator::Docx { block_index: 0 },
+        },
+        ExtractedBlock {
+            text: "위약금 최종 확정 문구입니다.".to_string(),
+            locator: BlockLocator::Docx { block_index: 1 },
+        },
+    ];
+    let q_excl = CompiledQuery::compile(
+        &["위약금".to_string(), "-초안".to_string()],
+        &SearchOptions::default(),
+    )
+    .unwrap();
+    let hits_excl = match_blocks("d-excl", &excl_blocks, &q_excl);
+    assert_eq!(hits_excl.len(), 1);
+    assert!(matches!(hits_excl[0].location, DocumentJumpTarget::Docx { occurrence: Some(1), .. }));
+}
+
+#[test]
+fn whole_word_allows_korean_particles_and_blocks_leading_prefix_and_english_suffix() {
+    let blocks = vec![
+        ExtractedBlock {
+            text: "확인이 필요합니다. 확인합니다. 재확인 대상입니다. pay now or payment later.".to_string(),
+            locator: BlockLocator::Text {
+                line_number: 1,
+                char_offset: 0,
+            },
+        },
+    ];
+    let opts = SearchOptions {
+        whole_word: true,
+        ..SearchOptions::default()
+    };
+    let q_ko = CompiledQuery::compile(&["확인".to_string()], &opts).unwrap();
+    let hits_ko = match_blocks("d-ko", &blocks, &q_ko);
+    assert_eq!(hits_ko.len(), 2, "expected 확인이 & 확인합니다, excluding 재확인");
+    assert!(hits_ko[0].sentence.contains("확인이"));
+    assert!(hits_ko[1].sentence.contains("확인합니다"));
+
+    let q_en = CompiledQuery::compile(&["pay".to_string()], &opts).unwrap();
+    let hits_en = match_blocks("d-en", &blocks, &q_en);
+    assert_eq!(hits_en.len(), 1);
+    assert_eq!(hits_en[0].highlights.len(), 1, "must match 'pay' only, not 'payment'");
+}
+
+#[test]
+fn crlf_text_offsets_match_lf_normalized_editor_offsets() {
+    use crate::search::extract_text::extract_text_file;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path().join("crlf.md");
+    let raw = "첫줄입니다\r\n둘째줄 위약금 확인\r\n셋째줄 보증금 반환";
+    std::fs::write(&p, raw.as_bytes()).unwrap();
+
+    let cancel = AtomicBool::new(false);
+    let ExtractOutcome::Ok(blocks) = extract_text_file(&p, &cancel).unwrap() else {
+        panic!("expected text blocks");
+    };
+    let q = CompiledQuery::compile(
+        &["위약금".to_string(), "보증금".to_string()],
+        &SearchOptions::default(),
+    )
+    .unwrap();
+    let hits = match_blocks("d-crlf", &blocks, &q);
+    assert_eq!(hits.len(), 2);
+
+    let normalized = raw.replace("\r\n", "\n");
+    let expected_pen: usize = normalized[..normalized.find("위약금").unwrap()]
+        .chars()
+        .map(char::len_utf16)
+        .sum();
+    let expected_dep: usize = normalized[..normalized.find("보증금").unwrap()]
+        .chars()
+        .map(char::len_utf16)
+        .sum();
+    assert!(matches!(
+        hits[0].location,
+        DocumentJumpTarget::Text { line_number: 2, char_offset, char_length: 3, .. }
+            if char_offset == expected_pen
+    ));
+    assert!(matches!(
+        hits[1].location,
+        DocumentJumpTarget::Text { line_number: 3, char_offset, char_length: 3, .. }
+            if char_offset == expected_dep
+    ));
+}
+
+#[test]
+fn hwpx_table_cells_mark_nested_and_omit_body_offsets() {
+    use crate::search::extract_hwp::extract_hwpx_file;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let hwpx = tmp.path().join("table.hwpx");
+    {
+        let f = std::fs::File::create(&hwpx).unwrap();
+        let mut z = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default();
+        z.start_file("Contents/section0.xml", opts).unwrap();
+        z.write_all(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">
+  <hp:p><hp:run><hp:t>본문 위약금 조항입니다.</hp:t></hp:run></hp:p>
+  <hp:p>
+    <hp:tbl><hp:tr><hp:tc><hp:subList>
+      <hp:p><hp:run><hp:t>표 안쪽 위약금 항목</hp:t></hp:run></hp:p>
+    </hp:subList></hp:tc></hp:tr></hp:tbl>
+  </hp:p>
+</hs:sec>"#
+                .as_bytes(),
+        )
+        .unwrap();
+        z.finish().unwrap();
+    }
+
+    let cancel = AtomicBool::new(false);
+    let ExtractOutcome::Ok(blocks) = extract_hwpx_file(&hwpx, &cancel).unwrap() else {
+        panic!("expected hwpx blocks");
+    };
+    let q = CompiledQuery::compile(&["위약금".to_string()], &SearchOptions::default()).unwrap();
+    let hits = match_blocks("d-hwpx", &blocks, &q);
+    assert_eq!(hits.len(), 2);
+    assert!(matches!(
+        hits[0].location,
+        DocumentJumpTarget::Hwp { offset: Some(_), length: Some(3), .. }
+    ));
+    assert!(matches!(
+        hits[1].location,
+        DocumentJumpTarget::Hwp { offset: None, length: None, .. }
+    ));
+}
+
+#[test]
+fn pdf_backpressure_caps_staged_cache_and_folder_unlink_prevents_index_revival() {
+    use crate::search::types::{PdfExtractedPagePayload, PendingPdfExtract};
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    let tmp = tempfile::tempdir().unwrap();
+    let app_dir = tmp.path().join("app");
+    std::fs::create_dir_all(&app_dir).unwrap();
+
+    let bridge = Arc::new(HostFileBridge::new());
+    bridge.set_cache_dir(tmp.path().join("cache"));
+    let tree_uri = "content://tree/pdf-backpressure";
+    bridge.add_tree(tree_uri, "PDFs");
+    for i in 1..=5 {
+        bridge.add_tree_file(
+            tree_uri,
+            &format!("doc_{i}.pdf"),
+            b"%PDF-1.4\n%%EOF\n",
+            "application/pdf",
+            1000 + i as i64,
+        );
+    }
+    bridge.grant_tree_for_test(tree_uri);
+
+    let files = Arc::new(MobileFileService::new(app_dir.clone(), bridge.clone()).unwrap());
+    let folder_id = "pdf-bp-folder".to_string();
+    files
+        .folder_store()
+        .update(|list| {
+            list.push(crate::storage::home::StoredFolder {
+                id: folder_id.clone(),
+                uri: tree_uri.to_string(),
+                name: "PDFs".to_string(),
+                added_at: 1,
+            });
+            Ok(())
+        })
+        .unwrap();
+    let svc = Arc::new(DocSearchService::new(app_dir.clone(), files.clone()));
+
+    let pending_queue = Arc::new(Mutex::new(Vec::<PendingPdfExtract>::new()));
+    let finished = Arc::new(AtomicBool::new(false));
+    let q_sink = pending_queue.clone();
+    let fin_sink = finished.clone();
+
+    let resp = svc
+        .start_search(
+            StartSearchRequest {
+                scope: SearchScope::Folder {
+                    folder_id: folder_id.clone(),
+                    sub_path: vec![],
+                    label: None,
+                },
+                terms: vec!["위약금".to_string()],
+                raw_query: None,
+                options: SearchOptions::default(),
+            },
+            Arc::new(move |ev| match ev {
+                DocSearchEvent::PdfNeeded { pdf, .. } => {
+                    q_sink.lock().unwrap().push(pdf);
+                }
+                DocSearchEvent::Finished { .. } => {
+                    fin_sink.store(true, Ordering::Release);
+                }
+                _ => {}
+            }),
+        )
+        .unwrap();
+
+    // Wait briefly so workers fill up to the backpressure window (max 2 staged PDFs).
+    std::thread::sleep(Duration::from_millis(120));
+    let staged_before_submit = pending_queue.lock().unwrap().len();
+    assert!(
+        staged_before_submit <= 2,
+        "expected backpressure <= 2 pending PDFs, got {staged_before_submit}"
+    );
+
+    // Drain all 5 PDFs one by one and confirm search completes cleanly.
+    let mut processed = 0usize;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !finished.load(Ordering::Acquire) {
+        assert!(Instant::now() < deadline, "PDF backpressure search timed out");
+        let next = pending_queue.lock().unwrap().pop();
+        if let Some(pdf) = next {
+            processed += 1;
+            svc.submit_pdf_pages(SubmitPdfPagesPayload {
+                job_id: resp.job_id.clone(),
+                doc_id: pdf.doc_id,
+                status: PdfExtractStatus::Ok,
+                pages: vec![PdfExtractedPagePayload {
+                    page: 1,
+                    text: "위약금 검토 완료.".to_string(),
+                    has_text_layer: true,
+                }],
+            })
+            .unwrap();
+        } else {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    assert_eq!(processed, 5);
+    assert_eq!(svc.index_stats().doc_count, 5);
+
+    // Verify batched manifest persisted and reloads cleanly on restart.
+    let reloaded = SearchIndex::open(&app_dir, None);
+    assert_eq!(reloaded.stats().doc_count, 5);
+
+    // Unlink folder + purge, then verify late `put_blocks_if` cannot revive index entries.
+    svc.cancel_searches_for_folder(&folder_id);
+    files
+        .folder_store()
+        .update(|list| {
+            list.retain(|f| f.id != folder_id);
+            Ok(())
+        })
+        .unwrap();
+    svc.purge_folder_index(&folder_id);
+    assert_eq!(svc.index_stats().doc_count, 0);
+    svc.index().put_blocks_if(
+        "late-doc",
+        &format!("folder:{folder_id}"),
+        Some(100),
+        Some(1000),
+        &[],
+        || files.folder_store().get(&folder_id).ok().flatten().is_some(),
+    );
+    assert_eq!(svc.index_stats().doc_count, 0);
 }

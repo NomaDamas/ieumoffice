@@ -2,7 +2,7 @@ use crate::search::types::{BlockLocator, ExtractOutcome, ExtractedBlock, SkipRea
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -14,9 +14,12 @@ const HWP3_SIGNATURE: &[u8] = b"HWP Document File";
 const HWPTAG_PARA_HEADER: u16 = 66;
 const HWPTAG_PARA_TEXT: u16 = 67;
 
-/// Maximum uncompressed size allowed for a single XML entry in HWPX (guard against zip bombs).
-const MAX_HWPX_ENTRY_BYTES: u64 = 128 * 1024 * 1024;
-const MAX_HWPX_RATIO: u64 = 200;
+/// Maximum uncompressed size allowed for small HWPX metadata files (`manifest.xml`, `settings.xml`).
+const MAX_HWPX_META_BYTES: u64 = 16 * 1024 * 1024;
+/// Safety cap on a single HWP 5 `HWPTAG_PARA_TEXT` record body (16 MiB).
+const MAX_HWP5_PARA_TEXT_BYTES: u64 = 16 * 1024 * 1024;
+/// Safety cap on total decompressed bytes streamed from one HWP 5 section (guard against deflate bombs).
+const MAX_HWP5_SECTION_STREAM_BYTES: u64 = 512 * 1024 * 1024;
 
 /// Extracts structured paragraph blocks from an `.hwp` or `.hwpx` file on disk.
 /// Never loads `/BinData/*` images and never boots `rhwp` WASM.
@@ -161,16 +164,22 @@ pub fn extract_hwp5_bytes(bytes: &[u8], cancelled: &AtomicBool) -> Result<Extrac
 
         let mut top_para: usize = 0;
         let mut saw_any_top_para = false;
+        let mut in_nested_para = false;
 
         for rec in &records {
             if cancelled.load(Ordering::Acquire) {
                 return Err(());
             }
-            if rec.tag == HWPTAG_PARA_HEADER && rec.level == 0 {
-                if saw_any_top_para {
-                    top_para += 1;
+            if rec.tag == HWPTAG_PARA_HEADER {
+                if rec.level == 0 {
+                    if saw_any_top_para {
+                        top_para += 1;
+                    } else {
+                        saw_any_top_para = true;
+                    }
+                    in_nested_para = false;
                 } else {
-                    saw_any_top_para = true;
+                    in_nested_para = true;
                 }
             } else if rec.tag == HWPTAG_PARA_TEXT {
                 let body = &stream[rec.body..rec.end];
@@ -182,6 +191,7 @@ pub fn extract_hwp5_bytes(bytes: &[u8], cancelled: &AtomicBool) -> Result<Extrac
                             section: sec,
                             para: top_para,
                             path: Vec::new(),
+                            in_nested: in_nested_para,
                         },
                     });
                 }
@@ -189,6 +199,101 @@ pub fn extract_hwp5_bytes(bytes: &[u8], cancelled: &AtomicBool) -> Result<Extrac
         }
     }
     Ok(ExtractOutcome::Ok(blocks))
+}
+
+/// Streams HWP 5 records incrementally from `reader` (deflated or raw) so large sections never
+/// inflate into a single unbounded buffer in RAM.
+fn stream_hwp5_section_records<R: Read>(
+    reader: &mut R,
+    sec: usize,
+    cancelled: &AtomicBool,
+    blocks: &mut Vec<ExtractedBlock>,
+) -> Result<Result<(), SkipReason>, ()> {
+    let mut limited = reader.take(MAX_HWP5_SECTION_STREAM_BYTES + 1);
+    let mut top_para: usize = 0;
+    let mut saw_any_top_para = false;
+    let mut in_nested_para = false;
+    let mut para_buf: Vec<u8> = Vec::new();
+    let mut header_buf = [0u8; 4];
+
+    loop {
+        if cancelled.load(Ordering::Acquire) {
+            return Err(());
+        }
+        // Read 4-byte record header (clean EOF only at record boundary).
+        let mut got = 0usize;
+        while got < 4 {
+            match limited.read(&mut header_buf[got..]) {
+                Ok(0) => {
+                    if got == 0 {
+                        return Ok(Ok(()));
+                    }
+                    return Ok(Err(SkipReason::Corrupt));
+                }
+                Ok(n) => got += n,
+                Err(_) => return Ok(Err(SkipReason::Corrupt)),
+            }
+        }
+        if limited.limit() == 0 {
+            return Ok(Err(SkipReason::Corrupt));
+        }
+        let word = u32::from_le_bytes(header_buf);
+        let tag = (word & 0x3ff) as u16;
+        let level = ((word >> 10) & 0x3ff) as u16;
+        let mut size = (word >> 20) as u64;
+        if size == 0xfff {
+            let mut ext_buf = [0u8; 4];
+            if limited.read_exact(&mut ext_buf).is_err() {
+                return Ok(Err(SkipReason::Corrupt));
+            }
+            size = u32::from_le_bytes(ext_buf) as u64;
+        }
+        if size > limited.limit() {
+            return Ok(Err(SkipReason::Corrupt));
+        }
+
+        if tag == HWPTAG_PARA_HEADER {
+            if level == 0 {
+                if saw_any_top_para {
+                    top_para += 1;
+                } else {
+                    saw_any_top_para = true;
+                }
+                in_nested_para = false;
+            } else {
+                in_nested_para = true;
+            }
+            if size > 0 {
+                let mut skip = limited.by_ref().take(size);
+                if std::io::copy(&mut skip, &mut std::io::sink()).is_err() || skip.limit() > 0 {
+                    return Ok(Err(SkipReason::Corrupt));
+                }
+            }
+        } else if tag == HWPTAG_PARA_TEXT && size <= MAX_HWP5_PARA_TEXT_BYTES {
+            para_buf.clear();
+            para_buf.resize(size as usize, 0);
+            if limited.read_exact(&mut para_buf).is_err() {
+                return Ok(Err(SkipReason::Corrupt));
+            }
+            let text = decode_hwp5_para_text(&para_buf);
+            if !text.trim().is_empty() {
+                blocks.push(ExtractedBlock {
+                    text,
+                    locator: BlockLocator::Hwp {
+                        section: sec,
+                        para: top_para,
+                        path: Vec::new(),
+                        in_nested: in_nested_para,
+                    },
+                });
+            }
+        } else if size > 0 {
+            let mut skip = limited.by_ref().take(size);
+            if std::io::copy(&mut skip, &mut std::io::sink()).is_err() || skip.limit() > 0 {
+                return Ok(Err(SkipReason::Corrupt));
+            }
+        }
+    }
 }
 
 fn extract_hwp5_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractOutcome, ()> {
@@ -239,49 +344,18 @@ fn extract_hwp5_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractOutco
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        let Some(raw) = read_cfb_stream(&mut comp, &stream_path) else {
-            continue;
+        let Ok(stream) = comp.open_stream(&stream_path) else {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
         };
-        let stream = if compressed {
-            let mut dec = flate2::read::DeflateDecoder::new(raw.as_slice());
-            let mut inflated = Vec::new();
-            if dec.read_to_end(&mut inflated).is_err() {
-                continue;
-            }
-            inflated
+        let sec_res = if compressed {
+            let mut dec = flate2::read::DeflateDecoder::new(BufReader::new(stream));
+            stream_hwp5_section_records(&mut dec, sec, cancelled, &mut blocks)?
         } else {
-            raw
+            let mut raw = BufReader::new(stream);
+            stream_hwp5_section_records(&mut raw, sec, cancelled, &mut blocks)?
         };
-        let Some(records) = hwp5_wasm::parse_records_inner(&stream) else {
-            continue;
-        };
-
-        let mut top_para: usize = 0;
-        let mut saw_any_top_para = false;
-        for rec in &records {
-            if cancelled.load(Ordering::Acquire) {
-                return Err(());
-            }
-            if rec.tag == HWPTAG_PARA_HEADER && rec.level == 0 {
-                if saw_any_top_para {
-                    top_para += 1;
-                } else {
-                    saw_any_top_para = true;
-                }
-            } else if rec.tag == HWPTAG_PARA_TEXT {
-                let body = &stream[rec.body..rec.end];
-                let text = decode_hwp5_para_text(body);
-                if !text.trim().is_empty() {
-                    blocks.push(ExtractedBlock {
-                        text,
-                        locator: BlockLocator::Hwp {
-                            section: sec,
-                            para: top_para,
-                            path: Vec::new(),
-                        },
-                    });
-                }
-            }
+        if let Err(reason) = sec_res {
+            return Ok(ExtractOutcome::Skipped(reason));
         }
     }
 
@@ -325,26 +399,20 @@ fn read_cfb_stream<F: Read + std::io::Seek>(
     Some(buf)
 }
 
-fn safe_read_zip_string<R: Read + std::io::Seek>(
+fn safe_read_zip_meta<R: Read + std::io::Seek>(
     archive: &mut zip::ZipArchive<R>,
     name: &str,
-) -> Option<String> {
-    let entry = archive.by_name(name).ok()?;
-    let comp_size = entry.compressed_size();
-    let uncomp_size = entry.size();
-    if uncomp_size > MAX_HWPX_ENTRY_BYTES {
-        return None;
-    }
-    if comp_size > 0 && uncomp_size / comp_size > MAX_HWPX_RATIO && uncomp_size > 1024 * 1024 {
-        return None;
-    }
-    let mut limited = entry.take(MAX_HWPX_ENTRY_BYTES + 1);
+) -> Result<String, SkipReason> {
+    let entry = archive.by_name(name).map_err(|_| SkipReason::Corrupt)?;
+    let mut limited = entry.take(MAX_HWPX_META_BYTES + 1);
     let mut bytes = Vec::new();
-    limited.read_to_end(&mut bytes).ok()?;
-    if bytes.len() as u64 > MAX_HWPX_ENTRY_BYTES {
-        return None;
+    limited
+        .read_to_end(&mut bytes)
+        .map_err(|_| SkipReason::Corrupt)?;
+    if bytes.len() as u64 > MAX_HWPX_META_BYTES {
+        return Err(SkipReason::Corrupt);
     }
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn local_xml_name(raw: &[u8]) -> &[u8] {
@@ -392,16 +460,21 @@ pub fn extract_hwpx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         }
     }
 
-    if let Some(m) = manifest_name
-        && let Some(xml) = safe_read_zip_string(&mut archive, &m)
-        && (xml.contains("encryption-data") || xml.contains("odf:encryption-data"))
-    {
-        return Ok(ExtractOutcome::Skipped(SkipReason::Encrypted));
+    if let Some(m) = manifest_name {
+        let xml = match safe_read_zip_meta(&mut archive, &m) {
+            Ok(x) => x,
+            Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
+        };
+        if xml.contains("encryption-data") || xml.contains("odf:encryption-data") {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Encrypted));
+        }
     }
     for s in settings_names {
-        if let Some(xml) = safe_read_zip_string(&mut archive, &s)
-            && (xml.contains("distribute=\"1\"") || xml.contains("distribution=\"true\""))
-        {
+        let xml = match safe_read_zip_meta(&mut archive, &s) {
+            Ok(x) => x,
+            Err(reason) => return Ok(ExtractOutcome::Skipped(reason)),
+        };
+        if xml.contains("distribute=\"1\"") || xml.contains("distribution=\"true\"") {
             return Ok(ExtractOutcome::Skipped(SkipReason::Distribution));
         }
     }
@@ -416,62 +489,80 @@ pub fn extract_hwpx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        let Some(xml) = safe_read_zip_string(&mut archive, &entry_name) else {
-            continue;
+        let Ok(entry) = archive.by_name(&entry_name) else {
+            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
         };
-        extract_hwpx_section_xml(&xml, sec_idx, cancelled, &mut blocks)?;
+        let mut reader = BufReader::new(entry);
+        extract_hwpx_section_reader(&mut reader, sec_idx, cancelled, &mut blocks)?;
     }
 
     Ok(ExtractOutcome::Ok(blocks))
 }
 
-fn extract_hwpx_section_xml(
-    xml: &str,
+fn is_hwpx_nested_container(local: &[u8]) -> bool {
+    matches!(
+        local,
+        b"tbl" | b"tc" | b"subList" | b"footNote" | b"endNote" | b"header" | b"footer"
+    )
+}
+
+fn extract_hwpx_section_reader<R: BufRead>(
+    input: R,
     sec_idx: usize,
     cancelled: &AtomicBool,
     out: &mut Vec<ExtractedBlock>,
 ) -> Result<(), ()> {
-    let mut reader = Reader::from_str(xml);
+    let mut reader = Reader::from_reader(input);
     reader.config_mut().trim_text(false);
     reader.config_mut().check_end_names = false;
 
+    let mut buf = Vec::with_capacity(4096);
     let mut p_stack: Vec<String> = Vec::new();
     let mut top_para_idx: usize = 0;
+    let mut nested_depth: usize = 0;
     let mut in_text = false;
 
     loop {
         if cancelled.load(Ordering::Acquire) {
             return Err(());
         }
-        match reader.read_event() {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
             Ok(Event::Eof) => break,
-            Ok(Event::Start(e)) => match local_xml_name(e.name().as_ref()) {
-                b"p" => {
-                    p_stack.push(String::new());
+            Ok(Event::Start(e)) => {
+                let qname = e.name();
+                let local = local_xml_name(qname.as_ref());
+                if is_hwpx_nested_container(local) {
+                    nested_depth += 1;
                 }
-                b"t" => {
-                    in_text = true;
-                }
-                b"tab" => {
-                    if let Some(cur) = p_stack.last_mut() {
-                        cur.push('\t');
+                match local {
+                    b"p" => {
+                        p_stack.push(String::new());
                     }
-                }
-                b"lineBreak" => {
-                    if let Some(cur) = p_stack.last_mut() {
-                        cur.push('\n');
+                    b"t" => {
+                        in_text = true;
                     }
-                }
-                b"fwSpace" | b"nbSpace" => {
-                    if let Some(cur) = p_stack.last_mut() {
-                        cur.push(' ');
+                    b"tab" => {
+                        if let Some(cur) = p_stack.last_mut() {
+                            cur.push('\t');
+                        }
                     }
+                    b"lineBreak" => {
+                        if let Some(cur) = p_stack.last_mut() {
+                            cur.push('\n');
+                        }
+                    }
+                    b"fwSpace" | b"nbSpace" => {
+                        if let Some(cur) = p_stack.last_mut() {
+                            cur.push(' ');
+                        }
+                    }
+                    _ => {}
                 }
-                _ => {}
-            },
+            }
             Ok(Event::Empty(e)) => match local_xml_name(e.name().as_ref()) {
                 b"p" => {
-                    if p_stack.is_empty() {
+                    if p_stack.is_empty() && nested_depth == 0 {
                         top_para_idx += 1;
                     }
                 }
@@ -505,31 +596,39 @@ fn extract_hwpx_section_xml(
                     cur.push_str(&String::from_utf8_lossy(e.as_ref()));
                 }
             }
-            Ok(Event::End(e)) => match local_xml_name(e.name().as_ref()) {
-                b"t" => {
-                    in_text = false;
+            Ok(Event::End(e)) => {
+                let qname = e.name();
+                let local = local_xml_name(qname.as_ref());
+                if is_hwpx_nested_container(local) {
+                    nested_depth = nested_depth.saturating_sub(1);
                 }
-                b"p" => {
-                    if let Some(text) = p_stack.pop() {
-                        let is_top = p_stack.is_empty();
-                        let anchor_para = top_para_idx;
-                        if !text.trim().is_empty() {
-                            out.push(ExtractedBlock {
-                                text,
-                                locator: BlockLocator::Hwp {
-                                    section: sec_idx,
-                                    para: anchor_para,
-                                    path: Vec::new(),
-                                },
-                            });
-                        }
-                        if is_top {
-                            top_para_idx += 1;
+                match local {
+                    b"t" => {
+                        in_text = false;
+                    }
+                    b"p" => {
+                        if let Some(text) = p_stack.pop() {
+                            let is_top = p_stack.is_empty() && nested_depth == 0;
+                            let anchor_para = top_para_idx;
+                            if !text.trim().is_empty() {
+                                out.push(ExtractedBlock {
+                                    text,
+                                    locator: BlockLocator::Hwp {
+                                        section: sec_idx,
+                                        para: anchor_para,
+                                        path: Vec::new(),
+                                        in_nested: !is_top,
+                                    },
+                                });
+                            }
+                            if is_top {
+                                top_para_idx += 1;
+                            }
                         }
                     }
+                    _ => {}
                 }
-                _ => {}
-            },
+            }
             Ok(_) => {}
             Err(_) => break,
         }

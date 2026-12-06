@@ -347,6 +347,8 @@ pub enum BlockLocator {
         section: usize,
         para: usize,
         path: Vec<usize>,
+        #[serde(default)]
+        in_nested: bool,
     },
     Docx {
         block_index: usize,

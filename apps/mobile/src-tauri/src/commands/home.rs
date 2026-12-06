@@ -55,7 +55,10 @@ pub async fn mobile_home_unlink_folder(
 ) -> MobileResult<UnlinkFolderResult> {
     let search_svc = search.inner().clone();
     let folder_id = id.clone();
+    // Cancel any active search targeting this folder before revoking its grant.
+    search_svc.cancel_searches_for_folder(&folder_id);
     let result = blocking(state, move |s| s.unlink_folder(&id)).await?;
+    // Purge after unlink removes the folder record so late index writes cannot revive entries.
     search_svc.purge_folder_index(&folder_id);
     Ok(result)
 }
