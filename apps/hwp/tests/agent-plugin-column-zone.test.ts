@@ -120,6 +120,21 @@ describe('columns from the first question on', () => {
     expect(places(again)).toEqual(live)
   })
 
+  it('starts the columns where they were after a .hwpx save and reopen', () => {
+    const { plugin, doc } = quiz()
+    plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
+    const live = places(doc())
+    // the left column is full to its last question but one, as Hangul 2024 lays it out
+    expect(live.filter((place) => place === '0R')).toHaveLength(1)
+    // the save leaves out the lines the engine made, so the reopen lays every paragraph
+    // out again: the zone still starts under the head table, not a line spacing lower
+    const again = new HwpDocument(doc().exportHwpx())
+    expect(JSON.parse(again.getParagraphLineSegs(0, 1))).toEqual([])
+    expect(places(again)).toEqual(live)
+    const top = (d: HwpDocument) => (JSON.parse(d.getCursorRect(0, 1, 0)) as { y: number }).y
+    expect(top(again)).toBeCloseTo(top(doc()), 0)
+  })
+
   it('lays out text written after the columns as a reopen does', () => {
     const { plugin, doc } = quiz()
     plugin.setColumns({ count: 2, gapMm: 8, line: 'solid', from: '1. 저항이' })
