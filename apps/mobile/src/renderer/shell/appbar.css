@@ -89,7 +89,7 @@
   background: var(--success);
 }
 .mobile-btn-ai-icon {
-  color: var(--color-ai-action);
+  color: var(--m-accent);
 }
 
 /* Toast action (undo etc.). */
