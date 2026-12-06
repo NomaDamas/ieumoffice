@@ -3,7 +3,7 @@ use crate::hwp::{HwpFixPayload, TabSpot};
 use crate::storage::{
     HwpBackupEntry, MobileDocFormat, MobileDocSession, MobileFileService, MobileShareMode,
     PdfStageTarget, ReadFileBytesResult, RecentDocEntry, RecoveryEntry, RestoreBackupResult,
-    RestoreTarget, SaveFileBytesResult,
+    RestoreTarget, SaveFileBytesResult, TextProbeResult, TextRangeResult,
 };
 use serde::Serialize;
 use std::sync::Arc;
@@ -75,6 +75,27 @@ pub async fn mobile_read_file_bytes(
 ) -> MobileResult<ReadFileBytesResult> {
     let svc = state.inner().clone();
     run_blocking_file_op(move || svc.read_file_bytes(&session_id)).await
+}
+
+#[tauri::command]
+pub async fn mobile_text_probe(
+    state: State<'_, Arc<MobileFileService>>,
+    session_id: String,
+    inline_max_bytes: usize,
+) -> MobileResult<TextProbeResult> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || svc.text_probe(&session_id, inline_max_bytes)).await
+}
+
+#[tauri::command]
+pub async fn mobile_text_read_range(
+    state: State<'_, Arc<MobileFileService>>,
+    session_id: String,
+    offset: u64,
+    length: usize,
+) -> MobileResult<TextRangeResult> {
+    let svc = state.inner().clone();
+    run_blocking_file_op(move || svc.text_read_range(&session_id, offset, length)).await
 }
 
 /// Opens the active protected HWP/HWPX document with a password (see `hwp_unlock`).

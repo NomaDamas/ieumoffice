@@ -25,6 +25,7 @@ use crate::hwp::{
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, VecDeque};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -59,6 +60,30 @@ pub struct ReadFileBytesResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub distribution: Option<bool>,
 }
+
+/// First-step probe for opening Markdown/plain-text documents without an arbitrary size cap.
+/// Small files (`<= inline_max_bytes`) return all bytes inline; larger files stage to cache once
+/// and return only the initial prefix for encoding detection so the UI can read byte ranges on demand.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextProbeResult {
+    pub total_bytes: u64,
+    pub inline: bool,
+    pub bytes_base64: String,
+}
+
+/// One byte slice read from a large staged or local text document.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextRangeResult {
+    pub offset: u64,
+    pub total_bytes: u64,
+    pub bytes_base64: String,
+}
+
+const TEXT_CHUNKS_RELATIVE_DIR: &str = "ieum-tmp/text-chunks";
+const TEXT_PROBE_PREFIX_BYTES: usize = 64 * 1024;
+const TEXT_RANGE_MAX_BYTES: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -170,6 +195,8 @@ struct ActiveSession {
     /// The password a protected HWP/HWPX document was opened with: saves and edited shares are
     /// locked with it again. Wiped when the session goes away.
     hwp_password: Option<HwpPassword>,
+    /// Session-scoped cache copy staged once for byte-range reads of large text files.
+    staged_text_path: Option<PathBuf>,
 }
 
 /// Active and staged-pending sessions. Opening a second document while one is active stages the
@@ -206,37 +233,42 @@ impl SessionSlots {
             .filter(|a| a.session.session_id == session_id)
     }
 
-    fn stage(&mut self, next: ActiveSession) {
+    fn stage(&mut self, next: ActiveSession) -> Option<PathBuf> {
         if self.active.is_none() {
             self.active = Some(next);
+            None
         } else {
-            self.pending = Some(next);
+            self.pending.replace(next).and_then(|old| old.staged_text_path)
         }
     }
 
-    fn commit(&mut self, session_id: &str) {
+    fn commit(&mut self, session_id: &str) -> Option<PathBuf> {
         if self
             .pending
             .as_ref()
             .is_some_and(|p| p.session.session_id == session_id)
         {
-            self.active = self.pending.take();
+            let next = self.pending.take();
+            return self.active.replace(next.unwrap()).and_then(|old| old.staged_text_path);
         }
+        None
     }
 
-    fn discard(&mut self, session_id: &str) {
+    fn discard(&mut self, session_id: &str) -> Option<PathBuf> {
         if self
             .pending
             .as_ref()
             .is_some_and(|p| p.session.session_id == session_id)
         {
-            self.pending = None;
+            self.pending.take().and_then(|old| old.staged_text_path)
         } else if self
             .active
             .as_ref()
             .is_some_and(|a| a.session.session_id == session_id)
         {
-            self.active = None;
+            self.active.take().and_then(|old| old.staged_text_path)
+        } else {
+            None
         }
     }
 }
@@ -326,6 +358,7 @@ impl MobileFileService {
         if let Ok(dirs) = bridge.native_dirs() {
             print_staging.cleanup_stale_print_dir(&dirs.cache_dir);
             ThumbnailCache::cleanup_stale_temp_files(&dirs.cache_dir);
+            let _ = std::fs::remove_dir_all(dirs.cache_dir.join(TEXT_CHUNKS_RELATIVE_DIR));
         }
         Ok(Self {
             bridge,
@@ -351,12 +384,16 @@ impl MobileFileService {
 
     /// Promotes a staged pending session to active once the WebView has committed the switch.
     pub fn commit_session(&self, session_id: &str) {
-        self.sessions.lock().unwrap().commit(session_id);
+        if let Some(old_path) = self.sessions.lock().unwrap().commit(session_id) {
+            let _ = std::fs::remove_file(old_path);
+        }
     }
 
     /// Discards a cancelled pending session or a closed active session without touching the other.
     pub fn discard_session(&self, session_id: &str) {
-        self.sessions.lock().unwrap().discard(session_id);
+        if let Some(old_path) = self.sessions.lock().unwrap().discard(session_id) {
+            let _ = std::fs::remove_file(old_path);
+        }
     }
 
     pub fn set_fail_backup_for_test(&self, fail: bool) {
@@ -448,6 +485,7 @@ impl MobileFileService {
             content_protected: false,
             hwp_baseline: None,
             hwp_password: None,
+            staged_text_path: None,
         })
     }
 
@@ -459,7 +497,9 @@ impl MobileFileService {
     ) -> MobileResult<MobileDocSession> {
         let entry = self.build_picked_session(picked, register_recent, folder_id)?;
         let session = entry.session.clone();
-        self.sessions.lock().unwrap().stage(entry);
+        if let Some(old_path) = self.sessions.lock().unwrap().stage(entry) {
+            let _ = std::fs::remove_file(old_path);
+        }
         Ok(session)
     }
 
@@ -501,7 +541,7 @@ impl MobileFileService {
             ephemeral: false,
             uri_hint: None,
         };
-        self.sessions.lock().unwrap().stage(ActiveSession {
+        let old_path = self.sessions.lock().unwrap().stage(ActiveSession {
             session: session.clone(),
             uri: None,
             local: None,
@@ -510,7 +550,11 @@ impl MobileFileService {
             content_protected: false,
             hwp_baseline: None,
             hwp_password: None,
+            staged_text_path: None,
         });
+        if let Some(path) = old_path {
+            let _ = std::fs::remove_file(path);
+        }
         Ok(session)
     }
 
@@ -669,7 +713,7 @@ impl MobileFileService {
             ephemeral: true,
             uri_hint: Some(name.to_string()),
         };
-        self.sessions.lock().unwrap().stage(ActiveSession {
+        let old_path = self.sessions.lock().unwrap().stage(ActiveSession {
             session: session.clone(),
             uri: None,
             local: Some(source),
@@ -678,7 +722,11 @@ impl MobileFileService {
             content_protected: false,
             hwp_baseline: None,
             hwp_password: None,
+            staged_text_path: None,
         });
+        if let Some(path) = old_path {
+            let _ = std::fs::remove_file(path);
+        }
         Ok(session)
     }
 
@@ -709,12 +757,7 @@ impl MobileFileService {
             (active.uri, active.local, active.session.format)
         };
         const DOCX_READ_MAX_BYTES: usize = 32 * 1024 * 1024;
-        // Plain text and Markdown expand in UTF-16 and DOM inside the WebView; cap reads to
-        // avoid WebView OOM kills (which surface as a solid black screen on Android).
-        const TEXT_READ_MAX_BYTES: usize = 16 * 1024 * 1024;
         let docx_too_large = || MobileError::new(MobileErrorCode::InvalidArgument, "mobile.docx.tooLarge");
-        let text_too_large = || MobileError::new(MobileErrorCode::InvalidArgument, "mobile.text.tooLarge");
-        let is_text = matches!(format, MobileDocFormat::Md | MobileDocFormat::Txt);
         let raw = match (local, uri) {
             (Some(local), _) if format == MobileDocFormat::Docx => local
                 .read_bounded(DOCX_READ_MAX_BYTES)
@@ -723,13 +766,6 @@ impl MobileFileService {
                 .read_uri_bytes_bounded(&uri, DOCX_READ_MAX_BYTES)
                 .map_err(map_fs_error)?
                 .ok_or_else(docx_too_large)?,
-            (Some(local), _) if is_text => local
-                .read_bounded(TEXT_READ_MAX_BYTES)
-                .map_err(|err| if err.message_key == "mobile.print.tooLarge" { text_too_large() } else { err })?,
-            (None, Some(uri)) if is_text => self.bridge
-                .read_uri_bytes_bounded(&uri, TEXT_READ_MAX_BYTES)
-                .map_err(map_fs_error)?
-                .ok_or_else(text_too_large)?,
             (Some(local), _) => local.read()?,
             (None, Some(uri)) => self.bridge.read_uri_bytes(&uri).map_err(map_fs_error)?,
             (None, None) => {
@@ -780,6 +816,145 @@ impl MobileFileService {
             tracking_dropped: None,
             encrypted: None,
             distribution: None,
+        })
+    }
+
+    fn ensure_staged_text_path(&self, session_id: &str) -> MobileResult<(PathBuf, u64)> {
+        let (local, staged, uri) = {
+            let active = self.active_session(session_id)?;
+            (active.local, active.staged_text_path, active.uri)
+        };
+        if let Some(path) = staged
+            && path.is_file()
+        {
+            let size = std::fs::metadata(&path).map_err(io_error)?.len();
+            return Ok((path, size));
+        }
+        if let Some(LocalSource::CacheFile(path)) = local {
+            let size = std::fs::metadata(&path).map_err(io_error)?.len();
+            return Ok((path, size));
+        }
+        let Some(uri) = uri else {
+            return Err(MobileError::with_detail(
+                MobileErrorCode::InvalidArgument,
+                "mobile.text.noSource",
+                "untitled session has no backing file",
+            ));
+        };
+        let dirs = self.bridge.native_dirs().map_err(|e| {
+            MobileError::with_detail(MobileErrorCode::InternalError, "mobile.fs.ioError", e.detail)
+        })?;
+        let chunk_dir = dirs.cache_dir.join(TEXT_CHUNKS_RELATIVE_DIR);
+        std::fs::create_dir_all(&chunk_dir).map_err(io_error)?;
+        let staged_path = chunk_dir.join(format!("{session_id}.bin"));
+        let size = self
+            .bridge
+            .copy_uri_to_file(&uri, &staged_path)
+            .map_err(map_fs_error)?;
+        if let Some(active) = self.sessions.lock().unwrap().find_mut(session_id) {
+            active.staged_text_path = Some(staged_path.clone());
+        } else {
+            let _ = std::fs::remove_file(&staged_path);
+        }
+        Ok((staged_path, size))
+    }
+
+    fn read_path_range(path: &Path, offset: u64, length: usize) -> MobileResult<(Vec<u8>, u64)> {
+        let mut file = std::fs::File::open(path).map_err(io_error)?;
+        let total = file.metadata().map_err(io_error)?.len();
+        if offset >= total || length == 0 {
+            return Ok((Vec::new(), total));
+        }
+        file.seek(SeekFrom::Start(offset)).map_err(io_error)?;
+        let want = (total - offset).min(length as u64) as usize;
+        let mut buf = Vec::with_capacity(want);
+        file.take(want as u64).read_to_end(&mut buf).map_err(io_error)?;
+        Ok((buf, total))
+    }
+
+    /// Probes a Markdown/plain-text session: returns the full file inline when it fits within
+    /// `inline_max_bytes`, otherwise streams it to cache once and returns the first 64 KiB prefix
+    /// so the UI can detect encoding once and fetch byte ranges on demand.
+    pub fn text_probe(&self, session_id: &str, inline_max_bytes: usize) -> MobileResult<TextProbeResult> {
+        let (local, staged, uri) = {
+            let active = self.active_session(session_id)?;
+            (active.local, active.staged_text_path, active.uri)
+        };
+        if let Some(path) = staged.filter(|p| p.is_file()) {
+            let total = std::fs::metadata(&path).map_err(io_error)?.len();
+            if total <= inline_max_bytes as u64 {
+                let raw = std::fs::read(&path).map_err(io_error)?;
+                return Ok(TextProbeResult {
+                    total_bytes: raw.len() as u64,
+                    inline: true,
+                    bytes_base64: B64.encode(&raw),
+                });
+            }
+            let (prefix, total) = Self::read_path_range(&path, 0, TEXT_PROBE_PREFIX_BYTES)?;
+            return Ok(TextProbeResult {
+                total_bytes: total,
+                inline: false,
+                bytes_base64: B64.encode(&prefix),
+            });
+        }
+        if let Some(LocalSource::CacheFile(path)) = local {
+            let total = std::fs::metadata(&path).map_err(io_error)?.len();
+            if total <= inline_max_bytes as u64 {
+                let raw = std::fs::read(&path).map_err(io_error)?;
+                return Ok(TextProbeResult {
+                    total_bytes: raw.len() as u64,
+                    inline: true,
+                    bytes_base64: B64.encode(&raw),
+                });
+            }
+            let (prefix, total) = Self::read_path_range(&path, 0, TEXT_PROBE_PREFIX_BYTES)?;
+            return Ok(TextProbeResult {
+                total_bytes: total,
+                inline: false,
+                bytes_base64: B64.encode(&prefix),
+            });
+        }
+        let Some(uri) = uri else {
+            return Ok(TextProbeResult {
+                total_bytes: 0,
+                inline: true,
+                bytes_base64: String::new(),
+            });
+        };
+        if let Some(raw) = self
+            .bridge
+            .read_uri_bytes_bounded(&uri, inline_max_bytes)
+            .map_err(map_fs_error)?
+        {
+            return Ok(TextProbeResult {
+                total_bytes: raw.len() as u64,
+                inline: true,
+                bytes_base64: B64.encode(&raw),
+            });
+        }
+        let (path, total) = self.ensure_staged_text_path(session_id)?;
+        let (prefix, _) = Self::read_path_range(&path, 0, TEXT_PROBE_PREFIX_BYTES)?;
+        Ok(TextProbeResult {
+            total_bytes: total,
+            inline: false,
+            bytes_base64: B64.encode(&prefix),
+        })
+    }
+
+    /// Reads `[offset, offset + length)` from a text session, staging remote URIs once on demand.
+    pub fn text_read_range(
+        &self,
+        session_id: &str,
+        offset: u64,
+        length: usize,
+    ) -> MobileResult<TextRangeResult> {
+        let capped_len = length.min(TEXT_RANGE_MAX_BYTES);
+        let (path, _) = self.ensure_staged_text_path(session_id)?;
+        let (bytes, total) = Self::read_path_range(&path, offset, capped_len)?;
+        Ok(TextRangeResult {
+            offset: offset.min(total),
+            total_bytes: total,
+            bytes_base64: B64.encode(&bytes),
         })
     }
 
@@ -1272,6 +1447,36 @@ impl MobileFileService {
                 "mobile.share.protectedOriginalOnly",
                 "encrypted or distribution HWP documents may only share unmodified original bytes",
             ));
+        }
+
+        if mode == MobileShareMode::Original
+            && let Some(staged_src) = active
+                .staged_text_path
+                .as_ref()
+                .filter(|p| p.is_file())
+                .cloned()
+                .or_else(|| match &active.local {
+                    Some(LocalSource::CacheFile(p)) if p.is_file() => Some(p.clone()),
+                    _ => None,
+                })
+            && let Ok(dirs) = self.bridge.native_dirs()
+        {
+            let share_dir = dirs.share_temp_dir.join(format!("orig-{}", Uuid::new_v4()));
+            if std::fs::create_dir_all(&share_dir).is_ok() {
+                let safe_name = Path::new(suggested_name)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("document.txt");
+                let dest = share_dir.join(safe_name);
+                if std::fs::copy(&staged_src, &dest).is_ok() {
+                    let format = MobileDocFormat::from_name(suggested_name);
+                    return self
+                        .bridge
+                        .share_file_from_path(&dest, suggested_name, format.mime())
+                        .map_err(map_fs_error);
+                }
+            }
         }
 
         let bytes = match mode {

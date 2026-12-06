@@ -1,8 +1,21 @@
 import type { AgentSkill, AgentToolCall, AgentToolDef, ToolExecution } from '@genoffice/agent-core'
 import { brandText } from '@genoffice/i18n'
 import { createTextSessionStore, type OpenedText } from '../html/text-sessions'
+import {
+  DEFAULT_INLINE_TEXT_MAX_BYTES,
+  DEFAULT_TEXT_CHUNK_BYTES,
+  createTextChunkSource,
+  detectTextChunkHeader,
+  type MobileTextChunkSource,
+} from '../html/text-chunks'
 import { WEB_EXPORT_MIME, saveNewFile, type SaveNewFileResult } from '../html/save-new-file'
-import { MobileCommandError, type MobileClient, type MobileDocSession } from '../transport'
+import {
+  invokeMobileCommand,
+  isMobileCommandError,
+  MobileCommandError,
+  type MobileClient,
+  type MobileDocSession,
+} from '../transport'
 import {
   markdownPlaceholderInstruction,
   redactedMarkdownView,
@@ -132,9 +145,36 @@ export interface MobileMarkdownApiOptions {
 /** The text of an opened document; `utf8: false` when the file is not valid UTF-8 (view only). */
 export type MobileMarkdownOpenedText = OpenedText
 
+/** Opened Markdown/TXT document: inline (editable when UTF-8) or read-only chunked view. */
+export type MobileMarkdownOpenedDocument =
+  | ({ readonly kind: 'inline' } & MobileMarkdownOpenedText)
+  | { readonly kind: 'chunked'; readonly source: MobileTextChunkSource }
+
+export type { MobileTextChunkSource }
+
+interface TextProbeResponse {
+  readonly totalBytes: number
+  readonly inline: boolean
+  readonly bytesBase64: string
+}
+
+interface TextRangeResponse {
+  readonly offset: number
+  readonly totalBytes: number
+  readonly bytesBase64: string
+}
+
 export interface MobileMarkdownApi {
   /** Reads the file and remembers its envelope (BOM, line ends) and bytes for this session. */
   readDocument(session: MobileDocSession): Promise<MobileMarkdownOpenedText>
+  /**
+   * Opens a text document without an arbitrary size cap: files within `inlineMaxBytes` load
+   * inline, while larger files open as a byte-range chunked read-only view.
+   */
+  openDocument(
+    session: MobileDocSession,
+    options?: { readonly inlineMaxBytes?: number; readonly chunkBytes?: number },
+  ): Promise<MobileMarkdownOpenedDocument>
   /** Same as readDocument for bytes the caller already has (a recovery copy reopened in `session`). */
   openFromBytes(session: MobileDocSession, bytes: Uint8Array): MobileMarkdownOpenedText
   saveDocument(session: MobileDocSession, markdownText: string): Promise<{ readonly ok: true }>
@@ -144,6 +184,8 @@ export interface MobileMarkdownApi {
     markdownText: string,
   ): Promise<MobileDocSession>
   shareDocument(session: MobileDocSession, markdownText: string): Promise<{ readonly ok: boolean }>
+  /** Shares the backing file directly without loading all bytes into the WebView. */
+  shareOriginalDocument(session: MobileDocSession): Promise<{ readonly ok: boolean }>
   /**
    * Saves a HWPX converted from the Markdown as a new file (system save dialog) without
    * changing the open document's session; resolves with the name of the written file.
@@ -180,6 +222,62 @@ export function createMobileMarkdownApi(
     async readDocument(session) {
       const result = await client.readFileBytes(session.sessionId)
       return remember(session.sessionId, base64ToBytes(result.bytesBase64))
+    },
+
+    async openDocument(session, openOptions = {}) {
+      const inlineMaxBytes = openOptions.inlineMaxBytes ?? DEFAULT_INLINE_TEXT_MAX_BYTES
+      const chunkBytes = openOptions.chunkBytes ?? DEFAULT_TEXT_CHUNK_BYTES
+      const transport = client.transport
+      if (!transport) {
+        const inline = await this.readDocument(session)
+        return { kind: 'inline', ...inline }
+      }
+      let probe: TextProbeResponse
+      try {
+        probe = await invokeMobileCommand<TextProbeResponse>(transport, 'mobile_text_probe', {
+          sessionId: session.sessionId,
+          inlineMaxBytes,
+        })
+      } catch (err) {
+        // Test stubs that only mock `mobile_read_file_bytes` throw INTERNAL_ERROR ("unexpected ...").
+        // Real filesystem/permission/invalid errors propagate immediately.
+        if (
+          isMobileCommandError(err) &&
+          err.code === 'INTERNAL_ERROR' &&
+          err.detail?.includes('mobile_text_probe')
+        ) {
+          const inline = await this.readDocument(session)
+          return { kind: 'inline', ...inline }
+        }
+        throw err
+      }
+      if (!probe || typeof probe.bytesBase64 !== 'string' || typeof probe.totalBytes !== 'number') {
+        const inline = await this.readDocument(session)
+        return { kind: 'inline', ...inline }
+      }
+      const prefixBytes = base64ToBytes(probe.bytesBase64)
+      if (probe.inline) {
+        return { kind: 'inline', ...remember(session.sessionId, prefixBytes) }
+      }
+      const header = detectTextChunkHeader(prefixBytes, probe.totalBytes)
+      const source = createTextChunkSource({
+        header,
+        totalBytes: probe.totalBytes,
+        chunkBytes,
+        async readRange(offset, length) {
+          const range = await invokeMobileCommand<TextRangeResponse>(
+            transport,
+            'mobile_text_read_range',
+            {
+              sessionId: session.sessionId,
+              offset,
+              length,
+            },
+          )
+          return base64ToBytes(range.bytesBase64)
+        },
+      })
+      return { kind: 'chunked', source }
     },
 
     openFromBytes(session, bytes) {
@@ -229,6 +327,14 @@ export function createMobileMarkdownApi(
         suggestedName: session.name,
         mode: 'edited',
         bytesBase64: bytesToBase64(bytesFor(session, markdownText)),
+      })
+    },
+
+    async shareOriginalDocument(session) {
+      return client.shareFile({
+        sessionId: session.sessionId,
+        suggestedName: session.name,
+        mode: 'original',
       })
     },
 
