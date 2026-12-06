@@ -42,6 +42,8 @@ export interface SlideMediaStore {
   resolverFor(slideIndex: number): MediaResolver
   /** Drops the slide's holds; URLs no other slide holds are revoked */
   release(slideIndex: number): void
+  /** Revokes and forgets specific media paths (e.g. deleted or replaced ink PNGs). */
+  invalidateRefs(refs: Iterable<string>): void
   /** Revokes every URL */
   dispose(): void
   /** URLs currently alive (for tests and leak checks) */
@@ -94,6 +96,17 @@ export function createSlideMediaStore(source: MediaSource): SlideMediaStore {
         if (entry.holders.size === 0) {
           URL.revokeObjectURL(entry.blobUrl)
           byRef.delete(ref)
+        }
+      }
+    },
+    invalidateRefs(refs) {
+      for (const ref of refs) {
+        const entry = byRef.get(ref)
+        if (!entry) continue
+        URL.revokeObjectURL(entry.blobUrl)
+        byRef.delete(ref)
+        for (const holder of entry.holders) {
+          bySlide.get(holder)?.delete(ref)
         }
       }
     },

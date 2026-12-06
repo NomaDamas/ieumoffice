@@ -1,8 +1,9 @@
 /**
- * The PowerPoint reading and speaker-notes editing screen: one slide at a time inside the
- * shared EditorShell, the collapsible/editable notes panel, the slide list and search sheets,
- * and the full-screen show. All deck and draft state lives in the controller (the EditorDocument
- * closure); this component only draws it.
+ * The PowerPoint reading, speaker-notes editing, and slide freehand ink screen: one slide at
+ * a time inside the shared EditorShell, the single-row edit bar ([Pen][Highlighter][Eraser][Notes]),
+ * the non-modal ink settings sheet, the collapsible/editable notes panel, the slide list and
+ * search sheets, and the full-screen show. All deck, draft, and undo state lives in the
+ * controller (the EditorDocument closure); this component only draws it.
  */
 import { isRtlLang } from '@genoffice/i18n'
 import {
@@ -14,6 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import type { InkRaster } from '../../../../../../slides/src/renderer/ink'
 import { IconChevronDown, IconKeyboardHide } from '../../../components/MobileIcons'
 import {
   IconReaderGrid,
@@ -34,15 +36,34 @@ import { useEditorKeys } from '../../../shell/EditorLayer'
 import { EditorShell, type EditorQuickActionItem } from '../../../shell/EditorShell'
 import { useViewportLayout } from '../../../shell/useViewportLayout'
 import type { EditorHost, EditorWorkspaceProps } from '../../editorKind'
+import {
+  createPenInputRouter,
+  fingerDrawsWith,
+  loadPenPrefs,
+  savePenPrefs,
+  type PenInputRouter,
+  type PenPrefs,
+} from '../../shared/penInput'
 import { useReaderKeepScreenOn } from '../shared/keepScreenOn'
 import type { PptxController } from './pptxDocument'
+import { IconPptxEraser, IconPptxHighlighter, IconPptxPen } from './pptxInkIcons'
+import { PptxInkLayer } from './PptxInkLayer'
+import {
+  DEFAULT_PPTX_HIGHLIGHTER_COLOR,
+  DEFAULT_PPTX_HIGHLIGHTER_WIDTH,
+  DEFAULT_PPTX_PEN_COLOR,
+  DEFAULT_PPTX_PEN_WIDTH,
+  PptxInkSheet,
+  type PptxEditTool,
+  type PptxInkTool,
+} from './PptxInkSheet'
 import { PptxOpening } from './PptxOpening'
 import { PptxSearchSheet } from './PptxSearchSheet'
 import { PptxShow, showStartStep, visibleSlides } from './PptxShow'
 import { fittedSlideWidth, PptxSlide, useElementSize } from './PptxSlide'
 import { PptxSlideListSheet } from './PptxSlideListSheet'
 import type { PptxTranslate } from './pptxTypes'
-import { arrowKeyStep, useSlideGestures } from './slideGestures'
+import { arrowKeyStep, useSlideGestures, type SlideSinglePointerMode } from './slideGestures'
 import './pptxReader.css'
 
 /** Max wait for OS IME compositionend after blur before reading textarea.value directly. */
@@ -54,32 +75,72 @@ export interface PptxWorkspaceProps extends EditorWorkspaceProps {
   readonly openingDelayMs: number
 }
 
-/** The slide on screen with swipe, edge taps and pinch zoom. */
+function isInkTool(tool: PptxEditTool | null): tool is PptxInkTool {
+  return tool === 'pen' || tool === 'highlighter' || tool === 'eraser'
+}
+
+/** The slide on screen with swipe, edge taps, pinch zoom/pan, and the freehand ink layer. */
 function SlideStage({
   controller,
   current,
   rtl,
   t,
+  inkTool,
+  inkColor,
+  inkWidth,
+  fingerDraws,
+  router,
+  onStrokeStart,
+  onCommitInk,
+  onEraseInk,
 }: {
   readonly controller: PptxController
   readonly current: number
   readonly rtl: boolean
   readonly t: PptxTranslate
+  readonly inkTool: PptxInkTool | null
+  readonly inkColor: string
+  readonly inkWidth: number
+  readonly fingerDraws: boolean
+  readonly router: PenInputRouter
+  readonly onStrokeStart: () => void
+  readonly onCommitInk: (slideIndex: number, raster: InkRaster) => void
+  readonly onEraseInk: (
+    slideIndex: number,
+    elementIds: readonly string[],
+    coalesceKey: string,
+  ) => void
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null)
   const box = useElementSize(boxRef)
   const aspect = controller.aspect()
   const width = fittedSlideWidth(box, aspect)
   const total = controller.slideCount()
+  const entry = controller.entry(current)
+  const inkActive = inkTool !== null
+  const [zooming, setZooming] = useState(false)
   // slides do not scroll: the pill and the view tools are away only while two fingers zoom
   const floating = useFloatingReporter()
+  const onZooming = useCallback(
+    (on: boolean) => {
+      setZooming(on)
+      floating.zooming(on)
+    },
+    [floating],
+  )
+  const singlePointer: SlideSinglePointerMode = !inkActive
+    ? 'navigate'
+    : fingerDraws
+      ? 'none'
+      : 'swipe-pan'
   const gestures = useSlideGestures({
     zoomable: true,
     tapZones: 'edges',
+    singlePointer,
     rtl,
     onNext: () => controller.goTo(controller.current() + 1),
     onPrev: () => controller.goTo(controller.current() - 1),
-    onZooming: floating.zooming,
+    onZooming,
     slideWidth: width,
     slideHeight: width * aspect,
     resetKey: current,
@@ -98,12 +159,28 @@ function SlideStage({
           style={zoom > 1 ? { transform: `translate(${x}px, ${y}px) scale(${zoom})` } : undefined}
         >
           <PptxSlide
-            entry={controller.entry(current)}
+            entry={entry}
             width={width}
             aspect={aspect}
             label={t('readersPptxSlideA11y', { current: current + 1, total })}
             text={controller.slideText(current)}
             failedText={t('readersPptxSlideFailed')}
+          />
+          <PptxInkLayer
+            slide={entry?.slide ?? null}
+            slideIndex={current}
+            aspect={aspect}
+            active={inkActive}
+            tool={inkTool ?? 'pen'}
+            color={inkColor}
+            width={inkWidth}
+            fingerDraws={fingerDraws}
+            router={router}
+            zooming={zooming}
+            ariaLabel={t('readersPptxInkLayerLabel')}
+            onStrokeStart={onStrokeStart}
+            onCommit={onCommitInk}
+            onErase={onEraseInk}
           />
         </div>
       </div>
@@ -112,32 +189,32 @@ function SlideStage({
 }
 
 /**
- * Speaker notes of the current slide: collapsible in view mode, plain-text editor in edit mode.
- * Notes that hid words from the AI on the PC are shown but not editable (the engine's notes
- * writer would drop the marks).
+ * Speaker notes of the current slide: collapsible in view mode, plain-text editor when the
+ * Notes tool is active in edit mode. Notes that hid words from the AI on the PC are shown
+ * but not editable (the engine's notes writer would drop the marks).
  */
 function NotesPanel({
   controller,
   current,
-  isEdit: deckEdit,
+  notesEditing,
   canEdit: deckCanEdit,
-  onEnterEdit,
+  onEnterNotesEdit,
   keyboardOpen,
   t,
 }: {
   readonly controller: PptxController
   readonly current: number
-  readonly isEdit: boolean
+  readonly notesEditing: boolean
   readonly canEdit: boolean
-  readonly onEnterEdit: () => void
+  readonly onEnterNotesEdit: () => void
   readonly keyboardOpen: boolean
   readonly t: PptxTranslate
 }) {
   const bodyId = useId()
   const locked = controller.notesLocked(current)
-  const isEdit = deckEdit && !locked
+  const isEdit = notesEditing && !locked
   const canEdit = deckCanEdit && !locked
-  const open = deckEdit || controller.notesOpen()
+  const open = notesEditing || controller.notesOpen()
   const notes = controller.slideNotes(current)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const composingRef = useRef(false)
@@ -212,14 +289,11 @@ function NotesPanel({
       data-open={open ? 'true' : undefined}
       data-editing={isEdit ? 'true' : undefined}
     >
-      {deckEdit ? (
+      {notesEditing ? (
         <div className="mobile-pptx-notes-head">
           <div className="mobile-pptx-notes-head-info">
             <IconReaderNotes size={iconPx('m')} />
             <span className="mobile-pptx-notes-title">{t('readersPptxNotes')}</span>
-            <span className="mobile-pptx-notes-hint" data-testid="pptx-notes-only-hint">
-              {t('readersPptxNotesOnlyHint')}
-            </span>
           </div>
           {isEdit && keyboardOpen && (
             <IconButton
@@ -251,7 +325,7 @@ function NotesPanel({
             <Button
               variant="ghost"
               className="mobile-pptx-notes-edit-btn"
-              onClick={onEnterEdit}
+              onClick={onEnterNotesEdit}
               data-testid="pptx-notes-edit-btn"
             >
               {t('readersPptxNotesEdit')}
@@ -302,7 +376,7 @@ function NotesPanel({
             <button
               type="button"
               className="mobile-pptx-notes-empty-btn"
-              onClick={onEnterEdit}
+              onClick={onEnterNotesEdit}
               data-testid="pptx-notes-empty-edit"
             >
               {t('readersPptxNotesEmpty')}
@@ -334,20 +408,68 @@ export function PptxWorkspace({
   const current = controller.current()
   const canEditDeck = frame.canEdit && canEdit && status === 'ready' && count > 0
   const isEdit = mode === 'edit' && canEditDeck
+
   const [listOpen, setListOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [show, setShow] = useState<{ sequence: number[]; start: number } | null>(null)
 
-  // Auto-open the notes panel on entering edit mode; commit pending draft when leaving edit mode
+  // Edit tool state: top [Edit] starts with Pen; notes panel [Edit] starts with Notes.
+  const [activeTool, setActiveTool] = useState<PptxEditTool | null>(() => (isEdit ? 'pen' : null))
+  const pendingToolRef = useRef<PptxEditTool | null>(null)
+  const [inkSheetOpen, setInkSheetOpen] = useState(false)
+  const [penColor, setPenColor] = useState(DEFAULT_PPTX_PEN_COLOR)
+  const [penWidth, setPenWidth] = useState(DEFAULT_PPTX_PEN_WIDTH)
+  const [hlColor, setHlColor] = useState(DEFAULT_PPTX_HIGHLIGHTER_COLOR)
+  const [hlWidth, setHlWidth] = useState(DEFAULT_PPTX_HIGHLIGHTER_WIDTH)
+  const [penPrefs, setPenPrefs] = useState<PenPrefs>(() => loadPenPrefs())
+  const [penRouter] = useState<PenInputRouter>(() =>
+    createPenInputRouter({
+      initial: penPrefs,
+      onChange: (next) => {
+        savePenPrefs(next)
+        setPenPrefs(next)
+      },
+    }),
+  )
+
+  // Keep router pointer state clean when a pointer is released or cancelled off the slide
+  useEffect(() => {
+    const release = (e: PointerEvent) => penRouter.up(e.pointerId)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    return () => {
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+    }
+  }, [penRouter])
+
+  // Sync edit mode transitions: choose starting tool and commit drafts on exit
   const prevEditRef = useRef(isEdit)
   useEffect(() => {
     if (isEdit && !prevEditRef.current) {
-      controller.setNotesOpen(true)
+      const next = pendingToolRef.current ?? 'pen'
+      pendingToolRef.current = null
+      setActiveTool(next)
+      setInkSheetOpen(false)
+      if (next === 'notes') controller.setNotesOpen(true)
     } else if (!isEdit && prevEditRef.current) {
       controller.commitDraft(true)
+      setActiveTool(null)
+      setInkSheetOpen(false)
     }
     prevEditRef.current = isEdit
   }, [controller, isEdit])
+
+  const enterNotesEdit = useCallback(() => {
+    if (isEdit) {
+      setActiveTool('notes')
+      setInkSheetOpen(false)
+      controller.setNotesOpen(true)
+      return
+    }
+    pendingToolRef.current = 'notes'
+    frame.onEnterEdit()
+  }, [controller, frame, isEdit])
 
   // The engine refused the file: say so and leave the screen (spec 3.1)
   const onBackRef = useRef(frame.onBack)
@@ -409,9 +531,89 @@ export function PptxWorkspace({
     [controller],
   )
 
+  const selectTool = useCallback(
+    (tool: PptxEditTool) => {
+      if (activeTool === tool) {
+        if (tool === 'notes') controller.commitDraft(true)
+        setActiveTool(null)
+        setInkSheetOpen(false)
+        return
+      }
+      if (activeTool === 'notes') controller.commitDraft(true)
+      setActiveTool(tool)
+      setInkSheetOpen(false)
+      if (tool === 'notes') controller.setNotesOpen(true)
+    },
+    [activeTool, controller],
+  )
+
+  const activeInkTool: PptxInkTool | null = isEdit && isInkTool(activeTool) ? activeTool : null
+  const activeInkColor = activeInkTool === 'highlighter' ? hlColor : penColor
+  const activeInkWidth = activeInkTool === 'highlighter' ? hlWidth : penWidth
+  const fingerDraws = fingerDrawsWith(penPrefs)
+  const currentInkCount = isEdit && controller.slideInkCount ? controller.slideInkCount(current) : 0
+  const notesEditing = isEdit && activeTool === 'notes'
+
+  const onCommitInk = useCallback(
+    (slideIndex: number, raster: InkRaster) => {
+      controller.addInkStroke(slideIndex, raster)
+    },
+    [controller],
+  )
+
+  const onEraseInk = useCallback(
+    (slideIndex: number, elementIds: readonly string[], coalesceKey: string) => {
+      controller.eraseInkElements(slideIndex, elementIds, coalesceKey)
+    },
+    [controller],
+  )
+
+  const onClearSlideInk = useCallback(() => {
+    const removed = controller.clearSlideInk(current)
+    setInkSheetOpen(false)
+    if (removed > 0) host.showToast(t('readersPptxInkCleared'))
+  }, [controller, current, host, t])
+
+  const onStrokeStart = useCallback(() => {
+    setInkSheetOpen(false)
+  }, [])
+
   const quickActions = useMemo((): EditorQuickActionItem[] => {
     if (!isEdit) return []
+    const size = iconPx('m')
     return [
+      {
+        id: 'pptxTool-pen',
+        label: t('readersPptxInkPen'),
+        icon: <IconPptxPen size={size} />,
+        pressed: activeTool === 'pen',
+        testId: 'pptx-tool-pen',
+        onPress: () => selectTool('pen'),
+      },
+      {
+        id: 'pptxTool-highlighter',
+        label: t('readersPptxInkHighlighter'),
+        icon: <IconPptxHighlighter size={size} />,
+        pressed: activeTool === 'highlighter',
+        testId: 'pptx-tool-highlighter',
+        onPress: () => selectTool('highlighter'),
+      },
+      {
+        id: 'pptxTool-eraser',
+        label: t('readersPptxInkEraser'),
+        icon: <IconPptxEraser size={size} />,
+        pressed: activeTool === 'eraser',
+        testId: 'pptx-tool-eraser',
+        onPress: () => selectTool('eraser'),
+      },
+      {
+        id: 'pptxTool-notes',
+        label: t('readersPptxNotes'),
+        icon: <IconReaderNotes size={size} />,
+        pressed: activeTool === 'notes',
+        testId: 'pptx-tool-notes',
+        onPress: () => selectTool('notes'),
+      },
       {
         id: 'undo',
         label: t('undo'),
@@ -427,7 +629,7 @@ export function PptxWorkspace({
     ]
     // version refreshes disabled state as drafts/undo stacks change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controller, isEdit, t, version])
+  }, [activeTool, controller, isEdit, selectTool, t, version])
 
   const viewTools = useMemo((): EditorQuickActionItem[] => {
     if (status !== 'ready') return []
@@ -472,6 +674,18 @@ export function PptxWorkspace({
     ]
   }, [count, status, t])
 
+  // Hide the bottom edit bar only on phones while the soft keyboard is up for speaker notes
+  const showDefaultEditToolbar = isEdit && !(notesEditing && !isTablet && keyboardInsetPx > 0)
+  // On phones in drawing mode hide the notes drawer so the slide canvas fills the viewport
+  const showNotesPanel = !isEdit || isTablet || notesEditing
+
+  const ActiveInkIcon =
+    activeInkTool === 'highlighter'
+      ? IconPptxHighlighter
+      : activeInkTool === 'eraser'
+        ? IconPptxEraser
+        : IconPptxPen
+
   let body
   if (status !== 'ready') {
     body = <PptxOpening lang={lang} since={controller.startedAt} delayMs={openingDelayMs} />
@@ -485,8 +699,8 @@ export function PptxWorkspace({
     )
   } else {
     // In view mode the slide pill shares the floating row with the view tools, under the notes
-    // (apps/mobile/DESIGN.md: one floating row, the pill at its start). While the notes are
-    // edited the tools are away and the pill keeps a row of its own above the notes.
+    // (apps/mobile/DESIGN.md: one floating row, the pill at its start). In edit mode the pill
+    // sits on its own row inside the stage column alongside the ink settings chip.
     const slidePill = (row: 'shared' | 'own') => (
       <PageIndicator
         row={row}
@@ -515,20 +729,60 @@ export function PptxWorkspace({
         className="mobile-pptx"
         data-notes={isTablet ? 'side' : 'below'}
         data-editing={isEdit ? 'true' : undefined}
+        data-tool={isEdit ? (activeTool ?? 'browse') : undefined}
       >
         <div className="mobile-pptx-main">
-          <SlideStage controller={controller} current={current} rtl={rtl} t={t} />
-          {isEdit && <nav className="mobile-pptx-nav">{slidePill('own')}</nav>}
+          <SlideStage
+            controller={controller}
+            current={current}
+            rtl={rtl}
+            t={t}
+            inkTool={activeInkTool}
+            inkColor={activeInkColor}
+            inkWidth={activeInkWidth}
+            fingerDraws={fingerDraws}
+            router={penRouter}
+            onStrokeStart={onStrokeStart}
+            onCommitInk={onCommitInk}
+            onEraseInk={onEraseInk}
+          />
+          {isEdit && (
+            <nav className="mobile-pptx-nav">
+              {slidePill('own')}
+              {activeInkTool && (
+                <button
+                  type="button"
+                  className="mobile-pptx-ink-chip"
+                  onClick={() => setInkSheetOpen((open) => !open)}
+                  aria-label={t('readersPptxInkSettings')}
+                  aria-expanded={inkSheetOpen}
+                  title={t('readersPptxInkSettings')}
+                  data-testid="pptx-ink-settings"
+                >
+                  <ActiveInkIcon size={iconPx('m')} />
+                  {activeInkTool !== 'eraser' && (
+                    <span
+                      className="mobile-pptx-ink-swatch-dot"
+                      // document ink color, shown as it will be drawn
+                      style={{ background: `#${activeInkColor}` }}
+                    />
+                  )}
+                </button>
+              )}
+            </nav>
+          )}
         </div>
-        <NotesPanel
-          controller={controller}
-          current={current}
-          isEdit={isEdit}
-          canEdit={canEditDeck}
-          onEnterEdit={frame.onEnterEdit}
-          keyboardOpen={keyboardInsetPx > 0}
-          t={t}
-        />
+        {showNotesPanel && (
+          <NotesPanel
+            controller={controller}
+            current={current}
+            notesEditing={notesEditing}
+            canEdit={canEditDeck}
+            onEnterNotesEdit={enterNotesEdit}
+            keyboardOpen={keyboardInsetPx > 0}
+            t={t}
+          />
+        )}
         {!isEdit && slidePill('shared')}
       </div>
     )
@@ -540,13 +794,36 @@ export function PptxWorkspace({
         {...frame}
         canEdit={canEditDeck}
         quickActions={quickActions}
-        showDefaultEditToolbar={false}
+        showDefaultEditToolbar={showDefaultEditToolbar}
+        keyboardLockable={false}
         viewTools={viewTools}
         moreItems={moreItems}
         onFitToWidth={() => {}}
       >
         {body}
       </EditorShell>
+      {isEdit && activeInkTool && (
+        <PptxInkSheet
+          open={inkSheetOpen}
+          t={t}
+          tool={activeInkTool}
+          color={activeInkColor}
+          width={activeInkWidth}
+          fingerDraws={penPrefs.fingerDraws}
+          inkCount={currentInkCount}
+          onColor={(hex) => {
+            if (activeInkTool === 'highlighter') setHlColor(hex)
+            else setPenColor(hex)
+          }}
+          onWidth={(w) => {
+            if (activeInkTool === 'highlighter') setHlWidth(w)
+            else setPenWidth(w)
+          }}
+          onFingerDraws={(on) => penRouter.setFingerDraws(on)}
+          onClearSlide={onClearSlideInk}
+          onClose={() => setInkSheetOpen(false)}
+        />
+      )}
       {status === 'ready' && count > 0 && (
         <>
           <PptxSlideListSheet

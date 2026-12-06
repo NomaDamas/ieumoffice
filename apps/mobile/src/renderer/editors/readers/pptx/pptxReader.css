@@ -13,9 +13,13 @@
   padding-bottom: var(--ds-floating-reserved, 0px);
 }
 
-/* in edit mode the floating view tools are away and the notes panel sits above the soft keyboard */
-.mobile-shell-phone .mobile-pptx[data-editing='true'] {
+/* in edit mode the floating view tools are away; notes sit above the soft keyboard on phones */
+.mobile-shell-phone .mobile-pptx[data-editing='true'][data-tool='notes'] {
   padding-bottom: var(--m-kb, 0px);
+}
+
+.mobile-shell-phone .mobile-pptx[data-editing='true']:not([data-tool='notes']) {
+  padding-bottom: 0;
 }
 
 .mobile-pptx[data-notes='side'] {
@@ -55,7 +59,26 @@
 }
 
 .mobile-pptx-zoom {
+  position: relative;
   transform-origin: center center;
+}
+
+.mobile-pptx-ink-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.mobile-pptx-ink-layer[data-active='true'] {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .mobile-pptx-slide {
@@ -80,12 +103,78 @@
   text-align: center;
 }
 
-/* the pill's own row: it covers neither the slide nor the notes */
+/* the pill's own row in edit mode: page pill on the start, ink settings chip on the end */
 .mobile-pptx-nav {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--m-space-2);
   padding: var(--m-space-1) calc(var(--m-floating-inset) + var(--m-safe-right)) var(--m-space-2)
     calc(var(--m-floating-inset) + var(--m-safe-left));
+}
+
+.mobile-pptx-ink-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--m-space-2);
+  min-width: var(--m-hit);
+  min-height: var(--m-hit);
+  padding: 0 var(--m-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--m-radius-full);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: var(--m-elev-1);
+  cursor: pointer;
+  flex: none;
+}
+
+.mobile-pptx-ink-swatch-dot {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--m-radius-full);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.mobile-pptx-ink-sheet {
+  gap: var(--m-space-3);
+  padding-bottom: var(--m-space-4);
+}
+
+.mobile-pptx-ink-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--m-space-2);
+}
+
+.mobile-pptx-ink-width-bar {
+  display: block;
+  width: 24px;
+  border-radius: var(--m-radius-full);
+  background: currentColor;
+}
+
+.mobile-pptx-ink-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--m-space-1);
+}
+
+.mobile-pptx-ink-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--m-text-caption);
+  line-height: var(--m-line-body);
+}
+
+.mobile-pptx-ink-eraser-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--m-space-3);
 }
 
 /* with the notes beside the slide the row is at the bottom of the window */
@@ -106,12 +195,12 @@
   max-height: 40%;
 }
 
-.mobile-pptx[data-editing='true'] .mobile-pptx-main {
+.mobile-pptx[data-editing='true'][data-tool='notes'] .mobile-pptx-main {
   flex: 1 1 42%;
   min-height: 140px;
 }
 
-.mobile-pptx[data-editing='true'] .mobile-pptx-notes {
+.mobile-pptx[data-editing='true'][data-tool='notes'] .mobile-pptx-notes {
   flex: 1 1 58%;
   min-height: 160px;
   max-height: 62%;

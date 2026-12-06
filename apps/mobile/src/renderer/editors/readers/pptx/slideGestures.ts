@@ -16,14 +16,25 @@ export interface SlideView {
 
 const UNZOOMED: SlideView = { zoom: 1, x: 0, y: 0 }
 
+/**
+ * How a single pointer behaves on the stage:
+ * - `'navigate'`: swipe/tap turns slides at 1×; dragging pans while zoomed (default).
+ * - `'swipe-pan'`: swipe turns slides at 1× and dragging pans while zoomed, but edge taps
+ *   are off (stylus ink mode: prevents accidental slide turns when resting a hand).
+ * - `'none'`: single-pointer gestures are left to the ink layer; two fingers still pinch/pan.
+ */
+export type SlideSinglePointerMode = 'navigate' | 'swipe-pan' | 'none'
+
 export interface SlideGestureOptions {
-  /** Two-finger zoom and, while zoomed, dragging to pan (the reading view; not the show) */
+  /** Two-finger zoom/pan and, while zoomed, dragging to pan (the reading view; not the show) */
   readonly zoomable: boolean
   /**
    * Where a tap turns: 'edges' (left quarter back, right quarter on) or 'anywhere' (left
    * third back, the rest on — the show)
    */
   readonly tapZones: 'edges' | 'anywhere'
+  /** Single-pointer handling on the stage (defaults to `'navigate'`). */
+  readonly singlePointer?: SlideSinglePointerMode
   /** The screen language runs from the right: left and right swap. */
   readonly rtl: boolean
   readonly onNext: () => void
@@ -52,6 +63,15 @@ interface Point {
   readonly y: number
 }
 
+interface PinchState {
+  readonly dist: number
+  readonly zoom: number
+  readonly midX: number
+  readonly midY: number
+  readonly x: number
+  readonly y: number
+}
+
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** What a left or right arrow key does to the slides; 0 for another key. */
@@ -62,8 +82,8 @@ export function arrowKeyStep(key: string, rtl: boolean): 1 | -1 | 0 {
 }
 
 /**
- * Swipe and tap to turn slides; pinch to zoom, and while zoomed a one-finger drag pans
- * instead of turning. Back at 1× swipes turn again.
+ * Swipe and tap to turn slides; two-finger pinch to zoom and pan simultaneously, and while
+ * zoomed a one-finger drag pans instead of turning (unless singlePointer is `'none'`).
  */
 export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
   const [view, setView] = useState<SlideView>(UNZOOMED)
@@ -75,13 +95,14 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
   const pointers = useRef(new Map<number, Point>())
   // the gesture since the first finger went down
   const gesture = useRef<{ start: Point; moved: boolean; multi: boolean } | null>(null)
-  const pinch = useRef<{ dist: number; zoom: number } | null>(null)
+  const pinch = useRef<PinchState | null>(null)
   const pan = useRef<{ from: Point; x: number; y: number } | null>(null)
 
-  const setPinch = (next: { dist: number; zoom: number } | null) => {
+  const setPinch = (next: PinchState | null) => {
     if (!!next !== !!pinch.current) optionsRef.current.onZooming?.(next !== null)
     pinch.current = next
   }
+
   useEffect(
     () => () => {
       if (pinch.current) optionsRef.current.onZooming?.(false)
@@ -89,6 +110,25 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     },
     [],
   )
+
+  // Ensure pointers released outside the stage (e.g. during singlePointer='none') never stick
+  useEffect(() => {
+    const release = (e: globalThis.PointerEvent) => {
+      if (!pointers.current.has(e.pointerId)) return
+      pointers.current.delete(e.pointerId)
+      if (pointers.current.size < 2 && pinch.current) setPinch(null)
+      if (pointers.current.size === 0) {
+        gesture.current = null
+        pan.current = null
+      }
+    }
+    window.addEventListener('pointerup', release, false)
+    window.addEventListener('pointercancel', release, false)
+    return () => {
+      window.removeEventListener('pointerup', release, false)
+      window.removeEventListener('pointercancel', release, false)
+    }
+  }, [])
 
   useEffect(() => {
     setView(UNZOOMED)
@@ -111,14 +151,18 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     pan.current = { from, x: viewRef.current.x, y: viewRef.current.y }
   }
 
+  const singleMode = (): SlideSinglePointerMode => optionsRef.current.singlePointer ?? 'navigate'
+
   const end = (e: PointerEvent<HTMLElement>, cancelled: boolean) => {
     if (!pointers.current.has(e.pointerId)) return
     pointers.current.delete(e.pointerId)
     const left = [...pointers.current.values()]
+    const mode = singleMode()
     if (left.length === 1) {
-      // a pinch ended with one finger still down: that finger pans from here
+      // a pinch ended with one finger still down: pan only when single-pointer gestures are active
       setPinch(null)
-      startPan(left[0]!)
+      if (mode !== 'none') startPan(left[0]!)
+      else pan.current = null
       return
     }
     if (left.length > 0) return
@@ -126,7 +170,7 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     gesture.current = null
     setPinch(null)
     pan.current = null
-    if (!g || cancelled || g.multi || viewRef.current.zoom > ZOOM_SNAP) return
+    if (mode === 'none' || !g || cancelled || g.multi || viewRef.current.zoom > ZOOM_SNAP) return
     const { onNext, onPrev, tapZones, rtl } = optionsRef.current
     const dx = e.clientX - g.start.x
     const dy = e.clientY - g.start.y
@@ -135,7 +179,7 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
       else onPrev()
       return
     }
-    if (g.moved) return
+    if (g.moved || mode === 'swipe-pan') return
     const rect = e.currentTarget.getBoundingClientRect()
     const fromLeft = rect.width > 0 ? (g.start.x - rect.left) / rect.width : 0.5
     // from the side the slides start on
@@ -152,17 +196,30 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
     handlers: {
       onPointerDown(e) {
         const p = point(e)
+        const mode = singleMode()
         pointers.current.set(e.pointerId, p)
-        e.currentTarget.setPointerCapture?.(e.pointerId)
+        // Only capture single pointers when the stage handles them; in finger-drawing mode
+        // the ink layer captures finger 1 while still letting two fingers engage pinch/pan.
+        if (mode !== 'none' || pointers.current.size >= 2) {
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+        }
         if (pointers.current.size === 1) {
           gesture.current = { start: p, moved: false, multi: false }
-          startPan(p)
+          if (mode !== 'none') startPan(p)
+          else pan.current = null
           return
         }
         if (gesture.current) gesture.current.multi = true
         if (pointers.current.size === 2 && optionsRef.current.zoomable) {
           const [a, b] = [...pointers.current.values()]
-          setPinch({ dist: Math.max(1, distance(a!, b!)), zoom: viewRef.current.zoom })
+          setPinch({
+            dist: Math.max(1, distance(a!, b!)),
+            zoom: viewRef.current.zoom,
+            midX: (a!.x + b!.x) / 2,
+            midY: (a!.y + b!.y) / 2,
+            x: viewRef.current.x,
+            y: viewRef.current.y,
+          })
           pan.current = null
         }
       },
@@ -178,9 +235,14 @@ export function useSlideGestures(options: SlideGestureOptions): SlideGestures {
             MAX_ZOOM,
             Math.max(1, (pinch.current.zoom * distance(a!, b!)) / pinch.current.dist),
           )
-          setView((prev) => (zoom <= ZOOM_SNAP ? UNZOOMED : clampPan(zoom, prev.x, prev.y)))
+          const midX = (a!.x + b!.x) / 2
+          const midY = (a!.y + b!.y) / 2
+          const nextX = pinch.current.x + (midX - pinch.current.midX)
+          const nextY = pinch.current.y + (midY - pinch.current.midY)
+          setView(zoom <= ZOOM_SNAP ? UNZOOMED : clampPan(zoom, nextX, nextY))
           return
         }
+        if (singleMode() === 'none') return
         const from = pan.current
         if (pointers.current.size === 1 && from && viewRef.current.zoom > ZOOM_SNAP) {
           setView(
