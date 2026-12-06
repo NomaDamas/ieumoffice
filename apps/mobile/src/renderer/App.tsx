@@ -753,7 +753,12 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
         (source === 'pickOpenFile' && isMobileCommandError(err) && err.code === 'PERMISSION_DENIED'
           ? 'recentPermissionExpired'
           : 'incomingOpenFailed')
-      console.error(`[mobile open] ${source} failed`, err)
+      console.error(
+        `[mobile open] ${source} failed`,
+        isMobileCommandError(err)
+          ? { code: err.code, messageKey: err.messageKey }
+          : { name: err instanceof Error ? err.name : typeof err },
+      )
       showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
     },
     [showToast],

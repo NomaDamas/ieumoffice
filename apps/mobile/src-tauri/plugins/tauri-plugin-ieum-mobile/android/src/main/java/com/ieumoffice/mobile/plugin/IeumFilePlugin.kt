@@ -1335,13 +1335,13 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(JSObject().apply { put("size", size) })
             } catch (err: SecurityException) {
                 Log.e(LOG_TAG, "copyUriToFile: PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
-                invoke.reject("PERMISSION_DENIED: ${err.message}")
+                invoke.reject("PERMISSION_DENIED: ${err.javaClass.simpleName}")
             } catch (err: FileNotFoundException) {
                 Log.e(LOG_TAG, "copyUriToFile: NOT_FOUND/PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
-                invoke.reject("PERMISSION_DENIED: ${err.message}")
+                invoke.reject("PERMISSION_DENIED: ${err.javaClass.simpleName}")
             } catch (err: Exception) {
                 Log.e(LOG_TAG, "copyUriToFile: INTERNAL_ERROR scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
-                invoke.reject("INTERNAL_ERROR: ${err.message}")
+                invoke.reject("INTERNAL_ERROR: ${err.javaClass.simpleName}")
             }
         }
     }
