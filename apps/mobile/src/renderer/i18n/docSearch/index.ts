@@ -53,6 +53,14 @@ const ko = {
   docSearchStorageClearIndexBody:
     '폴더 검색 속도를 높이기 위해 기기에 저장한 임시 텍스트 색인을 지웁니다. 원본 문서는 그대로 남습니다.',
   docSearchOptionsToggle: '검색 옵션',
+  docSearchLocPage: '{page}쪽',
+  docSearchLocSlide: '슬라이드 {slide}',
+  docSearchLocSlideNotes: '슬라이드 {slide} (노트)',
+  docSearchLocSheet: '시트 {sheet}',
+  docSearchLocChapter: '{chapter}장',
+  docSearchLocLine: '{line}행',
+  docSearchLocPara: '문단 {para}',
+  docSearchLocSectionPara: '구역 {section} · 문단 {para}',
 } as const
 
 export type DocSearchStringKey = keyof typeof ko
@@ -112,6 +120,14 @@ const en: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Deletes the local text index used to speed up folder search. Your original documents stay untouched.',
   docSearchOptionsToggle: 'Search options',
+  docSearchLocPage: 'p.{page}',
+  docSearchLocSlide: 'Slide {slide}',
+  docSearchLocSlideNotes: 'Slide {slide} (Notes)',
+  docSearchLocSheet: 'Sheet {sheet}',
+  docSearchLocChapter: 'Ch.{chapter}',
+  docSearchLocLine: 'L{line}',
+  docSearchLocPara: '¶{para}',
+  docSearchLocSectionPara: '§{section} · ¶{para}',
 }
 
 const zh: DocSearchDict = {
@@ -167,6 +183,14 @@ const zh: DocSearchDict = {
   docSearchStorageClearIndexBody:
     '删除设备上用于加速文件夹搜索的本地文本索引，原文档不会受到影响。',
   docSearchOptionsToggle: '搜索选项',
+  docSearchLocPage: '第{page}页',
+  docSearchLocSlide: '幻灯片 {slide}',
+  docSearchLocSlideNotes: '幻灯片 {slide}（备注）',
+  docSearchLocSheet: '工作表 {sheet}',
+  docSearchLocChapter: '第{chapter}章',
+  docSearchLocLine: '第{line}行',
+  docSearchLocPara: '第{para}段',
+  docSearchLocSectionPara: '第{section}节 · 第{para}段',
 }
 
 const zhTW: DocSearchDict = {
@@ -222,6 +246,14 @@ const zhTW: DocSearchDict = {
   docSearchStorageClearIndexBody:
     '刪除裝置上用來加速資料夾搜尋的本機文字索引，原始文件不會受影響。',
   docSearchOptionsToggle: '搜尋選項',
+  docSearchLocPage: '第{page}頁',
+  docSearchLocSlide: '投影片 {slide}',
+  docSearchLocSlideNotes: '投影片 {slide}（備忘稿）',
+  docSearchLocSheet: '工作表 {sheet}',
+  docSearchLocChapter: '第{chapter}章',
+  docSearchLocLine: '第{line}行',
+  docSearchLocPara: '第{para}段',
+  docSearchLocSectionPara: '第{section}節 · 第{para}段',
 }
 
 const ja: DocSearchDict = {
@@ -277,6 +309,14 @@ const ja: DocSearchDict = {
   docSearchStorageClearIndexBody:
     '検索を高速化するために端末へ保存したテキストインデックスを削除します。元の文書はそのまま残ります。',
   docSearchOptionsToggle: '検索オプション',
+  docSearchLocPage: '{page}ページ',
+  docSearchLocSlide: 'スライド {slide}',
+  docSearchLocSlideNotes: 'スライド {slide}（ノート）',
+  docSearchLocSheet: 'シート {sheet}',
+  docSearchLocChapter: '第{chapter}章',
+  docSearchLocLine: '{line}行',
+  docSearchLocPara: '段落 {para}',
+  docSearchLocSectionPara: 'セクション {section} · 段落 {para}',
 }
 
 const fr: DocSearchDict = {
@@ -333,6 +373,14 @@ const fr: DocSearchDict = {
   docSearchStorageClearIndexBody:
     "Supprime l'index texte local utilisé pour accélérer la recherche. Vos fichiers originaux restent intacts.",
   docSearchOptionsToggle: 'Options de recherche',
+  docSearchLocPage: 'p. {page}',
+  docSearchLocSlide: 'Diapositive {slide}',
+  docSearchLocSlideNotes: 'Diapositive {slide} (Notes)',
+  docSearchLocSheet: 'Feuille {sheet}',
+  docSearchLocChapter: 'Ch. {chapter}',
+  docSearchLocLine: 'L{line}',
+  docSearchLocPara: '¶{para}',
+  docSearchLocSectionPara: '§{section} · ¶{para}',
 }
 
 const de: DocSearchDict = {
@@ -389,6 +437,14 @@ const de: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Löscht den lokalen Textindex zur Beschleunigung der Ordnersuche. Originaldokumente bleiben unverändert.',
   docSearchOptionsToggle: 'Suchoptionen',
+  docSearchLocPage: 'S. {page}',
+  docSearchLocSlide: 'Folie {slide}',
+  docSearchLocSlideNotes: 'Folie {slide} (Notizen)',
+  docSearchLocSheet: 'Blatt {sheet}',
+  docSearchLocChapter: 'Kap. {chapter}',
+  docSearchLocLine: 'Z. {line}',
+  docSearchLocPara: 'Abs. {para}',
+  docSearchLocSectionPara: 'Abschn. {section} · Abs. {para}',
 }
 
 const es: DocSearchDict = {
@@ -445,6 +501,14 @@ const es: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Elimina el índice de texto local usado para acelerar la búsqueda. Tus documentos originales no se modifican.',
   docSearchOptionsToggle: 'Opciones de búsqueda',
+  docSearchLocPage: 'p. {page}',
+  docSearchLocSlide: 'Diapositiva {slide}',
+  docSearchLocSlideNotes: 'Diapositiva {slide} (Notas)',
+  docSearchLocSheet: 'Hoja {sheet}',
+  docSearchLocChapter: 'Cap. {chapter}',
+  docSearchLocLine: 'L{line}',
+  docSearchLocPara: '¶{para}',
+  docSearchLocSectionPara: '§{section} · ¶{para}',
 }
 
 const pt: DocSearchDict = {
@@ -501,6 +565,14 @@ const pt: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Remove o índice de texto local usado para acelerar pesquisas em pastas. Seus documentos originais permanecem intactos.',
   docSearchOptionsToggle: 'Opções de pesquisa',
+  docSearchLocPage: 'p. {page}',
+  docSearchLocSlide: 'Slide {slide}',
+  docSearchLocSlideNotes: 'Slide {slide} (Notas)',
+  docSearchLocSheet: 'Planilha {sheet}',
+  docSearchLocChapter: 'Cap. {chapter}',
+  docSearchLocLine: 'L{line}',
+  docSearchLocPara: '¶{para}',
+  docSearchLocSectionPara: '§{section} · ¶{para}',
 }
 
 const ru: DocSearchDict = {
@@ -557,6 +629,14 @@ const ru: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Удаляет локальный текстовый индекс для ускорения поиска. Исходные документы не затрагиваются.',
   docSearchOptionsToggle: 'Параметры поиска',
+  docSearchLocPage: 'стр. {page}',
+  docSearchLocSlide: 'Слайд {slide}',
+  docSearchLocSlideNotes: 'Слайд {slide} (заметки)',
+  docSearchLocSheet: 'Лист {sheet}',
+  docSearchLocChapter: 'Гл. {chapter}',
+  docSearchLocLine: 'Стр. {line}',
+  docSearchLocPara: 'Абз. {para}',
+  docSearchLocSectionPara: 'Разд. {section} · Абз. {para}',
 }
 
 const ar: DocSearchDict = {
@@ -612,6 +692,14 @@ const ar: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'يحذف الفهرس النصي المحلي المستخدم لتسريع البحث. تبقى مستنداتك الأصلية كما هي.',
   docSearchOptionsToggle: 'خيارات البحث',
+  docSearchLocPage: 'ص {page}',
+  docSearchLocSlide: 'شريحة {slide}',
+  docSearchLocSlideNotes: 'شريحة {slide} (ملاحظات)',
+  docSearchLocSheet: 'ورقة {sheet}',
+  docSearchLocChapter: 'فصل {chapter}',
+  docSearchLocLine: 'سطر {line}',
+  docSearchLocPara: 'فقرة {para}',
+  docSearchLocSectionPara: 'قسم {section} · فقرة {para}',
 }
 
 const hi: DocSearchDict = {
@@ -667,6 +755,14 @@ const hi: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'फ़ोल्डर खोज को तेज़ करने वाला स्थानीय टेक्स्ट इंडेक्स हटाता है। आपके मूल दस्तावेज़ सुरक्षित रहेंगे।',
   docSearchOptionsToggle: 'खोज विकल्प',
+  docSearchLocPage: 'पृष्ठ {page}',
+  docSearchLocSlide: 'स्लाइड {slide}',
+  docSearchLocSlideNotes: 'स्लाइड {slide} (नोट्स)',
+  docSearchLocSheet: 'शीट {sheet}',
+  docSearchLocChapter: 'अध्याय {chapter}',
+  docSearchLocLine: 'पंक्ति {line}',
+  docSearchLocPara: 'पैराग्राफ {para}',
+  docSearchLocSectionPara: 'खंड {section} · पैराग्राफ {para}',
 }
 
 const vi: DocSearchDict = {
@@ -722,6 +818,14 @@ const vi: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Xóa chỉ mục văn bản cục bộ giúp tìm kiếm nhanh hơn. Tài liệu gốc vẫn giữ nguyên.',
   docSearchOptionsToggle: 'Tùy chọn tìm kiếm',
+  docSearchLocPage: 'Trang {page}',
+  docSearchLocSlide: 'Trang chiếu {slide}',
+  docSearchLocSlideNotes: 'Trang chiếu {slide} (Ghi chú)',
+  docSearchLocSheet: 'Trang tính {sheet}',
+  docSearchLocChapter: 'Chương {chapter}',
+  docSearchLocLine: 'Dòng {line}',
+  docSearchLocPara: 'Đoạn {para}',
+  docSearchLocSectionPara: 'Phần {section} · Đoạn {para}',
 }
 
 const th: DocSearchDict = {
@@ -777,6 +881,14 @@ const th: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'ลบดัชนีข้อความในเครื่องที่ใช้เร่งความเร็วการค้นหา เอกสารต้นฉบับจะไม่เปลี่ยนแปลง',
   docSearchOptionsToggle: 'ตัวเลือกการค้นหา',
+  docSearchLocPage: 'หน้า {page}',
+  docSearchLocSlide: 'สไลด์ {slide}',
+  docSearchLocSlideNotes: 'สไลด์ {slide} (บันทึกย่อ)',
+  docSearchLocSheet: 'ชีต {sheet}',
+  docSearchLocChapter: 'บทที่ {chapter}',
+  docSearchLocLine: 'บรรทัด {line}',
+  docSearchLocPara: 'ย่อหน้า {para}',
+  docSearchLocSectionPara: 'ส่วนที่ {section} · ย่อหน้า {para}',
 }
 
 const id: DocSearchDict = {
@@ -832,6 +944,14 @@ const id: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Menghapus indeks teks lokal yang mempercepat pencarian folder. Dokumen asli tetap utuh.',
   docSearchOptionsToggle: 'Opsi pencarian',
+  docSearchLocPage: 'Hal. {page}',
+  docSearchLocSlide: 'Slide {slide}',
+  docSearchLocSlideNotes: 'Slide {slide} (Catatan)',
+  docSearchLocSheet: 'Lembar {sheet}',
+  docSearchLocChapter: 'Bab {chapter}',
+  docSearchLocLine: 'Baris {line}',
+  docSearchLocPara: 'Par. {para}',
+  docSearchLocSectionPara: 'Bag. {section} · Par. {para}',
 }
 
 const it: DocSearchDict = {
@@ -887,6 +1007,14 @@ const it: DocSearchDict = {
   docSearchStorageClearIndexBody:
     "Elimina l'indice testuale locale usato per velocizzare la ricerca. I documenti originali restano invariati.",
   docSearchOptionsToggle: 'Opzioni di ricerca',
+  docSearchLocPage: 'pag. {page}',
+  docSearchLocSlide: 'Diapositiva {slide}',
+  docSearchLocSlideNotes: 'Diapositiva {slide} (Note)',
+  docSearchLocSheet: 'Foglio {sheet}',
+  docSearchLocChapter: 'Cap. {chapter}',
+  docSearchLocLine: 'R{line}',
+  docSearchLocPara: '¶{para}',
+  docSearchLocSectionPara: '§{section} · ¶{para}',
 }
 
 const nl: DocSearchDict = {
@@ -942,6 +1070,14 @@ const nl: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Verwijdert de lokale tekstindex voor sneller zoeken. Originele documenten blijven ongewijzigd.',
   docSearchOptionsToggle: 'Zoekopties',
+  docSearchLocPage: 'p. {page}',
+  docSearchLocSlide: 'Dia {slide}',
+  docSearchLocSlideNotes: 'Dia {slide} (Notities)',
+  docSearchLocSheet: 'Blad {sheet}',
+  docSearchLocChapter: 'Hfdst. {chapter}',
+  docSearchLocLine: 'Regel {line}',
+  docSearchLocPara: 'Alinea {para}',
+  docSearchLocSectionPara: 'Sectie {section} · Alinea {para}',
 }
 
 const pl: DocSearchDict = {
@@ -997,6 +1133,14 @@ const pl: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Usuwa lokalny indeks tekstowy przyspieszający wyszukiwanie. Oryginalne dokumenty pozostają bez zmian.',
   docSearchOptionsToggle: 'Opcje wyszukiwania',
+  docSearchLocPage: 'str. {page}',
+  docSearchLocSlide: 'Slajd {slide}',
+  docSearchLocSlideNotes: 'Slajd {slide} (Notatki)',
+  docSearchLocSheet: 'Arkusz {sheet}',
+  docSearchLocChapter: 'Rozdz. {chapter}',
+  docSearchLocLine: 'Wiersz {line}',
+  docSearchLocPara: 'Akapit {para}',
+  docSearchLocSectionPara: 'Sekcja {section} · Akapit {para}',
 }
 
 const tr: DocSearchDict = {
@@ -1052,6 +1196,14 @@ const tr: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Klasör aramasını hızlandıran yerel metin dizinini siler. Orijinal belgeleriniz korunur.',
   docSearchOptionsToggle: 'Arama seçenekleri',
+  docSearchLocPage: 's. {page}',
+  docSearchLocSlide: 'Slayt {slide}',
+  docSearchLocSlideNotes: 'Slayt {slide} (Notlar)',
+  docSearchLocSheet: 'Sayfa {sheet}',
+  docSearchLocChapter: 'Bölüm {chapter}',
+  docSearchLocLine: 'Satır {line}',
+  docSearchLocPara: 'Paragraf {para}',
+  docSearchLocSectionPara: 'Bölüm {section} · Paragraf {para}',
 }
 
 const he: DocSearchDict = {
@@ -1107,6 +1259,14 @@ const he: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'מוחק את אינדקס הטקסט המקומי שמאיץ חיפוש בתיקיות. המסמכים המקוריים נשארים ללא שינוי.',
   docSearchOptionsToggle: 'אפשרויות חיפוש',
+  docSearchLocPage: 'עמ׳ {page}',
+  docSearchLocSlide: 'שקופית {slide}',
+  docSearchLocSlideNotes: 'שקופית {slide} (הערות)',
+  docSearchLocSheet: 'גיליון {sheet}',
+  docSearchLocChapter: 'פרק {chapter}',
+  docSearchLocLine: 'שורה {line}',
+  docSearchLocPara: 'פסקה {para}',
+  docSearchLocSectionPara: 'מקטע {section} · פסקה {para}',
 }
 
 const ms: DocSearchDict = {
@@ -1162,6 +1322,14 @@ const ms: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Memadam indeks teks tempatan yang mempercepatkan carian folder. Dokumen asal anda kekal utuh.',
   docSearchOptionsToggle: 'Pilihan carian',
+  docSearchLocPage: 'Hlm. {page}',
+  docSearchLocSlide: 'Slaid {slide}',
+  docSearchLocSlideNotes: 'Slaid {slide} (Nota)',
+  docSearchLocSheet: 'Helaian {sheet}',
+  docSearchLocChapter: 'Bab {chapter}',
+  docSearchLocLine: 'Baris {line}',
+  docSearchLocPara: 'Perenggan {para}',
+  docSearchLocSectionPara: 'Bahagian {section} · Perenggan {para}',
 }
 
 const cs: DocSearchDict = {
@@ -1217,6 +1385,14 @@ const cs: DocSearchDict = {
   docSearchStorageClearIndexBody:
     'Odstraní místní textový index pro rychlejší vyhledávání ve složkách. Původní dokumenty zůstanou nedotčeny.',
   docSearchOptionsToggle: 'Možnosti hledání',
+  docSearchLocPage: 'str. {page}',
+  docSearchLocSlide: 'Snímek {slide}',
+  docSearchLocSlideNotes: 'Snímek {slide} (Poznámky)',
+  docSearchLocSheet: 'List {sheet}',
+  docSearchLocChapter: 'Kap. {chapter}',
+  docSearchLocLine: 'Ř. {line}',
+  docSearchLocPara: 'Odst. {para}',
+  docSearchLocSectionPara: 'Oddíl {section} · Odst. {para}',
 }
 
 export const docSearchStrings: Record<Lang, DocSearchDict> = {

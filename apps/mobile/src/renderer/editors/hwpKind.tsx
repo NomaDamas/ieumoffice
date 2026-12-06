@@ -757,14 +757,49 @@ function startHwpDocument(
       const jump = pendingSearchJump
       if (jump && hwpLayoutRef.current === 'page') {
         pendingSearchJump = null
-        void hwpEditorRef.current
-          .callPlugin('reveal', {
-            sec: jump.section,
-            para: jump.para,
-            offset: jump.offset ?? 0,
-            length: jump.length ?? 0,
-          })
-          .catch(() => {})
+        const editor = hwpEditorRef.current
+        if (jump.offset !== undefined) {
+          void editor
+            .callPlugin('reveal', {
+              sec: jump.section,
+              para: jump.para,
+              offset: jump.offset,
+              length: jump.length ?? 0,
+            })
+            .catch(() => {})
+        } else {
+          // Nested table cells / textboxes omit body paragraph offsets; locate via studio find.
+          void (async () => {
+            try {
+              const found = (await editor.callPlugin('findMatches', {
+                query: jump.query,
+                caseSensitive: false,
+              })) as {
+                ok?: boolean
+                matches?: Array<{ kind?: string; sec?: number }>
+              } | null
+              const list = Array.isArray(found?.matches) ? found.matches : []
+              const target =
+                list.find((m) => m.sec === jump.section && m.kind !== 'body') ??
+                list.find((m) => m.sec === jump.section) ??
+                list[0]
+              if (target) {
+                await editor.callPlugin('revealFindMatch', target)
+                return
+              }
+            } catch {
+              // Fall back to outer anchor paragraph reveal.
+            }
+            await editor
+              .callPlugin('reveal', {
+                sec: jump.section,
+                para: jump.para,
+                offset: 0,
+                length: 0,
+              })
+              .catch(() => {})
+          })()
+        }
       }
     }
   }
@@ -773,6 +808,9 @@ function startHwpDocument(
     const jump = pendingSearchJump
     if (!jump || hwpLayoutRef.current !== 'flow') return
     pendingSearchJump = null
+    if (jump.offset === undefined && flowRef.current?.revealText(jump.query)) {
+      return
+    }
     flowRef.current?.reveal({
       sec: jump.section,
       para: jump.para,

@@ -71,6 +71,7 @@ let pdfQueue: PdfSearchQueue | null = null
 let startSeq = 0
 let startingSearch = false
 let bufferedEvents: DocSearchEvent[] = []
+const terminalJobIds = new Set<string>()
 
 function emit(): void {
   for (const fn of listeners) fn()
@@ -100,8 +101,13 @@ export function resetDocSearchStoreForTest(): void {
   startSeq = 0
   startingSearch = false
   bufferedEvents = []
+  terminalJobIds.clear()
   state = INITIAL_STATE
   emit()
+}
+
+function isTerminalPhase(phase: SearchProgress['phase'] | undefined): boolean {
+  return phase === 'done' || phase === 'cancelled' || phase === 'error'
 }
 
 function handleEvent(ev: DocSearchEvent): void {
@@ -111,6 +117,21 @@ function handleEvent(ev: DocSearchEvent): void {
   }
   const curJobId = state.jobId
   if (!curJobId) return
+
+  if (ev.type === 'finished') {
+    if (ev.progress.jobId !== curJobId) return
+    terminalJobIds.add(curJobId)
+    if (ev.progress.phase === 'cancelled') {
+      pdfQueue?.cancel(curJobId)
+    }
+    setState({ progress: ev.progress })
+    return
+  }
+
+  // Drop any late events arriving after a job was cancelled or finished.
+  if (terminalJobIds.has(curJobId) || isTerminalPhase(state.progress?.phase)) {
+    return
+  }
 
   if (ev.type === 'progress') {
     if (ev.progress.jobId !== curJobId) return
@@ -144,13 +165,6 @@ function handleEvent(ev: DocSearchEvent): void {
     if (ev.jobId !== curJobId) return
     pdfQueue?.enqueue(ev.pdf)
     return
-  }
-  if (ev.type === 'finished') {
-    if (ev.progress.jobId !== curJobId) return
-    if (ev.progress.phase === 'cancelled') {
-      pdfQueue?.cancel(curJobId)
-    }
-    setState({ progress: ev.progress })
   }
 }
 
@@ -409,7 +423,13 @@ export async function runDocSearch(
 export async function stopDocSearch(client: MobileClient): Promise<void> {
   const jobId = state.jobId
   if (!jobId) return
+  terminalJobIds.add(jobId)
   pdfQueue?.cancel(jobId)
+  setState((prev) =>
+    prev.jobId === jobId && prev.progress && !isTerminalPhase(prev.progress.phase)
+      ? { ...prev, progress: { ...prev.progress, phase: 'cancelled' } }
+      : prev,
+  )
   try {
     await cancelDocSearch(client, jobId)
   } catch {

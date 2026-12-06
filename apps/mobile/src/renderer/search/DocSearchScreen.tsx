@@ -98,6 +98,51 @@ const FORMAT_GROUPS: ReadonlyArray<{
   { id: 'xmind', label: 'XMind', formats: ['xmind'] },
 ]
 
+function colToA1(col: number): string {
+  let n = col + 1
+  let out = ''
+  while (n > 0) {
+    const rem = (n - 1) % 26
+    out = String.fromCharCode(65 + rem) + out
+    n = Math.floor((n - 1) / 26)
+  }
+  return out
+}
+
+function formatLocationLabel(
+  location: DocumentJumpTarget,
+  fallback: string,
+  t: (key: Parameters<ReturnType<typeof useMobileLocale>['t']>[0], params?: Record<string, string | number>) => string,
+): string {
+  switch (location.kind) {
+    case 'pdf':
+      return t('docSearchLocPage', { page: location.page })
+    case 'hwp':
+      return location.section === 0
+        ? t('docSearchLocPara', { para: location.para + 1 })
+        : t('docSearchLocSectionPara', { section: location.section + 1, para: location.para + 1 })
+    case 'docx':
+    case 'html':
+      return t('docSearchLocPara', { para: location.blockIndex + 1 })
+    case 'sheet': {
+      const cell = `${colToA1(location.col)}${location.row + 1}`
+      return location.sheetName ? `${location.sheetName}!${cell}` : cell
+    }
+    case 'pptx':
+      return location.inNotes
+        ? t('docSearchLocSlideNotes', { slide: location.slideIndex + 1 })
+        : t('docSearchLocSlide', { slide: location.slideIndex + 1 })
+    case 'text':
+      return t('docSearchLocLine', { line: location.lineNumber })
+    case 'epub':
+      return t('docSearchLocChapter', { chapter: location.spineIndex + 1 })
+    case 'xmind':
+      return t('docSearchLocSheet', { sheet: location.sheetIndex + 1 })
+    default:
+      return fallback
+  }
+}
+
 function renderHighlightedSentence(sentence: string, highlights: readonly HighlightRange[]): ReactNode {
   if (highlights.length === 0) return sentence
   const parts: ReactNode[] = []
@@ -277,7 +322,9 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
                 data-testid={`doc-search-hit-${hit.hitId}`}
                 onClick={() => void handleOpenHit(doc.docId, hit.location)}
               >
-                <span className="doc-search-hit-loc">{hit.locationLabel}</span>
+                <span className="doc-search-hit-loc">
+                  {formatLocationLabel(hit.location, hit.locationLabel, t)}
+                </span>
                 <span className="doc-search-hit-text">
                   {renderHighlightedSentence(hit.sentence, hit.highlights)}
                 </span>

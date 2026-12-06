@@ -35,25 +35,75 @@ function createDefaultWorker(): PdfWorkerLike {
   }) as unknown as PdfWorkerLike
 }
 
+interface PdfJsRangeModule {
+  getDocument: (params: Record<string, unknown>) => {
+    promise: Promise<{
+      numPages: number
+      getPage: (pageNumber: number) => Promise<{
+        getTextContent: () => Promise<{ items: ReadonlyArray<Record<string, unknown>> }>
+        cleanup: () => void
+      }>
+    }>
+    destroy: () => Promise<void> | void
+  }
+  PDFDataRangeTransport: new (length: number, initialData: Uint8Array | null) => {
+    onDataRange(begin: number, chunk: Uint8Array): void
+    abort?: () => void
+    requestDataRange(begin: number, end: number): void
+  }
+}
+
+async function loadDefaultPdfJs(): Promise<PdfJsRangeModule> {
+  return (await import('../editors/pdf/view/pdfjs')) as unknown as PdfJsRangeModule
+}
+
 async function extractViaPdfJsRange(
   client: MobileClient,
   jobId: string,
   docId: string,
   sizeBytes: number,
   isCancelled: () => boolean,
+  registerAbort: (fn: () => void) => void,
+  loadPdfJs: () => Promise<PdfJsRangeModule>,
 ): Promise<Pick<SubmitPdfPagesPayload, 'status' | 'pages'>> {
-  const { getDocument, PDFDataRangeTransport } = await import('../editors/pdf/view/pdfjs')
+  const { getDocument, PDFDataRangeTransport } = await loadPdfJs()
+  if (isCancelled()) return { status: 'read_error', pages: [] }
+
+  let aborted = false
+  let resolveAbort!: () => void
+  const abortPromise = new Promise<'aborted'>((resolve) => {
+    resolveAbort = () => resolve('aborted')
+  })
 
   class MobileRangeTransport extends PDFDataRangeTransport {
     override requestDataRange(begin: number, end: number): void {
-      if (isCancelled()) return
+      const answerEmpty = () => {
+        try {
+          this.onDataRange(begin, new Uint8Array(0))
+        } catch {
+          // transport may already be destroyed
+        }
+      }
+      if (aborted || isCancelled()) {
+        // Always answer PDF.js range requests so its internal reader never hangs.
+        answerEmpty()
+        return
+      }
       const length = Math.max(1, end - begin)
       void readPendingPdfRange(client, jobId, docId, begin, length)
         .then((chunk) => {
-          this.onDataRange(begin, chunk)
+          if (aborted || isCancelled()) {
+            answerEmpty()
+            return
+          }
+          try {
+            this.onDataRange(begin, chunk)
+          } catch {
+            // transport may already be destroyed
+          }
         })
         .catch(() => {
-          this.onDataRange(begin, new Uint8Array(0))
+          answerEmpty()
         })
     }
   }
@@ -65,19 +115,50 @@ async function extractViaPdfJsRange(
     disableAutoFetch: true,
     disableStream: true,
   })
+  const destroyTask = () => {
+    try {
+      transport.abort?.()
+    } catch {
+      // ignore
+    }
+    try {
+      void Promise.resolve(task.destroy()).catch(() => {})
+    } catch {
+      // ignore
+    }
+  }
+  registerAbort(() => {
+    if (aborted) return
+    aborted = true
+    destroyTask()
+    resolveAbort()
+  })
+
   try {
-    const proxy = await task.promise
+    const raced = await Promise.race([task.promise, abortPromise])
+    if (raced === 'aborted' || aborted || isCancelled()) {
+      destroyTask()
+      return { status: 'read_error', pages: [] }
+    }
+    const proxy = raced
     try {
       const pages: PdfExtractedPagePayload[] = []
       for (let p = 1; p <= proxy.numPages; p++) {
-        if (isCancelled()) {
+        if (aborted || isCancelled()) {
           return { status: 'read_error', pages: [] }
         }
-        const page = await proxy.getPage(p)
+        const pageRes = await Promise.race([proxy.getPage(p), abortPromise])
+        if (pageRes === 'aborted' || aborted || isCancelled()) {
+          return { status: 'read_error', pages: [] }
+        }
+        const page = pageRes
         try {
-          const tc = await page.getTextContent()
+          const tcRes = await Promise.race([page.getTextContent(), abortPromise])
+          if (tcRes === 'aborted' || aborted || isCancelled()) {
+            return { status: 'read_error', pages: [] }
+          }
           const parts: string[] = []
-          for (const item of tc.items) {
+          for (const item of tcRes.items) {
             if ('str' in item && typeof item.str === 'string') {
               parts.push(item.str)
               if ('hasEOL' in item && item.hasEOL) parts.push('\n')
@@ -86,16 +167,23 @@ async function extractViaPdfJsRange(
           const text = parts.join('').trim()
           pages.push({ page: p, text, hasTextLayer: text.length > 0 })
         } finally {
-          page.cleanup()
+          try {
+            page.cleanup()
+          } catch {
+            // ignore
+          }
         }
       }
       const anyText = pages.some((p) => p.hasTextLayer)
       return { status: anyText ? 'ok' : 'scanned', pages }
     } finally {
-      await task.destroy()
+      destroyTask()
     }
   } catch (err) {
-    void task.destroy()
+    destroyTask()
+    if (aborted || isCancelled()) {
+      return { status: 'read_error', pages: [] }
+    }
     const name = (err as { name?: string } | null)?.name ?? ''
     if (name === 'PasswordException') {
       return { status: 'encrypted', pages: [] }
@@ -111,13 +199,19 @@ export class PdfSearchQueue {
   private running = false
   private activeJobId: string | null = null
   private activeCancelToken = 0
+  private activeAbort: (() => void) | null = null
   private readonly createWorker: () => PdfWorkerLike
+  private readonly loadPdfJs: () => Promise<PdfJsRangeModule>
 
   constructor(
     private readonly client: MobileClient,
-    options?: { createWorker?: () => PdfWorkerLike },
+    options?: {
+      createWorker?: () => PdfWorkerLike
+      loadPdfJs?: () => Promise<PdfJsRangeModule>
+    },
   ) {
     this.createWorker = options?.createWorker ?? createDefaultWorker
+    this.loadPdfJs = options?.loadPdfJs ?? loadDefaultPdfJs
   }
 
   enqueue(pdf: PendingPdfExtract): void {
@@ -134,6 +228,7 @@ export class PdfSearchQueue {
     if (jobId && this.activeJobId && this.activeJobId !== jobId) return
     this.activeCancelToken += 1
     this.queue = []
+    this.abortInFlight()
     this.recycleWorker()
   }
 
@@ -142,10 +237,24 @@ export class PdfSearchQueue {
     this.activeJobId = null
   }
 
+  private abortInFlight(): void {
+    const abort = this.activeAbort
+    this.activeAbort = null
+    if (abort) {
+      try {
+        abort()
+      } catch {
+        // ignore abort errors
+      }
+    }
+  }
+
   private resetForJob(jobId: string): void {
     this.activeJobId = jobId
     this.activeCancelToken += 1
     this.queue = []
+    this.abortInFlight()
+    this.recycleWorker()
   }
 
   private recycleWorker(): void {
@@ -175,11 +284,18 @@ export class PdfSearchQueue {
         if (settled) return
         settled = true
         clearTimeout(timer)
+        if (this.activeAbort === onAbort) {
+          this.activeAbort = null
+        }
         w.removeEventListener('message', onMessage)
         w.removeEventListener('error', onError)
         w.removeEventListener('messageerror', onError)
         resolve(resp)
       }
+      const onAbort = () => {
+        finish({ id, status: 'oom', pages: [] })
+      }
+      this.activeAbort = onAbort
       const timer = setTimeout(() => {
         this.recycleWorker()
         finish({ id, status: 'oom', pages: [] })
@@ -215,6 +331,7 @@ export class PdfSearchQueue {
         if (isCancelled()) continue
 
         const outcome = await this.extractOne(next, token, isCancelled)
+        this.activeAbort = null
         if (isCancelled()) continue
 
         try {
@@ -229,7 +346,11 @@ export class PdfSearchQueue {
         }
       }
     } finally {
+      this.activeAbort = null
       this.running = false
+      if (this.queue.length > 0) {
+        void this.drain()
+      }
     }
   }
 
@@ -238,9 +359,20 @@ export class PdfSearchQueue {
     token: number,
     isCancelled: () => boolean,
   ): Promise<Pick<SubmitPdfPagesPayload, 'status' | 'pages'>> {
+    const registerAbort = (fn: () => void) => {
+      this.activeAbort = fn
+    }
     // Very large PDFs stream in 256 KB ranges directly through PDF.js.
     if (typeof pdf.sizeBytes === 'number' && pdf.sizeBytes >= RANGE_STREAM_THRESHOLD_BYTES) {
-      return extractViaPdfJsRange(this.client, pdf.jobId, pdf.docId, pdf.sizeBytes, isCancelled)
+      return extractViaPdfJsRange(
+        this.client,
+        pdf.jobId,
+        pdf.docId,
+        pdf.sizeBytes,
+        isCancelled,
+        registerAbort,
+        this.loadPdfJs,
+      )
     }
 
     let bytes: Uint8Array
@@ -264,7 +396,15 @@ export class PdfSearchQueue {
     if (resp.status === 'oom') {
       // Recycle the worker and fall back to range-streaming PDF.js.
       this.recycleWorker()
-      return extractViaPdfJsRange(this.client, pdf.jobId, pdf.docId, sizeBytes, isCancelled)
+      return extractViaPdfJsRange(
+        this.client,
+        pdf.jobId,
+        pdf.docId,
+        sizeBytes,
+        isCancelled,
+        registerAbort,
+        this.loadPdfJs,
+      )
     }
     return { status: resp.status, pages: resp.pages }
   }

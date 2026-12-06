@@ -386,4 +386,96 @@ describe('DocSearchScreen', () => {
     expect(container.textContent).toContain('위약금 빠른 결과입니다.')
     expect(container.querySelector('[data-testid="doc-search-stop"]')).toBeNull()
   })
+
+  it('drops late events after cancel/finish and formats location labels in the active locale', async () => {
+    const { host, emit } = makeMockHost()
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      openDocSearch({ kind: 'allFolders' })
+      setDocSearchInputDraft('위약금')
+    })
+
+    await act(async () => {
+      root!.render(
+        <MobileLocaleProvider lang="ko">
+          <DocSearchScreen host={host} />
+        </MobileLocaleProvider>,
+      )
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="doc-search-run"]')!.click()
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      emit({
+        type: 'docResult',
+        jobId: 'job-test-1',
+        doc: {
+          docId: 'd-deck',
+          name: 'deck.pptx',
+          relativePath: 'deck.pptx',
+          format: 'pptx',
+          hitCount: 1,
+          hits: [
+            {
+              hitId: 'h-slide',
+              docId: 'd-deck',
+              sentence: '위약금 발표 노트입니다.',
+              highlights: [{ start: 0, end: 3, termIndex: 0 }],
+              locationLabel: 'Slide 2 (Notes)',
+              location: { kind: 'pptx', slideIndex: 1, inNotes: true, query: '위약금' },
+            },
+          ],
+        },
+      })
+      emit({
+        type: 'finished',
+        progress: {
+          jobId: 'job-test-1',
+          phase: 'cancelled',
+          scannedFiles: 1,
+          totalFiles: 5,
+          matchedDocs: 1,
+          totalHits: 1,
+          skippedCount: 0,
+          elapsedMs: 10,
+        },
+      })
+      // Late docResult arriving AFTER cancellation must be ignored.
+      emit({
+        type: 'docResult',
+        jobId: 'job-test-1',
+        doc: {
+          docId: 'd-late',
+          name: 'late-ghost.docx',
+          relativePath: 'late-ghost.docx',
+          format: 'docx',
+          hitCount: 1,
+          hits: [
+            {
+              hitId: 'h-late',
+              docId: 'd-late',
+              sentence: '늦게 도착한 위약금 문장.',
+              highlights: [{ start: 7, end: 10, termIndex: 0 }],
+              locationLabel: '¶1',
+              location: { kind: 'docx', blockIndex: 0, query: '위약금', occurrence: 0 },
+            },
+          ],
+        },
+      })
+    })
+
+    // Localized Korean label (not raw English "Slide 2 (Notes)")
+    expect(container.textContent).toContain('슬라이드 2 (노트)')
+    expect(container.textContent).not.toContain('Slide 2 (Notes)')
+    // Late event after cancel was discarded
+    expect(container.textContent).not.toContain('late-ghost.docx')
+  })
 })

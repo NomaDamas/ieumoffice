@@ -22,6 +22,7 @@ import {
 } from './flowEditing'
 import { buildFlowDocument, buildFlowHtml } from './hwpFlow'
 import { createInputGate, type ClosedInput } from './inputGate'
+import { findInRenderedText, paintFindHighlights } from './markdownFind'
 import { attachPinchZoom } from './pinchZoom'
 import { captureFlowZoomAnchor, type FlowZoomAnchor } from './flowZoomAnchor'
 import type { FlowEngineDocument } from './rhwpEngine'
@@ -38,6 +39,8 @@ export interface HwpFlowViewHandle {
   removeMemo(id: number): boolean
   revealMemo(id: number): void
   reveal(at: BlockAddress): void
+  /** Locates and highlights text anywhere in the flow view (including table cells). */
+  revealText(query: string): boolean
   undo(): void
   redo(): void
   /** Refuses input from now on, until it is released; null when a composition does not end. */
@@ -360,6 +363,22 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
       reveal(at) {
         floating.programScroll()
         editorRef.current?.reveal(at)
+      },
+      revealText(query) {
+        const frameDoc = frameRef.current?.contentDocument
+        const needle = query.trim()
+        if (!frameDoc?.body || !needle) return false
+        const ranges = findInRenderedText(frameDoc.body, needle)
+        if (ranges.length === 0) return false
+        floating.programScroll()
+        const win = frameDoc.defaultView
+        if (win) paintFindHighlights(win, ranges, 0)
+        const el =
+          ranges[0]?.startContainer.nodeType === Node.ELEMENT_NODE
+            ? (ranges[0].startContainer as Element)
+            : ranges[0]?.startContainer.parentElement
+        el?.scrollIntoView?.({ block: 'center' })
+        return true
       },
       undo: () => changeable()?.undo(),
       redo: () => changeable()?.redo(),
