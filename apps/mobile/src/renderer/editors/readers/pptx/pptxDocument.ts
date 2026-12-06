@@ -431,12 +431,16 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
           before: {
             slideIndex: top.slideIndex,
             elements: top.before.elements,
+            bodyPrefix: top.before.bodyPrefix,
+            bodySuffix: top.before.bodySuffix,
             structureDirty: top.before.structureDirty,
             entries: mergeBeforeEntries(top.before.entries, entry.before.entries),
           },
           after: {
             slideIndex: entry.slideIndex,
             elements: entry.after.elements,
+            bodyPrefix: entry.after.bodyPrefix,
+            bodySuffix: entry.after.bodySuffix,
             structureDirty: entry.after.structureDirty,
             entries: mergeAfterEntries(top.after.entries, entry.after.entries),
           },
@@ -593,22 +597,20 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       if (elementIds.length === 0) return 0
       activeFlusher?.flushSync()
       commitDraft(true)
-      const beforeCount = deck.inkElementIds(slideIndex).length
-      const patch = deck.deleteSlideElements(slideIndex, elementIds)
-      if (!patch) return 0
-      const deleted = beforeCount - deck.inkElementIds(slideIndex).length
+      const result = deck.deleteSlideElements(slideIndex, elementIds)
+      if (!result) return 0
       pushUndo({
         kind: 'ink',
         slideIndex,
-        before: patch.before,
-        after: patch.after,
+        before: result.patch.before,
+        after: result.patch.after,
         coalesceKey,
       })
       refreshHeldSlide(slideIndex)
       editRevision += 1
       onChanged?.()
       notify()
-      return deleted
+      return result.deleted
     },
     clearSlideInk(slideIndex) {
       if (!deck || disposed || slideIndex < 0 || slideIndex >= deck.slideCount) return 0
@@ -616,19 +618,19 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       if (ids.length === 0) return 0
       activeFlusher?.flushSync()
       commitDraft(true)
-      const patch = deck.deleteSlideElements(slideIndex, ids)
-      if (!patch) return 0
+      const result = deck.deleteSlideElements(slideIndex, ids)
+      if (!result) return 0
       pushUndo({
         kind: 'ink',
         slideIndex,
-        before: patch.before,
-        after: patch.after,
+        before: result.patch.before,
+        after: result.patch.after,
       })
       refreshHeldSlide(slideIndex)
       editRevision += 1
       onChanged?.()
       notify()
-      return ids.length
+      return result.deleted
     },
     slideInkCount(slideIndex) {
       if (!deck || disposed || slideIndex < 0 || slideIndex >= deck.slideCount) return 0

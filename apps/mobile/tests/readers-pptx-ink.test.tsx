@@ -514,6 +514,108 @@ describe('PPTX ink persistence, byte identity, and PC slides compatibility', () 
     },
     SLOW,
   )
+
+  it(
+    'restores <p:timing> animations on undo after erasing an animated ink stroke, even when followed by another stroke and save',
+    async () => {
+      // Build a deck with one ink stroke on slide 1 that has a PowerPoint <p:timing> animation
+      const base = fixtureBytes('01_standard_business.pptx')
+      const seedBridge = makeBridge(toBase64(base))
+      const seedCtrl = createPptxController({
+        client: seedBridge.client,
+        docKey: 'doc-timing-seed',
+        base64: toBase64(base),
+      })
+      let seededBytes: Uint8Array
+      try {
+        expect(await seedCtrl.waitReady()).toBe('ready')
+        seedCtrl.addInkStroke(
+          0,
+          makeRaster({
+            tool: 'pen',
+            color: 'D13438',
+            width: 3,
+            points: [
+              { x: 100, y: 120 },
+              { x: 240, y: 160 },
+            ],
+          }),
+        )
+        seededBytes = await seedCtrl.saveBytes()
+      } finally {
+        seedCtrl.dispose()
+      }
+
+      const zip = await JSZip.loadAsync(seededBytes)
+      const s1Path = 'ppt/slides/slide1.xml'
+      const s1Xml = await zip.file(s1Path)!.async('string')
+      const inkIdMatch = /<p:cNvPr\b[^>]*\bid="(\d+)"[^>]*\bname="aislides-ink\b/.exec(s1Xml)
+      expect(inkIdMatch).not.toBeNull()
+      const spid = inkIdMatch![1]!
+      const timingXml =
+        `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">` +
+        `<p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq">` +
+        `<p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst>` +
+        `<p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>` +
+        `<p:childTnLst><p:par><p:cTn id="5" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="clickEffect">` +
+        `<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr>` +
+        `<p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>` +
+        `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>` +
+        `<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>` +
+        `<p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par>` +
+        `</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst>` +
+        `</p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>`
+      zip.file(s1Path, s1Xml.replace('</p:sld>', `${timingXml}</p:sld>`))
+      const animatedBytes = await zip.generateAsync({ type: 'uint8array' })
+
+      const bridge = makeBridge(toBase64(animatedBytes))
+      const ctrl = createPptxController({
+        client: bridge.client,
+        docKey: 'doc-timing-test',
+        base64: toBase64(animatedBytes),
+      })
+      try {
+        expect(await ctrl.waitReady()).toBe('ready')
+        ctrl.hold('test', [0])
+        const inkIds = inkNodesOf(ctrl.entry(0)!.slide!).map((entry) => entry.node.sourceId)
+        expect(inkIds).toHaveLength(1)
+
+        // Erase animated ink -> engine prunes its <p:timing> from slide.bodySuffix
+        expect(ctrl.eraseInkElements(0, [inkIds[0]!])).toBe(1)
+        const afterEraseXml = await (
+          await JSZip.loadAsync(await ctrl.saveBytes())
+        )
+          .file(s1Path)!
+          .async('string')
+        expect(afterEraseXml).not.toContain('<p:timing>')
+
+        // Undo erase, then draw a second stroke and save -> original <p:timing> must survive verbatim
+        ctrl.undo()
+        ctrl.addInkStroke(
+          0,
+          makeRaster({
+            tool: 'highlighter',
+            color: 'FFE600',
+            width: 20,
+            points: [
+              { x: 300, y: 200 },
+              { x: 500, y: 200 },
+            ],
+          }),
+        )
+        const savedAfterUndoAndDraw = await ctrl.saveBytes()
+        const savedXml = await (await JSZip.loadAsync(savedAfterUndoAndDraw))
+          .file(s1Path)!
+          .async('string')
+        const savedTimingMatch = /<p:timing>[\s\S]*?<\/p:timing>/.exec(savedXml)
+        expect(savedTimingMatch).not.toBeNull()
+        expect(savedTimingMatch![0]).toBe(timingXml)
+      } finally {
+        ctrl.dispose()
+      }
+    },
+    SLOW,
+  )
 })
 
 describe('PPTX ink redaction safety (deck.ts marksAtOpen false-positive fix)', () => {

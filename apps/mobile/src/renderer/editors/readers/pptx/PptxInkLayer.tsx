@@ -168,6 +168,7 @@ export function PptxInkLayer({
       e.stopPropagation()
       return
     }
+    if (gestureRef.current !== null) return
     // Keep non-touch (pen/mouse) isolated from SlideStage; allow touch to bubble so a second
     // finger can still engage SlideStage's two-finger pinch/pan while fingerDraws is on.
     if (e.pointerType !== 'touch' || !fingerDraws) {

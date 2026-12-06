@@ -60,6 +60,8 @@ export interface PptxArchivePatch {
 export interface PptxInkSnapshot {
   readonly slideIndex: number
   readonly elements: readonly SlideElement[]
+  readonly bodyPrefix: string
+  readonly bodySuffix: string
   readonly structureDirty: boolean
   readonly entries: ReadonlyMap<string, Uint8Array | null>
 }
@@ -109,7 +111,10 @@ export interface PptxDeck {
    * Deletes erasable ink picture elements on a slide and cleans up orphaned media/rels.
    * Refuses non-ink elements and any element carrying a redaction trace.
    */
-  deleteSlideElements(index: number, elementIds: readonly string[]): PptxInkPatch | null
+  deleteSlideElements(
+    index: number,
+    elementIds: readonly string[],
+  ): { readonly deleted: number; readonly patch: PptxInkPatch } | null
   /** Element ids of all erasable ink strokes currently on the slide. */
   inkElementIds(index: number): string[]
   /** Restores a slide's elements, structureDirty flag, and archive entries from an ink snapshot. */
@@ -179,15 +184,44 @@ function isElementDirty(el: SlideElement): boolean {
   )
 }
 
+interface InkEligibilityCacheEntry {
+  readonly name: string | undefined
+  readonly descr: string | undefined
+  readonly originalXml: string
+  readonly dirty: boolean
+  readonly result: boolean
+}
+
+const erasableInkCache = new WeakMap<SlideElement, InkEligibilityCacheEntry>()
+
 /** True only for a clean PC/mobile freehand ink picture carrying no redaction mark. */
 function isErasableInkElement(el: SlideElement): boolean {
-  return (
-    el.type === 'picture' &&
+  if (el.type !== 'picture') return false
+  const dirty = isElementDirty(el)
+  const cached = erasableInkCache.get(el)
+  if (
+    cached &&
+    cached.name === el.name &&
+    cached.descr === el.descr &&
+    cached.originalXml === el.anchor.originalXml &&
+    cached.dirty === dirty
+  ) {
+    return cached.result
+  }
+  const result =
+    !dirty &&
     !!el.name?.startsWith(INK_NAME_PREFIX) &&
     !!el.descr &&
     decodeInkPayload(el.descr) !== null &&
     !hasPptxRedactionTrace(el.anchor.originalXml)
-  )
+  erasableInkCache.set(el, {
+    name: el.name,
+    descr: el.descr,
+    originalXml: el.anchor.originalXml,
+    dirty,
+    result,
+  })
+  return result
 }
 
 /** Opens a deck. Rejects with `PptxOpenError` when the engine refuses the bytes. */
@@ -344,6 +378,8 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
       const { opened, media } = live()
       const emuPerPx = opened.deck.size.cx / fitWidthPx
       const beforeElements = [...slide.elements]
+      const beforeBodyPrefix = slide.bodyPrefix
+      const beforeBodySuffix = slide.bodySuffix
       const beforeStructureDirty = !!slide.structureDirty
       const prevEntries = new Map(opened.archive.entries)
       const bytes = decodeBase64(raster.base64)
@@ -370,12 +406,16 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
           before: {
             slideIndex: index,
             elements: beforeElements,
+            bodyPrefix: beforeBodyPrefix,
+            bodySuffix: beforeBodySuffix,
             structureDirty: beforeStructureDirty,
             entries: diff.before,
           },
           after: {
             slideIndex: index,
             elements: [...slide.elements],
+            bodyPrefix: slide.bodyPrefix,
+            bodySuffix: slide.bodySuffix,
             structureDirty: !!slide.structureDirty,
             entries: diff.after,
           },
@@ -385,12 +425,15 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
     deleteSlideElements(index, elementIds) {
       const slide = slideAt(index)
       const { opened, media } = live()
-      const erasable = new Set(
-        slide.elements.filter((el) => isErasableInkElement(el)).map((el) => el.id),
-      )
-      const targets = elementIds.filter((id) => erasable.has(id))
+      const wanted = new Set(elementIds)
+      if (wanted.size === 0) return null
+      const targets = slide.elements
+        .filter((el) => wanted.has(el.id) && isErasableInkElement(el))
+        .map((el) => el.id)
       if (targets.length === 0) return null
       const beforeElements = [...slide.elements]
+      const beforeBodyPrefix = slide.bodyPrefix
+      const beforeBodySuffix = slide.bodySuffix
       const beforeStructureDirty = !!slide.structureDirty
       const prevEntries = new Map(opened.archive.entries)
       let deleted = 0
@@ -402,18 +445,25 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
       renders.delete(index)
       media.invalidateRefs(diff.before.keys())
       return {
-        slideIndex: index,
-        before: {
+        deleted,
+        patch: {
           slideIndex: index,
-          elements: beforeElements,
-          structureDirty: beforeStructureDirty,
-          entries: diff.before,
-        },
-        after: {
-          slideIndex: index,
-          elements: [...slide.elements],
-          structureDirty: !!slide.structureDirty,
-          entries: diff.after,
+          before: {
+            slideIndex: index,
+            elements: beforeElements,
+            bodyPrefix: beforeBodyPrefix,
+            bodySuffix: beforeBodySuffix,
+            structureDirty: beforeStructureDirty,
+            entries: diff.before,
+          },
+          after: {
+            slideIndex: index,
+            elements: [...slide.elements],
+            bodyPrefix: slide.bodyPrefix,
+            bodySuffix: slide.bodySuffix,
+            structureDirty: !!slide.structureDirty,
+            entries: diff.after,
+          },
         },
       }
     },
@@ -425,6 +475,8 @@ function wrapDeck(source: OpenedPptx): PptxDeck {
       const slide = slideAt(snapshot.slideIndex)
       const { opened, media } = live()
       slide.elements.splice(0, slide.elements.length, ...snapshot.elements)
+      slide.bodyPrefix = snapshot.bodyPrefix
+      slide.bodySuffix = snapshot.bodySuffix
       if (snapshot.structureDirty) slide.structureDirty = true
       else delete slide.structureDirty
       for (const [path, bytes] of snapshot.entries) {
