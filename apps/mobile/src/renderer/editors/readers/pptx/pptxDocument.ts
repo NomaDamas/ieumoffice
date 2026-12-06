@@ -1,8 +1,9 @@
 /**
  * The open PowerPoint deck of one reader document: opening, the current slide, the render
- * data and images of the slides some view holds, the remembered position and the notes
- * panel setting. Lives in the EditorDocument closure, so a Workspace that mounts again
- * (after the settings screen) finds the same deck and the same slide.
+ * data and images of the slides some view holds, the remembered position, the notes panel
+ * setting, speaker-note editing, and slide freehand ink annotations with unified Undo/Redo.
+ * Lives in the EditorDocument closure, so a Workspace that mounts again (after the settings
+ * screen) finds the same deck and the same slide.
  *
  * Loaded with a dynamic import from pptxKind.tsx: it pulls in the engine.
  */
@@ -15,7 +16,8 @@ import {
   type ReaderSettings,
 } from '@genoffice/mobile-bridge/readers'
 import type { MobileClient } from '@genoffice/mobile-bridge/transport'
-import { openDeck, type PptxDeck } from './deck'
+import type { InkRaster } from '../../../../../../slides/src/renderer/ink'
+import { openDeck, type PptxDeck, type PptxInkSnapshot } from './deck'
 import { loadSlideImages, slideImageUrls, type ImageLoad } from './images'
 
 /**
@@ -40,7 +42,7 @@ export const PPTX_POSITION_DELAY_MS = 1000
 /** Pause after typing before a note draft is snapshotted into undo history. */
 export const PPTX_UNDO_DELAY_MS = 600
 
-/** Maximum number of speaker-note undo steps kept in memory. */
+/** Maximum number of undo steps (notes + ink) kept in memory. */
 export const PPTX_UNDO_LIMIT = 50
 
 export type PptxStatus = 'opening' | 'ready' | 'failed'
@@ -117,7 +119,18 @@ export interface PptxController {
   registerDraftFlusher(flusher: PptxDraftFlusher | null): () => void
   /** Flushes any active IME composition and commits the pending draft to the engine. */
   flushActiveDraft(): Promise<void>
-  /** Monotonic revision counter bumped on every note change (for save-while-typing checks). */
+  /** Adds one freehand ink stroke to the slide and records a unified undo entry. */
+  addInkStroke(slideIndex: number, raster: InkRaster): string | null
+  /**
+   * Erases ink elements from the slide. Calls sharing the same `coalesceKey` (one continuous
+   * eraser drag) merge into a single undo step. Returns the number of deleted elements.
+   */
+  eraseInkElements(slideIndex: number, elementIds: readonly string[], coalesceKey?: string): number
+  /** Clears every erasable ink stroke on the slide as one undo step. Returns deleted count. */
+  clearSlideInk(slideIndex: number): number
+  /** Number of erasable ink strokes currently on the slide. */
+  slideInkCount(slideIndex: number): number
+  /** Monotonic revision counter bumped on every note or ink change (for save-while-typing checks). */
   editRevision(): number
   canUndo(): boolean
   canRedo(): boolean
@@ -152,13 +165,23 @@ export interface PptxControllerOptions {
   readonly positionDelayMs?: number
   readonly undoDelayMs?: number
   readonly onNotesChanged?: () => void
+  readonly onContentChanged?: () => void
 }
 
-interface NoteHistoryEntry {
-  readonly slideIndex: number
-  readonly before: ReadonlyMap<string, Uint8Array | null>
-  readonly after: ReadonlyMap<string, Uint8Array | null>
-}
+type PptxHistoryEntry =
+  | {
+      readonly kind: 'notes'
+      readonly slideIndex: number
+      readonly before: ReadonlyMap<string, Uint8Array | null>
+      readonly after: ReadonlyMap<string, Uint8Array | null>
+    }
+  | {
+      readonly kind: 'ink'
+      readonly slideIndex: number
+      readonly before: PptxInkSnapshot
+      readonly after: PptxInkSnapshot
+      readonly coalesceKey?: string
+    }
 
 interface NoteDraft {
   readonly slideIndex: number
@@ -182,6 +205,27 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes
 }
 
+/** Merges consecutive archive entry diffs into one undoable step. */
+function mergeBeforeEntries(
+  first: ReadonlyMap<string, Uint8Array | null>,
+  second: ReadonlyMap<string, Uint8Array | null>,
+): Map<string, Uint8Array | null> {
+  const merged = new Map(first)
+  for (const [path, bytes] of second) {
+    if (!merged.has(path)) merged.set(path, bytes)
+  }
+  return merged
+}
+
+function mergeAfterEntries(
+  first: ReadonlyMap<string, Uint8Array | null>,
+  second: ReadonlyMap<string, Uint8Array | null>,
+): Map<string, Uint8Array | null> {
+  const merged = new Map(first)
+  for (const [path, bytes] of second) merged.set(path, bytes)
+  return merged
+}
+
 /** The slide to show for a remembered position: by part path, else by index, else the first. */
 export function restoredSlideIndex(
   position: ReaderPosition | null | undefined,
@@ -195,15 +239,16 @@ export function restoredSlideIndex(
 }
 
 export function createPptxController(options: PptxControllerOptions): PptxController {
-  const { client, docKey, onNotesChanged } = options
+  const { client, docKey } = options
+  const onChanged = options.onContentChanged ?? options.onNotesChanged
   const positionDelayMs = options.positionDelayMs ?? PPTX_POSITION_DELAY_MS
   const undoDelayMs = options.undoDelayMs ?? PPTX_UNDO_DELAY_MS
   const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const listeners = new Set<() => void>()
   const entries = new Map<number, LiveEntry>()
   const holders = new Map<string, readonly number[]>()
-  const undoStack: NoteHistoryEntry[] = []
-  const redoStack: NoteHistoryEntry[] = []
+  const undoStack: PptxHistoryEntry[] = []
+  const redoStack: PptxHistoryEntry[] = []
 
   let base64: string | null = options.base64
   let deck: PptxDeck | null = null
@@ -256,7 +301,7 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     deck?.releaseSlide(index)
   }
 
-  const buildEntry = (index: number) => {
+  const buildEntry = (index: number, retainedImages?: ReadonlyMap<string, HTMLImageElement>) => {
     if (!deck || entries.has(index)) return
     const entry: LiveEntry = { slide: null, failed: false, images: new Map(), load: null }
     entries.set(index, entry)
@@ -268,11 +313,31 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     }
     const urls = slideImageUrls(entry.slide)
     if (urls.length === 0) return
-    entry.load = loadSlideImages(urls, (images) => {
+    const pendingUrls: string[] = []
+    for (const url of urls) {
+      const existing = retainedImages?.get(url)
+      if (existing) entry.images.set(url, existing)
+      else pendingUrls.push(url)
+    }
+    if (pendingUrls.length === 0) return
+    const baseImages = new Map(entry.images)
+    entry.load = loadSlideImages(pendingUrls, (images) => {
       if (entries.get(index) !== entry) return
-      entry.images = images
+      const merged = new Map(baseImages)
+      for (const [url, img] of images) merged.set(url, img)
+      entry.images = merged
       notify()
     })
+  }
+
+  /** Rebuilds a held slide after an ink change without flashing unchanged slide pictures. */
+  const refreshHeldSlide = (index: number) => {
+    const prev = entries.get(index)
+    if (!prev) return
+    const retained = prev.images
+    entries.delete(index)
+    prev.load?.cancel()
+    buildEntry(index, retained)
   }
 
   /** Builds what the holders need and releases the rest. */
@@ -346,7 +411,40 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     return deck ? deck.slideNotes(index) : ''
   }
 
-  const pushUndo = (entry: NoteHistoryEntry) => {
+  const pushUndo = (entry: PptxHistoryEntry) => {
+    if (entry.kind === 'ink' && entry.coalesceKey) {
+      const top = undoStack[undoStack.length - 1]
+      if (
+        top &&
+        top.kind === 'ink' &&
+        top.slideIndex === entry.slideIndex &&
+        top.coalesceKey === entry.coalesceKey
+      ) {
+        undoStack[undoStack.length - 1] = {
+          kind: 'ink',
+          slideIndex: entry.slideIndex,
+          coalesceKey: entry.coalesceKey,
+          before: {
+            slideIndex: top.slideIndex,
+            elements: top.before.elements,
+            bodyPrefix: top.before.bodyPrefix,
+            bodySuffix: top.before.bodySuffix,
+            structureDirty: top.before.structureDirty,
+            entries: mergeBeforeEntries(top.before.entries, entry.before.entries),
+          },
+          after: {
+            slideIndex: entry.slideIndex,
+            elements: entry.after.elements,
+            bodyPrefix: entry.after.bodyPrefix,
+            bodySuffix: entry.after.bodySuffix,
+            structureDirty: entry.after.structureDirty,
+            entries: mergeAfterEntries(top.after.entries, entry.after.entries),
+          },
+        }
+        redoStack.length = 0
+        return
+      }
+    }
     undoStack.push(entry)
     if (undoStack.length > PPTX_UNDO_LIMIT) undoStack.shift()
     redoStack.length = 0
@@ -362,7 +460,7 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
     }
     const patch = deck.editSlideNotes(slideIndex, text)
     if (recordUndo && patch !== null) {
-      pushUndo({ slideIndex, before: patch.before, after: patch.after })
+      pushUndo({ kind: 'notes', slideIndex, before: patch.before, after: patch.after })
     }
     notify()
   }
@@ -445,7 +543,7 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       const changed = normalized !== prev
       if (changed) {
         editRevision += 1
-        onNotesChanged?.()
+        onChanged?.()
       }
       if (editOptions?.composing) {
         clearUndoTimer()
@@ -472,6 +570,68 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       }
     },
     flushActiveDraft,
+    addInkStroke(slideIndex, raster) {
+      if (!deck || disposed || slideIndex < 0 || slideIndex >= deck.slideCount) return null
+      activeFlusher?.flushSync()
+      commitDraft(true)
+      const result = deck.addSlideInk(slideIndex, raster, PPTX_RENDER_WIDTH_PX)
+      if (!result) return null
+      pushUndo({
+        kind: 'ink',
+        slideIndex,
+        before: result.patch.before,
+        after: result.patch.after,
+      })
+      refreshHeldSlide(slideIndex)
+      editRevision += 1
+      onChanged?.()
+      notify()
+      return result.elementId
+    },
+    eraseInkElements(slideIndex, elementIds, coalesceKey) {
+      if (!deck || disposed || slideIndex < 0 || slideIndex >= deck.slideCount) return 0
+      if (elementIds.length === 0) return 0
+      activeFlusher?.flushSync()
+      commitDraft(true)
+      const result = deck.deleteSlideElements(slideIndex, elementIds)
+      if (!result) return 0
+      pushUndo({
+        kind: 'ink',
+        slideIndex,
+        before: result.patch.before,
+        after: result.patch.after,
+        coalesceKey,
+      })
+      refreshHeldSlide(slideIndex)
+      editRevision += 1
+      onChanged?.()
+      notify()
+      return result.deleted
+    },
+    clearSlideInk(slideIndex) {
+      if (!deck || disposed || slideIndex < 0 || slideIndex >= deck.slideCount) return 0
+      const ids = deck.inkElementIds(slideIndex)
+      if (ids.length === 0) return 0
+      activeFlusher?.flushSync()
+      commitDraft(true)
+      const result = deck.deleteSlideElements(slideIndex, ids)
+      if (!result) return 0
+      pushUndo({
+        kind: 'ink',
+        slideIndex,
+        before: result.patch.before,
+        after: result.patch.after,
+      })
+      refreshHeldSlide(slideIndex)
+      editRevision += 1
+      onChanged?.()
+      notify()
+      return result.deleted
+    },
+    slideInkCount(slideIndex) {
+      if (!deck || disposed || slideIndex < 0 || slideIndex >= deck.slideCount) return 0
+      return deck.inkElementIds(slideIndex).length
+    },
     editRevision: () => editRevision,
     canUndo: () => undoStack.length > 0 || (draft !== null && draft.text !== draft.baseText),
     canRedo: () => redoStack.length > 0,
@@ -481,10 +641,15 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       commitDraft(true)
       const entry = undoStack.pop()
       if (!entry) return
-      deck.applyArchiveSnapshot(entry.before)
+      if (entry.kind === 'notes') {
+        deck.applyArchiveSnapshot(entry.before)
+      } else {
+        deck.applyInkSnapshot(entry.before)
+        refreshHeldSlide(entry.slideIndex)
+      }
       redoStack.push(entry)
       editRevision += 1
-      onNotesChanged?.()
+      onChanged?.()
       if (current !== entry.slideIndex) moveToSlide(entry.slideIndex)
       else notify()
     },
@@ -494,10 +659,15 @@ export function createPptxController(options: PptxControllerOptions): PptxContro
       commitDraft(true)
       const entry = redoStack.pop()
       if (!entry) return
-      deck.applyArchiveSnapshot(entry.after)
+      if (entry.kind === 'notes') {
+        deck.applyArchiveSnapshot(entry.after)
+      } else {
+        deck.applyInkSnapshot(entry.after)
+        refreshHeldSlide(entry.slideIndex)
+      }
       undoStack.push(entry)
       editRevision += 1
-      onNotesChanged?.()
+      onChanged?.()
       if (current !== entry.slideIndex) moveToSlide(entry.slideIndex)
       else notify()
     },
