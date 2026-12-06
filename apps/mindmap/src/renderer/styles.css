@@ -293,17 +293,17 @@ html.genoffice-popover-open .ribbon-tabs {
   font-size: 13px;
 }
 
-/* the AI entry: at the far end, and still there when the row is wider than the window
-   (the buttons before it scroll under it) */
-.mm-tools-end {
+/* the AI entry: first in the row, as in every editor's ribbon, and still there
+   when the row is wider than the window (the buttons after it scroll under it) */
+.mm-tools-ai {
   position: sticky;
-  inset-inline-end: 0;
+  inset-inline-start: 0;
+  z-index: 1;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  margin-inline-start: auto;
   white-space: nowrap;
-  padding-inline: 8px 12px;
+  padding-inline: 8px;
   background: var(--surface);
 }
 
