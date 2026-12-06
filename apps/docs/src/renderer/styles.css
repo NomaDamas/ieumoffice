@@ -777,8 +777,10 @@ html.genoffice-popover-open .ribbon-tabs {
   align-self: stretch;
   /* This padding, not the icon, is what put every button at 38px inside a
      33px band: the glyph is ~26px and 3px of padding on each side took it to
-     32, which plus the button's own padding is a slice off every icon row. */
-  padding: 2px 4px;
+     32, which plus the button's own padding is a slice off every icon row.
+     1px top and bottom fills the 40px compact band exactly; 2px overflows it
+     (e2e/docs-ribbon-compact-clipping.spec.ts). */
+  padding: 1px 4px;
   margin: 0 -2px;
 }
 
@@ -846,7 +848,7 @@ html.genoffice-popover-open .ribbon-tabs {
 
 .ribbon-compact .rb-big-split-caret {
   margin: 0 0 0 2px;
-  padding: 2px 2px;
+  padding: 1px 2px;
 }
 
 /* `.rb-col` is the same shape as `.rb-font-group`: a column of controls that
