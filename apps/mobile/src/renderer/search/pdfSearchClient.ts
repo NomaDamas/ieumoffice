@@ -174,11 +174,16 @@ export class PdfSearchQueue {
       const finish = (resp: PdfWorkerResponse) => {
         if (settled) return
         settled = true
+        clearTimeout(timer)
         w.removeEventListener('message', onMessage)
         w.removeEventListener('error', onError)
         w.removeEventListener('messageerror', onError)
         resolve(resp)
       }
+      const timer = setTimeout(() => {
+        this.recycleWorker()
+        finish({ id, status: 'oom', pages: [] })
+      }, 25_000)
       const onMessage = (ev: MessageEvent<PdfWorkerResponse>) => {
         if (ev.data.id !== id) return
         finish(ev.data)

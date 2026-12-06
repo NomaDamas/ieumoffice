@@ -68,6 +68,9 @@ const listeners = new Set<() => void>()
 let unlistenPromise: Promise<() => void> | null = null
 let activeClient: MobileClient | null = null
 let pdfQueue: PdfSearchQueue | null = null
+let startSeq = 0
+let startingSearch = false
+let bufferedEvents: DocSearchEvent[] = []
 
 function emit(): void {
   for (const fn of listeners) fn()
@@ -94,11 +97,18 @@ export function resetDocSearchStoreForTest(): void {
   pdfQueue = null
   activeClient = null
   unlistenPromise = null
+  startSeq = 0
+  startingSearch = false
+  bufferedEvents = []
   state = INITIAL_STATE
   emit()
 }
 
 function handleEvent(ev: DocSearchEvent): void {
+  if (startingSearch) {
+    bufferedEvents.push(ev)
+    return
+  }
   const curJobId = state.jobId
   if (!curJobId) return
 
@@ -309,7 +319,24 @@ export async function runDocSearch(
     void cancelDocSearch(client, state.jobId).catch(() => {})
   }
 
+  const includeTerms: string[] = []
+  const excludeTerms: string[] = []
+  for (const tok of terms) {
+    if (tok.startsWith('-') && tok.length > 1) {
+      const cleaned = tok.slice(1).trim()
+      if (cleaned && !excludeTerms.includes(cleaned)) excludeTerms.push(cleaned)
+    } else if (!includeTerms.includes(tok)) {
+      includeTerms.push(tok)
+    }
+  }
+  if (includeTerms.length === 0) return
+
+  const mySeq = ++startSeq
+  startingSearch = true
+  bufferedEvents = []
+
   setState({
+    jobId: null,
     terms,
     inputDraft: '',
     results: [],
@@ -328,18 +355,6 @@ export async function runDocSearch(
     },
   })
 
-  const includeTerms: string[] = []
-  const excludeTerms: string[] = []
-  for (const tok of terms) {
-    if (tok.startsWith('-') && tok.length > 1) {
-      const cleaned = tok.slice(1).trim()
-      if (cleaned && !excludeTerms.includes(cleaned)) excludeTerms.push(cleaned)
-    } else if (!includeTerms.includes(tok)) {
-      includeTerms.push(tok)
-    }
-  }
-  if (includeTerms.length === 0) return
-
   try {
     const resp = await startDocSearch(client, {
       scope: state.scope,
@@ -354,12 +369,26 @@ export async function runDocSearch(
         ...(excludeTerms.length > 0 ? { excludeTerms } : {}),
       },
     })
+    if (mySeq !== startSeq) {
+      // Superseded by a newer search while this invoke was in flight.
+      void cancelDocSearch(client, resp.jobId).catch(() => {})
+      return
+    }
     setState((prev) => ({
       ...prev,
       jobId: resp.jobId,
       progress: prev.progress ? { ...prev.progress, jobId: resp.jobId } : null,
     }))
+    startingSearch = false
+    const pending = bufferedEvents
+    bufferedEvents = []
+    for (const ev of pending) {
+      handleEvent(ev)
+    }
   } catch (err) {
+    if (mySeq !== startSeq) return
+    startingSearch = false
+    bufferedEvents = []
     setState({
       jobId: null,
       progress: {

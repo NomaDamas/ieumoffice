@@ -284,4 +284,106 @@ describe('DocSearchScreen', () => {
     expect(container.textContent).toContain('contract.hwp')
     expect(container.textContent).toContain('보증금 반환 기한은 30일입니다.')
   })
+
+  it('buffers search events emitted before startDocSearch resolves', async () => {
+    const listeners = new Map<string, Array<(payload: unknown) => void>>()
+    let resolveStart: ((v: { jobId: string }) => void) | null = null
+    const transport: MobileTransport = {
+      invoke: vi.fn(async (cmd: string) => {
+        if (cmd === 'mobile_doc_search_get_presets') return []
+        if (cmd === 'mobile_home_list_folders') return []
+        if (cmd === 'mobile_home_device_docs_access') return { supported: false, granted: false }
+        if (cmd === 'mobile_doc_search_start') {
+          return new Promise<{ jobId: string }>((resolve) => {
+            resolveStart = resolve
+          })
+        }
+        return undefined
+      }) as unknown as MobileTransport['invoke'],
+      listen: async (event, handler) => {
+        const fn = handler as (payload: unknown) => void
+        const list = listeners.get(event) ?? []
+        list.push(fn)
+        listeners.set(event, list)
+        return () => {}
+      },
+    }
+    const emit = (ev: DocSearchEvent) => {
+      for (const h of listeners.get(DOC_SEARCH_EVENT_NAME) ?? []) h(ev)
+    }
+    const host: HomeHost = {
+      client: createMobileClient(transport),
+      openSession: vi.fn(async () => {}),
+      createNew: vi.fn(async () => {}),
+      openSettings: vi.fn(),
+      showToast: vi.fn(),
+      refreshHome: vi.fn(async () => {}),
+    }
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => {
+      openDocSearch({ kind: 'allFolders' })
+      setDocSearchInputDraft('위약금')
+    })
+    await act(async () => {
+      root!.render(
+        <MobileLocaleProvider lang="ko">
+          <DocSearchScreen host={host} />
+        </MobileLocaleProvider>,
+      )
+      await Promise.resolve()
+    })
+
+    const runBtn = container.querySelector<HTMLButtonElement>('[data-testid="doc-search-run"]')!
+    await act(async () => {
+      runBtn.click()
+      await Promise.resolve()
+    })
+
+    // Emit docResult + finished BEFORE mobile_doc_search_start resolves!
+    await act(async () => {
+      emit({
+        type: 'docResult',
+        jobId: 'job-early',
+        doc: {
+          docId: 'd-fast',
+          name: 'fast.md',
+          relativePath: 'fast.md',
+          format: 'md',
+          hitCount: 1,
+          hits: [
+            {
+              hitId: 'hf1',
+              docId: 'd-fast',
+              sentence: '위약금 빠른 결과입니다.',
+              highlights: [{ start: 0, end: 3, termIndex: 0 }],
+              locationLabel: '줄 1',
+              location: { kind: 'text', lineNumber: 1, charOffset: 0, charLength: 3, query: '위약금' },
+            },
+          ],
+        },
+      })
+      emit({
+        type: 'finished',
+        progress: {
+          jobId: 'job-early',
+          phase: 'done',
+          scannedFiles: 1,
+          totalFiles: 1,
+          matchedDocs: 1,
+          totalHits: 1,
+          skippedCount: 0,
+          elapsedMs: 5,
+        },
+      })
+      resolveStart?.({ jobId: 'job-early' })
+      await Promise.resolve()
+    })
+
+    expect(container.textContent).toContain('fast.md')
+    expect(container.textContent).toContain('위약금 빠른 결과입니다.')
+    expect(container.querySelector('[data-testid="doc-search-stop"]')).toBeNull()
+  })
 })
