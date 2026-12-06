@@ -40,7 +40,7 @@ import { homeActErrorKeyOf } from './home/actions'
 import { confirmEditorOn } from './home/editorGate'
 import { HomeAppLayer } from './home/HomeAppLayer'
 import type { HomeHost } from './home/homeHost'
-import { incomingErrorKey, receiveIncomingDocument } from './home/incoming'
+import { receiveIncomingDocument } from './home/incoming'
 import { ensureLoaded } from './home/prefsStore'
 import { MobileLocaleProvider, translateMobile, type MobileStringKey } from './i18n'
 import { DEFAULT_PREFS, detectSystemLang, resolveInitialLang } from './settings/defaultPrefs'
@@ -745,9 +745,14 @@ export function MobileApp({ client: injectedClient }: MobileAppProps) {
   )
 
   const notifyOpenFailure = useCallback(
-    (source: string, err: unknown) => {
-      const key = incomingErrorKey(err)
-      if (!key) return
+    (source: 'pickOpenFile' | 'openRecent' | 'restoreRecovery', err: unknown) => {
+      if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
+      const known = documentOpenErrorKey(err)
+      const key =
+        known ??
+        (source === 'pickOpenFile' && isMobileCommandError(err) && err.code === 'PERMISSION_DENIED'
+          ? 'recentPermissionExpired'
+          : 'incomingOpenFailed')
       console.error(`[mobile open] ${source} failed`, err)
       showToast({ message: translateMobile(langRef.current, key), tone: 'error' })
     },

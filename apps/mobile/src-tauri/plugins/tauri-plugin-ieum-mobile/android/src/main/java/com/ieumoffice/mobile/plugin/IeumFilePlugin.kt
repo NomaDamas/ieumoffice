@@ -484,7 +484,7 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 persisted = true
             } catch (err: SecurityException) {
                 // Fall back to ephemeral read-only session.
-                Log.w(LOG_TAG, "queueSingleDocument: persistable grant refused (${err.message})")
+                Log.w(LOG_TAG, "queueSingleDocument: persistable grant refused (${err.javaClass.simpleName})")
             }
         }
         val resolvedName = resolveDisplayName(uri, intent.type)
@@ -1334,13 +1334,13 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
                 } }
                 invoke.resolve(JSObject().apply { put("size", size) })
             } catch (err: SecurityException) {
-                Log.e(LOG_TAG, "copyUriToFile: PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.message}")
+                Log.e(LOG_TAG, "copyUriToFile: PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
                 invoke.reject("PERMISSION_DENIED: ${err.message}")
             } catch (err: FileNotFoundException) {
-                Log.e(LOG_TAG, "copyUriToFile: NOT_FOUND/PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.message}")
+                Log.e(LOG_TAG, "copyUriToFile: NOT_FOUND/PERMISSION_DENIED scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
                 invoke.reject("PERMISSION_DENIED: ${err.message}")
             } catch (err: Exception) {
-                Log.e(LOG_TAG, "copyUriToFile: INTERNAL_ERROR scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}: ${err.message}")
+                Log.e(LOG_TAG, "copyUriToFile: INTERNAL_ERROR scheme=${Uri.parse(args.uri).scheme} maxBytes=${args.maxBytes} err=${err.javaClass.simpleName}")
                 invoke.reject("INTERNAL_ERROR: ${err.message}")
             }
         }
