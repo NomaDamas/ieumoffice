@@ -151,4 +151,7 @@ export const nl = {
   webEditorCrashBack: 'Terug',
   webLargeTextChunkedNotice:
     'Dit document is groot en wordt daarom alleen-lezen per gedeelte weergegeven. Je kunt het origineel nog steeds delen.',
+  webChunkLoadFailed: 'Dit gedeelte kon niet worden geladen.',
+  webChunkRetry: 'Opnieuw proberen',
+  webShareFailed: 'Het bestand kon niet worden gedeeld. Probeer het opnieuw.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MobileTextChunkSource } from '@genoffice/mobile-bridge/markdown'
-import { useFloatingReporter, useFloatingSurface } from '../ds'
+import { isMobileCommandError } from '@genoffice/mobile-bridge/transport'
+import { Button, useFloatingReporter, useFloatingSurface } from '../ds'
 import { isVisuallyEmptyText } from './markdownLimits'
 import { attachPinchZoom } from './pinchZoom'
 
@@ -17,6 +18,8 @@ export interface ChunkedTextViewerProps {
   readonly displayFontFamily?: string
   readonly onZoomChange?: (next: number) => void
   readonly emptyText?: string
+  readonly loadFailedText?: string
+  readonly retryLabel?: string
 }
 
 interface VisibleWindow {
@@ -24,6 +27,19 @@ interface VisibleWindow {
   readonly end: number
   readonly firstVisible: number
   readonly topOffset: number
+}
+
+/**
+ * Formats a decoded chunk for block rendering inside a continuous surface: when a non-final chunk
+ * ends with a single line break (because its boundary snapped cleanly to `\n`), strip that one
+ * trailing `\n` since the block boundary itself supplies the line break.
+ */
+function formatChunkForDisplay(text: string, isLastChunk: boolean): string {
+  if (!isLastChunk && text.endsWith('\n')) {
+    const trimmed = text.slice(0, -1)
+    return trimmed.length === 0 ? '\u200B' : trimmed
+  }
+  return text
 }
 
 /**
@@ -37,6 +53,8 @@ export function ChunkedTextViewer({
   displayFontFamily,
   onZoomChange,
   emptyText,
+  loadFailedText,
+  retryLabel,
 }: ChunkedTextViewerProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLDivElement | null>(null)
@@ -81,6 +99,7 @@ export function ChunkedTextViewer({
   const heightsRef = useRef<Map<number, number>>(new Map())
   const heightDeltaSumRef = useRef(0)
   const cacheRef = useRef<Map<number, string>>(new Map())
+  const failedRef = useRef<Set<number>>(new Set())
   const inFlightRef = useRef<Set<number>>(new Set())
   const generationRef = useRef(0)
   const [cacheVersion, setCacheVersion] = useState(0)
@@ -100,6 +119,7 @@ export function ChunkedTextViewer({
     heightsRef.current = new Map()
     heightDeltaSumRef.current = 0
     cacheRef.current = new Map()
+    failedRef.current = new Set()
     inFlightRef.current = new Set()
     setTotalHeight(source.chunkCount * defaultHeight)
     const initial: VisibleWindow = {
@@ -198,34 +218,32 @@ export function ChunkedTextViewer({
     }
   }, [syncWindow])
 
-  // Fetch any missing chunks in the active window and evict distant entries from the cache.
-  // Keyed by `generationRef` rather than a per-window flag so scrolling slightly never drops an
-  // in-flight chunk that is still needed in the new window.
-  useEffect(() => {
-    const gen = generationRef.current
-    const { start, end } = windowState
-
-    const evictIfNeeded = () => {
-      if (cacheRef.current.size <= MAX_CACHED_CHUNKS) return
-      const cur = windowRef.current
-      const center = (cur.start + cur.end) / 2
-      const entries = [...cacheRef.current.keys()].sort(
-        (a, b) => Math.abs(b - center) - Math.abs(a - center),
-      )
-      for (const key of entries) {
-        if (cacheRef.current.size <= MAX_CACHED_CHUNKS) break
-        if (key >= cur.start && key <= cur.end) continue
-        cacheRef.current.delete(key)
-      }
-    }
-
-    for (let idx = start; idx <= end; idx += 1) {
-      if (cacheRef.current.has(idx) || inFlightRef.current.has(idx)) continue
+  const loadChunk = useCallback(
+    (idx: number) => {
+      if (cacheRef.current.has(idx) || inFlightRef.current.has(idx)) return
+      const gen = generationRef.current
+      failedRef.current.delete(idx)
       inFlightRef.current.add(idx)
+
+      const evictIfNeeded = () => {
+        if (cacheRef.current.size <= MAX_CACHED_CHUNKS) return
+        const cur = windowRef.current
+        const center = (cur.start + cur.end) / 2
+        const entries = [...cacheRef.current.keys()].sort(
+          (a, b) => Math.abs(b - center) - Math.abs(a - center),
+        )
+        for (const key of entries) {
+          if (cacheRef.current.size <= MAX_CACHED_CHUNKS) break
+          if (key >= cur.start && key <= cur.end) continue
+          cacheRef.current.delete(key)
+        }
+      }
+
       void source.readChunk(idx).then(
         (text) => {
           inFlightRef.current.delete(idx)
           if (generationRef.current !== gen) return
+          failedRef.current.delete(idx)
           cacheRef.current.set(idx, text)
           evictIfNeeded()
           setCacheVersion((v) => v + 1)
@@ -233,11 +251,39 @@ export function ChunkedTextViewer({
         (err) => {
           inFlightRef.current.delete(idx)
           if (generationRef.current !== gen) return
-          console.error('[mobile markdown] failed to read text chunk', { idx }, err)
+          failedRef.current.add(idx)
+          console.error('[mobile markdown] failed to read text chunk', {
+            idx,
+            error: isMobileCommandError(err)
+              ? `${err.code}/${err.messageKey}`
+              : err instanceof Error
+                ? err.name
+                : typeof err,
+          })
+          setCacheVersion((v) => v + 1)
         },
       )
+    },
+    [source],
+  )
+
+  const retryChunk = useCallback(
+    (idx: number) => {
+      failedRef.current.delete(idx)
+      setCacheVersion((v) => v + 1)
+      loadChunk(idx)
+    },
+    [loadChunk],
+  )
+
+  // Fetch any missing chunks in the active window (skipping failed chunks until user retries).
+  useEffect(() => {
+    const { start, end } = windowState
+    for (let idx = start; idx <= end; idx += 1) {
+      if (failedRef.current.has(idx)) continue
+      loadChunk(idx)
     }
-  }, [source, windowState])
+  }, [windowState, loadChunk])
 
   // Measure rendered slices after each paint so totalHeight and chunk offsets reflect real text.
   // Anchor scrollTop when overscan slices above the first visible slice change height so jumping
@@ -247,7 +293,7 @@ export function ChunkedTextViewer({
     let aboveDelta = 0
     const firstVisible = windowRef.current.firstVisible
     for (const [idx, node] of sliceNodesRef.current.entries()) {
-      if (!cacheRef.current.has(idx)) continue
+      if (!cacheRef.current.has(idx) && !failedRef.current.has(idx)) continue
       const measured = Math.max(24, Math.ceil(node.getBoundingClientRect().height))
       const prev = heightsRef.current.get(idx) ?? defaultHeight
       if (Math.abs(measured - prev) >= 1) {
@@ -314,33 +360,68 @@ export function ChunkedTextViewer({
             {emptyText}
           </p>
         ) : (
-          <div
-            ref={canvasRef}
-            className="mobile-chunked-canvas"
-            style={{ height: `${totalHeight}px` }}
-          >
+          <div className="mobile-plain-text-view mobile-chunked-surface" style={previewStyle}>
             <div
-              className="mobile-chunked-window"
-              style={{ transform: `translateY(${windowState.topOffset}px)` }}
+              ref={canvasRef}
+              className="mobile-chunked-canvas"
+              style={{ height: `${totalHeight}px` }}
             >
-              {visibleIndices.map((idx) => {
-                const text = cacheRef.current.get(idx)
-                return (
-                  <pre
-                    key={idx}
-                    ref={(node) => {
-                      if (node) sliceNodesRef.current.set(idx, node)
-                      else sliceNodesRef.current.delete(idx)
-                    }}
-                    data-chunk-index={String(idx)}
-                    data-loaded={text !== undefined ? 'true' : 'false'}
-                    className="mobile-plain-text-view mobile-chunked-slice"
-                    style={previewStyle}
-                  >
-                    {text ?? '…'}
-                  </pre>
-                )
-              })}
+              <div
+                className="mobile-chunked-window"
+                style={{ transform: `translateY(${windowState.topOffset}px)` }}
+              >
+                {visibleIndices.map((idx) => {
+                  const text = cacheRef.current.get(idx)
+                  const failed = text === undefined && failedRef.current.has(idx)
+                  if (failed) {
+                    return (
+                      <div
+                        key={idx}
+                        ref={(node) => {
+                          if (node) sliceNodesRef.current.set(idx, node)
+                          else sliceNodesRef.current.delete(idx)
+                        }}
+                        role="alert"
+                        data-chunk-index={String(idx)}
+                        data-loaded="false"
+                        data-chunk-error="true"
+                        className="mobile-chunked-error"
+                      >
+                        <span>{loadFailedText ?? 'Could not load this section.'}</span>
+                        <Button
+                          variant="secondary"
+                          data-chunk-retry={String(idx)}
+                          onClick={() => retryChunk(idx)}
+                        >
+                          {retryLabel ?? 'Retry'}
+                        </Button>
+                      </div>
+                    )
+                  }
+                  const display =
+                    text !== undefined
+                      ? formatChunkForDisplay(text, idx === source.chunkCount - 1)
+                      : '…'
+                  return (
+                    <div
+                      key={idx}
+                      ref={(node) => {
+                        if (node) sliceNodesRef.current.set(idx, node)
+                        else sliceNodesRef.current.delete(idx)
+                      }}
+                      data-chunk-index={String(idx)}
+                      data-loaded={text !== undefined ? 'true' : 'false'}
+                      className={
+                        text !== undefined
+                          ? 'mobile-chunked-slice'
+                          : 'mobile-chunked-slice mobile-chunked-slice-placeholder'
+                      }
+                    >
+                      {display}
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </div>
         )}

@@ -149,4 +149,7 @@ export const it = {
   webEditorCrashBack: 'Indietro',
   webLargeTextChunkedNotice:
     'Questo documento è grande, quindi viene mostrato a sezioni in sola lettura. Puoi comunque condividere l’originale.',
+  webChunkLoadFailed: 'Impossibile caricare questa sezione.',
+  webChunkRetry: 'Riprova',
+  webShareFailed: 'Impossibile condividere il file. Riprova.',
 } as const satisfies Record<keyof typeof zh, string>

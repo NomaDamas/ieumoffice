@@ -145,4 +145,7 @@ export const ko = {
     '고친 내용을 복구 사본으로 남기지 못했습니다. 돌아가면 저장할지 묻습니다.',
   webEditorCrashBack: '돌아가기',
   webLargeTextChunkedNotice: '문서가 커서 읽기 전용으로 일부씩 표시합니다. 원본 공유는 됩니다.',
+  webChunkLoadFailed: '이 부분을 불러오지 못했습니다.',
+  webChunkRetry: '다시 시도',
+  webShareFailed: '파일을 공유하지 못했습니다. 다시 시도해 주세요.',
 } as const satisfies Record<keyof typeof zh, string>

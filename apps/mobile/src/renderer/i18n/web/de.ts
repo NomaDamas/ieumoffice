@@ -152,4 +152,7 @@ export const de = {
   webEditorCrashBack: 'Zurück',
   webLargeTextChunkedNotice:
     'Dieses Dokument ist groß und wird schreibgeschützt abschnittsweise angezeigt. Das Original lässt sich weiterhin teilen.',
+  webChunkLoadFailed: 'Dieser Abschnitt konnte nicht geladen werden.',
+  webChunkRetry: 'Erneut versuchen',
+  webShareFailed: 'Die Datei konnte nicht geteilt werden. Bitte versuche es erneut.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -152,4 +152,7 @@ export const fr = {
   webEditorCrashBack: 'Retour',
   webLargeTextChunkedNotice:
     'Ce document est volumineux : il est affiché par sections en lecture seule. Vous pouvez toujours partager l’original.',
+  webChunkLoadFailed: 'Impossible de charger cette section.',
+  webChunkRetry: 'Réessayer',
+  webShareFailed: 'Impossible de partager le fichier. Veuillez réessayer.',
 } as const satisfies Record<keyof typeof zh, string>

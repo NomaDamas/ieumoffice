@@ -147,4 +147,7 @@ export const cs = {
   webEditorCrashBack: 'Zpět',
   webLargeTextChunkedNotice:
     'Tento dokument je velký, proto se zobrazuje po částech jen pro čtení. Původní soubor lze stále sdílet.',
+  webChunkLoadFailed: 'Tuto část se nepodařilo načíst.',
+  webChunkRetry: 'Zkusit znovu',
+  webShareFailed: 'Soubor se nepodařilo sdílet. Zkuste to prosím znovu.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -148,4 +148,7 @@ export const hi = {
   webEditorCrashBack: 'वापस जाएँ',
   webLargeTextChunkedNotice:
     'यह दस्तावेज़ बड़ा है, इसलिए इसे केवल-पढ़ने के लिए भागों में दिखाया जा रहा है। आप मूल फ़ाइल फिर भी साझा कर सकते हैं।',
+  webChunkLoadFailed: 'यह भाग लोड नहीं हो सका।',
+  webChunkRetry: 'पुनः प्रयास करें',
+  webShareFailed: 'फ़ाइल साझा नहीं की जा सकी। कृपया पुनः प्रयास करें।',
 } as const satisfies Record<keyof typeof zh, string>

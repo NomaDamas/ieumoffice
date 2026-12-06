@@ -144,4 +144,7 @@ export const zhTW = {
   webEditorCrashRecoveryFailed: '無法將修改保存為復原副本。返回時會詢問是否儲存。',
   webEditorCrashBack: '返回',
   webLargeTextChunkedNotice: '文件較大，現以唯讀方式分段顯示。仍可分享原始檔案。',
+  webChunkLoadFailed: '無法載入這個部分。',
+  webChunkRetry: '重試',
+  webShareFailed: '無法分享檔案，請再試一次。',
 } as const satisfies Record<keyof typeof zh, string>

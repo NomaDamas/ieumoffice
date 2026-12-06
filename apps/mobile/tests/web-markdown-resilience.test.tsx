@@ -244,6 +244,108 @@ describe('Markdown/TXT resilience against black screen and silent open failures'
     expect(div.textContent).toContain('CHUNK-059:')
   })
 
+  it('shows a retry button when a chunk read fails and recovers after clicking retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failOnce = true
+    const source = {
+      totalBytes: 4096,
+      encoding: 'utf-8',
+      utf8: true,
+      chunkBytes: 1024,
+      chunkCount: 2,
+      async readChunk(idx: number) {
+        if (idx === 0 && failOnce) {
+          failOnce = false
+          throw new MobileCommandError({
+            code: 'INTERNAL_ERROR',
+            messageKey: 'mobile.read.failed',
+            detail: 'content://secret/path/file.txt',
+          })
+        }
+        return idx === 0 ? 'RECOVERED-CHUNK-0\n' : 'CHUNK-1\n'
+      },
+    }
+
+    const div = mount(
+      <ChunkedTextViewer
+        source={source}
+        loadFailedText={translateMobile('ko', 'webChunkLoadFailed')}
+        retryLabel={translateMobile('ko', 'webChunkRetry')}
+      />,
+    )
+
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    const errBox = div.querySelector('[data-chunk-error="true"]')
+    expect(errBox?.textContent).toContain(translateMobile('ko', 'webChunkLoadFailed'))
+    const retryBtn = div.querySelector('[data-chunk-retry="0"]') as HTMLButtonElement | null
+    expect(retryBtn).not.toBeNull()
+
+    await act(async () => {
+      retryBtn!.click()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(div.querySelector('[data-chunk-error="true"]')).toBeNull()
+    expect(div.textContent).toContain('RECOVERED-CHUNK-0')
+  })
+
+  it('notifies the user with a toast when sharing a chunked document fails and never logs URI detail', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const toasts: unknown[] = []
+    const fullBytes = new TextEncoder().encode('hello\n'.repeat(60_000))
+    const client = mockClient((command) => {
+      if (command === 'mobile_text_probe') {
+        return {
+          totalBytes: fullBytes.byteLength,
+          inline: false,
+          bytesBase64: b64(fullBytes.subarray(0, 64 * 1024)),
+        }
+      }
+      if (command === 'mobile_share_file') {
+        throw new MobileCommandError({
+          code: 'PERMISSION_DENIED',
+          messageKey: 'mobile.share.failed',
+          detail: 'content://private/user/secret.txt',
+        })
+      }
+      throw new Error(`unexpected ${command}`)
+    })
+
+    const session = makeSession({ name: 'big.txt', format: 'txt', ext: 'txt' })
+    const opened = await markdownEditorKind.open({
+      session,
+      client,
+      isUntitled: false,
+      lang: 'ko',
+    })
+    const doc = opened.start({
+      ...stubHost(client),
+      showToast: (t) => toasts.push(t),
+    })
+
+    await doc.share({
+      session,
+      dirty: false,
+      isUntitled: false,
+      encrypted: false,
+      distribution: false,
+      trackingDropped: false,
+    })
+
+    expect(toasts).toContainEqual({
+      message: translateMobile('ko', 'webShareFailed'),
+      tone: 'error',
+    })
+    const logged = errorSpy.mock.calls.flat().map(String).join(' ')
+    expect(logged).toContain('PERMISSION_DENIED')
+    expect(logged).not.toContain('content://private/user/secret.txt')
+  })
+
   it('falls back to plain text preview for large inline Markdown recovery copies', () => {
     const largeMd = '# Heading\n\n' + 'a'.repeat(LARGE_MARKDOWN_PREVIEW_CHARS + 128)
     const div = mount(

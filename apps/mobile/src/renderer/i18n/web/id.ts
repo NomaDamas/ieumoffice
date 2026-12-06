@@ -149,4 +149,7 @@ export const id = {
   webEditorCrashBack: 'Kembali',
   webLargeTextChunkedNotice:
     'Dokumen ini besar, sehingga ditampilkan per bagian dalam mode baca saja. Anda tetap dapat membagikan file aslinya.',
+  webChunkLoadFailed: 'Bagian ini tidak dapat dimuat.',
+  webChunkRetry: 'Coba lagi',
+  webShareFailed: 'File tidak dapat dibagikan. Silakan coba lagi.',
 } as const satisfies Record<keyof typeof zh, string>

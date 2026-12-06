@@ -148,4 +148,7 @@ export const ru = {
   webEditorCrashBack: 'Назад',
   webLargeTextChunkedNotice:
     'Документ слишком большой, поэтому он отображается по частям в режиме только для чтения. Оригинал по-прежнему можно отправить.',
+  webChunkLoadFailed: 'Не удалось загрузить эту часть.',
+  webChunkRetry: 'Повторить',
+  webShareFailed: 'Не удалось поделиться файлом. Попробуйте ещё раз.',
 } as const satisfies Record<keyof typeof zh, string>

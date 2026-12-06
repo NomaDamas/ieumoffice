@@ -147,4 +147,7 @@ export const tr = {
   webEditorCrashBack: 'Geri dön',
   webLargeTextChunkedNotice:
     'Bu belge büyük olduğu için salt okunur olarak bölüm bölüm gösteriliyor. Orijinal dosyayı yine de paylaşabilirsiniz.',
+  webChunkLoadFailed: 'Bu bölüm yüklenemedi.',
+  webChunkRetry: 'Yeniden dene',
+  webShareFailed: 'Dosya paylaşılamadı. Lütfen tekrar deneyin.',
 } as const satisfies Record<keyof typeof zh, string>

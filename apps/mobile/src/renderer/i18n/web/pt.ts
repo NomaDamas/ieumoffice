@@ -149,4 +149,7 @@ export const pt = {
   webEditorCrashBack: 'Voltar',
   webLargeTextChunkedNotice:
     'Este documento é grande e é exibido por partes em modo somente leitura. Ainda é possível compartilhar o original.',
+  webChunkLoadFailed: 'Não foi possível carregar esta parte.',
+  webChunkRetry: 'Tentar novamente',
+  webShareFailed: 'Não foi possível compartilhar o arquivo. Tente novamente.',
 } as const satisfies Record<keyof typeof zh, string>

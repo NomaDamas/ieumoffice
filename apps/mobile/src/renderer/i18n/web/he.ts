@@ -146,4 +146,7 @@ export const he = {
   webEditorCrashBack: 'חזרה',
   webLargeTextChunkedNotice:
     'המסמך גדול, ולכן הוא מוצג בחלקים לקריאה בלבד. עדיין אפשר לשתף את הקובץ המקורי.',
+  webChunkLoadFailed: 'לא ניתן היה לטעון חלק זה.',
+  webChunkRetry: 'נסה שוב',
+  webShareFailed: 'לא ניתן היה לשתף את הקובץ. נסה שוב.',
 } as const satisfies Record<keyof typeof zh, string>

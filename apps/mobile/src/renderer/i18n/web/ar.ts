@@ -147,4 +147,7 @@ export const ar = {
   webEditorCrashBack: 'رجوع',
   webLargeTextChunkedNotice:
     'هذا المستند كبير، لذا يُعرض على أجزاء للقراءة فقط. لا يزال بإمكانك مشاركة الملف الأصلي.',
+  webChunkLoadFailed: 'تعذّر تحميل هذا الجزء.',
+  webChunkRetry: 'إعادة المحاولة',
+  webShareFailed: 'تعذّرت مشاركة الملف. يُرجى المحاولة مرة أخرى.',
 } as const satisfies Record<keyof typeof zh, string>

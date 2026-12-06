@@ -119,12 +119,21 @@ async function convertMarkdown(
 /** What became of the unsaved edits when the editor area failed. */
 type CrashRecoveryOutcome = 'clean' | 'saved' | 'failed'
 
-/** Name, message and stack of an open/render error: never the document text. */
+/** Name, message and stack of a render crash: never the document text or backend URI paths. */
 function describeRenderError(error: unknown): string {
   if (isMobileCommandError(error)) {
-    return `${error.name} (${error.code}/${error.messageKey}): ${error.message}`
+    return `${error.name} (${error.code}/${error.messageKey})`
   }
   if (error instanceof Error) return error.stack ?? `${error.name}: ${error.message}`
+  return `non-Error value thrown (${typeof error})`
+}
+
+/** Safe diagnostic summary for backend open/share errors (code/key/name only, never URI messages). */
+function describeCommandError(error: unknown): string {
+  if (isMobileCommandError(error)) {
+    return `${error.name} (${error.code}/${error.messageKey})`
+  }
+  if (error instanceof Error) return error.name
   return `non-Error value thrown (${typeof error})`
 }
 
@@ -199,7 +208,7 @@ export const markdownEditorKind: EditorKind = {
           ephemeral: session.ephemeral,
           hasRecovery: Boolean(recoveryBytesBase64),
         },
-        describeRenderError(error),
+        describeCommandError(error),
       )
       throw error
     }
@@ -226,7 +235,7 @@ export const markdownEditorKind: EditorKind = {
  * original file directly from disk.
  */
 function startChunkedTextDocument(
-  _host: EditorHost,
+  host: EditorHost,
   markdownApi: MobileMarkdownApi,
   source: MobileTextChunkSource,
 ): EditorDocument {
@@ -302,6 +311,8 @@ function startChunkedTextDocument(
             displayFontFamily={displayFamily}
             onZoomChange={(next) => kept.set({ zoomScale: next })}
             emptyText={tNow('markdownEmptyDocument')}
+            loadFailedText={tNow('webChunkLoadFailed')}
+            retryLabel={tNow('webChunkRetry')}
           />
         </EditorShell>
         <Sheet
@@ -327,7 +338,13 @@ function startChunkedTextDocument(
     editable: false,
     aiAvailable: false,
     async share(doc) {
-      await markdownApi.shareOriginalDocument(doc.session).catch(() => {})
+      try {
+        await markdownApi.shareOriginalDocument(doc.session)
+      } catch (err) {
+        if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
+        console.error('[mobile markdown] failed to share document', describeCommandError(err))
+        host.showToast({ message: host.translate('webShareFailed'), tone: 'error' })
+      }
     },
     Workspace: ChunkedWorkspace,
   }
@@ -852,7 +869,13 @@ function startMarkdownDocument(
 
     async share(doc) {
       const text = readMarkdown()
-      await markdownApi.shareDocument(doc.session, text).catch(() => {})
+      try {
+        await markdownApi.shareDocument(doc.session, text)
+      } catch (err) {
+        if (isMobileCommandError(err) && err.code === 'USER_CANCELLED') return
+        console.error('[mobile markdown] failed to share document', describeCommandError(err))
+        showToast({ message: tNow('webShareFailed'), tone: 'error' })
+      }
     },
 
     async exportPdf(doc) {
