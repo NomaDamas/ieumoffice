@@ -1255,3 +1255,172 @@ fn pdf_backpressure_caps_staged_cache_and_folder_unlink_prevents_index_revival()
     );
     assert_eq!(svc.index_stats().doc_count, 0);
 }
+
+#[test]
+fn hwp_multi_cell_and_multi_section_occurrences_target_exact_cell() {
+    use crate::search::extract_hwp::extract_hwpx_file;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let hwpx = tmp.path().join("multi-sec-table.hwpx");
+    {
+        let f = std::fs::File::create(&hwpx).unwrap();
+        let mut z = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default();
+        z.start_file("Contents/section0.xml", opts).unwrap();
+        z.write_all(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">
+  <hp:p><hp:run><hp:t>1구역 본문 위약금 첫 항목입니다.</hp:t></hp:run></hp:p>
+  <hp:p>
+    <hp:tbl><hp:tr>
+      <hp:tc><hp:subList><hp:p><hp:run><hp:t>1구역 첫째 칸 위약금 10%</hp:t></hp:run></hp:p></hp:subList></hp:tc>
+      <hp:tc><hp:subList><hp:p><hp:run><hp:t>1구역 둘째 칸 위약금 20%</hp:t></hp:run></hp:p></hp:subList></hp:tc>
+    </hp:tr></hp:tbl>
+  </hp:p>
+</hs:sec>"#
+                .as_bytes(),
+        )
+        .unwrap();
+        z.start_file("Contents/section1.xml", opts).unwrap();
+        z.write_all(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">
+  <hp:p><hp:run><hp:t>2구역 본문 위약금 조항입니다.</hp:t></hp:run></hp:p>
+  <hp:p>
+    <hp:tbl><hp:tr>
+      <hp:tc><hp:subList><hp:p><hp:run><hp:t>2구역 표 첫째 칸 위약금 30%</hp:t></hp:run></hp:p></hp:subList></hp:tc>
+      <hp:tc><hp:subList><hp:p><hp:run><hp:t>2구역 표 둘째 칸 위약금 40%</hp:t></hp:run></hp:p></hp:subList></hp:tc>
+    </hp:tr></hp:tbl>
+  </hp:p>
+</hs:sec>"#
+                .as_bytes(),
+        )
+        .unwrap();
+        z.finish().unwrap();
+    }
+
+    let cancel = AtomicBool::new(false);
+    let ExtractOutcome::Ok(blocks) = extract_hwpx_file(&hwpx, &cancel).unwrap() else {
+        panic!("expected hwpx blocks");
+    };
+    let q = CompiledQuery::compile(&["위약금".to_string()], &SearchOptions::default()).unwrap();
+    let hits = match_blocks("d-multi", &blocks, &q);
+    assert_eq!(hits.len(), 6);
+
+    // Section 0: body (occ 0, sec_occ 0), cell 1 (occ 1, sec_occ 1), cell 2 (occ 2, sec_occ 2)
+    assert!(matches!(
+        hits[0].location,
+        DocumentJumpTarget::Hwp { section: 0, offset: Some(_), section_occurrence: Some(0), occurrence: Some(0), .. }
+    ));
+    assert!(matches!(
+        hits[1].location,
+        DocumentJumpTarget::Hwp { section: 0, offset: None, section_occurrence: Some(1), occurrence: Some(1), .. }
+    ));
+    assert!(matches!(
+        hits[2].location,
+        DocumentJumpTarget::Hwp { section: 0, offset: None, section_occurrence: Some(2), occurrence: Some(2), .. }
+    ));
+    // Section 1: body (occ 3, sec_occ 0), cell 1 (occ 4, sec_occ 1), cell 2 (occ 5, sec_occ 2)
+    assert!(matches!(
+        hits[3].location,
+        DocumentJumpTarget::Hwp { section: 1, offset: Some(_), section_occurrence: Some(0), occurrence: Some(3), .. }
+    ));
+    assert!(matches!(
+        hits[4].location,
+        DocumentJumpTarget::Hwp { section: 1, offset: None, section_occurrence: Some(1), occurrence: Some(4), .. }
+    ));
+    assert!(matches!(
+        hits[5].location,
+        DocumentJumpTarget::Hwp { section: 1, offset: None, section_occurrence: Some(2), occurrence: Some(5), .. }
+    ));
+}
+
+#[test]
+fn orphan_index_files_and_revoked_folder_indices_are_purged_on_startup() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app_dir = tmp.path().join("app");
+    std::fs::create_dir_all(&app_dir).unwrap();
+
+    // 1. Orphan `.z` + stray `.tmp` cleanup when SearchIndex::open runs.
+    {
+        let idx = SearchIndex::open(&app_dir, None);
+        let blocks = vec![ExtractedBlock {
+            text: "유효한 문서".to_string(),
+            locator: BlockLocator::Text {
+                line_number: 1,
+                char_offset: 0,
+            },
+        }];
+        idx.put_blocks("valid_doc", "folder:keep", Some(100), Some(1000), &blocks);
+        idx.flush();
+        std::fs::write(idx.dir().join("docs").join("orphan_crash.z"), b"stale").unwrap();
+        std::fs::write(idx.dir().join(".manifest.json.99.tmp"), b"partial").unwrap();
+    }
+    let reopened = SearchIndex::open(&app_dir, None);
+    assert!(!reopened.dir().join("docs").join("orphan_crash.z").exists());
+    assert!(!reopened.dir().join(".manifest.json.99.tmp").exists());
+    assert!(reopened.dir().join("docs").join("valid_doc.z").exists());
+    drop(reopened);
+
+    // 2. Folder whose OS grant was revoked outside the app is purged on DocSearchService::new.
+    let bridge = Arc::new(HostFileBridge::new());
+    bridge.set_cache_dir(tmp.path().join("cache"));
+    let tree_revoked = "content://tree/revoked-folder";
+    let tree_alive = "content://tree/alive-folder";
+    bridge.add_tree(tree_revoked, "Revoked");
+    bridge.add_tree(tree_alive, "Alive");
+    bridge.grant_tree_for_test(tree_revoked);
+    bridge.grant_tree_for_test(tree_alive);
+
+    let files = Arc::new(MobileFileService::new(app_dir.clone(), bridge.clone()).unwrap());
+    files
+        .folder_store()
+        .update(|list| {
+            list.push(crate::storage::home::StoredFolder {
+                id: "f-revoked".to_string(),
+                uri: tree_revoked.to_string(),
+                name: "Revoked".to_string(),
+                added_at: 1,
+            });
+            list.push(crate::storage::home::StoredFolder {
+                id: "f-alive".to_string(),
+                uri: tree_alive.to_string(),
+                name: "Alive".to_string(),
+                added_at: 2,
+            });
+            Ok(())
+        })
+        .unwrap();
+
+    let svc1 = DocSearchService::new(app_dir.clone(), files.clone());
+    let sample_blocks = vec![ExtractedBlock {
+        text: "기밀 계약 문구".to_string(),
+        locator: BlockLocator::Text {
+            line_number: 1,
+            char_offset: 0,
+        },
+    }];
+    svc1.index()
+        .put_blocks("revoked_doc", "folder:f-revoked", Some(50), Some(1000), &sample_blocks);
+    svc1.index()
+        .put_blocks("alive_doc", "folder:f-alive", Some(50), Some(1000), &sample_blocks);
+    svc1.index().flush();
+    assert_eq!(svc1.index_stats().doc_count, 2);
+    drop(svc1);
+
+    // OS revokes persisted permission for `f-revoked` without user unlinking it in-app.
+    bridge.revoke_tree(tree_revoked);
+
+    // Next startup must purge `f-revoked` (and unlinked `keep`) immediately, keeping only `f-alive`.
+    let svc2 = DocSearchService::new(app_dir.clone(), files.clone());
+    assert_eq!(svc2.index_stats().doc_count, 1);
+    assert!(matches!(
+        svc2.index().get("revoked_doc", Some(50), Some(1000)),
+        IndexLookup::Miss
+    ));
+    assert!(matches!(
+        svc2.index().get("alive_doc", Some(50), Some(1000)),
+        IndexLookup::Blocks(_)
+    ));
+    assert!(!svc2.index().dir().join("docs").join("revoked_doc.z").exists());
+}

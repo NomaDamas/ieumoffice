@@ -41,6 +41,7 @@ import { SkippedDocsSheet } from './SkippedDocsSheet'
 import {
   addDocSearchTerms,
   applyDocSearchPreset,
+  cancelStaleDocSearchesOnAttach,
   closeDocSearch,
   deleteDocSearchPreset,
   effectiveSearchTerms,
@@ -208,6 +209,7 @@ export function DocSearchScreen({ host }: DocSearchScreenProps) {
   useEffect(() => {
     if (!state.open) return
     let alive = true
+    cancelStaleDocSearchesOnAttach(client)
     void loadDocSearchPresets(client)
     void listFolders(client)
       .then((list) => {

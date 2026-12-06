@@ -114,11 +114,71 @@ impl SearchIndex {
             }),
         };
         index.evict_stale();
+        index.cleanup_orphan_files();
         index
     }
 
     pub fn dir(&self) -> &Path {
         &self.root_dir
+    }
+
+    /// Removes any `.z` or stray `.tmp` files under `search-index/` that are not referenced by the
+    /// persisted manifest (for example when the app crashed between writing a `.z` file and
+    /// flushing `manifest.json`).
+    pub fn cleanup_orphan_files(&self) {
+        let referenced: std::collections::HashSet<String> = {
+            let st = self.state.lock().unwrap();
+            st.manifest
+                .entries
+                .keys()
+                .filter_map(|k| {
+                    self.doc_path(k)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .map(str::to_owned)
+                })
+                .collect()
+        };
+        if let Ok(entries) = fs::read_dir(&self.docs_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if !path.is_file() {
+                    continue;
+                }
+                let keep = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|name| referenced.contains(name));
+                if !keep {
+                    let _ = fs::remove_file(&path);
+                }
+            }
+        }
+        if let Ok(entries) = fs::read_dir(&self.root_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_file()
+                    && path
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .is_some_and(|ext| ext == "tmp")
+                {
+                    let _ = fs::remove_file(&path);
+                }
+            }
+        }
+    }
+
+    /// Returns all distinct linked-folder IDs currently referenced in the search index.
+    pub fn indexed_folder_ids(&self) -> Vec<String> {
+        let st = self.state.lock().unwrap();
+        let mut ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for meta in st.manifest.entries.values() {
+            if let Some(fid) = meta.scope_id.strip_prefix("folder:") {
+                ids.insert(fid.to_string());
+            }
+        }
+        ids.into_iter().collect()
     }
 
     fn flush_locked(&self, st: &mut ManifestState) {

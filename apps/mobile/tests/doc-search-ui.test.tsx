@@ -514,10 +514,65 @@ describe('DocSearchScreen', () => {
     })
 
     const startCalls = invoke.mock.calls.filter(([cmd]) => cmd === 'mobile_doc_search_start')
-    const cancelCalls = invoke.mock.calls.filter(([cmd]) => cmd === 'mobile_doc_search_cancel')
+    const cancelCalls = invoke.mock.calls.filter(
+      ([cmd, args]) => cmd === 'mobile_doc_search_cancel' && Boolean(args?.jobId),
+    )
+    const staleAttachCancels = invoke.mock.calls.filter(
+      ([cmd, args]) => cmd === 'mobile_doc_search_cancel' && !args?.jobId,
+    )
+    expect(staleAttachCancels).toHaveLength(1)
     expect(startCalls).toHaveLength(1)
     expect(cancelCalls).toHaveLength(1)
     expect(container.querySelector('[data-testid="doc-search-stop"]')).toBeNull()
     expect(container.querySelector('[data-testid="doc-search-run"]')).not.toBeNull()
+  })
+
+  it('displays dedicated localized reason for too_large skipped files', async () => {
+    const { host, emit } = makeMockHost()
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    act(() => {
+      openDocSearch({ kind: 'allFolders' })
+      setDocSearchInputDraft('위약금')
+    })
+
+    await act(async () => {
+      root!.render(
+        <MobileLocaleProvider lang="ko">
+          <DocSearchScreen host={host} />
+        </MobileLocaleProvider>,
+      )
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="doc-search-run"]')!.click()
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      emit({
+        type: 'skipped',
+        jobId: 'job-test-1',
+        skipped: {
+          docId: 'd-bomb',
+          name: 'huge.xlsx',
+          relativePath: 'huge.xlsx',
+          format: 'xlsx',
+          reason: 'too_large',
+          canOpen: true,
+        },
+      })
+    })
+
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[data-testid="doc-search-skipped-banner"]')!.click()
+      await Promise.resolve()
+    })
+
+    expect(container.textContent).toContain('huge.xlsx')
+    expect(container.textContent).toContain('파일이 너무 크거나 압축 해제가 제한됨')
   })
 })

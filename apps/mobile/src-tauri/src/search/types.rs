@@ -87,6 +87,10 @@ pub enum DocumentJumpTarget {
         offset: Option<usize>,
         #[serde(skip_serializing_if = "Option::is_none")]
         length: Option<usize>,
+        #[serde(rename = "sectionOccurrence", skip_serializing_if = "Option::is_none")]
+        section_occurrence: Option<usize>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        occurrence: Option<usize>,
     },
     Docx {
         #[serde(rename = "blockIndex")]
@@ -188,6 +192,7 @@ pub enum SkipReason {
     Encrypted,
     Distribution,
     CloudOnly,
+    TooLarge,
     Corrupt,
     Unsupported,
     ReadError,

@@ -72,6 +72,7 @@ let startSeq = 0
 let startingSearch = false
 let bufferedEvents: DocSearchEvent[] = []
 const terminalJobIds = new Set<string>()
+let cleanedStaleOnAttach = false
 
 function emit(): void {
   for (const fn of listeners) fn()
@@ -102,8 +103,20 @@ export function resetDocSearchStoreForTest(): void {
   startingSearch = false
   bufferedEvents = []
   terminalJobIds.clear()
+  cleanedStaleOnAttach = false
   state = INITIAL_STATE
   emit()
+}
+
+/**
+ * Cancels any orphaned backend search jobs left over if the WebView was reloaded or killed
+ * mid-search without an explicit `cancel`. Runs once per WebView lifetime.
+ */
+export function cancelStaleDocSearchesOnAttach(client: MobileClient): void {
+  if (cleanedStaleOnAttach) return
+  cleanedStaleOnAttach = true
+  if (state.jobId) return
+  void cancelDocSearch(client).catch(() => {})
 }
 
 function isTerminalPhase(phase: SearchProgress['phase'] | undefined): boolean {
@@ -327,11 +340,12 @@ export async function runDocSearch(
 
   await ensureListener(client)
 
-  // Cancel any active search before starting a new one.
+  // Cancel any active search before starting a new one, and prune old terminal IDs.
   if (state.jobId) {
     pdfQueue?.cancel(state.jobId)
     void cancelDocSearch(client, state.jobId).catch(() => {})
   }
+  terminalJobIds.clear()
 
   const includeTerms: string[] = []
   const excludeTerms: string[] = []

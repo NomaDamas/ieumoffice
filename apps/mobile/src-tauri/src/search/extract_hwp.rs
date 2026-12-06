@@ -235,7 +235,7 @@ fn stream_hwp5_section_records<R: Read>(
             }
         }
         if limited.limit() == 0 {
-            return Ok(Err(SkipReason::Corrupt));
+            return Ok(Err(SkipReason::TooLarge));
         }
         let word = u32::from_le_bytes(header_buf);
         let tag = (word & 0x3ff) as u16;
@@ -249,7 +249,7 @@ fn stream_hwp5_section_records<R: Read>(
             size = u32::from_le_bytes(ext_buf) as u64;
         }
         if size > limited.limit() {
-            return Ok(Err(SkipReason::Corrupt));
+            return Ok(Err(SkipReason::TooLarge));
         }
 
         if tag == HWPTAG_PARA_HEADER {
@@ -269,7 +269,10 @@ fn stream_hwp5_section_records<R: Read>(
                     return Ok(Err(SkipReason::Corrupt));
                 }
             }
-        } else if tag == HWPTAG_PARA_TEXT && size <= MAX_HWP5_PARA_TEXT_BYTES {
+        } else if tag == HWPTAG_PARA_TEXT {
+            if size > MAX_HWP5_PARA_TEXT_BYTES {
+                return Ok(Err(SkipReason::TooLarge));
+            }
             para_buf.clear();
             para_buf.resize(size as usize, 0);
             if limited.read_exact(&mut para_buf).is_err() {
@@ -410,7 +413,7 @@ fn safe_read_zip_meta<R: Read + std::io::Seek>(
         .read_to_end(&mut bytes)
         .map_err(|_| SkipReason::Corrupt)?;
     if bytes.len() as u64 > MAX_HWPX_META_BYTES {
-        return Err(SkipReason::Corrupt);
+        return Err(SkipReason::TooLarge);
     }
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
@@ -533,6 +536,22 @@ fn extract_hwpx_section_reader<R: BufRead>(
                 let qname = e.name();
                 let local = local_xml_name(qname.as_ref());
                 if is_hwpx_nested_container(local) {
+                    // Flush any text accumulated in the outer paragraph BEFORE entering a nested
+                    // table/subList so emitted blocks preserve strict document reading order.
+                    if nested_depth == 0
+                        && let Some(outer) = p_stack.last_mut()
+                        && !outer.trim().is_empty()
+                    {
+                        out.push(ExtractedBlock {
+                            text: std::mem::take(outer),
+                            locator: BlockLocator::Hwp {
+                                section: sec_idx,
+                                para: top_para_idx,
+                                path: Vec::new(),
+                                in_nested: false,
+                            },
+                        });
+                    }
                     nested_depth += 1;
                 }
                 match local {

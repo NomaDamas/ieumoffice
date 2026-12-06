@@ -49,6 +49,10 @@ export type DocumentJumpTarget =
       readonly query: string
       readonly offset?: number
       readonly length?: number
+      /** 0-based occurrence index of `query` inside `section` (body + tables + textboxes). */
+      readonly sectionOccurrence?: number
+      /** 0-based occurrence index of `query` across the entire document. */
+      readonly occurrence?: number
     }
   | {
       readonly kind: 'docx'
@@ -134,6 +138,7 @@ export type SkipReason =
   | 'encrypted'
   | 'distribution'
   | 'cloud_only'
+  | 'too_large'
   | 'corrupt'
   | 'unsupported'
   | 'read_error'

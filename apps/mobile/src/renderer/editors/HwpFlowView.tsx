@@ -23,6 +23,7 @@ import {
 import { buildFlowDocument, buildFlowHtml } from './hwpFlow'
 import { createInputGate, type ClosedInput } from './inputGate'
 import { findInRenderedText, paintFindHighlights } from './markdownFind'
+import { pickFlowMatchIndex } from './hwpSearchJump'
 import { attachPinchZoom } from './pinchZoom'
 import { captureFlowZoomAnchor, type FlowZoomAnchor } from './flowZoomAnchor'
 import type { FlowEngineDocument } from './rhwpEngine'
@@ -39,8 +40,14 @@ export interface HwpFlowViewHandle {
   removeMemo(id: number): boolean
   revealMemo(id: number): void
   reveal(at: BlockAddress): void
-  /** Locates and highlights text anywhere in the flow view (including table cells). */
-  revealText(query: string): boolean
+  /**
+   * Locates and highlights the `sectionOccurrence`-th match of `query` inside `section` (or the
+   * `occurrence`-th match across the full flow view) across body paragraphs and table cells.
+   */
+  revealText(
+    query: string,
+    opts?: { section?: number; sectionOccurrence?: number; occurrence?: number },
+  ): boolean
   undo(): void
   redo(): void
   /** Refuses input from now on, until it is released; null when a composition does not end. */
@@ -364,19 +371,22 @@ export const HwpFlowView = forwardRef<HwpFlowViewHandle, HwpFlowViewProps>(funct
         floating.programScroll()
         editorRef.current?.reveal(at)
       },
-      revealText(query) {
+      revealText(query, opts) {
         const frameDoc = frameRef.current?.contentDocument
         const needle = query.trim()
         if (!frameDoc?.body || !needle) return false
-        const ranges = findInRenderedText(frameDoc.body, needle)
-        if (ranges.length === 0) return false
+        const allRanges = findInRenderedText(frameDoc.body, needle)
+        if (allRanges.length === 0) return false
+        const targetIndex = pickFlowMatchIndex(allRanges, opts)
+        const targetRange = allRanges[targetIndex] ?? allRanges[0]
+        if (!targetRange) return false
         floating.programScroll()
         const win = frameDoc.defaultView
-        if (win) paintFindHighlights(win, ranges, 0)
+        if (win) paintFindHighlights(win, allRanges, targetIndex)
         const el =
-          ranges[0]?.startContainer.nodeType === Node.ELEMENT_NODE
-            ? (ranges[0].startContainer as Element)
-            : ranges[0]?.startContainer.parentElement
+          targetRange.startContainer.nodeType === Node.ELEMENT_NODE
+            ? (targetRange.startContainer as Element)
+            : targetRange.startContainer.parentElement
         el?.scrollIntoView?.({ block: 'center' })
         return true
       },

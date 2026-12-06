@@ -552,6 +552,7 @@ fn build_location(
     first_hl: &HighlightRange,
     matched_text: &str,
     occurrence: usize,
+    section_occurrence: Option<usize>,
 ) -> (String, DocumentJumpTarget) {
     let query = matched_text.to_string();
     match locator {
@@ -594,6 +595,8 @@ fn build_location(
                     query,
                     offset,
                     length,
+                    section_occurrence,
+                    occurrence: Some(occurrence),
                 },
             )
         }
@@ -849,13 +852,15 @@ fn count_ci_before_u16(block_text: &str, limit_u16: usize, needle_lower: &str) -
     count_non_overlapping_ci(&block_text[..byte_end], needle_lower)
 }
 
-/// Incremental per-term document occurrence counter for DOCX/HTML jump targeting.
-/// Ensures `occurrence` equals the exact 0-based index of the matched word in the rendered document
-/// even across OR multi-terms, multiple matches in one sentence, or excluded/skipped sentences.
+/// Incremental per-term document and HWP-section occurrence counter for DOCX/HTML/HWP jump targets.
+/// Ensures `occurrence` and `section_occurrence` equal exact 0-based indices in the rendered
+/// document even across OR multi-terms, duplicate matches in one sentence, or skipped sentences.
 struct DocOccurrenceTracker<'a> {
     blocks: &'a [ExtractedBlock],
     /// Maps lowercased needle -> `(next_unscanned_block_idx, cumulative_count_before_that_block)`.
     cursors: std::collections::HashMap<String, (usize, usize)>,
+    /// Maps `(section, lowercased_needle)` -> `(next_unscanned_block_idx, cumulative_count_in_section)`.
+    hwp_section_cursors: std::collections::HashMap<(usize, String), (usize, usize)>,
 }
 
 impl<'a> DocOccurrenceTracker<'a> {
@@ -863,6 +868,7 @@ impl<'a> DocOccurrenceTracker<'a> {
         Self {
             blocks,
             cursors: std::collections::HashMap::new(),
+            hwp_section_cursors: std::collections::HashMap::new(),
         }
     }
 
@@ -874,6 +880,37 @@ impl<'a> DocOccurrenceTracker<'a> {
         let (scanned, count) = self.cursors.entry(needle_lower.clone()).or_insert((0, 0));
         while *scanned < block_idx && *scanned < self.blocks.len() {
             *count += count_non_overlapping_ci(&self.blocks[*scanned].text, &needle_lower);
+            *scanned += 1;
+        }
+        let in_current = self
+            .blocks
+            .get(block_idx)
+            .map_or(0, |b| count_ci_before_u16(&b.text, block_u16_offset, &needle_lower));
+        *count + in_current
+    }
+
+    fn hwp_section_occurrence_at(
+        &mut self,
+        section: usize,
+        block_idx: usize,
+        block_u16_offset: usize,
+        matched_exact: &str,
+    ) -> usize {
+        let needle_lower = matched_exact.to_lowercase();
+        if needle_lower.is_empty() {
+            return 0;
+        }
+        let (scanned, count) = self
+            .hwp_section_cursors
+            .entry((section, needle_lower.clone()))
+            .or_insert((0, 0));
+        while *scanned < block_idx && *scanned < self.blocks.len() {
+            if matches!(
+                self.blocks[*scanned].locator,
+                BlockLocator::Hwp { section: s, .. } if s == section
+            ) {
+                *count += count_non_overlapping_ci(&self.blocks[*scanned].text, &needle_lower);
+            }
             *scanned += 1;
         }
         let in_current = self
@@ -954,14 +991,30 @@ fn match_single_block_inner(
             continue;
         };
         let matched_exact = slice_utf16(slice.text, first_hl.start, first_hl.end);
-        let occurrence = match (&block.locator, block_idx, occ_tracker.as_deref_mut()) {
-            (BlockLocator::Docx { .. } | BlockLocator::Html { .. }, Some(b_idx), Some(tracker)) => {
-                tracker.occurrence_at(b_idx, slice.u16_start + first_hl.start, &matched_exact)
-            }
-            _ => *hit_seq,
+        let (occurrence, section_occurrence) = match (&block.locator, block_idx, occ_tracker.as_deref_mut()) {
+            (BlockLocator::Docx { .. } | BlockLocator::Html { .. }, Some(b_idx), Some(tracker)) => (
+                tracker.occurrence_at(b_idx, slice.u16_start + first_hl.start, &matched_exact),
+                None,
+            ),
+            (BlockLocator::Hwp { section, .. }, Some(b_idx), Some(tracker)) => (
+                tracker.occurrence_at(b_idx, slice.u16_start + first_hl.start, &matched_exact),
+                Some(tracker.hwp_section_occurrence_at(
+                    *section,
+                    b_idx,
+                    slice.u16_start + first_hl.start,
+                    &matched_exact,
+                )),
+            ),
+            _ => (*hit_seq, None),
         };
-        let (location_label, location) =
-            build_location(&block.locator, &slice, &first_hl, &matched_exact, occurrence);
+        let (location_label, location) = build_location(
+            &block.locator,
+            &slice,
+            &first_hl,
+            &matched_exact,
+            occurrence,
+            section_occurrence,
+        );
         let (display_sentence, display_highlights) = window_long_sentence(slice.text, cleaned);
 
         *hit_seq += 1;

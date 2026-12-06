@@ -11,6 +11,7 @@ const SKIP_REASON_KEYS: Record<SkipReason, MobileStringKey> = {
   encrypted: 'docSearchSkipEncrypted',
   distribution: 'docSearchSkipDistribution',
   cloud_only: 'docSearchSkipCloudOnly',
+  too_large: 'docSearchSkipTooLarge',
   corrupt: 'docSearchSkipCorrupt',
   unsupported: 'docSearchSkipUnsupported',
   read_error: 'docSearchSkipReadError',

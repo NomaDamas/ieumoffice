@@ -53,11 +53,13 @@ pub async fn mobile_doc_search_start(
 #[tauri::command]
 pub async fn mobile_doc_search_cancel(
     search: State<'_, Arc<DocSearchService>>,
-    job_id: String,
+    job_id: Option<String>,
 ) -> MobileResult<SearchOkResponse> {
-    Ok(SearchOkResponse {
-        ok: search.cancel_search(&job_id),
-    })
+    let ok = match job_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(id) => search.cancel_search(id),
+        None => search.cancel_all_searches() > 0,
+    };
+    Ok(SearchOkResponse { ok })
 }
 
 #[tauri::command]

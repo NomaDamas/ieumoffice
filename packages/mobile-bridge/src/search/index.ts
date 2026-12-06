@@ -33,8 +33,9 @@ export function startDocSearch(
   return call(client, 'mobile_doc_search_start', { request })
 }
 
-export function cancelDocSearch(client: MobileClient, jobId: string): Promise<{ ok: boolean }> {
-  return call(client, 'mobile_doc_search_cancel', { jobId })
+/** Cancels a specific search job, or all active search jobs when `jobId` is omitted. */
+export function cancelDocSearch(client: MobileClient, jobId?: string): Promise<{ ok: boolean }> {
+  return call(client, 'mobile_doc_search_cancel', jobId ? { jobId } : {})
 }
 
 export function getDocSearchPage(

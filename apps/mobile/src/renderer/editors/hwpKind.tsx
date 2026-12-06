@@ -38,6 +38,7 @@ import type { MobileStringKey } from '../i18n/strings'
 import { useEditorCovered } from '../shell/EditorLayer'
 import { rememberedLayout, rememberLayout } from '../shell/layoutMemory'
 import { useViewportLayout } from '../shell/useViewportLayout'
+import { pickHwpStudioMatch } from './hwpSearchJump'
 import {
   EditorShell,
   type EditorFormatGroup,
@@ -768,7 +769,8 @@ function startHwpDocument(
             })
             .catch(() => {})
         } else {
-          // Nested table cells / textboxes omit body paragraph offsets; locate via studio find.
+          // Nested table cells / textboxes omit body paragraph offsets; locate exact section
+          // occurrence in reading order (body + tables + textboxes) via studio `findMatches`.
           void (async () => {
             try {
               const found = (await editor.callPlugin('findMatches', {
@@ -779,10 +781,11 @@ function startHwpDocument(
                 matches?: Array<{ kind?: string; sec?: number }>
               } | null
               const list = Array.isArray(found?.matches) ? found.matches : []
-              const target =
-                list.find((m) => m.sec === jump.section && m.kind !== 'body') ??
-                list.find((m) => m.sec === jump.section) ??
-                list[0]
+              const target = pickHwpStudioMatch(list, {
+                section: jump.section,
+                sectionOccurrence: jump.sectionOccurrence,
+                occurrence: jump.occurrence,
+              })
               if (target) {
                 await editor.callPlugin('revealFindMatch', target)
                 return
@@ -808,7 +811,14 @@ function startHwpDocument(
     const jump = pendingSearchJump
     if (!jump || hwpLayoutRef.current !== 'flow') return
     pendingSearchJump = null
-    if (jump.offset === undefined && flowRef.current?.revealText(jump.query)) {
+    if (
+      jump.offset === undefined &&
+      flowRef.current?.revealText(jump.query, {
+        section: jump.section,
+        sectionOccurrence: jump.sectionOccurrence,
+        occurrence: jump.occurrence,
+      })
+    ) {
       return
     }
     flowRef.current?.reveal({

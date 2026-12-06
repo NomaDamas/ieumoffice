@@ -313,7 +313,39 @@ impl DocSearchService {
             jobs: Mutex::new(VecDeque::new()),
         };
         svc.cleanup_orphan_temp_dir();
+        svc.purge_revoked_folder_indices();
         svc
+    }
+
+    /// Purges cached index entries for any linked folder that was removed or whose OS grant was
+    /// revoked/lost outside the app (e.g. Android dropped persisted URI permissions), so cached
+    /// text is cleared immediately on startup rather than waiting for 30-day TTL eviction.
+    pub fn purge_revoked_folder_indices(&self) {
+        let indexed_ids = self.index.indexed_folder_ids();
+        if indexed_ids.is_empty() {
+            return;
+        }
+        let linked_by_id: HashMap<String, crate::storage::home::StoredFolder> = self
+            .files
+            .folder_store()
+            .list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| (f.id.clone(), f))
+            .collect();
+        for fid in indexed_ids {
+            match linked_by_id.get(&fid) {
+                None => {
+                    self.index.purge_folder(&fid);
+                }
+                Some(folder) => {
+                    let (grant, _) = self.files.check_and_refresh_folder_grant(folder);
+                    if grant != FolderGrantState::Alive {
+                        self.index.purge_folder(&fid);
+                    }
+                }
+            }
+        }
     }
 
     pub fn index(&self) -> Arc<SearchIndex> {
@@ -428,10 +460,27 @@ impl DocSearchService {
         };
         job.cancelled.store(true, Ordering::Release);
         job.pdf_slot_cv.notify_all();
-        if job.maybe_finish() {
+        self.index.flush();
+        job.maybe_finish();
+        true
+    }
+
+    /// Cancels all active search jobs (used when a reloaded WebView re-attaches without having
+    /// explicitly cancelled a prior search).
+    pub fn cancel_all_searches(&self) -> usize {
+        let jobs: Vec<Arc<JobRuntime>> = self.jobs.lock().unwrap().iter().cloned().collect();
+        let mut count = 0usize;
+        for job in jobs {
+            if !job.cancelled.swap(true, Ordering::AcqRel) {
+                count += 1;
+            }
+            job.pdf_slot_cv.notify_all();
+            job.maybe_finish();
+        }
+        if count > 0 {
             self.index.flush();
         }
-        true
+        count
     }
 
     /// Cancels any active search job that reads from `folder_id` (or all linked folders) before

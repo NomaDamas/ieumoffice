@@ -121,7 +121,7 @@ fn read_zip_bytes_safe<R: Read + Seek>(
         .read_to_end(&mut bytes)
         .map_err(|_| SkipReason::Corrupt)?;
     if bytes.len() as u64 > MAX_ZIP_BUFFERED_BYTES {
-        return Err(SkipReason::Corrupt);
+        return Err(SkipReason::TooLarge);
     }
     Ok(bytes)
 }
@@ -415,7 +415,7 @@ pub fn extract_docx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         let mut reader = BufReader::new(limited);
         extract_docx_reader(&mut reader, cancelled, &mut block_index, &mut blocks)?;
         if reader.into_inner().limit() == 0 {
-            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+            return Ok(ExtractOutcome::Skipped(SkipReason::TooLarge));
         }
     }
     Ok(ExtractOutcome::Ok(blocks))
@@ -694,7 +694,7 @@ pub fn extract_xlsx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
         let mut reader = BufReader::new(limited);
         let parsed = parse_shared_strings_reader(&mut reader, cancelled)?;
         if reader.into_inner().limit() == 0 {
-            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+            return Ok(ExtractOutcome::Skipped(SkipReason::TooLarge));
         }
         parsed
     } else {
@@ -723,7 +723,7 @@ pub fn extract_xlsx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
             &mut blocks,
         )?;
         if reader.into_inner().limit() == 0 {
-            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+            return Ok(ExtractOutcome::Skipped(SkipReason::TooLarge));
         }
     }
 
@@ -879,7 +879,7 @@ pub fn extract_pptx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
                 });
             }
             if reader.into_inner().limit() == 0 {
-                return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+                return Ok(ExtractOutcome::Skipped(SkipReason::TooLarge));
             }
         }
         if let Some(rels_name) = find_entry_ci(&mut archive, &rels_path_for(&actual))
@@ -904,7 +904,7 @@ pub fn extract_pptx_file(path: &Path, cancelled: &AtomicBool) -> Result<ExtractO
                             });
                         }
                         if reader.into_inner().limit() == 0 {
-                            return Ok(ExtractOutcome::Skipped(SkipReason::Corrupt));
+                            return Ok(ExtractOutcome::Skipped(SkipReason::TooLarge));
                         }
                     }
                     break;
