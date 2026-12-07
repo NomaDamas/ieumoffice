@@ -86,12 +86,13 @@ import 'katex/dist/katex.min.css'
 import './styles.css'
 import './markdown-themes.css'
 import '@genoffice/ui/ai-panel.css'
-import { applyAiPanelPrefs, installMiddleAutoscroll, installScreenTips } from '@genoffice/ui'
+import { applyAiPanelPrefs, installMiddleAutoscroll, installRibbonHorizontalScroll, installScreenTips } from '@genoffice/ui'
 import type { MarkdownTheme } from '../shared/markdown-theme'
 import { applyEditorFont, storedEditorFont } from './editor-font'
 
 installScreenTips()
 installMiddleAutoscroll()
+installRibbonHorizontalScroll()
 applyEditorFont(storedEditorFont())
 
 function applyTheme(theme: UiTheme): void {

@@ -4339,3 +4339,112 @@ div.tiptap-mathematics-render {
 .md-media-embed-edit:hover {
   background: var(--hover-bg, var(--active-bg));
 }
+
+.app {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+
+.ribbon {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ribbon-tabs {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.ribbon-tabs:not(.ribbon-tabs-mac):not(.ribbon-tabs-win) {
+  -webkit-app-region: no-drag;
+}
+
+.ribbon-tabs > * {
+  flex-shrink: 0;
+}
+
+.ribbon-tabs > .ribbon-tabs-spacer {
+  flex: 1 0 8px;
+}
+
+.ribbon-tabs::-webkit-scrollbar {
+  height: 4px;
+}
+
+.ribbon-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ribbon-tabs::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.ribbon-body {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 1px;
+  scrollbar-width: thin;
+}
+
+.ribbon-body::-webkit-scrollbar {
+  display: block;
+  height: 5px;
+}
+
+.ribbon-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ribbon-body::-webkit-scrollbar-thumb {
+  border-radius: 2.5px;
+  background: var(--border-strong);
+}
+
+@media (max-width: 640px) {
+  .doc-page {
+    padding: 20px 24px 64px;
+  }
+}
+
+@media (max-height: 460px) {
+  .ribbon-tabs {
+    min-height: 30px;
+    padding-top: 2px;
+  }
+
+  .ribbon-body {
+    height: 54px;
+    padding: 3px 10px 1px;
+  }
+
+  .ribbon-group-label {
+    display: none;
+  }
+
+  .rb-big {
+    flex-direction: row;
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .status-bar {
+    height: 20px;
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 300px) {
+  .app {
+    overflow-y: auto;
+  }
+
+  .app-main {
+    min-height: 160px;
+  }
+}

@@ -82,9 +82,10 @@ import '@genoffice/ui/ai-panel-prefs.css'
 import '@genoffice/ui/ai-scope-quote.css'
 import './styles.css'
 import '@genoffice/ui/ai-panel.css'
-import { applyAiPanelPrefs, installMiddleAutoscroll, installScreenTips } from '@genoffice/ui'
+import { applyAiPanelPrefs, installMiddleAutoscroll, installRibbonHorizontalScroll, installScreenTips } from '@genoffice/ui'
 
 installScreenTips()
+installRibbonHorizontalScroll()
 // the middle button: a click autoscrolls, a drag grabs the page as it always has
 installMiddleAutoscroll(window, { drag: 'pan' })
 

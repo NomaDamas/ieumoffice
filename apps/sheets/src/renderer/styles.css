@@ -7618,3 +7618,78 @@ body:has(.note-pictures-pane) .threaded-comments-pane {
   color: var(--color-btn-primary-text);
   border-color: transparent;
 }
+
+body {
+  min-width: 0;
+}
+
+.app-shell {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+
+.excel-header {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ribbon-tabs {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.ribbon-tabs:not(.ribbon-tabs-mac):not(.ribbon-tabs-win) {
+  -webkit-app-region: no-drag;
+}
+
+.ribbon-tabs > * {
+  flex-shrink: 0;
+}
+
+.ribbon-tabs > .ribbon-tabs-spacer {
+  flex: 1 0 8px;
+}
+
+.ribbon-tabs::-webkit-scrollbar {
+  height: 4px;
+}
+
+.ribbon-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ribbon-tabs::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+@media (max-height: 460px) {
+  .ribbon-tabs {
+    padding-top: 2px;
+  }
+
+  .ribbon-body {
+    height: 54px;
+    padding: 3px 10px 1px;
+  }
+
+  .ribbon-group-label {
+    display: none;
+  }
+
+  .status-bar {
+    height: 20px;
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 300px) {
+  .app-shell {
+    overflow-y: auto;
+  }
+}

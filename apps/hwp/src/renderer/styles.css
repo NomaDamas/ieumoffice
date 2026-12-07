@@ -1403,3 +1403,45 @@ body {
   border-color: var(--ieum-dialog-accent-strong);
   background: var(--ieum-dialog-accent-strong);
 }
+
+.hwp-app {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+}
+
+.hwp-topbar-row {
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.hwp-topbar-row .hwp-topbar-tools {
+  margin-left: auto;
+}
+
+.hwp-topbar-row::-webkit-scrollbar {
+  height: 4px;
+}
+
+.hwp-topbar-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hwp-topbar-row::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+@media (max-height: 300px) {
+  .hwp-app {
+    overflow-y: auto;
+  }
+
+  .app-main {
+    min-height: 180px;
+  }
+}

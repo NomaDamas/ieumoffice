@@ -111,6 +111,41 @@ export const TOOLBAR_THEME_CSS = `
 :root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar .icon-para-mark::before {
   color: var(--ui-text-secondary);
 }
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #menu-bar,
+:root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar,
+:root[${DIALOG_THEME_ATTRIBUTE}] #format-toolbar {
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  flex-wrap: nowrap !important;
+  scrollbar-width: thin;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #menu-bar > *,
+:root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar > *,
+:root[${DIALOG_THEME_ATTRIBUTE}] #format-toolbar > * {
+  flex-shrink: 0;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #menu-bar::-webkit-scrollbar,
+:root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar::-webkit-scrollbar,
+:root[${DIALOG_THEME_ATTRIBUTE}] #format-toolbar::-webkit-scrollbar {
+  height: 4px;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #menu-bar::-webkit-scrollbar-track,
+:root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar::-webkit-scrollbar-track,
+:root[${DIALOG_THEME_ATTRIBUTE}] #format-toolbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:root[${DIALOG_THEME_ATTRIBUTE}] #menu-bar::-webkit-scrollbar-thumb,
+:root[${DIALOG_THEME_ATTRIBUTE}] #icon-toolbar::-webkit-scrollbar-thumb,
+:root[${DIALOG_THEME_ATTRIBUTE}] #format-toolbar::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--ui-border-strong);
+}
 `
 
 /**
@@ -119,6 +154,8 @@ export const TOOLBAR_THEME_CSS = `
  * @param {Document | undefined} doc
  * @returns {boolean} whether the style sheet is in the document
  */
+const horizontalWheelDocs = new WeakSet()
+
 export function installToolbarTheme(doc = globalThis.document) {
   const root = doc?.documentElement
   if (!doc || !root) return false
@@ -130,6 +167,26 @@ export function installToolbarTheme(doc = globalThis.document) {
     ;(doc.head ?? root).appendChild(style)
   } else if (already.textContent !== TOOLBAR_THEME_CSS) {
     already.textContent = TOOLBAR_THEME_CSS
+  }
+  if (!horizontalWheelDocs.has(doc) && typeof doc.addEventListener === 'function') {
+    horizontalWheelDocs.add(doc)
+    doc.addEventListener(
+      'wheel',
+      (event) => {
+        if (event.ctrlKey || event.metaKey) return
+        const target = event.target
+        if (!target || typeof target.closest !== 'function') return
+        const scroller = target.closest('#menu-bar, #icon-toolbar, #format-toolbar')
+        if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) return
+        const delta = Math.abs(event.deltaY) > Math.abs(event.deltaX) ? event.deltaY : event.deltaX
+        if (delta === 0) return
+        const next = Math.max(0, Math.min(scroller.scrollWidth - scroller.clientWidth, scroller.scrollLeft + delta))
+        if (next === scroller.scrollLeft) return
+        scroller.scrollLeft = next
+        event.preventDefault()
+      },
+      { passive: false },
+    )
   }
   return true
 }
