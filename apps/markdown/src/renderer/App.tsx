@@ -55,6 +55,9 @@ import { readSourceText, writeSourceText, type SourceTextFormat } from '../share
 import { startRecoveryCopies } from './recovery-copy'
 import { PlainTextEditor, type PlainTextEditorHandle } from './source/PlainTextEditor'
 import { buildExtensions } from './editor/extensions'
+import { finishMarkdownRichInput } from './editor/markdownRichInput'
+import { finishMarkdownRichLink } from './editor/markdownRichLinks'
+import { navigateToBlock, parseDocNavHref } from './ai/doc-nav'
 import { tiptapFindTarget } from './editor/findTarget'
 import { collectOutline, type OutlineItem } from './editor/outline'
 import { buildSlashItems } from './editor/slashCommand'
@@ -809,6 +812,8 @@ export default function App() {
       flushSource()
       const current = editorRef.current
       if (!current || statusRef.current !== 'ready' || savingRef.current) return false
+      finishMarkdownRichInput(current)
+      finishMarkdownRichLink(current)
       savingRef.current = true
       setSaveState('saving')
       try {
@@ -1175,6 +1180,24 @@ export default function App() {
     setShowFind(true)
     setFindFocus((f) => ({ field: replace ? 'replace' : 'find', nonce: f.nonce + 1 }))
   }, [])
+
+  useEffect(() => {
+    const win = window as unknown as {
+      __dazziOfficeSave?: () => Promise<unknown>
+      __dazziOfficeNavigate?: (href: string) => boolean
+    }
+    win.__dazziOfficeSave = () => doSave('save', undefined, true)
+    win.__dazziOfficeNavigate = (href: string) => {
+      const idx = parseDocNavHref(href)
+      if (idx === null || !editorRef.current) return false
+      navigateToBlock(editorRef.current, idx)
+      return true
+    }
+    return () => {
+      delete win.__dazziOfficeSave
+      delete win.__dazziOfficeNavigate
+    }
+  }, [doSave])
 
   useEffect(() => {
     const offSave = window.markdownApi.onSaveRequest((mode) => {
@@ -1576,41 +1599,39 @@ export default function App() {
       />
       {status === 'loading' && <div className="center-note">{t('loading')}</div>}
       <div className="app-main" style={status === 'ready' ? undefined : { display: 'none' }}>
-        {aiOn && (
-          <div
-            className={`ai-dock${aiPanelOpen ? '' : ' collapsed'}${
-              !aiSidebarEnabled && !aiPanelOpen ? ' ai-dock-off' : ''
-            }`}
-          >
-            {!aiPanelOpen && aiSidebarEnabled && (
-              <button
-                className="ai-rail"
-                data-tip={t('aiOpenAssistant')}
-                aria-label={t('aiOpenAssistant')}
-                onClick={() => onAiRailClick(paneRole, aiOpen, setAiOpen, requestFocus)}
-              >
-                <AiMark size={22} />
-              </button>
-            )}
-            {/* mounted only after the file is loaded so chat history resolves against the real path */}
-            {status === 'ready' && (
-              <AiPanel
-                deps={aiDeps}
-                filePath={filePath}
-                preset={aiPreset}
-                onCollapse={() => setAiOpen(false)}
-                editQueue={editQueue}
-                onQueueEditInstruction={queueUpdate}
-                onQueueRemove={queueRemove}
-                onQueueClear={queueClear}
-                onQueueFocus={queueFocus}
-                onQueueConsume={queueConsume}
-                templateDocument={templateDocument}
-                onSkillHandoff={() => setAiOpen(true)}
-              />
-            )}
-          </div>
-        )}
+        <div
+          style={aiOn ? undefined : { display: 'none' }}
+          className={`ai-dock${aiPanelOpen ? '' : ' collapsed'}${
+            !aiSidebarEnabled && !aiPanelOpen ? ' ai-dock-off' : ''
+          }`}
+        >
+          {aiOn && !aiPanelOpen && aiSidebarEnabled && (
+            <button
+              className="ai-rail"
+              data-tip={t('aiOpenAssistant')}
+              aria-label={t('aiOpenAssistant')}
+              onClick={() => onAiRailClick(paneRole, aiOpen, setAiOpen, requestFocus)}
+            >
+              <AiMark size={22} />
+            </button>
+          )}
+          {status === 'ready' && (
+            <AiPanel
+              deps={aiDeps}
+              filePath={filePath}
+              preset={aiPreset}
+              onCollapse={() => setAiOpen(false)}
+              editQueue={editQueue}
+              onQueueEditInstruction={queueUpdate}
+              onQueueRemove={queueRemove}
+              onQueueClear={queueClear}
+              onQueueFocus={queueFocus}
+              onQueueConsume={queueConsume}
+              templateDocument={templateDocument}
+              onSkillHandoff={() => setAiOpen(true)}
+            />
+          )}
+        </div>
         {outlineOpen && !sourceMode && (
           <OutlinePane
             items={outlineItems}

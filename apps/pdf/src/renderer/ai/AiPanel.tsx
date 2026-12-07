@@ -857,7 +857,12 @@ export function AiPanel({
       toolsAllowed: () =>
         settingsRef.current ? localModelCapabilities(settingsRef.current).tools !== false : true,
       skill: composeWithDrive('pdf', '', () => loopRef.current?.messages ?? [], [
-        createPdfSkill(deps),
+        ((skill) => {
+          ;(
+            window as unknown as { __dazziRegisterOfficeSkill?: (k: string, s: unknown) => void }
+          ).__dazziRegisterOfficeSkill?.('pdf', skill)
+          return skill
+        })(createPdfSkill(deps)),
         inlineQuestions.askQuestionsSkill,
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
         ...panelUserSkills({

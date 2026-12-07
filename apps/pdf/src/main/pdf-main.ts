@@ -998,6 +998,12 @@ export function setPdfRedactionSavedHook(hook: (wc: WebContents, path: string) =
   pdfRedactionSavedHook = hook
 }
 
+let pdfFileSavedHook: ((wc: WebContents, path: string) => void) | null = null
+
+export function setPdfFileSavedHook(hook: (wc: WebContents, path: string) => void): void {
+  pdfFileSavedHook = hook
+}
+
 /** Certificate files the user picked in this view, by opaque id; the renderer never learns the path */
 type CertEntry =
   | { kind: 'file'; path: string }
@@ -1661,7 +1667,7 @@ export async function readMergeInputs(
   return { base: new Uint8Array(await io.readFile(basePath)), others }
 }
 
-function registerPdfIpc(): void {
+export function registerPdfIpc(): void {
   if (ipcRegistered) return
   ipcRegistered = true
 
@@ -1906,6 +1912,11 @@ function registerPdfIpc(): void {
         if (restored) await savePdfBytesToPath(restored, target, { ...request, copyOnly: false })
         else await copyPdfToPath(path, target)
         await rememberDiskState(e.sender.id, target)
+        try {
+          pdfFileSavedHook?.(e.sender, target)
+        } catch (err) {
+          console.warn('[pdf] file saved hook failed:', err)
+        }
         return { ok: true }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) }
@@ -2001,6 +2012,11 @@ function registerPdfIpc(): void {
         } catch (err) {
           console.warn('[pdf] redaction saved hook failed:', err)
         }
+      }
+      try {
+        pdfFileSavedHook?.(e.sender, target)
+      } catch (err) {
+        console.warn('[pdf] file saved hook failed:', err)
       }
       return {
         ok: true,
