@@ -5752,6 +5752,13 @@ export function App({
     )
     ;(window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave = () =>
       handleSaveRef.current('save', true)
+    ;(window as unknown as { __dazziOfficeNavigate?: (href: string) => boolean }).__dazziOfficeNavigate = (
+      href: string,
+    ) => {
+      const ref = parseSheetNavHref(href)
+      if (ref === null) return false
+      return goToReferenceImpl(dataToolsContext(), ref) === null
+    }
     if (import.meta.env.DEV) {
       ;(window as unknown as Record<string, unknown>).__journal = state.editJournal
       ;(window as unknown as Record<string, unknown>).__lazyState = state
