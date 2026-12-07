@@ -904,20 +904,27 @@ export function AiPanel({
       toolsAllowed: () =>
         settingsRef.current ? localModelCapabilities(settingsRef.current).tools !== false : true,
       skill: composeWithDrive('markdown+search', '', () => loopRef.current?.messages ?? [], [
-        createMarkdownSkill(
-          () => depsRef.current.getEditor(),
-          {
-            read: () => depsRef.current.getFrontmatter(),
-            write: (inner) => depsRef.current.setFrontmatter(inner),
-          },
-          () => imageGenAvailableRef.current,
-          () =>
-            chatOnlyProviderSelected(settingsRef.current, statusesRef.current)
-              ? undefined
-              : {
-                  write: (spec, onProgress, signal) =>
-                    runDocWriterRef.current(spec, onProgress, signal),
-                },
+        ((skill) => {
+          ;(
+            window as unknown as { __dazziRegisterOfficeSkill?: (k: string, s: unknown) => void }
+          ).__dazziRegisterOfficeSkill?.('markdown', skill)
+          return skill
+        })(
+          createMarkdownSkill(
+            () => depsRef.current.getEditor(),
+            {
+              read: () => depsRef.current.getFrontmatter(),
+              write: (inner) => depsRef.current.setFrontmatter(inner),
+            },
+            () => imageGenAvailableRef.current,
+            () =>
+              chatOnlyProviderSelected(settingsRef.current, statusesRef.current)
+                ? undefined
+                : {
+                    write: (spec, onProgress, signal) =>
+                      runDocWriterRef.current(spec, onProgress, signal),
+                  },
+          ),
         ),
         createSearchSkill(),
         inlineQuestions.askQuestionsSkill,

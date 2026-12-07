@@ -32,6 +32,7 @@ export function externalLinkTarget(href: string | null | undefined): string | nu
  */
 export const MarkdownLinkOpen = Extension.create({
   name: 'markdownLinkOpen',
+  priority: 1150,
 
   addProseMirrorPlugins() {
     return [
@@ -49,23 +50,23 @@ export const MarkdownLinkOpen = Extension.create({
 /** one hint per editor: the click that needed it is the moment to teach it */
 const hintedViews = new WeakSet<EditorView>()
 
+export function notifyPlainLinkClick(view: EditorView, href: string | null | undefined): void {
+  const target = externalLinkTarget(href)
+  if (target && !hintedViews.has(view)) {
+    hintedViews.add(view)
+    showToast(t('linkOpenHint'))
+  }
+}
+
 function openLinkOnClick(view: EditorView, event: MouseEvent): boolean {
   if (event.button !== 0) return false
   const anchor = (event.target as Element | null)?.closest?.('a[href]')
   if (!anchor || !view.dom.contains(anchor)) return false
-  // the anchor must never navigate the renderer itself: a page outside the
-  // document belongs in the browser, and an edit-time click belongs to the caret
-  event.preventDefault()
-  const target = externalLinkTarget(anchor.getAttribute('href'))
   if (view.editable && !event.metaKey && !event.ctrlKey) {
-    // A link looks clickable but a plain click only places the caret, so the
-    // first time a reader falls into that gap, say how to leave the document.
-    if (target && !hintedViews.has(view)) {
-      hintedViews.add(view)
-      showToast(t('linkOpenHint'))
-    }
     return false
   }
+  event.preventDefault()
+  const target = externalLinkTarget(anchor.getAttribute('href'))
   if (!target) return false
   window.open(target, '_blank')
   return true

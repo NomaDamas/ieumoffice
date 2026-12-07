@@ -78,6 +78,7 @@ import { normalizeMarkdownTheme, type MarkdownTheme } from '../shared/markdown-t
 import { confirmOdtReport, exportOdt, odtFilterName } from './odt-export'
 import { registerMarkdownSeedIpc } from './seed-main'
 import { registerMarkdownNoteAppendIpc } from './note-append'
+import { installYoutubePlayerReferrer } from './youtube-player-referrer'
 import { createTextRecovery } from './recovery'
 import { MARKDOWN_CHANNELS, MAX_PASTED_IMAGE_BYTES } from '../shared/ipc'
 import type {
@@ -729,6 +730,16 @@ export function setMarkdownFileSavedHook(hook: (wc: WebContents, path: string) =
   fileSavedHook = hook
 }
 
+let anyFileSavedHook: ((wc: WebContents, path: string) => void) | null = null
+
+export function setMarkdownAnyFileSavedHook(
+  hook: (wc: WebContents, path: string) => void,
+): void {
+  anyFileSavedHook = hook
+}
+
+export { installYoutubePlayerReferrer }
+
 /** one feature a Hangul copy does not carry, as the converter reports it */
 export interface HwpCopyLoss {
   feature: string
@@ -1199,11 +1210,12 @@ async function aiImageCall<T>(
   }
 }
 
-function registerMarkdownIpc(): void {
+export function registerMarkdownIpc(): void {
   if (ipcRegistered) return
   ipcRegistered = true
 
   registerImageProtocol()
+  installYoutubePlayerReferrer()
 
   ipcMain.handle(MARKDOWN_CHANNELS.consumePending, (e) => {
     const pending = openPathByWc.get(e.sender.id) ?? null
@@ -1454,6 +1466,7 @@ function registerMarkdownIpc(): void {
           }
         }
         if (isNewPath) fileSavedHook?.(e.sender, target)
+        anyFileSavedHook?.(e.sender, target)
         return done({
           ok: true,
           path: target,

@@ -8,6 +8,7 @@ import { MAX_PASTED_IMAGE_BYTES } from '../../shared/ipc'
 import { t } from '../i18n/locale'
 import { showToast } from '../components/toast-bus'
 import { getImageHostConfig } from '../imageHostCache'
+import { markdownMediaTarget } from './markdownMediaEmbed'
 
 /** Directory of the open .md file; relative image paths resolve against it for display */
 let imageBaseDir: string | null = null
@@ -195,8 +196,23 @@ export const LocalImage = Image.extend({
     }
   },
 
-  // the serializer only emits marks around text nodes, so a badge-style
-  // `[![alt](src)](href)` has to wrap itself
+  parseMarkdown: (token, helpers) => {
+    const href = String(token.href ?? '')
+    if (markdownMediaTarget(href)) {
+      return helpers.createNode(
+        'markdownImageSource',
+        {
+          raw: token.raw,
+          href,
+          alt: token.text ?? '',
+          title: token.title ?? null,
+        },
+        token.raw ? [{ type: 'text', text: token.raw }] : [],
+      )
+    }
+    return Image.config.parseMarkdown!(token, helpers)
+  },
+
   renderMarkdown: (node) => {
     const image = imageMarkdown(node.attrs)
     const link = node.marks?.find((mark) => mark.type === 'link')

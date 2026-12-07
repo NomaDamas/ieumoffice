@@ -215,7 +215,7 @@ import {
   locateCitation,
   useQuoteFlash,
 } from './ai/QuoteFlash'
-import type { PdfNavTarget } from './ai/pdf-nav'
+import { parsePdfNavHref, type PdfNavTarget } from './ai/pdf-nav'
 import {
   remapMarks,
   revertedStacks,
@@ -9565,6 +9565,25 @@ export default function App() {
   // the new markups, so the ref points at the save that writes them.
   const saveRef = useRef(save)
   saveRef.current = save
+  const openCitationRef = useRef(openCitation)
+  openCitationRef.current = openCitation
+  useEffect(() => {
+    const win = window as unknown as {
+      __dazziOfficeSave?: () => Promise<unknown>
+      __dazziOfficeNavigate?: (href: string) => boolean
+    }
+    win.__dazziOfficeSave = () => saveRef.current(false, true)
+    win.__dazziOfficeNavigate = (href: string) => {
+      const target = parsePdfNavHref(href)
+      if (!target) return false
+      openCitationRef.current(target)
+      return true
+    }
+    return () => {
+      delete win.__dazziOfficeSave
+      delete win.__dazziOfficeNavigate
+    }
+  }, [])
   const acceptAndSave = () => {
     if (readOnly) return
     const views = highlightPending.filter((v) => v.found)
@@ -11992,6 +12011,22 @@ export default function App() {
                   }
                 />
               }
+            />
+          </div>
+        )}
+        {!aiOn && (
+          <div style={{ display: 'none' }}>
+            <AiPanel
+              api={aiPanelApi}
+              aiChanges={aiChanges}
+              filePath={filePath}
+              preset={aiPreset}
+              onCollapse={() => setAiCollapsed(true)}
+              onRunDone={() => void autoSaveAfterAiRun()}
+              onClearSelection={() => setAiSelection(null)}
+              onCitation={openCitation}
+              templateDocument={templateDocument}
+              onSkillHandoff={() => setAiCollapsed(false)}
             />
           </div>
         )}

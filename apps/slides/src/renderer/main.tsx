@@ -65,12 +65,13 @@ import '@genoffice/ui/ai-panel-prefs.css'
 import '@genoffice/ui/ai-scope-quote.css'
 import './styles.css'
 import '@genoffice/ui/ai-panel.css'
-import { applyAiPanelPrefs, installMiddleAutoscroll, installScreenTips } from '@genoffice/ui'
+import { applyAiPanelPrefs, installMiddleAutoscroll, installRibbonHorizontalScroll, installScreenTips } from '@genoffice/ui'
 
 installCanvasKerning()
 
 installScreenTips()
 installMiddleAutoscroll()
+installRibbonHorizontalScroll()
 
 // Canvas fillText never triggers @font-face downloads, so the bundled document fonts
 // (Carlito ↔ Calibri) must be loaded explicitly or Konva silently draws the fallback face.

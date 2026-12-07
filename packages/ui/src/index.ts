@@ -822,3 +822,4 @@ export {
   type StalledRunSummaryLabels,
   type StalledRunSummaryTool,
 } from './strings-stalled-summary'
+export { installRibbonHorizontalScroll } from './ribbon-scroll'

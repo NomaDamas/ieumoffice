@@ -97,7 +97,7 @@ describe('clicking a link', () => {
   })
 
   it('teaches the modifier once when a plain click falls into a link', () => {
-    const editor = open('See [the page](https://example.com/page) here.')
+    const editor = open('See [the page](https://example.com/page) and [another](https://example.com/2) here.')
     clickLink(editor)
     clickLink(editor)
     expect(showToast).toHaveBeenCalledTimes(1)
