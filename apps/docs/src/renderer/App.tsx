@@ -2481,6 +2481,14 @@ export function App() {
     [],
   )
 
+  useEffect(() => {
+    ;(window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave = () =>
+      save(false, true)
+    return () => {
+      delete (window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave
+    }
+  }, [save])
+
   // ---- Mailings: the data source and the merge ----
 
   /** the recipient list the user picked; null until they pick one */

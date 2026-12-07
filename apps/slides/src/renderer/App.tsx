@@ -1114,6 +1114,14 @@ export function App() {
     [slidesTimelineAdapter, refreshSlidesTimeline],
   )
 
+  useEffect(() => {
+    ;(window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave = () =>
+      save(true)
+    return () => {
+      delete (window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave
+    }
+  }, [save])
+
   // Close guard (closing tab/window) chose "Save": run the full save flow and report the result
   useEffect(() => {
     return window.slidesApi.onCloseSaveRequest?.(() => {
