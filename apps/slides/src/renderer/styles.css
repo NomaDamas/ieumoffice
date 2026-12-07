@@ -9781,19 +9781,8 @@ body.show-curtain::after {
     padding-top: 2px;
   }
 
-  .ribbon-body {
-    height: 54px;
-    padding: 3px 10px 1px;
-  }
-
-  .ribbon-group-label {
-    display: none;
-  }
-
-  .rb-big {
-    flex-direction: row;
-    gap: 4px;
-    padding: 3px 6px;
+  .notes-pane {
+    max-height: 52px;
   }
 
   .status-bar {

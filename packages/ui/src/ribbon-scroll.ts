@@ -1,4 +1,5 @@
-const RIBBON_SCROLL_SELECTOR = '.ribbon-tabs, .ribbon-body, .hwp-topbar-row, #menu-bar, #icon-toolbar, #format-toolbar'
+const RIBBON_SCROLL_SELECTOR =
+  '.ribbon-tabs, .ribbon-body, [data-ribbon-body], .hwp-topbar-row, #menu-bar, #icon-toolbar, #format-toolbar'
 
 const installedDocs = new WeakSet<Document>()
 

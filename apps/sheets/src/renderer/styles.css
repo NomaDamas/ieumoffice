@@ -7673,15 +7673,6 @@ body {
     padding-top: 2px;
   }
 
-  .ribbon-body {
-    height: 54px;
-    padding: 3px 10px 1px;
-  }
-
-  .ribbon-group-label {
-    display: none;
-  }
-
   .status-bar {
     height: 20px;
     font-size: 11px;

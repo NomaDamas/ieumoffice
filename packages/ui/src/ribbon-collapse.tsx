@@ -127,10 +127,26 @@ export function useRibbonCollapse(
         ? 'collapsed'
         : 'full',
   )
+  const [shortViewport, setShortViewport] = useState<boolean>(() =>
+    compactEnabled && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-height: 460px)').matches
+      : false,
+  )
   const rootRef = useRef<HTMLDivElement | null>(null)
   const collapsed = density === 'collapsed'
   const densityRef = useRef(density)
   densityRef.current = density
+
+  useEffect(() => {
+    if (!compactEnabled || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return
+    }
+    const mql = window.matchMedia('(max-height: 460px)')
+    const onChange = (): void => setShortViewport(mql.matches)
+    onChange()
+    mql.addEventListener?.('change', onChange)
+    return () => mql.removeEventListener?.('change', onChange)
+  }, [compactEnabled])
 
   const persist = useCallback(
     (next: RibbonDensity) => {
@@ -214,8 +230,9 @@ export function useRibbonCollapse(
       : `${labels.collapse} (${RIBBON_TOGGLE_SHORTCUT}) · ${labels.compact} (${RIBBON_COMPACT_SHORTCUT})`
   }
 
+  const effectiveCompact = density === 'compact' || (compactEnabled && density === 'full' && shortViewport)
   const rootClass = `ribbon-collapsible${collapsed ? ' ribbon-collapsed' : ''}${
-    density === 'compact' ? ' ribbon-compact' : ''
+    effectiveCompact ? ' ribbon-compact' : ''
   }`
   return {
     collapsed,
