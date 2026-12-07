@@ -1115,12 +1115,23 @@ export function App() {
   )
 
   useEffect(() => {
-    ;(window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave = () =>
-      save(true)
-    return () => {
-      delete (window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave
+    const win = window as unknown as {
+      __dazziOfficeSave?: () => Promise<unknown>
+      __dazziOfficeNavigate?: (href: string) => boolean
     }
-  }, [save])
+    win.__dazziOfficeSave = () => save(true)
+    win.__dazziOfficeNavigate = (href: string) => {
+      const m = /^slidenav:\/\/slide\/([1-9]\d*)$/i.exec(href.trim())
+      if (!m || slides.length === 0) return false
+      const target = Math.min(Math.max(Number(m[1]) - 1, 0), slides.length - 1)
+      setCurrent(target)
+      return true
+    }
+    return () => {
+      delete win.__dazziOfficeSave
+      delete win.__dazziOfficeNavigate
+    }
+  }, [save, slides.length])
 
   // Close guard (closing tab/window) chose "Save": run the full save flow and report the result
   useEffect(() => {

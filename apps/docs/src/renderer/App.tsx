@@ -14,6 +14,7 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, SetStateAction } fro
 import { EditorContent, useEditor } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
 import { handleDocsControl, type ControlRequest } from './control'
+import { navigateToBlock, parseDocNavHref } from './ai/doc-nav'
 import { DOMParser as PmDOMParser, type Mark as PmMark, Slice as PmSlice } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection, type Command, type Transaction } from '@tiptap/pm/state'
 import {
@@ -2482,12 +2483,22 @@ export function App() {
   )
 
   useEffect(() => {
-    ;(window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave = () =>
-      save(false, true)
-    return () => {
-      delete (window as unknown as { __dazziOfficeSave?: () => Promise<unknown> }).__dazziOfficeSave
+    const win = window as unknown as {
+      __dazziOfficeSave?: () => Promise<unknown>
+      __dazziOfficeNavigate?: (href: string) => boolean
     }
-  }, [save])
+    win.__dazziOfficeSave = () => save(false, true)
+    win.__dazziOfficeNavigate = (href: string) => {
+      const idx = parseDocNavHref(href)
+      if (idx === null || !editor) return false
+      navigateToBlock(editor, idx)
+      return true
+    }
+    return () => {
+      delete win.__dazziOfficeSave
+      delete win.__dazziOfficeNavigate
+    }
+  }, [save, editor])
 
   // ---- Mailings: the data source and the merge ----
 
