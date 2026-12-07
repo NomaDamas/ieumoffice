@@ -7772,6 +7772,12 @@ button.ai-overview-term-page:hover {
   max-width: 100%;
 }
 
+.ribbon-band {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .ribbon-tabs {
   min-width: 0;
   max-width: 100%;
