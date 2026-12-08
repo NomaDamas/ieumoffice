@@ -324,6 +324,13 @@ are original drawings, not those companies' logos.
 The Apache License 2.0 grants no rights to the names or logos "IeumOffice",
 "이음오피스" or "GenOffice" (section 6).
 
+HWPX Quality Audit, Form Filling, Style Cloning, and Builder Presets
+
+Portions of the HWPX audit rules, form-preserving filler, style cloner, and
+declarative HWPX preset/theme designs in `@genoffice/cli` are adapted from
+`hangeul-gosu` (https://github.com/yoorrard/hangeul-gosu), Copyright (c)
+yoorrard, licensed under the MIT License.
+
 Contact
 
 Trademark and copyright reports and licensing questions: pblsketch@gmail.com

@@ -1,9 +1,11 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { copyFileReplacing } from '@genoffice/electron-utils/atomic-write'
-import { flagBool } from '../args'
+import { flagBool, flagString } from '../args'
 import { BATCH_OPTIONS, batchCounts, batchMode, batchResult, failedBatch } from '../batch'
 import { HWP_PREVIEW_CHARS, hwpText } from '../formats/hwp'
+import { auditHwpx, type HwpAuditOptions } from '../formats/hwp-audit'
+import { diffHwpxText } from '../formats/hwp-diff'
 import type { HwpEditSession } from '../formats/hwp-edit'
 import { extension, readInput, resolveInput, resolveOutput, writeOutput } from '../fs'
 import { readOpsInput } from '../ops-input'
@@ -16,8 +18,42 @@ export const hwpCommand: CommandDef = {
   summary:
     'Read or edit a Hangul (HWP / HWPX) document with the ops the in-app AI uses, without any app process (written back in its own format).',
   usage:
-    'hwp read <file.hwp|file.hwpx> [--offset n] [--full | --max-chars n] | hwp apply <file.hwp|file.hwpx> --ops <file|-> [--bibliography path] [--out path] [--force]',
+    'hwp read <file.hwp|file.hwpx> [--offset n] [--full | --max-chars n] | hwp apply <file.hwp|file.hwpx> --ops <file|-> [--bibliography path] [--out path] [--force] | hwp check <file.hwpx> [--kind plan|letter] [--letter] [--min-pt n] [--max-pages n] [--locked path] [--terms path] [--required csv] | hwp diff <before.hwpx> <after.hwpx>',
   options: [
+    {
+      name: 'kind',
+      value: 'plan|letter',
+      description: 'check: document prose profile (plan or letter)',
+    },
+    {
+      name: 'letter',
+      description: 'check: enforce official Korean letter notation (금액·붙임·끝)',
+    },
+    {
+      name: 'min-pt',
+      value: 'n',
+      description: 'check: minimum body font size in pt (default 7.5)',
+    },
+    {
+      name: 'max-pages',
+      value: 'n',
+      description: 'check: maximum allowed page count',
+    },
+    {
+      name: 'locked',
+      value: 'path',
+      description: 'check: text file of locked paragraphs that must remain unchanged',
+    },
+    {
+      name: 'terms',
+      value: 'path',
+      description: 'check: JSON map of term variant groups to check for consistency',
+    },
+    {
+      name: 'required',
+      value: 'csv',
+      description: 'check: comma-separated required headings or phrases',
+    },
     {
       name: 'offset',
       value: 'n',
@@ -62,12 +98,14 @@ export const hwpCommand: CommandDef = {
     },
   ],
   async run(args, ctx) {
-    const [verb, file] = args.positionals
+    const [verb, file, second] = args.positionals
     if (verb === 'read') return read(file, args, ctx)
     if (verb === 'apply') return apply(file, args, ctx)
+    if (verb === 'check') return check(file, args, ctx)
+    if (verb === 'diff') return diff(file, second, ctx)
     throw new CliError(
       EXIT.usage,
-      'expected "hwp read <file.hwp|file.hwpx>" or "hwp apply <file.hwp|file.hwpx> --ops <file|->"',
+      'expected "hwp read <file>", "hwp apply <file> --ops <file|->", "hwp check <file.hwpx>", or "hwp diff <before.hwpx> <after.hwpx>"',
       undefined,
       {
         reason: verb === undefined ? 'missing_argument' : 'invalid_argument',
@@ -331,5 +369,101 @@ async function apply(
     return await runHwpBatch(session, ops, args, { output, format, input: path })
   } finally {
     closeHwpSession(session)
+  }
+}
+
+async function check(
+  file: string | undefined,
+  args: Args,
+  ctx: CommandContext,
+): Promise<CommandResult> {
+  const { path, ext } = hwpInput(file, ctx)
+  if (ext !== 'hwpx') {
+    throw new CliError(EXIT.usage, `hwp check requires a .hwpx document: ${path}`, undefined, {
+      reason: 'unsupported',
+      suggestion: 'convert the file to .hwpx first with `ieumoffice hwp apply --out file.hwpx`',
+    })
+  }
+  const kindRaw = flagString(args, 'kind')
+  if (kindRaw !== undefined && kindRaw !== 'plan' && kindRaw !== 'letter') {
+    throw new CliError(EXIT.usage, `--kind must be "plan" or "letter" (got ${kindRaw})`, undefined, {
+      reason: 'invalid_argument',
+    })
+  }
+  const minPtRaw = flagString(args, 'min-pt')
+  const maxPagesRaw = flagString(args, 'max-pages')
+  const lockedFlag = flagString(args, 'locked')
+  const termsFlag = flagString(args, 'terms')
+  const requiredRaw = flagString(args, 'required')
+
+  const opts: HwpAuditOptions = {
+    ...(kindRaw ? { kind: kindRaw } : {}),
+    ...(flagBool(args, 'letter') ? { letter: true } : {}),
+    ...(minPtRaw ? { minPt: Number(minPtRaw) } : {}),
+    ...(maxPagesRaw ? { maxPages: Number(maxPagesRaw) } : {}),
+    ...(lockedFlag
+      ? {
+          lockedParagraphs: readFileSync(resolveInput(lockedFlag, ctx), 'utf8')
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => l.length > 0),
+        }
+      : {}),
+    ...(termsFlag
+      ? {
+          terms: JSON.parse(readFileSync(resolveInput(termsFlag, ctx), 'utf8')) as Record<
+            string,
+            string[]
+          >,
+        }
+      : {}),
+    ...(requiredRaw
+      ? {
+          requiredTerms: requiredRaw
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0),
+        }
+      : {}),
+  }
+
+  const report = await auditHwpx(readInput(path), opts)
+  return {
+    summary: `${basename(path)}: ${report.fixCount} fix, ${report.warnCount} warn (~${report.estimatedPages}p)`,
+    detail: {
+      passed: report.passed,
+      fix_count: report.fixCount,
+      warn_count: report.warnCount,
+      estimated_pages: report.estimatedPages,
+      text_length: report.textLength,
+      checks: report.checks,
+    },
+  }
+}
+
+async function diff(
+  beforeFile: string | undefined,
+  afterFile: string | undefined,
+  ctx: CommandContext,
+): Promise<CommandResult> {
+  const before = hwpInput(beforeFile, ctx)
+  const after = hwpInput(afterFile, ctx)
+  if (before.ext !== 'hwpx' || after.ext !== 'hwpx') {
+    throw new CliError(EXIT.usage, 'hwp diff requires two .hwpx documents', undefined, {
+      reason: 'unsupported',
+    })
+  }
+  const result = await diffHwpxText(readInput(before.path), readInput(after.path))
+  return {
+    summary: result.identical
+      ? `${basename(before.path)} vs ${basename(after.path)}: identical`
+      : `${basename(before.path)} vs ${basename(after.path)}: ${result.changedCount} changed line(s)`,
+    detail: {
+      identical: result.identical,
+      changed_count: result.changedCount,
+      before_lines: result.beforeLines,
+      after_lines: result.afterLines,
+      changes: result.changes,
+    },
   }
 }
