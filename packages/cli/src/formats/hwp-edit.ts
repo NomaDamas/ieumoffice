@@ -653,3 +653,42 @@ export function hwpFormatOf(path: string): HwpFormat | null {
 export function hwpBackupPath(path: string): string {
   return `${path}.bak`
 }
+
+export interface RenderedHwpPage {
+  readonly page: number
+  readonly svg: string
+}
+
+export interface RenderHwpPagesResult {
+  readonly pageCount: number
+  readonly pages: readonly RenderedHwpPage[]
+}
+
+export async function renderHwpPages(
+  bytes: Uint8Array,
+  requestedPages?: readonly number[],
+): Promise<RenderHwpPagesResult> {
+  const { HwpDocument } = await loadEngine()
+  let doc: HwpDocument
+  try {
+    doc = new HwpDocument(bytes)
+  } catch (thrown) {
+    throw openFailure(thrown)
+  }
+  try {
+    const total = Math.max(0, Number(doc.pageCount()))
+    const targets =
+      requestedPages && requestedPages.length > 0
+        ? [...new Set(requestedPages.filter((p) => Number.isInteger(p) && p >= 1 && p <= total))]
+        : total > 0
+          ? [1]
+          : []
+    const pages: RenderedHwpPage[] = targets.map((page) => ({
+      page,
+      svg: doc.renderPageSvg(page - 1),
+    }))
+    return { pageCount: total, pages }
+  } finally {
+    doc.free()
+  }
+}

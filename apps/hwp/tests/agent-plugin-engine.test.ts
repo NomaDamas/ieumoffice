@@ -395,16 +395,25 @@ describe('adding a table', () => {
     expect(editor.lines()).toEqual(ORIGINAL)
   })
 
-  it('does not make a table inside the cell of another table', () => {
+  it('inserts a nested table inside a cell of another table and supports undo', () => {
     const editor = openEditor()
-    expect(editor.plugin.insertTable('대상', null, 'after', [['가', '나']])).toEqual({
-      ok: false,
-      reason: 'in_table',
-      count: 1,
+    const before = editor.plugin.foreignChanges()
+    const inserted = editor.plugin.insertTable('대상', null, 'after', [
+      ['구분', '값'],
+      ['항목1', '100'],
+    ])
+    expect(inserted).toMatchObject({
+      ok: true,
+      rows: 2,
+      cols: 2,
+      inTable: true,
+      tables: 2,
     })
+    expect(editor.tables()).toBe(2)
+    expect(editor.lines().join('\n')).toContain('항목1')
+    editor.plugin.undo(1, before)
     expect(editor.tables()).toBe(1)
     expect(editor.lines()).toEqual(ORIGINAL)
-    expect(editor.steps()).toBe(0)
   })
 
   it('refuses rows that are not one-line text', () => {

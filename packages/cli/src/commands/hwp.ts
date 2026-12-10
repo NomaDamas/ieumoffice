@@ -1,12 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
 import { copyFileReplacing } from '@genoffice/electron-utils/atomic-write'
 import { flagBool, flagString } from '../args'
 import { BATCH_OPTIONS, batchCounts, batchMode, batchResult, failedBatch } from '../batch'
 import { HWP_PREVIEW_CHARS, hwpText } from '../formats/hwp'
 import { auditHwpx, type HwpAuditOptions } from '../formats/hwp-audit'
 import { diffHwpxText } from '../formats/hwp-diff'
-import type { HwpEditSession } from '../formats/hwp-edit'
+import { renderHwpPages, type HwpEditSession } from '../formats/hwp-edit'
 import { fillHwpxForm, mapHwpxForm, type HwpFormData } from '../formats/hwp-form'
 import { cloneHwpxStyle, inspectHwpxStyle } from '../formats/hwp-like'
 import { extension, readInput, resolveInput, resolveOutput, writeOutput } from '../fs'
@@ -20,8 +20,13 @@ export const hwpCommand: CommandDef = {
   summary:
     'Read or edit a Hangul (HWP / HWPX) document with the ops the in-app AI uses, without any app process (written back in its own format).',
   usage:
-    'hwp read <file.hwp|file.hwpx> [--offset n] [--full | --max-chars n] | hwp apply <file.hwp|file.hwpx> --ops <file|-> [--bibliography path] [--out path] [--force] | hwp check <file.hwpx> [--kind plan|letter] [--letter] [--min-pt n] [--max-pages n] [--locked path] [--terms path] [--required csv] | hwp diff <before.hwpx> <after.hwpx> | hwp form <map|fill|replace> <file.hwpx> [--data path] [--old text --new text] [--out path] [--force] | hwp like <inspect|apply> <example.hwpx> [--content path] [--out path] [--force]',
+    'hwp read <file.hwp|file.hwpx> [--offset n] [--full | --max-chars n] | hwp apply <file.hwp|file.hwpx> --ops <file|-> [--bibliography path] [--out path] [--force] | hwp render <file.hwp|file.hwpx> [--pages 1,2] --out <dir> | hwp check <file.hwpx> [--kind plan|letter] [--letter] [--min-pt n] [--max-pages n] [--locked path] [--terms path] [--required csv] | hwp diff <before.hwpx> <after.hwpx> | hwp form <map|fill|replace> <file.hwpx> [--data path] [--old text --new text] [--out path] [--force] | hwp like <inspect|apply> <example.hwpx> [--content path] [--out path] [--force]',
   options: [
+    {
+      name: 'pages',
+      value: 'csv',
+      description: 'render: comma-separated 1-based page numbers to export as SVG (default 1)',
+    },
     {
       name: 'data',
       value: 'path',
@@ -123,13 +128,14 @@ export const hwpCommand: CommandDef = {
     const [verb, file, second] = args.positionals
     if (verb === 'read') return read(file, args, ctx)
     if (verb === 'apply') return apply(file, args, ctx)
+    if (verb === 'render') return renderCommand(file, args, ctx)
     if (verb === 'check') return check(file, args, ctx)
     if (verb === 'diff') return diff(file, second, ctx)
     if (verb === 'form') return formCommand(file, second, args, ctx)
     if (verb === 'like') return likeCommand(file, second, args, ctx)
     throw new CliError(
       EXIT.usage,
-      'expected "hwp read", "hwp apply", "hwp check", "hwp diff", "hwp form <map|fill|replace>", or "hwp like <inspect|apply>"',
+      'expected "hwp read", "hwp apply", "hwp render", "hwp check", "hwp diff", "hwp form <map|fill|replace>", or "hwp like <inspect|apply>"',
       undefined,
       {
         reason: verb === undefined ? 'missing_argument' : 'invalid_argument',
@@ -635,4 +641,73 @@ async function likeCommand(
     undefined,
     { reason: 'invalid_argument' },
   )
+}
+
+function parsePageList(raw: string | undefined): number[] | undefined {
+  if (!raw || raw.trim().length === 0) return undefined
+  const pages: number[] = []
+  for (const token of raw.split(',')) {
+    const trimmed = token.trim()
+    if (!trimmed) continue
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(trimmed)
+    if (range) {
+      const start = Number(range[1])
+      const end = Number(range[2])
+      if (start < 1 || end < start || end - start > 10) {
+        throw new CliError(EXIT.usage, `invalid --pages range: ${trimmed}`, undefined, {
+          reason: 'invalid_argument',
+        })
+      }
+      for (let p = start; p <= end; p++) pages.push(p)
+      continue
+    }
+    if (!/^\d+$/.test(trimmed)) {
+      throw new CliError(EXIT.usage, `invalid --pages value: ${trimmed}`, undefined, {
+        reason: 'invalid_argument',
+      })
+    }
+    const n = Number(trimmed)
+    if (n < 1) {
+      throw new CliError(EXIT.usage, `page numbers are 1-based: ${trimmed}`, undefined, {
+        reason: 'out_of_range',
+      })
+    }
+    pages.push(n)
+  }
+  return pages.length > 0 ? [...new Set(pages)].slice(0, 8) : undefined
+}
+
+async function renderCommand(
+  file: string | undefined,
+  args: Args,
+  ctx: CommandContext,
+): Promise<CommandResult> {
+  const { path } = hwpInput(file, ctx)
+  const outFlag = flagString(args, 'out')
+  if (!outFlag) {
+    throw new CliError(EXIT.usage, 'hwp render requires --out <dir>', undefined, {
+      reason: 'missing_argument',
+    })
+  }
+  const outDir = resolve(ctx.cwd, outFlag)
+  const requested = parsePageList(flagString(args, 'pages'))
+  const result = await renderHwpPages(readInput(path), requested)
+  mkdirSync(outDir, { recursive: true })
+  const rendered: Array<{ page: number; path: string; bytes: number }> = []
+  for (const item of result.pages) {
+    const outPath = join(outDir, `page-${String(item.page).padStart(3, '0')}.svg`)
+    writeFileSync(outPath, item.svg, 'utf8')
+    rendered.push({
+      page: item.page,
+      path: outPath,
+      bytes: Buffer.byteLength(item.svg, 'utf8'),
+    })
+  }
+  return {
+    summary: `${basename(path)}: rendered ${rendered.length} of ${result.pageCount} page(s) to SVG`,
+    detail: {
+      page_count: result.pageCount,
+      rendered_pages: rendered,
+    },
+  }
 }
