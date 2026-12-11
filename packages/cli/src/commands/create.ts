@@ -40,6 +40,8 @@ import type { TxnResult } from '@genoffice/pptx-ops'
 import { CliError, EXIT, type CommandResult } from '../result'
 import { txnFailure, txnDetail } from './txn'
 import { hwpOpsOf, hwpOutputFormat, runHwpBatch } from './hwp'
+import { auditHwpx } from '../formats/hwp-audit'
+import { buildHwpxFromSpec, type HwpxDocumentSpec } from '../formats/hwpx-spec-builder'
 
 /** Document types that can be built here. */
 const TYPES = ['pptx', 'xlsx', 'docx', 'pdf', 'hwp', 'hwpx', 'drawio', 'whiteboard'] as const
@@ -132,10 +134,18 @@ export const createCommand: CommandDef = {
         { reason: 'unsupported', suggestion: 'pick a type from detail.supported' },
       )
     }
-    if (type !== 'pptx' && (flagBool(args, 'audit') || args.flags['render'] !== undefined)) {
+    if (type !== 'pptx' && args.flags['render'] !== undefined) {
       throw new CliError(
         EXIT.usage,
-        '--render and --audit preview a built deck; they go with --type pptx',
+        '--render previews a built deck; it goes with --type pptx',
+        undefined,
+        { reason: 'invalid_argument' },
+      )
+    }
+    if (type !== 'pptx' && type !== 'hwpx' && flagBool(args, 'audit')) {
+      throw new CliError(
+        EXIT.usage,
+        '--audit goes with --type pptx or --type hwpx',
         undefined,
         { reason: 'invalid_argument' },
       )
@@ -264,6 +274,50 @@ async function createHwp(
         reason: 'invalid_argument',
       },
     )
+  }
+  if (type === 'hwpx' && args.flags.spec !== undefined) {
+    const specFlag = flagString(args, 'spec')
+    if (!specFlag) {
+      throw new CliError(EXIT.usage, 'missing --spec <file|->', undefined, {
+        reason: 'missing_argument',
+      })
+    }
+    const raw = specFlag === '-' ? readFileSync(0, 'utf8') : readTextFile(resolveInput(specFlag, ctx))
+    let spec: HwpxDocumentSpec
+    try {
+      spec = JSON.parse(stripBom(raw)) as HwpxDocumentSpec
+    } catch (err) {
+      throw new CliError(
+        EXIT.usage,
+        `${specFlag}: not valid JSON (${errorMessage(err)})`,
+        undefined,
+        { reason: 'invalid_json' },
+      )
+    }
+    const built = await buildHwpxFromSpec(spec)
+    writeOutput(output, built.bytes)
+    const detail: Record<string, unknown> = {
+      format: 'hwpx',
+      preset: built.preset,
+      blocks: built.blockCount,
+      tables: built.tableCount,
+      paragraphs: built.paragraphCount,
+    }
+    if (flagBool(args, 'audit')) {
+      const report = await auditHwpx(built.bytes)
+      detail.audit = {
+        passed: report.passed,
+        fix_count: report.fixCount,
+        warn_count: report.warnCount,
+        estimated_pages: report.estimatedPages,
+        checks: report.checks,
+      }
+    }
+    return {
+      summary: `created ${basename(output)} (${built.blockCount} blocks, ${built.tableCount} tables)`,
+      outputPath: output,
+      detail,
+    }
   }
   const bibFlag = args.flags.bibliography
   if (bibFlag === true) {
