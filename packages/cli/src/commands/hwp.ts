@@ -7,6 +7,8 @@ import { HWP_PREVIEW_CHARS, hwpText } from '../formats/hwp'
 import { auditHwpx, type HwpAuditOptions } from '../formats/hwp-audit'
 import { diffHwpxText } from '../formats/hwp-diff'
 import type { HwpEditSession } from '../formats/hwp-edit'
+import { fillHwpxForm, mapHwpxForm, type HwpFormData } from '../formats/hwp-form'
+import { cloneHwpxStyle, inspectHwpxStyle } from '../formats/hwp-like'
 import { extension, readInput, resolveInput, resolveOutput, writeOutput } from '../fs'
 import { readOpsInput } from '../ops-input'
 import { cutIndex, previewChars } from '../preview'
@@ -18,8 +20,28 @@ export const hwpCommand: CommandDef = {
   summary:
     'Read or edit a Hangul (HWP / HWPX) document with the ops the in-app AI uses, without any app process (written back in its own format).',
   usage:
-    'hwp read <file.hwp|file.hwpx> [--offset n] [--full | --max-chars n] | hwp apply <file.hwp|file.hwpx> --ops <file|-> [--bibliography path] [--out path] [--force] | hwp check <file.hwpx> [--kind plan|letter] [--letter] [--min-pt n] [--max-pages n] [--locked path] [--terms path] [--required csv] | hwp diff <before.hwpx> <after.hwpx>',
+    'hwp read <file.hwp|file.hwpx> [--offset n] [--full | --max-chars n] | hwp apply <file.hwp|file.hwpx> --ops <file|-> [--bibliography path] [--out path] [--force] | hwp check <file.hwpx> [--kind plan|letter] [--letter] [--min-pt n] [--max-pages n] [--locked path] [--terms path] [--required csv] | hwp diff <before.hwpx> <after.hwpx> | hwp form <map|fill|replace> <file.hwpx> [--data path] [--old text --new text] [--out path] [--force] | hwp like <inspect|apply> <example.hwpx> [--content path] [--out path] [--force]',
   options: [
+    {
+      name: 'data',
+      value: 'path',
+      description: 'form fill: JSON file mapping replace, cells, below, rows, total, after, drop, drop_guides',
+    },
+    {
+      name: 'old',
+      value: 'text',
+      description: 'form replace: exact source text to replace while preserving run formatting',
+    },
+    {
+      name: 'new',
+      value: 'text',
+      description: 'form replace: replacement text',
+    },
+    {
+      name: 'content',
+      value: 'path',
+      description: 'like apply: plain text content file with # title, > meta, Ⅰ./1./□/○/-, | table |',
+    },
     {
       name: 'kind',
       value: 'plan|letter',
@@ -103,9 +125,11 @@ export const hwpCommand: CommandDef = {
     if (verb === 'apply') return apply(file, args, ctx)
     if (verb === 'check') return check(file, args, ctx)
     if (verb === 'diff') return diff(file, second, ctx)
+    if (verb === 'form') return formCommand(file, second, args, ctx)
+    if (verb === 'like') return likeCommand(file, second, args, ctx)
     throw new CliError(
       EXIT.usage,
-      'expected "hwp read <file>", "hwp apply <file> --ops <file|->", "hwp check <file.hwpx>", or "hwp diff <before.hwpx> <after.hwpx>"',
+      'expected "hwp read", "hwp apply", "hwp check", "hwp diff", "hwp form <map|fill|replace>", or "hwp like <inspect|apply>"',
       undefined,
       {
         reason: verb === undefined ? 'missing_argument' : 'invalid_argument',
@@ -466,4 +490,149 @@ async function diff(
       changes: result.changes,
     },
   }
+}
+
+async function formCommand(
+  subverb: string | undefined,
+  file: string | undefined,
+  args: Args,
+  ctx: CommandContext,
+): Promise<CommandResult> {
+  const { path, ext } = hwpInput(file, ctx)
+  if (ext !== 'hwpx') {
+    throw new CliError(EXIT.usage, `hwp form requires a .hwpx document: ${path}`, undefined, {
+      reason: 'unsupported',
+    })
+  }
+  if (subverb === 'map') {
+    const mapped = await mapHwpxForm(readInput(path))
+    return {
+      summary: `${basename(path)}: mapped ${mapped.notes.length} form slot(s)`,
+      detail: {
+        notes: mapped.notes,
+        skeleton: mapped.skeleton,
+      },
+    }
+  }
+  if (subverb === 'fill') {
+    const dataFlag = flagString(args, 'data')
+    if (!dataFlag) {
+      throw new CliError(EXIT.usage, 'hwp form fill requires --data <path>', undefined, {
+        reason: 'missing_argument',
+      })
+    }
+    const data = JSON.parse(readFileSync(resolveInput(dataFlag, ctx), 'utf8')) as HwpFormData
+    const outFlag = flagString(args, 'out')
+    const output = resolveOutput(outFlag, ctx, {
+      fallback: path,
+      force: flagBool(args, 'force'),
+      fresh: outFlag !== undefined,
+    })
+    const result = await fillHwpxForm(readInput(path), data)
+    writeOutput(output, result.bytes)
+    return {
+      summary: `filled ${Object.keys(result.filled).length} slot(s) into ${basename(output)}`,
+      outputPath: output,
+      detail: {
+        filled: result.filled,
+        dropped: result.dropped,
+        unmatched: result.unmatched,
+        problems: result.problems,
+      },
+    }
+  }
+  if (subverb === 'replace') {
+    const oldText = flagString(args, 'old')
+    const newText = flagString(args, 'new')
+    if (!oldText || newText === undefined) {
+      throw new CliError(EXIT.usage, 'hwp form replace requires --old <text> and --new <text>', undefined, {
+        reason: 'missing_argument',
+      })
+    }
+    const outFlag = flagString(args, 'out')
+    const output = resolveOutput(outFlag, ctx, {
+      fallback: path,
+      force: flagBool(args, 'force'),
+      fresh: outFlag !== undefined,
+    })
+    const result = await fillHwpxForm(readInput(path), { replace: { [oldText]: newText } })
+    writeOutput(output, result.bytes)
+    return {
+      summary: `replaced ${result.filled[oldText] ?? 0} occurrence(s) in ${basename(output)}`,
+      outputPath: output,
+      detail: {
+        filled: result.filled,
+        unmatched: result.unmatched,
+      },
+    }
+  }
+  throw new CliError(
+    EXIT.usage,
+    'expected "hwp form map <file.hwpx>", "hwp form fill <file.hwpx> --data <path>", or "hwp form replace <file.hwpx> --old <text> --new <text>"',
+    undefined,
+    { reason: 'invalid_argument' },
+  )
+}
+
+async function likeCommand(
+  subverb: string | undefined,
+  file: string | undefined,
+  args: Args,
+  ctx: CommandContext,
+): Promise<CommandResult> {
+  const { path, ext } = hwpInput(file, ctx)
+  if (ext !== 'hwpx') {
+    throw new CliError(EXIT.usage, `hwp like requires a .hwpx example document: ${path}`, undefined, {
+      reason: 'unsupported',
+    })
+  }
+  if (subverb === 'inspect') {
+    const inspection = await inspectHwpxStyle(readInput(path))
+    return {
+      summary: `${basename(path)}: ${inspection.kinds.length} style kind(s), ${inspection.paragraphCount} paragraph(s)`,
+      detail: {
+        section_count: inspection.sectionCount,
+        paragraph_count: inspection.paragraphCount,
+        has_table: inspection.hasTable,
+        table_shape: inspection.tableShape,
+        kinds: inspection.kinds,
+      },
+    }
+  }
+  if (subverb === 'apply') {
+    const contentFlag = flagString(args, 'content')
+    if (!contentFlag) {
+      throw new CliError(EXIT.usage, 'hwp like apply requires --content <path>', undefined, {
+        reason: 'missing_argument',
+      })
+    }
+    const outFlag = flagString(args, 'out')
+    if (!outFlag) {
+      throw new CliError(EXIT.usage, 'hwp like apply requires --out <path>', undefined, {
+        reason: 'missing_argument',
+      })
+    }
+    const output = resolveOutput(outFlag, ctx, {
+      force: flagBool(args, 'force'),
+      fresh: true,
+    })
+    const content = readFileSync(resolveInput(contentFlag, ctx), 'utf8')
+    const result = await cloneHwpxStyle(readInput(path), content)
+    writeOutput(output, result.bytes)
+    return {
+      summary: `cloned style of ${basename(path)} into ${basename(output)} (${result.paragraphCount} paragraphs)`,
+      outputPath: output,
+      detail: {
+        paragraph_count: result.paragraphCount,
+        table_count: result.tableCount,
+        warnings: result.warnings,
+      },
+    }
+  }
+  throw new CliError(
+    EXIT.usage,
+    'expected "hwp like inspect <example.hwpx>" or "hwp like apply <example.hwpx> --content <path> --out <path>"',
+    undefined,
+    { reason: 'invalid_argument' },
+  )
 }
