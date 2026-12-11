@@ -4254,6 +4254,20 @@ function formatEmptyCells(doc, made, rows, font, aligns, header) {
  * table when `control` is null), with how many tables the document has; empty when no
  * table is there.
  */
+function sameTablePath(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].controlIndex !== b[i].controlIndex) return false
+    if (
+      i < a.length - 1 &&
+      (a[i].cellIndex !== b[i].cellIndex || a[i].cellParaIndex !== b[i].cellParaIndex)
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 function tableNumberOf(doc, sec, para, control = null) {
   const { tables } = tablesOf(doc)
   const index = tables.findLastIndex(
@@ -4262,6 +4276,14 @@ function tableNumberOf(doc, sec, para, control = null) {
       table.para === para &&
       table.path.length === 1 &&
       (control === null || table.path[0].controlIndex === control),
+  )
+  return index < 0 ? {} : { table: index + 1, tables: tables.length }
+}
+
+function tableNumberOfPath(doc, sec, para, path) {
+  const { tables } = tablesOf(doc)
+  const index = tables.findLastIndex(
+    (table) => table.sec === sec && table.para === para && sameTablePath(table.path, path),
   )
   return index < 0 ? {} : { table: index + 1, tables: tables.length }
 }
@@ -10157,15 +10179,13 @@ export const agentPlugin = {
       insertTable: guarded((anchor, occurrence, where, rows, header, options) => {
         checkWhere(where)
         const table = tableOf(rows)
-        // `header` is the header row alone (a boolean) or the whole look of the table
         const look = tableLookOf(header, table[0].length)
         const refusal = host.read((doc) => {
           const { box, refusal: why } = locate(doc, anchor, occurrence, where)
           if (!box) return why
-          if (box.inTable) return { ok: false, reason: 'in_table', count: 1 }
-          // a table across the columns is the head of the document: it goes in front of
-          // the first paragraph. Anywhere else the text before it would stand in the first
-          // column only, beside the table's place.
+          if (box.inTable) {
+            return look.across ? { ok: false, reason: 'in_table', count: 1 } : null
+          }
           const { sec, para } = box.place(box.index, 0)
           const columns = columnsAt(doc, sec, para)
           if (!columns) return { ok: false, reason: 'columns_unknown', count: 1 }
@@ -10188,19 +10208,27 @@ export const agentPlugin = {
               const body =
                 look.font && look.size
                   ? null
-                  : bodyFontOf(doc, beside >= 0 ? { sec: here, para: beside } : null, () =>
-                      fontOf(() => doc.getCharPropertiesAt(here, at, 0)),
+                  : bodyFontOf(
+                      doc,
+                      !box.inTable && beside >= 0 ? { sec: here, para: beside } : null,
+                      () =>
+                        fontOf(() =>
+                          box.inTable
+                            ? doc.getCellCharPropertiesAtByPath(
+                                here,
+                                box.place(at, 0).para,
+                                JSON.stringify(box.place(at, 0).path),
+                                0,
+                              )
+                            : doc.getCharPropertiesAt(here, at, 0),
+                        ),
                     )
               const font = {
                 family: look.font ?? body.family,
                 points: look.size ?? body.points,
               }
-              // body cells are left-aligned unless told: a justified cell that wraps
-              // stretches the spaces between its words
               const aligns = look.aligns ?? Array(table[0].length).fill('left')
-              // floated in one column too, so that columns set later start below it
               const head = where === 'before' && here === 0 && at === 0 && !box.inTable
-              // the columns where the anchor is, which the new paragraph lies in too
               const zone = box.inTable ? null : columnsAt(doc, here, box.place(at, 0).para)
               if (where === 'before') box.splitStart(at)
               else {
@@ -10208,36 +10236,197 @@ export const agentPlugin = {
                 at += 1
               }
               const place = box.place(at, 0)
-              // where the text runs in columns a table is one column wide, or as wide as
-              // the page when it is to lie across them; in one column the paste shares the
-              // text width by itself
-              const inColumns = zone?.count ?? 1
-              const across = look.across && (inColumns > 1 || head)
-              // a table narrower than the text (an approval box, a small list) takes its
-              // share of the width; one across the columns is always as wide as the page
-              const narrow = !across && look.widthShare < 1
-              const room =
-                (across || inColumns === 1 ? textWidthPt(doc, place.sec) : zone.widthPt) *
-                (across ? 1 : look.widthShare)
-              const shares =
-                look.shares ??
-                (inColumns > 1 || narrow || across
-                  ? Array(table[0].length).fill(1 / table[0].length)
-                  : null)
-              const columns = {
-                widths: shares ? shares.map((share) => Math.round(room * share * 10) / 10) : null,
-                aligns,
-              }
               let headerTextColor = null
-              // in the body the header's grey goes on after the paste, cell by cell (shadeHeaderCells)
-              box.pasteHtml(at, tableHtml(table, font, look.header, box.inTable, columns))
-              if (!box.inTable) {
+              let tableRef = {}
+              const inColumns = zone?.count ?? 1
+              const across = !box.inTable && look.across && (inColumns > 1 || head)
+              if (box.inTable) {
+                const parentPtRaw = box.columnPt ? box.columnPt(at) : NaN
+                let parentPt = Number.isFinite(parentPtRaw) && parentPtRaw > 0 ? parentPtRaw : NaN
+                if (!Number.isFinite(parentPt)) {
+                  const lastEntry = place.path[place.path.length - 1]
+                  const parentPath = place.path.slice(0, -1)
+                  try {
+                    const props = parse(
+                      parentPath.length === 0
+                        ? doc.getCellProperties(
+                            place.sec,
+                            place.para,
+                            lastEntry.controlIndex,
+                            lastEntry.cellIndex,
+                          )
+                        : doc.getCellPropertiesByPath(
+                            place.sec,
+                            place.para,
+                            JSON.stringify(parentPath),
+                            lastEntry.cellIndex,
+                          ),
+                    )
+                    const inner =
+                      Number(props.width) -
+                      Number(props.paddingLeft ?? 0) -
+                      Number(props.paddingRight ?? 0)
+                    if (Number.isFinite(inner) && inner > 0) parentPt = inner / 100
+                  } catch {
+                    parentPt = NaN
+                  }
+                }
+                const fallbackPt = textWidthPt(doc, place.sec) * 0.72
+                const roomPt = Math.max(
+                  40,
+                  ((Number.isFinite(parentPt) && parentPt > 0 ? parentPt : fallbackPt) - 4) *
+                    look.widthShare,
+                )
+                const shares = look.shares ?? Array(table[0].length).fill(1 / table[0].length)
+                const colWidths = shares.map((share) =>
+                  Math.max(400, Math.round(roomPt * share * 100)),
+                )
+                const created = parse(
+                  doc.createTableInCellByPath(
+                    place.sec,
+                    place.para,
+                    JSON.stringify(place.path),
+                    0,
+                    JSON.stringify({
+                      rowCount: table.length,
+                      colCount: table[0].length,
+                      treatAsChar: true,
+                      colWidths,
+                    }),
+                  ),
+                )
+                if (!created || created.ok !== true || !Array.isArray(created.cellPath)) {
+                  throw fail('ENGINE', 'the nested table could not be made')
+                }
+                const made = {
+                  sec: place.sec,
+                  para: place.para,
+                  path: created.cellPath,
+                  rows: table.length,
+                  cols: table[0].length,
+                  cells: table.length * table[0].length,
+                }
+                const calls = tableCalls(doc, made)
+                const grid = gridOf(doc, made)
+                const bodyChars = resolveFormat(
+                  doc,
+                  formatOf(
+                    { ...(font.family ? { font: font.family } : {}), size: font.points, bold: false },
+                    false,
+                  ),
+                ).chars
+                let fill = null
+                if (look.header && look.headerColor !== 'none') {
+                  fill = look.headerColor ?? TABLE_HEADER_FILL
+                  headerTextColor = textColorOnFill(fill)
+                }
+                const headerChars = resolveFormat(
+                  doc,
+                  formatOf(
+                    {
+                      ...(font.family ? { font: font.family } : {}),
+                      size: font.points,
+                      bold: true,
+                      ...(headerTextColor ? { color: headerTextColor } : {}),
+                    },
+                    false,
+                  ),
+                ).chars
+                for (const cell of grid) {
+                  const text = table[cell.row]?.[cell.col] ?? ''
+                  const isHead = look.header && cell.row === 0
+                  if (text.length > 0) {
+                    expectOk(
+                      doc.insertTextInCellByPath(
+                        made.sec,
+                        made.para,
+                        JSON.stringify(cellAt(made.path, cell.cell, 0)),
+                        0,
+                        text,
+                      ),
+                      'fill the nested table',
+                    )
+                  }
+                  const charFmt = isHead ? headerChars : bodyChars
+                  if (charFmt) {
+                    expectOk(
+                      calls.formatChars(cell.cell, 0, 0, text.length, charFmt),
+                      'format the nested table cells',
+                    )
+                  }
+                  expectOk(
+                    calls.formatParagraph(
+                      cell.cell,
+                      0,
+                      JSON.stringify({ alignment: isHead ? 'center' : aligns[cell.col] }),
+                    ),
+                    'align the nested table cells',
+                  )
+                  if (isHead && fill) {
+                    expectOk(
+                      calls.setCellProps(cell.cell, JSON.stringify({ backgroundColor: fill })),
+                      'shade the nested table header',
+                    )
+                  }
+                }
+                const blocks = tableLookBlocks(look.look, look.header)
+                for (const block of blocks) {
+                  setCellBorders(
+                    doc,
+                    made,
+                    grid,
+                    {
+                      top: 0,
+                      left: 0,
+                      bottom: block.header ? 0 : made.rows - 1,
+                      right: made.cols - 1,
+                    },
+                    block.rules,
+                  )
+                }
+                if (look.place) {
+                  expectOk(
+                    doc.applyParaFormatInCellByPath(
+                      place.sec,
+                      place.para,
+                      JSON.stringify(place.path),
+                      JSON.stringify({ alignment: look.place }),
+                    ),
+                    'place the nested table',
+                  )
+                }
+                if (look.repeatHeader) {
+                  expectOk(
+                    doc.setTablePropertiesByPath(
+                      made.sec,
+                      made.para,
+                      JSON.stringify(made.path),
+                      JSON.stringify({ repeatHeader: true }),
+                    ),
+                    'repeat the header row',
+                  )
+                }
+                tableRef = tableNumberOfPath(doc, made.sec, made.para, made.path)
+              } else {
+                const narrow = !across && look.widthShare < 1
+                const room =
+                  (across || inColumns === 1 ? textWidthPt(doc, place.sec) : zone.widthPt) *
+                  (across ? 1 : look.widthShare)
+                const shares =
+                  look.shares ??
+                  (inColumns > 1 || narrow || across
+                    ? Array(table[0].length).fill(1 / table[0].length)
+                    : null)
+                const columns = {
+                  widths: shares ? shares.map((share) => Math.round(room * share * 10) / 10) : null,
+                  aligns,
+                }
+                box.pasteHtml(at, tableHtml(table, font, look.header, false, columns))
                 if (look.header && look.headerColor !== 'none') {
                   const fill = look.headerColor ?? TABLE_HEADER_FILL
                   shadeHeaderCells(doc, place, table[0].length, fill)
                   headerTextColor = textColorOnFill(fill)
                 }
-                // the lines of a look other than the plain grid, over the thin line the paste gave every cell
                 const blocks = tableLookBlocks(look.look, look.header)
                 const empty = table.some((row) => row.includes(''))
                 const made =
@@ -10254,8 +10443,6 @@ export const agentPlugin = {
                     { chars: JSON.stringify({ textColor: headerTextColor }) },
                   )
                 }
-                // the table stands in its paragraph like a character: the paragraph's
-                // alignment puts a narrow one at the left, in the middle or at the right
                 if (look.place && !across) {
                   expectOk(
                     doc.applyParaFormat(
@@ -10279,10 +10466,6 @@ export const agentPlugin = {
                 }
                 if (made && across) {
                   floatAcrossColumns(doc, made.sec, made.para, made.path[0].controlIndex)
-                  // the empty paragraph the table was made in and the first words become
-                  // one paragraph (they are formatted alike: the one was split off the
-                  // other). Hangul gives a head that sits in an empty paragraph of its own
-                  // a gap as high as the head under it, in the first column.
                   expectOk(
                     doc.mergeParagraph(made.sec, made.para + 1),
                     'join the head and the text',
@@ -10305,9 +10488,9 @@ export const agentPlugin = {
                     )
                   }
                 }
+                tableRef = tableNumberOf(doc, place.sec, place.para)
               }
               const after = objectsOf(doc)
-              // the new table is an object of its own; nothing that was there may be gone
               mustKeep(before, { ...after, controls: Math.min(after.controls, before.controls) })
               return {
                 ok: true,
@@ -10315,7 +10498,7 @@ export const agentPlugin = {
                 cols: table[0].length,
                 inTable: box.inTable,
                 place,
-                ...(box.inTable ? {} : tableNumberOf(doc, place.sec, place.para)),
+                ...tableRef,
                 ...(across ? { acrossColumns: true } : {}),
                 ...(headerTextColor ? { headerTextColor } : {}),
                 ...(look.standIns.length > 0 ? { standIn: look.standIns } : {}),
