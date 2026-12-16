@@ -11,6 +11,7 @@ import type {
 } from '@genoffice/pptx-render'
 import { animGalleryKind } from './animation-play'
 import { handleSlidesControl, type ControlRequest } from './control'
+import { countContextWords, createDazziContextEmitter, truncateContextText, type DazziContextEmitter } from '@genoffice/electron-utils/dazzi-context-bridge'
 import type {
   AiSettings,
   AnimEffectKind,
@@ -1579,6 +1580,76 @@ export function App() {
       ...(text ? { text } : {}),
     }
   }
+
+  const dazziContextEmitterRef = useRef<DazziContextEmitter | null>(null)
+  useEffect(() => {
+    const emitter = createDazziContextEmitter('slides', () => {
+      setSelectedIds([])
+      window.getSelection()?.removeAllRanges()
+    })
+    dazziContextEmitterRef.current = emitter
+    return () => {
+      emitter.dispose()
+      dazziContextEmitterRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const publish = (): void => {
+      const emitter = dazziContextEmitterRef.current
+      if (!emitter) return
+      const slide = slides[current]
+      if (!slide) {
+        emitter.emit({ kind: 'slides', hasSelection: false })
+        return
+      }
+      const selectedElements = selectedIds.flatMap((id) => {
+        const node = findNodeCtx(id)?.node
+        if (!node) return []
+        const desc = describeNode(node)
+        const text = desc.text?.trim()
+        return [
+          {
+            id: anchorId(node),
+            kind: node.kind,
+            ...(text ? { text: truncateContextText(text, 240) } : {}),
+          },
+        ]
+      })
+      const inlineText = window.getSelection()?.toString().trim() ?? ''
+      let slideTitle: string | undefined
+      for (const node of slide.nodes) {
+        const desc = describeNode(node)
+        const candidate = desc.text?.replace(/\s+/gu, ' ').trim()
+        if (candidate) {
+          slideTitle = truncateContextText(candidate, 120)
+          break
+        }
+      }
+      emitter.emit({
+        kind: 'slides',
+        hasSelection: selectedElements.length > 0 || inlineText.length > 0,
+        ...(inlineText.length > 0
+          ? {
+              text: truncateContextText(inlineText),
+              charCount: inlineText.length,
+              wordCount: countContextWords(inlineText),
+            }
+          : {}),
+        slide: {
+          slideNumber: current + 1,
+          slideCount: slides.length,
+          ...(slideTitle ? { slideTitle } : {}),
+          selectedElements,
+        },
+      })
+    }
+    publish()
+    document.addEventListener('selectionchange', publish)
+    return () => {
+      document.removeEventListener('selectionchange', publish)
+    }
+  }, [slides, current, selectedIds, findNodeCtx])
 
   /** Viewport rect of a set of element ids; re-measured while the canvas scrolls or zooms */
   const selectionRect = useCallback(

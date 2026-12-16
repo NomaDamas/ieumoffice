@@ -19,6 +19,7 @@ import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
 import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import type { PdfBoldMark } from '../shared/pdf-bold'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
+import { DAZZI_HOST_BRIDGE_KEY, dazziHostBridge } from '@genoffice/electron-utils/dazzi-context-bridge'
 import type { IpcRendererEvent } from 'electron'
 import { SUBSCRIPTION_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
 import { VIEW_IMAGE_CHANNEL } from '../shared/ipc'
@@ -454,5 +455,6 @@ contextBridge.exposeInMainWorld(APP_CHOICE_BRIDGE_KEY, {
 })
 
 contextBridge.exposeInMainWorld('aiOfficeGenerateEditor', generateEditorBridge())
+contextBridge.exposeInMainWorld(DAZZI_HOST_BRIDGE_KEY, dazziHostBridge(ipcRenderer))
 // open documents dragged from the OS onto this tab as a new shell tab
 installDropOpenBridge()
