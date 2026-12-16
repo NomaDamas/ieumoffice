@@ -19,6 +19,7 @@ import { installDropOpenBridge } from '@genoffice/electron-utils/drop-open'
 import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
 import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
+import { DAZZI_HOST_BRIDGE_KEY, dazziHostBridge } from '@genoffice/electron-utils/dazzi-context-bridge'
 import { AI_CHANNELS, PDF_CHANNELS } from '../shared/ipc'
 import type {
   PdfApi,
@@ -498,5 +499,6 @@ contextBridge.exposeInMainWorld(APP_CHOICE_BRIDGE_KEY, {
 contextBridge.exposeInMainWorld(PROJECT_FOLDER_BRIDGE_KEY, projectFolderBridge(ipcRenderer))
 
 contextBridge.exposeInMainWorld('aiOfficeGenerateEditor', generateEditorBridge())
+contextBridge.exposeInMainWorld(DAZZI_HOST_BRIDGE_KEY, dazziHostBridge(ipcRenderer))
 // open documents dragged from the OS onto this tab as a new shell tab
 installDropOpenBridge()

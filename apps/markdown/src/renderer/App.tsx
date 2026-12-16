@@ -31,6 +31,7 @@ import {
   pollUntilReady,
   runHeadlessRendererExport,
 } from '@genoffice/electron-utils/headless-export'
+import { countContextWords, createDazziContextEmitter, truncateContextText } from '@genoffice/electron-utils/dazzi-context-bridge'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { FindPanel, type FindFocusRequest, type FindPanelStrings } from '@genoffice/ui'
 import type { Editor } from '@tiptap/core'
@@ -1198,6 +1199,53 @@ export default function App() {
       delete win.__dazziOfficeNavigate
     }
   }, [doSave])
+
+  useEffect(() => {
+    if (!editor) return
+    const emitter = createDazziContextEmitter('markdown', () => {
+      editor.commands.setTextSelection(editor.state.selection.to)
+    })
+    const publish = (): void => {
+      const { from, to, empty } = editor.state.selection
+      if (empty) {
+        emitter.emit({ kind: 'markdown', hasSelection: false })
+        return
+      }
+      const text = editor.state.doc.textBetween(from, to, '\n', ' ').trim()
+      if (text === '') {
+        emitter.emit({ kind: 'markdown', hasSelection: false })
+        return
+      }
+      let startIndex = -1
+      let endIndex = -1
+      let index = 0
+      editor.state.doc.forEach((node, offset) => {
+        const nodeFrom = offset
+        const nodeTo = offset + node.nodeSize
+        if (nodeTo > from && nodeFrom < to) {
+          if (startIndex === -1) startIndex = index
+          endIndex = index
+        }
+        index += 1
+      })
+      emitter.emit({
+        kind: 'markdown',
+        hasSelection: true,
+        text: truncateContextText(text),
+        charCount: text.length,
+        wordCount: countContextWords(text),
+        ...(startIndex >= 0 ? { blockRange: { start: startIndex, end: endIndex } } : {}),
+      })
+    }
+    publish()
+    editor.on('selectionUpdate', publish)
+    editor.on('update', publish)
+    return () => {
+      editor.off('selectionUpdate', publish)
+      editor.off('update', publish)
+      emitter.dispose()
+    }
+  }, [editor])
 
   useEffect(() => {
     const offSave = window.markdownApi.onSaveRequest((mode) => {

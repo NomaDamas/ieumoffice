@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { handlePdfControl, type ControlRequest } from './control'
+import { countContextWords, createDazziContextEmitter, truncateContextText, type DazziContextEmitter } from '@genoffice/electron-utils/dazzi-context-bridge'
 import type {
   CSSProperties,
   DragEvent as ReactDragEvent,
@@ -9584,6 +9585,47 @@ export default function App() {
       delete win.__dazziOfficeNavigate
     }
   }, [])
+
+  const dazziContextEmitterRef = useRef<DazziContextEmitter | null>(null)
+  useEffect(() => {
+    const emitter = createDazziContextEmitter('pdf', () => {
+      setAiSelection(null)
+      window.getSelection()?.removeAllRanges()
+    })
+    dazziContextEmitterRef.current = emitter
+    return () => {
+      emitter.dispose()
+      dazziContextEmitterRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const emitter = dazziContextEmitterRef.current
+    if (!emitter) return
+    const text = aiSelection?.text.trim() ?? ''
+    const pageCount = visList.length
+    const resolvedCurrentPage = pageCount > 0 ? (visList[currentPage - 1] ?? currentPage - 1) + 1 : 0
+    emitter.emit({
+      kind: 'pdf',
+      hasSelection: text.length > 0,
+      ...(text.length > 0
+        ? {
+            text: truncateContextText(text),
+            charCount: text.length,
+            wordCount: countContextWords(text),
+          }
+        : {}),
+      ...(pageCount > 0
+        ? {
+            pdf: {
+              currentPage: resolvedCurrentPage,
+              pageCount,
+              ...(aiSelection ? { page: aiSelection.page, lastPage: aiSelection.lastPage } : {}),
+            },
+          }
+        : {}),
+    })
+  }, [aiSelection, currentPage, visList])
   const acceptAndSave = () => {
     if (readOnly) return
     const views = highlightPending.filter((v) => v.found)

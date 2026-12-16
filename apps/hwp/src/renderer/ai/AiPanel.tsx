@@ -114,6 +114,7 @@ import {
   scopeText,
   type SelectionScope,
 } from './selection-scope'
+import { countContextWords, createDazziContextEmitter, truncateContextText, type DazziContextEmitter } from '@genoffice/electron-utils/dazzi-context-bridge'
 import { createHwpSkill, type HwpChange } from './hwp-skill'
 import { hwpMemosToReviewMemos } from './memo-attach'
 import {
@@ -676,6 +677,49 @@ export function AiPanel({
   useEffect(() => {
     if (!scope) setScopePreviewOpen(false)
   }, [scope])
+
+  const dazziContextEmitterRef = useRef<DazziContextEmitter | null>(null)
+  useEffect(() => {
+    const emitter = createDazziContextEmitter('hwp', () => {
+      const currentScope = scopeRef.current
+      if (currentScope) setScopeCleared(currentScope.key)
+      skillRef.current?.setSelection(null)
+    })
+    dazziContextEmitterRef.current = emitter
+    return () => {
+      emitter.dispose()
+      dazziContextEmitterRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!busy) {
+      skillRef.current?.setSelection(scope)
+    }
+    const emitter = dazziContextEmitterRef.current
+    if (!emitter) return
+    if (!scope) {
+      emitter.emit({ kind: 'hwp', hasSelection: false })
+      return
+    }
+    const text = scopeText(scope).trim()
+    emitter.emit({
+      kind: 'hwp',
+      hasSelection: text.length > 0 || scope.segments.length > 0,
+      ...(text.length > 0
+        ? {
+            text: truncateContextText(text),
+            charCount: text.length,
+            wordCount: countContextWords(text),
+          }
+        : {}),
+      hwp: {
+        inTable: scope.inTable,
+        paragraphCount: scope.segments.length,
+        contiguous: scope.contiguous,
+      },
+    })
+  }, [scope, busy])
   /** the selection of the run in progress, for a retry of it */
   const runScopeRef = useRef<SelectionScope | null>(null)
   const chatRef = useRef<HTMLDivElement>(null)

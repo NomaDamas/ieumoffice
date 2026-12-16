@@ -42,6 +42,11 @@ import {
   runHeadlessRendererExport,
 } from '@genoffice/electron-utils/headless-export'
 import {
+  buildSheetSelectionPreview,
+  createDazziContextEmitter,
+  type DazziContextEmitter,
+} from '@genoffice/electron-utils/dazzi-context-bridge'
+import {
   commitActiveCellEditor,
   installJournalSuppressionUndoFilter,
   installLoadAutoHeightGate,
@@ -4376,7 +4381,9 @@ export function App({
         if (
           id === SET_RANGE_VALUES_MUTATION ||
           id === SET_NUMFMT_MUTATION ||
-          id === REMOVE_NUMFMT_MUTATION
+          id === REMOVE_NUMFMT_MUTATION ||
+          id === 'sheet.operation.set-selections' ||
+          id === 'sheet.operation.set-worksheet-active'
         ) {
           refreshSelectionFormatRef.current()
         }
@@ -5523,6 +5530,107 @@ export function App({
     setAiScopeDismissed(false)
   }
 
+  const dazziContextEmitterRef = useRef<DazziContextEmitter | null>(null)
+  useEffect(() => {
+    const emitter = createDazziContextEmitter('sheets', () => {
+      clearAiScope()
+      dazziContextEmitterRef.current?.emit({ kind: 'sheets', hasSelection: false })
+    })
+    dazziContextEmitterRef.current = emitter
+    return () => {
+      emitter.dispose()
+      dazziContextEmitterRef.current = null
+    }
+  }, [])
+
+  function emitDazziSheetSelection(
+    range: ReturnType<ActiveWorkbook['getActiveRange']> | undefined,
+  ): void {
+    const emitter = dazziContextEmitterRef.current
+    if (!emitter) return
+    const workbook = univerRef.current?.univerAPI.getActiveWorkbook()
+    const worksheet = workbook?.getActiveSheet()
+    if (!range || !worksheet) {
+      emitter.emit({ kind: 'sheets', hasSelection: false })
+      return
+    }
+    let bounds: IRange
+    try {
+      bounds = range.getRange()
+    } catch {
+      return
+    }
+    const sheetId = worksheet.getSheetId()
+    const sheetName = worksheet.getSheetName()
+    const maxRows = worksheet.getMaxRows()
+    const maxCols = worksheet.getMaxColumns()
+    const isWholeRow = bounds.startColumn === 0 && bounds.endColumn >= maxCols - 1
+    const isWholeColumn = bounds.startRow === 0 && bounds.endRow >= maxRows - 1
+    let clamped = bounds
+    let columnHeaders: string[] = []
+    let preview: string | undefined
+    let ranges: string[] = []
+    try {
+      const extent = sheetDataExtent(worksheet)
+      clamped = clampBoundsToExtent(bounds, extent, {
+        rowCount: maxRows,
+        columnCount: maxCols,
+      })
+      const multiRanges = worksheet.getSelection()?.getActiveRangeList() ?? []
+      ranges = multiRanges
+        .map((item) => {
+          try {
+            return item.getA1Notation()
+          } catch {
+            return ''
+          }
+        })
+        .filter((item) => item !== '')
+      const headerEndCol = Math.min(clamped.endColumn, clamped.startColumn + 7)
+      if (!(bounds.startRow === 0 && bounds.endRow === 0)) {
+        for (let col = clamped.startColumn; col <= headerEndCol; col += 1) {
+          const headerVal = String(worksheet.getRange(0, col, 1, 1).getDisplayValue() ?? '').trim()
+          if (headerVal !== '') columnHeaders.push(headerVal)
+        }
+      }
+      preview = buildSheetSelectionPreview(
+        (r, c) => String(worksheet.getRange(r, c, 1, 1).getDisplayValue() ?? ''),
+        clamped.startRow,
+        clamped.endRow,
+        clamped.startColumn,
+        clamped.endColumn,
+      )
+    } catch {
+      columnHeaders = []
+      preview = undefined
+    }
+    const a1Range = isWholeColumn
+      ? `${columnLetter(bounds.startColumn)}:${columnLetter(bounds.endColumn)}`
+      : isWholeRow
+        ? `${bounds.startRow + 1}:${bounds.endRow + 1}`
+        : boundsToA1(bounds)
+    emitter.emit({
+      kind: 'sheets',
+      hasSelection: true,
+      sheet: {
+        sheetId,
+        sheetName,
+        range: a1Range,
+        ...(ranges.length > 1 ? { ranges } : {}),
+        startRow: bounds.startRow + 1,
+        endRow: bounds.endRow + 1,
+        startCol: bounds.startColumn + 1,
+        endCol: bounds.endColumn + 1,
+        rowCount: bounds.endRow - bounds.startRow + 1,
+        colCount: bounds.endColumn - bounds.startColumn + 1,
+        ...(isWholeRow ? { isWholeRow: true } : {}),
+        ...(isWholeColumn ? { isWholeColumn: true } : {}),
+        ...(columnHeaders.length > 0 ? { columnHeaders } : {}),
+        ...(preview !== undefined ? { preview } : {}),
+      },
+    })
+  }
+
   refreshSelectionFormatRef.current = () => {
     let range: ReturnType<ActiveWorkbook['getActiveRange']> | undefined
     try {
@@ -5539,6 +5647,7 @@ export function App({
       setActiveCellA1('')
       setPivotSelectionKey(null)
       clearAiScope()
+      emitDazziSheetSelection(undefined)
       return
     }
     setActiveCellA1(`${columnLetter(range.getColumn())}${range.getRow() + 1}`)
@@ -5548,6 +5657,7 @@ export function App({
       selectedTableEquals(previous, tableEcho) ? previous : tableEcho,
     )
     refreshAiScope(range)
+    emitDazziSheetSelection(range)
     let pattern: string
     try {
       pattern = range.getNumberFormat()

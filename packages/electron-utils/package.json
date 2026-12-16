@@ -18,6 +18,7 @@
     "./connector-attach-bridge": "./src/connector-attach-bridge.ts",
     "./connector-attach-channels": "./src/connector-attach-channels.ts",
     "./copy-file": "./src/copy-file.ts",
+    "./dazzi-context-bridge": "./src/dazzi-context-bridge.ts",
     "./drop-open": "./src/drop-open.ts",
     "./editor-entrance": "./src/editor-entrance.ts",
     "./doc-attach-bridge": "./src/doc-attach-bridge.ts",

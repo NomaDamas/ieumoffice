@@ -15,6 +15,8 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import type { Editor } from '@tiptap/core'
 import { handleDocsControl, type ControlRequest } from './control'
 import { navigateToBlock, parseDocNavHref } from './ai/doc-nav'
+import { getSelectionScope } from './ai/protocol'
+import { countContextWords, createDazziContextEmitter, truncateContextText } from '@genoffice/electron-utils/dazzi-context-bridge'
 import { DOMParser as PmDOMParser, type Mark as PmMark, Slice as PmSlice } from '@tiptap/pm/model'
 import { NodeSelection, TextSelection, type Command, type Transaction } from '@tiptap/pm/state'
 import {
@@ -2499,6 +2501,42 @@ export function App() {
       delete win.__dazziOfficeNavigate
     }
   }, [save, editor])
+
+  useEffect(() => {
+    if (!editor) return
+    const emitter = createDazziContextEmitter('docs', () => {
+      editor.commands.setTextSelection(editor.state.selection.to)
+    })
+    const publish = (): void => {
+      const { from, to, empty } = editor.state.selection
+      if (empty) {
+        emitter.emit({ kind: 'docs', hasSelection: false })
+        return
+      }
+      const text = editor.state.doc.textBetween(from, to, '\n', ' ').trim()
+      if (text === '') {
+        emitter.emit({ kind: 'docs', hasSelection: false })
+        return
+      }
+      const scope = getSelectionScope(editor)
+      emitter.emit({
+        kind: 'docs',
+        hasSelection: true,
+        text: truncateContextText(text),
+        charCount: text.length,
+        wordCount: countContextWords(text),
+        blockRange: { start: scope.startIndex, end: scope.endIndex },
+      })
+    }
+    publish()
+    editor.on('selectionUpdate', publish)
+    editor.on('update', publish)
+    return () => {
+      editor.off('selectionUpdate', publish)
+      editor.off('update', publish)
+      emitter.dispose()
+    }
+  }, [editor])
 
   // ---- Mailings: the data source and the merge ----
 
