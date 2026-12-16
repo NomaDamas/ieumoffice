@@ -4381,7 +4381,9 @@ export function App({
         if (
           id === SET_RANGE_VALUES_MUTATION ||
           id === SET_NUMFMT_MUTATION ||
-          id === REMOVE_NUMFMT_MUTATION
+          id === REMOVE_NUMFMT_MUTATION ||
+          id === 'sheet.operation.set-selections' ||
+          id === 'sheet.operation.set-worksheet-active'
         ) {
           refreshSelectionFormatRef.current()
         }
