@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode, type UIEvent } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+  type UIEvent,
+} from 'react'
 import { linkFolder, openFavorite, type FavoriteEntry } from '@genoffice/mobile-bridge/home'
 import {
   isMobileCommandError,
@@ -50,7 +58,7 @@ import { useMobileLocale } from '../i18n'
 import { useBackLayer } from '../shell/backStack'
 import { useViewportLayout } from '../shell/useViewportLayout'
 import { ScanFlow } from '../tools/scan'
-import { DocSearchScreen, IconDocSearch, openDocSearch } from '../search'
+import { DocSearchScreen, IconDocSearch, openDocSearch, useDocSearchOpen } from '../search'
 import { HomeActGroupIcon, HomeActStarIcon } from './icons/home'
 import { DocTypeIcon, IconSettings, IeumAppIcon } from './MobileIcons'
 
@@ -61,7 +69,10 @@ export interface HomeSettingsTab {
   readonly open: boolean
   readonly onOpen: () => void
   readonly onClose: () => void
-  /** `goToRecent` shows the recent tab (the welcome guide appears over it). */
+  /**
+   * Draws the settings with their own header and `<main>`. `goToRecent` shows the recent tab (the
+   * welcome guide appears over it).
+   */
   readonly render: (goToRecent: () => void) => ReactNode
 }
 
@@ -138,6 +149,11 @@ export function HomeScreen({
   const [createOpen, setCreateOpen] = useState(false)
   const [flowStart, setFlowStart] = useState<PdfToolStart | null>(null)
   const [scanOpen, setScanOpen] = useState(false)
+  const searchOpen = useDocSearchOpen()
+  // A full screen over the home hides it from the eye only: screen readers would still find [+]
+  // here, and a tap at its place lands on what is drawn there, such as a search result.
+  const covered =
+    host !== undefined && (searchOpen || scanOpen || (flowStart !== null && link !== null))
   const [scrolled, setScrolled] = useState(false)
   const activeFolderPath = useActiveFolderPath()
   const listPrefs = useHomeListPrefs()
@@ -172,13 +188,15 @@ export function HomeScreen({
     () =>
       shownRecent.map((entry) => {
         const favorite = favoriteByDocKey.get(entry.docKey)
+        const received = data.receivedIds.has(entry.id)
         return recentFileItem(entry, {
           favorite: favorite !== undefined,
           groupId: favorite?.groupId ?? null,
-          location: data.recentLocation.get(entry.id),
+          location: received ? t('homeRecentReceived') : data.recentLocation.get(entry.id),
+          received,
         })
       }),
-    [shownRecent, favoriteByDocKey, data.recentLocation],
+    [shownRecent, favoriteByDocKey, data.recentLocation, data.receivedIds, t],
   )
   const shownFavorites = useMemo(
     () =>
@@ -420,6 +438,7 @@ export function HomeScreen({
         tabs={tabs}
         current={tab}
         variant={rail ? 'rail' : 'bottom'}
+        covered={covered}
         onSelect={selectTab}
       />
     ) : null
@@ -431,8 +450,8 @@ export function HomeScreen({
       data-layout={rail ? 'rail' : 'bottom'}
     >
       {rail && tabBar}
-      <div className="home-frame-main">
-        {selecting ? (
+      <div className="home-frame-main" inert={covered || undefined}>
+        {settingsOpen ? null : selecting ? (
           <HomeSelectionHeader count={selection.selectedKeys.length} onClose={selection.clear} />
         ) : (
           <header
@@ -464,15 +483,7 @@ export function HomeScreen({
         )}
 
         {settingsOpen && settingsTab ? (
-          <main
-            key="settings"
-            className="home-frame-panel"
-            data-testid="home-panel-settings"
-            aria-label={t('settingsTitle')}
-            onScroll={handleBodyScroll}
-          >
-            {settingsTab.render(() => selectTab('recent'))}
-          </main>
+          <Fragment key="settings">{settingsTab.render(() => selectTab('recent'))}</Fragment>
         ) : TabContent && host ? (
           <main
             key={tab}

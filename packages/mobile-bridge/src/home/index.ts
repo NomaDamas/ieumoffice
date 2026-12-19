@@ -11,6 +11,7 @@
 import {
   invokeMobileCommand,
   MobileCommandError,
+  discardMobileSession,
   type MobileClient,
   type MobileDocSession,
 } from '../transport'
@@ -286,6 +287,30 @@ export async function takeIncoming(client: MobileClient): Promise<IncomingBatch 
   return null
 }
 
+/** Type of text another app shared without a file (`IeumFilePlugin.kt`, `storage/home/mod.rs`). */
+const SHARED_TEXT_MIME = 'application/x-ieum-shared-text'
+
+export function isSharedText(batch: IncomingBatch): boolean {
+  return batch.entries.length === 1 && batch.entries[0]!.mime === SHARED_TEXT_MIME
+}
+
+/** The shared text of such a batch, to open as a new document. */
+export async function readSharedText(
+  client: MobileClient,
+  batch: IncomingBatch,
+): Promise<{ name: string; bytesBase64: string }> {
+  const entry = batch.entries[0]!
+  const session = await openIncomingEntry(client, batch.id, entry.id)
+  try {
+    return {
+      name: entry.name,
+      bytesBase64: (await client.readFileBytes(session.sessionId)).bytesBase64,
+    }
+  } finally {
+    await discardMobileSession(client, session.sessionId).catch(() => {})
+  }
+}
+
 export function openIncomingEntry(
   client: MobileClient,
   batchId: string,
@@ -329,6 +354,49 @@ export async function setKeepScreenOn(client: MobileClient, on: boolean): Promis
 /** Opens an https URL in the system browser; other schemes reject with `mobile.home.urlRefused`. */
 export function openExternalUrl(client: MobileClient, url: string): Promise<HomeOkResult> {
   return call(client, 'mobile_home_open_external_url', { url })
+}
+
+// A newer version in the store that installed the app
+
+/** `available` · `none` (this is the newest) · `unknown` (cannot tell: no store, offline, test). */
+export type AppUpdateState = 'available' | 'none' | 'unknown'
+
+export interface AppUpdateCheck {
+  readonly state: AppUpdateState
+  /** The store's version when the store tells it (App Store); Google Play does not. */
+  readonly version?: string
+  /** Google Play's offered version code. */
+  readonly build?: number
+}
+
+/**
+ * Asks Google Play (Android) or the App Store lookup (iOS) whether a newer version is out. Never
+ * rejects: anything that is not a clear answer is `unknown`.
+ */
+export async function checkAppUpdate(client: MobileClient): Promise<AppUpdateCheck> {
+  let res: unknown
+  try {
+    res = await call<unknown>(client, 'mobile_app_update_check')
+  } catch {
+    return { state: 'unknown' }
+  }
+  const record = res && typeof res === 'object' ? (res as Record<string, unknown>) : {}
+  const state = record.state
+  if (state !== 'available' && state !== 'none') return { state: 'unknown' }
+  return {
+    state,
+    ...(typeof record.version === 'string' && record.version.length > 0
+      ? { version: record.version }
+      : {}),
+    ...(typeof record.build === 'number' && Number.isFinite(record.build)
+      ? { build: record.build }
+      : {}),
+  }
+}
+
+/** Shows Google Play's update screen (Android) or opens the app's App Store page (iOS). */
+export async function startAppUpdate(client: MobileClient): Promise<void> {
+  await call<unknown>(client, 'mobile_app_update_start')
 }
 
 // Document thumbnails

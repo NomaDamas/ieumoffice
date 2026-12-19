@@ -66,7 +66,7 @@ The author's own account, in Korean, is at
 
 - **Editors in one tabbed window**: Word (`.docx`), Excel (`.xlsx`),
   PowerPoint (`.pptx`), PDF, Hangul (`.hwp`, `.hwpx`), Markdown, HTML, mind
-  maps and diagrams (draw.io files `.drawio`). Files are opened and saved in their real formats on your own PC; edits are written back as narrow changes
+  maps, diagrams (draw.io files `.drawio`) and images. Files are opened and saved in their real formats on your own PC; edits are written back as narrow changes
   to the original file, so the parts you did not touch are kept as they were.
 - **An AI panel in every editor.** You ask in plain words, and the AI changes
   the document through the app's own editing tools. You see what was changed
@@ -84,6 +84,11 @@ The author's own account, in Korean, is at
   on this PC only and sends nothing to the internet.
   Visio files (`.vsdx`) are imported as new diagrams. Export to PNG, SVG or
   PDF, printing, and drawing from Mermaid in the AI panel.
+- **Images**: opens PNG, JPEG, WebP, GIF and BMP files to crop, adjust, cut out
+  the background, add text and arrows, and cover parts with a mosaic. Or tell
+  the AI, for example "hide every face". The place and date can be left out of
+  the saved file. Painting things that are not in the photo needs an image
+  generation connection.
 - **New documents from your documents**: start "Make a new document" from a
   starred group on the home screen, from files you picked, or from an
   editor's File menu, and the material is turned into a PowerPoint deck, an
@@ -261,6 +266,11 @@ Installers are published on the
 `IeumOffice-Setup-<version>.exe`, for 64-bit Windows 10 and 11. If that page
 is still empty, no release has been published yet; build from source instead.
 
+You can also get it from [Microsoft Store](https://apps.microsoft.com/detail/9N4S71CQXZWH). The Store version is
+signed by Microsoft, so it installs without the warnings below or a Smart App
+Control block, and the Store keeps it updated. New versions reach the Store a
+little after the GitHub release, once Microsoft has reviewed them.
+
 **The installer is not code-signed.** Windows will warn that the publisher is
 unknown, typically with a "Windows protected your PC" window in which you
 choose **More info → Run anyway** (the wording differs between Windows
@@ -358,7 +368,9 @@ check fails, nothing happens and the app keeps working. To check yourself, use
 (**Help → Check for Updates…** on a Mac). Pre-release versions are offered
 only when you choose the beta channel under **Settings → About**. The Mac build
 installs updates itself when it sits in Applications; the Linux `deb` and `rpm`
-installs only tell you about a new version.
+installs only tell you about a new version. The Windows version from Microsoft
+Store is updated by the Store, and **Check for Updates…** opens the Store's
+updates page.
 
 ## Building from source
 

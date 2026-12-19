@@ -20,6 +20,7 @@ import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-
 import type { PdfBoldMark } from '../shared/pdf-bold'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
 import { DAZZI_HOST_BRIDGE_KEY, dazziHostBridge } from '@genoffice/electron-utils/dazzi-context-bridge'
+import { FREE_SOLAR_BRIDGE_KEY, freeSolarBridge } from '@genoffice/electron-utils/free-solar-bridge'
 import type { IpcRendererEvent } from 'electron'
 import { SUBSCRIPTION_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
 import { VIEW_IMAGE_CHANNEL } from '../shared/ipc'
@@ -94,6 +95,7 @@ const api: DesktopApi = {
     return () => ipcRenderer.removeListener('app:author-name-changed', listener)
   },
   getAiPanelPrefs: () => ipcRenderer.invoke('app:get-ai-panel-prefs'),
+  getDocDefaultZoom: () => ipcRenderer.invoke('app:get-doc-default-zoom'),
   setAiPanelPrefs: (patch) => ipcRenderer.invoke('app:set-ai-panel-prefs', patch),
   onAiPanelPrefsChanged: (handler) => {
     const listener = (_event: IpcRendererEvent, prefs: AiPanelPrefs) => handler(prefs)
@@ -449,6 +451,8 @@ contextBridge.exposeInMainWorld('aiOfficeSplit', splitPaneBridge(ipcRenderer))
 // Settings › Editors and AI: the screen reads and hears the choice (hides its AI parts
 // while AI is off); changing it or stopping AI jobs is the shell's alone
 const editorChoice = appChoiceBridge()
+// Solar Free: where it stands and the person's own Upstage key, for the model chip and the AI pane
+contextBridge.exposeInMainWorld(FREE_SOLAR_BRIDGE_KEY, freeSolarBridge())
 contextBridge.exposeInMainWorld(APP_CHOICE_BRIDGE_KEY, {
   get: editorChoice.get,
   onChange: editorChoice.onChange,

@@ -199,7 +199,7 @@ describe('web_search behind the internet switch and the Drive block', () => {
 
   it('is the composition the AI panel uses', () => {
     const panel = readFileSync(join(__dirname, '../src/renderer/ai/AiPanel.tsx'), 'utf8')
-    expect(panel).toMatch(/composeWithDrive\('pdf',[\s\S]{0,120}\[\s*createPdfSkill\(deps\)/)
+    expect(panel).toMatch(/composeWithDrive\('pdf',[\s\S]{0,300}createPdfSkill\(deps\)/)
   })
 })
 

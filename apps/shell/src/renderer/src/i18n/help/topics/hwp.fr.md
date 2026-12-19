@@ -21,7 +21,14 @@ GenOffice ouvre et modifie les documents Hangul `.hwp` et `.hwpx` dans un onglet
 
 - Ouvrez la colonne Mémo depuis la barre supérieure ou **Insertion > Mémo** pour lire, ajouter, modifier et supprimer des mémos en texte brut à côté du document.
 - Prend en charge les raccourcis d’édition Hangul, les repères de paragraphe de la règle horizontale, la copie de mise en forme (**Alt+C**), la conversion Hanja (**F9** / touche Hanja) et les informations du document (**Ctrl+Q,I**).
+- **Affichage ▸ Fractionner la fenêtre côte à côte / haut et bas** affiche un document dans deux volets. Chaque volet défile indépendamment ; le curseur et l’annulation sont partagés, donc couper dans un volet et coller dans l’autre modifie aussitôt les deux. Cliquez sur l’autre volet pour y continuer la modification. Faites glisser la ligne entre les volets pour les redimensionner ; poussez-la jusqu’au bord ou choisissez **Supprimer le fractionnement** pour en fermer un.
 - Le panneau IA facultatif et les [commandes du terminal](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) peuvent lire et modifier le texte, les styles, les tableaux, les équations, la mise en page, le plan et les résultats de recherche ; chaque modification IA correspond à une seule étape d’annulation.
+
+## Vérifier et compléter un formulaire
+
+Quand l’IA remplit des cellules, des champs, des cases ou des blancs et exemples du texte, un bilan apparaît sous sa réponse. Une simple correction orthographique ne le déclenche pas. Après une modification manuelle ou si l’IA est désactivée, choisissez **Vérification du document > Vérification du formulaire**. L’état avant remplissage sert de référence jusqu’au prochain remplissage par l’IA ou à la fermeture de l’onglet. Sélectionnez le bilan pour ouvrir le volet. Même si la vérification est partielle, seuls les éléments « À vérifier en premier » des parties examinées sont comptés.
+
+Vérifiez en priorité les éléments obligatoires, les champs vides, les exemples restants et le texte tronqué. Développez les autres blancs et complétez les signatures et validations à la main. Sélectionnez un élément pour le retrouver ou saisissez une valeur dans un champ modifiable, puis cliquez sur **Appliquer**. Les valeurs sont appliquées une par une sur cet ordinateur sans envoi à l’IA. Elles font ensuite partie du document, y compris pour l’enregistrement automatique et les règles habituelles d’envoi et de masquage des futures demandes à l’IA.
 
 ## Table des matières : créer et mettre à jour
 

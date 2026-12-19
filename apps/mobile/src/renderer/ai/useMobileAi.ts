@@ -14,11 +14,16 @@ import {
   composeSkills,
   type AgentImage,
   type AgentMessage,
+  type AgentRunStop,
   type AgentSkill,
   type ToolExecution,
 } from '@genoffice/agent-core'
-import { useAiInlineQuestions, useChatRunQueue } from '@genoffice/ui'
-import { AI_SUBSCRIPTION_NOTICE_VERSION } from '@genoffice/ai-provider/browser'
+import { runContinueNote, useAiInlineQuestions, useChatRunQueue } from '@genoffice/ui'
+import {
+  AI_PROVIDERS,
+  AI_SUBSCRIPTION_NOTICE_VERSION,
+  keyModelIdsOf,
+} from '@genoffice/ai-provider/browser'
 import type { Lang } from '@genoffice/i18n'
 import {
   createMobileAgentTransport,
@@ -38,6 +43,7 @@ import type { SettingsScreenProps } from '../settings/SettingsScreen'
 import type { MobileAiSettingsSlot } from './settingsSlot'
 import { AiReportHost, type AiReportTarget } from './AiReportHost'
 import { isMobileAiBlocked } from './blocked'
+import { bindMobileFreeSolar, syncMobileFreeSolar } from './freeSolar'
 import {
   mobileCurrentModel,
   mobileModelAllowed,
@@ -78,6 +84,13 @@ const DEFAULT_CHATGPT_STATUS: MobileChatGptStatus = { state: 'hidden' }
 /** What the tool answer tells the model when the editor refused to send its document. */
 const BLOCKED_TOOL_OUTPUT =
   'The document was not sent: the editor could not verify its hidden parts. The run was stopped.'
+
+/**
+ * Goes with every message of the conversation. A new run gets the earlier ones as
+ * their bare words, without the document they were about; Solar Free, which answers
+ * document work only, then refused the follow-up questions ("summarize this", 2026-12).
+ */
+const SENT_WITH_DOCUMENT = '(Sent from the editor with the document open.)'
 
 /** What App supplies; the getters read App's latest state through its refs. */
 export interface UseMobileAiOptions {
@@ -136,7 +149,7 @@ interface ChangeCardEntry {
   readonly runId: number
   readonly summary: string
   /** only the most recent changing run keeps its undo */
-  readonly undo: (() => void) | null
+  readonly undo: (() => boolean | void) | null
   readonly state: 'applied' | 'reverted'
   readonly busy: boolean
 }
@@ -295,6 +308,21 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     if (aiEnabled) settleVaultNotice()
   }, [aiEnabled, settleVaultNotice])
 
+  // Solar Free's client (decision 0239): one per app client; it follows the switch and
+  // the consent record of every settings snapshot, and is off while AI is off
+  useEffect(
+    () =>
+      bindMobileFreeSolar({
+        client,
+        applyAiSettings: setAiSettings,
+        aiEnabled: () => aiEnabledRef.current,
+        settings: () => aiSettingsRef.current,
+        openSettings: () => optionsRef.current.openSettings(),
+      }),
+    [client],
+  )
+  useEffect(() => syncMobileFreeSolar(aiSettings, aiEnabled), [aiSettings, aiEnabled])
+
   const refreshAiState = useCallback(async () => {
     checkVault()
     const [settings, cgStatus] = await Promise.all([
@@ -354,7 +382,7 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
 
   /** The editor's setUndo for one run. */
   const applyUndo = useCallback(
-    (runId: number, entry: { summary: string; undo: () => void } | null) => {
+    (runId: number, entry: { summary: string; undo: () => boolean | void } | null) => {
       const current = cardsRef.current
       if (entry) {
         const card: ChangeCardEntry = {
@@ -393,12 +421,15 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
       if (!card?.undo || card.busy || runningRef.current) return
       undoPendingRef.current = runId
       setCardsBoth(cardsRef.current.map((c) => (c.runId === runId ? { ...c, busy: true } : c)))
+      let refused: boolean
       try {
-        card.undo()
+        refused = card.undo() === false
       } catch {
-        undoPendingRef.current = null
-        setCardsBoth(cardsRef.current.map((c) => (c.runId === runId ? { ...c, busy: false } : c)))
+        refused = true
       }
+      if (!refused) return
+      undoPendingRef.current = null
+      setCardsBoth(cardsRef.current.map((c) => (c.runId === runId ? { ...c, busy: false } : c)))
     },
     [setCardsBoth],
   )
@@ -449,7 +480,7 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     [setCardsBoth, setPending],
   )
 
-  /** A Stop (the panel's button, the app going to the background): the queue holds. */
+  /** A Stop (the panel's button): the queue holds. */
   const cancel = useCallback(() => {
     queueRef.current.hold()
     activeRunCancelRef.current?.()
@@ -458,7 +489,12 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
 
   // ── one run ───────────────────────────────────────────────────────────────
 
-  const runPrompt = async (prompt: string, photos: readonly PendingPhoto[]): Promise<void> => {
+  /** `resume`: the stop of an earlier run of this request, to go on from where it left off */
+  const runPrompt = async (
+    prompt: string,
+    photos: readonly PendingPhoto[],
+    resume?: AgentRunStop,
+  ): Promise<void> => {
     const doc = optionsRef.current.getActiveDoc()
     const editorDoc = optionsRef.current.getOpenedDocument()
     if (!doc || !aiEnabledRef.current || !editorDoc?.createAiRun) return
@@ -569,6 +605,8 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
         const agentLoop = new AgentLoop({
           transport,
           skill,
+          formatUserMessage: (instruction, context) =>
+            [instruction, SENT_WITH_DOCUMENT, context].filter(Boolean).join('\n\n'),
           events: {
             onDone: (result) => {
               if (result.text && !blocked && !stale()) {
@@ -576,21 +614,35 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
               }
               resolve()
             },
-            onError: () => {
+            onError: (_error, stop) => {
               if (!blocked && !classifiedError && !stale()) {
-                setNotice((prev) => prev ?? { kind: 'connection-error' })
+                setNotice(
+                  (prev) =>
+                    prev ?? (stop ? { kind: 'run-stopped', stop } : { kind: 'connection-error' }),
+                )
               }
               resolve()
             },
           },
         })
         loop = agentLoop
-        if (history.length > 0) agentLoop.appendHistory(history)
+        if (history.length > 0) {
+          agentLoop.appendHistory(
+            history.map((message) =>
+              message.role === 'user'
+                ? { ...message, text: `${message.text}\n\n${SENT_WITH_DOCUMENT}` }
+                : message,
+            ),
+          )
+        }
         if (stopped) {
           resolve()
           return
         }
-        agentLoop.run(prompt, images.length > 0 ? images : undefined)
+        agentLoop.run(
+          resume ? `${prompt}\n\n${runContinueNote(resume)}` : prompt,
+          images.length > 0 ? images : undefined,
+        )
       })
     } finally {
       if (blocked && !stale()) {
@@ -708,10 +760,22 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
       if (!validated.ok) {
         throw new Error('API key validation failed.')
       }
+      const meta = AI_PROVIDERS.find(({ id }) => id === provider)
+      const listed = meta
+        ? keyModelIdsOf(
+            meta.id,
+            validated.models.map((id) => ({ id })),
+          )
+        : []
+      const model =
+        freeOnly === true
+          ? listed[0]
+          : (meta?.models.find((id) => listed.includes(id)) ?? listed[0])
+      const storeModel = model && (freeOnly === true || !aiSettings.modelByProvider[provider])
       const updated = await client.setAiSettings({
-        selectedProvider: provider,
         providerKeyPatch: { provider, apiKey, freeOnly },
-        ...(validated.models[0] ? { modelPatch: { provider, model: validated.models[0] } } : {}),
+        ...(freeOnly === true ? { selectedProvider: provider } : {}),
+        ...(storeModel ? { modelPatch: { provider, model } } : {}),
       })
       setAiSettings(updated)
     },
@@ -765,6 +829,8 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     autoSwitchedNotice: aiAutoSwitched,
     recoveryNotice: notice?.kind ?? null,
     noticeResetsAt: notice?.resetsAt ?? null,
+    noticeFreeCode: notice?.freeCode ?? null,
+    noticeStop: notice?.stop ?? null,
     onSend: (p: string) => void submitPrompt(p),
     onStop: cancel,
     // a card shows while its run lasts; the reply that follows carries the answer
@@ -787,6 +853,10 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
     onChatgptReconsent: () => void client.chatgptSignIn(true).then(refreshAiState),
     onChatgptReconnect: () => void client.chatgptSignIn(false).then(refreshAiState),
     onRetryLast: lastAiPrompt ? () => void submitPrompt(lastAiPrompt) : undefined,
+    onContinueRun:
+      lastAiPrompt && notice?.stop?.mutated
+        ? () => void runPrompt(lastAiPrompt, [], notice.stop)
+        : undefined,
     currentModel,
     modelGroups,
     modelSheetOpen,

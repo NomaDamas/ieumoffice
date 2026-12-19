@@ -13,6 +13,7 @@ export {
   connectorAttachText,
   type ConnectorAttachStringKey,
 } from './strings-attach-menu'
+export { workByTurn } from './work-by-turn'
 export { AiWorkSteps, type AiWorkStep, type AiWorkStepsProps } from './AiWorkSteps'
 export { AiReplyFooter, type AiReplyFooterProps } from './AiReplyFooter'
 export { AiScrollToBottom, useScrollToBottom, type ScrollToBottomState } from './AiScrollToBottom'
@@ -268,6 +269,16 @@ export {
   type SplitPaneRoleController,
 } from './split-pane-role'
 export {
+  LIVE_SPLIT_DIVIDER_PX,
+  LiveSplit,
+  inertCopy,
+  liveSplitDividerOutcome,
+  liveSplitLayout,
+  liveSplitMaxWait,
+  type LiveSplitOptions,
+  type LiveSplitOrientation,
+} from './live-split'
+export {
   ColorPicker,
   THEME_COLORS,
   THEME_COLOR_SHADES,
@@ -459,6 +470,7 @@ export {
   aiSubscriptionVendorName,
   aiUsagePercent,
   formatAiResetTime,
+  freeSolarStopText,
   isAiBlockedRunKind,
   type AiBlockedRunKind,
   type AiConnectPromptView,
@@ -530,7 +542,7 @@ export {
   AiSubscriptionCard,
   type AiSubscriptionCardActions,
 } from './AiSubscriptionCard'
-export { AiConnectGuide } from './AiConnectGuide'
+export { AiConnectGuide, type AiConnectGuideSolar } from './AiConnectGuide'
 export {
   AI_CONNECT_PATHS,
   AI_CONNECT_STEPS,
@@ -546,6 +558,16 @@ export {
   type AiConnectStepsView,
 } from './connect-guide'
 export { AiBlockedNotice } from './AiBlockedNotice'
+export { FreeSolarKeyRow, FREE_SOLAR_KEY_DONE_MS } from './FreeSolarKeyRow'
+export {
+  FreeSolarAgeLine,
+  FreeSolarConsent,
+  FreeSolarNotice,
+  FreeSolarStartTerms,
+  FreeSolarTermsLine,
+  useFreeSolarDataConsent,
+} from './FreeSolarTerms'
+export { FREE_SOLAR_LOW_QUOTA, freeSolarLowRemaining, useFreeSolarStatus } from './use-free-solar'
 export { AiRunStopNotice } from './AiRunStopNotice'
 export {
   runContinueNote,
@@ -823,3 +845,5 @@ export {
   type StalledRunSummaryTool,
 } from './strings-stalled-summary'
 export { installRibbonHorizontalScroll } from './ribbon-scroll'
+
+export { usePanelDocuments } from './use-panel-documents'

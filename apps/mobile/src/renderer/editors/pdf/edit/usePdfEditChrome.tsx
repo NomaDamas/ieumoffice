@@ -18,6 +18,7 @@ import type { IconProps } from '../../../components/icons/svgIcon'
 import type { MobileStringKey } from '../../../i18n/strings'
 import type { EditorQuickActionItem } from '../../../shell/EditorShell'
 import { pdfPageGeom, type PdfWorkspaceChrome, type PdfWorkspaceContext } from '../view'
+import type { PdfSelectionOptions } from '../view/PdfTextSelection'
 import type { PdfEditSession } from './editSession'
 import {
   PDF_FEATURE_ORDER,
@@ -35,6 +36,7 @@ import {
   IconPdfTextBox,
 } from './icons'
 import { PdfSaveAsSheet } from './PdfSaveAsSheet'
+import { PdfSignedSaveSheet } from './PdfSignedSaveSheet'
 import {
   PDF_MORE_FEATURES,
   PDF_TOOL_FEATURES,
@@ -42,6 +44,7 @@ import {
   type PdfFeatureContext,
   type PdfFeatureId,
   type PdfMoreFeatureId,
+  type PdfSignedWriteChoice,
   type PdfToolId,
 } from './types'
 
@@ -67,6 +70,7 @@ const MORE_ENTRIES: Readonly<Record<PdfMoreFeatureId, FrameEntry>> = {
 }
 
 type ChoiceResolver = (choice: PdfAnnotationChoice | null) => void
+type SignedWriteResolver = (choice: PdfSignedWriteChoice | null) => void
 
 /**
  * The `useExtension` hook of the viewer Workspace (view/startPdfDocument.tsx) for one
@@ -117,6 +121,34 @@ export function createPdfEditExtension(
       }
     }, [])
 
+    // writing over a certificate-signed file asks here while the Workspace is mounted
+    const [signedAsk, setSignedAsk] = useState<{ open: boolean; canCopy: boolean }>({
+      open: false,
+      canCopy: true,
+    })
+    const signedResolverRef = useRef<SignedWriteResolver | null>(null)
+    const answerSigned = useCallback((choice: PdfSignedWriteChoice | null) => {
+      const resolve = signedResolverRef.current
+      signedResolverRef.current = null
+      setSignedAsk((prev) => ({ ...prev, open: false }))
+      resolve?.(choice)
+    }, [])
+    useEffect(() => {
+      session.setSignedWritePrompt(
+        ({ canCopy }) =>
+          new Promise<PdfSignedWriteChoice | null>((resolve) => {
+            signedResolverRef.current?.(null)
+            signedResolverRef.current = resolve
+            setSignedAsk({ open: true, canCopy })
+          }),
+      )
+      return () => {
+        session.setSignedWritePrompt(null)
+        signedResolverRef.current?.(null)
+        signedResolverRef.current = null
+      }
+    }, [])
+
     const pageGeom = useCallback(
       (pageIndex: number) => pdfPageGeom(model, pageIndex, edits.rotations.get(pageIndex) ?? 0),
       [model, edits.rotations],
@@ -134,6 +166,7 @@ export function createPdfEditExtension(
       activeTool,
       toolActive: activeTool !== null && PDF_TOOL_FEATURES[activeTool] === feature,
       setActiveTool,
+      enterEdit: ctx.enterEdit,
       pageGeom,
       services: session.services,
     })
@@ -148,6 +181,8 @@ export function createPdfEditExtension(
               id: `pdfTool-${tool}`,
               label: t(label),
               icon: <Icon size={iconPx('m')} />,
+              // icon and short name together (spec 3.1)
+              showLabel: true,
               pressed: on,
               testId: `pdf-tool-${tool}`,
               onPress: () => {
@@ -162,8 +197,10 @@ export function createPdfEditExtension(
       : []
 
     const moreItems: EditorQuickActionItem[] = [
-      ...(editing
-        ? PDF_MORE_FEATURES.map((id): EditorQuickActionItem => {
+      ...(canEdit
+        ? PDF_MORE_FEATURES.filter(
+            (id) => editing || (id === 'pages' && model.pages.length > 0),
+          ).map((id): EditorQuickActionItem => {
             const { label, Icon } = MORE_ENTRIES[id]
             return {
               id: `pdfEdit-${id}`,
@@ -201,11 +238,26 @@ export function createPdfEditExtension(
     const onNoTextAtHold = PDF_FEATURE_ORDER.map((id) => chromes[id].onNoTextAtHold).find(
       (fn) => fn !== undefined,
     )
-    const selectionActions = editing
-      ? replacingFeature
-        ? (chromes[replacingFeature].textSelectionActions ?? [])
-        : PDF_FEATURE_ORDER.flatMap((id) => chromes[id].textSelectionActions ?? [])
-      : undefined
+    // the long-press menu (spec 3.4): a feature replacing it gets the old flat menu; else
+    // editing shows one line with the rest behind [More], viewing an editable document
+    // offers the actions that switch to edit, and a locked document only copies
+    const selectionMenu = ((): Pick<PdfSelectionOptions, 'actions' | 'moreActions'> => {
+      if (editing) {
+        if (replacingFeature) {
+          return { actions: chromes[replacingFeature].textSelectionActions ?? [] }
+        }
+        const all = PDF_FEATURE_ORDER.flatMap((id) => chromes[id].textSelectionActions ?? [])
+        return {
+          actions: all.filter((action) => !action.more),
+          moreActions: all.filter((action) => action.more),
+        }
+      }
+      if (!canEdit) return {}
+      const viewActions = PDF_FEATURE_ORDER.flatMap(
+        (id) => chromes[id].viewTextSelectionActions ?? [],
+      )
+      return viewActions.length > 0 ? { actions: viewActions, moreActions: [] } : {}
+    })()
 
     return {
       quickActions,
@@ -224,6 +276,13 @@ export function createPdfEditExtension(
             onChoose={(choice) => answer(choice)}
             onCancel={() => answer(null)}
           />
+          <PdfSignedSaveSheet
+            open={signedAsk.open}
+            canCopy={signedAsk.canCopy}
+            t={t}
+            onChoose={(choice) => answerSigned(choice)}
+            onCancel={() => answerSigned(null)}
+          />
         </>
       ),
       renderPageOverlay:
@@ -238,13 +297,14 @@ export function createPdfEditExtension(
           : undefined,
       rotationDeltas,
       annotationMode,
+      hideFastScrollbar: editing && (activeTool !== null || hideDefaultEditToolbar),
       textSelection: {
         modeKey: `${mode}:${activeTool ?? ''}:${hideDefaultEditToolbar ? 'custom' : ''}:${replacingFeature ?? ''}`,
         enabled:
           activeTool !== 'pen' &&
           activeTool !== 'sign' &&
           !PDF_FEATURE_ORDER.some((id) => chromes[id].blocksTextSelection),
-        actions: selectionActions,
+        ...selectionMenu,
         onNoTextAtHold,
       },
     }

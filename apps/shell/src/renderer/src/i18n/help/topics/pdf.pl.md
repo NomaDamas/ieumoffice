@@ -10,7 +10,9 @@ Edytor PDF ma pięć kart na wstążce: **Narzędzia główne / Adnotacje / Edyc
 - Przesuwanie widoku: włącz **Narzędzie Rączka** (karty Narzędzia główne i Widok) i przeciągaj, aby przesuwać stronę w każdą stronę. Gdy jest włączone, przeciąganie nie zaznacza tekstu, a zwykłe kliknięcie nadal otwiera łącze. Przeciąganie z wciśniętym środkowym przyciskiem (kółkiem) przesuwa widok bez narzędzia. Esc lub wybór innego narzędzia je wyłącza. Gdy żaden tekst nie jest zaznaczony, H je włącza i wyłącza. Jedno kliknięcie środkowym przyciskiem uruchamia automatyczne przewijanie.
 - Obracanie: dla jednej strony lub wszystkich z menu Strony; obroty są zapisywane w pliku przy zapisie.
 - Wyszukiwanie: ctrl+F na pełnym tekście z podświetleniem wszystkich trafień.
+- Zamiana: kliknij strzałkę po lewej stronie paska wyszukiwania lub naciśnij ctrl+H, aby otworzyć wiersz zamiany. **Zamień** zmienia bieżące wystąpienie, a **Zamień wszystko** cały dokument; wystarczy jedno cofnięcie. Jeśli nowy tekst ma inną długość, reszta wiersza się przesuwa, ale nic nie przechodzi do następnego wiersza. Wynik podaje strony, na których wiersz może wyjść poza obszar tekstu lub zasłonić sąsiedni tekst. Słowa na zeskanowanych obrazach nie są zamieniane.
 - Zaszyfrowane pliki PDF: otwiera je monit o haśle (we własnym małym oknie); hasło jest używane tylko w tej sesji. Taki dokument można edytować i zapisywać; zapis zachowuje hasło. **Adnotacje → Chroń** ustawia, zmienia lub usuwa hasło oraz to, co wolno czytelnikom.
+- Na karcie **Widok** wybierz **Prezentuj** lub naciśnij F5, aby rozpocząć od pierwszej strony na pełnym ekranie. Ctrl+F5 rozpoczyna od bieżącej strony. Klawisze Page Up i Page Down przechodzą do poprzedniej i następnej strony. Naciśnij Esc, aby zakończyć.
 
 ## Zaznaczanie tekstu i oznaczanie (Adnotacje)
 
@@ -65,7 +67,7 @@ Narzędzia do rysowania: **tusz, prostokąt, elipsa, linia, strzałka, notatka**
 - **Podpis obrazkowy**: umieść obraz jako podpis.
 - Zapisane podpisy można wykorzystywać ponownie.
 - **Podpis certyfikatem** (karta Adnotacje): podpisz certyfikatem z magazynu systemowego lub z pliku .p12/.pfx; opcjonalnie pokaż podpis na stronie i opcjonalnie certyfikuj dokument przed późniejszymi zmianami.
-- Podpisanie zawsze zapisuje **nowy plik** (aktualizacja przyrostowa — wcześniejsze podpisy zostają ważne) i otwiera podpisaną kopię na miejscu. Zapisz najpierw: podpis obejmuje plik taki, jaki leży na dysku.
+- Podpisanie zawsze zapisuje **nowy plik** (aktualizacja przyrostowa — wcześniejsze podpisy zostają ważne) i otwiera podpisaną kopię na miejscu. Zapisz najpierw: podpis obejmuje plik taki, jaki leży na dysku. Zmiana podpisanego pliku PDF i zapisanie go unieważnia podpis. Wcześniej pojawia się pytanie, a autozapis nie rusza tego pliku. Aby zachować podpisany plik, użyj **Zapisz jako**.
 - Baner nad dokumentem wylicza istniejące podpisy; **Pokaż podpisy** prezentuje ważność, zakres i łańcuch certyfikatów każdego. Odwołania (CRL/OCSP) nie są sprawdzane.
 
 ## Operacje na stronach (Strony)
@@ -73,6 +75,7 @@ Narzędzia do rysowania: **tusz, prostokąt, elipsa, linia, strzałka, notatka**
 - **Obróć / usuń / zmień kolejność**: przeciągaj miniatury, aby zmienić kolejność; usuwanie wymaga potwierdzenia.
 - **Wiele stron naraz**: klikaj miniatury z wciśniętym Ctrl lub Shift, aby zaznaczyć kilka stron. Delete je usuwa; Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają. Skopiowane strony można też wkleić na innej karcie PDF, a wklejenie jest od razu zapisywane w pliku. Jeśli miniatury są zamknięte, otwiera je przycisk przy lewej krawędzi obszaru stron.
 - **Obrazy jako strony**: przeciągnij pliki obrazów (JPG, PNG, WebP, GIF, BMP) z menedżera plików. Upuszczone między miniaturami trafiają w to miejsce; upuszczone na stronę w widoku głównym trafiają przed nią z górnej połowy lub za nią z dolnej. Każdy obraz staje się stroną wielkości sąsiedniej strony, poziomą dla szerokiego obrazu. Wynik jest od razu zapisywany w pliku.
+- **PDF jako strony**: przeciągnij pliki PDF z menedżera plików i upuść je między miniaturami; wszystkie strony każdego PDF trafiają w to miejsce w oryginalnym rozmiarze. Kilka plików naraz, także PDF i obrazy razem, trafia w kolejności upuszczenia (PDF wszystkimi stronami, obraz jedną stroną). PDF chroniony hasłem prosi o hasło; Anuluj pomija tylko ten plik, a reszta i tak trafia do dokumentu. Jeśli jakichś plików nie udało się dodać, komunikat podaje ich liczbę. PDF upuszczony na widok główny otwiera się jak dotąd w nowej karcie; upuszczony razem z obrazami — obrazy stają się stronami, a pliki PDF otwierają się w nowych kartach. Jeśli otwarty dokument jest tylko do odczytu lub chroniony hasłem, nic nie zostaje dodane, a komunikat wyjaśnia dlaczego. Wynik jest od razu zapisywany w pliku, a jedno Cofnij (Ctrl+Z) usuwa wszystko, co dodało to upuszczenie.
 - **Importuj strony**: wciągnij strony z innego pliku PDF. **Wstaw pustą stronę** dodaje pustą stronę.
 - **Zamień strony** podmienia cały zakres na strony skąd indziej; **Przytnij strony** przycina krawędzie, z opcją zastosowania tego do wszystkich stron.
 - **Rozmiar strony** skaluje wszystkie strony do jednego rozmiaru papieru; **Odwróć kolejność** odwraca dokument od końca do początku.

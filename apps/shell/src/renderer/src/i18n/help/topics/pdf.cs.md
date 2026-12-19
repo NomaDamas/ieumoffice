@@ -10,7 +10,9 @@ Editor PDF má pět karet na pásku: **Domů / Anotace / Úpravy / Stránky / Zo
 - Posun zobrazení: zapněte **nástroj Ruka** (karty Domů a Zobrazení) a tažením posouvejte stránku všemi směry. Dokud je zapnutý, tažení nevybírá text a obyčejné kliknutí odkaz dál otevře. Tažení se stisknutým prostředním tlačítkem (kolečkem) posouvá zobrazení i bez nástroje. Vypne ho Esc nebo výběr jiného nástroje. Když není vybraný žádný text, klávesa H ho zapíná a vypíná. Jedno klepnutí prostředním tlačítkem spustí automatické posouvání.
 - Otáčení: jednotlivé stránky nebo všechny z nabídky Stránky; otočení se při uložení zapíší zpět do souboru.
 - Vyhledávání: ctrl+F v celém textu se zvýrazněním všech nálezů.
+- Nahrazení: kliknutím na šipku vlevo na panelu hledání nebo stisknutím ctrl+H otevřete řádek nahrazení. **Nahradit** změní aktuální výskyt, **Nahradit vše** celý dokument; vše vrátíte jediným krokem zpět. Má-li nový text jinou délku, zbytek řádku se posune, ale nic se nezalomí na další řádek. Výsledek uvádí stránky, kde může řádek přesáhnout oblast textu nebo překrýt sousední text. Slova v naskenovaných obrázcích se nenahrazují.
 - Šifrované soubory PDF: otevře je výzva k zadání hesla (v samostatném malém okně); heslo se použije pouze pro tuto relaci. Takový dokument lze upravovat a ukládat; uložení heslo zachová. **Anotace → Chránit** nastaví, změní nebo odebere heslo a to, co smějí čtenáři.
+- Na kartě **Zobrazení** zvolte **Prezentovat** nebo stiskněte F5 pro spuštění od první stránky na celé obrazovce. Ctrl+F5 spustí prezentaci od aktuální stránky. Klávesami Page Up a Page Down přejdete na předchozí či další stránku, klávesou Esc prezentaci ukončíte.
 
 ## Výběr textu a značení (Anotace)
 
@@ -65,7 +67,7 @@ Nástroje: **tuš, obdélník, elipsa, čára, šipka, poznámka**, navíc **za�
 - **Podpis jako obrázek**: umístěte podpis jako obrázek.
 - Uložené podpisy lze opakovaně používat.
 - **Podpis certifikátem** (karta Anotovat): podepište certifikátem ze systémového úložiště nebo ze souboru .p12/.pfx; volitelně ukážete podpis na stránce a volitelně certifikujete dokument proti pozdějším změnám.
-- Podepsání vždy zapíše **nový soubor** (přírůstková aktualizace — dřívější podpisy zůstávají platné) a podepsaná kopie se otevře na místě. Nejdřív uložte: podpis kryje soubor takový, jaký leží na disku.
+- Podepsání vždy zapíše **nový soubor** (přírůstková aktualizace — dřívější podpisy zůstávají platné) a podepsaná kopie se otevře na místě. Nejdřív uložte: podpis kryje soubor takový, jaký leží na disku. Když podepsané PDF změníte a uložíte, podpis přestane platit. Předem se zobrazí dotaz a automatické ukládání soubor nechá být. Podepsaný soubor zachováte pomocí **Uložit jako**.
 - Banner nad dokumentem vypíše existující podpisy; **Zobrazit podpisy** ukáže platnost, pokrytí a řetěz certifikátů každého z nich. Odvolání (CRL/OCSP) se nekontroluje.
 
 ## Operace se stránkami (Stránky)
@@ -73,6 +75,7 @@ Nástroje: **tuš, obdélník, elipsa, čára, šipka, poznámka**, navíc **za�
 - **Otočit / odstranit / přesunout**: tažením miniatur měníte pořadí; odstranění vyžaduje potvrzení.
 - **Více stránek najednou**: klikáním na miniatury s podrženou klávesou Ctrl nebo Shift vyberete více stránek. Delete je odstraní; Ctrl+C, Ctrl+X a Ctrl+V je zkopírují, vyjmou a vloží. Zkopírované stránky lze vložit i do jiné karty PDF a vložení se hned uloží do souboru. Když jsou miniatury zavřené, znovu je otevře tlačítko u levého okraje oblasti stránek.
 - **Obrázky jako stránky**: přetáhněte soubory obrázků (JPG, PNG, WebP, GIF, BMP) ze správce souborů. Puštěné mezi miniatury se vloží na to místo; puštěné na stránku v hlavním zobrazení se vloží před ni z horní poloviny nebo za ni z dolní. Každý obrázek se stane stránkou velikosti sousední stránky, u širokého obrázku na šířku. Výsledek se hned uloží do souboru.
+- **PDF jako stránky**: přetáhněte soubory PDF ze správce souborů a pusťte je mezi miniatury; na to místo se vloží všechny stránky každého PDF v původní velikosti. Více souborů najednou, i PDF a obrázky dohromady, se vloží v pořadí, v jakém byly puštěny (PDF všemi stránkami, obrázek jednou stránkou). PDF chráněné heslem si heslo vyžádá; Zrušit přeskočí jen ten soubor a ostatní se vloží. Když některé soubory vložit nejde, oznámení řekne kolik. PDF puštěné na hlavní zobrazení se jako dřív otevře na nové kartě; puštěné spolu s obrázky – obrázky se stanou stránkami a PDF se otevřou na nových kartách. Je-li otevřený dokument jen pro čtení nebo chráněný heslem, nevloží se nic a oznámení vysvětlí proč. Výsledek se hned uloží do souboru a jedno Zpět (Ctrl+Z) odebere všechno, co dané puštění přidalo.
 - **Importovat stránky**: přeneste stránky z jiného souboru PDF. **Vložit prázdnou stránku** přidá prázdnou stránku.
 - **Nahradit stránky** nahradí celý rozsah stránkami odjinud; **Oříznout stránky** zkrátí okraje, s možností použít to na všechny stránky.
 - **Velikost stránky** přepočítá všechny stránky na jediný rozměr papíru; **Obrátit pořadí** otočí dokument od konce k začátku.

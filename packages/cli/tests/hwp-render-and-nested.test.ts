@@ -91,11 +91,10 @@ describe('nested table insertion and hwp render', () => {
 
     const res = await hwpCommand.run(
       {
-        command: 'hwp',
         positionals: ['render', hwpxPath],
         flags: { pages: '1', out: outDir },
       },
-      { cwd: dir, env: process.env },
+      { cwd: dir, env: process.env, log: () => {}, warn: () => {} },
     )
     const detail = res.detail as {
       page_count: number

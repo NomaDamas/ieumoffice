@@ -80,6 +80,12 @@ ieumoffice epub translate novel.epub --to ko --chapters 1-5,8 --kind translated,
 ieumoffice epub status novel.epub --json                       # translations the result store holds for the book, each with its job
 ieumoffice hwp read notice.hwp [--offset 20000] [--full] --json           # text of a Hangul (HWP / HWPX) document, tables as "a | b" rows (first 20000 characters by default); no app process
 ieumoffice hwp apply form.hwp --ops ops.json [--bibliography refs.json] [--out filled.hwpx] [--dry-run] [--force] --json   # the in-app AI's tools as ops (replace_text, insert_paragraphs, fill_cells, fill_field, insert_citation, insert_bibliography ...; `guide hwp`); written back in its own format, the replaced file kept as form.hwp.bak
+ieumoffice hwp check draft.hwpx [--min-pt 10] [--max-pages 5] [--locked A,B] [--terms X=Y] [--required title] --json        # 16-point HWPX quality audit
+ieumoffice hwp diff --old v1.hwpx --new v2.hwpx --json                                                                       # paragraph-level diff between two HWPX files
+ieumoffice hwp form map template.hwpx --json                                                                                 # inspect form slots in an HWPX template
+ieumoffice hwp form fill template.hwpx --content data.json --out filled.hwpx --json                                          # fill an HWPX form while preserving styles
+ieumoffice hwp like reference.hwpx --content content.json [--letter] --out styled.hwpx --json                                # clone styles from a reference HWPX
+ieumoffice hwp render draft.hwpx [--pages 1-2] --out rendered/ --json                                                        # render HWPX pages to SVG for visual QA
 ieumoffice create --type hwp --ops ops.json [--bibliography refs.json] --out minutes.hwp             # a new Hangul document: the same ops on a blank A4 page (--type hwpx for .hwpx)
 ieumoffice guide hwp                                                    # the hwp apply ops, built from the in-app AI's tool definitions
 ieumoffice convert notice.hwp --to pdf                                  # .hwp/.hwpx → PDF: the Hangul editor's own PDF export in a hidden app, pages as the editor draws them, with a text layer
@@ -116,6 +122,8 @@ Workbook writes go through `@genoffice/xlsx-gateway` (the app's save path). The 
 
 `create`/`slides apply` take the same ops the in-app AI uses (`@genoffice/pptx-ops`), as a JSON array or `{ "ops": [...] }`; `--ops -` reads stdin. Image ops accept a local file path in their `bytes` field. A rejected op comes back with the guided error and its usage line so the caller can fix and retry; atomic transactions leave the file untouched.
 
+Ops and merge data read from stdin accept UTF-8 or BOM-declared UTF-16LE/BE; UTF-32 is unsupported. Map outlines, diagram Mermaid source, and whiteboard templates read from stdin follow the same encoding rule. Input size limits count raw bytes before decoding.
+
 `create --type pptx --spec` is the CLI end of the app's deck generation pipeline (`@genoffice/pipelines`): the caller's agent does the design work following `ieumoffice guide slides design`, writing the style sheet, the outline and one page spec file per slide (`ieumoffice guide slides spec`), and the same page builder the app uses turns them into a pptx, measuring every text box and growing it to its content. Where the app separates the stages into model calls, the CLI separates them into files: `slides check` validates the outline against the planning rules and builds and audits a single page file, then checks it against its outline entry and the style sheet's palette (both found beside the page files), `create --spec <dir>` runs the same checks on every file and refuses to assemble a deck with pages missing or disagreeing with the outline, and `slides replace` rebuilds one slide from its file. `slides audit` runs the app's deterministic layout audit; `slides render` gives the agent PNGs to look at. No model call happens inside ieumoffice.
 
 In Windows PowerShell 5.1, `>` writes UTF-16, and `slides check` then finds no palette in the saved style sheet. Save it with `ieumoffice guide slides templates coral | Out-File -Encoding utf8 deck/style.md` there, or run the command in a shell that writes UTF-8.
@@ -137,8 +145,9 @@ ranges, available ids, sheet names, usage lines) come back as fields in
 
 `ieumoffice merge <template> --data <values> --out <file>` fills `{{key}}`
 placeholders in a `.docx`, `.pptx` or `.xlsx` template from a JSON object
-(a file, inline JSON or `-` for stdin). UTF-8 files and stdin may carry one
-leading BOM; characters inside the JSON values are not removed. Nested objects flatten to dotted keys
+(a file, inline JSON or `-` for stdin). JSON files and stdin accept UTF-8 or
+BOM-declared UTF-16LE/BE. One leading UTF-8 BOM is allowed; characters inside
+the JSON values are not removed. Nested objects flatten to dotted keys
 (`{{a.b}}`); keys may be in any script (`{{이름}}`), made of letters, digits, `_`, `.` and `-`;
 arrays are not expanded and come back in `detail.ignored_keys`;
 whitespace inside the braces is tolerated. The fill runs on the engines' own

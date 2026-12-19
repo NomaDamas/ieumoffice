@@ -64,6 +64,7 @@ import {
   safeExternalUrl,
   saveAsSuggestion,
   shouldDeferAutoSave,
+  recentFileRecordingEnabled,
   showOpenDialogWithMemory,
   showSaveDialogWithMemory,
   helpMenuTemplate,
@@ -137,6 +138,7 @@ import {
   getSlideComments,
   getSlideNotes,
   getSlideTransition,
+  getSlideAdvanceTime,
   elementSpid,
   getSlideAnimations,
   listEmbeddedFonts,
@@ -178,6 +180,7 @@ import { refineComplexWidths, shapedMetricsReady } from './shaped-metrics'
 import { cfbKind, isCfbHeader } from './cfb-sniff'
 import {
   atomicWriteFile,
+  writeJsonAtomic,
   atomicWriteVia,
   withDocumentWriteLock,
 } from '@genoffice/electron-utils/atomic-write'
@@ -568,6 +571,13 @@ export async function saveSessionDeckTo(session: Session, filePath: string): Pro
 }
 
 const RECENT_PATH = () => join(app.getPath('userData'), 'slides-recent.json')
+let recentWrite = Promise.resolve()
+
+function updateRecentFiles(update: () => void | Promise<void>): Promise<void> {
+  const done = recentWrite.then(update)
+  recentWrite = done.catch(() => undefined)
+  return done
+}
 
 /** Settings → General author name, falling back to the OS account */
 function commentAuthorName(): string {
@@ -575,8 +585,10 @@ function commentAuthorName(): string {
 }
 
 async function readRecent(): Promise<string[]> {
+  if (!recentFileRecordingEnabled()) return []
   try {
     const raw = await readFile(RECENT_PATH(), 'utf8')
+    if (!recentFileRecordingEnabled()) return []
     return (JSON.parse(raw) as string[]).filter((p) => existsSync(p))
   } catch {
     return []
@@ -585,6 +597,7 @@ async function readRecent(): Promise<string[]> {
 
 /** the raw recent list, for the shell's folder bookkeeping (no existence filter) */
 export function readSlidesRecentFiles(): string[] {
+  if (!recentFileRecordingEnabled()) return []
   try {
     const parsed: unknown = JSON.parse(readFileSync(RECENT_PATH(), 'utf8'))
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : []
@@ -595,30 +608,33 @@ export function readSlidesRecentFiles(): string[] {
 
 async function pushRecent(path: string): Promise<void> {
   // A headless export is not a document the user opened.
-  if (isHeadlessMode()) return
-  const cur = await readRecent()
-  const next = [path, ...cur.filter((p) => p !== path)].slice(0, 10)
-  try {
+  if (isHeadlessMode() || !recentFileRecordingEnabled()) return
+  await updateRecentFiles(async () => {
+    const cur = await readRecent()
+    if (!recentFileRecordingEnabled()) return
+    const next = [path, ...cur.filter((p) => p !== path)].slice(0, 10)
     await writeFile(RECENT_PATH(), JSON.stringify(next), 'utf8')
-  } catch {
-    /* best-effort */
-  }
+  }).catch(() => undefined)
+}
+
+export function clearSlidesRecentFiles(): Promise<void> {
+  return updateRecentFiles(() => writeJsonAtomic(RECENT_PATH(), []))
 }
 
 /** File renamed externally (shell Home list rename): swap the old path in the recent list for the new one (keeping its position). */
 export async function replaceSlidesRecentFile(oldPath: string, newPath: string): Promise<void> {
-  try {
+  if (!recentFileRecordingEnabled()) return
+  await updateRecentFiles(async () => {
     // Do not use readRecent(): it filters out old paths that no longer exist, so the map would miss
     const raw = await readFile(RECENT_PATH(), 'utf8')
+    if (!recentFileRecordingEnabled()) return
     const cur = JSON.parse(raw) as string[]
     await writeFile(
       RECENT_PATH(),
       JSON.stringify(cur.map((p) => (p === oldPath ? newPath : p))),
       'utf8',
     )
-  } catch {
-    /* best-effort */
-  }
+  }).catch(() => undefined)
 }
 
 /** Shell notification: an open view's file was renamed — sync the session path (subsequent
@@ -1300,6 +1316,18 @@ function adoptEmbeddedFonts(opened: OpenedPptx): void {
   } catch {
     // best-effort as well
   }
+}
+
+/** A new view that opens on another view's deck instead of a blank one: target wc id → source wc id. */
+const sessionShares = new Map<number, number>()
+
+/**
+ * Makes the view `targetWcId` open on the deck shown in `sourceWcId` when it asks for its first
+ * deck: the shell's split of an untitled deck (decision 0228). A saved deck needs nothing, its
+ * second view finds the session by path.
+ */
+export function shareSlidesSession(sourceWcId: number, targetWcId: number): void {
+  if (sessions.has(sourceWcId)) sessionShares.set(targetWcId, sourceWcId)
 }
 
 async function openAndBuild(
@@ -2569,6 +2597,21 @@ export function registerSlidesIpc(): void {
   ipcMain.handle(
     'slides:new-blank',
     async (e, fitWidthPx: number, size?: unknown): Promise<OpenResult> => {
+      // the second pane of an untitled deck the shell split (decision 0228): the deck itself,
+      // not a new one, as a saved deck's second pane attaches by its path
+      const from = sessionShares.get(e.sender.id)
+      sessionShares.delete(e.sender.id)
+      const shared = from === undefined ? undefined : sessions.get(from)
+      if (shared) {
+        sessions.set(e.sender.id, shared)
+        scheduleHistoryNotify(shared)
+        return {
+          path: shared.path,
+          slides: buildAllRenderSlides(shared.opened, fitWidthPx),
+          size: { cx: shared.opened.deck.size.cx, cy: shared.opened.deck.size.cy },
+          defaultFont: deckDefaultFont(shared.opened),
+        }
+      }
       const opened = await openPptx(await createBlankPptx())
       // the renderer's saved default size; anything a .pptx cannot store keeps the template
       const side = (v: unknown): v is number =>
@@ -4674,6 +4717,12 @@ export function registerSlidesIpc(): void {
     const session = sessions.get(e.sender.id)
     const slide = session?.opened.deck.slides[slideIndex]
     return slide ? getSlideTransition(slide) : 'none'
+  })
+
+  // Saved auto-advance times per page (read only; the show's "use saved timings" mode)
+  ipcMain.handle('slides:get-advance-times', (e): Array<number | null> => {
+    const session = sessions.get(e.sender.id)
+    return session ? session.opened.deck.slides.map((slide) => getSlideAdvanceTime(slide)) : []
   })
 
   // Rehearsal timing save: batch-write each page's auto-advance time (<p:transition advTm>, ms)

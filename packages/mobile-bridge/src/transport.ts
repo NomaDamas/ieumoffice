@@ -196,6 +196,10 @@ export interface MobileAppPrefs {
   readonly tipsSeen?: readonly string[]
   /** App version whose "what's new" was last seen; '' means none recorded. */
   readonly lastSeenVersion?: string
+  /** Tell on the home when the store has a newer version. */
+  readonly updateNotice?: boolean
+  /** Store version (`play` on Android) the home already told about; '' means none. */
+  readonly updateNoticeShown?: string
 }
 
 export interface MobileAppPrefsPatch {
@@ -211,6 +215,8 @@ export interface MobileAppPrefsPatch {
   readonly firstRunDone?: boolean
   readonly tipsSeen?: readonly string[]
   readonly lastSeenVersion?: string
+  readonly updateNotice?: boolean
+  readonly updateNoticeShown?: string
 }
 
 export interface ConfiguredProviderSummary {
@@ -230,6 +236,28 @@ export interface MobileAiSettingsSnapshot {
    * Rust always sends it; absent reads as false.
    */
   readonly keyStoreUnavailable?: boolean
+  /**
+   * The person turned Solar Free on (`upstage-free`, decision 0239). Rust keeps it;
+   * absent reads as false (an older backend).
+   */
+  readonly freePartnerOn?: boolean
+  /** Solar Free's two optional consent boxes as last saved; absent = both off */
+  readonly freePartnerDataConsent?: MobileFreePartnerDataConsent
+}
+
+/**
+ * Solar Free's consent record, the same fields as PC's `freePartnerDataConsent`
+ * (`StoredFreePartnerDataConsent`): the webview computes the next value with PC's
+ * `nextFreePartnerDataConsent` and Rust stores it whole.
+ */
+export interface MobileFreePartnerDataConsent {
+  readonly personal: boolean
+  readonly use: boolean
+  readonly at?: string
+  readonly version?: string
+  readonly agreedAt?: string
+  readonly withdrawnAt?: string
+  readonly withdrawalPending?: boolean
 }
 
 /** `mobile_ai_vault_check`: never carries secrets. */
@@ -248,6 +276,12 @@ export interface MobileAiSettingsPatch {
     readonly freeOnly?: boolean
   }
   readonly subscriptionNoticeVersion?: number
+  /** turns Solar Free on or off; off also moves a Solar Free selection back to `auto` */
+  readonly freePartnerOn?: boolean
+  /** replaces the consent record whole */
+  readonly freePartnerDataConsent?: MobileFreePartnerDataConsent
+  /** keeps the saved OpenRouter key and turns "free models only" on or off; on drops a paid model */
+  readonly openrouterFreeOnly?: boolean
 }
 
 export interface ValidateKeyResult {

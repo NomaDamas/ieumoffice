@@ -29,7 +29,8 @@ export const ko = {
   homeHelpRecoveryBody2: '원본 파일은 [완료]를 누를 때 저장돼요.',
   homeHelpRecoveryBody3:
     '저장하기 전에 앱이 꺼졌다면, 다음에 켤 때 [최근] 탭 위에 복구 사본 알림이 떠요. 거기서 되살리면 돼요.',
-  homeHelpRecoveryBody4: '복구 사본이 차지하는 공간은 설정 > 저장 공간에서 보고 지울 수 있어요.',
+  homeHelpRecoveryBody4:
+    '복구 사본이 차지하는 공간은 설정 > 저장 공간과 백업에서 보고 지울 수 있어요.',
 
   homeHelpShareTitle: '공유와 받기',
   homeHelpShareBody1:
@@ -72,4 +73,16 @@ export const ko = {
   homeHelpNew010Ai: 'AI 도우미(처음에는 꺼짐): API 키나 무료 연결로 써요.',
   homeHelpNew010Mobile:
     '공유와 받기, 한글 읽기 화면, 처음 안내, 저장 공간 관리, 읽는 동안 화면 꺼짐 막기',
+  homeHelpNew105SolarFree:
+    '로그인이나 API 키 없이 하루 100번까지 대화할 수 있는 무료 AI, Solar Free가 생겼어요. AI를 켠 뒤 설정의 AI 연결이나 문서의 AI 창에서 시작해요.',
+  homeHelpNew105Word: '워드: 저장하기 전에 보기 모드로 돌아가도 고친 내용이 쪽 화면에 보여요.',
+  homeHelpNew105Epub:
+    '전자책: 어두운 바탕에서도 쪽 번호와 화살표가 잘 보이고, 찾은 낱말이 강조돼요.',
+  homeHelpNew105Landscape: '폰을 가로로 돌려 글을 쓸 때 입력하는 줄이 키보드 위에 보여요.',
+  homeHelpNew105Recovery:
+    '이미 저장했거나 고친 것을 모두 되돌린 문서의 복구 사본 알림이 더는 남지 않아요.',
+  homeHelpNew105ScreenReader: '화면 낭독기가 설정 스위치의 이름과 첫 안내의 글을 읽어요.',
+  homeHelpNew105SharedText: '다른 앱에서 글을 공유하면 새 마크다운 문서로 열려요.',
+  homeHelpNew105FontSize:
+    '시스템 글자 크기를 키워도 워드 문서의 쪽과 줄이 바뀌지 않아요. 앱의 글자는 그대로 커져요.',
 } as const satisfies Record<keyof typeof zh, string>
