@@ -178,6 +178,8 @@ pub fn run() {
             commands::readers::mobile_readers_set_settings,
 
             // T6 home
+            commands::home::update::mobile_app_update_check,
+            commands::home::update::mobile_app_update_start,
             commands::home::mobile_home_list_folders,
             commands::home::mobile_home_link_folder,
             commands::home::mobile_home_unlink_folder,
@@ -217,6 +219,9 @@ pub fn run() {
             commands::ai::relay::mobile_ai_get_custom_endpoint,
             commands::ai::relay::mobile_ai_set_custom_endpoint,
             commands::ai::relay::mobile_ai_clear_custom_endpoint,
+            commands::ai::free_partner::mobile_free_solar_token_present,
+            commands::ai::free_partner::mobile_free_solar_token_clear,
+            commands::ai::free_partner::mobile_free_solar_pow,
             commands::ai::web::mobile_ai_search_start,
             commands::ai::web::mobile_ai_web_fetch_start,
             commands::ai::web::mobile_ai_web_cancel,

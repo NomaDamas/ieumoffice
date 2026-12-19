@@ -32,6 +32,23 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
         jsx: 'automatic',
         define: { 'process.env.NODE_ENV': '"production"' },
         logLevel: 'silent',
+        plugins: [
+          {
+            // as the app's own build does (config/tracks/ai.ts): Solar Free's proof of
+            // work runs in Rust, not in PC's Node worker
+            name: 'mobile-free-partner-pow',
+            setup: (b) =>
+              b.onResolve({ filter: /^\.\/pow$/ }, (args) =>
+                /[\\/]free-partner[\\/]/.test(args.importer)
+                  ? {
+                      path: fileURLToPath(
+                        new URL('../src/renderer/ai/net/freePartnerPow.ts', import.meta.url),
+                      ),
+                    }
+                  : undefined,
+              ),
+          },
+        ],
       })
       css = bundle.outputFiles.find((f) => f.path.endsWith('.css'))!.text
       js = bundle.outputFiles.find((f) => f.path.endsWith('.js'))!.text
@@ -122,6 +139,32 @@ describe.skipIf(!existsSync(chromium.executablePath()))(
       const p = await open(900, 700, 'dock', false)
       expect(await p.evaluate(() => (window as any).gateKind())).toBe('run')
       expect(await p.locator('.mobile-ai-composer-input').isEnabled()).toBe(true)
+    })
+
+    it('opens the connect prompt at its top when nothing is connected', async () => {
+      const p = await open(412, 600, 'sheet', false)
+      await p.evaluate(() =>
+        (window as any).draw({ mode: 'sheet', crowded: false, unconnected: true }),
+      )
+      // closed and opened again, as the panel is each time
+      await p.evaluate(() => (window as any).draw({ mode: 'dock', crowded: false }))
+      await p.evaluate(() =>
+        (window as any).draw({ mode: 'sheet', crowded: false, unconnected: true }),
+      )
+      const title = p.locator('[data-testid="ai-connect-prompt"] .ds-empty-title')
+      await title.waitFor()
+      const at = await p.evaluate(() => {
+        const list = document.querySelector('.mobile-ai-messages') as HTMLElement
+        const heading = list.querySelector('.ds-empty-title') as HTMLElement
+        return {
+          scrolls: list.scrollHeight > list.clientHeight,
+          scrollTop: list.scrollTop,
+          above: list.getBoundingClientRect().top - heading.getBoundingClientRect().top,
+        }
+      })
+      expect(at.scrolls, 'a list shorter than the prompt').toBe(true)
+      expect(at.scrollTop).toBe(0)
+      expect(at.above).toBeLessThanOrEqual(0)
     })
 
     const cases = [

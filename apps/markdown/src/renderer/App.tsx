@@ -1,10 +1,11 @@
+import { loadDocDefaultZoom } from '@genoffice/ui/doc-zoom-pref'
 import {
   captureMarkdownSource,
   roundTripMarkdownEnabled,
   serializeMarkdown,
   type MarkdownSourceSnapshot,
 } from './markdown/roundtripSerializer'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
   AiMark,
   ImageViewer,
@@ -20,6 +21,7 @@ import {
   useAiSidebarEnabled,
   useSplitPaneFocusPing,
   useSplitPaneRole,
+  LiveSplit,
   createZoomWheelClassifier,
   wheelZoomStepPercent,
   printLayoutText,
@@ -32,6 +34,7 @@ import {
   runHeadlessRendererExport,
 } from '@genoffice/electron-utils/headless-export'
 import { countContextWords, createDazziContextEmitter, truncateContextText } from '@genoffice/electron-utils/dazzi-context-bridge'
+import { safeExternalUrl } from '@genoffice/electron-utils/safe-external-url'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { FindPanel, type FindFocusRequest, type FindPanelStrings } from '@genoffice/ui'
 import type { Editor } from '@tiptap/core'
@@ -73,7 +76,7 @@ import { applyEditorFont, rememberEditorFont, storedEditorFont } from './editor-
 import { ImageHostDialog } from './components/ImageHostDialog'
 import { RedactMenu } from './components/RedactMenu'
 import { OutlinePane } from './components/OutlinePane'
-import { SourcePane } from './components/SourcePane'
+import { SourcePane, type SourcePaneHandle } from './components/SourcePane'
 import { SlashMenu, type SlashMenuHandle } from './components/SlashMenu'
 import { WikiSuggestMenu, type WikiSuggestMenuHandle } from './components/WikiSuggestMenu'
 import { BacklinksPane } from './components/BacklinksPane'
@@ -91,9 +94,15 @@ import { EDIT_QUEUE_MAX, selectionForAnchor, type EditQueueItem } from './ai/edi
 import { addQueueAnchor, clearQueueAnchors, removeQueueAnchors } from './editor/aiQueueAnchors'
 import { DOCX_MAX_IMAGE_PX, exportDocxBytes } from './export/docxExport'
 import { decodeImageDataUrl, toDocxImage } from './export/exportImage'
-import { buildPrintHtml } from './export/printHtml'
+import { buildPrintHtml, buildPrintHtmlWithCursor } from './export/printHtml'
 import { PrintPreviewDialog, type PrintPreviewContent } from './print/PrintPreviewDialog'
 import { selectionPrintRoot, sourcePrintRoot } from './print/print-content'
+import {
+  cursorTargetFromBlockIndex,
+  cursorTargetFromProseMirror,
+  topLevelBlockIndexFromSource,
+  type PrintCursorTarget,
+} from './print/print-cursor-page'
 import { diagramSvgToPng, renderDiagram } from './editor/diagrams'
 import type { DiagramLanguage } from './editor/diagrams'
 import type { ExportFormat, SaveMode } from '../shared/ipc'
@@ -179,6 +188,16 @@ export function exportBaseName(path: string | null, editor: Editor): string {
   )
 }
 
+function followEditorLink(event: MouseEvent<HTMLDivElement>): void {
+  if (event.defaultPrevented || !(event.ctrlKey || event.metaKey)) return
+  if (!(event.target instanceof Element)) return
+  const href = event.target.closest('a[href]')?.getAttribute('href')
+  const target = safeExternalUrl(href, { allowedProtocols: ['http:', 'https:', 'mailto:'] })
+  if (!target) return
+  event.preventDefault()
+  window.open(target, '_blank', 'noopener')
+}
+
 export default function App() {
   const { lang, t } = useI18n()
   // Fallback focus ping: the shell is told whenever this window gains focus
@@ -242,6 +261,7 @@ export default function App() {
   const [graphOpen, setGraphOpen] = useState(false)
   const [sourceViewOpen, setSourceViewOpen] = useState(false)
   const [sourceText, setSourceText] = useState('')
+  const sourcePaneRef = useRef<SourcePaneHandle | null>(null)
   const sourceViewOpenRef = useRef(false)
   const pendingSourceRef = useRef<string | null>(null)
   const sourceApplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -288,6 +308,20 @@ export default function App() {
   }, [])
   const [outlineItems, setOutlineItems] = useState<OutlineItem[]>([])
   const [zoom, setZoom] = useState(100)
+  // Settings → General "Default document zoom": start there unless the user
+  // already changed the zoom before the answer came back.
+  useEffect(() => {
+    let alive = true
+    void loadDocDefaultZoom(window.markdownApi.getDocDefaultZoom).then((percent) => {
+      if (alive)
+        setZoom((current) =>
+          current === 100 ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, percent)) : current,
+        )
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const statusRef = useRef<LoadStatus>('loading')
   const dirtyRef = useRef(false)
@@ -689,8 +723,55 @@ export default function App() {
     // pane for the show: the chord must not leave an invisible view behind.
     if (sourceMode || presenting) return
     if (sourceViewOpenRef.current) closeSource()
-    else openSource()
+    else {
+      setSplitOrientation(null)
+      openSource()
+    }
   }, [closeSource, openSource, presenting, sourceMode])
+
+  // 창 나누기 (docs/plans/live-split.md, decision 0228): one document in two panes. The editor's
+  // own scroll box stays the edited one; the other pane is a copy of it, kept up to date, that
+  // trades places with it when pressed, the caret going where the press was. Only the block
+  // editor splits: a .txt/.json source and the side source view stay as they are.
+  const [splitOrientation, setSplitOrientation] = useState<'side' | 'stack' | null>(null)
+  const panesRef = useRef<HTMLDivElement>(null)
+  const liveSplitRef = useRef<LiveSplit | null>(null)
+  const splitAllowed = !sourceMode && !sourceViewOpen && !presenting && status === 'ready'
+  useEffect(() => {
+    const area = panesRef.current
+    const real = scrollRef.current
+    if (!splitOrientation || !splitAllowed || !editor || !area || !real) {
+      liveSplitRef.current?.close()
+      liveSplitRef.current = null
+      return
+    }
+    if (liveSplitRef.current?.isOpen) {
+      liveSplitRef.current.setOrientation(splitOrientation)
+      return
+    }
+    liveSplitRef.current = new LiveSplit({
+      area,
+      real,
+      orientation: splitOrientation,
+      placeCaret: (x, y) => {
+        const at = editor.view.posAtCoords({ left: x, top: y })
+        if (at) {
+          editor.chain().focus(undefined, { scrollIntoView: false }).setTextSelection(at.pos).run()
+        } else editor.commands.focus(undefined, { scrollIntoView: false })
+      },
+      onClosed: () => {
+        liveSplitRef.current = null
+        setSplitOrientation(null)
+      },
+    })
+  }, [splitOrientation, splitAllowed, editor])
+  useEffect(() => () => liveSplitRef.current?.close(), [])
+  useEffect(() => {
+    const off = window.aiOfficeSplit?.onDocumentSplit?.((orientation) => {
+      setSplitOrientation(orientation)
+    })
+    return () => off?.()
+  }, [])
 
   const restoreAfterPresent = useCallback(() => {
     setPresenting(false)
@@ -1092,25 +1173,52 @@ export default function App() {
   const buildMarkdownPrintSnapshot = useCallback(() => {
     const current = editorRef.current
     if (!current || statusRef.current !== 'ready') return null
+    if (!sourceMode && sourceViewOpenRef.current) flushSource()
     const title =
       (filePathRef.current
         ? filePathRef.current.replace(/^.*[/\\]/, '').replace(/\.(md|markdown|txt|json)$/i, '')
         : deriveAutoFileName(current)) || 'Untitled'
     let printRoot: HTMLElement = current.view.dom
     let selectionRoot: HTMLElement | null
+    let cursorTarget: PrintCursorTarget | null
     if (sourceMode) {
       printRoot = sourcePrintRoot(sourceTextRef.current)
       const picked = sourceRef.current?.selectedText() ?? ''
       selectionRoot = picked ? sourcePrintRoot(picked) : null
+      const offset = sourceRef.current?.cursorOffset() ?? null
+      cursorTarget = offset !== null ? { kind: 'source-offset', offset } : null
     } else {
       selectionRoot = selectionPrintRoot(current.view)
+      if (sourceViewOpenRef.current) {
+        const info = sourcePaneRef.current?.cursorInfo()
+        let blockIndex: number | null = null
+        if (info) {
+          const parsed = parseDocText(info.text)
+          const body = stripLegacyFencedDivs(parsed.body)
+          const map = buildSourceMap(current, current.state.doc, body) ?? sourceMapRef.current
+          blockIndex = topLevelBlockIndexFromSource(
+            info.text,
+            info.offset,
+            parsed.frontmatter.length,
+            map,
+          )
+        }
+        cursorTarget =
+          cursorTargetFromBlockIndex(current.view.dom, blockIndex) ??
+          cursorTargetFromProseMirror(current.view)
+      } else {
+        cursorTarget = cursorTargetFromProseMirror(current.view)
+      }
     }
+    const marked = cursorTarget ? buildPrintHtmlWithCursor(printRoot, title, cursorTarget) : null
     return {
       html: buildPrintHtml(printRoot, title),
+      previewHtml: marked?.html ?? null,
+      cursorMarkerId: marked?.markerId ?? null,
       selectionHtml: selectionRoot ? buildPrintHtml(selectionRoot, title) : null,
       title,
     }
-  }, [sourceMode])
+  }, [flushSource, sourceMode])
 
   const printDoc = useCallback(
     (initialDestination?: string) => {
@@ -1615,6 +1723,8 @@ export default function App() {
         onToggleFrontmatter={() => setFmOpen((v) => !v)}
         sourceViewOpen={sourceViewOpen}
         onToggleSource={toggleSource}
+        splitOpen={splitOrientation !== null && splitAllowed}
+        onToggleSplit={() => setSplitOrientation((on) => (on ? null : 'side'))}
         outlineOpen={outlineOpen}
         onToggleOutline={() => setOutlineOpen((v) => !v)}
         backlinksOpen={backlinksOpen}
@@ -1728,17 +1838,20 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div
-                className={`editor-scroll${sourceViewOpen ? ' source-off' : ''}`}
-                ref={scrollRef}
-              >
-                <div className="doc-page" style={{ zoom: zoom / 100 }}>
-                  {fmOpen && <FrontmatterPanel value={fmText} onChange={onFrontmatterChange} />}
-                  <EditorContent editor={editor} />
+              <div className="editor-panes" ref={panesRef}>
+                <div
+                  className={`editor-scroll${sourceViewOpen ? ' source-off' : ''}`}
+                  ref={scrollRef}
+                >
+                  <div className="doc-page" style={{ zoom: zoom / 100 }}>
+                    {fmOpen && <FrontmatterPanel value={fmText} onChange={onFrontmatterChange} />}
+                    <EditorContent editor={editor} onClick={followEditorLink} />
+                  </div>
                 </div>
               </div>
               {sourceViewOpen && (
                 <SourcePane
+                  ref={sourcePaneRef}
                   value={sourceText}
                   onChange={onSourceChange}
                   onFocusChange={onSourceFocusChange}
@@ -1864,6 +1977,8 @@ export default function App() {
       {printPreview !== null && (
         <PrintPreviewDialog
           html={printPreview.html}
+          previewHtml={printPreview.previewHtml}
+          cursorMarkerId={printPreview.cursorMarkerId}
           selectionHtml={printPreview.selectionHtml}
           title={printPreview.title}
           initialDestination={printPreview.initialDestination}

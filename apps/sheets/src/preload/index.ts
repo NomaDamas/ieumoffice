@@ -20,6 +20,7 @@ import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
 import { createPrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
 import { DAZZI_HOST_BRIDGE_KEY, dazziHostBridge } from '@genoffice/electron-utils/dazzi-context-bridge'
+import { FREE_SOLAR_BRIDGE_KEY, freeSolarBridge } from '@genoffice/electron-utils/free-solar-bridge'
 
 import type { AiChatResponse, AiSettings, AiStreamChunk } from '@genoffice/ai-provider'
 import { SUBSCRIPTION_IPC_CHANNELS } from '@genoffice/ai-provider/browser'
@@ -1003,6 +1004,8 @@ contextBridge.exposeInMainWorld(PROJECT_FOLDER_BRIDGE_KEY, projectFolderBridge(i
 contextBridge.exposeInMainWorld('aiOfficeSplit', splitPaneBridge(ipcRenderer))
 // Settings' AI switch: the screen only reads it and hears changes (hides its AI parts)
 const appChoice = appChoiceBridge()
+// Solar Free: where it stands and the person's own Upstage key, for the model chip and the AI pane
+contextBridge.exposeInMainWorld(FREE_SOLAR_BRIDGE_KEY, freeSolarBridge())
 contextBridge.exposeInMainWorld(APP_CHOICE_BRIDGE_KEY, {
   get: appChoice.get,
   onChange: appChoice.onChange,
@@ -3116,7 +3119,14 @@ function isStyleEdit(input: unknown): boolean {
       (value.color === undefined || isHexColor(value.color)) &&
       Object.keys(value).every((key) => ['style', 'color'].includes(key)))
   if (
-    ![input.borderTop, input.borderBottom, input.borderLeft, input.borderRight].every(isBorderEdge)
+    ![
+      input.borderTop,
+      input.borderBottom,
+      input.borderLeft,
+      input.borderRight,
+      input.borderDiagonalDown,
+      input.borderDiagonalUp,
+    ].every(isBorderEdge)
   ) {
     return false
   }
@@ -3187,6 +3197,8 @@ function isStyleEdit(input: unknown): boolean {
         'borderBottom',
         'borderLeft',
         'borderRight',
+        'borderDiagonalDown',
+        'borderDiagonalUp',
       ].includes(key),
     )
   )

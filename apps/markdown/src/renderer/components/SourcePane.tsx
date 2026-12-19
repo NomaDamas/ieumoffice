@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react'
 import { useI18n } from '../i18n/locale'
 import { webHref } from '../editor/markdownLinkHref'
 import {
@@ -19,6 +27,11 @@ import {
   type SourcePair,
   type SourceRange,
 } from '../editor/markdownSourceSyntax'
+
+export interface SourcePaneHandle {
+  /** caret (or selection start) offset and current textarea value */
+  cursorInfo(): { offset: number; text: string } | null
+}
 
 interface Props {
   value: string
@@ -46,9 +59,12 @@ function pairAt(
   }
 }
 
-export function SourcePane({ value, onChange, onFocusChange }: Props) {
+export const SourcePane = forwardRef<SourcePaneHandle, Props>(function SourcePane(
+  { value, onChange, onFocusChange },
+  ref,
+) {
   const { t } = useI18n()
-  const ref = useRef<HTMLTextAreaElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pairs = useRef<SourcePair[]>([])
   const link = useRef<SourceLink | null>(null)
   const lastValue = useRef(value)
@@ -57,18 +73,18 @@ export function SourcePane({ value, onChange, onFocusChange }: Props) {
   const composing = useRef(false)
 
   useEffect(() => {
-    ref.current?.focus()
+    textareaRef.current?.focus()
   }, [])
 
   useLayoutEffect(() => {
-    if (ref.current?.value === lastValue.current) return
-    lastValue.current = ref.current?.value ?? value
+    if (textareaRef.current?.value === lastValue.current) return
+    lastValue.current = textareaRef.current?.value ?? value
     pairs.current = []
     link.current = null
   }, [value])
 
   useLayoutEffect(() => {
-    const element = ref.current
+    const element = textareaRef.current
     if (!element) return
     const beforeInput = (event: InputEvent) => {
       if (pairs.current.length === 0 && link.current === null) return
@@ -301,6 +317,13 @@ export function SourcePane({ value, onChange, onFocusChange }: Props) {
     insertLink(element, range, escaped)
   }
 
+  useImperativeHandle(ref, () => ({
+    cursorInfo: () =>
+      textareaRef.current
+        ? { offset: textareaRef.current.selectionStart, text: textareaRef.current.value }
+        : null,
+  }))
+
   return (
     <div className="source-pane">
       <div className="source-head">
@@ -314,7 +337,7 @@ export function SourcePane({ value, onChange, onFocusChange }: Props) {
             if (event.button === 0) event.preventDefault()
           }}
           onClick={() => {
-            const element = ref.current
+            const element = textareaRef.current
             if (element && !composing.current) focusLinkDestination(element, selectionOf(element))
           }}
         >
@@ -322,7 +345,7 @@ export function SourcePane({ value, onChange, onFocusChange }: Props) {
         </button>
       </div>
       <textarea
-        ref={ref}
+        ref={textareaRef}
         className="source-textarea"
         value={value}
         spellCheck={false}
@@ -354,4 +377,4 @@ export function SourcePane({ value, onChange, onFocusChange }: Props) {
       />
     </div>
   )
-}
+})

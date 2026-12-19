@@ -3749,6 +3749,49 @@ th.cell-rev-del {
   display: none;
 }
 
+/* All Markup: a deleted picture is struck through and faded as deleted text
+   is, an inserted one underlined as inserted text is, in the author's ink */
+.doc-protected[data-block-rev] .doc-img-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.doc-protected[data-block-rev='del'] .doc-img-wrap {
+  opacity: 0.72;
+}
+
+.doc-protected[data-block-rev='del'] .doc-img-wrap::after {
+  top: 50%;
+  border-top: 2px solid var(--rev-del-ink, var(--docs-paper-rev-ink));
+}
+
+.doc-protected[data-block-rev='ins'] .doc-img-wrap::after {
+  bottom: -3px;
+  border-top: 2px solid var(--rev-ins-ink, var(--docs-paper-rev-ink));
+}
+
+/* a block deleted or inserted as a whole (a replaced figure): out of the
+   flow where the view shows the document as accepted, or as rejected */
+.rev-display-none .doc-protected[data-block-rev='del'],
+.rev-display-simple .doc-protected[data-block-rev='del'],
+.rev-display-original .doc-protected[data-block-rev='ins'] {
+  display: none;
+}
+
+/* the views that show the result plain draw a kept figure without its cue */
+.rev-display-none .doc-protected[data-block-rev] .doc-img-wrap::after,
+.rev-display-simple .doc-protected[data-block-rev] .doc-img-wrap::after,
+.rev-display-original .doc-protected[data-block-rev] .doc-img-wrap::after {
+  content: none;
+}
+
+.rev-display-original .doc-protected[data-block-rev='del'] .doc-img-wrap {
+  opacity: 1;
+}
+
 .rev-display-none .has-move-to,
 .rev-display-simple .has-move-to {
   background: none;
@@ -7560,6 +7603,22 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
   text-align: center;
 }
 
+/* Paragraphs are positioned (lead shift) and so paint over floats: lift the
+   side-wrapped picture above the text beside it or clicks on it (select,
+   resize, move) land in the next paragraph, as with floating tables below */
+.doc-page
+  .doc-protected:is(
+    .img-wrap-square-left,
+    .img-wrap-tight-left,
+    .img-wrap-through-left,
+    .img-wrap-square-right,
+    .img-wrap-tight-right,
+    .img-wrap-through-right
+  ) {
+  position: relative;
+  z-index: 1;
+}
+
 /* floating tables (w:tblpPr): text flows around the free side. Paragraphs are
    positioned (lead shift) and so paint over floats; lift the table above the
    following paragraph's full-width box or clicks on its cells land there */
@@ -7608,6 +7667,28 @@ body.docs-crop-active .doc-protected[data-doc-protected='image'] .doc-img-wrap {
    content (negative z-index stays above the paper: no intermediate background) */
 .img-wrap-behind > .doc-img-wrap {
   z-index: -1;
+}
+
+/* the text over a selected behind-text picture's handle shows the handle's
+   cursor (imageResizePlugin finds the covered handle by geometry) */
+.ProseMirror:is([data-covered-handle='nw'], [data-covered-handle='se']),
+.ProseMirror:is([data-covered-handle='nw'], [data-covered-handle='se']) * {
+  cursor: nwse-resize !important;
+}
+
+.ProseMirror:is([data-covered-handle='ne'], [data-covered-handle='sw']),
+.ProseMirror:is([data-covered-handle='ne'], [data-covered-handle='sw']) * {
+  cursor: nesw-resize !important;
+}
+
+.ProseMirror:is([data-covered-handle='n'], [data-covered-handle='s']),
+.ProseMirror:is([data-covered-handle='n'], [data-covered-handle='s']) * {
+  cursor: ns-resize !important;
+}
+
+.ProseMirror:is([data-covered-handle='e'], [data-covered-handle='w']),
+.ProseMirror:is([data-covered-handle='e'], [data-covered-handle='w']) * {
+  cursor: ew-resize !important;
 }
 
 .ProseMirror-focused
@@ -11279,7 +11360,8 @@ body.docs-crop-active
     height: auto !important;
   }
 
-  .split-pane,
+  .live-split-mirror,
+  .live-split-divider,
   .read-exit {
     display: none !important;
   }
@@ -11303,7 +11385,7 @@ body.docs-crop-active
 .read-mode .nav-pane,
 .read-mode .find-panel,
 .read-mode .comments-pane,
-.read-mode .split-pane {
+.read-mode .live-split-divider {
   display: none !important;
 }
 
@@ -11618,52 +11700,26 @@ body.docs-crop-active
   background-clip: content-box;
 }
 
-/* ---- Split: read-only second pane with independent scrolling ---- */
+/* ---- 창 나누기 (decision 0228): the editor's box and a live copy beside or below it ---- */
 
-.split-pane {
-  height: 42%;
-  min-height: 160px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  border-top: 3px solid var(--border-strong);
-  background: var(--canvas);
+.live-split-mirror {
+  cursor: default;
+  user-select: none;
 }
 
-.split-pane-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 12px;
-  font-size: 12px;
-  color: var(--text-dim);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+/* the copy only takes presses as a whole; nothing in it reacts on its own */
+.live-split-mirror * {
+  pointer-events: none !important;
 }
 
-.split-pane-close {
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 15px;
-  line-height: 1;
-  color: var(--text);
-  padding: 0 4px;
+.live-split-divider {
+  background: var(--border-strong);
+  touch-action: none;
 }
 
-.split-pane-close:hover {
-  color: var(--word-blue);
-}
-
-.split-pane-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 18px 24px 60px;
-}
-
-/* preview copy: not interactive (clicks/links disabled) */
-.split-doc {
-  pointer-events: none;
+.live-split-divider:hover,
+.live-split-divider.dragging {
+  background: var(--word-blue);
 }
 
 /* ---- Design → Watermark: diagonal ghost text across the page ---- */

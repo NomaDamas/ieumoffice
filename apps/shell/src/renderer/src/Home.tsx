@@ -13,6 +13,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   ReactElement,
 } from 'react'
+import { IconClose } from '@genoffice/ui/icons'
 import logoLockup from './assets/genoffice-logo.svg'
 import iconDocx from './assets/file-docx.svg'
 import iconXlsx from './assets/file-xlsx.svg'
@@ -25,7 +26,13 @@ import iconHwp from './assets/file-hwp.svg'
 import iconEpub from './assets/file-epub.svg'
 import iconDiagram from './assets/file-diagram.svg'
 import iconWhiteboard from './assets/file-whiteboard.svg'
+import iconImage from './assets/file-image.svg'
 import { placeFolderMenu } from './folder-menu-position'
+import {
+  canQuickRemoveRecentRow,
+  isRecentRowRemoveKey,
+  nextRecentFocusIndex,
+} from './recent-list-actions'
 import type {
   FolderEntry,
   FolderListing,
@@ -61,6 +68,7 @@ import {
   openGenerateWithPaths,
 } from './generate/home-entry'
 import { HOME_KIND_LABEL, useHomeKinds } from './SettingsHomeKinds'
+import { ClearRecentFilesButton, useRecentFileSettings } from './SettingsRecentFiles'
 import { visibleHomeKinds, type HomeKind } from '../../shared/home-kinds'
 import { hiddenNewDocumentKinds, isEditorItemId } from '../../shared/editor-choice'
 import type { SettingsTarget } from './SettingsModal'
@@ -69,6 +77,7 @@ import { onFilesChanged } from './file-events'
 import { firstConnectionNoticeShown, useAiFeaturesOn } from './ai-features'
 import { FirstConnectionDialog } from './FirstConnectionNotice'
 import { LaunchRecoveryList } from './RecoveryList'
+import { MobileStoreHomeCard } from './MobileStore'
 import { OneTimeEditorPick } from './editor-choice/OneTimeEditorPick'
 import type { SubscriptionConnection } from './subscription-client'
 import { homeAiEntry } from './subscription-status'
@@ -146,13 +155,20 @@ const FILE_ICONS: Record<string, string> = {
   excalidraw: iconWhiteboard,
   'excalidraw.png': iconWhiteboard,
   'excalidraw.svg': iconWhiteboard,
+  png: iconImage,
+  jpg: iconImage,
+  jpeg: iconImage,
+  jfif: iconImage,
+  webp: iconImage,
+  gif: iconImage,
+  bmp: iconImage,
 }
 
 /* Formats the open-local card advertises. Too long for the card at any window
    width, so it ellipsizes and a hover ScreenTip carries the full list. Keep in
    sync with the main-process open-dialog filter (OPEN_DIALOG_EXTENSIONS). */
 const OPEN_LOCAL_EXTENSIONS =
-  '.docx / .doc / .odt / .xlsx / .xlsm / .xls / .csv / .tsv / .ods / .pptx / .ppt / .pdf / .md / .html / .xmind / .mm / .hwp / .hwpx / .epub / .drawio / .dio / .drawio.svg / .drawio.png / .vsdx / .whiteboard / .excalidraw'
+  '.docx / .doc / .odt / .xlsx / .xlsm / .xls / .csv / .tsv / .ods / .pptx / .ppt / .pdf / .md / .html / .xmind / .mm / .hwp / .hwpx / .epub / .drawio / .dio / .drawio.svg / .drawio.png / .vsdx / .whiteboard / .excalidraw / .png / .jpg / .webp / .gif / .bmp'
 
 /** drag payload of home file/folder rows (JSON array of absolute paths) */
 const DRAG_PATHS_MIME = 'application/x-genoffice-paths'
@@ -370,6 +386,7 @@ const FILTERS: { key: string; label: StringKey }[] = [
   { key: 'epub', label: 'filterEpub' },
   { key: 'drawio', label: 'filterDiagram' },
   { key: 'whiteboard', label: 'filterWhiteboard' },
+  { key: 'image', label: 'filterImage' },
 ]
 
 /** sidebar filter keys that stand for a family of extensions (mirrors recent-files.ts) */
@@ -383,6 +400,7 @@ const FILTER_FAMILY: Record<string, readonly string[]> = {
   xmind: ['xmind', 'mm'],
   drawio: ['drawio', 'dio', 'drawio.svg', 'drawio.png', 'vsdx'],
   whiteboard: ['whiteboard', 'excalidraw', 'excalidraw.png', 'excalidraw.svg'],
+  image: ['png', 'jpg', 'jpeg', 'jfif', 'webp', 'gif', 'bmp'],
 }
 
 function matchesFilter(entry: RecentEntry, filter: string): boolean {
@@ -1224,15 +1242,26 @@ export function Home({
   const offKinds = hiddenNewDocumentKinds(homeKinds, { off: appChoice.off.filter(isEditorItemId) })
   const shownKinds = visibleHomeKinds(homeKinds).filter((kind) => !offKinds.includes(kind))
   // ── Paged list state (rows loaded for the current view + filter) ──
-  const [entries, setEntries] = useState<RecentEntry[]>([])
-  /** total count under the current view + filter (not just the loaded rows) */
-  const [listTotal, setListTotal] = useState(0)
+  const [listPage, setListPage] = useState<{
+    view: 'recent' | 'starred'
+    entries: RecentEntry[]
+    total: number
+    settings: ReturnType<typeof useRecentFileSettings>
+  } | null>(null)
   /** sidebar Recent / Starred counts under the active type filter */
   const [navCounts, setNavCounts] = useState({ recent: 0, starred: 0 })
   const [loadingMore, setLoadingMore] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth)
   const sidebarRef = useRef<HTMLElement>(null)
-  const [view, setView] = useState<'recent' | 'starred'>('recent')
+  const recentSettings = useRecentFileSettings()
+  const [requestedView, setView] = useState<'recent' | 'starred'>('recent')
+  const view = recentSettings?.showOnHome ? requestedView : 'starred'
+  const visiblePage =
+    listPage?.view === view &&
+    listPage.settings === recentSettings &&
+    (view !== 'recent' || recentSettings?.record)
+  const entries = visiblePage ? listPage.entries : []
+  const listTotal = visiblePage ? listPage.total : 0
   // the knowledge-base ask panel takes over the content area the same way
   const [askMode, setAskMode] = useState(false)
   // AI features off (editor choice spec 8.1): no ask panel, agent entry or other AI part
@@ -1463,8 +1492,7 @@ export function Home({
     const secondary = view === 'recent' ? window.aiOffice.starred : window.aiOffice.recents
     void primary({ offset: 0, limit, ext, group }).then((page) => {
       if (seq !== requestSeq.current) return
-      setEntries(page.entries)
-      setListTotal(page.total)
+      setListPage({ view, entries: page.entries, total: page.total, settings: recentSettings })
       setNavCounts((prev) =>
         view === 'recent'
           ? { ...prev, recent: visiblePageCount(page) }
@@ -1503,7 +1531,7 @@ export function Home({
 
   useEffect(() => {
     reloadRef.current(false)
-  }, [view, filter, groupFilter])
+  }, [view, filter, groupFilter, recentSettings])
 
   const q = searchQuery.trim()
   useEffect(() => {
@@ -1529,7 +1557,7 @@ export function Home({
     }
     timer = window.setTimeout(run, 150)
     return () => window.clearTimeout(timer)
-  }, [q, filter])
+  }, [q, filter, recentSettings])
 
   // Jev judges the top local hits once they settle; the main process answers null when reranking is off.
   // The key changes only with the query, filter or candidate set, so index polls do not restart the timer.
@@ -1589,8 +1617,15 @@ export function Home({
     void api({ offset: entriesLen.current, limit: PAGE_SIZE, ext }).then((page) => {
       setLoadingMore(false)
       if (seq !== requestSeq.current) return
-      setEntries((prev) => [...prev, ...page.entries])
-      setListTotal(page.total)
+      setListPage((prev) => ({
+        view,
+        entries: [
+          ...(prev?.view === view && prev.settings === recentSettings ? prev.entries : []),
+          ...page.entries,
+        ],
+        total: page.total,
+        settings: recentSettings,
+      }))
     })
   }
   const loadMoreRef = useRef(loadMore)
@@ -1833,8 +1868,19 @@ export function Home({
   }
 
   const removeRecent = (paths: string[]) => {
+    const drop = new Set(paths)
+    if (hoveredFilePathRef.current && drop.has(hoveredFilePathRef.current)) {
+      hoveredFilePathRef.current = null
+    }
     setRowMenu(null)
     setSelected(new Set())
+    setListPage((prev) => {
+      if (!prev || prev.view !== 'recent') return prev
+      const nextEntries = prev.entries.filter((entry) => !drop.has(entry.path))
+      const removed = prev.entries.length - nextEntries.length
+      if (removed === 0) return prev
+      return { ...prev, entries: nextEntries, total: Math.max(0, prev.total - removed) }
+    })
     void window.aiOffice.removeRecent(paths).then(refresh)
   }
 
@@ -2447,6 +2493,12 @@ export function Home({
     const editable = editableAt(entry.path)
     const canDelete =
       context === 'folder' ? folderSelectedPaths.length === 0 : selectedPaths.length === 0
+    const canQuickRemove = canQuickRemoveRecentRow({
+      context,
+      view,
+      selectedCount: selectedPaths.length,
+      isRenaming,
+    })
     return (
       <li className="recent-row" key={entry.path}>
         <div
@@ -2467,9 +2519,33 @@ export function Home({
             else void window.aiOffice.openPath(entry.path)
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && event.target === event.currentTarget) {
+            if (event.target !== event.currentTarget) return
+            if (event.key === 'Enter') {
               if (entry.missing) setConfirmMissing(entry)
               else void window.aiOffice.openPath(entry.path)
+              return
+            }
+            if (
+              canQuickRemove &&
+              isRecentRowRemoveKey({
+                key: event.key,
+                metaKey: event.metaKey,
+                ctrlKey: event.ctrlKey,
+                altKey: event.altKey,
+                shiftKey: event.shiftKey,
+                isComposing: event.nativeEvent.isComposing,
+              })
+            ) {
+              event.preventDefault()
+              const list = event.currentTarget.closest('.recent-list')
+              const items = Array.from(list?.querySelectorAll<HTMLElement>('.recent-item') ?? [])
+              const nextIdx = nextRecentFocusIndex(items.length, items.indexOf(event.currentTarget))
+              removeRecent([entry.path])
+              if (nextIdx >= 0 && list) {
+                requestAnimationFrame(() => {
+                  list.querySelectorAll<HTMLElement>('.recent-item')[nextIdx]?.focus()
+                })
+              }
             }
           }}
         >
@@ -2534,6 +2610,17 @@ export function Home({
             ref={rowMenu === entry.path ? rowMenuWrapRef : undefined}
             onClick={(event) => event.stopPropagation()}
           >
+            {canQuickRemove && (
+              <button
+                type="button"
+                className="row-remove-btn"
+                title={t('removeFromList')}
+                aria-label={t('removeFromList')}
+                onClick={() => removeRecent([entry.path])}
+              >
+                <IconClose size={14} />
+              </button>
+            )}
             <button
               className="more-btn"
               aria-label={t('moreActions')}
@@ -3048,7 +3135,13 @@ export function Home({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!active) return
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.defaultPrevented || event.ctrlKey || event.altKey) return
+      const isMacDelete =
+        navigator.platform.toLowerCase().includes('mac') &&
+        event.metaKey &&
+        !event.shiftKey &&
+        event.key === 'Backspace'
+      if (event.metaKey && !isMacDelete) return
       const target = event.target as HTMLElement | null
       const tag = target?.tagName
       if (
@@ -3083,6 +3176,14 @@ export function Home({
           const toOpen = quickLookPath
           closeQuickLook()
           void window.aiOffice.openPath(toOpen)
+          return
+        }
+        if ((!event.shiftKey && event.key === 'Delete') || isMacDelete) {
+          event.preventDefault()
+          event.stopPropagation()
+          const toDelete = quickLookPath
+          closeQuickLook()
+          deleteFiles([toDelete])
           return
         }
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -3248,6 +3349,7 @@ export function Home({
             <h1 className="hero-title">{t(greetAskKey)}</h1>
           </div>
           {renderQuickCards()}
+          <MobileStoreHomeCard />
         </section>
 
         <section
@@ -3355,6 +3457,7 @@ export function Home({
                   {view === 'recent' ? t('secRecent') : t('secStarred')}
                 </span>
                 <span className="file-count">{fileCountLabel(listTotal, lang, t)}</span>
+                {view === 'recent' && <ClearRecentFilesButton />}
               </div>
             )}
           </div>
@@ -3459,23 +3562,25 @@ export function Home({
           )}
         </div>
         <nav className="sidebar-nav">
-          <button
-            className={`nav-item${activeNav === 'recent' ? ' active' : ''}`}
-            aria-current={activeNav === 'recent' ? 'page' : undefined}
-            onClick={() => changeView('recent')}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
-              <path
-                d="M8 4.8V8l2.2 1.6"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="nav-label">{t('navRecent')}</span>
-            <span className="nav-count">{navCounts.recent}</span>
-          </button>
+          {recentSettings?.showOnHome && (
+            <button
+              className={`nav-item${activeNav === 'recent' ? ' active' : ''}`}
+              aria-current={activeNav === 'recent' ? 'page' : undefined}
+              onClick={() => changeView('recent')}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
+                <path
+                  d="M8 4.8V8l2.2 1.6"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="nav-label">{t('navRecent')}</span>
+              <span className="nav-count">{recentSettings.record ? navCounts.recent : 0}</span>
+            </button>
+          )}
           <button
             className={`nav-item${activeNav === 'starred' ? ' active' : ''}`}
             aria-current={activeNav === 'starred' ? 'page' : undefined}
@@ -3654,7 +3759,11 @@ export function Home({
             onOpenAiSettings={() => setSettingsRequest({ section: 'aiApiKey' })}
             openChatRequest={askOpenChat}
             onOpenPath={(path) => void window.aiOffice.openPath(path)}
-            onGoToRecents={() => changeView('recent')}
+            onGoToRecents={
+              recentSettings?.showOnHome && recentSettings.record
+                ? () => changeView('recent')
+                : undefined
+            }
           />
         </Suspense>
       ) : (
@@ -3836,6 +3945,11 @@ export function Home({
               }}
               onRevealInFolder={() => {
                 void window.aiOffice.revealPath(quickLookPath)
+              }}
+              onDelete={() => {
+                const target = quickLookPath
+                closeQuickLook()
+                deleteFiles([target])
               }}
               onClose={closeQuickLook}
             />

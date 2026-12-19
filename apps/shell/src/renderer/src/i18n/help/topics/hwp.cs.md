@@ -21,7 +21,14 @@ GenOffice otevírá a upravuje dokumenty Hangul `.hwp` a `.hwpx` na kartě a pod
 
 - Otevřete sloupec poznámek z horní lišty nebo přes **Vložit > Poznámka** a čtěte, přidávejte, upravujte či mažte prosté textové poznámky vedle dokumentu.
 - Podporuje klávesové zkratky pro úpravy dokumentů Hangul, značky odstavců na vodorovném pravítku, Kopírování formátu (**Alt+C**), převod Hanja (**F9** / klávesa Hanja) a Informace o dokumentu (**Ctrl+Q,I**).
+- **Zobrazit ▸ Rozdělit okno vedle sebe / nad sebou** zobrazí jeden dokument ve dvou panelech. Každý panel se posouvá samostatně, kurzor a zpět jsou společné, takže vyjmutí v jednom panelu a vložení do druhého hned změní oba. Klepnutím na druhý panel v něm pokračujete v úpravách. Tažením čáry mezi panely měníte jejich velikost; dotažením k okraji nebo volbou **Zrušit rozdělení** jeden zavřete.
 - Volitelný panel AI a [příkazy terminálu](help://cli) (`ieumoffice hwp read`, `ieumoffice hwp apply`) dokážou číst a upravovat text, styly, tabulky, rovnice, rozvržení stránky, osnovu i výsledky hledání; každá úprava AI představuje jediný krok zpět.
+
+## Kontrola a doplnění formuláře
+
+Když AI vyplní buňky, pole, zaškrtávací políčka nebo mezery a příklady v textu, pod odpovědí se zobrazí přehled. Pouhá oprava pravopisu kontrolu nespustí. Po ruční úpravě nebo s vypnutou AI vyberte **Kontrola dokumentu > Kontrola formuláře**. Stav před vyplněním slouží k porovnání až do dalšího vyplnění pomocí AI nebo zavření karty. Výběrem přehledu otevřete panel. I při částečné kontrole se počítají jen položky „Zkontrolovat přednostně“ v prověřených částech.
+
+Nejprve ověřte povinné údaje, prázdná pole, zbylé příklady a oříznutý text. Rozbalte ostatní prázdná místa a podpisy i schválení doplňte ručně. Vyberte položku pro přechod na místo nebo do upravitelného pole zadejte hodnotu a zvolte **Použít**. Každá hodnota se použije samostatně v tomto počítači bez odeslání AI. Stane se součástí dokumentu a může se automaticky uložit. Při dalších požadavcích na AI platí obvyklá pravidla odesílání a maskování.
 
 ## Obsah: vytvoření a aktualizace
 

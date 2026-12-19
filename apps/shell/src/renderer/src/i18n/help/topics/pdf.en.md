@@ -10,7 +10,9 @@ The PDF editor has five ribbon tabs: **Home / Annotate / Edit / Page / View**. I
 - Moving the view: turn on the **Hand tool** (Home and View tabs) and drag to move the page up, down and sideways. While it is on, dragging selects no text and a plain click still follows a link. Dragging with the middle button (wheel) held down moves the view without the tool. Esc or picking another tool turns it off. With no text selected, press H to turn it on or off. A single middle click starts autoscroll.
 - Rotation: per-page or all pages from the Page menu; rotations are written back on save.
 - Search: ctrl+F full-text with all hits highlighted.
+- Replace: click the arrow at the left of the search bar, or press ctrl+H, to open the replace row. **Replace** changes the current hit and **Replace All** the whole document; one undo takes it back. When the new text has another length, the rest of that line moves, but nothing wraps to the next line. The result names the pages where a line may run past the text area or over nearby text. Words inside scanned pictures are not replaced.
 - Encrypted PDFs: a password prompt (its own small window) opens them; the password is used for this session only. You can edit and save such a document; the save keeps its password. **Annotate → Protect** sets, changes or removes the password and what readers may do.
+- On the **View** tab, select **Present** or press F5 to start fullscreen from the first page. Ctrl+F5 starts from the current page. Use Page Up and Page Down to go to the previous or next page. Press Esc to exit.
 
 ## Text selection and markup (Annotate)
 
@@ -65,7 +67,7 @@ Drawing tools include **ink, rectangle, ellipse, line, arrow, note**, plus the *
 - **Image signature**: place a picture as the signature.
 - Saved signatures can be reused.
 - **Certificate sign** (Annotate tab): sign with a certificate from the system store or a .p12/.pfx file; optionally show the signature on the page, and optionally certify the document against later changes.
-- Signing writes a **new file** (an incremental update — earlier signatures stay valid) and opens the signed copy in its place. Save first: a signature covers the file as saved on disk.
+- Signing writes a **new file** (an incremental update — earlier signatures stay valid) and opens the signed copy in its place. Save first: a signature covers the file as saved on disk. Changing a signed PDF and saving it makes its signature invalid. You are asked before that happens, and autosave leaves the file alone. Use **Save As** to keep the signed file.
 - A banner above the document lists existing signatures; **View signatures** shows each one's validity, coverage and certificate chain. Revocation (CRL/OCSP) is not checked.
 
 ## Page operations (Page)
@@ -73,6 +75,7 @@ Drawing tools include **ink, rectangle, ellipse, line, arrow, note**, plus the *
 - **Rotate / delete / reorder**: drag thumbnails to reorder; deletion confirms.
 - **Several pages at once**: Ctrl-click or Shift-click thumbnails to pick several pages. Delete removes them; Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste them. Copied pages can be pasted into another PDF tab too, and a paste is saved to the file right away. If the thumbnails are closed, the button on the left edge of the page area brings them back.
 - **Pictures as pages**: drag picture files (JPG, PNG, WebP, GIF, BMP) from your file manager. Dropped between thumbnails they go in at that spot; dropped on a page in the main view they go before it from the upper half or after it from the lower half. Each picture becomes one page the size of the page next to it, turned landscape for a wide picture. The result is saved to the file right away.
+- **PDFs as pages**: drag PDF files from your file manager and drop them between thumbnails, and every page of each PDF goes in at that spot at its original size. Several files at once, PDFs and pictures mixed, go in the order they were dropped (a PDF brings all its pages, a picture one page). A password-protected PDF asks for its password; Cancel skips only that file and the rest still go in. If any file could not be added, a notice says how many. A PDF dropped on the main view opens in a new tab as before; dropped together with pictures, the pictures become pages and the PDFs open in new tabs. If the open document is read-only or password-protected, nothing is added and a notice says why. The result is saved to the file right away, and one Undo (Ctrl+Z) takes back everything that drop added.
 - **Import pages**: pull pages in from another PDF. **Insert blank page** adds an empty one.
 - **Replace pages** swaps a range for pages from elsewhere; **Crop pages** trims, with an option to apply to all.
 - **Page size** rescales every page to one paper size; **Reverse order** flips the document end to end.

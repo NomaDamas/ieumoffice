@@ -55,6 +55,11 @@ import {
   whiteboardTabIdentity,
 } from '../../../whiteboard/src/main/whiteboard-main'
 import {
+  createImageView,
+  imageIsDirty,
+  requestImageClose,
+} from '../../../image/src/main/image-main'
+import {
   createPdfView,
   clearPdfDirty,
   markPdfUntitledCopy,
@@ -72,11 +77,13 @@ import {
 } from '../../../sheets/src/main/sheets-main'
 import {
   createSlidesView,
+  shareSlidesSession,
   requestSlidesClose,
   setActiveSlidesWebContents,
   slidesIsDirty,
 } from '../../../slides/src/main/slides-main'
 import { rendererUrl, safeExternalUrl } from '@genoffice/electron-utils'
+import { createVideoView } from '../../../video/src/main/video-main'
 import type { DocumentTabKind, OpenDocumentTab, TabKind, TabSummary } from '../shared/tabs-api'
 import { isSettledRect, tabStripHeight } from '../shared/tab-drag-geometry'
 import {
@@ -84,12 +91,14 @@ import {
   filePanelInset,
   type FilePanelChoice,
 } from '../shared/file-panel-api'
-import type {
-  SplitDropIntent,
-  SplitOrientation,
-  SplitPaneRole,
-  SplitViewState,
+import {
+  splitsInEditor,
+  type SplitDropIntent,
+  type SplitOrientation,
+  type SplitPaneRole,
+  type SplitViewState,
 } from '../shared/split-view-api'
+import { SPLIT_PANE_CHANNELS } from '@genoffice/electron-utils/split-pane-bridge'
 import {
   activationMode,
   clampSplitRatio,
@@ -323,6 +332,7 @@ export class TabManager {
    *  booting Univer is the bulk of a workbook's open time, and the shell hands
    *  the path over after mount anyway. */
   private spareSheetsView: WebContentsView | null = null
+  private spareSheetsAttached = false
   private spareSheetsTimer: ReturnType<typeof setTimeout> | null = null
   /** live two-pane split of this window (decision 0037); null = one visible document */
   private split: SplitViewState | null = null
@@ -375,6 +385,17 @@ export class TabManager {
       this.reconcileAfterWindowRestore()
       setImmediate(() => this.reconcileAfterWindowRestore())
     })
+    shellWindow.on('closed', () => {
+      // Electron leaves child WebContentsView renderers alive after the window closes.
+      this.discardSpareSheetsView()
+      for (const tab of this.tabs) {
+        const view = tab.view
+        tab.view = null
+        if (!view || view.webContents.isDestroyed()) continue
+        dropGenerateHandoff(view.webContents.id)
+        this.closeTabContents(tab.kind, view)
+      }
+    })
   }
 
   private scheduleSpareSheetsView(delayMs: number): void {
@@ -391,35 +412,46 @@ export class TabManager {
       const view = createSheetsView({ includeAiHandlers: false })
       // registering the session made the spare the menu-action target
       setActiveSheetsWebContents(active.view?.webContents ?? null)
-      this.shellWindow.contentView.addChildView(view)
+      // A view attached while its first page is still loading takes the
+      // window's keyboard focus when that page commits, hidden or not: the
+      // spare cut off the IME composition being typed into the active sheet
+      // and swallowed the keys after it. Attach it once the page has loaded;
+      // a spare handed out before then is attached by openSheetsTab.
       view.setVisible(false)
-      // the window may be minimized or mid-restore when the spare spawns; a
-      // degenerate rect would leave the spare zero-sized until its next layout
-      const bounds = this.contentBounds()
-      if (isSettledRect(bounds)) view.setBounds(bounds)
+      view.webContents.once('did-finish-load', () => {
+        if (this.spareSheetsView !== view || this.shellWindow.isDestroyed()) return
+        this.shellWindow.contentView.addChildView(view)
+        // the window may be minimized or mid-restore when the spare attaches; a
+        // degenerate rect would leave the spare zero-sized until its next layout
+        const bounds = this.contentBounds()
+        if (isSettledRect(bounds)) view.setBounds(bounds)
+        this.spareSheetsAttached = true
+      })
       view.webContents.once('render-process-gone', () => {
-        if (this.spareSheetsView !== view) return
-        this.spareSheetsView = null
-        view.webContents.close()
+        if (this.spareSheetsView === view) this.discardSpareSheetsView()
       })
       this.spareSheetsView = view
     }, delayMs)
   }
 
-  private takeSpareSheetsView(): WebContentsView | null {
+  /** the spare, if any, and whether it is already a child of the window */
+  private takeSpareSheetsView(): { view: WebContentsView; attached: boolean } | null {
     const view = this.spareSheetsView
+    const attached = this.spareSheetsAttached
     this.spareSheetsView = null
-    return view && !view.webContents.isDestroyed() ? view : null
+    this.spareSheetsAttached = false
+    return view && !view.webContents.isDestroyed() ? { view, attached } : null
   }
 
   private discardSpareSheetsView(): void {
     if (this.spareSheetsTimer) clearTimeout(this.spareSheetsTimer)
     this.spareSheetsTimer = null
-    const spare = this.spareSheetsView
-    this.spareSheetsView = null
+    const spare = this.takeSpareSheetsView()
     if (!spare) return
-    this.shellWindow.contentView.removeChildView(spare)
-    spare.webContents.close()
+    if (spare.attached && !this.shellWindow.isDestroyed()) {
+      this.shellWindow.contentView.removeChildView(spare.view)
+    }
+    this.closeTabContents('sheets', spare.view)
   }
 
   private untitled(kind: TabKind, fallback: string): string {
@@ -643,6 +675,8 @@ export class TabManager {
         return diagramIsDirty(wc.id)
       case 'whiteboard':
         return whiteboardIsDirty(wc.id)
+      case 'image':
+        return imageIsDirty(wc.id)
       default:
         return false
     }
@@ -678,6 +712,27 @@ export class TabManager {
     return id
   }
 
+  /** Video prototype (video/video-main.ts): the project folder at `path`, or a new project. */
+  openVideoTab(path?: string): string {
+    const title = path ? basename(path) : this.untitled('video', 'Video')
+    const view = createVideoView(title, path)
+    const id = `t${this.nextId++}`
+    this.shellWindow.contentView.addChildView(view)
+    view.setVisible(false)
+    this.trackHtmlFullScreen(view)
+    this.tabs.push({ id, kind: 'video', view, title })
+    this.activateTab(id)
+    return id
+  }
+
+  /** the active tab's video view, if the active tab is one (video menu target) */
+  activeVideoTab(): { id: string; webContents: WebContents } | undefined {
+    const tab = this.tabs.find((t) => t.id === this.activeId)
+    return tab?.kind === 'video' && tab.view
+      ? { id: tab.id, webContents: tab.view.webContents }
+      : undefined
+  }
+
   openDocsTab(
     openPath?: string,
     options?: { newBlank?: boolean; aiContent?: AiDocContent },
@@ -705,7 +760,7 @@ export class TabManager {
     if (options?.newBlank && !options?.loadError) setSheetsNewBlank()
     const spare = options?.loadError ? null : this.takeSpareSheetsView()
     const view =
-      spare ??
+      spare?.view ??
       createSheetsView({
         includeAiHandlers: false,
         openingWorkbook: Boolean(openPath || options?.loadError),
@@ -718,7 +773,7 @@ export class TabManager {
       if (spare) nudgeQueuedWorkbook(view.webContents)
     }
     const id = `t${this.nextId++}`
-    if (!spare) {
+    if (!spare?.attached) {
       this.shellWindow.contentView.addChildView(view)
       view.setVisible(false)
     }
@@ -843,6 +898,19 @@ export class TabManager {
       title: basename(openPath),
       filePath: openPath,
     })
+    this.activateTab(id)
+    return id
+  }
+
+  /** Opens a picture; it always has its file (there is no new, blank one) */
+  openImageTab(openPath: string): string {
+    const view = createImageView(openPath)
+    const id = `t${this.nextId++}`
+    this.shellWindow.contentView.addChildView(view)
+    view.setVisible(false)
+    this.trackHtmlFullScreen(view)
+    this.trackPaneFocus(view)
+    this.tabs.push({ id, kind: 'image', view, title: basename(openPath), filePath: openPath })
     this.activateTab(id)
     return id
   }
@@ -1322,7 +1390,7 @@ export class TabManager {
 
     // Dead, crashed, or viewless document tab: detach the dead view first.
     this.disposeDeadView(target)
-    if (target.present || target.kind === 'help') {
+    if (target.present || target.kind === 'help' || target.kind === 'video') {
       this.removeTab(target.id)
       return false
     }
@@ -1594,6 +1662,7 @@ export class TabManager {
         return
       case 'create': {
         let aTabId = this.previousDocumentTab(tabId)
+        if (aTabId === null && this.splitInEditor(tabId, intent.orientation)) return
         if (aTabId === null) {
           aTabId = this.openDuplicatePaneTab(tabId)
           if (aTabId === null) return
@@ -1666,6 +1735,7 @@ export class TabManager {
     if (!a || !b || (!a.view && !a.opener) || (!b.view && !b.opener)) return
     if (a.present || b.present) return
     if (a.kind === 'home' || a.kind === 'help' || b.kind === 'home' || b.kind === 'help') return
+    if (a.kind === 'video' || b.kind === 'video') return
     const safeRatio = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio)) : SPLIT_EVEN_RATIO
     this.setSplit(
       { aTabId, bTabId, orientation, ratio: safeRatio, focus },
@@ -1714,6 +1784,20 @@ export class TabManager {
   }
 
   /**
+   * The same-document split of a kind that splits one document in its own editor (창 나누기,
+   * LIVE_SPLIT_KINDS): the tab stays whole, comes to the front and its editor is asked to
+   * split itself, so both panes edit the one document. False for any other kind, which keeps
+   * the second copy below.
+   */
+  splitInEditor(tabId: string, orientation: SplitOrientation): boolean {
+    const tab = this.tabById(tabId)
+    if (!tab || !tab.view || tab.present || !splitsInEditor(tab.kind, tab.filePath)) return false
+    this.activateTab(tabId)
+    tab.view.webContents.send(SPLIT_PANE_CHANNELS.documentSplit, orientation)
+    return true
+  }
+
+  /**
    * Open a second view of the same document for the same-document split: a
    * fresh tab for the same path, or a blank tab of the same kind when the
    * document has no file yet. Bypasses the single-instance open rule on
@@ -1729,8 +1813,13 @@ export class TabManager {
         return this.openDocsTab(path, path ? undefined : { newBlank: true })
       case 'sheets':
         return this.openSheetsTab(path, path ? undefined : { newBlank: true })
-      case 'slides':
-        return this.openSlidesTab(path)
+      case 'slides': {
+        const id = this.openSlidesTab(path)
+        // an untitled deck has no path to find it by: hand the new view the deck itself
+        const view = this.tabById(id)?.view
+        if (!path && view) shareSlidesSession(tab.view.webContents.id, view.webContents.id)
+        return id
+      }
       case 'pdf':
         return path ? this.openPdfTab(path) : null
       case 'markdown':
@@ -1747,6 +1836,8 @@ export class TabManager {
         return this.openDiagramTab(path)
       case 'whiteboard':
         return this.openWhiteboardTab(path)
+      case 'image':
+        return path ? this.openImageTab(path) : null
       default:
         return null
     }
@@ -1940,6 +2031,13 @@ export class TabManager {
       .map((t) => ({ id: t.id, webContents: t.view!.webContents }))
   }
 
+  /** image tabs with unsaved edits (shell-close guard) */
+  dirtyImageTabs(): Array<{ id: string; webContents: WebContents }> {
+    return this.tabs
+      .filter((t) => t.kind === 'image' && t.view && imageIsDirty(t.view.webContents.id))
+      .map((t) => ({ id: t.id, webContents: t.view!.webContents }))
+  }
+
   /** slides tabs whose main-process session has unsaved edits (shell-close guard) */
   dirtySlidesTabs(): Array<{ id: string; webContents: WebContents }> {
     return this.tabs
@@ -2004,6 +2102,9 @@ export class TabManager {
     }
     if (!closeGuard && tab.kind === 'whiteboard' && tab.view) {
       if (whiteboardIsDirty(tab.view.webContents.id)) closeGuard = requestWhiteboardClose
+    }
+    if (!closeGuard && tab.kind === 'image' && tab.view) {
+      if (imageIsDirty(tab.view.webContents.id)) closeGuard = requestImageClose
     }
     // docs dirty state lives in the renderer and needs an async query; skip the guard when clean (avoids a flash activation)
     if (!closeGuard && tab.kind === 'docs' && tab.view) {
@@ -2090,19 +2191,25 @@ export class TabManager {
       dropGenerateHandoff(removed.view.webContents.id)
       removed.view.setVisible(false)
       this.shellWindow.contentView.removeChildView(removed.view)
-      if (removed.kind === 'docs') {
-        // webContents.close()/.destroy() on a closed docs tab wedges Electron's whole
-        // UI thread in a native modal run loop (reproduced consistently; survives
-        // close() vs destroy(), teardown ordering, deferring, and disabling
-        // accessibility support — looks like an upstream WebContentsView/Chromium
-        // issue, not something fixable from here). Detaching without destroying
-        // avoids the freeze; the orphaned webContents object stays until the app
-        // quits, but its renderer process is ended now so its memory comes back.
-        teardownDocsRenderer(removed.view.webContents)
-        releaseClosedRenderer(removed.view.webContents)
-      } else {
-        removed.view.webContents.close()
-      }
+      this.closeTabContents(removed.kind, removed.view)
+    }
+  }
+
+  private closeTabContents(kind: TabKind, view: WebContentsView): void {
+    const contents = view.webContents
+    if (contents.isDestroyed()) return
+    if (kind === 'docs') {
+      // webContents.close()/.destroy() on a closed docs tab wedges Electron's whole
+      // UI thread in a native modal run loop (reproduced consistently; survives
+      // close() vs destroy(), teardown ordering, deferring, and disabling
+      // accessibility support — looks like an upstream WebContentsView/Chromium
+      // issue, not something fixable from here). Detaching without destroying
+      // avoids the freeze; the orphaned webContents object stays until the app
+      // quits, but its renderer process is ended now so its memory comes back.
+      teardownDocsRenderer(contents)
+      releaseClosedRenderer(contents)
+    } else {
+      contents.close()
     }
   }
 
@@ -2154,6 +2261,7 @@ export class TabManager {
    *  New Window): every document tab except a chrome-free Present tab. */
   canDetachTab(id: string): boolean {
     const tab = this.tabs.find((t) => t.id === id)
+    if (tab?.kind === 'video') return false
     return !!tab && (!!tab.view || !!tab.opener) && !tab.present && !this.closingIds.has(id)
   }
 
@@ -2322,6 +2430,17 @@ export class TabManager {
       : undefined
   }
 
+  findImageTabByPath(path?: string): string | undefined {
+    return this.findTabOfKindByPath('image', path)
+  }
+
+  activeImageTab(): { id: string; webContents: WebContents } | undefined {
+    const tab = this.tabs.find((t) => t.id === this.activeId)
+    return tab?.kind === 'image' && tab.view
+      ? { id: tab.id, webContents: tab.view.webContents }
+      : undefined
+  }
+
   findHwpTabByPath(path?: string): string | undefined {
     return this.findTabOfKindByPath('hwp', path)
   }
@@ -2406,6 +2525,8 @@ export function createPlainEditorView(kind: DocumentTabKind, filePath?: string):
       return createDiagramView(filePath)
     case 'whiteboard':
       return createWhiteboardView({ filePath })
+    case 'image':
+      return createImageView(filePath)
   }
 }
 
